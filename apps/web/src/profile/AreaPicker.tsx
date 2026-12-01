@@ -19,6 +19,7 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
   const allowed = location.allowedPlaces;
   const blocked = location.blockedPlaces ?? [];
   const [areas, setAreas] = useState<AreaPlaces | null | undefined>();
+  const [showAll, setShowAll] = useState(false);
 
   // Asked again when the saved town or radius changes (the server caches the answer)
   useEffect(() => {
@@ -46,12 +47,19 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
   const setBlocked = (list: string[]) =>
     onChange({ ...location, blockedPlaces: list, allowedPlaces: allowed.filter((a) => !has(list, a)) });
 
-  const group = (title: string, places: NearPlace[]) => places.length > 0 && (
+  // Minor places (farmsteads and small clusters OSM tags as neighbourhoods) only on request,
+  // unless already accepted or seen in a posting
+  const visible = (places: NearPlace[]) => places.filter((p) => !has(blocked, p.name)
+    && (showAll || p.major || has(allowed, p.name) || has(seenPlaces, p.name)));
+  const hidden = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].filter((p) => !has(blocked, p.name)).length
+    - [...visible(areas?.districts ?? []), ...visible(areas?.towns ?? [])].length;
+
+  const group = (title: string, places: NearPlace[]) => visible(places).length > 0 && (
     <div className="zone-group">
       <h4>{title}</h4>
       <div className="chips">
         {/* Excluded places are listed only under "Zone da escludere" */}
-        {places.filter((p) => !has(blocked, p.name)).map((p) => (
+        {visible(places).map((p) => (
           <button key={p.name} type="button" className="place" aria-pressed={has(allowed, p.name)}
             title={`${km(p.km)} dal centro di ${areas?.town}`} onClick={() => toggle(p.name)}>
             {p.name}
@@ -68,6 +76,11 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
       {areas?.note && <p className="muted small">{areas.note}</p>}
       {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
       {areas && group(`Paesi e frazioni vicini (entro ${location.radiusKm} km)`, areas.towns)}
+      {(hidden > 0 || showAll) && (
+        <button type="button" className="link" onClick={() => setShowAll((s) => !s)}>
+          {showAll ? 'Mostra solo le zone principali' : `Mostra altre ${hidden} zone più piccole`}
+        </button>
+      )}
       {seen.length > 0 && (
         <div className="zone-group">
           <h4>Trovate negli annunci</h4>

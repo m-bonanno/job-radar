@@ -7,6 +7,10 @@ import { log } from './log.ts';
 // Districts and nearby towns of a profile's town, from OpenStreetMap (Overpass), offered as
 // one-tap zones in the profile. Only the town's name and centre are sent out, never the home.
 // One query per town every CACHE_DAYS; a failed query isn't cached (tried again next time).
+// OSM tags neighbourhoods generously (farmsteads, residential compounds), so each district says
+// whether it looks well known (Wikidata/Wikipedia link, 1000+ inhabitants, or tagged suburb/quarter):
+// the UI shows those first and the rest on request. (An LLM review was tried: a 9B model dropped real
+// districts and invented others, so the signal stays objective.)
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const CACHE_DAYS = 90;
@@ -14,6 +18,7 @@ const CACHE_DAYS = 90;
 const DISTRICT_KM = 8;
 const MAX_DISTRICTS = 40;
 const MAX_TOWNS = 60;
+
 
 interface OverpassNode {
   lat: number;
@@ -45,11 +50,17 @@ async function overpass(query: string): Promise<OverpassNode[]> {
   throw last instanceof Error ? last : new Error(String(last));
 }
 
+/** Looks well known: linked from Wikidata/Wikipedia, 1000+ inhabitants, or a town-level or suburb/quarter tag */
+function isMajor(n: OverpassNode): boolean {
+  const t = n.tags ?? {};
+  return Boolean(t.wikidata || t.wikipedia) || Number(t.population) >= 1000 || /^(city|town|suburb|quarter)$/.test(t.place ?? '');
+}
+
 /** Unique names, nearest first */
 function nearest(nodes: OverpassNode[], centre: Coords, skip: string, max: number): NearPlace[] {
   const seen = new Set([normalize(skip)]);
   return nodes
-    .map((n) => ({ name: n.tags?.name?.trim() ?? '', km: Math.round(haversineKm(centre, n) * 10) / 10 }))
+    .map((n) => ({ name: n.tags?.name?.trim() ?? '', km: Math.round(haversineKm(centre, n) * 10) / 10, major: isMajor(n) }))
     .filter((p) => p.name)
     .sort((a, b) => a.km - b.km)
     .filter((p) => {
@@ -65,7 +76,8 @@ const inFlight = new Map<string, Promise<AreaPlaces>>();
 
 export function areaPlaces(town: string, radiusKm: number): Promise<AreaPlaces> {
   const radius = Math.max(2, Math.min(50, Math.round(radiusKm)));
-  const key = `${normalize(town)}|${radius}`;
+  // v2: with the "major" flag
+  const key = `v2|${normalize(town)}|${radius}`;
   const cached = getAreaPlaces(key);
   if (cached && Date.now() - Date.parse(cached.checked_at) < CACHE_DAYS * 86_400_000) {
     return Promise.resolve(JSON.parse(cached.data) as AreaPlaces);

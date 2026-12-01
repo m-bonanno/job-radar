@@ -170,6 +170,8 @@ export interface PayView {
 export interface NearPlace {
   name: string;
   km: number;
+  /** Looks well known on OpenStreetMap (shown first; the others on request) */
+  major?: boolean;
 }
 
 /** GET /api/areas: zones around the profile's town from OpenStreetMap, nearest first */
