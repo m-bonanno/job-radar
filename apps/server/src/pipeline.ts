@@ -34,6 +34,7 @@ export async function pollSource(source: Source): Promise<void> {
   broadcast('status', {});
   let found = 0;
   let fresh = 0;
+  const seen = new Map<string, Awaited<ReturnType<Source['search']>>>();
   const errors: string[] = [];
 
   try {
@@ -44,8 +45,14 @@ export async function pollSource(source: Source): Promise<void> {
         : tracks.flatMap((t) => t.queries);
       for (const query of queries) {
         try {
-          const jobs = await source.search(query, profile);
-          found += jobs.length;
+          // The same search for two profiles (same words, place and radius) is sent once per run
+          const key = JSON.stringify([query.toLowerCase().trim(), profile.location.searchWhere.toLowerCase(), profile.location.radiusKm]);
+          let jobs = seen.get(key);
+          if (!jobs) {
+            jobs = await source.search(query, profile);
+            seen.set(key, jobs);
+            found += jobs.length;
+          }
           for (const raw of jobs) {
             const { row, isNew } = upsertJob(raw);
             if (isNew) fresh++;

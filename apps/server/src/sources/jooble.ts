@@ -1,7 +1,7 @@
 import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
 import { joobleKey } from '../settings.ts';
-import { fetchText, stripHtml, throttle } from './http.ts';
+import { fetchText, HttpError, stripHtml, throttle } from './http.ts';
 
 // Official API: https://jooble.org/api/about
 interface JoobleResponse {
@@ -22,7 +22,9 @@ interface JoobleResponse {
 
 // Jooble only accepts these radius values (km)
 const RADII = [0, 4, 8, 16, 26, 40, 80];
-const wait = throttle(1500);
+// Jooble answers 429 to quick bursts: a few seconds between searches, and one retry after a pause
+const wait = throttle(3000, 1000);
+const RETRY_AFTER_MS = 30_000;
 
 export const jooble: Source = {
   id: 'jooble',
@@ -34,7 +36,7 @@ export const jooble: Source = {
     await wait();
     const radius = RADII.find((r) => r >= profile.location.radiusKm) ?? 80;
     const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-    const raw = await fetchText(`https://${config.jooble.host}/api/${joobleKey()}`, {
+    const post = () => fetchText(`https://${config.jooble.host}/api/${joobleKey()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -46,6 +48,14 @@ export const jooble: Source = {
         datecreatedfrom: since,
       }),
     });
+    let raw: string;
+    try {
+      raw = await post();
+    } catch (err) {
+      if (!(err instanceof HttpError && err.status === 429)) throw err;
+      await new Promise((r) => setTimeout(r, RETRY_AFTER_MS));
+      raw = await post();
+    }
     // Jooble ids are 64-bit integers: JSON.parse would round them and different jobs could
     // collide, so read them as strings
     const data = JSON.parse(raw.replace(/"id"\s*:\s*(-?\d+)/g, '"id":"$1"')) as JoobleResponse;
