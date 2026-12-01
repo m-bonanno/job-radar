@@ -1,6 +1,6 @@
 import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
-import { fetchJson, stripHtml, throttle } from './http.ts';
+import { fetchText, stripHtml, throttle } from './http.ts';
 
 // Official API: https://jooble.org/api/about
 interface JoobleResponse {
@@ -33,7 +33,7 @@ export const jooble: Source = {
     await wait();
     const radius = RADII.find((r) => r >= profile.location.radiusKm) ?? 80;
     const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-    const data = await fetchJson<JoobleResponse>(`https://${config.jooble.host}/api/${config.jooble.apiKey}`, {
+    const raw = await fetchText(`https://${config.jooble.host}/api/${config.jooble.apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -45,6 +45,9 @@ export const jooble: Source = {
         datecreatedfrom: since,
       }),
     });
+    // Jooble ids are 64-bit integers: JSON.parse would round them and different jobs could
+    // collide, so read them as strings
+    const data = JSON.parse(raw.replace(/"id"\s*:\s*(-?\d+)/g, '"id":"$1"')) as JoobleResponse;
     return data.jobs.map((r): RawJob => ({
       source: 'jooble',
       sourceId: String(r.id),
