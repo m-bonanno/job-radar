@@ -28,6 +28,8 @@ export const config = {
   },
   jooble: {
     apiKey: env('JOOBLE_API_KEY'),
+    // Keys are per country: an Italian key only works on it.jooble.org
+    host: env('JOOBLE_HOST') ?? 'it.jooble.org',
   },
   llm: {
     baseUrl: (env('LLM_BASE_URL') ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, ''),

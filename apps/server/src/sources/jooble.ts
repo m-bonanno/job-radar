@@ -33,7 +33,7 @@ export const jooble: Source = {
     await wait();
     const radius = RADII.find((r) => r >= profile.location.radiusKm) ?? 80;
     const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-    const data = await fetchJson<JoobleResponse>(`https://jooble.org/api/${config.jooble.apiKey}`, {
+    const data = await fetchJson<JoobleResponse>(`https://${config.jooble.host}/api/${config.jooble.apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
