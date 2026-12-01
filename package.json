@@ -14,6 +14,7 @@
     "build": "npm run build -w apps/web",
     "start": "npm start -w apps/server",
     "typecheck": "npm run typecheck --workspaces",
+    "transit:import": "npm run transit:import -w apps/server --",
     "prepare": "husky",
     "release": "semantic-release"
   },

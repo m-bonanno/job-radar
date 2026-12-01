@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileS
 import { isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
+import { DEFAULT_COMMUTE, parseHHMM } from '../../../shared/rules.ts';
+import type { Commute, Shift, TransitDay } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 
@@ -107,6 +109,32 @@ function home(v: unknown): Profile['home'] {
   };
 }
 
+const DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday', 'saturday', 'sunday'];
+
+function shift(v: unknown, field: string, fallback: Shift): Shift {
+  if (v === undefined) return fallback;
+  if (!isObj(v)) throw new Invalid(`${field}: formato non valido`);
+  const start = parseHHMM(typeof v.start === 'string' ? v.start : undefined);
+  const end = parseHHMM(typeof v.end === 'string' ? v.end : undefined);
+  if (start === undefined || end === undefined) throw new Invalid(`${field}: orari nel formato HH:MM`);
+  if (end <= start) throw new Invalid(`${field}: l'uscita deve essere dopo l'entrata`);
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return { start: hhmm(start), end: hhmm(end) };
+}
+
+/** Usual hours for the bus itineraries; undefined when not set (defaults apply) */
+function commute(v: unknown): Commute | undefined {
+  if (v === undefined) return undefined;
+  if (!isObj(v)) throw new Invalid('commute: formato non valido');
+  const day = v.day ?? DEFAULT_COMMUTE.day;
+  if (typeof day !== 'string' || !DAYS.includes(day as TransitDay)) throw new Invalid('commute.day: giorno non valido');
+  return {
+    day: day as TransitDay,
+    fullTime: shift(v.fullTime, 'commute.fullTime', DEFAULT_COMMUTE.fullTime),
+    partTime: shift(v.partTime, 'commute.partTime', DEFAULT_COMMUTE.partTime),
+  };
+}
+
 function track(v: unknown, i: number): Track {
   const f = `tracks[${i + 1}]`;
   if (!isObj(v)) throw new Invalid(`${f}: formato non valido`);
@@ -180,6 +208,8 @@ export function validateProfile(body: unknown, id: string): Profile | string {
     };
     const h = home(body.home);
     if (h) profile.home = h;
+    const c = commute(body.commute);
+    if (c) profile.commute = c;
     return profile;
   } catch (err) {
     if (err instanceof Invalid) return `Profilo non valido: ${err.message}`;

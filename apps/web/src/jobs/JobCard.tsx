@@ -25,12 +25,18 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       {formatKm(m.distanceKm)}
     </span>
   );
+  const bus = m.busMinutes !== null && (
+    <span key="bus" className="bus-time" title="Con l'autobus, da casa alla sede con l'orario di lavoro abituale (vedi Dettagli, Come arrivare)">
+      <Icon d={ICON.bus} /> {m.busMinutes} min
+    </span>
+  );
   const facts = [
     m.company,
     m.location && (maps
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),
     distance,
+    bus,
   ].filter(Boolean);
 
   return (
@@ -99,7 +105,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
           </button>
         </div>
 
-        {open && <CardDetails id={detailsId} m={m} track={track?.label} maps={maps} onChange={onChange} />}
+        {open && <CardDetails id={detailsId} m={m} profile={profile} track={track?.label} maps={maps} onChange={onChange} />}
       </div>
     </li>
   );

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
-import { COMPANY_WINDOW_DAYS } from '../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../shared/types.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
@@ -115,6 +115,22 @@ addColumn('companies', 'lon', 'REAL');
 // Details read off the posting by the LLM (JSON JobFacts) and when it was tried (set on failure too)
 addColumn('jobs', 'facts', 'TEXT');
 addColumn('jobs', 'facts_at', 'TEXT');
+// How the company was looked up: 2 = also by name alone around Perugia (older misses are retried)
+addColumn('companies', 'lookup_v', 'INTEGER NOT NULL DEFAULT 1');
+// Workplace address written in the posting (read by the LLM, checked word for word), and when it was looked for
+addColumn('jobs', 'posting_address', 'TEXT');
+addColumn('jobs', 'posting_lat', 'REAL');
+addColumn('jobs', 'posting_lon', 'REAL');
+addColumn('jobs', 'posting_checked_at', 'TEXT');
+// Part-time job (contract, title or description say so): 1/0, null = not computed yet
+addColumn('jobs', 'part_time', 'INTEGER');
+// Workplace address typed by the user for this job, with its position
+addColumn('matches', 'work_address', 'TEXT');
+addColumn('matches', 'work_lat', 'REAL');
+addColumn('matches', 'work_lon', 'REAL');
+// Door-to-door minutes by bus with the profile's default hours, and what it was computed for
+addColumn('matches', 'bus_minutes', 'INTEGER');
+addColumn('matches', 'bus_key', 'TEXT');
 
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -144,6 +160,15 @@ export function normalize(text: string | undefined): string {
     CREATE INDEX IF NOT EXISTS jobs_first_seen ON jobs (first_seen_at);
     CREATE INDEX IF NOT EXISTS matches_profile ON matches (profile_id);
   `);
+}
+
+// One-time backfill of part_time
+{
+  const missing = db.prepare('SELECT id, title, contract, description FROM jobs WHERE part_time IS NULL').all() as {
+    id: string; title: string; contract: string | null; description: string | null;
+  }[];
+  const set = db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?');
+  for (const r of missing) set.run(isPartTime(r) ? 1 : 0, r.id);
 }
 
 export function dedupKey(job: RawJob): string {
@@ -194,6 +219,7 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
     job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
     job.contract ?? null, key, twin?.id ?? null, now(),
   );
+  db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, id);
   return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true };
 }
 
@@ -232,6 +258,8 @@ export function nextJobWithoutFacts(): JobRow | undefined {
 
 export function setJobDescription(id: string, description: string): void {
   db.prepare('UPDATE jobs SET description = ? WHERE id = ?').run(description, id);
+  const job = getJob(id);
+  if (job) db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime(job) ? 1 : 0, id);
 }
 
 /** Remember a full-description fetch; returns the failures in a row so far */
@@ -338,6 +366,7 @@ export interface CompanyRow {
   lat: number | null;
   lon: number | null;
   checked_at: string;
+  lookup_v: number;
 }
 
 export function setJobCompanyKey(jobId: string, key: string): void {
@@ -348,13 +377,13 @@ export function getCompany(key: string): CompanyRow | undefined {
   return db.prepare('SELECT * FROM companies WHERE key = ?').get(key) as CompanyRow | undefined;
 }
 
-export function saveCompany(row: Omit<CompanyRow, 'checked_at'>): void {
+export function saveCompany(row: Omit<CompanyRow, 'checked_at' | 'lookup_v'>, lookupVersion: number): void {
   db.prepare(
-    `INSERT INTO companies (key, found, osm_name, osm_type, address, lat, lon, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO companies (key, found, osm_name, osm_type, address, lat, lon, checked_at, lookup_v) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (key) DO UPDATE SET found = excluded.found, osm_name = excluded.osm_name,
        osm_type = excluded.osm_type, address = excluded.address, lat = excluded.lat, lon = excluded.lon,
-       checked_at = excluded.checked_at`,
-  ).run(row.key, row.found, row.osm_name, row.osm_type, row.address, row.lat, row.lon, now());
+       checked_at = excluded.checked_at, lookup_v = excluded.lookup_v`,
+  ).run(row.key, row.found, row.osm_name, row.osm_type, row.address, row.lat, row.lon, now(), lookupVersion);
 }
 
 // ---- places and distances --------------------------------------------------
@@ -384,12 +413,15 @@ export function setDistance(jobId: string, profileId: string, km: number | null,
     .run(km, precise ? 1 : 0, jobId, profileId);
 }
 
-/** Every match of a profile with what its distance is measured to: the company's position or the job's location */
+/** Every match of a profile with what its distance is measured to: the workplace when known, else the job's location */
 export function matchesForDistance(profileId: string): {
   job_id: string; title: string; location: string | null; company_lat: number | null; company_lon: number | null;
 }[] {
   return db.prepare(
-    `SELECT m.job_id, j.title, j.location, c.lat AS company_lat, c.lon AS company_lon
+    `SELECT m.job_id, j.title, j.location,
+            -- the best known workplace: typed by the user, the company on the map, the posting
+            COALESCE(m.work_lat, c.lat, j.posting_lat) AS company_lat,
+            COALESCE(m.work_lon, c.lon, j.posting_lon) AS company_lon
      FROM matches m JOIN jobs j ON j.id = m.job_id
      LEFT JOIN companies c ON c.key = j.company_key AND c.found = 1
      WHERE m.profile_id = ?`,
@@ -474,7 +506,10 @@ export function requeueMatch(jobId: string, profileId: string): void {
 }
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
-const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at, j.facts`;
+const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
+  j.part_time, j.posting_address, j.posting_lat, j.facts`;
+// Company columns used for the workplace
+const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat`;
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
@@ -487,7 +522,7 @@ export function listMatches(profileId: string, limit = 500): MatchView[] {
        WHERE company_norm IS NOT NULL AND duplicate_of IS NULL AND first_seen_at >= ?
        GROUP BY company_norm
      )
-     SELECT m.*, ${JOB_COLS}, c.address AS company_address, r.n AS company_postings
+     SELECT m.*, ${JOB_COLS}, ${COMPANY_COLS}, r.n AS company_postings
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
      LEFT JOIN companies c ON c.key = j.company_key
@@ -501,7 +536,7 @@ export function listMatches(profileId: string, limit = 500): MatchView[] {
 /** One match; with `withDescription` also the job's full description (the "Dettagli" panel) */
 export function getMatch(jobId: string, profileId: string, withDescription = false): MatchView | undefined {
   const row = db.prepare(
-    `SELECT m.*, ${JOB_COLS}, j.description, c.address AS company_address,
+    `SELECT m.*, ${JOB_COLS}, j.description, ${COMPANY_COLS},
             (SELECT COUNT(*) FROM jobs o WHERE o.company_norm = j.company_norm AND o.duplicate_of IS NULL
                AND o.first_seen_at >= ?) AS company_postings
      FROM matches m
@@ -551,9 +586,85 @@ function toView(r: Record<string, unknown>): MatchView {
     pay: null,
     distanceKm: (r.distance_km as number | null) ?? null,
     distancePrecise: r.distance_precise === 1,
+    ...workplaceOf(r),
+    busMinutes: (r.bus_minutes as number | null) ?? null,
+    partTime: r.part_time === 1,
   };
   view.pay = payView({ ...view, facts, roles });
   return view;
+}
+
+/** Best known workplace: typed by the user, the company on the map (not a staffing agency), the posting, else the area */
+function workplaceOf(r: Record<string, unknown>): Pick<MatchView, 'workAddress' | 'workSource'> {
+  if (r.work_lat !== null && r.work_lat !== undefined) return { workAddress: r.work_address as string, workSource: 'manual' };
+  if (r.company_found === 1 && r.company_lat !== null && !isStaffingAgency(r.company as string | null)) {
+    return { workAddress: r.company_address as string, workSource: 'company' };
+  }
+  if (r.posting_lat !== null && r.posting_lat !== undefined) return { workAddress: r.posting_address as string, workSource: 'posting' };
+  return { workAddress: null, workSource: 'area' };
+}
+
+// ---- workplace -------------------------------------------------------------
+
+export interface WorkplaceRow {
+  job_id: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  url: string;
+  source: SourceId;
+  description: string | null;
+  company_key: string | null;
+  part_time: number | null;
+  work_address: string | null;
+  work_lat: number | null;
+  work_lon: number | null;
+  posting_address: string | null;
+  posting_lat: number | null;
+  posting_lon: number | null;
+  posting_checked_at: string | null;
+  company_found: number | null;
+  company_address: string | null;
+  company_lat: number | null;
+  company_lon: number | null;
+  company_lookup_v: number | null;
+  company_checked_at: string | null;
+  bus_minutes: number | null;
+  bus_key: string | null;
+  score: number | null;
+}
+
+const WORKPLACE_SELECT = `
+  SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.company_key, j.part_time,
+         m.work_address, m.work_lat, m.work_lon, j.posting_address, j.posting_lat, j.posting_lon, j.posting_checked_at,
+         c.found AS company_found, c.address AS company_address, c.lat AS company_lat, c.lon AS company_lon,
+         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_key, m.score
+  FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key`;
+
+export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow | undefined {
+  return db.prepare(`${WORKPLACE_SELECT} WHERE m.job_id = ? AND m.profile_id = ?`).get(jobId, profileId) as WorkplaceRow | undefined;
+}
+
+/** Scored matches worth an itinerary (score from `minScore`), best first */
+export function workplaceCandidates(profileId: string, minScore: number): WorkplaceRow[] {
+  return db.prepare(
+    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.score >= ? AND m.user_state != 'hidden'
+     ORDER BY m.score DESC, j.first_seen_at DESC`,
+  ).all(profileId, minScore) as unknown as WorkplaceRow[];
+}
+
+export function setPostingAddress(jobId: string, address: string | null, coords: { lat: number; lon: number } | null): void {
+  db.prepare('UPDATE jobs SET posting_address = ?, posting_lat = ?, posting_lon = ?, posting_checked_at = ? WHERE id = ?')
+    .run(address, coords?.lat ?? null, coords?.lon ?? null, now(), jobId);
+}
+
+export function setManualWorkplace(jobId: string, profileId: string, address: string | null, coords: { lat: number; lon: number } | null): void {
+  db.prepare('UPDATE matches SET work_address = ?, work_lat = ?, work_lon = ? WHERE job_id = ? AND profile_id = ?')
+    .run(address, coords?.lat ?? null, coords?.lon ?? null, jobId, profileId);
+}
+
+export function setBusMinutes(jobId: string, profileId: string, minutes: number | null, key: string | null): void {
+  db.prepare('UPDATE matches SET bus_minutes = ?, bus_key = ? WHERE job_id = ? AND profile_id = ?').run(minutes, key, jobId, profileId);
 }
 
 // ---- source status ---------------------------------------------------------

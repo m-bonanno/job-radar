@@ -177,6 +177,56 @@
   white-space: pre-wrap; font-size: var(--fs-sm); color: var(--muted);
 }
 
+/* ---- come arrivare ---- */
+.bus-time { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.bus-time .icon { width: 13px; height: 13px; }
+.commute { border: 1px solid var(--border); border-radius: var(--radius-md); }
+.commute-toggle {
+  display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--control-h);
+  border: 0; background: none; padding: var(--s2) var(--s3); font-weight: var(--fw-semibold); text-align: left;
+}
+.commute-toggle .icon:last-child { margin-left: auto; width: 14px; height: 14px; color: var(--muted); transition: rotate 0.15s; }
+.commute-toggle[aria-expanded='true'] .icon:last-child { rotate: 180deg; }
+.commute-toggle:hover { background: var(--panel-2); }
+.commute-panel { display: grid; gap: var(--s4); padding: var(--s3) var(--s3) var(--s4); border-top: 1px solid var(--border); }
+.commute-controls { display: grid; gap: var(--s3); }
+.field.compact { gap: 4px; }
+.field.compact select { max-width: 100%; justify-self: start; }
+.segmented.wrap { flex-wrap: wrap; margin-bottom: 0; justify-self: start; }
+.time-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.workplace { display: grid; gap: var(--s1); font-size: var(--fs-sm); }
+.workplace .link { justify-self: start; }
+.commute-trips { display: grid; gap: var(--s5); }
+.commute-trips.is-loading { opacity: 0.55; }
+.trip { display: grid; gap: var(--s3); }
+.trip-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.trip-head h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--text); }
+.trip-choices button { font-variant-numeric: tabular-nums; }
+.trip-summary { margin: 0; font-size: var(--fs-sm); }
+.timeline-wrap { display: grid; gap: var(--s2); }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.step { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: var(--s3); padding-bottom: var(--s3); font-size: var(--fs-sm); }
+/* The line joining the steps */
+.step:not(:last-child)::before {
+  content: ''; position: absolute; left: 13px; top: 28px; bottom: 2px; border-left: 2px dotted var(--border);
+}
+.step.bus:not(:last-child)::before { border-left-style: solid; border-color: var(--faint); }
+.step-icon {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+}
+.step.bus .step-icon { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.step-icon .icon { width: 15px; height: 15px; }
+.step > div { padding-top: 4px; min-width: 0; }
+.step > div > * + * { margin-top: 2px; }
+.line-badge {
+  display: inline-block; padding: 0 8px; border-radius: var(--radius-sm); font-weight: var(--fw-bold);
+  background: var(--text); color: var(--bg); font-size: var(--fs-xs); line-height: 1.7; margin-right: 2px;
+}
+.approx { color: var(--muted); font-size: var(--fs-xs); font-style: italic; }
+.stops-list summary { cursor: pointer; width: fit-content; }
+.stops-list ol { margin: var(--s1) 0 0; padding-left: 20px; color: var(--muted); }
+
 /* ---- profile ---- */
 .profile { max-width: 720px; margin: var(--s5) auto 0; display: grid; gap: var(--s4); }
 .section {
@@ -284,4 +334,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   .tabs { gap: 0; margin: 0 calc(-1 * var(--s1)); }
   .tab { padding: 6px 10px; font-size: var(--fs-sm); }
   .section { padding: var(--s4); }
+  .commute-panel { padding: var(--s3) var(--s2) var(--s4); }
+  .trip-head .btn { width: 100%; }
 }
+.field select.fit { justify-self: start; max-width: 100%; }

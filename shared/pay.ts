@@ -98,13 +98,15 @@ export interface PayInput {
   facts: JobFacts | null;
   /** Roles from the LLM, most specific first */
   roles: string[];
+  /** Part-time according to the contract, title or description */
+  partTime?: boolean;
 }
 
 /** What to show about pay for a job: the posting's figure, else a CCNL estimate, else null */
 export function payView(job: PayInput): PayView | null {
   const facts = job.facts;
   const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : null;
-  const partTime = (hours !== null && hours < FULL_TIME_HOURS) || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`);
+  const partTime = job.partTime || (hours !== null && hours < FULL_TIME_HOURS) || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`);
   const payments = isCommercio(facts?.ccnl) ? COMMERCIO_PAYMENTS : DEFAULT_PAYMENTS;
 
   const pay = facts?.pay ?? parsePay(job.salary);

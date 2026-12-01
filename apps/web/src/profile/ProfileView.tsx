@@ -6,6 +6,8 @@ import { skippedText } from '../lib/constants.ts';
 import { AreaPicker } from './AreaPicker.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
+import { CommuteSettings } from './CommuteSettings.tsx';
+import { DEFAULT_COMMUTE } from '../../../../shared/rules.ts';
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
 
@@ -72,6 +74,12 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
             onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
           Va bene anche lavoro da remoto
         </label>
+      </div>
+
+      <div className="section">
+        <h2>Spostamenti</h2>
+        <p className="hint">Orari di lavoro usati per calcolare gli autobus di ogni annuncio (in Dettagli, «Come arrivare»). Puoi cambiarli annuncio per annuncio.</p>
+        <CommuteSettings commute={draft.commute ?? DEFAULT_COMMUTE} onChange={(commute) => set('commute', commute)} />
       </div>
 
       <div className="section">

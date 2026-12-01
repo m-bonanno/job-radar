@@ -71,6 +71,22 @@ latest tag as its version; `package.json` versions are not bumped.
 
 Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`).
 
+## Bus itineraries ("Come arrivare")
+
+Each job's details show how to get there from home by Perugia's urban buses and back, computed
+locally (the home position never leaves this machine):
+
+1. Put the timetable PDFs in `data/transit/` (`01_Urbano_PG_Inv.pdf`, `20261109-gimo-orari.pdf`)
+   and run `npm run transit:import`. It reads the tables from the PDFs' word positions
+   (`pdftotext -bbox`), writes `timetable.json`, then places every stop: OpenStreetMap bus stops by
+   name (one Overpass download, cached), the local LLM for doubtful names, Nominatim, or between the
+   neighbouring stops; each choice is checked against the bus times. It prints a summary and every
+   doubt. `data/transit/stop-overrides.json` (`{ "STOP NAME": [lat, lon] }`) fixes a stop by hand.
+2. The server routes with a Connection Scan over the trips of the chosen day (up to 2 changes,
+   walking up to 1.2 km to and from stops and 400 m between them).
+3. The workplace is the address typed on the job, else the company on OpenStreetMap, else an
+   address written in the posting (only when found word for word), else the town centre.
+
 ## How alerts work
 
 Every new posting goes through the rule filters (area, excluded keywords), then the LLM

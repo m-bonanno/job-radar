@@ -1,5 +1,6 @@
+import { isStaffingAgency } from '../../../shared/rules.ts';
 import { companyPostings, getCompany, normalize, saveCompany, setJobCompanyKey, type JobRow } from './db.ts';
-import { coordsOf, nominatim, type Coords, type NominatimHit } from './geo.ts';
+import { coordsOf, haversineKm, nominatim, PERUGIA_VIEWBOX, placeCoords, type Coords, type NominatimHit } from './geo.ts';
 import { log } from './log.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
@@ -9,8 +10,6 @@ import { log } from './log.ts';
 
 const CACHE_DAYS = 30;
 
-// Staffing agencies and aggregators: real companies, but the employer is someone else
-const AGENCIES = /\b(adecco|randstad|gi group|manpower|umana|openjobmetis|synergie|etjca|temporary|orienta|lavoropiu|during|e work|ework|start people|staff spa|maw|tempor|impiegando|jobtech|kelly)\b/;
 
 export interface CompanyCheck {
   name: string;
@@ -44,10 +43,29 @@ export function sameName(company: string, osmName: string, where = ''): boolean 
 // Streets, towns and areas share names with companies ("Via Rossi", "Corciano"): not a business
 const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natural', 'waterway', 'railway']);
 
-/** One Nominatim search; throws when the service doesn't answer properly (not cached then) */
-async function lookup(company: string, where: string): Promise<NominatimHit | undefined> {
-  const hits = await nominatim(`${company}, ${where}`);
-  return hits.find((h) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where));
+/** Lookups made with an older method are done again when they found nothing (v2 could pick a far-away branch: redone) */
+const LOOKUP_VERSION = 3;
+/** A business found by name alone must be this close to the job's town or district centre (km) */
+const NEAR_AREA_KM = 6;
+
+/**
+ * Nominatim searches: "<company>, <town>", then the name alone inside the Perugia area (a business
+ * listed with another town or none); throws when the service doesn't answer properly (not cached then)
+ */
+async function lookup(company: string, where: string, area: Coords | null): Promise<NominatimHit | undefined> {
+  const ok = (h: NominatimHit) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where);
+  const hit = (await nominatim(`${company}, ${where}`)).find(ok);
+  if (hit) return hit;
+  // By name alone only near the job's area, and only when it is one place: a chain with several
+  // shops would be a guess
+  if (!area) return undefined;
+  const near = (await nominatim(company, 10, PERUGIA_VIEWBOX)).filter((h) => {
+    const c = coordsOf(h);
+    return ok(h) && c !== null && haversineKm(c, area) <= NEAR_AREA_KM;
+  });
+  const first = coordsOf(near[0]);
+  if (!first || near.some((h) => haversineKm(first, coordsOf(h) ?? first) > 1)) return undefined;
+  return near[0];
 }
 
 export async function checkCompany(job: JobRow, defaultTown: string): Promise<CompanyCheck | null> {
@@ -59,10 +77,12 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   let cached = getCompany(key);
   // (found before positions were stored: looked up again for its coordinates)
   const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000
-    || (cached.found === 1 && cached.lat === null);
+    || (cached.found === 1 && cached.lat === null) || (cached.found === 0 && cached.lookup_v < LOOKUP_VERSION)
+    || cached.lookup_v === 2;
   if (stale) {
     try {
-      const hit = await lookup(job.company, where);
+      const area = job.location ? await placeCoords(job.location) : null;
+      const hit = await lookup(job.company, where, area);
       saveCompany({
         key,
         found: hit ? 1 : 0,
@@ -71,7 +91,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
         address: hit ? hit.display_name.split(',').slice(0, 5).join(',').trim() : null,
         lat: coordsOf(hit)?.lat ?? null,
         lon: coordsOf(hit)?.lon ?? null,
-      });
+      }, LOOKUP_VERSION);
       cached = getCompany(key);
     } catch (err) {
       // Service down or refusing: not cached, retried next time; judged without it ("lookup
@@ -82,7 +102,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
 
   return {
     name: job.company,
-    isAgency: AGENCIES.test(normalize(job.company)),
+    isAgency: isStaffingAgency(job.company),
     osm: cached
       ? {
           found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address,

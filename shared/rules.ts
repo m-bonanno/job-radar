@@ -1,6 +1,6 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
-import type { Match } from './types.ts';
+import type { Commute, Match, Shift, TransitDay } from './types.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -58,4 +58,62 @@ export function mapsSearchUrl(query: string): string {
 export function jobMapsUrl(m: Pick<Match, 'companyAddress' | 'company' | 'location'>): string | undefined {
   const query = m.companyAddress ?? [m.company, m.location].filter(Boolean).join(', ');
   return query ? mapsSearchUrl(query) : undefined;
+}
+
+// Lowercase, no accents, words separated by single spaces
+const plain = (s: string | null | undefined) =>
+  (s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+const PART_TIME = /(?:^| )(?:part ?time|parttime|pt|(?:1\d|2\d|3[0-4]) ore(?! su 24)(?! 24))(?: |$)/;
+const FULL_TIME = /(?:^| )(?:full ?time|fulltime|tempo pieno|40 ore)(?: |$)/;
+
+/**
+ * Is it a part-time job? From the contract field or the title; from the description only when
+ * it doesn't also speak of full time. Whole words: "part-time", "part time", "PT", "20 ore"...
+ * ("24 ore su 24" is round-the-clock service, not a part-time week).
+ */
+export function isPartTime(job: { contract?: string | null; title?: string | null; description?: string | null }): boolean {
+  if (PART_TIME.test(plain(job.contract)) || PART_TIME.test(plain(job.title))) return true;
+  if (FULL_TIME.test(plain(job.contract)) || FULL_TIME.test(plain(job.title))) return false;
+  const d = plain(job.description);
+  return PART_TIME.test(d) && !FULL_TIME.test(d);
+}
+
+// Staffing agencies and aggregators: real companies, but the employer is someone else
+const AGENCIES = /(?:^| )(?:adecco|randstad|gi group|manpower|umana|openjobmetis|synergie|etjca|temporary|orienta|lavoropiu|during|e work|ework|start people|staff spa|maw|tempor|impiegando|jobtech|kelly)(?: |$)/;
+
+/** A staffing agency: its address is not where the work is */
+export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
+
+/** Usual hours when the profile doesn't say: full time 9-18, part time 9-13, weekdays in the school period */
+export const DEFAULT_COMMUTE: Commute = {
+  day: 'weekday-school',
+  fullTime: { start: '09:00', end: '18:00' },
+  partTime: { start: '09:00', end: '13:00' },
+};
+
+/** The hours assumed for a job: the profile's part-time or full-time ones */
+export function assumedShift(commute: Commute | undefined, partTime: boolean): Shift {
+  const c = commute ?? DEFAULT_COMMUTE;
+  return partTime ? c.partTime : c.fullTime;
+}
+
+/** "08:05" -> 485; undefined when not a valid time */
+export function parseHHMM(s: string | undefined): number | undefined {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s ?? '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
+}
+
+/** Days to choose from for the bus itineraries (the timetable differs on each) */
+export const TRANSIT_DAY_LABEL: Record<TransitDay, string> = {
+  'weekday-school': 'Lunedì-venerdì (periodo scolastico)',
+  'weekday-holiday': 'Lunedì-venerdì (vacanze scolastiche)',
+  saturday: 'Sabato (periodo scolastico)',
+  sunday: 'Domenica e festivi',
+};
+
+/** Google Maps directions by public transport (no API key); opened by the user in their browser */
+export function mapsDirectionsUrl(origin: string, destination: string): string {
+  const q = new URLSearchParams({ api: '1', origin, destination, travelmode: 'transit' });
+  return `https://www.google.com/maps/dir/?${q}`;
 }
