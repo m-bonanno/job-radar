@@ -41,6 +41,11 @@ export function App() {
     }
     return count;
   }, [matches]);
+  // Titles of the well-scored postings: search suggestions related to what the radar found
+  const goodTitles = useMemo(
+    () => matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= 60).map((m) => ({ track: m.track, title: m.title })),
+    [matches],
+  );
   const aiDown = status !== undefined && !status.llm.healthy;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'jobs', label: 'Annunci' },
@@ -111,7 +116,7 @@ export function App() {
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
-            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} onSaved={patchProfile} onNew={() => setCreating(true)}
+            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               setTab('jobs');
               void reload();

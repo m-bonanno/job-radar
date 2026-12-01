@@ -6,6 +6,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
+import { ApplyPanel } from './ApplyPanel.tsx';
 import { Reasons } from './Reasons.tsx';
 
 /** Everything that is one click away: all reasons, the company check, the description, secondary actions */
@@ -18,10 +19,15 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
   // The list doesn't carry descriptions: load it when the panel opens (again once the job is scored,
   // the scorer may have fetched the full text meanwhile)
   const [description, setDescription] = useState<string | null | undefined>(m.description);
+  const [full, setFull] = useState<Match>();
   useEffect(() => {
     let alive = true;
     api.match(m.profileId, m.jobId)
-      .then((full) => alive && setDescription(full.description ?? null))
+      .then((f) => {
+        if (!alive) return;
+        setDescription(f.description ?? null);
+        setFull(f);
+      })
       .catch(() => alive && setDescription(null));
     return () => {
       alive = false;
@@ -63,6 +69,8 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
             .filter(Boolean).join(' · ')}
         </p>
       )}
+
+      {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} />}
 
       {description === undefined
         ? <p className="muted small">Caricamento descrizione…</p>

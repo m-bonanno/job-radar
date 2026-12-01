@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
-import type { JobFacts, Match } from '../../../shared/types.ts';
+import type { CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
+import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
 export const db = new DatabaseSync(resolve(config.dataDir, 'job-radar.db'));
@@ -139,6 +140,8 @@ addColumn('matches', 'work_lon', 'REAL');
 // Door-to-door minutes by bus with the profile's default hours, and what it was computed for
 addColumn('matches', 'bus_minutes', 'INTEGER');
 addColumn('matches', 'bus_key', 'TEXT');
+// Cover letter written for this job (JSON CoverLetter)
+addColumn('matches', 'letter', 'TEXT');
 
 // Role labels were feminine before they became "/a" forms: convert the stored ones (idempotent, cheap)
 {
@@ -578,8 +581,16 @@ export function getMatch(jobId: string, profileId: string, withDescription = fal
   ).get(companySince(), jobId, profileId) as Record<string, unknown> | undefined;
   if (!row) return undefined;
   const view = toView(row);
-  if (withDescription) view.description = (row.description as string | null) ?? null;
+  if (withDescription) {
+    view.description = (row.description as string | null) ?? null;
+    view.contacts = extractContacts(view.description ?? '');
+    view.letter = typeof row.letter === 'string' ? (JSON.parse(row.letter) as CoverLetter) : null;
+  }
   return view;
+}
+
+export function saveLetter(jobId: string, profileId: string, letter: CoverLetter): void {
+  db.prepare('UPDATE matches SET letter = ? WHERE job_id = ? AND profile_id = ?').run(JSON.stringify(letter), jobId, profileId);
 }
 
 function toView(r: Record<string, unknown>): MatchView {

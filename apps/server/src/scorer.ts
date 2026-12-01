@@ -213,10 +213,10 @@ async function complete<T = Partial<Score>>(body: string): Promise<T> {
  * One small JSON answer from the local LLM, shaped by a JSON schema (the grammar keeps it to
  * the schema: enums can only pick listed values). Retried once on a cut-off or malformed answer.
  */
-export async function askJson<T>(system: string, user: string, name: string, schema: object, maxTokens = 300): Promise<T> {
+export async function askJson<T>(system: string, user: string, name: string, schema: object, maxTokens = 300, temperature = 0): Promise<T> {
   const body = JSON.stringify({
     model: currentModel(),
-    temperature: 0,
+    temperature,
     max_tokens: maxTokens,
     messages: [
       { role: 'system', content: system },

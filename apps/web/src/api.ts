@@ -1,4 +1,4 @@
-import type { AppSettings, AreaPlaces, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { AppSettings, AreaPlaces, CoverLetter, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -34,6 +34,10 @@ export const api = {
   removeModel: (id: string) => call<ModelsState>('/api/models/remove', post({ id })),
   /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
   areas: (profileId: string) => call<AreaPlaces>(`/api/areas?profile=${enc(profileId)}`),
+  /** Has the local AI write a cover letter for this job (can take a minute) */
+  writeLetter: (m: Match) => call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, { method: 'POST' }),
+  saveLetter: (m: Match, letter: Pick<CoverLetter, 'subject' | 'email' | 'message'>) =>
+    call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, { method: 'PUT', body: JSON.stringify(letter) }),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),
   /** One match with the full description */
   match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),

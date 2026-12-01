@@ -7,11 +7,12 @@ import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
   getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
-  saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData,
+  saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
 import { matchesCsv } from './export.ts';
+import { editedLetter, writeLetter } from './letter.ts';
 import { appSettings, updateSettings } from './settings.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
@@ -227,6 +228,31 @@ const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
 app.get<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId', async (req, reply) => {
   const match = getMatch(req.params.jobId, req.params.profileId, true);
   return match ?? reply.code(404).send({ error: 'non trovato' });
+});
+
+// Cover letter for one job: written by the local AI (can take a minute), then editable
+app.post<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+  const { jobId, profileId } = req.params;
+  const profile = getProfile(profileId);
+  const job = getJob(jobId);
+  if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+  if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
+  try {
+    const letter = await writeLetter(job, profile);
+    saveLetter(jobId, profileId, letter);
+    return letter;
+  } catch (err) {
+    return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+app.put<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+  const { jobId, profileId } = req.params;
+  if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+  const letter = editedLetter(req.body);
+  if (typeof letter === 'string') return reply.code(400).send({ error: letter });
+  saveLetter(jobId, profileId, letter);
+  return letter;
 });
 
 app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: unknown } | undefined }>(

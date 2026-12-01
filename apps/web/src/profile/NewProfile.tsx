@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { SEARCH_GROUPS } from '../../../../shared/suggestions.ts';
+import { relatedGroups } from '../../../../shared/suggestions.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { TermsPicker } from './TermsPicker.tsx';
-
-const SUGGESTIONS = SEARCH_GROUPS.map((g) => ({ heading: g.area, words: g.words }));
 
 /** First steps for a new profile: who, where, which jobs. Everything else is set in the Profile tab. */
 export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => void; onCancel?: () => void }) {
@@ -41,7 +39,7 @@ export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => v
           <span>Che lavori cerchi?</span>
           <small className="hint">Tocca un suggerimento o scrivi un lavoro e premi Invio.</small>
           <TermsPicker terms={queries} onChange={setQueries} label="Lavori da cercare" placeholder="Scrivi un lavoro, es. impiegata"
-            suggestions={SUGGESTIONS} />
+            suggestions={relatedGroups(queries).map(({ group, related }) => ({ heading: group.area, words: group.words, related }))} />
         </div>
         <div className="add-row">
           <button type="submit" className="btn primary" disabled={create.busy || !name.trim() || !town.trim() || !queries.length}>

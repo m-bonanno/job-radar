@@ -10,17 +10,20 @@ import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
-import { SEARCH_GROUPS } from '../../../../shared/suggestions.ts';
+import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { DEFAULT_COMMUTE, usesTravel } from '../../../../shared/rules.ts';
 
-const SEARCH_SUGGESTIONS = SEARCH_GROUPS.map((g) => ({ heading: g.area, words: g.words }));
-
-/** Suggestion groups for a track, the areas it already searches in first ("commessa" -> Vendita) */
-function suggestionsFor(queries: string[]) {
-  const mine = new Set(queries.map((q) => q.toLowerCase()));
-  const overlap = (words: string[]) => words.filter((w) => mine.has(w.toLowerCase())).length;
-  return [...SEARCH_SUGGESTIONS].sort((a, b) => overlap(b.words) - overlap(a.words));
+/**
+ * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
+ * areas related to what it already searches; the other areas only when asked for.
+ */
+function suggestionsFor(queries: string[], titles: string[]) {
+  const fromPostings = titleSuggestions(titles);
+  return [
+    ...(fromPostings.length ? [{ heading: 'Dagli annunci trovati', words: fromPostings, related: true }] : []),
+    ...relatedGroups(queries).map(({ group, related }) => ({ heading: group.area, words: group.words, related })),
+  ];
 }
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
@@ -45,11 +48,13 @@ export function ProfileView(props: {
   seenPlaces: string[];
   /** Postings each excluded word has discarded, by lower-case word without "*" */
   exclusionCounts: Record<string, number>;
+  /** Titles of the well-scored postings, by track: search suggestions related to what was found */
+  goodTitles: { track: string | null; title: string }[];
   onSaved: (p: Profile) => void;
   onNew: () => void;
   onDeleted: () => void;
 }) {
-  const { profile, telegramConfigured, seenPlaces, exclusionCounts, onSaved, onNew, onDeleted } = props;
+  const { profile, telegramConfigured, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -99,7 +104,7 @@ export function ProfileView(props: {
           <div key={t.id} className="track">
             <h3>{t.priority === 1 && <span className="star" title="Ruolo preferito">★ </span>}{t.label}</h3>
             <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. impiegata"
-              suggestions={suggestionsFor(t.queries)} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
+              suggestions={suggestionsFor(t.queries, goodTitles.filter((g) => g.track === t.id).map((g) => g.title))} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
               onChange={(queries) => set('tracks', draft.tracks.map((x, j) => (j === i ? { ...x, queries } : x)))} />
           </div>
         ))}

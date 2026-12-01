@@ -43,6 +43,14 @@ export const SEARCH_GROUPS: SearchGroup[] = [
       'addetto confezionamento', 'operaia', 'operaio', 'addetta produzione', 'addetto produzione', 'carrellista',
     ],
   },
+  {
+    area: 'Informatica',
+    words: [
+      'sviluppatore', 'developer', 'software developer', 'software engineer', 'backend developer', 'frontend developer',
+      'full stack developer', 'web developer', 'devops engineer', 'data analyst', 'data engineer', 'sistemista',
+      'tecnico informatico', 'help desk', 'qa tester',
+    ],
+  },
   { area: 'Pulizie', words: ['addetta pulizie', 'addetto pulizie', 'pulizie uffici', 'colf', 'governante'] },
   {
     area: 'Assistenza alla persona',
@@ -81,3 +89,41 @@ export const EXCLUDE_PRESETS: ExcludePreset[] = [
   { word: 'automunit*', why: 'Serve un\'auto tua (utile se ti muovi con i mezzi pubblici).' },
   { word: 'notturn*', why: 'Lavoro di notte. Scarta anche "niente turni notturni".' },
 ];
+
+/** Words too generic to say two job names are related ("addetta vendite" vs "addetta pulizie") */
+const GENERIC = new Set(['addetta', 'addetto', 'operatrice', 'operatore', 'impiegata', 'impiegato', 'assistente',
+  'responsabile', 'per', 'con', 'della', 'del', 'dei', 'alla', 'junior', 'senior']);
+const tokens = (s: string) => s.toLowerCase().split(/[^a-zà-ù0-9]+/).filter((t) => t.length > 2 && !GENERIC.has(t));
+
+/**
+ * The curated groups related to what a list already has: each scored by the words it shares with it
+ * ("backend developer" -> Informatica). A list still empty gets the two most common areas.
+ */
+export function relatedGroups(queries: string[]): { group: SearchGroup; related: boolean }[] {
+  const mine = new Set(queries.flatMap(tokens));
+  if (!mine.size) return SEARCH_GROUPS.map((group, i) => ({ group, related: i < 2 }));
+  const score = (g: SearchGroup) => g.words.flatMap(tokens).filter((t) => mine.has(t)).length;
+  return SEARCH_GROUPS
+    .map((group) => ({ group, related: score(group) > 0, s: score(group) }))
+    .sort((a, b) => b.s - a.s)
+    .map(({ group, related }) => ({ group, related }));
+}
+
+/**
+ * Search words from the postings already found: short titles that recur among the well-scored jobs
+ * of a track, lower-cased, without "(m/f)" and the like. Computed in the browser from loaded data.
+ */
+export function titleSuggestions(titles: string[], limit = 10): string[] {
+  const count = new Map<string, number>();
+  for (const raw of titles) {
+    const t = raw.toLowerCase()
+      .replace(/\(.*?\)|\[.*?\]/g, ' ')
+      .replace(/\b(m\/f|f\/m|m\/w|h\/f|full[- ]time|part[- ]time|junior|senior|jr|sr)\b/g, ' ')
+      .split(/\s[-–|:]\s|[,;]/)[0]!
+      .replace(/\s+/g, ' ').trim();
+    const words = t.split(' ');
+    if (words.length < 1 || words.length > 4 || t.length < 4) continue;
+    count.set(t, (count.get(t) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).map(([t]) => t).slice(0, limit);
+}

@@ -8,6 +8,8 @@ const SHOWN = 8;
 export interface SuggestionGroup {
   heading?: string;
   words: string[];
+  /** Related to what the list already has: shown in the short row; the others only when expanded */
+  related?: boolean;
 }
 
 /**
@@ -52,8 +54,10 @@ export function TermsPicker(props: {
 
   const free = (words: string[]) => words.filter((w) => !has(terms, w) && !has(taken, w));
   const groups = (suggestions ?? []).map((g) => ({ ...g, words: free(g.words) })).filter((g) => g.words.length);
-  const first = groups.flatMap((g) => g.words).slice(0, SHOWN);
+  const relatedGroups = groups.filter((g) => g.related !== false);
+  const first = relatedGroups.flatMap((g) => g.words).slice(0, SHOWN);
   const more = groups.reduce((n, g) => n + g.words.length, 0) > first.length;
+  const shownGroups = all ? groups : [];
   const chip = (w: string) => (
     <button key={w} type="button" className="suggestion" aria-label={`Aggiungi ${w}`} onClick={() => addWords([w])}>
       + {w}
@@ -98,9 +102,9 @@ export function TermsPicker(props: {
       {groups.length > 0 && (
         <div className="suggestions">
           {!all ? (
-            <div className="suggestion-row"><span className="muted small">Suggeriti:</span>{first.map(chip)}</div>
+            first.length > 0 && <div className="suggestion-row"><span className="muted small">Suggeriti:</span>{first.map(chip)}</div>
           ) : (
-            groups.map((g) => (
+            shownGroups.map((g) => (
               <div key={g.heading ?? 'all'} className="suggestion-row">
                 {g.heading && <span className="muted small suggestion-head">{g.heading}</span>}
                 {g.words.map(chip)}
@@ -109,7 +113,7 @@ export function TermsPicker(props: {
           )}
           {more && (
             <button type="button" className="link small" onClick={() => setAll((a) => !a)}>
-              {all ? 'Meno suggerimenti' : 'Altri suggerimenti'}
+              {all ? 'Meno suggerimenti' : first.length ? 'Altri suggerimenti' : 'Suggerimenti di altre aree'}
             </button>
           )}
         </div>

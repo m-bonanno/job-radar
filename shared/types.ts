@@ -84,6 +84,24 @@ export interface Commute extends Shifts {
   weekend: Shifts;
 }
 
+/** Ways to apply written in a posting */
+export interface Contacts {
+  emails: string[];
+  phones: string[];
+}
+
+/** A cover letter for one job, written by the local AI from the CV and the posting, editable */
+export interface CoverLetter {
+  subject: string;
+  /** For an email */
+  email: string;
+  /** Short version for a message (LinkedIn, WhatsApp, a contact form) */
+  message: string;
+  /** ISO time it was written or last edited */
+  updatedAt: string;
+  edited: boolean;
+}
+
 /** A job as seen by one profile: the job, its score and what the user did with it */
 export interface Match {
   jobId: string;
@@ -108,6 +126,10 @@ export interface Match {
   notifiedAt: string | null;
   /** Full posting text: only in GET /api/matches/:profileId/:jobId (not in lists or live updates) */
   description?: string | null;
+  /** Email addresses and phone numbers written in the posting: only in GET /api/matches/:profileId/:jobId */
+  contacts?: Contacts;
+  /** The cover letter written for this job, if any: only in GET /api/matches/:profileId/:jobId */
+  letter?: CoverLetter | null;
   trust: number | null;
   trustNotes: string[];
   /** Address of the company from OpenStreetMap, when found */
