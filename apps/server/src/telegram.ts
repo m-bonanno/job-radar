@@ -40,7 +40,7 @@ export async function botCall<T>(
 // seconds apart, so the channel stays well under Telegram's ~20 messages per minute.
 let queue: Promise<unknown> = Promise.resolve();
 let lastSentAt = 0;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 /** Send an HTML message to the channel, with buttons if given; returns its message id */
 export function sendTelegram(html: string, keyboard?: Keyboard): Promise<number> {

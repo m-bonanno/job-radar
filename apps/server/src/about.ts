@@ -17,7 +17,7 @@ export { companyDomain };
 // Brave's terms don't allow storing search results: they are used for the summary and then dropped.
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 // ---- the company's website ---------------------------------------------------------------
 

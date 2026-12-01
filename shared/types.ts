@@ -50,6 +50,10 @@ export interface Profile {
   exclude: { keywords: string[] };
   languages: string;
   notes: string;
+  /** Year of birth (optional, stays local): apprenticeships are only up to 29 years of age */
+  birthYear?: number;
+  /** Receives NASpI (unemployment benefit): an apprenticeship is then possible at any age */
+  naspi?: boolean;
   /** CV files relative to private/ */
   cvFiles: string[];
   notify: Notify;

@@ -1,4 +1,4 @@
-import { isExcerptText, JOB_ROLES, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN } from '../../../shared/rules.ts';
+import { ageRange, isExcerptText, JOB_ROLES, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN } from '../../../shared/rules.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { currentModel } from './models.ts';
@@ -44,13 +44,20 @@ function travelLine(profile: Profile): string {
   return `Gets to work by: ${modes}${noCar}`;
 }
 
+/** "Age: 31-32 (receives NASpI)\n", empty when the year of birth isn't given */
+function ageLine(profile: Profile): string {
+  const age = ageRange(profile.birthYear);
+  if (!age) return '';
+  return `Age: ${age[0]}-${age[1]}${profile.naspi ? ' (receives NASpI unemployment benefit)' : ''}\n`;
+}
+
 /** Worth retrying in a few minutes: network error, timeout, 5xx (e.g. 503 while the model reloads), bad output */
 export class LlmTransientError extends Error {}
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 3;
 
 /**
  * Text written by others (postings, web pages) goes inside tags; lines that imitate our own section
@@ -87,6 +94,7 @@ Hard rules (score 20 or less):
 - Postings reserved to "categorie protette" (L. 68/99) or to people registered in special lists, unless the candidate profile says they qualify.
 - A required degree, professional register, licence or specific certification the CV doesn't show.
 - A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above the candidate's experience.
+- An apprenticeship ("apprendistato") when the candidate is 30 or older and doesn't receive NASpI: in Italy apprentices are hired only up to 29 years of age (at any age only with NASpI).
 Use the whole scale: most postings are NOT a 90. Reserve 90+ for postings that match the candidate's past roles almost exactly.
 
 Separately, rate "trust" from 0 to 100: how genuine and concrete the posting itself looks, regardless of the fit
@@ -125,7 +133,7 @@ Example reasons: "${firstName} ha già fatto accoglienza e agenda in uno studio"
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
 Reachable places: ${profile.location.allowedPlaces.join(', ')}
 NOT reachable (a job based there is a blocking problem): ${(profile.location.blockedPlaces ?? []).join(', ') || 'none'}
-Hours: ${profile.hours.join(', ')}${profile.shiftsOk ? '; shifts and weekends OK' : ''}
+${ageLine(profile)}Hours: ${profile.hours.join(', ')}${profile.shiftsOk ? '; shifts and weekends OK' : ''}
 ${travelLine(profile)}
 Languages: ${profile.languages}
 Tracks:

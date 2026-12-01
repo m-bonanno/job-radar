@@ -206,7 +206,7 @@ Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies 
 ### Development
 
 - `npm run typecheck` (both workspaces) and `npm test` (Node's test runner) before committing.
-- `npm run eval` scores 29 invented postings with the real prompt and model and compares the results with
+- `npm run eval` scores 30 invented postings with the real prompt and model and compares the results with
   `apps/server/eval/baseline.json`: run it before changing the scoring prompt, the rules or the model.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by commitlint; subject in
   lower case, header ≤ 100 chars.

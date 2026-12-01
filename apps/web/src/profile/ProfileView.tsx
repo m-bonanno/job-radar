@@ -110,6 +110,26 @@ export function ProfileView(props: {
           setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
           setRescoreHint(true);
         }} />
+        <div className="field">
+          <span>Anno di nascita (facoltativo)</span>
+          <small className="hint">
+            Serve per l'apprendistato: si può fare solo fino a 29 anni, a ogni età solo per chi prende la NASpI. Resta su
+            questo computer.
+          </small>
+          <div className="add-row">
+            <input type="number" className="narrow" min={1940} max={new Date().getFullYear() - 14} placeholder="es. 1990"
+              aria-label="Anno di nascita" value={draft.birthYear ?? ''}
+              onChange={(e) => {
+                const y = e.target.valueAsNumber;
+                set('birthYear', Number.isFinite(y) ? Math.round(y) : undefined);
+              }} />
+            <label className="check">
+              <input type="checkbox" checked={draft.naspi ?? false}
+                onChange={(e) => set('naspi', e.target.checked || undefined)} />
+              Prendo la NASpI (indennità di disoccupazione)
+            </label>
+          </div>
+        </div>
       </div>
 
       <div className="section">
@@ -302,7 +322,7 @@ function homeStatus(saved: Profile, draft: Profile, warning: string | undefined)
 /** Did a change touch what the AI reads to score (not the search words, alerts or the address)? */
 function scoringChanged(a: Profile, b: Profile): boolean {
   const pick = (p: Profile) => JSON.stringify([
-    p.name, p.notes, p.languages, p.hours, p.shiftsOk, p.travel, p.cvFiles,
+    p.name, p.notes, p.languages, p.hours, p.shiftsOk, p.travel, p.cvFiles, p.birthYear, p.naspi,
     p.tracks.map((t) => [t.id, t.label, t.priority]), p.location.label, p.location.allowedPlaces, p.location.blockedPlaces,
     p.location.allowRemote,
   ]);

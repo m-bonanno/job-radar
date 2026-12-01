@@ -316,3 +316,31 @@ export function displayTitle(title: string): string {
 
 /** Where a posting comes from, for people (cards, CSV) */
 export const SOURCE_LABEL: Record<string, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire', manual: 'Aggiunto da te' };
+
+// ---- apprenticeship and age ------------------------------------------------------------------
+// In Italy an apprenticeship ("apprendistato professionalizzante") can start only up to 29 years of
+// age, except for people receiving an unemployment benefit (NASpI), who can be hired as apprentices
+// at any age (d.lgs. 81/2015, art. 44 and 47).
+
+/** Age from the year of birth: [min, max] (the birthday may not have come yet this year) */
+export function ageRange(birthYear: number | undefined, now = new Date()): [number, number] | null {
+  if (!birthYear) return null;
+  const years = now.getFullYear() - birthYear;
+  return [years - 1, years];
+}
+
+const APPRENTICE = /\b(contratto (di|in) apprendistato|in apprendistato|apprendistato professionalizzante|con apprendistato)\b/i;
+
+/** Is the job offered as an apprenticeship (from the facts read by the AI, the contract field, the title or the text)? */
+export function isApprenticeship(job: { facts?: { contract?: string | null } | null; contract?: string | null; title?: string | null; description?: string | null }): boolean {
+  return job.facts?.contract === 'apprendistato' || /apprendist/i.test(job.contract ?? '') || /apprendist/i.test(job.title ?? '')
+    || APPRENTICE.test(job.description ?? '');
+}
+
+/** Why an apprenticeship doesn't fit the profile: 'too-old' (blocking), 'maybe' (turns 30 this year), or null */
+export function apprenticeshipProblem(profile: { birthYear?: number; naspi?: boolean }, now = new Date()): 'too-old' | 'maybe' | null {
+  const age = ageRange(profile.birthYear, now);
+  if (!age || profile.naspi) return null;
+  if (age[0] >= 30) return 'too-old';
+  return age[1] >= 30 ? 'maybe' : null;
+}

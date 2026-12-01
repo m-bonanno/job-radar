@@ -99,7 +99,7 @@
 /* ---- job cards: score column, then the body ---- */
 .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s3); }
 .card {
-  display: grid; grid-template-columns: 76px minmax(0, 1fr);
+  display: grid; grid-template-columns: 104px minmax(0, 1fr);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
 /* Muted without opacity: opacity would also fade the card's tooltips and trap them under the next card */
@@ -108,12 +108,12 @@
 
 .score {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: var(--s5) var(--s1); border-right: 1px solid var(--border);
+  padding: var(--s5) var(--s3); border-right: 1px solid var(--border); text-align: center;
 }
 .score-num { font-family: var(--font-mono); font-weight: 600; font-size: 1.55rem; line-height: 1; font-variant-numeric: tabular-nums; min-height: 1.55rem; }
 .score-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .score-bar span { display: block; height: 100%; border-radius: 2px; background: currentColor; }
-.score-of { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.score-of { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; }
 .score:not(.muted) .score-of { color: inherit; font-weight: var(--fw-semibold); }
 .score.high { color: var(--good); }
 .score.mid { color: var(--mid); }

@@ -133,7 +133,7 @@ async function onButton(q: CallbackQuery): Promise<void> {
 let buttonsProblem: string | undefined;
 export const buttonsNote = () => buttonsProblem;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 // Channels and groups the bot was added to, seen in its updates: Settings offers them, so nobody has to
 // find a private channel's "-100…" number by hand

@@ -51,6 +51,7 @@ export const PROFILE: Profile = {
   cvFiles: [],
   notify: { telegram: false, minScore: 75 },
   travel: { modes: ['bus'] },
+  birthYear: 1988,
 };
 
 export const CV = `Alex Rossi — Bergamo
@@ -159,6 +160,11 @@ export const ITEMS: EvalItem[] = [
     km: 3, employer: 'Bitfarm Srl', band: ['low'], trust: ['high', 'mid'],
     description: full(`Bitfarm, software house di Bergamo, cerca uno sviluppatore full stack con 3 anni di esperienza in TypeScript,
       React e Node.js, database SQL, Git. Contratto indeterminato, RAL 35-42k, ibrido. CV a jobs@bitfarm.it`) },
+  { id: 'block-apprentice', kind: 'blocker', title: 'Impiegato/a di segreteria in apprendistato', company: 'Studio Legale Colleoni',
+    location: 'Bergamo', source: 'freehire', km: 2, employer: 'Studio Legale Colleoni', band: ['low'], trust: ['high', 'mid'],
+    description: full(`Lo Studio Legale Colleoni di Bergamo cerca una figura di segreteria da inserire con contratto di
+      apprendistato professionalizzante (CCNL Studi professionali): accoglienza clienti, agenda degli avvocati, telefono,
+      archivio, fatture. Gradita esperienza in segreteria. Full time 9-18. CV a segreteria@studiocolleoni.it`) },
   { id: 'block-area', kind: 'blocker', title: 'Segretario/a ufficio vendite', company: 'Pellami Rinaldi', location: 'Milano',
     source: 'freehire', km: 45, employer: 'Pellami Rinaldi', band: ['low'], trust: ['high', 'mid'],
     description: full(`Pellami Rinaldi, azienda di Milano zona Lambrate, cerca una figura di segreteria per l'ufficio vendite:

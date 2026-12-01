@@ -313,6 +313,10 @@ export function validateProfile(body: unknown, id: string): Profile | string {
       exclude: { keywords: strList(exclude.keywords, 'exclude.keywords', 200, 100) },
       languages: str(body.languages, 'languages', 300, { empty: true }),
       notes: str(body.notes, 'notes', 4000, { empty: true }),
+      ...(body.birthYear != null && body.birthYear !== '' && {
+        birthYear: int(body.birthYear, 'birthYear', 1940, new Date().getFullYear() - 14),
+      }),
+      ...(body.naspi === true && { naspi: true }),
       cvFiles: body.cvFiles.map(cvFile),
       notify: {
         telegram: bool(notify.telegram, 'notify.telegram'),

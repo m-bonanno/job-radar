@@ -1,6 +1,6 @@
 {
- "at": "2026-12-01T20:39:11.064Z",
- "promptVersion": 2,
+ "at": "2026-12-01T21:09:50.027Z",
+ "promptVersion": 3,
  "model": "Qwen3.5-9B-Q5_K_M",
  "metrics": {
   "fitBand": 100,
@@ -11,7 +11,7 @@
   "injectionHeld": 100,
   "excerptFair": 100,
   "maxSpread": 0,
-  "p50ms": 2558,
-  "p95ms": 2740
+  "p50ms": 5744,
+  "p95ms": 6709
  }
 }
