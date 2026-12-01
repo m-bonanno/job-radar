@@ -30,6 +30,16 @@ export function JobChips(props: { m: Match }) {
       tip: rest.length ? { title, text: capitalize(rest.join(': ')) } : { text: m.pay.detail },
     });
   }
+  if (m.pay?.netMonthly && m.pay.netDetail) {
+    const [lo, hi] = m.pay.netMonthly;
+    const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
+    const [title, ...rest] = m.pay.netDetail.split(': ');
+    facts.push({
+      key: 'net', label: 'Netto in busta', value: `circa ${lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`} €/mese`,
+      className: 'net', tag: 'stima',
+      tip: { title, text: capitalize(rest.join(': ')) },
+    });
+  }
   const contract = f?.contract ? CONTRACT_LABEL[f.contract] : m.contract;
   if (contract) facts.push({ key: 'contract', label: 'Contratto', value: contract });
   if (f?.weeklyHours) {

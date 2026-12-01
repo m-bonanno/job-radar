@@ -164,6 +164,10 @@ export interface PayView {
   estimated: boolean;
   /** Yearly gross range in euro when it can be worked out, for sorting and comparing */
   ral: [number, number] | null;
+  /** Estimated monthly take-home pay (netto in busta), from the yearly gross; null without one */
+  netMonthly: [number, number] | null;
+  /** Italian explanation of the net estimate and its assumptions */
+  netDetail: string | null;
 }
 
 /** A place near the profile's town, with its distance from the town centre */

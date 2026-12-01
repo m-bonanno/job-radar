@@ -143,6 +143,7 @@
 .job-fact dd { margin: 1px 0 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .job-fact.pay dd { color: var(--good); font-weight: var(--fw-semibold); }
 .job-fact.pay.is-estimate dd { color: var(--text); }
+.job-fact.net dd { color: var(--text); }
 .fact-tag {
   font-size: 10px; font-weight: var(--fw-bold); letter-spacing: 0.05em; text-transform: uppercase;
   padding: 0 5px; border-radius: 3px; background: var(--amber-soft); color: var(--amber-text);

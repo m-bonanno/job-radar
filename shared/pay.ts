@@ -177,6 +177,52 @@ function range(min: number, max: number, fmt: (n: number) => string): string {
 const PERIOD_UNIT: Record<PayPeriod, string> = { year: 'anno', month: 'mese', day: 'giorno', hour: 'ora' };
 const PER_PERIOD: Record<PayPeriod, string> = { year: "all'anno", month: 'al mese', day: 'al giorno', hour: "all'ora" };
 
+// ---- Estimated take-home pay (netto in busta paga) ------------------------------------------------
+
+/**
+ * Yearly take-home pay of a private-sector employee from the yearly gross (RAL), 2026 rules, no
+ * dependants, average local surcharges. An estimate: the real payslip also depends on the region,
+ * the town, family and other income. Sources: Legge di Bilancio 2025 and 2026 (IRPEF 23/33/43%,
+ * art. 13 TUIR deductions, the cuneo fiscale's exempt sum and extra deduction), INPS 9.19%.
+ */
+export function netYearly(ral: number, apprentice = false): number {
+  if (!(ral > 0)) return 0;
+  const inps = ral * (apprentice ? 0.0584 : 0.0919);
+  const income = ral - inps;
+  // IRPEF by brackets (2026: the middle one went from 35% to 33%)
+  const gross = Math.min(income, 28_000) * 0.23
+    + Math.max(0, Math.min(income, 50_000) - 28_000) * 0.33
+    + Math.max(0, income - 50_000) * 0.43;
+  // Deduction for employees (art. 13 TUIR)
+  const deduction = income <= 15_000 ? 1955
+    : income <= 28_000 ? 1910 + 1190 * ((28_000 - income) / 13_000)
+    : income <= 50_000 ? 1910 * ((50_000 - income) / 22_000)
+    : 0;
+  // Cuneo fiscale: up to 20,000 an exempt sum paid on top; 20,000-40,000 an extra deduction
+  const exempt = income <= 8_500 ? income * 0.071 : income <= 15_000 ? income * 0.053 : income <= 20_000 ? income * 0.048 : 0;
+  const extra = income > 20_000 && income <= 32_000 ? 1000 : income > 32_000 && income < 40_000 ? 1000 * ((40_000 - income) / 8_000) : 0;
+  const irpef = Math.max(0, gross - deduction - extra);
+  // Trattamento integrativo: 1,200 a year up to 15,000 when the tax exceeds the deduction less 75
+  const integrativo = income <= 15_000 && gross > deduction - 75 ? 1200 : 0;
+  // Regional and town surcharges: about 2% on average, only when some IRPEF is due
+  const surcharges = irpef > 0 ? income * 0.02 : 0;
+  return income - irpef - surcharges + exempt + integrativo;
+}
+
+const NET_ASSUMPTIONS = 'dipendente privato, nessun familiare a carico, addizionali regionale e comunale medie (circa 2%)';
+
+function withNet(view: Omit<PayView, 'netMonthly' | 'netDetail'>, payments: number, apprentice: boolean, ifGross: boolean): PayView {
+  if (!view.ral) return { ...view, netMonthly: null, netDetail: null };
+  const [lo, hi] = view.ral.map((r) => Math.round(netYearly(r, apprentice) / payments / 10) * 10) as [number, number];
+  return {
+    ...view,
+    netMonthly: [lo, hi],
+    netDetail: `Stima del netto in busta paga: circa ${range(lo, hi, euro)} € al mese per ${payments} mensilità`
+      + `${ifGross ? ', se le cifre dell\'annuncio sono lorde' : ''}. Ipotesi: ${NET_ASSUMPTIONS}`
+      + `${apprentice ? ', contributi da apprendista (5,84%)' : ''}. Regole fiscali 2026.`,
+  };
+}
+
 export interface PayInput {
   /** Salary field from the source (Jooble) */
   salary: string | null;
@@ -197,8 +243,9 @@ export function payView(job: PayInput): PayView | null {
   const stated = ccnlOf(facts?.ccnl);
   const payments = stated?.payments ?? DEFAULT_PAYMENTS;
 
+  const apprentice = facts?.contract === 'apprendistato';
   const pay = facts?.pay ?? parsePay(job.salary);
-  if (pay) return postedPay(pay, payments, hours);
+  if (pay) return withNet(postedPay(pay, payments, hours), payments, apprentice, pay.net === null && pay.period !== 'year');
 
   // Estimate: the CCNL named in the posting (its stated level, else the role's usual one there),
   // else the contract usually applied to the role
@@ -229,16 +276,16 @@ export function payView(job: PayInput): PayView | null {
   const time = hours
     ? ` per ${hours} ore a settimana`
     : partTime ? ' a tempo pieno (per un part-time va ridotta in proporzione alle ore)' : '';
-  return {
+  return withNet({
     label: `RAL ~${thousands(ral)}${partTime && !hours ? ' tempo pieno' : ''}`,
     detail: `Stima, non scritta nell'annuncio: minimo del CCNL ${table.name} per il ${levelName(level)} (${why})${time}, `
       + `${table.payments} mensilità (tabelle da ${step.label}), cioè circa ${euro(monthly * share)} € lordi al mese.`,
     estimated: true,
     ral: [Math.round(ral), Math.round(ral)],
-  };
+  }, table.payments, apprentice, false);
 }
 
-function postedPay(pay: PayAmount, payments: number, hours: number | null): PayView {
+function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit<PayView, 'netMonthly' | 'netDetail'> {
   const weekly = hours ?? FULL_TIME_HOURS;
   const perYear: Record<PayPeriod, number> = { year: 1, month: payments, day: 5 * 52 * (weekly / FULL_TIME_HOURS), hour: weekly * 52 };
   const yearly: [number, number] = [Math.round(pay.min * perYear[pay.period]), Math.round(pay.max * perYear[pay.period])];

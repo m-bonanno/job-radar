@@ -33,7 +33,7 @@ describe('matchesCsv', () => {
   });
 
   it('marks estimated pay', () => {
-    const row = lines(matchesCsv([match({ pay: { label: 'RAL ~25k', detail: '', estimated: true, ral: [25000, 25000] } })], ['saved']))[1]!;
+    const row = lines(matchesCsv([match({ pay: { label: 'RAL ~25k', detail: '', estimated: true, ral: [25000, 25000], netMonthly: null, netDetail: null } })], ['saved']))[1]!;
     assert.match(row, /RAL ~25k \(stima\)/);
   });
 });

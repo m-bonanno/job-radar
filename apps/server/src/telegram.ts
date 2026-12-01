@@ -96,7 +96,8 @@ export function jobMessage(match: MatchView, profile: Profile): string {
     match.company ? `🏢 ${esc(match.company)}` : '',
     match.location ? `📍 ${esc(match.location)}` : '',
     `⭐ <b>${match.score}/100</b>${track ? ` · ${esc(track)}` : ''}`,
-    match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}` : '',
+    match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
+      + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
     '',
     ...match.reasons.map((r) => `✅ ${esc(personalize(r, profile.name))}`),
     ...match.redFlags.map((r) => `⚠️ ${esc(personalize(r, profile.name))}`),

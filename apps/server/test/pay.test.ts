@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { normalizeLevel, parsePay, payView } from '../../../shared/pay.ts';
+import { netYearly, normalizeLevel, parsePay, payView } from '../../../shared/pay.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 
 const facts = (f: Partial<JobFacts>): JobFacts => ({
@@ -93,5 +93,35 @@ describe('normalizeLevel', () => {
     assert.equal(normalizeLevel(4), '4');
     assert.equal(normalizeLevel(0), 'Q');
     assert.equal(normalizeLevel('apprendista'), null);
+  });
+});
+
+describe('netYearly (2026 rules)', () => {
+  // Worked by hand: RAL 25,434 -> INPS 2,337, income 23,097; IRPEF 5,312 - deduction 2,359 - extra 1,000
+  // = 1,953; surcharges 462; net 20,682
+  it('matches a hand calculation in the 23% bracket with the extra deduction', () => {
+    assert.ok(Math.abs(netYearly(25_434) - 20_682) < 5);
+  });
+  it('adds the exempt sum and the trattamento integrativo on low incomes', () => {
+    // income 13,622: exempt 5.3% = 722, integrativo 1,200 -> net above the taxable income
+    assert.ok(netYearly(15_000) > 15_000 - 15_000 * 0.0919);
+  });
+  it('grows with the gross, and apprentices keep more (lower INPS)', () => {
+    assert.ok(netYearly(30_000) > netYearly(28_000));
+    assert.ok(netYearly(25_000, true) > netYearly(25_000));
+  });
+});
+
+describe('payView net estimate', () => {
+  it('gives a monthly net for an estimated RAL, over the CCNL payments', () => {
+    const v = payView({ salary: null, facts: null, roles: ['Segretario/a'] });
+    assert.deepEqual(v?.netMonthly, [1480, 1480]);
+    assert.match(v!.netDetail!, /14 mensilità/);
+  });
+  it('has no net estimate when the posting already says net', () => {
+    assert.equal(payView({ salary: '1.500 € netti al mese', facts: null, roles: [] })?.netMonthly, null);
+  });
+  it('warns when a monthly figure may be net already', () => {
+    assert.match(payView({ salary: '1.200 - 1.600 €/mese', facts: null, roles: [] })!.netDetail!, /se le cifre dell'annuncio sono lorde/);
   });
 });
