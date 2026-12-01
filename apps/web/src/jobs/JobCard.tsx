@@ -9,6 +9,7 @@ import { deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobChips } from './JobChips.tsx';
+import { Reasons } from './Reasons.tsx';
 
 export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const { m, profile, onChange } = props;
@@ -76,10 +77,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
 
         {/* With details open and more to say, the full list is shown there instead */}
         {m.status === 'scored' && (m.reasons.length > 0 || m.redFlags.length > 0) && !(open && hasMore) && (
-          <ul className="card-reasons">
-            {m.reasons.slice(0, 2).map((r, i) => <li key={i} className="pro">{r}</li>)}
-            {m.redFlags.slice(0, 1).map((r, i) => <li key={`f${i}`} className="con">{r}</li>)}
-          </ul>
+          <Reasons pros={m.reasons.slice(0, 2)} cons={m.redFlags.slice(0, 1)} />
         )}
         {m.status === 'filtered' && <p className="card-note">{m.filterReason}</p>}
         {m.status === 'pending' && (

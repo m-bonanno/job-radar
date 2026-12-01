@@ -138,24 +138,33 @@
   font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.5; padding: 0 8px;
   border-radius: var(--radius-pill); border: 1px solid var(--border); color: var(--muted);
 }
-.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) 6px; }
-.chip {
-  font-size: var(--fs-xs); line-height: 1.6; padding: 0 8px; white-space: nowrap;
-  border-radius: var(--radius-pill); background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+/* Key facts of a posting (pay, contract, hours…) */
+.job-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.job-fact {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; white-space: nowrap;
+  font-size: var(--fs-xs); line-height: 1.4; color: var(--text);
+  border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--border);
 }
-.chip-pay { background: var(--good-soft); border-color: transparent; color: var(--good); font-weight: var(--fw-semibold); }
-/* Estimated, not written in the posting */
-.chip-pay.is-estimate { background: transparent; border: 1px dashed var(--good); font-weight: var(--fw-medium); }
+.job-fact .icon { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.job-fact.pay { font-weight: var(--fw-semibold); background: var(--good-soft); border-color: transparent; color: var(--good); }
+.job-fact.pay .icon { color: currentColor; }
+/* Estimated, not written in the posting: neutral, with a "stima" tag */
+.job-fact.pay.is-estimate { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+.job-fact.pay.is-estimate .icon { color: var(--muted); }
+.fact-tag {
+  font-size: 0.7rem; font-weight: var(--fw-medium); color: var(--muted); padding: 0 6px;
+  border-radius: var(--radius-pill); background: var(--panel); border: 1px solid var(--border);
+}
 
 .card-facts { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .card-facts a { text-decoration-color: var(--faint); text-underline-offset: 2px; }
 .card-facts a:hover { color: var(--text); }
 
-.card-reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); font-size: var(--fs-sm); }
-.card-reasons li { position: relative; padding-left: 18px; }
-.card-reasons li::before { position: absolute; left: 2px; color: var(--muted); font-weight: var(--fw-bold); }
-.card-reasons .pro::before { content: '✓'; }
-.card-reasons .con::before { content: '–'; }
+.card-reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--fs-sm); }
+.card-reasons li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; }
+.card-reasons .icon { width: 16px; height: 16px; margin-top: 2px; }
+.card-reasons .pro .icon { color: var(--good); }
+.card-reasons .con .icon { color: var(--mid); }
 .card-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }

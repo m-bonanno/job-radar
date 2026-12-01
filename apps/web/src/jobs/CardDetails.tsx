@@ -5,6 +5,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { Commute } from './Commute.tsx';
+import { Reasons } from './Reasons.tsx';
 
 /** Everything that is one click away: all reasons, the company check, the description, secondary actions */
 export function CardDetails(props: { id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void }) {
@@ -28,10 +29,7 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
   return (
     <div className="card-details" id={id}>
       {(m.reasons.length > 2 || m.redFlags.length > 1) && (
-        <ul className="card-reasons">
-          {m.reasons.map((r, i) => <li key={i} className="pro">{r}</li>)}
-          {m.redFlags.map((r, i) => <li key={`f${i}`} className="con">{r}</li>)}
-        </ul>
+        <Reasons pros={m.reasons} cons={m.redFlags} />
       )}
 
       {m.status === 'scored' && (m.company || m.trustNotes.length > 0) && (

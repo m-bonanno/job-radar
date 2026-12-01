@@ -1,12 +1,14 @@
 import { CONTRACT_LABEL, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
 
-interface Chip {
+interface Fact {
   key: string;
   icon: string;
   text: string;
   title?: string;
   className?: string;
+  tag?: string;
 }
 
 const MAX_BENEFITS = 3;
@@ -15,43 +17,47 @@ const MAX_BENEFITS = 3;
 export function JobChips(props: { m: Match }) {
   const { m } = props;
   const f = m.facts;
-  const chips: Chip[] = [];
+  const facts: Fact[] = [];
 
   if (m.pay) {
-    chips.push({
-      key: 'pay', icon: '💶', text: m.pay.label, title: m.pay.detail,
-      className: m.pay.estimated ? 'chip-pay is-estimate' : 'chip-pay',
+    facts.push({
+      key: 'pay', icon: ICON.euro, text: m.pay.label.replace(/^RAL ~/, 'RAL circa '), title: m.pay.detail,
+      className: m.pay.estimated ? 'pay is-estimate' : 'pay',
+      tag: m.pay.estimated ? 'stima' : undefined,
     });
   }
   const contract = f?.contract ? CONTRACT_LABEL[f.contract] : m.contract;
-  if (contract) chips.push({ key: 'contract', icon: '📝', text: contract, title: 'Contratto' });
+  if (contract) facts.push({ key: 'contract', icon: ICON.file, text: contract, title: 'Contratto' });
   if (f?.weeklyHours) {
-    chips.push({ key: 'hours', icon: '🕒', text: `${f.weeklyHours < 40 ? 'Part-time ' : ''}${f.weeklyHours} ore/sett.`, title: 'Ore a settimana' });
+    facts.push({ key: 'hours', icon: ICON.clock, text: `${f.weeklyHours < 40 ? 'Part-time, ' : ''}${f.weeklyHours} ore a settimana`, title: 'Orario' });
   }
-  if (f?.workMode) chips.push({ key: 'mode', icon: '🏢', text: WORK_MODE_LABEL[f.workMode], title: 'Dove si lavora' });
+  if (f?.workMode) facts.push({ key: 'mode', icon: ICON.building, text: WORK_MODE_LABEL[f.workMode], title: 'Dove si lavora' });
   if (f?.ccnl) {
-    const level = f.level === null ? '' : f.level === 0 ? ', quadro' : `, ${f.level}° liv.`;
-    chips.push({ key: 'ccnl', icon: '📜', text: `CCNL ${f.ccnl.replace(/^ccnl\s+/i, '')}${level}`, title: 'Contratto collettivo' });
+    const level = f.level === null ? '' : f.level === 0 ? ', quadro' : `, ${f.level}° livello`;
+    facts.push({ key: 'ccnl', icon: ICON.file, text: `CCNL ${f.ccnl.replace(/^ccnl\s+/i, '')}${level}`, title: 'Contratto collettivo' });
   }
   if (f?.experienceYears !== null && f?.experienceYears !== undefined) {
     const y = f.experienceYears;
-    chips.push({
-      key: 'exp', icon: '💼', title: 'Esperienza richiesta',
-      text: y === 0 ? 'Anche senza esperienza' : `${y}+ ann${y === 1 ? 'o' : 'i'} di esperienza`,
+    facts.push({
+      key: 'exp', icon: ICON.briefcase, title: 'Esperienza richiesta',
+      text: y === 0 ? 'Anche senza esperienza' : `Esperienza: almeno ${y} ann${y === 1 ? 'o' : 'i'}`,
     });
   }
   const benefits = f?.benefits ?? [];
-  for (const b of benefits.slice(0, MAX_BENEFITS)) chips.push({ key: `b-${b}`, icon: '🎁', text: b, title: 'Benefit' });
-  if (benefits.length > MAX_BENEFITS) {
-    chips.push({ key: 'b-more', icon: '🎁', text: `+${benefits.length - MAX_BENEFITS}`, title: benefits.slice(MAX_BENEFITS).join(', ') });
+  if (benefits.length) {
+    const shown = benefits.slice(0, MAX_BENEFITS).join(', ');
+    const more = benefits.length > MAX_BENEFITS ? ` e altri ${benefits.length - MAX_BENEFITS}` : '';
+    facts.push({ key: 'benefits', icon: ICON.gift, text: `${shown}${more}`, title: `Benefit: ${benefits.join(', ')}` });
   }
 
-  if (!chips.length) return null;
+  if (!facts.length) return null;
   return (
-    <ul className="chips" aria-label="Dettagli dell'annuncio">
-      {chips.map((c) => (
-        <li key={c.key} className={`chip ${c.className ?? ''}`} title={c.title}>
-          <span aria-hidden="true">{c.icon}</span> {c.text}
+    <ul className="job-facts" aria-label="Dettagli dell'annuncio">
+      {facts.map((c) => (
+        <li key={c.key} className={`job-fact ${c.className ?? ''}`} title={c.title}>
+          <Icon d={c.icon} />
+          <span>{c.text}</span>
+          {c.tag && <span className="fact-tag">{c.tag}</span>}
         </li>
       ))}
     </ul>
