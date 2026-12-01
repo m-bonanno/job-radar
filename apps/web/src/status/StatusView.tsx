@@ -1,60 +1,91 @@
 import { api, type Status } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { timeAgo } from '../lib/format.ts';
 
 const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
 
-export function StatusView({ status, onRefresh }: { status?: Status; onRefresh: () => void }) {
+export function StatusView({ status, sent, onRefresh }: { status?: Status; sent: number; onRefresh: () => void }) {
   const { busy, msg, run } = useAction();
   if (!status) return <p className="empty">Caricamento…</p>;
 
   const poll = (source?: string) => run(async () => {
     const { started } = await api.poll(source);
     onRefresh();
-    return started.length ? `Ricerca avviata: ${started.join(', ')}` : 'Nessuna fonte attiva da avviare.';
+    return started.length ? `Ricerca avviata: ${started.join(', ')}.` : 'Nessuna fonte attiva da avviare.';
   });
 
   return (
-    <section className="status">
-      <div className="panels">
-        <div className="panel">
-          <h3>AI locale</h3>
-          <p><span className={`dot ${status.llm.healthy ? 'good' : 'bad'}`} /> {status.llm.healthy ? 'llama-server attivo' : 'llama-server spento'}</p>
-          <p className="subtle">{LLM_STATE[status.llm.state]} · {status.pending} annunci in coda</p>
-        </div>
-        <div className="panel">
-          <h3>Telegram</h3>
-          <p><span className={`dot ${status.telegram.configured ? 'good' : 'bad'}`} /> {status.telegram.configured ? 'bot configurato' : 'non configurato'}</p>
-          <p className="subtle">Token e canale nel file .env</p>
-        </div>
+    <section className="status" aria-labelledby="status-title">
+      <div className="status-head">
+        <h2 id="status-title">Stato</h2>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void poll()}>
+          <Icon d={ICON.refresh} /> Cerca ora su tutte le fonti
+        </button>
       </div>
+      <StatusText msg={msg} />
 
-      <table>
-        <thead>
-          <tr><th>Fonte</th><th>Stato</th><th>Ultima ricerca</th><th>Trovati</th><th>Nuovi</th><th /></tr>
-        </thead>
-        <tbody>
-          {status.sources.map((s) => (
-            <tr key={s.id}>
-              <td><b>{s.label}</b><div className="subtle">ogni {s.pollMinutes} min</div></td>
-              <td>
-                {!s.enabled ? <span className="subtle">manca la chiave API</span>
-                  : s.running ? <span>🔄 in corso</span>
-                  : s.lastError ? <span className="bad" title={s.lastError}>⚠️ {s.lastError.slice(0, 80)}</span>
-                  : <span className="ok">ok</span>}
-              </td>
-              <td>{timeAgo(s.lastRunAt) || '—'}</td>
-              <td>{s.lastFound ?? '—'}</td>
-              <td>{s.lastNew ?? '—'}</td>
-              <td><button disabled={busy || !s.enabled || s.running} onClick={() => void poll(s.id)}>Cerca ora</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="savebar">
-        <button className="primary" disabled={busy} onClick={() => void poll()}>Cerca ora su tutte le fonti</button>
-        <span role="status" className={msg?.ok === false ? 'bad' : 'ok'}>{msg?.text}</span>
-      </div>
+      <dl className="facts-grid">
+        <div>
+          <dt>AI</dt>
+          <dd title="llama-server">
+            <span className={`dot ${status.llm.healthy ? 'good' : 'bad'}`} aria-hidden="true" />
+            {status.llm.healthy ? 'AI pronta' : 'AI non raggiungibile'}
+            <small>{LLM_STATE[status.llm.state]}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>In coda</dt>
+          <dd>{status.pending} {status.pending === 1 ? 'annuncio' : 'annunci'} da valutare</dd>
+        </div>
+        <div>
+          <dt>Telegram</dt>
+          <dd>
+            <span className={`dot ${status.telegram.configured ? 'good' : 'bad'}`} aria-hidden="true" />
+            {status.telegram.configured ? 'Collegato' : 'Non collegato'}
+            {!status.telegram.configured && <small>TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nel file .env</small>}
+          </dd>
+        </div>
+        <div>
+          <dt>Inviati su Telegram</dt>
+          <dd>{sent}</dd>
+        </div>
+        <div>
+          <dt>Versione</dt>
+          <dd>v{status.version}</dd>
+        </div>
+      </dl>
+
+      <h3>Fonti</h3>
+      <ul className="sources">
+        {status.sources.map((s) => {
+          const state = !s.enabled ? 'off' : s.running ? 'running' : s.lastError ? 'bad' : 'good';
+          return (
+            <li key={s.id} className="source">
+              <div className="source-main">
+                <b>{s.label}</b>
+                <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : ''}`} aria-hidden="true" />
+                <span className="muted small">
+                  {!s.enabled ? 'manca la chiave API'
+                    : s.running ? 'ricerca in corso…'
+                    : [
+                        s.lastRunAt ? timeAgo(s.lastRunAt) : 'mai',
+                        s.lastFound !== null ? `${s.lastFound} trovati` : '',
+                        s.lastNew !== null ? `${s.lastNew} nuovi` : '',
+                        `ogni ${s.pollMinutes} min`,
+                      ].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+              {s.enabled && !s.running && s.lastError && <p className="source-error bad" title={s.lastError}>{s.lastError}</p>}
+              <button type="button" className="btn ghost icon-only" disabled={busy || !s.enabled || s.running}
+                aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={() => void poll(s.id)}>
+                <Icon d={ICON.refresh} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

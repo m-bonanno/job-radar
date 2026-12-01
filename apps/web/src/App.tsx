@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
@@ -14,41 +14,49 @@ export function App() {
   } = useLiveData();
 
   const profile = profiles?.find((p) => p.id === profileId);
+  const sent = useMemo(() => matches.filter((m) => m.notifiedAt).length, [matches]);
+  const aiDown = status !== undefined && !status.llm.healthy;
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'jobs', label: 'Annunci' },
+    { id: 'profile', label: 'Profilo' },
+    { id: 'status', label: 'Stato' },
+  ];
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />
-          <span className="name">Job Radar</span>
-          {status && <span className="version">v{status.version}</span>}
+          <h1>Job Radar</h1>
           {profile && profiles && profiles.length > 1 ? (
-            <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
+            <select value={profileId} aria-label="Profilo" onChange={(e) => setProfileId(e.target.value)}>
+              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           ) : (
             profile && <span className="who">per {profile.name}</span>
           )}
         </div>
-        <nav className="segmented">
-          <button className={tab === 'jobs' ? 'active' : ''} onClick={() => setTab('jobs')}>Annunci</button>
-          <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>Profilo</button>
-          <button className={tab === 'status' ? 'active' : ''} onClick={() => setTab('status')}>
-            Stato {status && !status.llm.healthy && <span className="dot bad" />}
-          </button>
+        <nav className="nav" aria-label="Sezioni">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" className="nav-item" aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => setTab(t.id)}>
+              {t.label}
+              {t.id === 'status' && aiDown && (
+                <span className="dot bad" title="AI non raggiungibile"><span className="sr-only">: AI non raggiungibile</span></span>
+              )}
+            </button>
+          ))}
         </nav>
-        <div className={`live ${live ? 'on' : ''}`} title={live ? 'Aggiornamento in tempo reale attivo' : 'Disconnesso'}>
-          <span className="dot" /> {live ? 'live' : 'offline'}
-          {status && status.pending > 0 && <span className="pending">· {status.pending} da valutare</span>}
-        </div>
+        <span className={`live ${live ? 'on' : ''}`} title={live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}>
+          <span className="dot" aria-hidden="true" />
+          <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
+        </span>
       </header>
 
       {error && (
-        <div className="banner bad" role="alert">
-          <span>Server non raggiungibile ({error}).</span>
-          <button onClick={() => void reload()} disabled={loading}>Riprova</button>
+        <div className="banner" role="alert">
+          <span>Il server non risponde ({error}).</span>
+          <button type="button" className="btn" onClick={() => void reload()} disabled={loading}>Riprova</button>
         </div>
       )}
 
@@ -63,7 +71,7 @@ export function App() {
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             onSaved={patchProfile} />
         ) : (
-          <StatusView status={status} onRefresh={loadStatus} />
+          <StatusView status={status} sent={sent} onRefresh={loadStatus} />
         )}
       </main>
     </div>
