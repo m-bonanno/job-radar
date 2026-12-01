@@ -54,7 +54,8 @@ export async function pollSource(source: Source): Promise<void> {
           if (jobs.length) broadcast('jobs', { source: source.id });
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
-          errors.push(`${query}: ${message}`);
+          // A pause isn't about one query: show only the explanation
+          errors.push(err instanceof SourcePausedError ? err.ui : `${query}: ${message}`);
           // Rate limited or paused: stop this run instead of hammering the site
           if (err instanceof SourcePausedError || /429|rate limited/.test(message)) break outer;
         }

@@ -12,9 +12,15 @@ export class HttpError extends Error {
 /** The source asked us to back off (or we hold back ourselves): try again after `until` (ms epoch) */
 export class SourcePausedError extends Error {
   readonly until: number;
+  /** Short Italian explanation for the status page */
+  readonly ui: string;
   constructor(until: number, why = 'rate limited') {
-    super(`${why}, paused until ${new Date(until).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`);
+    const at = new Date(until).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    super(`${why}, paused until ${at}`);
     this.until = until;
+    this.ui = why === 'detail limit'
+      ? `Limite orario di descrizioni raggiunto: riprendo alle ${at}.`
+      : `Il sito ha chiesto di rallentare: in pausa fino alle ${at}.`;
   }
 }
 
