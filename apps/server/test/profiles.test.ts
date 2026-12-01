@@ -27,6 +27,14 @@ describe('validateProfile', () => {
     assert.deepEqual(p.commute?.weekend.fullTime, { start: '08:00', end: '16:00' });
   });
 
+  it('keeps a known remote area only', () => {
+    const ok = validateProfile({ ...example, location: { ...(example.location as object), remoteArea: 'eu' } }, 'x');
+    const bad = validateProfile({ ...example, location: { ...(example.location as object), remoteArea: 'mars' } }, 'x');
+    assert.ok(typeof ok !== 'string' && typeof bad !== 'string');
+    assert.equal(ok.location.remoteArea, 'eu');
+    assert.equal(bad.location.remoteArea, undefined);
+  });
+
   it('keeps known travel modes only', () => {
     const p = validateProfile({ ...example, travel: { modes: ['car', 'bus', 'car', 'jetpack'], remoteOnly: false } }, 'x');
     assert.ok(typeof p !== 'string');

@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
 import { DEFAULT_COMMUTE, parseHHMM } from '../../../shared/rules.ts';
-import type { Commute, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
+import type { Commute, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 
@@ -305,6 +305,7 @@ export function validateProfile(body: unknown, id: string): Profile | string {
           vaguePlaces: strList(loc.vaguePlaces, 'location.vaguePlaces', 50, 100),
         }),
         allowRemote: bool(loc.allowRemote, 'location.allowRemote'),
+        ...(['it', 'eu', 'americas', 'world'].includes(loc.remoteArea as string) && { remoteArea: loc.remoteArea as RemoteArea }),
       },
       tracks,
       hours: strList(body.hours, 'hours', 10, 40),

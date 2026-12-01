@@ -201,7 +201,10 @@ app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (r
 
   // New searches (queries, search place or radius): poll the sources now instead of waiting.
   // LinkedIn is skipped when it ran in the last 20 minutes or is paused.
-  const searchKey = (p: Profile) => JSON.stringify([p.tracks.map((t) => t.queries), p.location.searchWhere, p.location.radiusKm]);
+  const searchKey = (p: Profile) => JSON.stringify([
+    p.tracks.map((t) => t.queries), p.location.searchWhere, p.location.radiusKm,
+    p.location.allowRemote, p.location.remoteArea, p.travel?.remoteOnly,
+  ]);
   const searchChanged = searchKey(before) !== searchKey(profile);
   const enabled = sources.filter((s) => s.enabled());
   const skipped = searchChanged ? enabled.map(triggerPoll).filter((s) => s !== undefined) : [];

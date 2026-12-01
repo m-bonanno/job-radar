@@ -25,6 +25,8 @@ export interface Source {
   /** Send one OR-combined search per track instead of one per query (fewer requests) */
   combineQueries?: boolean;
   search(query: string, profile: Profile): Promise<RawJob[]>;
+  /** Remote jobs in the profile's remote area (when it wants remote work); locations start "Da remoto" */
+  searchRemote?(query: string, profile: Profile): Promise<RawJob[]>;
   /** Fetch the full description when search results only carry a snippet */
   details?(sourceId: string): Promise<string | undefined>;
   /** When the source is backing off (rate limited / blocked): ms epoch, 0 when not */

@@ -4,6 +4,8 @@ import type { RawJob, Source } from '../types.ts';
 import { getSetting, setSetting } from '../db.ts';
 import { BROWSER_UA, HttpError, SourcePausedError, throttle } from './http.ts';
 import { linkedinEnabled } from '../settings.ts';
+import type { RemoteArea } from '../../../../shared/types.ts';
+import { asRemote } from './freehire-map.ts';
 import { log } from '../log.ts';
 
 // Public (logged-out) job search pages. No login, no bot-check bypass: when LinkedIn
@@ -80,6 +82,16 @@ export const linkedin: Source = {
     return jobs;
   },
 
+  async searchRemote(query, profile) {
+    const jobs: RawJob[] = [];
+    // LinkedIn's own remote filter (f_WT=2), in the profile's remote area
+    for (let page = 0; page < 2; page++) {
+      const found = await searchPage(query, LINKEDIN_AREA[profile.location.remoteArea ?? 'it'], 0, page * 10, jobs, true);
+      if (found < 10) break;
+    }
+    return jobs.map(asRemote);
+  },
+
   async details(sourceId) {
     if (Date.now() < cooldown.until) throw new SourcePausedError(cooldown.until);
     while (detailsAt.length && Date.now() - detailsAt[0]! > 3_600_000) detailsAt.shift();
@@ -103,14 +115,17 @@ export const linkedin: Source = {
   },
 };
 
-async function searchPage(query: string, where: string, radiusKm: number, start: number, jobs: RawJob[]): Promise<number> {
+const LINKEDIN_AREA: Record<RemoteArea, string> = { it: 'Italia', eu: 'European Union', americas: 'Americas', world: 'Worldwide' };
+
+async function searchPage(query: string, where: string, radiusKm: number, start: number, jobs: RawJob[], remote = false): Promise<number> {
   const params = new URLSearchParams({
     keywords: query,
     location: where,
-    distance: String(Math.max(5, Math.round(radiusKm / 1.609))), // miles
     f_TPR: 'r259200', // posted in the last 3 days
     start: String(start),
   });
+  if (remote) params.set('f_WT', '2');
+  else params.set('distance', String(Math.max(5, Math.round(radiusKm / 1.609)))); // miles
   const html = await get(`${SEARCH}?${params}`);
   const $ = cheerio.load(html);
   if ($('div.base-card').length === 0 && LOOKS_BLOCKED.test(html)) throw block('challenge page');

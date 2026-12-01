@@ -122,8 +122,15 @@ export function ProfileView(props: {
           {homeStatus(profile, draft, homeWarning)}
         </label>
         <AreaPicker profileId={profile.id} location={draft.location} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
-        <TravelSettings travel={draft.travel} allowRemote={draft.location.allowRemote}
-          onChange={(travel, allowRemote) => setDraft((d) => ({ ...d, travel, location: { ...d.location, allowRemote } }))} />
+        <label className="field">
+          <span>Raggio di ricerca (km)</span>
+          <input type="number" min={5} max={80} value={draft.location.radiusKm} className="narrow"
+            onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
+          <small className="hint">Fino a quanti km dal tuo paese cercano i siti. Poi restano solo le zone accettate.</small>
+        </label>
+        <TravelSettings travel={draft.travel} allowRemote={draft.location.allowRemote} remoteArea={draft.location.remoteArea}
+          onChange={(travel, allowRemote) => setDraft((d) => ({ ...d, travel, location: { ...d.location, allowRemote } }))}
+          onRemoteArea={(remoteArea) => setDraft((d) => ({ ...d, location: { ...d.location, remoteArea } }))} />
       </div>
 
       {transit && usesTravel(draft, 'bus') && <div className="section">
@@ -159,12 +166,6 @@ export function ProfileView(props: {
       <details className="section disclosure">
         <summary>Avanzate</summary>
         <div className="stack">
-          <label className="field">
-            <span>Raggio di ricerca (km)</span>
-            <input type="number" min={5} max={80} value={draft.location.radiusKm} className="narrow"
-              onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
-            <small className="hint">Fino a quanti km cercano i siti. Poi restano solo le zone accettate.</small>
-          </label>
           <div className="field">
             <span>Rivaluta tutti gli annunci</span>
             <small className="hint">L'AI ridà il punteggio a tutti gli annunci già trovati. Può richiedere tempo.</small>

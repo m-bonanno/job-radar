@@ -1,3 +1,4 @@
+import type { RemoteArea } from '../../../../shared/types.ts';
 import type { Profile, RawJob } from '../types.ts';
 import { stripHtml } from './http.ts';
 
@@ -46,4 +47,17 @@ export function freehireToRaw(j: FreehireJob): RawJob | undefined {
     postedAt: j.posted_at ?? j.created_at ?? undefined,
     contract: EMPLOYMENT[j.enrichment?.employment_type ?? ''],
   };
+}
+
+/** freehire geography for a remote area (geography values join into one OR-group) */
+export function freehireRemoteGeo(area: RemoteArea = 'it'): [string, string][] {
+  if (area === 'it') return [['countries', 'it']];
+  if (area === 'eu') return [['regions', 'eu']];
+  if (area === 'americas') return [['regions', 'north_america'], ['regions', 'latam']];
+  return [];
+}
+
+/** Marks a remote posting so the filters and the card read it as remote ("Da remoto · Milano") */
+export function asRemote(job: RawJob): RawJob {
+  return { ...job, location: job.location ? `Da remoto · ${job.location}` : 'Da remoto' };
 }

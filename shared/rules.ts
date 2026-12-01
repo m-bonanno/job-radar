@@ -204,3 +204,11 @@ export function travelMinutes(km: number, mode: 'car' | 'bike'): number | null {
   const minutes = road <= 10 ? (road / 30) * 60 : 20 + ((road - 10) / 50) * 60;
   return Math.max(5, Math.round((minutes + 3) / 5) * 5);
 }
+
+export const REMOTE_AREA_LABEL: Record<import('./types.ts').RemoteArea, string> = {
+  it: 'Italia', eu: 'Europa', americas: 'America (Nord e Sud)', world: 'Tutto il mondo',
+};
+
+/** Searches remote jobs: remote is fine (or the only choice) */
+export const wantsRemote = (p: Pick<import('./types.ts').Profile, 'location' | 'travel'>) =>
+  p.location.allowRemote || Boolean(p.travel?.remoteOnly);

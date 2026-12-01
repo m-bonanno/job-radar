@@ -27,6 +27,8 @@ export interface Profile {
     /** Locations too vague to judge (e.g. "Umbria"): left to the LLM. Default: umbria, italia, italy */
     vaguePlaces?: string[];
     allowRemote: boolean;
+    /** Where remote jobs are searched (default Italy) */
+    remoteArea?: RemoteArea;
   };
   tracks: Track[];
   hours: string[];
@@ -56,6 +58,8 @@ export interface Profile {
 }
 
 export type TravelMode = 'car' | 'bus' | 'train' | 'bike';
+
+export type RemoteArea = 'it' | 'eu' | 'americas' | 'world';
 
 export interface Travel {
   modes: TravelMode[];

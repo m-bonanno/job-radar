@@ -1,5 +1,5 @@
-import { TRAVEL_LABEL } from '../../../../shared/rules.ts';
-import type { Travel, TravelMode } from '../api.ts';
+import { REMOTE_AREA_LABEL, TRAVEL_LABEL } from '../../../../shared/rules.ts';
+import type { RemoteArea, Travel, TravelMode } from '../api.ts';
 
 const MODES = Object.keys(TRAVEL_LABEL) as TravelMode[];
 
@@ -7,8 +7,14 @@ const MODES = Object.keys(TRAVEL_LABEL) as TravelMode[];
  * "Come ti sposti?": the ways the candidate can get to work, and remote work. It decides what each
  * posting shows (bus routes, a time by car or bike) and tells the AI whether a job needing a car fits.
  */
-export function TravelSettings(props: { travel: Travel | undefined; allowRemote: boolean; onChange: (t: Travel, allowRemote: boolean) => void }) {
-  const { travel, allowRemote, onChange } = props;
+export function TravelSettings(props: {
+  travel: Travel | undefined;
+  allowRemote: boolean;
+  remoteArea: RemoteArea | undefined;
+  onChange: (t: Travel, allowRemote: boolean) => void;
+  onRemoteArea: (a: RemoteArea) => void;
+}) {
+  const { travel, allowRemote, remoteArea, onChange, onRemoteArea } = props;
   const modes = travel?.modes ?? [];
   const remoteOnly = travel?.remoteOnly ?? false;
   const toggle = (m: TravelMode, on: boolean) =>
@@ -39,6 +45,15 @@ export function TravelSettings(props: { travel: Travel | undefined; allowRemote:
           onChange={(e) => onChange({ modes, ...(e.target.checked && { remoteOnly: true }) }, e.target.checked || allowRemote)} />
         Solo lavoro da remoto (gli annunci in sede vengono scartati)
       </label>
+      {(allowRemote || remoteOnly) && (
+        <label className="field remote-area">
+          <span>Annunci da remoto: cerca in</span>
+          <select className="fit" value={remoteArea ?? 'it'} onChange={(e) => onRemoteArea(e.target.value as RemoteArea)}>
+            {(Object.keys(REMOTE_AREA_LABEL) as RemoteArea[]).map((a) => <option key={a} value={a}>{REMOTE_AREA_LABEL[a]}</option>)}
+          </select>
+          <small className="hint">Fuori dall'Italia gli annunci sono spesso in inglese e con contratti esteri.</small>
+        </label>
+      )}
     </fieldset>
   );
 }

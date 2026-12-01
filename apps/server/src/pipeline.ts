@@ -5,7 +5,7 @@ import {
   recordSourceRun, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
 import { describeDistance, jobDistance } from './geo.ts';
-import { TRUST_MIN } from '../../../shared/rules.ts';
+import { TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
 import { extractFacts } from './facts.ts';
@@ -44,13 +44,20 @@ export async function pollSource(source: Source): Promise<void> {
       const queries = source.combineQueries
         ? tracks.map((t) => t.queries.map((q) => (q.includes(' ') ? `"${q}"` : q)).join(' OR '))
         : tracks.flatMap((t) => t.queries);
-      for (const query of queries) {
+      // Local searches, unless the profile wants remote work only; plus remote ones in its remote area
+      const searches = [
+        ...(profile.travel?.remoteOnly ? [] : queries.map((query) => ({ query, remote: false }))),
+        ...(wantsRemote(profile) && source.searchRemote ? queries.map((query) => ({ query, remote: true })) : []),
+      ];
+      for (const { query, remote } of searches) {
         try {
           // The same search for two profiles (same words, place and radius) is sent once per run
-          const key = JSON.stringify([query.toLowerCase().trim(), profile.location.searchWhere.toLowerCase(), profile.location.radiusKm]);
+          const key = JSON.stringify(remote
+            ? [query.toLowerCase().trim(), 'remote', profile.location.remoteArea ?? 'it']
+            : [query.toLowerCase().trim(), profile.location.searchWhere.toLowerCase(), profile.location.radiusKm]);
           let jobs = seen.get(key);
           if (!jobs) {
-            jobs = await source.search(query, profile);
+            jobs = remote ? await source.searchRemote!(query, profile) : await source.search(query, profile);
             seen.set(key, jobs);
             found += jobs.length;
           }

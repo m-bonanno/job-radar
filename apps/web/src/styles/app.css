@@ -459,3 +459,5 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 }
 .add-job h3 { font-size: var(--fs-md); }
 .add-notes { margin: 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-sm); }
+
+.remote-area { margin-top: var(--s2); }

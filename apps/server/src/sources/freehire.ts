@@ -1,7 +1,7 @@
 import { config, VERSION } from '../config.ts';
 import { freehireEnabled } from '../settings.ts';
 import type { RawJob, Source } from '../types.ts';
-import { freehireCities, freehireToRaw, type FreehireJob } from './freehire-map.ts';
+import { asRemote, freehireCities, freehireRemoteGeo, freehireToRaw, type FreehireJob } from './freehire-map.ts';
 import { fetchText, HttpError, throttle } from './http.ts';
 
 // freehire.me public API (https://freehire.me/openapi.yaml): no key, 300 requests a minute per IP.
@@ -23,24 +23,40 @@ export const freehire: Source = {
 
   async search(query, profile) {
     await wait();
-    const params = new URLSearchParams({
-      q: query,
-      source_exclude: 'linkedin',
-      open_within_days: String(OPEN_WITHIN_DAYS),
-      sort: 'posted_at',
-      limit: '100',
-    });
+    const params = baseParams(query);
     for (const city of freehireCities(profile)) params.append('cities', city);
-    const get = () => fetchText(`${SEARCH}?${params}`, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
-    let raw: string;
-    try {
-      raw = await get();
-    } catch (err) {
-      if (!(err instanceof HttpError && err.status === 429)) throw err;
-      await new Promise((r) => setTimeout(r, 30_000));
-      raw = await get();
-    }
-    const data = JSON.parse(raw) as { data?: FreehireJob[] };
-    return (data.data ?? []).map(freehireToRaw).filter((j): j is RawJob => j !== undefined);
+    return run(params);
+  },
+
+  async searchRemote(query, profile) {
+    await wait();
+    const params = baseParams(query);
+    params.set('work_mode', 'remote');
+    for (const [k, v] of freehireRemoteGeo(profile.location.remoteArea)) params.append(k, v);
+    return (await run(params)).map(asRemote);
   },
 };
+
+function baseParams(query: string): URLSearchParams {
+  return new URLSearchParams({
+    q: query,
+    source_exclude: 'linkedin',
+    open_within_days: String(OPEN_WITHIN_DAYS),
+    sort: 'posted_at',
+    limit: '100',
+  });
+}
+
+async function run(params: URLSearchParams): Promise<RawJob[]> {
+  const get = () => fetchText(`${SEARCH}?${params}`, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
+  let raw: string;
+  try {
+    raw = await get();
+  } catch (err) {
+    if (!(err instanceof HttpError && err.status === 429)) throw err;
+    await new Promise((r) => setTimeout(r, 30_000));
+    raw = await get();
+  }
+  const data = JSON.parse(raw) as { data?: FreehireJob[] };
+  return (data.data ?? []).map(freehireToRaw).filter((j): j is RawJob => j !== undefined);
+}

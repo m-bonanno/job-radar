@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { freehireCities, freehireToRaw, type FreehireJob } from '../src/sources/freehire-map.ts';
+import { asRemote, freehireCities, freehireRemoteGeo, freehireToRaw, type FreehireJob } from '../src/sources/freehire-map.ts';
 import type { Profile } from '../../../shared/types.ts';
 
 const job = (j: Partial<FreehireJob>): FreehireJob => ({
@@ -33,5 +33,17 @@ describe('freehireCities', () => {
   it('searches the profile town and accepted places, without repeats', () => {
     const profile = { location: { searchWhere: 'Perugia', allowedPlaces: ['perugia', 'Corciano', ' Bastia Umbra '] } } as Profile;
     assert.deepEqual(freehireCities(profile), ['Perugia', 'Corciano', 'Bastia Umbra']);
+  });
+});
+
+describe('remote searches', () => {
+  it('maps the remote area to freehire geography', () => {
+    assert.deepEqual(freehireRemoteGeo('it'), [['countries', 'it']]);
+    assert.deepEqual(freehireRemoteGeo('americas'), [['regions', 'north_america'], ['regions', 'latam']]);
+    assert.deepEqual(freehireRemoteGeo('world'), []);
+  });
+  it('marks remote postings so the filters read them as remote', () => {
+    assert.equal(asRemote(freehireToRaw(job({}))!).location, 'Da remoto · Perugia, IT');
+    assert.equal(asRemote(freehireToRaw(job({ location: '' }))!).location, 'Da remoto');
   });
 });
