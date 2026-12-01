@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { config } from './config.ts';
+import { config, VERSION } from './config.ts';
 import {
   getMatch, getSetting, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
   saveFilter, setSetting, setUserState, sourceStatuses,
@@ -112,6 +112,7 @@ app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState: Use
 app.get('/api/status', async () => {
   const rows = new Map(sourceStatuses().map((r) => [r.source as string, r]));
   return {
+    version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState },
     pending: pendingCount(),
     telegram: { configured: telegramConfigured() },
@@ -214,7 +215,7 @@ if (existsSync(config.webDist)) {
 }
 
 await app.listen({ host: config.host, port: config.port });
-console.log(`job-radar listening on http://${config.host}:${config.port}`);
+console.log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 
 startPolling();
 void runScorer();

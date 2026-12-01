@@ -75,6 +75,7 @@ export function App() {
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />
           <span className="name">Job Radar</span>
+          {status && <span className="version">v{status.version}</span>}
           {profile && profiles.length > 1 ? (
             <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
               {profiles.map((p) => (

@@ -1,5 +1,6 @@
 {
   "name": "job-radar",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Personal job-alert tool: multi-source postings, local LLM scoring, live UI and Telegram alerts",

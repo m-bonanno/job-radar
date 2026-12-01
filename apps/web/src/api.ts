@@ -74,6 +74,7 @@ export interface SourceStatus {
 }
 
 export interface Status {
+  version: string;
   llm: { healthy: boolean; state: 'idle' | 'scoring' | 'llm-down' };
   pending: number;
   telegram: { configured: boolean };

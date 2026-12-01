@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '../../..');
@@ -7,6 +7,8 @@ const envFile = resolve(ROOT, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
+
+export const VERSION = (JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
 
 export const config = {
   host: env('HOST') ?? '127.0.0.1',

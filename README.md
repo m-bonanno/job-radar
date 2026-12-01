@@ -47,6 +47,12 @@ LinkedIn is read slowly and only through its public, logged-out listings, for pe
 `private/` (CVs, profiles) and `data/` (database) are git-ignored and never leave
 this machine. Secrets live in `.env` (see `.env.example`).
 
+## Releases
+
+Versions follow semver, with the same number in every `package.json`; changes are listed in
+[CHANGELOG.md](CHANGELOG.md). To release: bump the versions, add the changelog section,
+commit `chore(release): vX.Y.Z`, tag `vX.Y.Z` and create the GitHub release from that section.
+
 ## Setup
 
 1. `npm install`
