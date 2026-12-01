@@ -37,7 +37,8 @@ export function AreaPicker({ location, onChange }: { location: Loc; onChange: (l
     <div className="zone-group">
       <h4>{title}</h4>
       <div className="chips">
-        {places.map((p) => {
+        {/* Excluded places are listed only under "Zone da escludere" */}
+        {places.filter((p) => !has(blocked, p)).map((p) => {
           const isBlocked = has(blocked, p);
           return (
             <button key={p} type="button" className={`place ${isBlocked ? 'excluded' : ''}`}

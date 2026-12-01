@@ -160,14 +160,17 @@
 /* ---- profile ---- */
 .profile { max-width: 720px; margin: var(--s5) auto 0; display: grid; gap: var(--s4); }
 .section {
-  display: grid; gap: var(--s3); padding: var(--s5);
+  display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
 .section h2 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
-.track { display: grid; gap: var(--s2); }
-.track + .track { padding-top: var(--s3); border-top: 1px solid var(--border); }
+/* Title + its hint read as one block */
+.section > h2 + .hint { margin-top: calc(-1 * var(--s3)); }
+.section > h3:not(:first-child), .section > .field { margin-top: var(--s2); }
+.track { display: grid; gap: var(--s3); }
+.track + .track { padding-top: var(--s5); border-top: 1px solid var(--border); }
 .stack { display: grid; gap: var(--s3); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
@@ -182,11 +185,13 @@
 .chip-x:hover { background: var(--border); color: var(--text); }
 .chip-x .icon { width: 13px; height: 13px; }
 .terms.excluded .chip { color: var(--muted); text-decoration: line-through; }
+.terms { display: grid; gap: var(--s3); }
 .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .add-row input { flex: 1; min-width: 0; max-width: 360px; }
 
-.area { display: grid; gap: var(--s4); }
-.zone-group { display: grid; gap: var(--s2); }
+.area { display: grid; gap: var(--s6); }
+.zone-group { display: grid; gap: var(--s3); }
+.zone-group > h4 + .hint { margin-top: calc(-1 * var(--s2)); }
 .place {
   font-size: var(--fs-sm); font-weight: var(--fw-medium); padding: 4px 12px; min-height: 32px;
   border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--panel); color: var(--muted);
