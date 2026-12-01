@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Match, type Profile, type Status } from './api.ts';
+import { useState } from 'react';
+import { useLiveData } from './hooks/useLiveData.ts';
 import { JobsView } from './JobsView.tsx';
 import { ProfileView } from './ProfileView.tsx';
 import { StatusView } from './StatusView.tsx';
@@ -8,66 +8,12 @@ type Tab = 'jobs' | 'profile' | 'status';
 
 export function App() {
   const [tab, setTab] = useState<Tab>('jobs');
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [profileId, setProfileId] = useState<string>();
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [status, setStatus] = useState<Status>();
-  const [live, setLive] = useState(false);
+  const {
+    profiles, profileId, setProfileId, matches, patchMatch, patchProfile,
+    status, loadStatus, live, loading, error, reload,
+  } = useLiveData();
 
-  const profile = profiles.find((p) => p.id === profileId);
-
-  const loadProfiles = useCallback(async () => {
-    const list = await api.profiles();
-    setProfiles(list);
-    setProfileId((id) => id ?? list[0]?.id);
-  }, []);
-
-  const loadMatches = useCallback(async () => {
-    if (profileId) setMatches(await api.matches(profileId));
-  }, [profileId]);
-
-  const loadStatus = useCallback(async () => setStatus(await api.status()), []);
-
-  useEffect(() => {
-    void loadProfiles();
-    void loadStatus();
-  }, [loadProfiles, loadStatus]);
-
-  useEffect(() => {
-    void loadMatches();
-  }, [loadMatches]);
-
-  // Live updates: single match changes are patched in place, bulk changes refetch (debounced)
-  const refetch = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    const es = new EventSource('/api/events');
-    const debounced = (fn: () => void) => {
-      window.clearTimeout(refetch.current);
-      refetch.current = window.setTimeout(fn, 800);
-    };
-    es.onopen = () => {
-      setLive(true);
-      void loadMatches();
-      void loadStatus();
-    };
-    es.onerror = () => setLive(false);
-    es.addEventListener('match', (e) => {
-      const m = JSON.parse((e as MessageEvent).data) as Match | null;
-      if (!m) return;
-      setMatches((list) => {
-        const i = list.findIndex((x) => x.jobId === m.jobId && x.profileId === m.profileId);
-        if (i === -1) return list;
-        const next = list.slice();
-        next[i] = m;
-        return next;
-      });
-    });
-    es.addEventListener('jobs', () => debounced(() => void loadMatches()));
-    es.addEventListener('status', () => void loadStatus());
-    return () => es.close();
-  }, [loadMatches, loadStatus]);
-
-  const onSaved = (p: Profile) => setProfiles((list) => list.map((x) => (x.id === p.id ? p : x)));
+  const profile = profiles?.find((p) => p.id === profileId);
 
   return (
     <div className="app">
@@ -76,7 +22,7 @@ export function App() {
           <img className="logo" src="/icon.svg" alt="" />
           <span className="name">Job Radar</span>
           {status && <span className="version">v{status.version}</span>}
-          {profile && profiles.length > 1 ? (
+          {profile && profiles && profiles.length > 1 ? (
             <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
@@ -99,14 +45,23 @@ export function App() {
         </div>
       </header>
 
+      {error && (
+        <div className="banner bad" role="alert">
+          <span>Server non raggiungibile ({error}).</span>
+          <button onClick={() => void reload()} disabled={loading}>Riprova</button>
+        </div>
+      )}
+
       <main>
-        {!profile ? (
+        {!profiles ? (
+          loading && <p className="empty">Caricamento…</p>
+        ) : !profile ? (
           <p className="empty">Nessun profilo in <code>private/profiles/</code>.</p>
         ) : tab === 'jobs' ? (
-          <JobsView profile={profile} matches={matches} onChange={(m) =>
-            setMatches((list) => list.map((x) => (x.jobId === m.jobId ? m : x)))} />
+          <JobsView profile={profile} matches={matches} onChange={patchMatch} />
         ) : tab === 'profile' ? (
-          <ProfileView profile={profile} telegramConfigured={status?.telegram.configured ?? false} onSaved={onSaved} />
+          <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
+            onSaved={patchProfile} />
         ) : (
           <StatusView status={status} onRefresh={loadStatus} />
         )}

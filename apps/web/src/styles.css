@@ -306,3 +306,9 @@ th { color: var(--muted); font-weight: 600; font-size: 0.82rem; background: var(
   .live { margin-left: 0; }
   table { font-size: 0.85rem; }
 }
+
+.banner {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 16px 0 0; padding: 10px 14px; border-radius: 10px;
+  background: var(--bad-soft); border: 1px solid transparent;
+}
