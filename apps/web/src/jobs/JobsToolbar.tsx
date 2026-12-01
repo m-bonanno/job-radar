@@ -2,9 +2,11 @@ import { TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
+import type { Sort } from '../lib/matches.ts';
 import type { View } from './JobsView.tsx';
 
 export interface ToolbarFilters {
+  sort: Sort;
   track: string;
   place: string;
   minScore: number;
@@ -56,6 +58,14 @@ export function JobsToolbar(props: {
             value={props.query} onChange={(e) => props.onQuery(e.target.value)} />
         </label>
 
+        <label className="sort">
+          <span className="sr-only">Ordina</span>
+          <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+            <option value="score">Più adatti prima</option>
+            <option value="recent">Più recenti prima</option>
+          </select>
+        </label>
+
         <Popover className="filters" buttonLabel={changed ? `Filtri, ${changed} attivi` : 'Filtri'}
           button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="badge">{changed}</span>}</>}>
           <label className="field">
@@ -94,7 +104,7 @@ export function JobsToolbar(props: {
               </label>
             </>
           )}
-          <button type="button" className="link" disabled={changed === 0} onClick={() => onFilters(d)}>
+          <button type="button" className="link" disabled={changed === 0} onClick={() => onFilters({ ...d, sort: f.sort })}>
             Ripristina filtri
           </button>
         </Popover>

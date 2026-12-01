@@ -112,7 +112,7 @@ export function App() {
         ) : tab === 'jobs' ? (
           <>
             <GettingStarted profile={profile} status={status} go={setTab} />
-            <JobsView profile={profile} matches={matches} onChange={patchMatch} />
+            <JobsView key={profile.id} profile={profile} matches={matches} onChange={patchMatch} />
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}

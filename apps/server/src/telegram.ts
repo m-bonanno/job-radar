@@ -1,5 +1,5 @@
 import { telegramChatId, telegramToken } from './settings.ts';
-import { RESEND_SPACING_S, jobMapsUrl, personalize, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import { RESEND_SPACING_S, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { MatchView } from './db.ts';
 import type { Profile } from './types.ts';
 
@@ -88,14 +88,29 @@ function mapsLink(match: MatchView): string {
   return url ? link(url, '🗺️ Mappa') : '';
 }
 
+/** Score in words and number: "Molto adatto (82/100)" */
+const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0)]} (${score ?? '–'}/100)`;
+
+/**
+ * A job on the channel. The brief version (profile.notify.brief) leaves out what comes from the
+ * CV and the preferences (the AI's reasons, the track): only the posting and the score.
+ */
 export function jobMessage(match: MatchView, profile: Profile): string {
+  if (profile.notify.brief) {
+    return [
+      `🆕 <b>${esc(match.title)}</b>`,
+      [match.company && `🏢 ${esc(match.company)}`, match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
+      `⭐ ${scoreText(match.score)}`,
+      link(match.url, "📄 Apri l'annuncio"),
+    ].filter(Boolean).join('\n');
+  }
   const track = profile.tracks.find((t) => t.id === match.track)?.label;
   const lines = [
     `🆕 <b>${esc(match.title)}</b>`,
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     match.company ? `🏢 ${esc(match.company)}` : '',
     match.location ? `📍 ${esc(match.location)}` : '',
-    `⭐ <b>${match.score}/100</b>${track ? ` · ${esc(track)}` : ''}`,
+    `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
       + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
     '',

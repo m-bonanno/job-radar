@@ -7,8 +7,10 @@ the posting looks, the pay (as written, or estimated from the national contract)
 distance from home. You browse them in a web page on your own computer and can get the best
 ones on a private Telegram channel.
 
-Nothing personal leaves your computer: the CV is read only by the AI running on it, and the
-home address is used only to compute distances locally. The interface is in Italian.
+The CV and the home address never leave your computer: the CV is read only by the AI running on
+it, and the home address is used only to compute distances locally. If you turn on Telegram
+alerts, the messages you receive go through Telegram (see [Privacy](#privacy)). The interface is
+in Italian.
 
 ![Job Radar: postings with score, reasons, pay and contract](docs/screenshots/jobs.png)
 <sub>Demo with real public postings, scored for a made-up candidate.</sub>
@@ -19,7 +21,9 @@ Job Radar cerca per te i nuovi annunci di lavoro, scarta quelli fuori zona o con
 vuoi (provvigioni, porta a porta…) e li fa leggere a un'intelligenza artificiale che gira **sul
 tuo computer**: per ogni annuncio ti dice quanto è adatto al tuo CV e perché, se sembra un annuncio
 serio, lo stipendio (scritto o stimato dal contratto nazionale) e quanto è lontano da casa. I
-migliori possono arrivarti su Telegram. Il CV e l'indirizzo di casa non escono mai dal tuo computer.
+migliori possono arrivarti su Telegram. Il CV e l'indirizzo di casa non escono mai dal tuo computer
+(i messaggi Telegram, se li attivi, passano dai server di Telegram: c'è l'opzione «Messaggi
+essenziali» per mandare solo titolo, azienda, luogo e link).
 
 Per installarlo serve un computer con Linux e Docker (vedi sotto, "Quick start"); poi tutto si
 fa dalla pagina web: crei il profilo, scarichi il modello AI, carichi il CV, inserisci la chiave
@@ -99,11 +103,18 @@ The first search starts as soon as a source is on. Already running an OpenAI-com
   routes are computed locally.
 - OpenStreetMap (Nominatim, Overpass) receives only company names, workplace addresses, town
   names and bus stop names. Hugging Face receives only model downloads.
+- Job sources (Jooble, freehire, LinkedIn if enabled) receive the searches: job titles and towns.
+  A job added by link is read from that link once, like opening it in a browser.
+- **Telegram** (optional): the alerts go through Telegram's servers. A full message holds the
+  posting, its score and the AI's reasons, which can mention the candidate's first name and past
+  jobs. With **Messaggi essenziali** (Profilo → Telegram) only the title, company, place, score and
+  link are sent. The buttons under each message (Salva, Non mi interessa) only send back which one
+  was pressed.
 
 ## Architecture
 
 ```
-sources (Jooble API, LinkedIn public pages if enabled)
+sources (Jooble API, freehire API, LinkedIn public pages if enabled, jobs added by hand)
         │  polled hourly, deduplicated
         ▼
    SQLite database ──► rule filters (zones, words to avoid)
@@ -112,8 +123,9 @@ sources (Jooble API, LinkedIn public pages if enabled)
         │            local LLM (llama.cpp): score, reasons, roles, trust;
         │            pay, contract, CCNL, perks read from the posting
         ▼                     ▼
-   web UI (React + Vite)            Telegram Bot API (send only)
-   live list, profile, CV, models   alerts above a score threshold
+   web UI (React + Vite)            Telegram Bot API (optional)
+   live list, profile, CV, models   alerts or a daily summary, buttons,
+   applications and follow-ups      follow-up reminders
 ```
 
 - Node 24 runs the TypeScript server directly (type stripping, no build); Fastify, `node:sqlite`.

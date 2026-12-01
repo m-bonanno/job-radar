@@ -118,7 +118,7 @@ export function describeCheck(check: CompanyCheck | null): string {
   const lines = [`Company name: ${check.name}${check.isAgency ? ' (staffing agency / job board: the real employer is a client)' : ''}`];
   if (!check.osm) lines.push('OpenStreetMap: lookup unavailable.');
   else if (check.osm.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
-  else lines.push('OpenStreetMap: no business with this name in this town (weak signal: small offices are often missing).');
+  else lines.push('OpenStreetMap: not listed (no signal either way: most small businesses are missing).');
   const n = check.recentPostings.length;
   lines.push(`Postings by this company seen in the last 3 weeks: ${n}`);
   if (n > 1) lines.push(...check.recentPostings.slice(0, 10).map((p) => `  - ${p.title}${p.location ? ` (${p.location})` : ''}`));

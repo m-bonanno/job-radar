@@ -93,7 +93,7 @@ export function createProfile(body: unknown): Profile | string {
     languages: '',
     notes: '',
     cvFiles: [],
-    notify: { telegram: false, minScore: 75 },
+    notify: { telegram: false, minScore: 75, followUpDays: 7 },
   };
   const profile = validateProfile(draft, draft.id);
   if (typeof profile === 'string') return profile;
@@ -317,6 +317,9 @@ export function validateProfile(body: unknown, id: string): Profile | string {
       notify: {
         telegram: bool(notify.telegram, 'notify.telegram'),
         minScore: int(notify.minScore, 'notify.minScore', 0, 100),
+        ...(notify.brief === true && { brief: true }),
+        ...(notify.digestHour != null && { digestHour: int(notify.digestHour, 'notify.digestHour', 0, 23) }),
+        ...(notify.followUpDays != null && { followUpDays: int(notify.followUpDays, 'notify.followUpDays', 0, 60) }),
       },
     };
     const h = home(body.home);

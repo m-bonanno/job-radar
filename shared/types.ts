@@ -39,7 +39,7 @@ export interface Profile {
   notes: string;
   /** CV files relative to private/ */
   cvFiles: string[];
-  notify: { telegram: boolean; minScore: number };
+  notify: Notify;
   /**
    * Home address, geocoded once by the server (OpenStreetMap). The coordinates stay in the
    * profile file: distances to jobs are computed locally, never sent anywhere.
@@ -104,6 +104,18 @@ export interface CoverLetter {
   /** ISO time it was written or last edited */
   updatedAt: string;
   edited: boolean;
+}
+
+/** Telegram alerts of one profile */
+export interface Notify {
+  telegram: boolean;
+  minScore: number;
+  /** Short messages: title, company, place, score and link, without the AI's reasons (they speak about the CV) */
+  brief?: boolean;
+  /** One summary a day at this hour (0-23) instead of a message per job */
+  digestHour?: number;
+  /** Days without news after an application before a reminder to follow it up (0 or missing: none) */
+  followUpDays?: number;
 }
 
 /** A job as seen by one profile: the job, its score and what the user did with it */

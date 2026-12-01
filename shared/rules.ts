@@ -21,6 +21,8 @@ export const SCORE_GREAT = 75;
 export const SCORE_OK = 50;
 
 export const scoreLevel = (score: number): Level => (score >= SCORE_GREAT ? 'high' : score >= SCORE_OK ? 'mid' : 'low');
+/** The score in words, for people who don't read "72/100" (it describes the job, "annuncio") */
+export const SCORE_LABEL: Record<Level, string> = { high: 'Molto adatto', mid: 'Adatto', low: 'Poco adatto' };
 
 /** Max jobs sent by one "resend the best" request */
 export const RESEND_MAX = 15;

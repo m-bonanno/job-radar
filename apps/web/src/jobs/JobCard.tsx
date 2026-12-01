@@ -21,7 +21,7 @@ function siteOf(url: string): string | undefined {
   }
 }
 
-export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
+export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void; isNew?: boolean }) {
   const { m, profile, onChange } = props;
   const [open, setOpen] = useState(false);
   const detailsId = useId();
@@ -81,6 +81,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
             ) : displayTitle(m.title)}
           </h3>
           <span className="card-meta">
+            {props.isNew && <span className="new-tag">Nuovo</span>}
             {m.notifiedAt && (
               <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>
             )}

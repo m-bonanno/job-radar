@@ -1,12 +1,25 @@
 import { TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Match } from '../api.ts';
+import { INBOX_DAYS } from './constants.ts';
 
-export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered';
+export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered' | 'old';
+
+/** Jobs found before this leave "Da vedere" for the archive (recomputed every minute is plenty) */
+let cutoff = { at: 0, iso: '' };
+function oldBefore(): string {
+  const now = Date.now();
+  if (now - cutoff.at > 60_000) cutoff = { at: now, iso: new Date(now - INBOX_DAYS * 86_400_000).toISOString() };
+  return cutoff.iso;
+}
 
 export function bucket(m: Match): Bucket {
   if (m.userState !== 'new') return m.userState;
-  return m.status === 'filtered' ? 'filtered' : 'inbox';
+  if (m.status === 'filtered') return 'filtered';
+  return m.firstSeenAt < oldBefore() ? 'old' : 'inbox';
 }
+
+/** The date a card shows: when it was posted, else when it was found */
+export const dateOf = (m: Match) => m.postedAt ?? m.firstSeenAt;
 
 /** Scored jobs by score first, then the ones still waiting, then errors */
 export function order(m: Match): number {
@@ -28,8 +41,13 @@ export function placeOf(m: Match): string {
   return first || 'Non indicata';
 }
 
+export type Sort = 'score' | 'recent';
+
 export interface Filters {
   bucket: Bucket;
+  sort: Sort;
+  /** Inbox jobs first seen after this are listed first, as new since the last visit */
+  since: string | null;
   minScore: number;
   track: string;
   place: string;
@@ -41,6 +59,8 @@ export interface Filters {
 
 export interface Filtered {
   list: Match[];
+  /** How many jobs at the top of the list are new since the last visit */
+  fresh: number;
   /** Jobs that pass every other filter but score below minScore */
   hiddenByScore: number;
   /** Jobs that pass every other filter but look unreliable */
@@ -64,12 +84,17 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
     else list.push(m);
   }
-  list.sort((a, b) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt));
-  return { list, hiddenByScore, hiddenFluff };
+  const isNew = (m: Match) => inbox && f.since !== null && m.firstSeenAt > f.since;
+  const byOrder = f.sort === 'recent'
+    ? (a: Match, b: Match) => dateOf(b).localeCompare(dateOf(a))
+    : (a: Match, b: Match) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt);
+  list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
+  const fresh = list.filter(isNew).length;
+  return { list, fresh, hiddenByScore, hiddenFluff };
 }
 
 export function countBuckets(matches: Match[]): Record<Bucket, number> {
-  const c: Record<Bucket, number> = { inbox: 0, saved: 0, applied: 0, hidden: 0, filtered: 0 };
+  const c: Record<Bucket, number> = { inbox: 0, saved: 0, applied: 0, hidden: 0, filtered: 0, old: 0 };
   for (const m of matches) c[bucket(m)]++;
   return c;
 }

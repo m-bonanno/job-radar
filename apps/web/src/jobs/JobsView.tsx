@@ -1,19 +1,20 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { SCORE_GREAT } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
-import { DEFAULT_MIN_SCORE } from '../lib/constants.ts';
+import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import { bucket, countBuckets, filterMatches, placeOf, summarize, type Bucket } from '../lib/matches.ts';
 import { JobCard } from './JobCard.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob } from './AddJob.tsx';
 import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
+import { startVisit, touchVisit } from '../lib/visits.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
-type ArchiveView = 'hidden' | 'filtered';
+type ArchiveView = 'hidden' | 'old' | 'filtered';
 
-const DEFAULTS: ToolbarFilters = { track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0 };
+const DEFAULTS: ToolbarFilters = { sort: 'score', track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0 };
 
 export function JobsView(props: { profile: Profile; matches: Match[]; onChange: (m: Match) => void }) {
   const { profile, matches, onChange } = props;
@@ -22,6 +23,15 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULTS);
   const current: Bucket = view === 'archive' ? archive : view;
+  // Jobs found since the last visit to this profile's list are shown first, marked as new
+  const [since] = useState(() => startVisit(profile.id));
+  useEffect(() => {
+    const timer = setInterval(() => touchVisit(profile.id), 60_000);
+    return () => {
+      clearInterval(timer);
+      touchVisit(profile.id);
+    };
+  }, [profile.id]);
 
   const counts = useMemo(() => countBuckets(matches), [matches]);
   const summary = useMemo(() => summarize(matches, SCORE_GREAT), [matches]);
@@ -40,14 +50,14 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   // A zone that isn't in the current view anymore no longer filters anything
   const place = places.some(([p]) => p === filters.place) ? filters.place : 'all';
   const active = { ...filters, place };
-  const { list, hiddenByScore, hiddenFluff } = useMemo(
-    () => filterMatches(matches, { bucket: current, query, ...filters, place }),
-    [matches, current, query, filters, place],
+  const { list, fresh, hiddenByScore, hiddenFluff } = useMemo(
+    () => filterMatches(matches, { bucket: current, query, since, ...filters, place }),
+    [matches, current, query, since, filters, place],
   );
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0;
   const showAll = () => {
     setQuery('');
-    setFilters({ track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 });
+    setFilters((f) => ({ ...f, track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 }));
   };
 
   const tabs: { id: View; label: string; count?: number }[] = [
@@ -85,6 +95,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
       {view === 'archive' && (
         <Segmented label="Archivio" className="sub" value={archive} onChange={setArchive} options={[
           { id: 'hidden', label: `Nascosti da te${counts.hidden ? ` (${counts.hidden})` : ''}` },
+          { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counts.old ? ` (${counts.old})` : ''}` },
           { id: 'filtered', label: `Scartati dai filtri${counts.filtered ? ` (${counts.filtered})` : ''}` },
         ]} />
       )}
@@ -104,8 +115,14 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
       ))}
 
       <ul className="cards">
-        {list.map((m) => (
-          <JobCard key={m.jobId} m={m} profile={profile} onChange={onChange} />
+        {list.map((m, i) => (
+          <Fragment key={m.jobId}>
+            {fresh > 0 && i === 0 && (
+              <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
+            )}
+            {fresh > 0 && i === fresh && <li className="cards-divider" aria-hidden="true">Già visti</li>}
+            <JobCard m={m} profile={profile} onChange={onChange} isNew={i < fresh} />
+          </Fragment>
         ))}
       </ul>
 
@@ -131,4 +148,5 @@ const EMPTY: Record<Bucket, string> = {
   applied: 'Nessuna candidatura segnata.',
   hidden: 'Nessun annuncio nascosto.',
   filtered: 'Nessun annuncio scartato dai filtri.',
+  old: `Nessun annuncio più vecchio di ${INBOX_DAYS} giorni: quelli che non salvi né nascondi finiscono qui.`,
 };

@@ -59,7 +59,7 @@ Score from 0 to 100:
 Prefer the candidate's priority-1 track: an equally good fit in a lower-priority track scores about 5-10 points less.
 Be strict about hard requirements stated in the posting. Do not invent facts that are not in the posting.
 Hard rules (score 20 or less):
-- "Mobilità volontaria", "mobilità esterna" and similar public-sector transfers are only open to people already employed by a public administration. Public competitions ("concorso pubblico", "bando") that require a degree she doesn't have also fail.
+- "Mobilità volontaria", "mobilità esterna" and similar public-sector transfers are only open to people already employed by a public administration. Public competitions ("concorso pubblico", "bando") that require a degree the candidate doesn't have also fail.
 - Postings reserved to "categorie protette" (L. 68/99) or to people registered in special lists, unless the candidate profile says they qualify.
 - A required degree, professional register, licence or specific certification the CV doesn't show.
 - A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above the candidate's experience.
@@ -70,7 +70,8 @@ Separately, rate "trust" from 0 to 100: how genuine and concrete the posting its
 - 50-79: real but thin posting (few details, generic text).
 - 20-49: suspicious: no identifiable employer or office, vague or copy-paste duties, one "consulting" company posting many unrelated roles at once (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
 - 0-19: likely scam or disguised commission-only sales / pyramid scheme.
-Use the COMPANY CHECK section as evidence but don't overweight a missing map entry alone.
+Use the COMPANY CHECK section as evidence. A company found on the map is a good sign; a company NOT found on the map
+means nothing (most small businesses are missing): never mention it in "trustNotes" or "redFlags".
 Put the evidence behind the trust rating in "trustNotes" (Italian, max 3 short sentences).
 
 Separately, list in "roles" the 1 to 3 roles the posting actually hires for, chosen from the allowed list, most specific first.

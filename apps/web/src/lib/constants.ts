@@ -8,3 +8,6 @@ export const skippedText = (skipped: PollSkip[] = []) =>
 
 /** Default minimum score in the "Da vedere" list */
 export const DEFAULT_MIN_SCORE = 50;
+
+/** Days a job stays in "Da vedere" before moving to the archive (unless saved or acted on) */
+export const INBOX_DAYS = 21;
