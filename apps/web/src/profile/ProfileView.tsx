@@ -8,6 +8,7 @@ import { AreaPicker } from './AreaPicker.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
+import { CvFiles } from './CvFiles.tsx';
 import { DEFAULT_COMMUTE } from '../../../../shared/rules.ts';
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
@@ -31,8 +32,9 @@ export function ProfileView(props: {
   /** Towns and districts of the postings found so far, most frequent first (zone suggestions) */
   seenPlaces: string[];
   onSaved: (p: Profile) => void;
+  onNew: () => void;
 }) {
-  const { profile, telegramConfigured, seenPlaces, onSaved } = props;
+  const { profile, telegramConfigured, seenPlaces, onSaved, onNew } = props;
   const [draft, setDraft] = useState(profile);
   const transit = useContext(TransitContext);
   const saving = useAction(6000);
@@ -53,6 +55,19 @@ export function ProfileView(props: {
 
   return (
     <section className="profile" aria-label="Profilo">
+      <div className="profile-top">
+        <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
+      </div>
+
+      <div className="section">
+        <h2>Curriculum</h2>
+        <p className="hint">L'AI legge il CV per capire quanto ogni annuncio è adatto. Resta solo su questo computer.</p>
+        <CvFiles profile={profile} onChange={(p) => {
+          onSaved(p);
+          setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
+        }} />
+      </div>
+
       <div className="section">
         <h2>Cosa cerca</h2>
         <p className="hint">Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro.</p>

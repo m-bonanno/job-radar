@@ -347,3 +347,12 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   .trip-head .btn { width: 100%; }
 }
 .field select.fit { justify-self: start; max-width: 100%; }
+
+/* Profile: new-profile button and CV list */
+.profile-top { display: flex; justify-content: flex-end; }
+.cv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.cv-list li {
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel-2);
+}
+.cv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

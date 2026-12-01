@@ -3,6 +3,7 @@ import { useLiveData } from './hooks/useLiveData.ts';
 import { placeOf } from './lib/matches.ts';
 import { TransitContext } from './lib/transit.ts';
 import { JobsView } from './jobs/JobsView.tsx';
+import { NewProfile } from './profile/NewProfile.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 
@@ -12,6 +13,7 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
 export function App() {
   const [tab, setTab] = useState<Tab>('jobs');
+  const [creating, setCreating] = useState(false);
   const {
     profiles, profileId, setProfileId, matches, patchMatch, patchProfile,
     status, loadStatus, live, loading, error, reload,
@@ -52,7 +54,7 @@ export function App() {
         <nav className="nav" aria-label="Sezioni">
           {tabs.map((t) => (
             <button key={t.id} type="button" className="nav-item" aria-current={tab === t.id ? 'page' : undefined}
-              onClick={() => setTab(t.id)}>
+              onClick={() => { setTab(t.id); setCreating(false); }}>
               {t.label}
               {t.id === 'status' && aiDown && (
                 <span className="dot bad" title="AI non raggiungibile"><span className="sr-only">: AI non raggiungibile</span></span>
@@ -77,13 +79,18 @@ export function App() {
       <main>
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
-        ) : !profile ? (
-          <p className="empty">Nessun profilo in <code>private/profiles/</code>.</p>
+        ) : !profile || creating ? (
+          <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
+            setProfileId(p.id);
+            setCreating(false);
+            setTab('profile');
+            void reload();
+          }} />
         ) : tab === 'jobs' ? (
           <JobsView profile={profile} matches={matches} onChange={patchMatch} />
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
-            seenPlaces={seenPlaces} onSaved={patchProfile} />
+            seenPlaces={seenPlaces} onSaved={patchProfile} onNew={() => setCreating(true)} />
         ) : (
           <StatusView status={status} sent={sent} onRefresh={loadStatus} />
         )}

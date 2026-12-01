@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
 import { DEFAULT_COMMUTE, parseHHMM } from '../../../shared/rules.ts';
@@ -54,6 +54,91 @@ export function saveProfile(profile: Profile): void {
   writeFileSync(tmp, `${JSON.stringify(profile, null, 2)}\n`);
   renameSync(tmp, path);
   cvCache.delete(profile.id);
+}
+
+// ---- new profiles and CVs ------------------------------------------------------
+
+/** "Maria Rossi" -> "maria-rossi" (plus a number when taken) */
+function newId(name: string): string {
+  const base = name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'profilo';
+  const taken = new Set(listProfiles().map((p) => p.id));
+  let id = base;
+  for (let n = 2; taken.has(id) || existsSync(resolve(config.profilesDir, `${id}.json`)); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/**
+ * A new profile with sensible defaults, from the few things asked when creating it;
+ * the rest is edited in the Profile tab. Returns the profile or an Italian error message.
+ */
+export function createProfile(body: unknown): Profile | string {
+  if (!isObj(body)) return 'Dati non validi';
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const town = typeof body.town === 'string' ? body.town.trim() : '';
+  const queries = Array.isArray(body.queries)
+    ? body.queries.filter((q): q is string => typeof q === 'string').map((q) => q.trim()).filter(Boolean)
+    : [];
+  if (!name || name.length > 80) return 'Scrivi un nome (massimo 80 caratteri)';
+  if (!town || town.length > 100) return 'Scrivi la città o il paese dove cercare';
+  if (!queries.length) return 'Scrivi almeno un lavoro da cercare';
+  const draft = {
+    id: newId(name),
+    name,
+    location: { label: town, searchWhere: town, radiusKm: 15, allowedPlaces: [town], allowRemote: false },
+    tracks: [{ id: 'main', label: 'Lavori cercati', priority: 1, queries: queries.slice(0, 30) }],
+    hours: ['full-time', 'part-time'],
+    shiftsOk: false,
+    exclude: { keywords: ['porta a porta', 'provvigion*', 'partita iva'] },
+    languages: '',
+    notes: '',
+    cvFiles: [],
+    notify: { telegram: false, minScore: 75 },
+  };
+  const profile = validateProfile(draft, draft.id);
+  if (typeof profile === 'string') return profile;
+  saveProfile(profile);
+  return profile;
+}
+
+const CV_MAX_BYTES = 5 * 1024 * 1024;
+
+/** CVs uploaded from the UI go to private/cv/<profile id>/ */
+const cvDir = (profileId: string) => resolve(config.privateDir, 'cv', profileId);
+
+/** Characters of text read from one CV (0: a scanned PDF without text, which the AI can't read) */
+export async function cvChars(file: string): Promise<number> {
+  const path = resolve(config.privateDir, file);
+  const { stdout } = await run('pdftotext', ['-layout', path, '-'], { timeout: 20_000 });
+  return stdout.replace(/\s+/g, ' ').trim().length;
+}
+
+/** Store an uploaded PDF CV and add it to the profile. Returns the profile or an Italian error message. */
+export function addCv(profile: Profile, body: unknown): Profile | string {
+  if (!isObj(body) || typeof body.fileName !== 'string' || typeof body.data !== 'string') return 'File non valido';
+  if (profile.cvFiles.length >= 10) return 'Al massimo 10 CV per profilo';
+  const pdf = Buffer.from(body.data, 'base64');
+  if (pdf.length > CV_MAX_BYTES) return 'Il file supera 5 MB';
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return 'Serve un file PDF';
+  // Only the last path part, plain characters, always .pdf
+  const stem = basename(body.fileName).replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 80) || 'CV';
+  mkdirSync(cvDir(profile.id), { recursive: true });
+  let name = `${stem}.pdf`;
+  for (let n = 2; existsSync(resolve(cvDir(profile.id), name)); n++) name = `${stem} (${n}).pdf`;
+  writeFileSync(resolve(cvDir(profile.id), name), pdf);
+  const updated = { ...profile, cvFiles: [...profile.cvFiles, `cv/${profile.id}/${name}`] };
+  saveProfile(updated);
+  return updated;
+}
+
+/** Take a CV off the profile; the file is deleted only when it was uploaded from the UI */
+export function removeCv(profile: Profile, file: unknown): Profile | string {
+  if (typeof file !== 'string' || !profile.cvFiles.includes(file)) return 'CV non trovato';
+  const path = resolve(config.privateDir, file);
+  if (dirname(path) === cvDir(profile.id) && existsSync(path)) unlinkSync(path);
+  const updated = { ...profile, cvFiles: profile.cvFiles.filter((f) => f !== file) };
+  saveProfile(updated);
+  return updated;
 }
 
 // ---- validation --------------------------------------------------------------

@@ -18,7 +18,7 @@ import { geocodeAddress, recomputeDistances } from './geo.ts';
 import {
   isRunning, notifyKey, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
-import { getProfile, listProfiles, saveProfile, validateProfile } from './profiles.ts';
+import { addCv, createProfile, cvChars, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
 import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
 import type { Profile, UserState } from './types.ts';
@@ -42,6 +42,32 @@ app.addHook('onRequest', accessHook);
 // ---- API -------------------------------------------------------------------
 
 app.get('/api/profiles', async () => listProfiles());
+
+// New profile from a name, a town and the jobs to look for; the rest is edited in the Profile tab
+app.post<{ Body: unknown }>('/api/profiles', async (req, reply) => {
+  const profile = createProfile(req.body);
+  if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+  return profile;
+});
+
+// CV upload (PDF as base64 in JSON: writes stay JSON-only, see access.ts), with how much text was read
+app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/cv', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
+  const profile = getProfile(req.params.id);
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  const updated = addCv(profile, req.body);
+  if (typeof updated === 'string') return reply.code(400).send({ error: updated });
+  const file = updated.cvFiles.at(-1)!;
+  const chars = await cvChars(file).catch(() => 0);
+  return { profile: updated, file, chars };
+});
+
+app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api/profiles/:id/cv/remove', async (req, reply) => {
+  const profile = getProfile(req.params.id);
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  const updated = removeCv(profile, req.body?.file);
+  if (typeof updated === 'string') return reply.code(400).send({ error: updated });
+  return updated;
+});
 
 // Districts and nearby towns of the profile's town (OpenStreetMap, cached): zone suggestions
 app.get<{ Querystring: { profile?: string } }>('/api/areas', async (req, reply): Promise<AreaPlaces | undefined> => {

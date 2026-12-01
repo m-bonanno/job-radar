@@ -19,6 +19,11 @@ export const api = {
   saveProfile: (p: Profile) =>
     call<Profile & { searchStarted?: boolean; skipped?: PollSkip[]; homeWarning?: string }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
+  createProfile: (body: { name: string; town: string; queries: string[] }) => call<Profile>('/api/profiles', post(body)),
+  /** PDF CV as base64; answers with how many characters of text were read from it */
+  uploadCv: (id: string, fileName: string, data: string) =>
+    call<{ profile: Profile; file: string; chars: number }>(`/api/profiles/${enc(id)}/cv`, post({ fileName, data })),
+  removeCv: (id: string, file: string) => call<Profile>(`/api/profiles/${enc(id)}/cv/remove`, post({ file })),
   /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
   areas: (profileId: string) => call<AreaPlaces>(`/api/areas?profile=${enc(profileId)}`),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),
