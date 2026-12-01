@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
-import { RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
-import type { Match, PollResult, Status } from '../../../shared/types.ts';
+import { assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
+import type { Match, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
-  getMatch, getSetting, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
-  saveFilter, setSetting, setUserState, sourceStatuses,
+  getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
+  saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses,
 } from './db.ts';
+import { loadNetwork } from './transit/timetable.ts';
+import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import { geocodeAddress, recomputeDistances } from './geo.ts';
@@ -147,6 +149,86 @@ app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: un
   },
 );
 
+// ---- "Come arrivare" ---------------------------------------------------------
+
+const TRANSIT_DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday', 'saturday', 'sunday'];
+
+app.get<{ Querystring: { profile?: string; job?: string; day?: string; start?: string; end?: string } }>(
+  '/api/route',
+  async (req, reply): Promise<RouteResult | undefined> => {
+    const profile = getProfile(req.query.profile ?? '');
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const row = req.query.job ? getWorkplaceRow(req.query.job, profile.id) : undefined;
+    if (!row) return reply.code(404).send({ error: 'annuncio non trovato' });
+    const day = (req.query.day ?? profile.commute?.day ?? DEFAULT_COMMUTE.day) as TransitDay;
+    if (!TRANSIT_DAYS.includes(day)) return reply.code(400).send({ error: 'giorno non valido' });
+    const shift = assumedShift(profile.commute, row.part_time === 1);
+    const start = parseHHMM(req.query.start ?? shift.start);
+    const end = parseHHMM(req.query.end ?? shift.end);
+    if (start === undefined || end === undefined) return reply.code(400).send({ error: 'orari nel formato HH:MM' });
+    if (end <= start) return reply.code(400).send({ error: "l'uscita deve essere dopo l'entrata" });
+    const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const base = { day, start: hhmm(start), end: hhmm(end), outbound: [], back: [] };
+
+    if (!profile.home || profile.home.lat === undefined) {
+      return { ...base, workplace: null, outboundNote: "Manca l'indirizzo di casa: scrivilo nel Profilo, sezione Dove." };
+    }
+    const work = await resolveWorkplace(row, profile, true);
+    const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
+    if (!work) {
+      return { ...base, workplace: null, outboundNote: 'Non so dove si trova il posto di lavoro: scrivi l\'indirizzo qui sotto.' };
+    }
+    updateDistance(profile, fresh, work);
+    updateBusMinutes(profile, fresh, work);
+    const { lat, lon, ...rest } = work;
+    const workplace = { ...rest, lat, lon };
+    const net = loadNetwork();
+    const r = net ? itineraries(profile, work, day, start, end) : null;
+    if (!net || !r) {
+      return { ...base, workplace, outboundNote: 'Orari degli autobus non ancora importati (npm run transit:import).' };
+    }
+    return {
+      ...base, workplace, outbound: r.outbound, back: r.back, outboundNote: r.outboundNote, backNote: r.backNote,
+      timetable: net.sources.join(' · '),
+    };
+  },
+);
+
+app.put<{ Params: { jobId: string; profileId: string }; Body: { address?: unknown } | undefined }>(
+  '/api/matches/:profileId/:jobId/workplace',
+  async (req, reply) => {
+    const { jobId, profileId } = req.params;
+    const profile = getProfile(profileId);
+    const row = profile ? getWorkplaceRow(jobId, profileId) : undefined;
+    if (!profile || !row) return reply.code(404).send({ error: 'non trovato' });
+    const raw = req.body?.address;
+    if (raw !== undefined && typeof raw !== 'string') return reply.code(400).send({ error: 'indirizzo non valido' });
+    const address = (raw ?? '').trim().slice(0, 200);
+    if (!address) {
+      setManualWorkplace(jobId, profileId, null, null);
+    } else {
+      let coords;
+      try {
+        coords = await geocodeManual(address, row.location);
+      } catch (err) {
+        log('[workplace]', err instanceof Error ? err.message : err);
+        return reply.code(502).send({ error: MAPS_DOWN });
+      }
+      if (!coords) return reply.code(400).send({ error: 'Indirizzo non trovato: controlla via, numero civico e città' });
+      setManualWorkplace(jobId, profileId, address, coords);
+    }
+    const fresh = getWorkplaceRow(jobId, profileId)!;
+    const work = await resolveWorkplace(fresh, profile, false);
+    if (work) {
+      updateDistance(profile, fresh, work);
+      updateBusMinutes(profile, fresh, work);
+    }
+    const match = getMatch(jobId, profileId);
+    broadcast('match', match);
+    return match;
+  },
+);
+
 app.get('/api/status', async (): Promise<Status> => {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
   return {
@@ -271,6 +353,7 @@ log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 
 startPolling();
 startPruning();
+startWorkplaces(listProfiles, () => scorerState === 'scoring');
 void runScorer();
 void initDistances();
 

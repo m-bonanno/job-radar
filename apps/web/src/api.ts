@@ -1,4 +1,4 @@
-import type { Match, PollResult, PollSkip, Profile, Status, UserState } from '../../../shared/types.ts';
+import type { Match, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -24,6 +24,12 @@ export const api = {
   match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),
   setState: (m: Match, userState: UserState) =>
     call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}`, { method: 'PATCH', body: JSON.stringify({ userState }) }),
+  /** Bus itineraries home → work and back (computed on the server, on this PC) */
+  route: (m: Match, q: { day: TransitDay; start: string; end: string }) =>
+    call<RouteResult>(`/api/route?${new URLSearchParams({ profile: m.profileId, job: m.jobId, ...q })}`),
+  /** Workplace address typed by the user ('' removes it) */
+  setWorkplace: (m: Match, address: string) =>
+    call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/workplace`, { method: 'PUT', body: JSON.stringify({ address }) }),
   status: () => call<Status>('/api/status'),
   poll: (source?: string) => call<PollResult>('/api/poll', post({ source })),
   resend: (profileId: string, opts: { jobId?: string; days?: number; limit?: number } = {}) =>
