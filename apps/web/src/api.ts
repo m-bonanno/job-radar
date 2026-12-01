@@ -53,6 +53,11 @@ export interface Match {
   userState: UserState;
   notifiedAt: string | null;
   description: string | null;
+  trust: number | null;
+  trustNotes: string[];
+  companyAddress: string | null;
+  companyPostings: number;
+  telegramMessageId: number | null;
 }
 
 export interface SourceStatus {
@@ -87,7 +92,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   profiles: () => call<Profile[]>('/api/profiles'),
-  saveProfile: (p: Profile) => call<Profile>(`/api/profiles/${p.id}`, { method: 'PUT', body: JSON.stringify(p) }),
+  saveProfile: (p: Profile) => call<Profile & { searchStarted?: boolean }>(`/api/profiles/${p.id}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${id}/rescore`, { method: 'POST' }),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${encodeURIComponent(profileId)}`),
   setState: (m: Match, userState: UserState) =>
@@ -97,6 +102,8 @@ export const api = {
     }),
   status: () => call<Status>('/api/status'),
   poll: (source?: string) => call<{ started: string[] }>('/api/poll', { method: 'POST', body: JSON.stringify({ source }) }),
+  resend: (profileId: string, opts: { jobId?: string; days?: number; limit?: number } = {}) =>
+    call<{ count: number; alreadyThere: number }>('/api/telegram/resend', { method: 'POST', body: JSON.stringify({ profileId, ...opts }) }),
   testTelegram: (profileId: string, jobId?: string) =>
     call<{ ok: true }>('/api/telegram/test', { method: 'POST', body: JSON.stringify({ profileId, jobId }) }),
 };

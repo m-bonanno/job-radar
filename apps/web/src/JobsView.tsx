@@ -19,6 +19,8 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   const [minScore, setMinScore] = useState(50);
   const [track, setTrack] = useState('all');
   const [query, setQuery] = useState('');
+  const [hideFluff, setHideFluff] = useState(true);
+  const [place, setPlace] = useState('all');
 
   const counts = useMemo(() => {
     const c: Record<View, number> = { inbox: 0, saved: 0, applied: 0, hidden: 0, filtered: 0 };
@@ -36,18 +38,34 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     };
   }, [matches]);
 
+  // Places that actually appear in the current list, for the zone filter
+  const places = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const m of matches) {
+      if (bucket(m) !== view) continue;
+      const p = placeOf(m);
+      count.set(p, (count.get(p) ?? 0) + 1);
+    }
+    return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [matches, view]);
+
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return matches
       .filter((m) => bucket(m) === view)
       .filter((m) => view !== 'inbox' || m.status !== 'scored' || (m.score ?? 0) >= minScore)
       .filter((m) => track === 'all' || m.track === track)
+      .filter((m) => place === 'all' || placeOf(m) === place)
+      .filter((m) => view !== 'inbox' || !hideFluff || m.trust === null || m.trust >= 40)
       .filter((m) => !q || `${m.title} ${m.company ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q))
       .sort((a, b) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt));
-  }, [matches, view, minScore, track, query]);
+  }, [matches, view, minScore, track, query, hideFluff, place]);
 
   const hiddenByScore = view === 'inbox'
     ? matches.filter((m) => bucket(m) === 'inbox' && m.status === 'scored' && (m.score ?? 0) < minScore).length
+    : 0;
+  const hiddenFluff = view === 'inbox' && hideFluff
+    ? matches.filter((m) => bucket(m) === 'inbox' && m.trust !== null && m.trust < 40 && (m.score ?? 0) >= minScore).length
     : 0;
 
   return (
@@ -76,6 +94,16 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
             {profile.tracks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             <option value="other">Altro</option>
           </select>
+          <select value={place} onChange={(e) => setPlace(e.target.value)} title="Filtra per zona">
+            <option value="all">Tutte le zone</option>
+            {places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
+          </select>
+          {view === 'inbox' && (
+            <label className="toggle" title="Nasconde gli annunci con affidabilità bassa (sotto 40)">
+              <input type="checkbox" checked={hideFluff} onChange={(e) => setHideFluff(e.target.checked)} />
+              Nascondi fuffa
+            </label>
+          )}
           {view === 'inbox' && (
             <label className="range">
               <span>Min <b>{minScore}</b></span>
@@ -99,6 +127,12 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
         ))}
       </ul>
 
+      {hiddenFluff > 0 && (
+        <p className="below">
+          {hiddenFluff} annunci poco affidabili nascosti ·{' '}
+          <button className="link" onClick={() => setHideFluff(false)}>mostrali</button>
+        </p>
+      )}
       {hiddenByScore > 0 && (
         <p className="below">
           {hiddenByScore} annunci sotto il punteggio {minScore} nascosti ·{' '}
@@ -111,9 +145,12 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
 
 function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const [open, setOpen] = useState(false);
+  const [sending, setSending] = useState('');
   const setState = async (s: UserState) => onChange(await api.setState(m, s));
   const track = profile.tracks.find((t) => t.id === m.track);
-  const maps = mapsUrl(m.company, m.location);
+  const maps = m.companyAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m.companyAddress)}`
+    : mapsUrl(m.company, m.location);
 
   return (
     <li className={`card ${m.status}`}>
@@ -136,6 +173,11 @@ function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChang
           {m.status === 'scored' && (
             <span className={`tag ${track?.priority === 1 ? 'primary' : ''}`}>{track?.label ?? 'Altro'}</span>
           )}
+          {m.trust !== null && (
+            <span className={`tag trust-${trustLevel(m.trust)}`} title={`Affidabilità ${m.trust}/100`}>
+              Affidabilità {TRUST_LABEL[trustLevel(m.trust)]}
+            </span>
+          )}
           {m.notifiedAt && <span className="tag sent">Inviato su Telegram</span>}
         </div>
 
@@ -144,6 +186,23 @@ function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChang
             {m.reasons.map((r, i) => <li key={i} className="pro">{r}</li>)}
             {m.redFlags.map((r, i) => <li key={`f${i}`} className="con">{r}</li>)}
           </ul>
+        )}
+        {m.status === 'scored' && (m.trustNotes.length > 0 || m.company) && (
+          <div className={`company trust-${m.trust === null ? 'mid' : trustLevel(m.trust)}`}>
+            <div className="company-head">
+              <Icon d={ICON.shield} />
+              <b>Azienda</b>
+              {m.companyAddress
+                ? <span className="subtle">· sede trovata su OpenStreetMap: {m.companyAddress}</span>
+                : m.company && <span className="subtle">· nessuna sede trovata su OpenStreetMap</span>}
+            </div>
+            {m.companyPostings > 1 && (
+              <p className="subtle">{m.companyPostings} annunci di {m.company} nelle ultime 3 settimane</p>
+            )}
+            {m.trustNotes.length > 0 && (
+              <ul>{m.trustNotes.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            )}
+          </div>
         )}
         {m.status === 'filtered' && <p className="note">{m.filterReason}</p>}
         {m.status === 'pending' && <p className="note">L'AI sta per valutare questo annuncio…</p>}
@@ -159,6 +218,21 @@ function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChang
             <a className="btn" href={maps} target="_blank" rel="noreferrer">
               <Icon d={ICON.map} /> Mappa
             </a>
+          )}
+          {m.status === 'scored' && (
+            <button className="btn" disabled={sending !== ''} title="Invia questo annuncio sul canale Telegram" onClick={async () => {
+              setSending('…');
+              try {
+                const r = await api.resend(m.profileId, { jobId: m.jobId });
+                setSending(r.alreadyThere ? 'Già sul canale' : 'Inviato');
+              } catch {
+                setSending('Errore');
+              } finally {
+                setTimeout(() => setSending(''), 3000);
+              }
+            }}>
+              <Icon d={ICON.send} /> {sending || 'Invia sul canale'}
+            </button>
           )}
           {m.description && (
             <button className="btn" onClick={() => setOpen((o) => !o)}>
@@ -221,7 +295,13 @@ function ScoreRing({ m }: { m: Match }) {
   );
 }
 
+type TrustLevel = 'high' | 'mid' | 'low';
+const trustLevel = (t: number): TrustLevel => (t >= 70 ? 'high' : t >= 40 ? 'mid' : 'low');
+const TRUST_LABEL: Record<TrustLevel, string> = { high: 'alta', mid: 'media', low: 'bassa' };
+
 const ICON = {
+  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   building: 'M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4',
   pin: 'M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   doc: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
@@ -241,6 +321,12 @@ function Icon({ d }: { d: string }) {
       <path d={d} />
     </svg>
   );
+}
+
+/** Town or district of a job: the first part of its location ("Corciano, Umbria, Italia" -> "Corciano") */
+function placeOf(m: Match): string {
+  const first = (m.location ?? '').split(/[,(]/)[0]!.trim();
+  return first || 'Non indicata';
 }
 
 function bucket(m: Match): View {

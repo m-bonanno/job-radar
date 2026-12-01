@@ -59,7 +59,28 @@ db.exec(`
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+
+  -- Company lookups on OpenStreetMap, cached
+  CREATE TABLE IF NOT EXISTS companies (
+    key         TEXT PRIMARY KEY,           -- normalized "<company>|<town>"
+    found       INTEGER NOT NULL,
+    osm_name    TEXT,
+    osm_type    TEXT,
+    address     TEXT,
+    checked_at  TEXT NOT NULL
+  );
 `);
+
+// Columns added after the first release
+function addColumn(table: string, column: string, type: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+addColumn('matches', 'trust', 'INTEGER');
+addColumn('matches', 'trust_notes', 'TEXT');
+addColumn('matches', 'retry_after', 'TEXT');
+addColumn('jobs', 'company_key', 'TEXT');
+addColumn('matches', 'telegram_message_id', 'INTEGER');
 
 const now = () => new Date().toISOString();
 
@@ -147,9 +168,10 @@ export function nextPendingMatch(): PendingMatch | undefined {
   const row = db
     .prepare(
       `SELECT m.profile_id, m.query, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
-       WHERE m.status = 'pending' ORDER BY j.first_seen_at DESC LIMIT 1`,
+       WHERE m.status = 'pending' AND (m.retry_after IS NULL OR m.retry_after < ?)
+       ORDER BY j.first_seen_at DESC LIMIT 1`,
     )
-    .get() as (JobRow & { profile_id: string; query: string | null }) | undefined;
+    .get(now()) as (JobRow & { profile_id: string; query: string | null }) | undefined;
   if (!row) return undefined;
   const { profile_id, query, ...job } = row;
   return { job: job as JobRow, profileId: profile_id, query };
@@ -162,8 +184,54 @@ export function pendingCount(): number {
 export function saveScore(jobId: string, profileId: string, score: Score): void {
   db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
-            error = NULL, scored_at = ? WHERE job_id = ? AND profile_id = ?`,
-  ).run(score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags), now(), jobId, profileId);
+            trust = ?, trust_notes = ?, error = NULL, retry_after = NULL, scored_at = ?
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(
+    score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
+    score.trust, JSON.stringify(score.trustNotes), now(), jobId, profileId,
+  );
+}
+
+/** Keep a match in the queue but skip it until `ms` from now (e.g. the source is rate limiting) */
+export function deferMatch(jobId: string, profileId: string, ms: number): void {
+  db.prepare('UPDATE matches SET retry_after = ? WHERE job_id = ? AND profile_id = ?')
+    .run(new Date(Date.now() + ms).toISOString(), jobId, profileId);
+}
+
+// ---- companies -------------------------------------------------------------
+
+export interface CompanyRow {
+  key: string;
+  found: number;
+  osm_name: string | null;
+  osm_type: string | null;
+  address: string | null;
+  checked_at: string;
+}
+
+export function setJobCompanyKey(jobId: string, key: string): void {
+  db.prepare('UPDATE jobs SET company_key = ? WHERE id = ?').run(key, jobId);
+}
+
+export function getCompany(key: string): CompanyRow | undefined {
+  return db.prepare('SELECT * FROM companies WHERE key = ?').get(key) as CompanyRow | undefined;
+}
+
+export function saveCompany(row: Omit<CompanyRow, 'checked_at'>): void {
+  db.prepare(
+    `INSERT INTO companies (key, found, osm_name, osm_type, address, checked_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET found = excluded.found, osm_name = excluded.osm_name,
+       osm_type = excluded.osm_type, address = excluded.address, checked_at = excluded.checked_at`,
+  ).run(row.key, row.found, row.osm_name, row.osm_type, row.address, now());
+}
+
+/** Other postings by the same company seen in the last `days` days */
+export function companyPostings(company: string, days = 21): { title: string; location: string | null }[] {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  return db.prepare(
+    `SELECT title, location FROM jobs WHERE lower(company) = lower(?) AND first_seen_at >= ? AND duplicate_of IS NULL
+     ORDER BY first_seen_at DESC LIMIT 30`,
+  ).all(company, since) as { title: string; location: string | null }[];
 }
 
 export function saveFilter(jobId: string, profileId: string, reason: string): void {
@@ -183,9 +251,9 @@ export function setUserState(jobId: string, profileId: string, state: UserState)
   return Number(r.changes) > 0;
 }
 
-export function markNotified(jobId: string, profileId: string): void {
-  db.prepare('UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_id = ?')
-    .run(now(), jobId, profileId);
+export function markNotified(jobId: string, profileId: string, messageId: number): void {
+  db.prepare('UPDATE matches SET notified_at = ?, telegram_message_id = ? WHERE job_id = ? AND profile_id = ?')
+    .run(now(), messageId, jobId, profileId);
 }
 
 /** Put every match of a profile back in the queue (after the profile changed) */
@@ -211,6 +279,13 @@ export function requeueMatch(jobId: string, profileId: string): void {
   ).run(jobId, profileId);
 }
 
+// Company address (from the OSM cache) and how many postings it published in 21 days
+const COMPANY_COLS = `
+  (SELECT c.address FROM companies c WHERE c.key = j.company_key) AS company_address,
+  (SELECT COUNT(*) FROM jobs o WHERE o.company IS NOT NULL AND lower(o.company) = lower(j.company)
+     AND o.duplicate_of IS NULL
+     AND o.first_seen_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-21 days')) AS company_postings`;
+
 export interface MatchView {
   jobId: string;
   profileId: string;
@@ -233,12 +308,17 @@ export interface MatchView {
   userState: UserState;
   notifiedAt: string | null;
   description: string | null;
+  trust: number | null;
+  trustNotes: string[];
+  companyAddress: string | null;
+  companyPostings: number;
+  telegramMessageId: number | null;
 }
 
 export function listMatches(profileId: string, limit = 500): MatchView[] {
   const rows = db.prepare(
     `SELECT m.*, j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary,
-            j.contract, j.first_seen_at, j.description
+            j.contract, j.first_seen_at, j.description, ${COMPANY_COLS}
      FROM matches m JOIN jobs j ON j.id = m.job_id
      WHERE m.profile_id = ?
      ORDER BY j.first_seen_at DESC LIMIT ?`,
@@ -249,7 +329,7 @@ export function listMatches(profileId: string, limit = 500): MatchView[] {
 export function getMatch(jobId: string, profileId: string): MatchView | undefined {
   const row = db.prepare(
     `SELECT m.*, j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary,
-            j.contract, j.first_seen_at, j.description
+            j.contract, j.first_seen_at, j.description, ${COMPANY_COLS}
      FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.job_id = ? AND m.profile_id = ?`,
   ).get(jobId, profileId) as Record<string, unknown> | undefined;
   return row ? toView(row) : undefined;
@@ -279,6 +359,11 @@ function toView(r: Record<string, unknown>): MatchView {
     userState: r.user_state as UserState,
     notifiedAt: r.notified_at as string | null,
     description: r.description as string | null,
+    trust: r.trust as number | null,
+    trustNotes: parse(r.trust_notes),
+    companyAddress: (r.company_address as string | null) ?? null,
+    companyPostings: Number(r.company_postings ?? 0),
+    telegramMessageId: r.telegram_message_id as number | null,
   };
 }
 

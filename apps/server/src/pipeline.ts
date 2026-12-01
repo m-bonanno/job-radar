@@ -1,7 +1,8 @@
 import {
   createMatch, getMatch, getSetting, markNotified, nextPendingMatch, pendingCount,
-  recordSourceRun, saveError, sourceStatuses, saveFilter, saveScore, setJobDescription, upsertJob,
+  recordSourceRun, saveError, sourceStatuses, deferMatch, saveFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
+import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, listProfiles } from './profiles.ts';
@@ -116,10 +117,18 @@ export async function runScorer(): Promise<never> {
 
       const source = sources.find((s) => s.id === job.source);
       if (source?.details && (job.description ?? '').length < 300) {
-        const full = await source.details(job.source_id).catch(() => undefined);
-        if (full) {
-          job.description = full;
-          setJobDescription(job.id, full);
+        try {
+          const full = await source.details(job.source_id);
+          if (full) {
+            job.description = full;
+            setJobDescription(job.id, full);
+          }
+        } catch (err) {
+          // Rate limited: try this job again later instead of judging it on the title alone
+          if (/429|rate limited/.test(String(err))) {
+            deferMatch(job.id, profileId, 30 * 60_000);
+            continue;
+          }
         }
       }
       // The full description can contain excluded keywords the snippet didn't show
@@ -127,7 +136,8 @@ export async function runScorer(): Promise<never> {
       if (reason) {
         saveFilter(job.id, profileId, reason);
       } else {
-        saveScore(job.id, profileId, await scoreJob(job, profile));
+        const check = await checkCompany(job, profile.location.searchWhere);
+        saveScore(job.id, profileId, await scoreJob(job, profile, describeCheck(check)));
         await maybeNotify(job.id, profile);
       }
     } catch (err) {
@@ -150,11 +160,11 @@ async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
   // Only jobs discovered after alerts were switched on: no flood of old postings
   if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState === 'hidden') return;
   if (match.score < profile.notify.minScore) return;
+  if (match.trust !== null && match.trust < 40) return; // looks like fluff or a scam
   if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return;
 
   try {
-    await sendTelegram(jobMessage(match, profile));
-    markNotified(jobId, profile.id);
+    markNotified(jobId, profile.id, await sendTelegram(jobMessage(match, profile)));
   } catch (err) {
     log('[telegram]', err instanceof Error ? err.message : err);
   }

@@ -68,4 +68,7 @@ export interface Score {
   track: string;
   reasons: string[];
   redFlags: string[];
+  /** 0-100: how genuine and concrete the posting looks (low = vague, lead-gen or scam-like) */
+  trust: number;
+  trustNotes: string[];
 }

@@ -3,7 +3,7 @@ import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { config } from './config.ts';
 import {
-  getMatch, getSetting, listMatches, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
+  getMatch, getSetting, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
   saveFilter, setSetting, setUserState, sourceStatuses,
 } from './db.ts';
 import { addClient, broadcast } from './events.ts';
@@ -13,7 +13,7 @@ import {
 } from './pipeline.ts';
 import { getProfile, listProfiles, saveProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
-import { jobMessage, sendTelegram, telegramConfigured } from './telegram.ts';
+import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
 import type { Profile, UserState } from './types.ts';
 
 const app = Fastify({ logger: false });
@@ -44,8 +44,15 @@ app.put<{ Params: { id: string }; Body: Profile }>('/api/profiles/:id', async (r
     }
   }
   if (requeued) wakeScorer();
+
+  // New searches (queries, search place or radius): poll the sources now instead of waiting.
+  // LinkedIn keeps its own rate limit and pauses itself if needed.
+  const searchKey = (p: Profile) => JSON.stringify([p.tracks.map((t) => t.queries), p.location.searchWhere, p.location.radiusKm]);
+  const searchChanged = searchKey(before) !== searchKey(profile);
+  if (searchChanged) for (const s of sources) void pollSource(s);
+
   broadcast('jobs', {});
-  return profile;
+  return { ...profile, searchStarted: searchChanged };
 });
 
 app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, reply) => {
@@ -118,6 +125,53 @@ app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', 
     return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
   }
 });
+
+// Send jobs to the channel again (e.g. after the channel was cleaned up). The bot can't
+// read the channel, so this resends the best recent jobs whether or not they were sent before.
+app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: number } }>(
+  '/api/telegram/resend',
+  async (req, reply) => {
+    const profile = getProfile(req.body.profileId);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!telegramConfigured()) return reply.code(400).send({ error: 'Telegram non configurato' });
+
+    const days = Math.min(Math.max(req.body.days ?? 3, 1), 14);
+    const limit = Math.min(Math.max(req.body.limit ?? 10, 1), 30);
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    const picked = req.body.jobId
+      ? [getMatch(req.body.jobId, profile.id)].filter((m) => m !== undefined)
+      : listMatches(profile.id)
+          .filter((m) => m.status === 'scored' && m.userState !== 'hidden' && m.firstSeenAt >= since)
+          .filter((m) => (m.score ?? 0) >= profile.notify.minScore && (m.trust === null || m.trust >= 40))
+          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+          .slice(0, limit)
+          .reverse(); // best one last, so it ends up at the bottom of the channel
+    if (req.body.jobId && picked.length === 0) return reply.code(404).send({ error: 'annuncio non trovato' });
+
+    // Skip jobs whose message is still in the channel. Jobs sent before message ids were
+    // stored can't be checked and are sent again.
+    const toSend: typeof picked = [];
+    let alreadyThere = 0;
+    for (const m of picked) {
+      if (m.telegramMessageId && (await messageExists(m.telegramMessageId)) !== false) alreadyThere++;
+      else toSend.push(m);
+    }
+
+    // One message every 3 s (Telegram allows ~20 per minute in a channel), in the background
+    void (async () => {
+      for (const m of toSend) {
+        try {
+          markNotified(m.jobId, profile.id, await sendTelegram(jobMessage(m, profile)));
+          broadcast('match', getMatch(m.jobId, profile.id));
+        } catch (err) {
+          console.log('[telegram]', err instanceof Error ? err.message : err);
+        }
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    })();
+    return { count: toSend.length, alreadyThere };
+  },
+);
 
 app.get('/api/events', (req, reply) => {
   reply.hijack();

@@ -8,23 +8,42 @@ export const telegramConfigured = () => Boolean(config.telegram.token && config.
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export async function sendTelegram(html: string): Promise<void> {
+async function botCall<T>(method: string, params: Record<string, unknown>): Promise<{ ok: boolean; result?: T; description?: string }> {
   if (!telegramConfigured()) throw new Error('Telegram non configurato (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID nel .env)');
-  const res = await fetch(`https://api.telegram.org/bot${config.telegram.token}/sendMessage`, {
+  const res = await fetch(`https://api.telegram.org/bot${config.telegram.token}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({
-      chat_id: config.telegram.chatId,
-      text: html,
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
-    }),
+    body: JSON.stringify({ chat_id: config.telegram.chatId, ...params }),
   });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { description?: string };
-    throw new Error(`Telegram: ${body.description ?? `HTTP ${res.status}`}`);
-  }
+  return (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }))) as {
+    ok: boolean; result?: T; description?: string;
+  };
+}
+
+/** Send an HTML message to the channel; returns its message id */
+export async function sendTelegram(html: string): Promise<number> {
+  const r = await botCall<{ message_id: number }>('sendMessage', {
+    text: html,
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+  });
+  if (!r.ok || !r.result) throw new Error(`Telegram: ${r.description ?? 'errore sconosciuto'}`);
+  return r.result.message_id;
+}
+
+/**
+ * Is a message the bot sent still in the channel? Bots can't read channel history, so we
+ * ask Telegram to set the (empty) keyboard the message already has: nothing changes, and
+ * the error says whether the message exists ("not modified") or was deleted ("not found").
+ * Returns undefined when the answer is unclear.
+ */
+export async function messageExists(messageId: number): Promise<boolean | undefined> {
+  const r = await botCall('editMessageReplyMarkup', { message_id: messageId, reply_markup: { inline_keyboard: [] } });
+  const d = r.description ?? '';
+  if (/not modified/i.test(d) || r.ok) return true;
+  if (/not found/i.test(d)) return false;
+  return undefined;
 }
 
 /** Google Maps search for the company in the job's location (no API key needed) */
@@ -33,8 +52,14 @@ export function mapsUrl(company: string | null, location: string | null): string
   return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : undefined;
 }
 
+export function trustLabel(trust: number): string {
+  return trust >= 70 ? 'alta' : trust >= 40 ? 'media' : 'bassa';
+}
+
 function mapsLink(match: MatchView): string {
-  const url = mapsUrl(match.company, match.location);
+  const url = match.companyAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(match.companyAddress)}`
+    : mapsUrl(match.company, match.location);
   return url ? `<a href="${esc(url)}">🗺️ Mappa</a>` : '';
 }
 
@@ -49,6 +74,7 @@ export function jobMessage(match: MatchView, profile: Profile): string {
     '',
     ...match.reasons.map((r) => `✅ ${esc(r)}`),
     ...match.redFlags.map((r) => `⚠️ ${esc(r)}`),
+    match.trust !== null ? `🛡️ Affidabilità annuncio: ${trustLabel(match.trust)} (${match.trust}/100)` : '',
     '',
     [`<a href="${esc(match.url)}">📄 Apri l'annuncio</a>`, mapsLink(match)].filter(Boolean).join('  ·  '),
   ];

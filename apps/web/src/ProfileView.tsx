@@ -8,6 +8,7 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
   const [draft, setDraft] = useState(profile);
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
   const [busy, setBusy] = useState(false);
+  const [resendDays, setResendDays] = useState(3);
 
   useEffect(() => setDraft(profile), [profile]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(profile);
@@ -26,8 +27,11 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
   };
 
   const save = () => act(async () => {
-    onSaved(await api.saveProfile(draft));
-    return 'Profilo salvato. Le nuove ricerche partono al prossimo giro (o da Stato → Cerca ora).';
+    const { searchStarted, ...saved } = await api.saveProfile(draft);
+    onSaved(saved);
+    return searchStarted
+      ? 'Profilo salvato: filtri riapplicati e nuova ricerca avviata sulle fonti.'
+      : 'Profilo salvato: filtri riapplicati agli annunci già trovati.';
   });
 
   return (
@@ -103,6 +107,20 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
             await api.testTelegram(profile.id);
             return 'Messaggio di prova inviato.';
           })}>Invia messaggio di prova</button>
+          <div className="resend">
+            <span>Rinvia sul canale i migliori degli ultimi</span>
+            <select value={resendDays} onChange={(e) => setResendDays(Number(e.target.value))}>
+              {[1, 3, 7].map((d) => <option key={d} value={d}>{d === 1 ? '1 giorno' : `${d} giorni`}</option>)}
+            </select>
+            <button disabled={busy || !telegramConfigured || dirty} onClick={() => act(async () => {
+              const { count, alreadyThere } = await api.resend(profile.id, { days: resendDays, limit: 15 });
+              const there = alreadyThere ? ` ${alreadyThere} già presenti sul canale, saltati.` : '';
+              return count
+                ? `Invio di ${count} annunci in corso (uno ogni 3 secondi).${there}`
+                : `Niente da inviare negli ultimi ${resendDays} giorni.${there}`;
+            })}>Rinvia</button>
+          </div>
+          <p className="hint">Manda gli annunci con punteggio ≥ soglia e affidabilità non bassa che non sono già sul canale (max 15).</p>
         </fieldset>
       </div>
 

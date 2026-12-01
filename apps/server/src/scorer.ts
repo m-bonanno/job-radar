@@ -18,7 +18,7 @@ export async function llmHealthy(): Promise<boolean> {
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-export async function scoreJob(job: JobRow, profile: Profile): Promise<Score> {
+export async function scoreJob(job: JobRow, profile: Profile, companyCheck: string): Promise<Score> {
   const trackIds = [...profile.tracks.map((t) => t.id), 'other'];
   const tracks = profile.tracks
     .map((t) => `- ${t.id}: ${t.label} (priority ${t.priority}${t.priority === 1 ? ', preferred' : ''})`)
@@ -38,7 +38,16 @@ Hard rules (score 20 or less):
 - A required degree, professional register, licence or specific certification the CV doesn't show.
 - A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above her experience.
 Use the whole scale: most postings are NOT a 90. Reserve 90+ for postings that match her past roles almost exactly.
-Write "reasons" and "redFlags" in Italian, each item one short sentence (max ~25 words), never repeating a sentence. Reply with JSON only.`;
+
+Separately, rate "trust" from 0 to 100: how genuine and concrete the posting itself looks, regardless of the fit.
+- 80-100: identifiable employer (or a known staffing agency with a named client/sector), concrete duties, clear place, contract or hours.
+- 50-79: real but thin posting (few details, generic text).
+- 20-49: suspicious: no identifiable employer or office, vague or copy-paste duties, one "consulting" company posting many unrelated roles at once (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
+- 0-19: likely scam or disguised commission-only sales / pyramid scheme.
+Use the COMPANY CHECK section as evidence but don't overweight a missing map entry alone.
+Put the evidence behind the trust rating in "trustNotes" (Italian, max 3 short sentences).
+
+Write "reasons", "redFlags" and "trustNotes" in Italian, each item one short sentence (max ~25 words), never repeating a sentence. Reply with JSON only.`;
 
   const user = `CANDIDATE: ${profile.name}
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
@@ -60,7 +69,10 @@ Location: ${job.location ?? 'n/a'}
 Contract: ${job.contract ?? 'n/a'}
 Salary: ${job.salary ?? 'n/a'}
 Description:
-${clip(job.description ?? '(no description, judge from the title only and be cautious)', 5000)}`;
+${clip(job.description ?? '(no description, judge from the title only and be cautious)', 5000)}
+
+COMPANY CHECK
+${companyCheck}`;
 
   const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
     method: 'POST',
@@ -70,7 +82,7 @@ ${clip(job.description ?? '(no description, judge from the title only and be cau
       model: config.llm.model,
       temperature: 0.1,
       repeat_penalty: 1.15,
-      max_tokens: 1200,
+      max_tokens: 1600,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
@@ -88,8 +100,10 @@ ${clip(job.description ?? '(no description, judge from the title only and be cau
               track: { type: 'string', enum: trackIds },
               reasons: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
               redFlags: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
+              trust: { type: 'integer', minimum: 0, maximum: 100 },
+              trustNotes: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
             },
-            required: ['score', 'track', 'reasons', 'redFlags'],
+            required: ['score', 'track', 'reasons', 'redFlags', 'trust', 'trustNotes'],
           },
         },
       },
@@ -104,5 +118,7 @@ ${clip(job.description ?? '(no description, judge from the title only and be cau
     track: trackIds.includes(parsed.track ?? '') ? parsed.track! : 'other',
     reasons: (parsed.reasons ?? []).slice(0, 3),
     redFlags: (parsed.redFlags ?? []).slice(0, 3),
+    trust: Math.max(0, Math.min(100, Math.round(Number(parsed.trust) || 0))),
+    trustNotes: (parsed.trustNotes ?? []).slice(0, 3),
   };
 }

@@ -220,6 +220,27 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 .btn.ghost:hover { background: var(--panel-2); color: var(--text); }
 .btn .icon { width: 15px; height: 15px; }
 
+label.toggle {
+  display: flex; align-items: center; gap: 7px; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px;
+}
+label.toggle input { accent-color: var(--accent); }
+.tag.trust-high { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.tag.trust-mid { background: var(--mid-soft); color: var(--mid); border-color: transparent; }
+.tag.trust-low { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+
+.company {
+  margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--mid);
+  font-size: 0.9rem;
+}
+.company.trust-high { border-left-color: var(--good); }
+.company.trust-low { border-left-color: var(--bad); }
+.company-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.company-head .icon { width: 15px; height: 15px; color: var(--muted); }
+.company p { margin: 4px 0 0; }
+.company ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+
 /* ---- profile ---- */
 .profile .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 20px; }
 fieldset {
@@ -235,7 +256,7 @@ textarea { resize: vertical; width: 100%; }
 .hint { color: var(--faint); font-size: 0.85rem; margin: 0; }
 .savebar {
   position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
-  margin-top: 16px; padding: 12px 0; background: color-mix(in srgb, var(--bg) 90%, transparent);
+  margin-top: 16px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border);
 }
 
 fieldset.wide { grid-column: 1 / -1; }
@@ -255,6 +276,8 @@ label.inline input { width: 76px; }
 .chip-demo { font-size: 0.78rem; }
 .add-place { display: flex; gap: 8px; }
 .add-place input { flex: 1; max-width: 360px; }
+
+.resend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 550; font-size: 0.92rem; }
 
 /* ---- status ---- */
 .status .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 20px 0; }
