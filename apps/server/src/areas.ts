@@ -5,7 +5,8 @@ import { haversineKm, placeCoords, type Coords } from './geo.ts';
 import { log } from './log.ts';
 
 // Districts and nearby towns of a profile's town, from OpenStreetMap (Overpass), offered as
-// one-tap zones in the profile. Only the town's name and centre are sent out, never the home.
+// one-tap zones in the profile. Only the town's name and centre are sent out, never the home:
+// the distance of each zone from home is worked out here, when the profile has a home position.
 // One query per town every CACHE_DAYS; a failed query isn't cached (tried again next time).
 // OSM tags neighbourhoods generously (farmsteads, residential compounds), so each district says
 // whether it looks well known (Wikidata/Wikipedia link, 1000+ inhabitants, or tagged suburb/quarter):
@@ -19,6 +20,16 @@ const DISTRICT_KM = 8;
 const MAX_DISTRICTS = 40;
 const MAX_TOWNS = 60;
 
+
+/** A zone as cached: with its position, to measure it from each profile's home */
+interface CachedPlace extends NearPlace {
+  lat: number;
+  lon: number;
+}
+interface CachedAreas extends AreaPlaces {
+  districts: CachedPlace[];
+  towns: CachedPlace[];
+}
 
 interface OverpassNode {
   lat: number;
@@ -56,11 +67,13 @@ function isMajor(n: OverpassNode): boolean {
   return Boolean(t.wikidata || t.wikipedia) || Number(t.population) >= 1000 || /^(city|town|suburb|quarter)$/.test(t.place ?? '');
 }
 
+const roundKm = (a: Coords, b: Coords) => Math.round(haversineKm(a, b) * 10) / 10;
+
 /** Unique names, nearest first */
-function nearest(nodes: OverpassNode[], centre: Coords, skip: string, max: number): NearPlace[] {
+function nearest(nodes: OverpassNode[], centre: Coords, skip: string, max: number): CachedPlace[] {
   const seen = new Set([normalize(skip)]);
   return nodes
-    .map((n) => ({ name: n.tags?.name?.trim() ?? '', km: Math.round(haversineKm(centre, n) * 10) / 10, major: isMajor(n) }))
+    .map((n) => ({ name: n.tags?.name?.trim() ?? '', km: roundKm(centre, n), major: isMajor(n), lat: n.lat, lon: n.lon }))
     .filter((p) => p.name)
     .sort((a, b) => a.km - b.km)
     .filter((p) => {
@@ -72,26 +85,34 @@ function nearest(nodes: OverpassNode[], centre: Coords, skip: string, max: numbe
     .slice(0, max);
 }
 
-const inFlight = new Map<string, Promise<AreaPlaces>>();
+/** The zones measured from home (nearest first) when there is one, else from the town centre */
+function measured(a: CachedAreas, home: Coords | null): AreaPlaces {
+  const view = (list: CachedPlace[]): NearPlace[] => list
+    .map(({ lat, lon, ...p }) => (home ? { ...p, km: roundKm(home, { lat, lon }) } : p))
+    .sort((x, y) => x.km - y.km);
+  return { town: a.town, districts: view(a.districts), towns: view(a.towns), from: home ? 'home' : 'centre', ...(a.note && { note: a.note }) };
+}
 
-export function areaPlaces(town: string, radiusKm: number): Promise<AreaPlaces> {
+const inFlight = new Map<string, Promise<CachedAreas>>();
+
+export async function areaPlaces(town: string, radiusKm: number, home: Coords | null): Promise<AreaPlaces> {
   const radius = Math.max(2, Math.min(50, Math.round(radiusKm)));
-  // v2: with the "major" flag
-  const key = `v2|${normalize(town)}|${radius}`;
+  // v3: with each zone's position (v2 added the "major" flag)
+  const key = `v3|${normalize(town)}|${radius}`;
   const cached = getAreaPlaces(key);
   if (cached && Date.now() - Date.parse(cached.checked_at) < CACHE_DAYS * 86_400_000) {
-    return Promise.resolve(JSON.parse(cached.data) as AreaPlaces);
+    return measured(JSON.parse(cached.data) as CachedAreas, home);
   }
   let pending = inFlight.get(key);
   if (!pending) {
     pending = lookup(town, radius, key).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
-  return pending;
+  return measured(await pending, home);
 }
 
-async function lookup(town: string, radius: number, key: string): Promise<AreaPlaces> {
-  const empty = (note: string): AreaPlaces => ({ town, districts: [], towns: [], note });
+async function lookup(town: string, radius: number, key: string): Promise<CachedAreas> {
+  const empty = (note: string): CachedAreas => ({ town, districts: [], towns: [], note });
   const centre = await placeCoords(town);
   if (!centre) return empty(`Non trovo "${town}" su OpenStreetMap.`);
   const at = `${centre.lat.toFixed(5)},${centre.lon.toFixed(5)}`;
@@ -103,7 +124,7 @@ async function lookup(town: string, radius: number, key: string): Promise<AreaPl
   try {
     const nodes = await overpass(query);
     const isDistrict = (n: OverpassNode) => /^(suburb|quarter|neighbourhood)$/.test(n.tags?.place ?? '');
-    const result: AreaPlaces = {
+    const result: CachedAreas = {
       town,
       districts: nearest(nodes.filter(isDistrict), centre, town, MAX_DISTRICTS),
       towns: nearest(nodes.filter((n) => !isDistrict(n)), centre, town, MAX_TOWNS),

@@ -19,7 +19,7 @@ import { cancelDownload, modelsState, removeModel, selectModel, startDownload } 
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
-import { geocodeAddress, recomputeDistances } from './geo.ts';
+import { geocodeAddress, homeCoords, recomputeDistances } from './geo.ts';
 import {
   isRunning, notifyKey, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
@@ -133,7 +133,7 @@ app.post<{ Body: { id?: unknown } | undefined }>('/api/models/remove', async (re
 app.get<{ Querystring: { profile?: string } }>('/api/areas', async (req, reply): Promise<AreaPlaces | undefined> => {
   const profile = getProfile(req.query.profile ?? '');
   if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-  return areaPlaces(profile.location.searchWhere, profile.location.radiusKm);
+  return areaPlaces(profile.location.searchWhere, profile.location.radiusKm, homeCoords(profile));
 });
 
 const HOME_NOT_FOUND = 'Indirizzo non trovato: controlla via e numero civico';

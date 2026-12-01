@@ -121,7 +121,7 @@ export function ProfileView(props: {
             onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
           {homeStatus(profile, draft, homeWarning)}
         </label>
-        <AreaPicker profileId={profile.id} location={draft.location} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
+        <AreaPicker profileId={profile.id} location={draft.location} homeAt={`${profile.home?.lat ?? ''},${profile.home?.lon ?? ''}`} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
         <label className="field">
           <span>Raggio di ricerca (km)</span>
           <input type="number" min={5} max={80} value={draft.location.radiusKm} className="narrow"

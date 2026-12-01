@@ -223,6 +223,8 @@ export interface NearPlace {
 /** GET /api/areas: zones around the profile's town from OpenStreetMap, nearest first */
 export interface AreaPlaces {
   town: string;
+  /** What the distances are measured from: the profile's home (worked out locally) or the town centre */
+  from?: 'home' | 'centre';
   /** Districts and neighbourhoods (OSM suburb, quarter, neighbourhood) */
   districts: NearPlace[];
   /** Towns, villages and hamlets with their own name (OSM city, town, village) */

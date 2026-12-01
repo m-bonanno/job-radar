@@ -14,14 +14,21 @@ const km = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 
  * (OpenStreetMap) and for the places of the postings found so far, plus free text.
  * Excluded zones are a separate list; a zone is never both.
  */
-export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces: string[]; onChange: (l: Loc) => void }) {
-  const { profileId, location, seenPlaces, onChange } = props;
+export function AreaPicker(props: {
+  profileId: string;
+  location: Loc;
+  /** The saved home position, when known: the distances are measured from there */
+  homeAt: string;
+  seenPlaces: string[];
+  onChange: (l: Loc) => void;
+}) {
+  const { profileId, location, homeAt, seenPlaces, onChange } = props;
   const allowed = location.allowedPlaces;
   const blocked = location.blockedPlaces ?? [];
   const [areas, setAreas] = useState<AreaPlaces | null | undefined>();
   const [showAll, setShowAll] = useState(false);
 
-  // Asked again when the saved town or radius changes (the server caches the answer)
+  // Asked again when the saved town, radius or home changes (the server caches the answer)
   useEffect(() => {
     let alive = true;
     setAreas(undefined);
@@ -29,7 +36,7 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
     return () => {
       alive = false;
     };
-  }, [profileId, location.searchWhere, location.radiusKm]);
+  }, [profileId, location.searchWhere, location.radiusKm, homeAt]);
 
   const osmNames = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].map((p) => p.name);
   const seen = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p) && !has(osmNames, p)).slice(0, MAX_SEEN);
@@ -56,6 +63,7 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
   const hidden = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].filter((p) => !has(blocked, p.name)).length
     - [...visible(areas?.districts ?? []), ...visible(areas?.towns ?? [])].length;
 
+  const from = areas?.from === 'home' ? 'da casa' : `dal centro di ${areas?.town ?? ''}`;
   const group = (title: string, places: NearPlace[]) => visible(places).length > 0 && (
     <div className="zone-group">
       <h4>{title}</h4>
@@ -63,7 +71,7 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
         {/* Excluded places are listed only under "Zone da escludere" */}
         {visible(places).map((p) => (
           <button key={p.name} type="button" className="place" aria-pressed={has(allowed, p.name)}
-            aria-label={`${p.name}, ${km(p.km)} dal centro di ${areas?.town}`} onClick={() => toggle(p.name)}>
+            aria-label={`${p.name}, ${km(p.km)} ${from}`} onClick={() => toggle(p.name)}>
             {p.name} <span className="place-km" aria-hidden="true">{km(p.km)}</span>
           </button>
         ))}
@@ -73,7 +81,10 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
 
   return (
     <div className="area">
-      <p className="hint">Tocca le zone in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.</p>
+      <p className="hint">
+        Tocca le zone in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.
+        {areas && (areas.districts.length > 0 || areas.towns.length > 0) && ` I km sono in linea d'aria ${from}.`}
+      </p>
       {areas === undefined && <p className="muted small">Cerco quartieri e paesi vicini a {location.searchWhere}…</p>}
       {areas?.note && <p className="muted small">{areas.note}</p>}
       {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
