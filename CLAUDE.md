@@ -1,0 +1,43 @@
+# Job Radar
+
+Personal job-alert tool for one candidate (office/secretary roles first, retail second, Perugia area). It polls job sources, filters by rules, scores each posting with a **local** LLM, shows them in a local web UI and can post the best ones to a private Telegram channel. Single user, runs only on this PC. See README.md for the architecture.
+
+## Language
+
+- Code, comments, commit messages, docs: **English**.
+- UI text, Telegram messages, LLM reasons: **Italian** (the users are Italian; the candidate is not technical).
+- The owner chats in Italian.
+
+## Layout
+
+- `apps/server/src` — Fastify + `node:sqlite`, run **directly by Node 24 type stripping** (no build): only erasable TS syntax (no enums, namespaces, parameter properties). Key files: `index.ts` (routes, SSE), `access.ts` (host allowlist, CSRF checks, LAN Basic auth), `pipeline.ts` (polling + scorer loop + alerts), `db.ts` (schema, `addColumn` migrations, queries), `scorer.ts` (llama-server, JSON-schema output), `filters.ts`, `company.ts` / `geo.ts` (OpenStreetMap Nominatim, cached, shared 1 req/s throttle), `telegram.ts`, `profiles.ts` (validation, atomic writes), `sources/` (jooble, linkedin), `transit/` (bus timetables and routing).
+- `apps/web/src` — React + Vite, plain CSS with tokens (`styles/tokens.css`, `base.css`, `app.css`); feature folders `jobs/`, `profile/`, `status/`; `hooks/useLiveData.ts` (single SSE connection), `lib/`.
+- `shared/` — `types.ts` and `rules.ts` imported by both apps by relative path. Keep server and web in sync through these; don't duplicate thresholds or labels.
+- `deploy/` — systemd **user** units (`job-radar`, `job-radar-llm`) and `install.sh`.
+
+## Private data (never commit, never send to third parties)
+
+- `private/` (CVs, `profiles/*.json` incl. the home address and coordinates) and `data/` (SQLite DB, timetable PDFs and derived data) are git-ignored.
+- `.env` holds secrets (Telegram token, Jooble key, UI password): never print their values.
+- The CV text goes only to the local LLM. Home coordinates never leave the machine: distances and routing are computed locally. Only company names, workplace addresses and bus-stop queries may go to OpenStreetMap.
+
+## Running
+
+- Services: `systemctl --user restart job-radar` (UI at http://127.0.0.1:4317, no password from this PC); `job-radar-llm` = llama.cpp `llama-server` on 127.0.0.1:8080 (Qwen3.5 9B, unloads after 5 idle minutes).
+- After web changes: `npm run build`, then restart the service. Always run `npm run typecheck` (both workspaces) before committing.
+- Logs: `journalctl --user -u job-radar`.
+- Don't trigger Telegram sends, resends or source polls (`POST /api/poll`) just to test: alerts are live on a real channel, and LinkedIn rate-limits quickly (persistent cooldown in the `settings` table). Rescoring (`POST /api/profiles/:id/rescore`) re-queues every job on the LLM: only when scoring logic changed.
+
+## Sources etiquette
+
+- Indeed is deliberately not used (bot check: we never bypass bot protection).
+- LinkedIn: public logged-out pages only, low frequency, backs off on 429/999/403/authwall.
+- Jooble: Italian key, host `it.jooble.org`. Adzuna was removed (paid).
+
+## Commits and releases
+
+- Conventional Commits enforced by commitlint (husky `commit-msg` hook): types feat, fix, hotfix, refactor, test, chore, docs, style, perf, ci, build, release, revert; **subject all lower case**; header ≤ 100 chars. End messages with the Co-Authored-By line.
+- Avoid `!` / `BREAKING CHANGE` unless really intended: it bumps the major version.
+- Every push to `main` runs `.github/workflows/release.yml`: typecheck + build, then semantic-release tags `vX.Y.Z` and creates the GitHub release (feat → minor, fix → patch). `package.json` versions are not bumped; the app reads the latest git tag (`git fetch --tags` after a release, then restart).
+- **Don't push yourself**: the owner runs `git push` (pushing to main publishes a release). Commit locally and ask.
+- Keep `conventional-changelog-conventionalcommits` on `^9` (v10 breaks semantic-release 25's notes).
