@@ -32,6 +32,8 @@ services:
     volumes:
       - ${JOB_RADAR_DATA:-./data}:/app/data
       - ${JOB_RADAR_PRIVATE:-./private}:/app/private
+      # AI models: downloaded and chosen from the app (Stato → Modello AI), served by the llm service
+      - ${LLM_MODELS_DIR:-./models}:/app/models
     # Same user as the files in ./data and ./private (1000 on most single-user Linux installs)
     user: ${UID:-1000}:${GID:-1000}
     restart: unless-stopped
@@ -43,11 +45,12 @@ services:
     image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
     network_mode: host
     volumes:
-      # Folder with the GGUF model; LLM_MODEL_FILE is the file name inside it
+      # GGUF models (the app downloads them here); each one is served by its file name
       - ${LLM_MODELS_DIR:-./models}:/models:ro
+      - ./deploy/llm-router.sh:/llm-router.sh:ro
+    # Router mode over /models, restarted when the app adds or removes a model
+    entrypoint: [/bin/sh, /llm-router.sh]
     command:
-      - -m
-      - /models/${LLM_MODEL_FILE:-Qwen3.5-9B-Q5_K_M.gguf}
       - --host
       - 127.0.0.1
       - --port

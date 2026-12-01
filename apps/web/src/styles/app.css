@@ -356,3 +356,22 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel-2);
 }
 .cv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Stato: AI models */
+.model-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.model-list li {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3); padding: var(--s3);
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel);
+}
+.model-list li.in-use { border-color: var(--accent); }
+.model-info { flex: 1 1 260px; min-width: 0; display: grid; gap: var(--s1); }
+.model-info p { margin: 0; }
+.model-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.model-tag {
+  display: inline-block; margin-left: var(--s2); font-size: var(--fs-xs); padding: 0 8px; border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--on-accent); vertical-align: middle;
+}
+.model-tag.soft { background: var(--accent-soft); color: var(--accent); }
+.progress { position: relative; height: 22px; border-radius: var(--radius-sm); background: var(--panel-2); overflow: hidden; }
+.progress span { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width 0.5s; }
+.progress small { position: relative; padding: 0 var(--s2); line-height: 22px; font-size: var(--fs-xs); }

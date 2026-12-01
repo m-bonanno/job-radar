@@ -79,8 +79,10 @@ Docker Engine 25+; the `llm` service also needs the NVIDIA Container Toolkit.
 
 1. `.env`, `private/cv/` and `private/profiles/` as in steps 2-3. They are mounted into the
    container, never copied into the image; so is `data/` (database, bus timetables).
-2. Put the GGUF model in `models/` (or set `LLM_MODELS_DIR`), and its file name in
-   `LLM_MODEL_FILE` if it isn't `Qwen3.5-9B-Q5_K_M.gguf`.
+2. Models live in `models/` (or `LLM_MODELS_DIR`). Download one from the app (Stato → Modello AI)
+   or drop any GGUF file there: the `llm` service runs llama.cpp in router mode
+   (`deploy/llm-router.sh`), serving every file by its name and restarting itself when the app
+   adds or removes one.
 3. Start:
    ```bash
    APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build

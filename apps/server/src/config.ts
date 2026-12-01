@@ -40,6 +40,8 @@ export const config = {
   privateDir: resolve(ROOT, 'private'),
   profilesDir: resolve(ROOT, 'private/profiles'),
   dataDir: resolve(ROOT, 'data'),
+  // GGUF models downloaded from the app, served by llama-server in router mode (Docker setup)
+  modelsDir: resolve(ROOT, 'models'),
   webDist: resolve(ROOT, 'apps/web/dist'),
   // How often the API sources are polled (hourly by default, to stay within the free quotas);
   // LinkedIn is never polled more than once an hour
@@ -66,3 +68,4 @@ export const config = {
 
 mkdirSync(config.dataDir, { recursive: true });
 mkdirSync(config.profilesDir, { recursive: true });
+mkdirSync(config.modelsDir, { recursive: true });

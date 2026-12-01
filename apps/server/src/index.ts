@@ -11,6 +11,7 @@ import {
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
+import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
@@ -67,6 +68,27 @@ app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api
   const updated = removeCv(profile, req.body?.file);
   if (typeof updated === 'string') return reply.code(400).send({ error: updated });
   return updated;
+});
+
+// AI models: catalog, download (in the background, progress in GET), choice, removal
+app.get('/api/models', async () => modelsState());
+app.post<{ Body: { id?: unknown } | undefined }>('/api/models/download', async (req, reply) => {
+  const error = startDownload(req.body?.id);
+  return error ? reply.code(400).send({ error }) : modelsState();
+});
+app.post('/api/models/cancel', async () => {
+  cancelDownload();
+  return modelsState();
+});
+app.post<{ Body: { id?: unknown } | undefined }>('/api/models/select', async (req, reply) => {
+  const error = selectModel(req.body?.id);
+  if (error) return reply.code(400).send({ error });
+  wakeScorer();
+  return modelsState();
+});
+app.post<{ Body: { id?: unknown } | undefined }>('/api/models/remove', async (req, reply) => {
+  const error = removeModel(req.body?.id);
+  return error ? reply.code(400).send({ error }) : modelsState();
 });
 
 // Districts and nearby towns of the profile's town (OpenStreetMap, cached): zone suggestions

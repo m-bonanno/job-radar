@@ -1,6 +1,7 @@
 import { JOB_ROLES } from '../../../shared/rules.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
+import { currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
 import type { Profile, Score } from './types.ts';
 
@@ -11,7 +12,14 @@ export async function llmHealthy(): Promise<boolean> {
     const res = await fetch(`${config.llm.baseUrl.replace(/\/v1$/, '')}/health`, {
       signal: AbortSignal.timeout(3000),
     });
-    return res.ok;
+    if (!res.ok) return false;
+    // Router mode (models with a load status): the chosen model must be in the folder
+    const list = await fetch(`${config.llm.baseUrl}/models`, { signal: AbortSignal.timeout(3000) })
+      .then((r) => (r.ok ? (r.json() as Promise<{ data?: { id: string; status?: unknown }[] }>) : undefined))
+      .catch(() => undefined);
+    const models = list?.data ?? [];
+    if (models.some((m) => m.status !== undefined)) return models.some((m) => m.id === currentModel());
+    return true;
   } catch {
     return false;
   }
@@ -88,7 +96,7 @@ COMPANY CHECK
 ${companyCheck}`;
 
   const body = JSON.stringify({
-    model: config.llm.model,
+    model: currentModel(),
     temperature: 0.1,
     repeat_penalty: 1.15,
     max_tokens: 1600,
@@ -164,7 +172,12 @@ async function complete<T = Partial<Score>>(body: string): Promise<T> {
     throw new LlmTransientError(`LLM non raggiungibile: ${err instanceof Error ? err.message : err}`);
   }
   if (res.status >= 500) throw new LlmTransientError(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
-  if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
+  if (!res.ok) {
+    const text = clip(await res.text(), 200);
+    // Router mode: the chosen model isn't there (yet): wait for it instead of failing the job
+    if (res.status === 400 && /model .* not found/i.test(text)) throw new LlmTransientError(`modello AI non disponibile: ${text}`);
+    throw new Error(`LLM HTTP ${res.status}: ${text}`);
+  }
 
   const data = (await res.json().catch(() => undefined)) as
     | { choices?: { finish_reason?: string; message?: { content?: string } }[] }
@@ -186,7 +199,7 @@ async function complete<T = Partial<Score>>(body: string): Promise<T> {
  */
 export async function askJson<T>(system: string, user: string, name: string, schema: object, maxTokens = 300): Promise<T> {
   const body = JSON.stringify({
-    model: config.llm.model,
+    model: currentModel(),
     temperature: 0,
     max_tokens: maxTokens,
     messages: [

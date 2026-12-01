@@ -3,6 +3,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
+import { ModelSettings } from './ModelSettings.tsx';
 import { timeAgo } from '../lib/format.ts';
 
 const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
@@ -89,6 +90,9 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
           );
         })}
       </ul>
+
+      <h3>Modello AI</h3>
+      <ModelSettings />
     </section>
   );
 }

@@ -183,6 +183,33 @@ export interface AreaPlaces {
   note?: string;
 }
 
+// ---- AI models ---------------------------------------------------------------------------
+
+/** A model the app can download (GET /api/models) */
+export interface ModelChoice {
+  /** File name without .gguf: the name llama-server's router knows it by */
+  id: string;
+  label: string;
+  description: string;
+  /** Download size, GB */
+  sizeGb: number;
+  installed: boolean;
+  /** Recommended in the catalog */
+  recommended?: boolean;
+  /** Not in the catalog: a GGUF file found in the models folder */
+  custom?: boolean;
+}
+
+/** GET /api/models */
+export interface ModelsState {
+  models: ModelChoice[];
+  /** Model the scorer uses (id), null when none is chosen or installed */
+  current: string | null;
+  download: { id: string; received: number; total: number; error?: string } | null;
+  /** Free space in the models folder, GB */
+  freeGb: number | null;
+}
+
 export interface SourceStatus {
   id: SourceId;
   label: string;

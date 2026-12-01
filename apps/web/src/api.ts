@@ -1,4 +1,4 @@
-import type { AreaPlaces, Match, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { AreaPlaces, Match, ModelsState, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -24,6 +24,11 @@ export const api = {
   uploadCv: (id: string, fileName: string, data: string) =>
     call<{ profile: Profile; file: string; chars: number }>(`/api/profiles/${enc(id)}/cv`, post({ fileName, data })),
   removeCv: (id: string, file: string) => call<Profile>(`/api/profiles/${enc(id)}/cv/remove`, post({ file })),
+  models: () => call<ModelsState>('/api/models'),
+  downloadModel: (id: string) => call<ModelsState>('/api/models/download', post({ id })),
+  cancelDownload: () => call<ModelsState>('/api/models/cancel', { method: 'POST' }),
+  selectModel: (id: string) => call<ModelsState>('/api/models/select', post({ id })),
+  removeModel: (id: string) => call<ModelsState>('/api/models/remove', post({ id })),
   /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
   areas: (profileId: string) => call<AreaPlaces>(`/api/areas?profile=${enc(profileId)}`),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),

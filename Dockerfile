@@ -32,7 +32,7 @@ COPY shared shared
 COPY apps/server/src apps/server/src
 COPY --from=web /app/apps/web/dist apps/web/dist
 # Mount points for the personal data, owned by the unprivileged user
-RUN mkdir -p data private && chown node:node data private
+RUN mkdir -p data private models && chown node:node data private models
 
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false
