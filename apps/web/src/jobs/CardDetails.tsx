@@ -50,7 +50,14 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
 
       {m.status === 'scored' && (m.company || m.trustNotes.length > 0) && (
         <div className="company">
-          <h4>Azienda{m.company ? `: ${m.company}` : ''}</h4>
+          <h4>Azienda: {m.employer ?? 'non indicata'}</h4>
+          {m.publisher && (
+            <p className="muted">
+              {m.employer
+                ? `Annuncio pubblicato da ${m.publisher} per conto dell'azienda.`
+                : `L'annuncio non dice il nome dell'azienda${m.employerAbout ? ` (la descrive come «${m.employerAbout}»)` : ''}: lo pubblica ${m.publisher}, un'agenzia o un sito di annunci. Puoi chiedere il nome quando li contatti.`}
+            </p>
+          )}
           {m.companyAbout && <p className="company-about">{m.companyAbout}</p>}
           {(m.companySite || m.companyWiki) && (
             <p className="company-links">
@@ -69,7 +76,7 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
             </p>
           )}
           {m.companyPostings > 1 && (
-            <p className="muted">{m.companyPostings} annunci di {m.company} nelle ultime {weeks} settimane</p>
+            <p className="muted">{m.companyPostings} annunci di {m.publisher ?? m.company} nelle ultime {weeks} settimane</p>
           )}
           {m.trustNotes.length > 0 && (
             <ul>{m.trustNotes.map((t, i) => <li key={i}>{t}</li>)}</ul>

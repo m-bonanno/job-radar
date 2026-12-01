@@ -1,6 +1,6 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
-import type { AppStage, Application, Commute, Match, Shift, TransitDay } from './types.ts';
+import type { AppStage, Application, Commute, JobFacts, Match, Shift, TransitDay } from './types.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -110,6 +110,36 @@ const AGENCIES = /(?:^| )(?:adecco|randstad|gi group|manpower|umana|openjobmetis
 
 /** A staffing agency: its address is not where the work is */
 export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
+
+/**
+ * Who hires and who published: the employer named in the posting's text wins over the company field
+ * (often a staffing agency or the site that published it); a posting by an intermediary that doesn't
+ * name the employer has none, only what the text says about it.
+ */
+export function employerOf(job: { company: string | null; facts: JobFacts | null }): {
+  employer: string | null;
+  publisher: string | null;
+  employerAbout: string | null;
+} {
+  const company = job.company?.trim() || null;
+  const named = job.facts?.employer?.trim() || null;
+  const about = job.facts?.employerAbout?.trim() || null;
+  if (named) {
+    const same = company !== null && (plain(company).includes(plain(named)) || plain(named).includes(plain(company)));
+    return { employer: same ? company : named, publisher: same ? null : company, employerAbout: null };
+  }
+  if (job.facts?.intermediary || isStaffingAgency(company)) {
+    return { employer: null, publisher: company, employerAbout: about };
+  }
+  return { employer: company, publisher: null, employerAbout: null };
+}
+
+/** "Biba" · "Negozio di abbigliamento a Magione" · "Azienda non indicata", for a card or a message */
+export function employerLabel(m: { employer: string | null; employerAbout: string | null }): string {
+  if (m.employer) return m.employer;
+  const about = m.employerAbout?.trim();
+  return about ? about[0]!.toUpperCase() + about.slice(1) : 'Azienda non indicata';
+}
 
 /** Usual hours when the profile doesn't say: full time 9-18, part time 9-13, every day; weekdays in the school period */
 export const DEFAULT_COMMUTE: Commute = {

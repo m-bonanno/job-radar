@@ -1,5 +1,5 @@
 import { CONTRACT_LABEL } from '../../../shared/pay.ts';
-import { APP_STAGE_LABEL } from '../../../shared/rules.ts';
+import { APP_STAGE_LABEL, employerLabel } from '../../../shared/rules.ts';
 import type { Match, UserState } from '../../../shared/types.ts';
 
 // Saved jobs and applications as CSV, for the user's own records. Semicolons and a UTF-8 BOM:
@@ -18,14 +18,15 @@ function cell(v: unknown): string {
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT') : '');
 
 export function matchesCsv(matches: Match[], states: UserState[]): string {
-  const header = ['Stato', 'Titolo', 'Azienda', 'Luogo', 'Punteggio', 'Stipendio', 'Contratto', 'Fonte', 'Pubblicato', 'Trovato', 'Link',
+  const header = ['Stato', 'Titolo', 'Azienda', 'Pubblicato da', 'Luogo', 'Punteggio', 'Stipendio', 'Contratto', 'Fonte', 'Pubblicato', 'Trovato', 'Link',
     'Candidatura inviata il', 'Stato candidatura', 'Note'];
   const rows = matches
     .filter((m) => states.includes(m.userState))
     .map((m) => [
       STATE_LABEL[m.userState] ?? m.userState,
       m.title,
-      m.company,
+      m.employer || m.employerAbout || m.publisher ? employerLabel(m) : '',
+      m.publisher,
       m.location,
       m.score,
       m.pay ? `${m.pay.label}${m.pay.estimated ? ' (stima)' : ''}` : '',

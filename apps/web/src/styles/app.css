@@ -278,6 +278,7 @@
 .home-status.bad { color: var(--bad); }
 .track { display: grid; gap: var(--s3); }
 .track + .track { padding-top: var(--s5); border-top: 1px solid var(--border); }
+.card-facts .via { color: var(--muted); }
 .company-about { margin: 0 0 var(--s1); }
 .company-links { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0 0 var(--s1); font-size: var(--fs-sm); }
 .company-links a { display: inline-flex; align-items: center; gap: 4px; }

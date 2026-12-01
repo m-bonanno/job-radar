@@ -1,5 +1,5 @@
-import { isStaffingAgency } from '../../../shared/rules.ts';
-import type { CompanyInfo } from '../../../shared/types.ts';
+import { employerOf, isStaffingAgency } from '../../../shared/rules.ts';
+import type { CompanyInfo, JobFacts } from '../../../shared/types.ts';
 import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize } from './about.ts';
 import {
   companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey, type JobRow,
@@ -17,7 +17,12 @@ const CACHE_DAYS = 30;
 
 
 export interface CompanyCheck {
-  name: string;
+  /** The employer (named in the posting, else the company field); null when the posting doesn't name it */
+  name: string | null;
+  /** Who published it for the employer (agency, recruiter, job platform), if not the employer */
+  publisher: string | null;
+  /** What the posting says about an employer it doesn't name */
+  employerAbout: string | null;
   isAgency: boolean;
   osm: { found: boolean; name?: string | null; type?: string | null; address?: string | null; coords?: Coords | null } | null;
   info: CompanyInfo | null;
@@ -75,13 +80,12 @@ async function lookup(company: string, where: string, area: Coords | null): Prom
 }
 
 /** What public pages say about the company: cached CACHE_DAYS, completed when a posting names its website */
-async function companyInfo(job: JobRow, where: string, key: string): Promise<CompanyInfo | null> {
-  const company = job.company!;
+async function companyInfo(company: string, job: JobRow, where: string, key: string): Promise<CompanyInfo | null> {
   const cached = getCompanyInfo(key);
   const posting = `${job.description ?? ''}\n${job.url}`;
   try {
     if (!cached || Date.now() - Date.parse(cached.checkedAt) > CACHE_DAYS * 86_400_000) {
-      const info = await lookupCompanyInfo(company, where, posting, (a, b) => sameName(a, b, where));
+      const info = await lookupCompanyInfo(company, where, posting);
       saveCompanyInfo(key, info);
       return info;
     }
@@ -98,9 +102,18 @@ async function companyInfo(job: JobRow, where: string, key: string): Promise<Com
 }
 
 export async function checkCompany(job: JobRow, defaultTown: string): Promise<CompanyCheck | null> {
-  if (!job.company) return null;
+  const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
+  const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts });
+  if (!employer && !publisher) return null;
   const where = town(job, defaultTown);
-  const key = `${normalize(job.company)}|${normalize(where)}`;
+  if (!employer) {
+    // Published for a business it doesn't name: nothing to look up, and the publisher's address isn't the workplace
+    setJobCompanyKey(job.id, null);
+    return {
+      name: null, publisher, employerAbout, isAgency: true, osm: null, info: null, recentPostings: companyPostings(publisher!),
+    };
+  }
+  const key = `${normalize(employer)}|${normalize(where)}`;
   setJobCompanyKey(job.id, key);
 
   let cached = getCompany(key);
@@ -111,7 +124,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   if (stale) {
     try {
       const area = job.location ? await placeCoords(job.location) : null;
-      const hit = await lookup(job.company, where, area);
+      const hit = await lookup(employer, where, area);
       saveCompany({
         key,
         found: hit ? 1 : 0,
@@ -130,31 +143,43 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   }
 
   return {
-    name: job.company,
-    isAgency: isStaffingAgency(job.company),
-    info: await companyInfo(job, where, key),
+    name: employer,
+    publisher,
+    employerAbout,
+    isAgency: publisher !== null || isStaffingAgency(employer),
+    info: await companyInfo(employer, job, where, key),
     osm: cached
       ? {
           found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address,
           coords: cached.lat !== null && cached.lon !== null ? { lat: cached.lat, lon: cached.lon } : null,
         }
       : null,
-    recentPostings: companyPostings(job.company),
+    recentPostings: companyPostings(job.company ?? employer),
   };
 }
 
 export function describeCheck(check: CompanyCheck | null): string {
   if (!check) return 'Company name: not given in the posting.';
-  const lines = [`Company name: ${check.name}${check.isAgency ? ' (staffing agency / job board: the real employer is a client)' : ''}`];
-  if (!check.osm) lines.push('OpenStreetMap: lookup unavailable.');
-  else if (check.osm.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
-  else lines.push('OpenStreetMap: not listed (no signal either way: most small businesses are missing).');
+  const lines: string[] = [];
+  if (check.name) {
+    lines.push(`Employer: ${check.name}${check.isAgency && !check.publisher ? ' (staffing agency / job board: the real employer is a client)' : ''}`);
+  } else {
+    lines.push(`Employer: not named in the posting${check.employerAbout ? `; it describes it as "${check.employerAbout}"` : ''}.`);
+  }
+  if (check.publisher) {
+    lines.push(`Published by: ${check.publisher}, a recruiter, agency or job platform publishing for other businesses `
+      + '(many postings for different businesses are expected from it).');
+  }
+  // Nothing is looked up about an employer without a name
+  if (check.name && !check.osm) lines.push('OpenStreetMap: lookup unavailable.');
+  else if (check.name && check.osm?.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
+  else if (check.name) lines.push('OpenStreetMap: not listed (no signal either way: most small businesses are missing).');
   const info = check.info ? describeInfo(check.info) : [];
   if (info.length) lines.push(...info);
   else if (check.info) lines.push('Website, Wikipedia, web search: nothing found (no signal either way for a small business).');
   if (check.info?.about) lines.push(`Summary: ${check.info.about}`);
   const n = check.recentPostings.length;
-  lines.push(`Postings by this company seen in the last 3 weeks: ${n}`);
+  lines.push(`Postings by ${check.publisher ?? 'this company'} seen in the last 3 weeks: ${n}`);
   if (n > 1) lines.push(...check.recentPostings.slice(0, 10).map((p) => `  - ${p.title}${p.location ? ` (${p.location})` : ''}`));
   return lines.join('\n');
 }

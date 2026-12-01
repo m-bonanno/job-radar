@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, isPartTime, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, employerOf, isPartTime, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
+import type { JobFacts } from '../../../shared/types.ts';
 
 describe('roles', () => {
   it('renames every old feminine label to a current role', () => {
@@ -88,5 +89,26 @@ describe('travel', () => {
     assert.equal(usesTravel({}, 'car'), false);
     assert.ok(usesTravel({ travel: { modes: ['car'] } }, 'car'));
     assert.equal(usesTravel({ travel: { modes: ['car'] } }, 'bus'), false);
+  });
+});
+
+describe('employerOf', () => {
+  const facts = (f: Partial<JobFacts>): JobFacts => ({
+    pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
+  });
+  it('keeps the company field when the posting names no one else', () => {
+    assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({}) }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
+  });
+  it('names the employer written in the text, with the site that published it', () => {
+    assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ employer: 'Biba', intermediary: true }) }),
+      { employer: 'Biba', publisher: 'Atlas', employerAbout: null });
+  });
+  it('has no employer when an intermediary does not name it', () => {
+    assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ intermediary: true, employerAbout: 'negozio di abbigliamento' }) }),
+      { employer: null, publisher: 'Atlas', employerAbout: 'negozio di abbigliamento' });
+    assert.equal(employerOf({ company: 'Adecco Italia', facts: null }).publisher, 'Adecco Italia');
+  });
+  it('reads the same name written differently as one company', () => {
+    assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({ employer: 'Rossi' }) }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
   });
 });

@@ -21,13 +21,14 @@ describe('companyDomain', () => {
 });
 
 describe('titleMatches', () => {
-  const never = () => false;
   it('accepts the same name or one that starts with the other', () => {
-    assert.ok(titleMatches('Gi Group', 'Gi Group Holding', never));
-    assert.ok(titleMatches('Coop Centro Italia Soc. Coop.', 'Coop Centro Italia', never));
+    assert.ok(titleMatches('Gi Group', 'Gi Group Holding'));
+    assert.ok(titleMatches('Coop Centro Italia Soc. Coop.', 'Coop Centro Italia'));
+    assert.ok(titleMatches('Brunello Cucinelli S.p.A.', 'Brunello Cucinelli'));
   });
-  it('rejects a different page', () => {
-    assert.ok(!titleMatches('Gi Group', 'Gilberto Gil', never));
-    assert.ok(!titleMatches('Bar', 'Bar', never)); // too short to be sure
+  it('rejects a different page, and a longer name for a one-word company', () => {
+    assert.ok(!titleMatches('Gi Group', 'Gilberto Gil'));
+    assert.ok(!titleMatches('Atlas', 'Atlas Copco'));
+    assert.ok(!titleMatches('Bar', 'Bar')); // too short to be sure
   });
 });

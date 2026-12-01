@@ -51,14 +51,14 @@ async function readSite(domain: string): Promise<CompanyInfo['site']> {
 /** What a page about a company tends to say of itself */
 const COMPANY_WORDS = /aziend|societ|impres|grupp|agenzia|multinazional|cooperativ|catena|marchio|holding|banca|compagnia|supermercat|distribuzion|produttore|industria|fabbrica|S\.p\.A|retail|negozi/i;
 
-async function wikipedia(company: string, sameName: (a: string, b: string) => boolean): Promise<CompanyInfo['wiki']> {
+async function wikipedia(company: string): Promise<CompanyInfo['wiki']> {
   const api = new URL('https://it.wikipedia.org/w/api.php');
   api.search = new URLSearchParams({ action: 'query', list: 'search', srsearch: company, srlimit: '3', format: 'json', srnamespace: '0' }).toString();
   const headers = { 'User-Agent': USER_AGENT, 'Api-User-Agent': USER_AGENT };
   const res = await fetch(api, { headers, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Wikipedia HTTP ${res.status}`);
   const hits = ((await res.json()) as { query?: { search?: { title: string }[] } }).query?.search ?? [];
-  for (const { title } of hits.filter((h) => titleMatches(company, h.title, sameName))) {
+  for (const { title } of hits.filter((h) => titleMatches(company, h.title))) {
     const r = await fetch(`https://it.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`, {
       headers, signal: AbortSignal.timeout(15_000),
     });
@@ -129,12 +129,7 @@ export function describeInfo(info: CompanyInfo): string[] {
  * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Throws when
  * a lookup failed and nothing was found (then it isn't cached and is tried again later).
  */
-export async function lookupCompanyInfo(
-  company: string,
-  town: string,
-  posting: string,
-  sameName: (a: string, b: string) => boolean,
-): Promise<CompanyInfo> {
+export async function lookupCompanyInfo(company: string, town: string, posting: string): Promise<CompanyInfo> {
   const info: CompanyInfo = { checkedAt: new Date().toISOString() };
   const failures: unknown[] = [];
   const attempt = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -149,7 +144,7 @@ export async function lookupCompanyInfo(
   const domain = companyDomain(company, posting);
   if (domain) info.site = await attempt(() => readSite(domain));
   info.web = await attempt(() => braveSearch(company, town));
-  info.wiki = await attempt(() => wikipedia(company, sameName));
+  info.wiki = await attempt(() => wikipedia(company));
   if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
   await summarize(company, town, info);
   return info;

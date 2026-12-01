@@ -1,4 +1,4 @@
-import { jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import { employerLabel, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
 
@@ -49,6 +49,12 @@ function mapsLink(match: Match): string {
   return url ? link(url, '🗺️ Mappa') : '';
 }
 
+/** "🏢 Biba (tramite Atlas)", empty when the posting says nothing about the company */
+function companyLine(m: Match): string {
+  if (!m.employer && !m.employerAbout && !m.publisher) return '';
+  return `🏢 ${esc(employerLabel(m))}${m.publisher ? ` (tramite ${esc(m.publisher)})` : ''}`;
+}
+
 /** Score in words and number: "Molto adatto (82/100)" */
 const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0)]} (${score ?? '–'}/100)`;
 
@@ -60,7 +66,7 @@ export function jobMessage(match: Match, profile: Profile): string {
   if (profile.notify.brief) {
     return [
       `🆕 <b>${esc(match.title)}</b>`,
-      [match.company && `🏢 ${esc(match.company)}`, match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
+      [companyLine(match), match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
       `⭐ ${scoreText(match.score)}`,
       link(match.url, "📄 Apri l'annuncio"),
     ].filter(Boolean).join('\n');
@@ -69,7 +75,7 @@ export function jobMessage(match: Match, profile: Profile): string {
   const lines = [
     `🆕 <b>${esc(match.title)}</b>`,
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
-    match.company ? `🏢 ${esc(match.company)}` : '',
+    companyLine(match),
     match.location ? `📍 ${esc(match.location)}` : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
@@ -90,7 +96,8 @@ export function digestMessage(matches: Match[], profile: Profile): string {
   const shown = matches.slice(0, DIGEST_MAX);
   const lines = [`📬 <b>${matches.length === 1 ? '1 annuncio nuovo' : `${matches.length} annunci nuovi`}</b>`, ''];
   shown.forEach((m, i) => {
-    const where = [m.company, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+    const who = m.employer || m.employerAbout || m.publisher ? employerLabel(m) : null;
+    const where = [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
     const pay = !profile.notify.brief && m.pay?.netMonthly
       ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : '';
     lines.push(`${i + 1}. <b>${esc(m.title.slice(0, 120))}</b>${where ? `\n${where}` : ''}`);

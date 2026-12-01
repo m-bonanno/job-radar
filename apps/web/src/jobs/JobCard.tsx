@@ -1,5 +1,5 @@
 import { memo, useId, useState } from 'react';
-import { DEFAULT_FOLLOW_UP_DAYS, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, employerLabel, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
@@ -57,8 +57,16 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       <Icon d={ICON.bus} /> {m.busMinutes} min
     </Tip>
   );
+  // The employer, and who published the posting for it ("Negozio di abbigliamento · tramite Atlas")
+  const company = m.publisher ? (
+    <Tip key="co" text={m.employer
+      ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`
+      : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>
+      {employerLabel(m)} <span className="via">· tramite {m.publisher}</span>
+    </Tip>
+  ) : m.employer;
   const facts = [
-    m.company,
+    company,
     m.location && (maps
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),

@@ -180,6 +180,12 @@ export interface Match {
   trustNotes: string[];
   /** Address of the company from OpenStreetMap, when found */
   companyAddress: string | null;
+  /** The business that hires: named in the posting, else the company field; null when the posting hides it */
+  employer: string | null;
+  /** Who published the posting for the employer (agency, recruiter, job platform), when it isn't the employer */
+  publisher: string | null;
+  /** What the posting says about an employer it doesn't name */
+  employerAbout: string | null;
   /** Who the employer is, in a sentence or two (local AI, from its website, Wikipedia, web search) */
   companyAbout: string | null;
   /** The employer's own website and Wikipedia page, when found */
@@ -241,6 +247,12 @@ export interface JobFacts {
   experienceYears: number | null;
   /** From BENEFITS */
   benefits: string[];
+  /** The business that will hire, when the text names it (the Company field may be an agency or the publishing site) */
+  employer?: string | null;
+  /** What the text says about the employer when it doesn't name it ("negozio di abbigliamento nel centro di Magione") */
+  employerAbout?: string | null;
+  /** Published by an agency, recruiter or job platform for another business */
+  intermediary?: boolean | null;
 }
 
 /** Pay chip on a card */

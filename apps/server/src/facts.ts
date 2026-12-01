@@ -19,7 +19,19 @@ when the posting doesn't say something, use null (or an empty list).
 - experienceYears: minimum years of experience asked ("esperienza di almeno 2 anni" → 2, "anche senza esperienza" → 0).
 - benefits: perks the posting names word for word, mapped to the allowed list. Each must be written in the posting:
   "Buoni pasto" is not "Mensa"; a bonus counts only when the posting mentions a bonus or prize. When unsure, leave it out.
+- employer: the name of the business that will hire, only as written in the description. The Company field can be a
+  staffing agency, a recruiter or the site that published the posting: use it only when the description confirms it
+  is the business hiring. null when the description doesn't name the employer.
+- employerAbout: when the employer is not named, what the description says about it, in Italian, at most 8 words,
+  starting with a small letter (place names keep their capital) ("negozio di abbigliamento nel centro di Magione", "caffetteria a Perugia", "azienda metalmeccanica cliente");
+  else null.
+- intermediary: true when Company publishes for another business (an agency, "per azienda cliente", "per conto di",
+  or the description presents a different business than Company; OTHER POSTINGS of Company for very different
+  businesses also suggest it); false when Company itself hires; null when unclear.
 Reply with JSON only.`;
+
+/** Facts read with an older prompt are read again (2-3: employer, intermediary) */
+export const FACTS_VERSION = 3;
 
 const nullable = (schema: object) => ({ anyOf: [schema, { type: 'null' }] });
 
@@ -43,20 +55,34 @@ const SCHEMA = {
     workMode: nullable({ type: 'string', enum: WORK_MODES }),
     experienceYears: nullable({ type: 'integer', minimum: 0, maximum: 20 }),
     benefits: { type: 'array', items: { type: 'string', enum: BENEFITS }, maxItems: 6 },
+    employer: nullable({ type: 'string', maxLength: 80 }),
+    employerAbout: nullable({ type: 'string', maxLength: 100 }),
+    intermediary: nullable({ type: 'boolean' }),
   },
-  required: ['pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'benefits'],
+  required: [
+    'pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'benefits', 'employer', 'employerAbout',
+    'intermediary',
+  ],
 };
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-export async function extractFacts(job: JobRow): Promise<JobFacts> {
+/**
+ * `others`: titles of other recent postings by the same company; `forOthers`: the company publishes
+ * for other businesses (many postings that never name it), so it isn't the employer
+ */
+export async function extractFacts(job: JobRow, others: string[] = [], forOthers = false): Promise<JobFacts> {
   const user = `Title: ${job.title}
 Company: ${job.company ?? 'n/a'}
 Contract: ${job.contract ?? 'n/a'}
 Description:
-${clip(job.description ?? '', 5000)}`;
-  const raw = await askJson<Partial<JobFacts>>(SYSTEM, user, 'job_facts', SCHEMA, 400);
-  return cleanFacts(raw, `${job.title}\n${job.description ?? ''}`);
+${clip(job.description ?? '', 5000)}
+${others.length ? `\nOTHER POSTINGS of ${job.company} in the last weeks:\n${others.slice(0, 8).map((t) => `- ${t}`).join('\n')}` : ''}
+${forOthers ? `\nNOTE: ${job.company} publishes many postings for different businesses and never names itself in them: it is a recruiter or job site, not the employer (intermediary: true). Describe the employer from the first sentence.` : ''}`;
+  const raw = await askJson<Partial<JobFacts>>(SYSTEM, user, 'job_facts', SCHEMA, 500);
+  const facts = cleanFacts(raw, `${job.title}\n${job.description ?? ''}`, job.company);
+  if (forOthers && !facts.employer) facts.intermediary = true;
+  return facts;
 }
 
 /** Words that must appear in the posting for a perk to count (small models add perks that aren't there) */
@@ -76,7 +102,7 @@ const BENEFIT_EVIDENCE: Record<(typeof BENEFITS)[number], RegExp> = {
 };
 
 /** The grammar shapes the answer; checked again in case the server ignored it */
-function cleanFacts(raw: Partial<JobFacts>, text: string): JobFacts {
+export function cleanFacts(raw: Partial<JobFacts>, text: string, company?: string | null): JobFacts {
   const int = (v: unknown, min: number, max: number) =>
     typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
   const pick = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : null);
@@ -91,6 +117,26 @@ function cleanFacts(raw: Partial<JobFacts>, text: string): JobFacts {
     benefits: [...new Set(raw.benefits ?? [])].filter(
       (b) => (BENEFITS as readonly string[]).includes(b) && BENEFIT_EVIDENCE[b as (typeof BENEFITS)[number]].test(text),
     ),
+    ...employerFacts(raw, text, company),
+  };
+}
+
+const NONE = /^(n\/?a|none|null|non indicat\w*|sconosciut\w*|-*)$/i;
+const squash = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** The employer must be written in the posting (small models fill in the Company field or invent one) */
+function employerFacts(raw: Partial<JobFacts>, text: string, company?: string | null): Pick<JobFacts, 'employer' | 'employerAbout' | 'intermediary'> {
+  const name = typeof raw.employer === 'string' && !NONE.test(raw.employer.trim()) ? raw.employer.trim().slice(0, 80) : null;
+  const written = name !== null && squash(text).includes(squash(name)) && squash(name).length >= 3;
+  const about = typeof raw.employerAbout === 'string' && !NONE.test(raw.employerAbout.trim())
+    ? raw.employerAbout.trim().replace(/[.;]+$/, '').slice(0, 100) : null;
+  const employer = written ? name : null;
+  return {
+    employer,
+    employerAbout: employer ? null : about,
+    intermediary: typeof raw.intermediary === 'boolean'
+      ? raw.intermediary && !(employer && company && squash(company).includes(squash(employer)))
+      : null,
   };
 }
 

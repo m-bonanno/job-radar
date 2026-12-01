@@ -79,7 +79,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.track !== 'all' && m.track !== f.track) continue;
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
-    if (q && !`${m.title} ${m.company ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
+    if (q && !`${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
     if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
     else list.push(m);

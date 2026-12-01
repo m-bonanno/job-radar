@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { normalize } from './text.ts';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
-import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, employerOf, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
 import type { AppStage, Application, CompanyInfo, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
@@ -124,6 +124,8 @@ addColumn('companies', 'lon', 'REAL');
 // Details read off the posting by the LLM (JSON JobFacts) and when it was tried (set on failure too)
 addColumn('jobs', 'facts', 'TEXT');
 addColumn('jobs', 'facts_at', 'TEXT');
+// Version of the prompt the facts were read with (older ones are read again while idle)
+addColumn('jobs', 'facts_v', 'INTEGER NOT NULL DEFAULT 1');
 // How the company was looked up: 2 = also by name alone around Perugia (older misses are retried)
 addColumn('companies', 'lookup_v', 'INTEGER NOT NULL DEFAULT 1');
 // Workplace address written in the posting (read by the LLM, checked word for word), and when it was looked for
@@ -228,6 +230,7 @@ export interface JobRow {
   details_failures: number;
   facts: string | null;
   facts_at: string | null;
+  facts_v: number;
 }
 
 /** Insert a job if unseen. Returns the stored row and whether it was new. */
@@ -276,17 +279,19 @@ export function pruneOld(): { jobs: number; companies: number; places: number } 
 }
 
 /** Store the details read off a posting; null = extraction failed (not tried again) */
-export function saveFacts(id: string, facts: JobFacts | null): void {
-  db.prepare('UPDATE jobs SET facts = ?, facts_at = ? WHERE id = ?').run(facts ? JSON.stringify(facts) : null, now(), id);
+export function saveFacts(id: string, facts: JobFacts | null, version: number): void {
+  db.prepare('UPDATE jobs SET facts = ?, facts_at = ?, facts_v = ? WHERE id = ?')
+    .run(facts ? JSON.stringify(facts) : null, now(), version, id);
 }
 
 /** Newest scored job whose details were never read (backfill while the scorer is idle) */
-export function nextJobWithoutFacts(): JobRow | undefined {
+/** A job whose details were never read, or read with an older prompt (scored jobs, newest first) */
+export function nextJobWithoutFacts(version: number): JobRow | undefined {
   return db.prepare(
-    `SELECT * FROM jobs j WHERE j.facts_at IS NULL
+    `SELECT * FROM jobs j WHERE (j.facts_at IS NULL OR j.facts_v < ?)
        AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND m.status = 'scored')
-     ORDER BY j.first_seen_at DESC LIMIT 1`,
-  ).get() as JobRow | undefined;
+     ORDER BY j.facts_at IS NOT NULL, j.first_seen_at DESC LIMIT 1`,
+  ).get(version) as JobRow | undefined;
 }
 
 export function setJobDescription(id: string, description: string): void {
@@ -402,7 +407,7 @@ export interface CompanyRow {
   lookup_v: number;
 }
 
-export function setJobCompanyKey(jobId: string, key: string): void {
+export function setJobCompanyKey(jobId: string, key: string | null): void {
   db.prepare('UPDATE jobs SET company_key = ? WHERE id = ?').run(key, jobId);
 }
 
@@ -480,6 +485,23 @@ export function companyPostings(company: string, days = COMPANY_WINDOW_DAYS): { 
     `SELECT title, location FROM jobs WHERE company_norm = ? AND first_seen_at >= ? AND duplicate_of IS NULL
      ORDER BY first_seen_at DESC LIMIT 30`,
   ).all(normalize(company), since) as { title: string; location: string | null }[];
+}
+
+/**
+ * Does this company publish for others? Many recent postings that never name it in their text (a
+ * recruiter or job site describing each business: "Caffetteria a Perugia ricerca…"). Its own
+ * postings that name it, even a few, mean it hires itself.
+ */
+export function publishesForOthers(company: string, days = COMPANY_WINDOW_DAYS): boolean {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const name = normalize(company).split(' ').filter((t) => !['srl', 'srls', 'spa', 'snc', 'sas', 'sa'].includes(t)).join(' ');
+  if (name.length < 3) return false;
+  const rows = db.prepare(
+    `SELECT description FROM jobs WHERE company_norm = ? AND first_seen_at >= ? AND duplicate_of IS NULL LIMIT 60`,
+  ).all(normalize(company), since) as { description: string | null }[];
+  if (rows.length < 5) return false;
+  const naming = rows.filter((r) => ` ${normalize(r.description ?? '')} `.includes(` ${name} `)).length;
+  return naming <= rows.length * 0.1;
 }
 
 /** A rule filter rejects the job after a profile change (a score in flight for it is dropped) */
@@ -664,6 +686,7 @@ function toView(r: Record<string, unknown>): MatchView {
   const facts = typeof r.facts === 'string' ? (JSON.parse(r.facts) as JobFacts) : null;
   const roles = parse(r.roles);
   const view: MatchView = {
+    ...employerOf({ company: r.company as string | null, facts }),
     jobId: r.job_id as string,
     profileId: r.profile_id as string,
     source: r.source as SourceId,

@@ -1,5 +1,5 @@
 import {
-  clearNotifyError, createMatch, deferAttempt, deferMatch, failedAlerts, getJob, getMatch,
+  clearNotifyError, companyPostings, createMatch, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob, getMatch,
   markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
   recordSourceRun, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
@@ -7,7 +7,7 @@ import { describeDistance, jobDistance } from './geo.ts';
 import { wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
-import { extractFacts } from './facts.ts';
+import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { LlmTransientError, llmHealthy, scoreJob } from './scorer.ts';
@@ -224,10 +224,11 @@ export async function runScorer(): Promise<never> {
       if (reason) {
         saveScorerFilter(next, reason);
       } else {
-        const check = await checkCompany(job, profile.location.searchWhere);
+        // Details first: they say who the employer is, which the company check looks up
+        if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
+        const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
         const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
         setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-        if (job.facts_at === null) await readFacts(job);
         const score = await scoreJob(job, profile, describeCheck(check), describeDistance(distance));
         // Dropped when the profile was saved or a rescore started while scoring
         if (saveScore(next, score)) await maybeNotify(job.id, profile);
@@ -249,16 +250,18 @@ export async function runScorer(): Promise<never> {
 /** Read and store a job's details (pay, CCNL…). A failure doesn't stop the scoring: LLM hiccups are tried again later. */
 async function readFacts(job: JobRow): Promise<void> {
   try {
-    saveFacts(job.id, await extractFacts(job));
+    const others = job.company ? companyPostings(job.company).map((p) => p.title).filter((t) => t !== job.title) : [];
+    const forOthers = job.company ? publishesForOthers(job.company) : false;
+    saveFacts(job.id, await extractFacts(job, others, forOthers), FACTS_VERSION);
   } catch (err) {
     log(`[facts] ${job.id}: ${err instanceof Error ? err.message : err}`);
-    if (!(err instanceof LlmTransientError)) saveFacts(job.id, null);
+    if (!(err instanceof LlmTransientError)) saveFacts(job.id, null, FACTS_VERSION);
   }
 }
 
 /** One job without details, while idle; true when one was done */
 async function backfillFacts(): Promise<boolean> {
-  const job = nextJobWithoutFacts();
+  const job = nextJobWithoutFacts(FACTS_VERSION);
   if (!job || !(await llmHealthy())) return false;
   const before = job.facts_at;
   await readFacts(job);

@@ -12,7 +12,7 @@ const GENERIC = new Set([
   'agenzia', 'consulting', 'impresa', 'cooperativa', 'sociale', 'associati', 'partners', 'solutions', 'store', 'shop',
 ]);
 
-const LEGAL = new Set(['srl', 'srls', 'spa', 'snc', 'sas', 'sapa', 'scarl', 'scrl', 'sa', 'soc', 'coop']);
+const LEGAL = new Set(['srl', 'srls', 'spa', 'snc', 'sas', 'sapa', 'scarl', 'scrl', 'sa', 'soc']);
 
 /** Distinctive words of a name, to compare with a domain ("Studio Bianchi srl" → bianchi) */
 const nameTokens = (name: string) => normalize(name).split(' ').filter((t) => t.length >= 4 && !GENERIC.has(t));
@@ -35,10 +35,17 @@ export function companyDomain(company: string, text: string): string | undefined
   return undefined;
 }
 
-/** Is this page title about the company? Same name, or one starting with the other ("Gi Group" / "Gi Group Holding") */
-export function titleMatches(company: string, title: string, sameName: (a: string, b: string) => boolean): boolean {
-  const strip = (n: string) => normalize(n).split(' ').filter((t) => !LEGAL.has(t)).join(' ');
+/**
+ * Is this page title about the company? The same name, or one starting with the other when the shorter
+ * has two words or more ("Gi Group" / "Gi Group Holding"); a one-word name must match exactly
+ * ("Atlas" is not "Atlas Copco").
+ */
+export function titleMatches(company: string, title: string): boolean {
+  const strip = (n: string) => normalize(n).split(' ').filter((t) => t && !LEGAL.has(t));
   const [a, b] = [strip(company), strip(title)];
-  if (a.length >= 4 && b.length >= 4 && (a === b || b.startsWith(`${a} `) || a.startsWith(`${b} `))) return true;
-  return sameName(company, title);
+  const [as, bs] = [a.join(' '), b.join(' ')];
+  if (as.length < 4 || bs.length < 4) return false;
+  if (as === bs) return true;
+  const shorter = a.length <= b.length ? a : b;
+  return shorter.length >= 2 && (bs.startsWith(`${as} `) || as.startsWith(`${bs} `));
 }

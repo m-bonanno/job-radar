@@ -1,4 +1,5 @@
-import type { CoverLetter } from '../../../shared/types.ts';
+import { employerOf } from '../../../shared/rules.ts';
+import type { CoverLetter, JobFacts } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { cvText } from './profiles.ts';
 import { askJson } from './scorer.ts';
@@ -33,6 +34,15 @@ const SCHEMA = {
   required: ['subject', 'email', 'message'],
 };
 
+/** Who hires (named, or as the posting describes it) and who published, for the letter's greeting */
+function companyLines(job: JobRow): string {
+  const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
+  const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts });
+  const lines = [`Employer: ${employer ?? `not named${employerAbout ? ` (${employerAbout})` : ''}`}`];
+  if (publisher) lines.push(`Published by: ${publisher} (recruiter or job site; write to the employer, through them)`);
+  return lines.join('\n');
+}
+
 export async function writeLetter(job: JobRow, profile: Profile): Promise<CoverLetter> {
   const user = `CANDIDATE: ${profile.name}
 Languages: ${profile.languages || 'see CV'}
@@ -43,7 +53,7 @@ ${clip(await cvText(profile), 6000)}
 
 JOB POSTING
 Title: ${job.title}
-Company: ${job.company ?? 'n/a'}
+${companyLines(job)}
 Location: ${job.location ?? 'n/a'}
 Description:
 ${clip(job.description ?? '(no description: write from the title, keep it general)', 5000)}`;
