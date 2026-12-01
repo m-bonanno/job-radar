@@ -25,3 +25,6 @@ logs/
 # OS / editor
 .DS_Store
 .idea/
+
+# Claude Code worktrees of other sessions
+.claude/worktrees/
