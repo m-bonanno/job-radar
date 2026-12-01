@@ -90,6 +90,11 @@ app.get<{ Querystring: { profile?: string } }>('/api/matches', async (req) => {
 
 const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
 
+app.get<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId', async (req, reply) => {
+  const match = getMatch(req.params.jobId, req.params.profileId, true);
+  return match ?? reply.code(404).send({ error: 'non trovato' });
+});
+
 app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: unknown } | undefined }>(
   '/api/matches/:profileId/:jobId',
   async (req, reply) => {

@@ -20,6 +20,8 @@ export const api = {
     call<Profile & { searchStarted?: boolean; skipped?: PollSkip[] }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),
+  /** One match with the full description */
+  match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),
   setState: (m: Match, userState: UserState) =>
     call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}`, { method: 'PATCH', body: JSON.stringify({ userState }) }),
   status: () => call<Status>('/api/status'),

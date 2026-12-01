@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { COMPANY_WINDOW_DAYS, mapsSearchUrl } from '../../../../shared/rules.ts';
 import { api, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -11,6 +12,18 @@ export function CardDetails(props: { id: string; m: Match; track?: string; maps?
   const send = useAction(4000);
   const state = useAction(4000);
   const weeks = Math.round(COMPANY_WINDOW_DAYS / 7);
+  // The list doesn't carry descriptions: load it when the panel opens (again once the job is scored,
+  // the scorer may have fetched the full text meanwhile)
+  const [description, setDescription] = useState<string | null | undefined>(m.description);
+  useEffect(() => {
+    let alive = true;
+    api.match(m.profileId, m.jobId)
+      .then((full) => alive && setDescription(full.description ?? null))
+      .catch(() => alive && setDescription(null));
+    return () => {
+      alive = false;
+    };
+  }, [m.profileId, m.jobId, m.status]);
 
   return (
     <div className="card-details" id={id}>
@@ -44,7 +57,9 @@ export function CardDetails(props: { id: string; m: Match; track?: string; maps?
         {m.trust !== null && <> · Affidabilità {m.trust}/100</>}
       </p>
 
-      {m.description && <div className="description">{m.description}</div>}
+      {description === undefined
+        ? <p className="muted small">Caricamento descrizione…</p>
+        : description && <div className="description">{description}</div>}
 
       <div className="card-actions">
         {(m.userState === 'new' || m.userState === 'saved') && (

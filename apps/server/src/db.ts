@@ -92,6 +92,8 @@ addColumn('matches', 'attempts', 'INTEGER NOT NULL DEFAULT 0');
 // Full-description fetches (LinkedIn): when last tried and how many failed in a row
 addColumn('jobs', 'details_tried_at', 'TEXT');
 addColumn('jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
+// normalize(company): counts postings per company through an index
+addColumn('jobs', 'company_norm', 'TEXT');
 
 const now = () => new Date().toISOString();
 
@@ -103,6 +105,20 @@ export function normalize(text: string | undefined): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+// One-time backfill of company_norm, then the indexes the list query needs
+{
+  const missing = db.prepare('SELECT id, company FROM jobs WHERE company_norm IS NULL AND company IS NOT NULL').all() as {
+    id: string; company: string;
+  }[];
+  const set = db.prepare('UPDATE jobs SET company_norm = ? WHERE id = ?');
+  for (const r of missing) set.run(normalize(r.company), r.id);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS jobs_company ON jobs (company_norm, first_seen_at);
+    CREATE INDEX IF NOT EXISTS jobs_first_seen ON jobs (first_seen_at);
+    CREATE INDEX IF NOT EXISTS matches_profile ON matches (profile_id);
+  `);
 }
 
 export function dedupKey(job: RawJob): string {
@@ -141,12 +157,12 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
     .get(key) as { id: string } | undefined;
 
   db.prepare(
-    `INSERT INTO jobs (id, source, source_id, title, company, location, description, url,
+    `INSERT INTO jobs (id, source, source_id, title, company, company_norm, location, description, url,
                        posted_at, salary, contract, dedup_key, duplicate_of, first_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
-    id, job.source, job.sourceId, job.title, job.company ?? null, job.location ?? null,
-    job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
+    id, job.source, job.sourceId, job.title, job.company ?? null, job.company ? normalize(job.company) : null,
+    job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
     job.contract ?? null, key, twin?.id ?? null, now(),
   );
   return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true };
@@ -279,9 +295,9 @@ export function saveCompany(row: Omit<CompanyRow, 'checked_at'>): void {
 export function companyPostings(company: string, days = COMPANY_WINDOW_DAYS): { title: string; location: string | null }[] {
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   return db.prepare(
-    `SELECT title, location FROM jobs WHERE lower(company) = lower(?) AND first_seen_at >= ? AND duplicate_of IS NULL
+    `SELECT title, location FROM jobs WHERE company_norm = ? AND first_seen_at >= ? AND duplicate_of IS NULL
      ORDER BY first_seen_at DESC LIMIT 30`,
-  ).all(company, since) as { title: string; location: string | null }[];
+  ).all(normalize(company), since) as { title: string; location: string | null }[];
 }
 
 /** A rule filter rejects the job after a profile change (a score in flight for it is dropped) */
@@ -352,33 +368,46 @@ export function requeueMatch(jobId: string, profileId: string): void {
   ).run(jobId, profileId);
 }
 
-// Company address (from the OSM cache) and how many postings it published recently
-const COMPANY_COLS = `
-  (SELECT c.address FROM companies c WHERE c.key = j.company_key) AS company_address,
-  (SELECT COUNT(*) FROM jobs o WHERE o.company IS NOT NULL AND lower(o.company) = lower(j.company)
-     AND o.duplicate_of IS NULL
-     AND o.first_seen_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${COMPANY_WINDOW_DAYS} days')) AS company_postings`;
+// Columns of the job shown with a match (not the description: that is loaded on demand)
+const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at`;
+const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
 
+/** Matches of a profile, newest first, with the company address and how many postings it published recently */
 export function listMatches(profileId: string, limit = 500): MatchView[] {
   const rows = db.prepare(
-    `SELECT m.*, j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary,
-            j.contract, j.first_seen_at, j.description, ${COMPANY_COLS}
-     FROM matches m JOIN jobs j ON j.id = m.job_id
+    `WITH recent AS (
+       SELECT company_norm, COUNT(*) AS n FROM jobs
+       WHERE company_norm IS NOT NULL AND duplicate_of IS NULL AND first_seen_at >= ?
+       GROUP BY company_norm
+     )
+     SELECT m.*, ${JOB_COLS}, c.address AS company_address, r.n AS company_postings
+     FROM matches m
+     JOIN jobs j ON j.id = m.job_id
+     LEFT JOIN companies c ON c.key = j.company_key
+     LEFT JOIN recent r ON r.company_norm = j.company_norm
      WHERE m.profile_id = ?
      ORDER BY j.first_seen_at DESC LIMIT ?`,
-  ).all(profileId, limit) as Record<string, unknown>[];
-  return rows.map(toView);
+  ).all(companySince(), profileId, limit) as Record<string, unknown>[];
+  return rows.map((r) => toView(r));
 }
 
-export function getMatch(jobId: string, profileId: string): MatchView | undefined {
+/** One match; with `withDescription` also the job's full description (the "Dettagli" panel) */
+export function getMatch(jobId: string, profileId: string, withDescription = false): MatchView | undefined {
   const row = db.prepare(
-    `SELECT m.*, j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary,
-            j.contract, j.first_seen_at, j.description, ${COMPANY_COLS}
-     FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.job_id = ? AND m.profile_id = ?`,
-  ).get(jobId, profileId) as Record<string, unknown> | undefined;
-  return row ? toView(row) : undefined;
+    `SELECT m.*, ${JOB_COLS}, j.description, c.address AS company_address,
+            (SELECT COUNT(*) FROM jobs o WHERE o.company_norm = j.company_norm AND o.duplicate_of IS NULL
+               AND o.first_seen_at >= ?) AS company_postings
+     FROM matches m
+     JOIN jobs j ON j.id = m.job_id
+     LEFT JOIN companies c ON c.key = j.company_key
+     WHERE m.job_id = ? AND m.profile_id = ?`,
+  ).get(companySince(), jobId, profileId) as Record<string, unknown> | undefined;
+  if (!row) return undefined;
+  const view = toView(row);
+  if (withDescription) view.description = (row.description as string | null) ?? null;
+  return view;
 }
 
 function toView(r: Record<string, unknown>): MatchView {
@@ -404,7 +433,6 @@ function toView(r: Record<string, unknown>): MatchView {
     error: r.error as string | null,
     userState: r.user_state as UserState,
     notifiedAt: r.notified_at as string | null,
-    description: r.description as string | null,
     trust: r.trust as number | null,
     trustNotes: parse(r.trust_notes),
     companyAddress: (r.company_address as string | null) ?? null,

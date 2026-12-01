@@ -59,7 +59,8 @@ export interface Match {
   error: string | null;
   userState: UserState;
   notifiedAt: string | null;
-  description: string | null;
+  /** Full posting text: only in GET /api/matches/:profileId/:jobId (not in lists or live updates) */
+  description?: string | null;
   trust: number | null;
   trustNotes: string[];
   /** Address of the company from OpenStreetMap, when found */
