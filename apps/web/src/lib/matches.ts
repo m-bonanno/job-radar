@@ -15,6 +15,13 @@ export function order(m: Match): number {
   return 0;
 }
 
+/** A pending match put off until later (not next in the AI queue): the time it is retried */
+export function deferredUntil(m: Match): Date | undefined {
+  if (m.status !== 'pending' || !m.retryAfter) return undefined;
+  const at = new Date(m.retryAfter);
+  return at.getTime() > Date.now() ? at : undefined;
+}
+
 /** Town or district of a job: the first part of its location ("Corciano, Umbria, Italia" -> "Corciano") */
 export function placeOf(m: Match): string {
   const first = (m.location ?? '').split(/[,(]/)[0]!.trim();

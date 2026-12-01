@@ -4,6 +4,7 @@ import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
 import { displayTitle, timeAgo } from '../lib/format.ts';
+import { deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
 import { CardDetails } from './CardDetails.tsx';
 
@@ -16,6 +17,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   const maps = jobMapsUrl(m);
   const hasMore = m.reasons.length > 2 || m.redFlags.length > 1;
   const trust = m.trust === null ? undefined : trustLevel(m.trust);
+  const deferred = deferredUntil(m)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const distance = m.distanceKm !== null && (
     <span key="km" title={`In linea d'aria da casa (${m.distancePrecise ? "sede dell'azienda" : 'centro del paese'})`}>
       {formatKm(m.distanceKm)}
@@ -70,7 +72,13 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
           </ul>
         )}
         {m.status === 'filtered' && <p className="card-note">{m.filterReason}</p>}
-        {m.status === 'pending' && <p className="card-note">L'AI sta per valutare questo annuncio…</p>}
+        {m.status === 'pending' && (
+          <p className="card-note">
+            {!deferred ? "L'AI sta per valutare questo annuncio…"
+              : m.source === 'linkedin' ? `In attesa della descrizione da LinkedIn: riprovo alle ${deferred}`
+              : `In attesa: riprovo alle ${deferred}`}
+          </p>
+        )}
         {m.status === 'error' && <p className="card-note bad">Valutazione non riuscita: {m.error}</p>}
 
         <div className="card-footer">

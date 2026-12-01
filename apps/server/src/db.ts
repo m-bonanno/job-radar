@@ -523,6 +523,7 @@ function toView(r: Record<string, unknown>): MatchView {
     companyAddress: (r.company_address as string | null) ?? null,
     companyPostings: Number(r.company_postings ?? 0),
     telegramMessageId: r.telegram_message_id as number | null,
+    retryAfter: (r.retry_after as string | null) ?? null,
     roles: parse(r.roles),
     distanceKm: (r.distance_km as number | null) ?? null,
     distancePrecise: r.distance_precise === 1,
