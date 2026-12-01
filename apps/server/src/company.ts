@@ -1,6 +1,7 @@
 import { companyPostings, getCompany, normalize, saveCompany, setJobCompanyKey, type JobRow } from './db.ts';
 import { VERSION } from './config.ts';
 import { throttle } from './sources/http.ts';
+import { log } from './log.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
 // - OpenStreetMap (Nominatim): is there a business with this name in the town?
@@ -90,7 +91,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
     } catch (err) {
       // Service down or refusing: not cached, retried next time; judged without it ("lookup
       // unavailable") unless an older answer is still in the cache
-      console.log('[company]', err instanceof Error ? err.message : err);
+      log('[company]', err instanceof Error ? err.message : err);
     }
   }
 

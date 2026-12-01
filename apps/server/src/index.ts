@@ -18,6 +18,7 @@ import { getProfile, listProfiles, saveProfile, validateProfile } from './profil
 import { llmHealthy } from './scorer.ts';
 import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
 import type { Profile, UserState } from './types.ts';
+import { log } from './log.ts';
 
 const app = Fastify({ logger: false });
 
@@ -29,7 +30,7 @@ const app = Fastify({ logger: false });
 const listensOnNetwork = !isLoopback(config.host) && config.host !== 'localhost';
 if (listensOnNetwork && !config.uiPassword) {
   console.error(`HOST=${config.host} exposes the UI on the network: set UI_PASSWORD in .env`);
-  process.exit(1);
+  process.exit(78); // EX_CONFIG: the systemd unit doesn't restart on it
 }
 
 app.addHook('onRequest', accessHook);
@@ -205,7 +206,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
           markNotified(m.jobId, profile.id, await sendTelegram(jobMessage(m, profile)));
           broadcast('match', getMatch(m.jobId, profile.id));
         } catch (err) {
-          console.log('[telegram]', err instanceof Error ? err.message : err);
+          log('[telegram]', err instanceof Error ? err.message : err);
         }
       }
     })().finally(() => {
@@ -230,7 +231,7 @@ if (existsSync(config.webDist)) {
 }
 
 await app.listen({ host: config.host, port: config.port });
-console.log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
+log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 
 startPolling();
 startPruning();

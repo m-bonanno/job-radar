@@ -4,6 +4,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
 import type { Profile, Track } from './types.ts';
+import { logError } from './log.ts';
 
 const run = promisify(execFile);
 const cvCache = new Map<string, string>();
@@ -24,7 +25,7 @@ export function listProfiles(): Profile[] {
       const key = `${f}:${safeMtime(path)}`;
       if (!reported.has(key)) {
         reported.add(key);
-        console.error(`[profiles] skipping ${f}: ${err instanceof Error ? err.message : err}`);
+        logError(`[profiles] skipping ${f}: ${err instanceof Error ? err.message : err}`);
       }
     }
   }

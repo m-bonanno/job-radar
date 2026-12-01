@@ -3,6 +3,7 @@ import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
 import { getSetting, setSetting } from '../db.ts';
 import { BROWSER_UA, HttpError, SourcePausedError, throttle } from './http.ts';
+import { log } from '../log.ts';
 
 // Public (logged-out) job search pages. No login, no bot-check bypass: when LinkedIn
 // pushes back (429, 999, 403, a redirect to the login wall or a challenge page) we stop
@@ -33,7 +34,7 @@ function block(why: string): SourcePausedError {
   cooldown.until = Date.now() + ms;
   cooldown.lastMs = ms;
   saveCooldown();
-  console.log(`[linkedin] ${why}: pausing ${Math.round(ms / 60_000)} min`);
+  log(`[linkedin] ${why}: pausing ${Math.round(ms / 60_000)} min`);
   return new SourcePausedError(cooldown.until, `rate limited (${why})`);
 }
 

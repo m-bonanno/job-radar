@@ -4,6 +4,8 @@
 [Unit]
 Description=job-radar local LLM (llama-server)
 After=graphical-session.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 ExecStart=/usr/bin/llama-server \

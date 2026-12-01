@@ -16,13 +16,13 @@ import { linkedin } from './sources/linkedin.ts';
 import { jobMessage, sendTelegram, telegramConfigured } from './telegram.ts';
 import { SourcePausedError } from './sources/http.ts';
 import type { PollSkip, Profile, Source, SourceId } from './types.ts';
+import { log } from './log.ts';
 
 export const sources: Source[] = [adzuna, jooble, linkedin];
 
 const running = new Set<SourceId>();
 export const isRunning = (id: SourceId) => running.has(id);
 
-const log = (...args: unknown[]) => console.log(new Date().toISOString(), ...args);
 
 // ---- polling ---------------------------------------------------------------
 
