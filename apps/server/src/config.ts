@@ -11,6 +11,8 @@ const env = (key: string): string | undefined => process.env[key]?.trim() || und
 export const config = {
   host: env('HOST') ?? '127.0.0.1',
   port: Number(env('PORT') ?? 4317),
+  // Required when HOST is not loopback: other devices must log in (any username, this password)
+  uiPassword: env('UI_PASSWORD'),
   privateDir: resolve(ROOT, 'private'),
   profilesDir: resolve(ROOT, 'private/profiles'),
   dataDir: resolve(ROOT, 'data'),
