@@ -1,0 +1,40 @@
+# job-radar app: the Node server (TypeScript run directly by Node's type stripping) and the built web UI.
+# The local LLM runs in its own container (see docker-compose.yml) or anywhere with an OpenAI-compatible API.
+# Personal data never goes into the image: data/, private/ and .env are mounted at run time.
+
+ARG NODE_VERSION=24
+
+# ---- web UI build -----------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS web
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+# --ignore-scripts: skips husky (git hooks), not needed in an image
+RUN npm ci --ignore-scripts
+COPY shared shared
+COPY assets assets
+COPY apps/web apps/web
+RUN npm run build -w apps/web
+
+# ---- runtime ----------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim
+# pdftotext reads the CVs and the bus timetables
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends poppler-utils \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+RUN npm ci --omit=dev --ignore-scripts -w apps/server && npm cache clean --force
+COPY shared shared
+COPY apps/server/src apps/server/src
+COPY --from=web /app/apps/web/dist apps/web/dist
+# Mount points for the personal data, owned by the unprivileged user
+RUN mkdir -p data private && chown node:node data private
+
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false
+USER node
+CMD ["node", "--disable-warning=ExperimentalWarning", "apps/server/src/index.ts"]

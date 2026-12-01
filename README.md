@@ -71,6 +71,32 @@ latest tag as its version; `package.json` versions are not bumped.
 
 Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`).
 
+## Docker
+
+An alternative to steps 1, 4 and 5 above: `Dockerfile` builds the app (server and web UI) and
+`docker-compose.yml` runs it, optionally with a llama.cpp server on an NVIDIA GPU. Linux with
+Docker Engine 25+; the `llm` service also needs the NVIDIA Container Toolkit.
+
+1. `.env`, `private/cv/` and `private/profiles/` as in steps 2-3. They are mounted into the
+   container, never copied into the image; so is `data/` (database, bus timetables).
+2. Put the GGUF model in `models/` (or set `LLM_MODELS_DIR`), and its file name in
+   `LLM_MODEL_FILE` if it isn't `Qwen3.5-9B-Q5_K_M.gguf`.
+3. Start:
+   ```bash
+   APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build
+   ```
+   Without `--profile llm` only the app starts: point `LLM_BASE_URL` in `.env` at any
+   OpenAI-compatible server (llama-server, Ollama, LM Studio). `APP_VERSION` is only the version
+   shown in the footer.
+4. Open http://127.0.0.1:4317. Logs: `docker compose logs -f app`.
+
+Both services use host networking, so the app sees this PC's browser as `127.0.0.1` (no password
+from here) and other devices still need `UI_PASSWORD` when `HOST=0.0.0.0`. The container runs as
+uid/gid 1000 by default (`UID`/`GID` to change it), which must be able to write `data/`.
+Bus timetables: `docker compose run --rm app npm run transit:import`.
+
+Don't run it next to the systemd services: they use the same ports (4317, 8080).
+
 ## Bus itineraries ("Come arrivare")
 
 Each job's details show how to get there from home by Perugia's urban buses and back, computed

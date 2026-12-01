@@ -15,8 +15,10 @@ function intEnv(key: string, fallback: number, min: number, max: number): number
   return Math.min(max, Math.max(min, Number.isFinite(n) && env(key) !== undefined ? n : fallback));
 }
 
-/** Version = latest release tag (semantic-release tags vX.Y.Z), else package.json */
+/** Version = APP_VERSION (set in Docker images, which have no git), else the latest release tag, else package.json */
 export const VERSION = (() => {
+  const fromEnv = env('APP_VERSION');
+  if (fromEnv && fromEnv !== 'dev') return fromEnv.replace(/^v/, '');
   try {
     const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], {
       cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'],

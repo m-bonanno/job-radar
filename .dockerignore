@@ -1,0 +1,22 @@
+# Personal data and secrets: never in the image (mounted at run time)
+.env
+.env.*
+!.env.example
+private/
+data/
+models/
+*.gguf
+
+# Rebuilt inside the image
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Not needed to run
+.git/
+.github/
+.husky/
+.claude/
+CHANGELOG.md
+*.log

@@ -1,0 +1,72 @@
+# job-radar with Docker. Linux, Docker Engine 25+ (or Docker Desktop with host networking enabled).
+#
+#   docker compose up -d                  # the app only (the LLM runs elsewhere, see LLM_BASE_URL in .env)
+#   docker compose --profile llm up -d    # the app and a local llama.cpp server on an NVIDIA GPU
+#
+# Personal data stays on this machine, outside the image: ./data (database, timetables),
+# ./private (CVs, profiles) and .env (keys). See README, "Docker".
+#
+# Host networking on purpose: the app then sees the browser on this PC as 127.0.0.1, so it needs
+# no password from here and still asks for UI_PASSWORD from other devices (with HOST=0.0.0.0).
+# Through Docker's port mapping every request would come from the bridge address instead.
+
+name: job-radar
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        # Shown in the footer; e.g. APP_VERSION=$(git describe --tags --abbrev=0) docker compose build
+        APP_VERSION: ${APP_VERSION:-dev}
+    image: job-radar:${APP_VERSION:-dev}
+    # Local image: built here, never pulled from a registry
+    pull_policy: build
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # The container has no git: the version comes from the build argument
+      APP_VERSION: ${APP_VERSION:-dev}
+    volumes:
+      - ${JOB_RADAR_DATA:-./data}:/app/data
+      - ${JOB_RADAR_PRIVATE:-./private}:/app/private
+    # Same user as the files in ./data and ./private (1000 on most single-user Linux installs)
+    user: ${UID:-1000}:${GID:-1000}
+    restart: unless-stopped
+    init: true
+
+  llm:
+    profiles: [llm]
+    # llama.cpp's OpenAI-compatible server built with CUDA. Pin a build (e.g. server-cuda-b6000) for repeatable installs.
+    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    network_mode: host
+    volumes:
+      # Folder with the GGUF model; LLM_MODEL_FILE is the file name inside it
+      - ${LLM_MODELS_DIR:-./models}:/models:ro
+    command:
+      - -m
+      - /models/${LLM_MODEL_FILE:-Qwen3.5-9B-Q5_K_M.gguf}
+      - --host
+      - 127.0.0.1
+      - --port
+      - ${LLM_PORT:-8080}
+      - -ngl
+      - "99"
+      - -c
+      - "8192"
+      - -np
+      - "1"
+      - --jinja
+      # Frees the GPU memory after 5 idle minutes; the model reloads on the next request
+      - --sleep-idle-seconds
+      - "300"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
