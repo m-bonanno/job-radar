@@ -14,7 +14,7 @@ import { filterJob } from './filters.ts';
 import {
   isRunning, notifyKey, pollSource, runScorer, scorerState, sources, startPolling, wakeScorer,
 } from './pipeline.ts';
-import { getProfile, listProfiles, saveProfile } from './profiles.ts';
+import { getProfile, listProfiles, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
 import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
 import type { Profile, UserState } from './types.ts';
@@ -38,10 +38,11 @@ app.addHook('onRequest', accessHook);
 
 app.get('/api/profiles', async () => listProfiles());
 
-app.put<{ Params: { id: string }; Body: Profile }>('/api/profiles/:id', async (req, reply) => {
+app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (req, reply) => {
   const before = getProfile(req.params.id);
   if (!before) return reply.code(404).send({ error: 'profilo non trovato' });
-  const profile = { ...req.body, id: before.id };
+  const profile = validateProfile(req.body, before.id);
+  if (typeof profile === 'string') return reply.code(400).send({ error: profile });
   saveProfile(profile);
 
   // Alerts switched on: remember when, so only jobs found from now on are sent
@@ -85,14 +86,17 @@ app.get<{ Querystring: { profile?: string } }>('/api/matches', async (req) => {
   return profileId ? listMatches(profileId) : [];
 });
 
-app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState: UserState } }>(
+const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
+
+app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: unknown } | undefined }>(
   '/api/matches/:profileId/:jobId',
   async (req, reply) => {
     const { jobId, profileId } = req.params;
-    if (!['new', 'saved', 'applied', 'hidden'].includes(req.body.userState)) {
+    const state = req.body?.userState;
+    if (typeof state !== 'string' || !USER_STATES.includes(state as UserState)) {
       return reply.code(400).send({ error: 'stato non valido' });
     }
-    if (!setUserState(jobId, profileId, req.body.userState)) return reply.code(404).send({ error: 'non trovato' });
+    if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
     const match = getMatch(jobId, profileId);
     broadcast('match', match);
     return match;

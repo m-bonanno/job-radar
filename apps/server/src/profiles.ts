@@ -1,29 +1,167 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
-import type { Profile } from './types.ts';
+import type { Profile, Track } from './types.ts';
 
 const run = promisify(execFile);
 const cvCache = new Map<string, string>();
+// Files already reported as broken (by name and modification): logged once, not on every read
+const reported = new Set<string>();
 
 export function listProfiles(): Profile[] {
-  return readdirSync(config.profilesDir)
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => JSON.parse(readFileSync(resolve(config.profilesDir, f), 'utf8')) as Profile)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const profiles: Profile[] = [];
+  for (const f of readdirSync(config.profilesDir).filter((f) => f.endsWith('.json'))) {
+    const path = resolve(config.profilesDir, f);
+    try {
+      const raw = JSON.parse(readFileSync(path, 'utf8')) as unknown;
+      const id = (raw as { id?: unknown })?.id;
+      const checked = validateProfile(raw, typeof id === 'string' ? id : '');
+      if (typeof checked === 'string') throw new Error(checked);
+      profiles.push(checked);
+    } catch (err) {
+      const key = `${f}:${safeMtime(path)}`;
+      if (!reported.has(key)) {
+        reported.add(key);
+        console.error(`[profiles] skipping ${f}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+  }
+  return profiles.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function safeMtime(path: string): string {
+  try {
+    return String(statSync(path).mtimeMs);
+  } catch {
+    return '?';
+  }
 }
 
 export function getProfile(id: string): Profile | undefined {
   return listProfiles().find((p) => p.id === id);
 }
 
+/** Write the profile file atomically (temp file + rename: never a half-written profile) */
 export function saveProfile(profile: Profile): void {
   if (!/^[a-z0-9-]+$/.test(profile.id)) throw new Error('invalid profile id');
-  writeFileSync(resolve(config.profilesDir, `${profile.id}.json`), `${JSON.stringify(profile, null, 2)}\n`);
+  const path = resolve(config.profilesDir, `${profile.id}.json`);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(profile, null, 2)}\n`);
+  renameSync(tmp, path);
   cvCache.delete(profile.id);
 }
+
+// ---- validation --------------------------------------------------------------
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+class Invalid extends Error {}
+
+function str(v: unknown, field: string, max: number, opts: { empty?: boolean } = {}): string {
+  if (typeof v !== 'string') throw new Invalid(`${field}: deve essere un testo`);
+  const s = v.trim();
+  if (!s && !opts.empty) throw new Invalid(`${field}: non può essere vuoto`);
+  if (s.length > max) throw new Invalid(`${field}: troppo lungo (max ${max} caratteri)`);
+  return s;
+}
+
+function strList(v: unknown, field: string, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(v)) throw new Invalid(`${field}: deve essere un elenco`);
+  const list = v.map((x, i) => str(x, `${field}[${i + 1}]`, maxLen, { empty: true })).filter(Boolean);
+  if (list.length > maxItems) throw new Invalid(`${field}: troppi elementi (max ${maxItems})`);
+  return list;
+}
+
+function int(v: unknown, field: string, min: number, max: number): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
+    throw new Invalid(`${field}: deve essere un numero intero da ${min} a ${max}`);
+  }
+  return v;
+}
+
+function bool(v: unknown, field: string): boolean {
+  if (typeof v !== 'boolean') throw new Invalid(`${field}: deve essere vero o falso`);
+  return v;
+}
+
+function track(v: unknown, i: number): Track {
+  const f = `tracks[${i + 1}]`;
+  if (!isObj(v)) throw new Invalid(`${f}: formato non valido`);
+  const id = str(v.id, `${f}.id`, 40);
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Invalid(`${f}.id: solo lettere minuscole, numeri e trattini`);
+  return {
+    id,
+    label: str(v.label, `${f}.label`, 120),
+    priority: int(v.priority, `${f}.priority`, 1, 10),
+    queries: strList(v.queries, `${f}.queries`, 30, 100),
+  };
+}
+
+function cvFile(v: unknown, i: number): string {
+  const file = str(v, `cvFiles[${i + 1}]`, 300);
+  if (isAbsolute(file) || file.split(/[\\/]/).includes('..')) {
+    throw new Invalid(`cvFiles[${i + 1}]: percorso relativo alla cartella private/`);
+  }
+  return file;
+}
+
+/**
+ * Check a profile (from the UI or a file) and return it cleaned up (trimmed strings,
+ * known fields only), or an Italian error message.
+ */
+export function validateProfile(body: unknown, id: string): Profile | string {
+  try {
+    if (!isObj(body)) throw new Invalid('profilo: formato non valido');
+    if (!/^[a-z0-9-]+$/.test(id)) throw new Invalid('id del profilo non valido');
+    const loc = body.location;
+    if (!isObj(loc)) throw new Invalid('location: formato non valido');
+    const exclude = body.exclude;
+    if (!isObj(exclude)) throw new Invalid('exclude: formato non valido');
+    const notify = body.notify;
+    if (!isObj(notify)) throw new Invalid('notify: formato non valido');
+    if (!Array.isArray(body.tracks) || body.tracks.length === 0 || body.tracks.length > 10) {
+      throw new Invalid('tracks: da 1 a 10 tipi di lavoro');
+    }
+    const tracks = body.tracks.map(track);
+    if (new Set(tracks.map((t) => t.id)).size !== tracks.length) throw new Invalid('tracks: id ripetuti');
+    if (!Array.isArray(body.cvFiles)) throw new Invalid('cvFiles: deve essere un elenco');
+    if (body.cvFiles.length > 10) throw new Invalid('cvFiles: troppi elementi (max 10)');
+
+    const profile: Profile = {
+      id,
+      name: str(body.name, 'name', 80),
+      location: {
+        label: str(loc.label, 'location.label', 200, { empty: true }),
+        searchWhere: str(loc.searchWhere, 'location.searchWhere', 100),
+        radiusKm: int(loc.radiusKm, 'location.radiusKm', 1, 100),
+        allowedPlaces: strList(loc.allowedPlaces, 'location.allowedPlaces', 200, 100),
+        ...(loc.blockedPlaces !== undefined && {
+          blockedPlaces: strList(loc.blockedPlaces, 'location.blockedPlaces', 200, 100),
+        }),
+        allowRemote: bool(loc.allowRemote, 'location.allowRemote'),
+      },
+      tracks,
+      hours: strList(body.hours, 'hours', 10, 40),
+      shiftsOk: bool(body.shiftsOk, 'shiftsOk'),
+      exclude: { keywords: strList(exclude.keywords, 'exclude.keywords', 200, 100) },
+      languages: str(body.languages, 'languages', 300, { empty: true }),
+      notes: str(body.notes, 'notes', 4000, { empty: true }),
+      cvFiles: body.cvFiles.map(cvFile),
+      notify: {
+        telegram: bool(notify.telegram, 'notify.telegram'),
+        minScore: int(notify.minScore, 'notify.minScore', 0, 100),
+      },
+    };
+    return profile;
+  } catch (err) {
+    if (err instanceof Invalid) return `Profilo non valido: ${err.message}`;
+    throw err;
+  }
+}
+
+// ---- CV text -------------------------------------------------------------------
 
 /** Plain text of the profile's CVs (pdftotext from poppler-utils), cached per profile */
 export async function cvText(profile: Profile): Promise<string> {
@@ -33,9 +171,10 @@ export async function cvText(profile: Profile): Promise<string> {
   const parts: string[] = [];
   for (const file of profile.cvFiles) {
     const path = resolve(config.privateDir, file);
-    if (!path.startsWith(config.privateDir) || !existsSync(path)) continue;
+    const rel = relative(config.privateDir, path);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(path)) continue;
     if (path.endsWith('.pdf')) {
-      const { stdout } = await run('pdftotext', ['-layout', path, '-']);
+      const { stdout } = await run('pdftotext', ['-layout', path, '-'], { timeout: 20_000 });
       parts.push(stdout);
     } else {
       parts.push(readFileSync(path, 'utf8'));
