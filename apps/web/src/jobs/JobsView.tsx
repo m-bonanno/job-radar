@@ -4,7 +4,7 @@ import { api, type Match, type Profile } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
-import { bucket, countBuckets, filterMatches, placeOf, summarize, type Bucket } from '../lib/matches.ts';
+import { bucket, countBuckets, filterMatches, foldPublishers, placeOf, summarize, type Bucket, type ListItem } from '../lib/matches.ts';
 import { JobCard } from './JobCard.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob } from './AddJob.tsx';
@@ -13,6 +13,8 @@ import { startVisit, touchVisit } from '../lib/visits.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
 type ArchiveView = 'hidden' | 'old' | 'filtered';
+
+const ARCHIVE_PAGE = 50;
 
 const DEFAULTS: ToolbarFilters = { sort: 'score', track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0 };
 
@@ -83,6 +85,17 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     () => filterMatches(matches, { bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox' }),
     [matches, current, query, since, filters, place, sentOnly],
   );
+  // Anonymous postings of one publisher folded under its best one (inbox only), unless unfolded
+  const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
+  const items = useMemo<ListItem[]>(
+    () => (current === 'inbox' ? foldPublishers(list, unfolded) : list.map((m) => ({ m }))),
+    [list, current, unfolded],
+  );
+  const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
+  // The archive can grow to thousands of cards: 50 at a time
+  const [shown, setShown] = useState(ARCHIVE_PAGE);
+  useEffect(() => setShown(ARCHIVE_PAGE), [current]);
+  const paged = view === 'archive' ? items.slice(0, shown) : items;
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0;
   const showAll = () => {
     setQuery('');
@@ -154,16 +167,35 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
       ))}
 
       <ul className="cards">
-        {list.map((m, i) => (
+        {paged.map(({ m, more }, i) => (
           <Fragment key={m.jobId}>
             {fresh > 0 && i === 0 && (
               <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
             )}
-            {fresh > 0 && i === fresh && <li className="cards-divider" aria-hidden="true">Già visti</li>}
-            <JobCard m={m} profile={profile} onChange={change} isNew={i < fresh} />
+            {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
+            <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} />
+            {more && (
+              <li className="folded">
+                <span>
+                  {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
+                  {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
+                </span>
+                <button type="button" className="btn ghost" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
+                  Mostra
+                </button>
+              </li>
+            )}
           </Fragment>
         ))}
       </ul>
+
+      {paged.length < items.length && (
+        <p className="below">
+          <button type="button" className="btn" onClick={() => setShown((n) => n + ARCHIVE_PAGE)}>
+            Mostra altri {Math.min(ARCHIVE_PAGE, items.length - paged.length)} (ne restano {items.length - paged.length})
+          </button>
+        </p>
+      )}
 
       {undo && (
         <div className="toast" role="status">

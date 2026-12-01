@@ -8,11 +8,11 @@ import {
 import { broadcast } from './events.ts';
 import { buttonRef } from './refs.ts';
 import { log } from './log.ts';
-import { listProfiles } from './profiles.ts';
+import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken } from './settings.ts';
 import {
-  botCall, digestMessage, jobKeyboard, jobMessage, sendTelegram, setKeyboard, telegramConfigured,
+  botCall, chatOf, digestMessage, jobKeyboard, jobMessage, sendTelegram, setKeyboard, telegramReady,
   type ButtonAction, type Keyboard,
 } from './telegram.ts';
 import type { Profile } from './types.ts';
@@ -27,7 +27,7 @@ const digestKey = (profileId: string) => `digestSentOn:${profileId}`;
 
 /** Would this match go to Telegram now (on its own or in the next summary)? */
 export function alertWanted(match: Match | undefined, profile: Profile): match is Match {
-  if (!profile.notify.telegram || !telegramConfigured()) return false;
+  if (!profile.notify.telegram || !telegramReady(profile)) return false;
   const enabledAt = getSetting(notifyKey(profile.id));
   if (!enabledAt || !match || match.status !== 'scored' || match.score === null) return false;
   // Only jobs discovered after alerts were switched on: no flood of old postings
@@ -54,18 +54,19 @@ export function currentKeyboard(m: Match): Keyboard | undefined {
 /** Send one job to the channel with its buttons, and remember the message */
 export async function sendJobAlert(m: Match, profile: Profile): Promise<void> {
   const keyboard = keyboardFor(m);
-  const id = await sendTelegram(jobMessage(m, profile), keyboard);
+  const id = await sendTelegram(jobMessage(m, profile), keyboard, chatOf(profile));
   markNotified(m.jobId, profile.id, id, keyboard !== undefined);
 }
 
 /** The job's state changed (in the UI or by a button): show it on its Telegram buttons */
 export async function syncButtons(jobId: string, profileId: string): Promise<void> {
   const messageId = buttonsMessage(jobId, profileId);
-  const m = messageId === undefined || !telegramConfigured() ? undefined : getMatch(jobId, profileId);
+  const profile = getProfile(profileId);
+  const m = messageId === undefined || !profile || !telegramReady(profile) ? undefined : getMatch(jobId, profileId);
   const keyboard = m && keyboardFor(m);
-  if (!keyboard || messageId === undefined) return;
+  if (!keyboard || messageId === undefined || !profile) return;
   try {
-    await setKeyboard(messageId, keyboard);
+    await setKeyboard(messageId, keyboard, chatOf(profile));
   } catch (err) {
     log('[telegram] buttons:', err instanceof Error ? err.message : err);
   }
@@ -93,10 +94,13 @@ interface CallbackQuery {
   message?: { message_id: number; chat: { id: number; username?: string } };
 }
 
-/** Is this the channel Job Radar writes to? (TELEGRAM_CHAT_ID is a number or an @username) */
+/** Is this a channel Job Radar writes to (the one in Impostazioni or a profile's own)? Ids are numbers or @usernames */
 function ourChat(chat: { id: number; username?: string }): boolean {
-  const target = (telegramChatId() ?? '').trim();
-  return target.startsWith('@') ? chat.username?.toLowerCase() === target.slice(1).toLowerCase() : String(chat.id) === target;
+  const targets = [telegramChatId(), ...listProfiles().map((p) => p.notify.chatId)].filter((t): t is string => Boolean(t));
+  return targets.some((raw) => {
+    const target = raw.trim();
+    return target.startsWith('@') ? chat.username?.toLowerCase() === target.slice(1).toLowerCase() : String(chat.id) === target;
+  });
 }
 
 async function onButton(q: CallbackQuery): Promise<void> {
@@ -120,13 +124,14 @@ async function onButton(q: CallbackQuery): Promise<void> {
   if (state || stage) broadcast('match', getMatch(at.jobId, at.profileId));
   await answer(ACTION_REPLY[action]);
   // A reminder's buttons go away once answered; a job's buttons show where it stands now
+  const chatId = String(q.message.chat.id);
   if (stage || action === 'l') {
-    await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } });
+    await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }, { chatId });
     return;
   }
   const m = getMatch(at.jobId, at.profileId);
   const keyboard = m && keyboardFor(m);
-  if (keyboard) await setKeyboard(q.message.message_id, keyboard);
+  if (keyboard) await setKeyboard(q.message.message_id, keyboard, chatId);
 }
 
 /** Why the buttons don't work right now (Italian, for the status), if they don't */
@@ -166,7 +171,7 @@ export function seenChats(): SeenChat[] {
 async function pollButtons(): Promise<never> {
   let offset = 0;
   for (;;) {
-    if (!telegramToken() || (telegramChatId() && !listProfiles().some((p) => p.notify.telegram))) {
+    if (!telegramToken() || (telegramChatId() && !listProfiles().some((p) => p.notify.telegram && telegramReady(p)))) {
       buttonsProblem = undefined;
       await sleep(60_000);
       continue;
@@ -199,7 +204,7 @@ async function pollButtons(): Promise<never> {
       for (const u of r.result ?? []) {
         offset = u.update_id + 1;
         remember(u.my_chat_member?.chat ?? u.channel_post?.chat ?? u.message?.chat);
-        if (u.callback_query && telegramConfigured()) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
+        if (u.callback_query) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
       }
     } catch (err) {
       log('[telegram] updates:', err instanceof Error ? err.message : err);
@@ -214,19 +219,19 @@ async function pollButtons(): Promise<never> {
 /** The daily summary of one profile, once a day from its hour on; true when one was sent */
 export async function sendDigest(profile: Profile, now = new Date()): Promise<boolean> {
   const hour = profile.notify.digestHour;
-  if (hour === undefined || !profile.notify.telegram || !telegramConfigured()) return false;
+  if (hour === undefined || !profile.notify.telegram || !telegramReady(profile)) return false;
   const today = localDay(now);
   if (localHour(now) < hour || getSetting(digestKey(profile.id)) === today) return false;
   const jobs = listMatches(profile.id)
     .filter((m) => alertWanted(m, profile))
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   if (jobs.length) {
-    const id = await sendTelegram(digestMessage(jobs, profile));
+    const id = await sendTelegram(digestMessage(jobs, profile), undefined, chatOf(profile));
     for (const m of jobs) markNotified(m.jobId, profile.id, id);
     broadcast('jobs', { profileId: profile.id });
   } else {
     // Nothing new is said too: silence would look the same as a radar that stopped
-    await sendTelegram(`📭 Oggi nessun annuncio nuovo sopra la soglia. Il radar funziona: ${jobsSince(new Date(Date.now() - 86_400_000).toISOString())} annunci letti nelle ultime 24 ore.`);
+    await sendTelegram(`📭 Oggi nessun annuncio nuovo sopra la soglia. Il radar funziona: ${jobsSince(new Date(Date.now() - 86_400_000).toISOString())} annunci letti nelle ultime 24 ore.`, undefined, chatOf(profile));
   }
   setSetting(digestKey(profile.id), today);
   return jobs.length > 0;

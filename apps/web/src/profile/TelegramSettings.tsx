@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEFAULT_FOLLOW_UP_DAYS, RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -13,21 +13,54 @@ export function TelegramSettings(props: {
   notify: Notify;
   onChange: (n: Notify) => void;
   configured: boolean;
+  /** A bot is set: a profile can use its own channel even without the one in Impostazioni */
+  hasToken: boolean;
   /** Why the buttons under the messages don't work now, if they don't */
   note?: string;
   /** Unsaved changes: the resend would use the old threshold */
   dirty: boolean;
 }) {
-  const { profileId, notify, onChange, configured, dirty } = props;
+  const { profileId, notify, onChange, configured, hasToken, dirty } = props;
   const followUp = notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const { busy, msg, run } = useAction();
   const [days, setDays] = useState(3);
+  // Channels the bot was added to, to give this profile its own
+  const [chats, setChats] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => {
+    if (hasToken) api.telegramChats().then(setChats).catch(() => undefined);
+  }, [hasToken]);
+  const [typing, setTyping] = useState(false);
+  const known = chats.some((c) => c.id === notify.chatId);
+  const ready = hasToken && (configured || Boolean(notify.chatId));
 
   return (
     <div className="stack">
-      {!configured && <p className="muted">Telegram non è collegato.</p>}
+      {!hasToken && <p className="muted">Telegram non è collegato: il bot si imposta in Impostazioni → Telegram.</p>}
+      {hasToken && (
+        <label className="field">
+          <span>Canale</span>
+          <select className="fit" value={typing || (notify.chatId && !known) ? 'other' : notify.chatId ?? ''}
+            onChange={(e) => {
+              const v = e.target.value;
+              setTyping(v === 'other');
+              if (v !== 'other') onChange({ ...notify, chatId: v || undefined });
+            }}>
+            <option value="">{configured ? 'Quello di Impostazioni' : 'Scegli un canale'}</option>
+            {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            <option value="other">Un altro canale (scrivi l'ID)</option>
+          </select>
+          {(typing || (notify.chatId && !known)) && (
+            <input type="text" value={notify.chatId ?? ''} placeholder="-1001234567890 oppure @nomecanale" aria-label="ID del canale"
+              onChange={(e) => onChange({ ...notify, chatId: e.target.value.trim() || undefined })} />
+          )}
+          <small className="hint">
+            Con più profili, ognuno può avere il suo canale: aggiungi il bot come amministratore di un canale nuovo e
+            sceglilo qui.
+          </small>
+        </label>
+      )}
       <label className="check">
-        <input type="checkbox" checked={notify.telegram} disabled={!configured}
+        <input type="checkbox" checked={notify.telegram} disabled={!ready}
           onChange={(e) => onChange({ ...notify, telegram: e.target.checked })} />
         Invia i nuovi annunci adatti sul canale
       </label>
@@ -84,7 +117,7 @@ export function TelegramSettings(props: {
         </small>
       </label>
 
-      {configured && (
+      {ready && (
         <details className="disclosure">
           <summary>Strumenti</summary>
           <div className="stack">

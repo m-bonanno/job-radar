@@ -172,6 +172,7 @@ export function App() {
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
+            telegramToken={status?.telegram.token ?? false}
             telegramNote={status?.telegram.buttonsNote}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
@@ -184,7 +185,12 @@ export function App() {
       </main>
       </TransitContext.Provider>
 
-      {status && <footer className="app-footer">Job Radar v{status.version}</footer>}
+      {status && (
+        <footer className="app-footer">
+          Job Radar v{status.version} · Dati delle mappe ©{' '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
+        </footer>
+      )}
       </div>
     </>
   );

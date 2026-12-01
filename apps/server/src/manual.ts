@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { VERSION } from './config.ts';
-import { createMatch, getJob, getMatch, upsertJob, type MatchView } from './db.ts';
+import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, upsertJob, type MatchView } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { BlockedUrlError, readCapped, safeFetch } from './net.ts';
@@ -119,9 +119,14 @@ export async function addManualJob(profile: Profile, body: unknown): Promise<Man
   // Already found by a source (same title and company): that job is the one to score
   const job = row.duplicate_of ? getJob(row.duplicate_of) ?? row : row;
   if (job.id !== row.id) notes.push('Lo avevamo già trovato da un\'altra fonte: lo trovi nella lista.');
-  createMatch(job.id, profile.id, 'aggiunto a mano', null);
+  createMatch(job.id, profile.id, CHOSEN_BY_USER, null);
+  // The user chose this job: the rule filters that discarded the source's copy don't apply
+  if (getMatch(job.id, profile.id)?.status === 'filtered') {
+    chooseMatch(job.id, profile.id);
+    notes.push('I filtri lo avevano scartato: ora lo valuta l\'AI, perché l\'hai scelto tu.');
+  }
   wakeScorer();
-  broadcast('jobs', { source: 'manual' });
+  broadcast('jobs', { profileId: profile.id });
   const match = getMatch(job.id, profile.id);
   if (!match) return 'Annuncio non salvato: riprova';
   return { match, notes };

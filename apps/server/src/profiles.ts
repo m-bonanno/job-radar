@@ -324,6 +324,7 @@ export function validateProfile(body: unknown, id: string): Profile | string {
         ...(notify.brief === true && { brief: true }),
         ...(notify.digestHour != null && { digestHour: int(notify.digestHour, 'notify.digestHour', 0, 23) }),
         ...(notify.followUpDays != null && { followUpDays: int(notify.followUpDays, 'notify.followUpDays', 0, 60) }),
+        ...(typeof notify.chatId === 'string' && notify.chatId.trim() !== '' && { chatId: chatId(notify.chatId) }),
       },
     };
     const h = home(body.home);
@@ -366,4 +367,13 @@ export async function cvText(profile: Profile): Promise<string> {
     .join('\n');
   cvCache.set(profile.id, text);
   return text;
+}
+
+/** A Telegram channel: its numeric id ("-100…") or its public @name */
+function chatId(v: string): string {
+  const id = v.trim();
+  if (!/^-?\d{5,20}$/.test(id) && !/^@[A-Za-z0-9_]{5,32}$/.test(id)) {
+    throw new Invalid('notify.chatId: un numero (es. -1001234567890) oppure @nomecanale');
+  }
+  return id;
 }

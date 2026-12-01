@@ -546,3 +546,19 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .dot.mid { background: var(--amber); }
 .found-chats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .found-chats li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+
+/* "Altri 23 annunci di Atlas…": an anonymous publisher's other postings, folded */
+.folded {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2);
+  margin-top: calc(-1 * var(--s1)); padding: var(--s2) var(--s4); border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg); color: var(--muted); font-size: var(--fs-sm);
+}
+
+/* Fingers need bigger targets than a mouse: segmented controls, zones, word chips and their × */
+.segmented button, .place, .chip { min-height: 36px; }
+.chip-x { width: 32px; height: 32px; }
+.terms.excluded .chip { text-decoration: none; background: var(--bad-soft); border-color: transparent; }
+@media (max-width: 760px) {
+  .segmented button, .place, .chip { min-height: 44px; }
+  .chip-x { width: 40px; height: 40px; }
+}

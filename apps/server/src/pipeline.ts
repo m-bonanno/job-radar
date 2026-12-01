@@ -1,5 +1,5 @@
 import {
-  clearNotifyError, companyPostings, createMatch, dailyBackup, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob,
+  CHOSEN_BY_USER, clearNotifyError, companyPostings, createMatch, dailyBackup, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob,
   getMatch, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
   recordSourceRun, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
@@ -16,7 +16,7 @@ import { LlmTransientError, llmHealthy, PROMPT_VERSION } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
-import { sendTelegram, telegramConfigured } from './telegram.ts';
+import { chatOf, sendTelegram, telegramReady } from './telegram.ts';
 import { alertWanted, sendJobAlert } from './bot.ts';
 import { SourcePausedError } from './sources/http.ts';
 import type { JobRow } from './db.ts';
@@ -243,7 +243,7 @@ export async function runScorer(): Promise<never> {
       }
       // The full description can contain excluded keywords the snippet didn't show (not for a job the
       // user added by hand: they chose it)
-      const reason = job.source === 'manual' ? null : filterJob(job, profile);
+      const reason = job.source === 'manual' || next.query === CHOSEN_BY_USER ? null : filterJob(job, profile);
       if (reason) {
         saveScorerFilter(next, reason);
       } else {
@@ -353,12 +353,12 @@ async function sweepAlerts(): Promise<void> {
   if (Date.now() - lastSummaryAt < HOUR) return;
   for (const [profileId, n] of overflow) {
     const profile = getProfile(profileId);
-    if (!n || !profile?.notify.telegram || !telegramConfigured()) {
+    if (!n || !profile?.notify.telegram || !telegramReady(profile)) {
       overflow.delete(profileId);
       continue;
     }
     try {
-      await sendTelegram(`📬 Altri ${n} annunci adatti: aprili in Job Radar`);
+      await sendTelegram(`📬 Altri ${n} annunci adatti: aprili in Job Radar`, undefined, chatOf(profile));
       overflow.delete(profileId);
       lastSummaryAt = Date.now();
     } catch (err) {

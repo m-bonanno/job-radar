@@ -6,7 +6,8 @@ import { log } from './log.ts';
 import { llmDownSince, sources } from './pipeline.ts';
 import { followUpDays } from './applications.ts';
 import { listProfiles } from './profiles.ts';
-import { botCall, esc, sendTelegram, telegramConfigured } from './telegram.ts';
+import { botCall, chatOf, esc, sendTelegram, telegramConfigured, telegramReady } from './telegram.ts';
+import { telegramChatId, telegramToken } from './settings.ts';
 import { localDay, localHour, localTime, TIME_ZONE } from './time.ts';
 
 // Is the radar working? What stopped and since when, for the status page; a Telegram warning once a day
@@ -69,7 +70,7 @@ export function currentProblems(now = Date.now()): Problem[] {
       telegram: true,
     });
   }
-  if (telegramConfigured()) {
+  if (telegramToken()) {
     if (telegramProblem) problems.push({ key: 'telegram', text: telegramProblem, telegram: false });
     const failed = lastNotifyError();
     if (failed) problems.push({ key: 'telegram-send', text: `Gli avvisi su Telegram non partono: «${failed.error.slice(0, 160)}».`, telegram: false });
@@ -79,24 +80,32 @@ export function currentProblems(now = Date.now()): Problem[] {
 
 /** Does the bot still work? (token revoked, bot removed from the channel): checked every 15 minutes */
 async function checkTelegram(): Promise<void> {
-  if (!telegramConfigured()) {
+  if (!telegramToken()) {
     telegramProblem = undefined;
     return;
   }
   try {
     const me = await botCall('getMe', {}, { chat: false });
-    const chat = me.ok ? await botCall('getChat', {}) : undefined;
-    telegramProblem = !me.ok
-      ? `Telegram rifiuta il bot: «${me.description ?? me.error_code}». Controlla il token in Impostazioni.`
-      : chat && !chat.ok
-        ? `Il bot non vede il canale: «${chat.description ?? chat.error_code}». Controlla l'ID del canale e che il bot ne sia amministratore.`
-        : undefined;
+    if (!me.ok) {
+      telegramProblem = `Telegram rifiuta il bot: «${me.description ?? me.error_code}». Controlla il token in Impostazioni.`;
+      return;
+    }
+    // Every channel in use: the one in Impostazioni and the profiles' own
+    const chats = [...new Set([telegramChatId(), ...listProfiles().filter((p) => p.notify.telegram).map(chatOf)].filter((c): c is string => Boolean(c)))];
+    telegramProblem = undefined;
+    for (const chatId of chats) {
+      const chat = await botCall('getChat', {}, { chatId });
+      if (!chat.ok) {
+        telegramProblem = `Il bot non vede il canale ${chatId}: «${chat.description ?? chat.error_code}». Controlla l'ID del canale e che il bot ne sia amministratore.`;
+        break;
+      }
+    }
   } catch {
     // Telegram unreachable: not the bot's fault, the alerts are retried anyway
   }
 }
 
-const alertsOn = (): Profile[] => (telegramConfigured() ? listProfiles().filter((p) => p.notify.telegram) : []);
+const alertsOn = (): Profile[] => listProfiles().filter((p) => p.notify.telegram && telegramReady(p));
 
 /** One Telegram warning per problem a day; a solved problem can be told again when it comes back */
 async function warn(): Promise<void> {
@@ -105,12 +114,16 @@ async function warn(): Promise<void> {
   for (const key of ['source:jooble', 'source:linkedin', 'source:freehire', 'empty:jooble', 'empty:linkedin', 'empty:freehire', 'llm']) {
     if (!active.has(key)) setSetting(`health:${key}`, '');
   }
-  if (!alertsOn().length) return;
+  // To the channel in Impostazioni, else to each profile's own channel
+  const chats = telegramConfigured() ? [telegramChatId()!] : [...new Set(alertsOn().map((p) => chatOf(p)!))];
+  if (!chats.length) return;
   for (const p of problems.filter((x) => x.telegram)) {
     const last = getSetting(`health:${p.key}`);
     if (last && Date.now() - Date.parse(last) < 24 * HOUR) continue;
     try {
-      await sendTelegram(`⚠️ <b>Job Radar ha un problema</b>\n${esc(p.text)}\nI dettagli sono nella pagina Stato di Job Radar.`);
+      for (const chatId of chats) {
+        await sendTelegram(`⚠️ <b>Job Radar ha un problema</b>\n${esc(p.text)}\nI dettagli sono nella pagina Stato di Job Radar.`, undefined, chatId);
+      }
       setSetting(`health:${p.key}`, new Date().toISOString());
     } catch (err) {
       log('[health] warning:', err instanceof Error ? err.message : err);
@@ -140,7 +153,7 @@ export async function sendWeekly(now = new Date()): Promise<void> {
       problems.length ? `⚠️ ${problems.length === 1 ? 'C\'è un problema' : `Ci sono ${problems.length} problemi`}: vedi la pagina Stato.` : '✅ Il radar funziona.',
     ];
     try {
-      await sendTelegram(lines.join('\n'));
+      await sendTelegram(lines.join('\n'), undefined, chatOf(profile));
       setSetting(`weekly:${profile.id}`, today);
     } catch (err) {
       log('[health] weekly:', err instanceof Error ? err.message : err);

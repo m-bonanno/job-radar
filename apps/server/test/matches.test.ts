@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { filterMatches, type Filters } from '../../web/src/lib/matches.ts';
+import { filterMatches, foldPublishers, type Filters } from '../../web/src/lib/matches.ts';
 import type { Match } from '../../../shared/types.ts';
 
 // The list logic of the web UI ("Da vedere"): pure functions, tested here with the server's tests
@@ -43,5 +43,16 @@ describe('filterMatches', () => {
     const r = filterMatches([match({ jobId: 'x', trust: 20 })], filters());
     assert.equal(r.list.length, 0);
     assert.equal(r.hiddenFluff, 1);
+  });
+});
+
+describe('foldPublishers', () => {
+  it('folds the anonymous postings of one publisher under its best one, unless unfolded', () => {
+    const anon = (id: string) => match({ jobId: id, employer: null, publisher: 'Atlas', employerAbout: 'negozio' });
+    const list = [anon('a1'), match({ jobId: 'named' }), anon('a2'), anon('a3')];
+    const folded = foldPublishers(list, new Set());
+    assert.deepEqual(folded.map((i) => i.m.jobId), ['a1', 'named']);
+    assert.equal(folded[0]!.more?.count, 2);
+    assert.equal(foldPublishers(list, new Set(['atlas'])).length, 4);
   });
 });

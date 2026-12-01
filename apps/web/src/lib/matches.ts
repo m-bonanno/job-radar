@@ -123,3 +123,37 @@ export function summarize(matches: Match[], greatFrom: number, minScore: number)
   }
   return { great, today, sent };
 }
+
+export interface ListItem {
+  m: Match;
+  /** After the first posting of an anonymous publisher: how many more of its postings are folded */
+  more?: { key: string; publisher: string; count: number };
+}
+
+/**
+ * Postings that don't name the employer, by the same publisher (an agency or a job site), are folded
+ * under the best one: twenty anonymous postings of one recruiter don't push everything else down.
+ * `open` lists the publishers the user unfolded.
+ */
+export function foldPublishers(list: Match[], open: Set<string>): ListItem[] {
+  const keyOf = (m: Match) => (m.publisher && !m.employer ? m.publisher.toLowerCase() : null);
+  const counts = new Map<string, number>();
+  for (const m of list) {
+    const k = keyOf(m);
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  const seen = new Set<string>();
+  const items: ListItem[] = [];
+  for (const m of list) {
+    const k = keyOf(m);
+    if (!k || (counts.get(k) ?? 0) < 2 || open.has(k)) {
+      items.push({ m });
+      continue;
+    }
+    if (seen.has(k)) continue;
+    seen.add(k);
+    items.push({ m, more: { key: k, publisher: m.publisher!, count: counts.get(k)! - 1 } });
+  }
+  return items;
+}
+

@@ -7,7 +7,7 @@ import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
-  getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
+  CHOSEN_BY_USER, getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
   saveFilter, setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
@@ -16,7 +16,7 @@ import { applicationUpdate } from './applications.ts';
 import { matchesCsv } from './export.ts';
 import { editedLetter, writeLetter } from './letter.ts';
 import { addManualJob } from './manual.ts';
-import { appSettings, updateSettings } from './settings.ts';
+import { appSettings, telegramToken, updateSettings } from './settings.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
@@ -27,7 +27,7 @@ import {
 } from './pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
-import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
+import { chatOf, jobMessage, messageExists, sendTelegram, telegramConfigured, telegramReady } from './telegram.ts';
 import { buttonsNote, currentKeyboard, seenChats, sendJobAlert, startBot, syncButtons } from './bot.ts';
 import type { Profile, UserState } from './types.ts';
 import { log } from './log.ts';
@@ -203,7 +203,7 @@ app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (r
   // move to "filtered", jobs that now pass go back to the LLM queue
   let requeued = 0;
   for (const job of matchesForRefilter(profile.id)) {
-    if (job.source === 'manual') continue; // added by hand: never filtered
+    if (job.source === 'manual' || job.query === CHOSEN_BY_USER) continue; // added by hand: never filtered
     const reason = filterJob(job, profile);
     if (reason) saveFilter(job.id, profile.id, reason);
     else if (job.status === 'filtered') {
@@ -403,7 +403,7 @@ app.get('/api/status', async (): Promise<Status> => {
     version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState },
     pending: pendingCount(),
-    telegram: { configured: telegramConfigured(), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
+    telegram: { configured: telegramConfigured(), token: Boolean(telegramToken()), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
     transit: { available: loadNetwork() !== null },
     sources: sources.map((s) => ({
       id: s.id,
@@ -447,6 +447,8 @@ app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', 
       match
         ? jobMessage(match, profile)
         : `👋 Job Radar collegato. Qui arriveranno i nuovi annunci adatti a ${profile.name} (punteggio ≥ ${profile.notify.minScore}).`,
+      undefined,
+      chatOf(profile),
     );
     return { ok: true };
   } catch (err) {
@@ -464,7 +466,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
   async (req, reply) => {
     const profile = getProfile(req.body?.profileId);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-    if (!telegramConfigured()) return reply.code(400).send({ error: 'Telegram non configurato' });
+    if (!telegramReady(profile)) return reply.code(400).send({ error: 'Telegram non configurato' });
     if (resendRunning) return reply.code(409).send({ error: 'Invio già in corso' });
     resendRunning = true;
     let toSend: Match[];
@@ -490,7 +492,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
       // stored can't be checked and are sent again.
       toSend = [];
       for (const m of picked) {
-        if (m.telegramMessageId && (await messageExists(m.telegramMessageId, currentKeyboard(m))) !== false) alreadyThere++;
+        if (m.telegramMessageId && (await messageExists(m.telegramMessageId, currentKeyboard(m), chatOf(profile))) !== false) alreadyThere++;
         else toSend.push(m);
       }
     } catch (err) {

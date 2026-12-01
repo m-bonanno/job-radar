@@ -228,13 +228,58 @@ db.exec(`UPDATE matches SET applied_at = created_at, app_stage = 'sent', app_rem
   }
 }
 
+// ---- numbered migrations -------------------------------------------------------------------
+// Everything above is the schema as it was before numbered migrations (idempotent, version 1). From
+// version 2 each change is a numbered step that runs once, in order, inside a transaction; the
+// database is copied before the first start of a new version (see the backups above). A released
+// step is never edited: a new one is added.
+
+const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
+  {
+    version: 2,
+    name: 'health, prompt version, reminder snooze',
+    up: () => {
+      // Source runs in a row that found nothing (a source that changed its format fails silently)
+      addColumn('source_status', 'zero_runs', 'INTEGER NOT NULL DEFAULT 0');
+      // Version of the scoring prompt a match was scored with
+      addColumn('matches', 'prompt_v', 'INTEGER');
+      // "Ricordamelo più avanti" on a follow-up reminder: the next one goes out after this
+      addColumn('matches', 'app_remind_after', 'TEXT');
+    },
+  },
+  {
+    version: 3,
+    name: 'full text of postings read from their page',
+    up: () => {
+      // 1 when the description is the posting's full text read from its own page (not the source's excerpt)
+      addColumn('jobs', 'full_text', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 1;
+
+export function schemaVersion(): number {
+  return (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+}
+
+function migrate(): void {
+  if (schemaVersion() < 1) db.exec('PRAGMA user_version = 1');
+  for (const m of MIGRATIONS) {
+    if (m.version <= schemaVersion()) continue;
+    db.exec('BEGIN');
+    try {
+      m.up();
+      db.exec(`PRAGMA user_version = ${m.version}`);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw new Error(`Database migration ${m.version} (${m.name}) failed: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+}
+migrate();
 db.prepare(`INSERT INTO settings (key, value) VALUES ('appVersion', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`).run(VERSION);
-// Source runs in a row that found nothing (a source that changed its format fails silently)
-addColumn('source_status', 'zero_runs', 'INTEGER NOT NULL DEFAULT 0');
-// Version of the scoring prompt a match was scored with
-addColumn('matches', 'prompt_v', 'INTEGER');
-// "Ricordamelo più avanti" on a follow-up reminder: the next one goes out after this
-addColumn('matches', 'app_remind_after', 'TEXT');
 
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -298,6 +343,7 @@ export interface JobRow {
   facts: string | null;
   facts_at: string | null;
   facts_v: number;
+  full_text?: number;
 }
 
 /** Insert a job if unseen. Returns the stored row and whether it was new. */
@@ -365,6 +411,20 @@ export function setJobDescription(id: string, description: string): void {
   db.prepare('UPDATE jobs SET description = ? WHERE id = ?').run(description, id);
   const job = getJob(id);
   if (job) db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime(job) ? 1 : 0, id);
+}
+
+/**
+ * The posting's full text, read from its own page when the source gave only an excerpt: it replaces the
+ * excerpt, the details are read again and every profile's match goes back to the AI once
+ */
+export function setFullText(id: string, text: string): string[] {
+  db.prepare('UPDATE jobs SET description = ?, full_text = 1, facts = NULL, facts_at = NULL WHERE id = ?').run(text, id);
+  const job = getJob(id);
+  if (job) db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime(job) ? 1 : 0, id);
+  const profiles = (db.prepare(`SELECT profile_id FROM matches WHERE job_id = ? AND status IN ('scored', 'pending')`).all(id) as { profile_id: string }[])
+    .map((r) => r.profile_id);
+  for (const p of profiles) requeueMatch(id, p);
+  return profiles;
 }
 
 /** Remember a full-description fetch; returns the failures in a row so far */
@@ -711,10 +771,19 @@ export function deleteProfileData(profileId: string): void {
 }
 
 /** Every match of a profile with its job and status (used to re-run the rule filters) */
-export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus })[] {
+export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus; query: string | null })[] {
   return db.prepare(
-    `SELECT j.*, m.status FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
-  ).all(profileId) as unknown as (JobRow & { status: MatchStatus })[];
+    `SELECT j.*, m.status, m.query FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
+  ).all(profileId) as unknown as (JobRow & { status: MatchStatus; query: string | null })[];
+}
+
+/** What a match added by hand is queued for: the rule filters don't apply to a job the user chose */
+export const CHOSEN_BY_USER = 'aggiunto a mano';
+
+/** A job the user added by hand that a source had found and the filters discarded: score it anyway */
+export function chooseMatch(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET query = ? WHERE job_id = ? AND profile_id = ?').run(CHOSEN_BY_USER, jobId, profileId);
+  requeueMatch(jobId, profileId);
 }
 
 /** Send a match back to the LLM queue (e.g. a filter no longer rejects it) */
@@ -728,7 +797,7 @@ export function requeueMatch(jobId: string, profileId: string): void {
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
-  j.part_time, j.posting_address, j.posting_lat, j.facts, length(trim(coalesce(j.description, ''))) AS description_len`;
+  j.part_time, j.posting_address, j.posting_lat, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len`;
 // Company columns used for the workplace
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info`;
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
@@ -833,7 +902,7 @@ function toView(r: Record<string, unknown>): MatchView {
     ...workplaceOf(r),
     busMinutes: (r.bus_minutes as number | null) ?? null,
     partTime: r.part_time === 1,
-    excerpt: isExcerptText(r.source as string, Number(r.description_len ?? 0)),
+    excerpt: r.full_text !== 1 && isExcerptText(r.source as string, Number(r.description_len ?? 0)),
   };
   view.pay = payView({ ...view, facts, roles });
   return view;
@@ -894,10 +963,11 @@ export interface WorkplaceRow {
   bus_minutes: number | null;
   bus_key: string | null;
   score: number | null;
+  full_text: number;
 }
 
 const WORKPLACE_SELECT = `
-  SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.company_key, j.part_time,
+  SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.full_text, j.company_key, j.part_time,
          m.work_address, m.work_lat, m.work_lon, j.posting_address, j.posting_lat, j.posting_lon, j.posting_checked_at,
          c.found AS company_found, c.address AS company_address, c.lat AS company_lat, c.lon AS company_lon,
          c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_key, m.score

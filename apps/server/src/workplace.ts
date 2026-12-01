@@ -1,9 +1,11 @@
 import * as cheerio from 'cheerio';
 import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM } from '../../../shared/rules.ts';
+import { fullTextFrom } from './fulltext.ts';
+import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
 import { checkCompany } from './company.ts';
 import {
-  getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setPostingAddress, workplaceCandidates, type WorkplaceRow,
+  getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setFullText, setPostingAddress, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords } from './geo.ts';
@@ -44,8 +46,12 @@ async function pageText(url: string): Promise<string> {
   const html = (await readCapped(res, 3_000_000));
   const $ = cheerio.load(html);
   $('script, style, noscript, svg, nav, footer, header').remove();
-  return $('body').text().replace(/\s+/g, ' ').trim();
+  // Paragraphs and list items stay on their own lines (the text may become the posting's description)
+  $('br').replaceWith('\n');
+  $('p, li, div, h1, h2, h3, h4, h5, tr, section, article').append('\n');
+  return $('body').text().replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n[\s]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+
 
 /**
  * The workplace address written in the posting, as written, or null. The LLM only points at it:
@@ -57,6 +63,13 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
     page = await pageText(row.url);
   } catch (err) {
     log('[workplace] page', row.url, err instanceof Error ? err.message : err);
+  }
+  // The source had only an excerpt and the page has the whole posting: the AI reads it again, once
+  const full = row.full_text === 1 ? null : fullTextFrom(row.source, row.description, page);
+  if (full) {
+    const profiles = setFullText(row.job_id, full);
+    log(`[workplace] ${row.job_id}: full text read from its page (${full.length} characters), scored again for ${profiles.length} profile(s)`);
+    wakeScorer();
   }
   const text = [row.description ?? '', page].filter(Boolean).join('\n\n---\n\n');
   if (!STREET.test(normalize(text))) return null; // no street word at all: nothing to find

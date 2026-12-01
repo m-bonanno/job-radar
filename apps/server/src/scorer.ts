@@ -70,8 +70,8 @@ export function quoted(text: string): string {
 }
 
 /** Said to the model, so missing details don't read as a vague posting (see isExcerptText) */
-export const isExcerpt = (job: Pick<JobRow, 'source' | 'description'>): boolean =>
-  isExcerptText(job.source, (job.description ?? '').trim().length);
+export const isExcerpt = (job: Pick<JobRow, 'source' | 'description' | 'full_text'>): boolean =>
+  job.full_text !== 1 && isExcerptText(job.source, (job.description ?? '').trim().length);
 
 export async function scoreJob(job: JobRow, profile: Profile, companyCheck: string, distance: string, cv?: string): Promise<Score> {
   const trackIds = [...profile.tracks.map((t) => t.id), 'other'];

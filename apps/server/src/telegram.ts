@@ -9,6 +9,12 @@ export { digestMessage, esc, jobKeyboard, jobMessage, link, type ButtonAction, t
 
 export const telegramConfigured = () => Boolean(telegramToken() && telegramChatId());
 
+/** The channel a profile's messages go to: its own, else the one set in Impostazioni */
+export const chatOf = (profile: { notify: { chatId?: string } }): string | undefined => profile.notify.chatId ?? telegramChatId();
+
+/** Can this profile get messages (a bot and a channel for it)? */
+export const telegramReady = (profile: { notify: { chatId?: string } }) => Boolean(telegramToken() && chatOf(profile));
+
 interface BotReply<T> {
   ok: boolean;
   result?: T;
@@ -17,21 +23,25 @@ interface BotReply<T> {
   parameters?: { retry_after?: number };
 }
 
-/** One Bot API call; `chat: false` for methods that don't take the channel (getUpdates, answerCallbackQuery) */
+/**
+ * One Bot API call to a channel (`chatId`, else the one in Impostazioni); `chat: false` for methods that
+ * don't take one (getUpdates, answerCallbackQuery, getMe)
+ */
 export async function botCall<T>(
   method: string,
   params: Record<string, unknown>,
-  opts: { chat?: boolean; timeoutMs?: number } = {},
+  opts: { chat?: boolean; chatId?: string; timeoutMs?: number } = {},
 ): Promise<BotReply<T>> {
-  // Calls that don't write to the channel (getUpdates, getMe) only need the token
-  if (!telegramToken() || (opts.chat !== false && !telegramChatId())) {
+  const chatId = opts.chatId ?? telegramChatId();
+  // Calls that don't write to a channel only need the token
+  if (!telegramToken() || (opts.chat !== false && !chatId)) {
     throw new Error('Telegram non configurato (token del bot e ID del canale in Impostazioni)');
   }
   const res = await fetch(`https://api.telegram.org/bot${telegramToken()}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
-    body: JSON.stringify(opts.chat === false ? params : { chat_id: telegramChatId(), ...params }),
+    body: JSON.stringify(opts.chat === false ? params : { chat_id: chatId, ...params }),
   });
   return (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}`, error_code: res.status }))) as BotReply<T>;
 }
@@ -42,20 +52,20 @@ let queue: Promise<unknown> = Promise.resolve();
 let lastSentAt = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-/** Send an HTML message to the channel, with buttons if given; returns its message id */
-export function sendTelegram(html: string, keyboard?: Keyboard): Promise<number> {
+/** Send an HTML message to a channel (`chatId`, else the one in Impostazioni), with buttons if given; returns its id */
+export function sendTelegram(html: string, keyboard?: Keyboard, chatId?: string): Promise<number> {
   const send = async (): Promise<number> => {
     await sleep(lastSentAt + RESEND_SPACING_S * 1000 - Date.now());
     try {
       const params = {
         text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(keyboard && { reply_markup: keyboard }),
       };
-      let r = await botCall<{ message_id: number }>('sendMessage', params);
+      let r = await botCall<{ message_id: number }>('sendMessage', params, { chatId });
       // Too many requests: Telegram says how long to wait; wait (up to a minute) and retry once
       const retryAfter = r.parameters?.retry_after;
       if (!r.ok && r.error_code === 429 && retryAfter !== undefined && retryAfter <= 60) {
         await sleep(retryAfter * 1000 + 500);
-        r = await botCall<{ message_id: number }>('sendMessage', params);
+        r = await botCall<{ message_id: number }>('sendMessage', params, { chatId });
       }
       if (!r.ok || !r.result) throw new Error(`Telegram: ${r.description ?? 'errore sconosciuto'}`);
       return r.result.message_id;
@@ -74,8 +84,8 @@ export function sendTelegram(html: string, keyboard?: Keyboard): Promise<number>
  * nothing changes, and the error says whether the message exists ("not modified") or was
  * deleted ("not found"). Returns undefined when the answer is unclear.
  */
-export async function messageExists(messageId: number, keyboard: Keyboard = { inline_keyboard: [] }): Promise<boolean | undefined> {
-  const r = await botCall('editMessageReplyMarkup', { message_id: messageId, reply_markup: keyboard });
+export async function messageExists(messageId: number, keyboard: Keyboard = { inline_keyboard: [] }, chatId?: string): Promise<boolean | undefined> {
+  const r = await botCall('editMessageReplyMarkup', { message_id: messageId, reply_markup: keyboard }, { chatId });
   const d = r.description ?? '';
   if (/not modified/i.test(d) || r.ok) return true;
   if (/not found/i.test(d)) return false;
@@ -83,7 +93,7 @@ export async function messageExists(messageId: number, keyboard: Keyboard = { in
 }
 
 /** Replace the buttons under a message; false when Telegram refuses (deleted message…) */
-export async function setKeyboard(messageId: number, keyboard: Keyboard): Promise<boolean> {
-  const r = await botCall('editMessageReplyMarkup', { message_id: messageId, reply_markup: keyboard });
+export async function setKeyboard(messageId: number, keyboard: Keyboard, chatId?: string): Promise<boolean> {
+  const r = await botCall('editMessageReplyMarkup', { message_id: messageId, reply_markup: keyboard }, { chatId });
   return r.ok || /not modified/i.test(r.description ?? '');
 }

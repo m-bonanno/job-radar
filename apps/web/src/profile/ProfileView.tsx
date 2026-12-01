@@ -14,7 +14,7 @@ import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
-import { DEFAULT_COMMUTE, RADIUS_MAX, RADIUS_MIN, usesTravel } from '../../../../shared/rules.ts';
+import { DEFAULT_COMMUTE, RADIUS_MAX, RADIUS_MIN, RESEND_MAX, usesTravel } from '../../../../shared/rules.ts';
 
 /**
  * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
@@ -52,6 +52,8 @@ const normalize = (p: Profile): Profile => {
 export function ProfileView(props: {
   profile: Profile;
   telegramConfigured: boolean;
+  /** A bot is set (a profile may have its own channel) */
+  telegramToken: boolean;
   /** Why the Telegram buttons don't work now, if they don't */
   telegramNote?: string;
   /** Towns and districts of the postings found so far, most frequent first (zone suggestions) */
@@ -64,7 +66,7 @@ export function ProfileView(props: {
   onNew: () => void;
   onDeleted: () => void;
 }) {
-  const { profile, telegramConfigured, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted } = props;
+  const { profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -78,6 +80,9 @@ export function ProfileView(props: {
   useDirty(`profile:${profile.id}`, dirty);
   // After a change the AI reads (CV, notes, kinds of job, travel…): the scores already given stay as they were
   const [rescoreHint, setRescoreHint] = useState(false);
+  // Alerts just switched on: only jobs found from now on are sent, unless the best recent ones are asked for
+  const [sendBestHint, setSendBestHint] = useState(false);
+  const sendBest = useAction(8000);
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setTrack = (i: number, patch: Partial<Profile['tracks'][number]>) =>
     setDraft((d) => ({ ...d, tracks: d.tracks.map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
@@ -89,6 +94,7 @@ export function ProfileView(props: {
     setDraft(saved);
     onSaved(saved);
     if (scoringChanged(before, normalize(saved))) setRescoreHint(true);
+    if (!before.notify.telegram && saved.notify.telegram) setSendBestHint(true);
     return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', skippedText(skipped)].filter(Boolean).join(' ');
   });
 
@@ -231,7 +237,7 @@ export function ProfileView(props: {
 
       <div className="section">
         <h2>Avvisi e promemoria</h2>
-        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} note={telegramNote} dirty={dirty}
+        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken} note={telegramNote} dirty={dirty}
           onChange={(notify) => set('notify', notify)} />
       </div>
 
@@ -278,6 +284,23 @@ export function ProfileView(props: {
         </div>
       </details>
 
+      {sendBestHint && !dirty && (
+        <div className="notice" role="status">
+          <p>
+            Avvisi accesi: su Telegram arriveranno gli annunci adatti trovati da adesso. Vuoi ricevere subito anche i
+            migliori degli ultimi 3 giorni?
+          </p>
+          <div className="add-row">
+            <button type="button" className="btn primary" disabled={sendBest.busy} onClick={() => sendBest.run(async () => {
+              const { count, alreadyThere } = await api.resend(profile.id, { days: 3, limit: RESEND_MAX });
+              setSendBestHint(false);
+              return count ? `Invio di ${count} annunci in corso.` : alreadyThere ? 'Sono già tutti sul canale.' : 'Niente da inviare per ora.';
+            })}>Manda ora i migliori</button>
+            <button type="button" className="btn ghost" onClick={() => setSendBestHint(false)}>Non ora</button>
+            <StatusText msg={sendBest.msg} />
+          </div>
+        </div>
+      )}
       {rescoreHint && !dirty && (
         <div className="notice" role="status">
           <p>

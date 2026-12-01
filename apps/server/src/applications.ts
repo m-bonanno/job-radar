@@ -5,7 +5,7 @@ import { log } from './log.ts';
 import { localHour } from './time.ts';
 import { followUpKeyboard } from './messages.ts';
 import { buttonRef } from './refs.ts';
-import { esc, link, sendTelegram } from './telegram.ts';
+import { chatOf, esc, link, sendTelegram, telegramReady } from './telegram.ts';
 import type { Profile } from './types.ts';
 
 // Applications: the user marks a job as applied, then keeps its stage and notes up to date. When one
@@ -33,7 +33,7 @@ const DAY_END = 20;
 /** Send the follow-up reminders due for one profile (Telegram on, daytime); returns how many went */
 export async function sendFollowUps(profile: Profile, now = new Date()): Promise<number> {
   const days = followUpDays(profile);
-  if (!profile.notify.telegram || days <= 0) return 0;
+  if (!profile.notify.telegram || !telegramReady(profile) || days <= 0) return 0;
   const hour = localHour(now);
   if (hour < DAY_START || hour >= DAY_END) return 0;
   let sent = 0;
@@ -49,7 +49,7 @@ export async function sendFollowUps(profile: Profile, now = new Date()): Promise
         '',
         'Un breve messaggio o una telefonata per chiedere a che punto sono mostra interesse. Com\'è andata? Rispondi con i pulsanti.',
         link(m.url, "📄 Apri l'annuncio"),
-      ].join('\n'), ref ? followUpKeyboard(ref) : undefined);
+      ].join('\n'), ref ? followUpKeyboard(ref) : undefined, chatOf(profile));
       markReminded(jobId, profile.id);
       sent++;
     } catch (err) {

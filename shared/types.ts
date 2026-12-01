@@ -133,6 +133,8 @@ export interface Notify {
   digestHour?: number;
   /** Days without news after an application before a reminder to follow it up (0 or missing: none) */
   followUpDays?: number;
+  /** This profile's own Telegram channel (id or @name); missing: the channel set in Impostazioni */
+  chatId?: string;
 }
 
 /** What public pages say about an employer (server side, cached per company and town) */
@@ -384,7 +386,10 @@ export interface Status {
   llm: { healthy: boolean; state: ScorerState };
   pending: number;
   telegram: {
+    /** A bot and the channel in Impostazioni */
     configured: boolean;
+    /** A bot (a profile can have its own channel without the one in Impostazioni) */
+    token: boolean;
     /** Why the buttons under the messages don't work now (Italian), if they don't */
     buttonsNote?: string;
   };
