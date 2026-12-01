@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { COMPANY_WINDOW_DAYS } from '../../../shared/rules.ts';
-import type { Match } from '../../../shared/types.ts';
+import { payView } from '../../../shared/pay.ts';
+import type { JobFacts, Match } from '../../../shared/types.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
 export const db = new DatabaseSync(resolve(config.dataDir, 'job-radar.db'));
@@ -111,6 +112,9 @@ addColumn('matches', 'distance_precise', 'INTEGER NOT NULL DEFAULT 0');
 // Company position from OpenStreetMap
 addColumn('companies', 'lat', 'REAL');
 addColumn('companies', 'lon', 'REAL');
+// Details read off the posting by the LLM (JSON JobFacts) and when it was tried (set on failure too)
+addColumn('jobs', 'facts', 'TEXT');
+addColumn('jobs', 'facts_at', 'TEXT');
 
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -164,6 +168,8 @@ export interface JobRow {
   first_seen_at: string;
   details_tried_at: string | null;
   details_failures: number;
+  facts: string | null;
+  facts_at: string | null;
 }
 
 /** Insert a job if unseen. Returns the stored row and whether it was new. */
@@ -208,6 +214,20 @@ export function pruneOld(): { jobs: number; companies: number; places: number } 
   const companies = db.prepare('DELETE FROM companies WHERE checked_at < ?').run(before);
   const places = db.prepare('DELETE FROM geo_places WHERE checked_at < ?').run(before);
   return { jobs: Number(jobs.changes), companies: Number(companies.changes), places: Number(places.changes) };
+}
+
+/** Store the details read off a posting; null = extraction failed (not tried again) */
+export function saveFacts(id: string, facts: JobFacts | null): void {
+  db.prepare('UPDATE jobs SET facts = ?, facts_at = ? WHERE id = ?').run(facts ? JSON.stringify(facts) : null, now(), id);
+}
+
+/** Newest scored job whose details were never read (backfill while the scorer is idle) */
+export function nextJobWithoutFacts(): JobRow | undefined {
+  return db.prepare(
+    `SELECT * FROM jobs j WHERE j.facts_at IS NULL
+       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND m.status = 'scored')
+     ORDER BY j.first_seen_at DESC LIMIT 1`,
+  ).get() as JobRow | undefined;
 }
 
 export function setJobDescription(id: string, description: string): void {
@@ -454,7 +474,7 @@ export function requeueMatch(jobId: string, profileId: string): void {
 }
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
-const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at`;
+const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at, j.facts`;
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
@@ -497,7 +517,9 @@ export function getMatch(jobId: string, profileId: string, withDescription = fal
 
 function toView(r: Record<string, unknown>): MatchView {
   const parse = (v: unknown): string[] => (typeof v === 'string' ? JSON.parse(v) : []);
-  return {
+  const facts = typeof r.facts === 'string' ? (JSON.parse(r.facts) as JobFacts) : null;
+  const roles = parse(r.roles);
+  const view: MatchView = {
     jobId: r.job_id as string,
     profileId: r.profile_id as string,
     source: r.source as SourceId,
@@ -524,10 +546,14 @@ function toView(r: Record<string, unknown>): MatchView {
     companyPostings: Number(r.company_postings ?? 0),
     telegramMessageId: r.telegram_message_id as number | null,
     retryAfter: (r.retry_after as string | null) ?? null,
-    roles: parse(r.roles),
+    roles,
+    facts,
+    pay: null,
     distanceKm: (r.distance_km as number | null) ?? null,
     distancePrecise: r.distance_precise === 1,
   };
+  view.pay = payView({ ...view, facts, roles });
+  return view;
 }
 
 // ---- source status ---------------------------------------------------------

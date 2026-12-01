@@ -50,6 +50,10 @@ export function CardDetails(props: { id: string; m: Match; track?: string; maps?
         </div>
       )}
 
+      {m.pay && (
+        <p className="small"><strong>Stipendio:</strong> {m.pay.detail}</p>
+      )}
+
       {(m.status === 'scored' || m.trust !== null) && (
         <p className="muted small">
           {[m.status === 'scored' && `Ruolo: ${track ?? 'Altro'}`, m.trust !== null && `Affidabilità ${m.trust}/100`]

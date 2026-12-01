@@ -11,6 +11,7 @@
   --accent-soft: #e9effd;
   --on-accent: #ffffff;
   --good: #0a7d52;
+  --good-soft: #e6f4ed;
   --mid: #a86400;
   --bad: #c2362e;
   --bad-soft: #fbeceb;
@@ -60,6 +61,7 @@
     --accent-soft: #1c2742;
     --on-accent: #0b1220;
     --good: #3ccf8e;
+    --good-soft: #13291f;
     --mid: #f0a52a;
     --bad: #f27a70;
     --bad-soft: #3a1b1a;

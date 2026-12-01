@@ -8,6 +8,7 @@ import { displayTitle, timeAgo } from '../lib/format.ts';
 import { deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
 import { CardDetails } from './CardDetails.tsx';
+import { JobChips } from './JobChips.tsx';
 
 export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const { m, profile, onChange } = props;
@@ -30,8 +31,6 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),
     distance,
-    m.contract,
-    m.salary,
   ].filter(Boolean);
 
   return (
@@ -66,6 +65,8 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
             {facts.map((f, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{f}</span>)}
           </p>
         )}
+
+        <JobChips m={m} />
 
         {/* With details open and more to say, the full list is shown there instead */}
         {m.status === 'scored' && (m.reasons.length > 0 || m.redFlags.length > 0) && !(open && hasMore) && (

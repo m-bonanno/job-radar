@@ -80,10 +80,59 @@ export interface Match {
   retryAfter: string | null;
   /** Roles the posting hires for, picked by the LLM from JOB_ROLES (empty until scored) */
   roles: string[];
+  /** Details read off the posting by the LLM (pay, CCNL, contract…), null until extracted */
+  facts: JobFacts | null;
+  /** Pay to show (from the posting or estimated from the CCNL), null when unknown; computed by payView() */
+  pay: PayView | null;
   /** Straight-line distance from the candidate's home, null when unknown (no home, remote, place not found) */
   distanceKm: number | null;
   /** True when measured to the company's address, false when to the town or district centre */
   distancePrecise: boolean;
+}
+
+// ---- Pay and posting details ------------------------------------------------------------------
+
+export type PayPeriod = 'year' | 'month' | 'day' | 'hour';
+
+/** Pay as written in a posting (euro); min = max when it is one figure */
+export interface PayAmount {
+  min: number;
+  max: number;
+  period: PayPeriod;
+  /** true = net, false = gross, null = not said */
+  net: boolean | null;
+}
+
+export type ContractKind =
+  | 'indeterminato' | 'determinato' | 'apprendistato' | 'stage' | 'somministrazione' | 'collaborazione' | 'partita-iva';
+export type WorkMode = 'sede' | 'ibrido' | 'remoto';
+
+/** Details stated in a posting, read once per job by the local LLM (null / empty = not stated) */
+export interface JobFacts {
+  pay: PayAmount | null;
+  /** Collective agreement as named in the posting ("Commercio", "Studi professionali"…) */
+  ccnl: string | null;
+  /** CCNL level, 1-7 (0 = quadro) */
+  level: number | null;
+  contract: ContractKind | null;
+  weeklyHours: number | null;
+  workMode: WorkMode | null;
+  /** Minimum years of experience asked (0 = none needed) */
+  experienceYears: number | null;
+  /** From BENEFITS */
+  benefits: string[];
+}
+
+/** Pay chip on a card */
+export interface PayView {
+  /** Short text: "RAL 26–35k", "1.200–1.600 €/mese", "RAL ~25k" */
+  label: string;
+  /** Italian explanation (tooltip and details panel) */
+  detail: string;
+  /** Not written in the posting: estimated from the CCNL minimums */
+  estimated: boolean;
+  /** Yearly gross range in euro when it can be worked out, for sorting and comparing */
+  ral: [number, number] | null;
 }
 
 export interface SourceStatus {

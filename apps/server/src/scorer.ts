@@ -149,7 +149,7 @@ function pickRoles(roles: unknown): string[] {
 
 class BadAnswer extends LlmTransientError {}
 
-async function complete(body: string): Promise<Partial<Score>> {
+async function complete<T = Partial<Score>>(body: string): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
@@ -173,8 +173,32 @@ async function complete(body: string): Promise<Partial<Score>> {
   try {
     const parsed = JSON.parse(choice?.message?.content ?? '') as unknown;
     if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
-    return parsed as Partial<Score>;
+    return parsed as T;
   } catch {
     throw new BadAnswer("risposta dell'LLM non valida (JSON)");
+  }
+}
+
+/**
+ * One small JSON answer from the local LLM, shaped by a JSON schema (the grammar keeps it to
+ * the schema: enums can only pick listed values). Retried once on a cut-off or malformed answer.
+ */
+export async function askJson<T>(system: string, user: string, name: string, schema: object, maxTokens = 300): Promise<T> {
+  const body = JSON.stringify({
+    model: config.llm.model,
+    temperature: 0,
+    max_tokens: maxTokens,
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: { type: 'json_schema', json_schema: { name, schema } },
+  });
+  try {
+    return await complete<T>(body);
+  } catch (err) {
+    if (!(err instanceof BadAnswer)) throw err;
+    return complete<T>(body);
   }
 }
