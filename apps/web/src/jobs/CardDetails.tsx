@@ -4,7 +4,6 @@ import { api, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { SOURCE_LABEL } from '../lib/constants.ts';
 
 /** Everything that is one click away: all reasons, the company check, the description, secondary actions */
 export function CardDetails(props: { id: string; m: Match; track?: string; maps?: string; onChange: (m: Match) => void }) {
@@ -51,11 +50,12 @@ export function CardDetails(props: { id: string; m: Match; track?: string; maps?
         </div>
       )}
 
-      <p className="muted small">
-        Fonte: {SOURCE_LABEL[m.source] ?? m.source}
-        {m.status === 'scored' && <> · Ruolo: {track ?? 'Altro'}</>}
-        {m.trust !== null && <> · Affidabilità {m.trust}/100</>}
-      </p>
+      {(m.status === 'scored' || m.trust !== null) && (
+        <p className="muted small">
+          {[m.status === 'scored' && `Ruolo: ${track ?? 'Altro'}`, m.trust !== null && `Affidabilità ${m.trust}/100`]
+            .filter(Boolean).join(' · ')}
+        </p>
+      )}
 
       {description === undefined
         ? <p className="muted small">Caricamento descrizione…</p>

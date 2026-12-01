@@ -3,6 +3,7 @@ import { formatKm, jobMapsUrl, TRUST_LABEL, trustLevel } from '../../../../share
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
+import { SOURCE_LABEL } from '../lib/constants.ts';
 import { displayTitle, timeAgo } from '../lib/format.ts';
 import { deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
@@ -48,6 +49,8 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
             {m.notifiedAt && (
               <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>
             )}
+            <span className="source-tag" title="Fonte dell'annuncio">{SOURCE_LABEL[m.source] ?? m.source}</span>
+            <span aria-hidden="true">·</span>
             <time dateTime={date}>{timeAgo(date)}</time>
           </span>
         </div>
