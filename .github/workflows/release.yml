@@ -1,8 +1,9 @@
 name: Release
 
-# Every push to main: typecheck and build, then semantic-release reads the commits since the
+# Every push to main: typecheck, tests and build, then semantic-release reads the commits since the
 # last tag and, if there is a feat/fix/breaking change, creates the next vX.Y.Z tag and the
 # GitHub release with its notes. No commit is pushed back: the app reads its version from the tag.
+# A new release also publishes the Docker image to ghcr.io/<owner>/job-radar (vX.Y.Z and latest).
 on:
   push:
     branches: [main]
@@ -15,7 +16,7 @@ permissions: {}
 
 jobs:
   gates:
-    name: Typecheck and build
+    name: Typecheck, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -30,6 +31,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
 
   release:
@@ -41,6 +43,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,3 +60,18 @@ jobs:
           HUSKY: '0'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx --no-install semantic-release
+      # Releases made with GITHUB_TOKEN don't trigger other workflows: publish the image here
+      - name: Docker image for the new release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          # semantic-release tags HEAD locally when it releases (the fetch is only a fallback)
+          git fetch --tags --quiet || true
+          tag=$(git tag --points-at HEAD --list 'v[0-9]*' | sort -V | tail -1)
+          if [ -z "$tag" ]; then echo "No new release: no image"; exit 0; fi
+          image="ghcr.io/$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')/job-radar"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$OWNER" --password-stdin
+          docker build --build-arg APP_VERSION="$tag" -t "$image:$tag" -t "$image:latest" .
+          docker push "$image:$tag"
+          docker push "$image:latest"
