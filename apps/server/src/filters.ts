@@ -14,6 +14,20 @@ interface FilterInput {
 const mentions = (text: string, place: string) => place !== '' && ` ${text} `.includes(` ${place} `);
 
 /**
+ * Excluded keyword: whole words or a phrase ("porta a porta"); a trailing * matches any
+ * ending ("provvigion*" matches "provvigione", "provvigioni").
+ */
+function hasKeyword(text: string, keyword: string): boolean {
+  const prefix = keyword.trim().endsWith('*');
+  const k = normalize(keyword);
+  if (!k) return false;
+  return prefix ? ` ${text}`.includes(` ${k}`) : mentions(text, k);
+}
+
+/** Locations too vague to judge ("Umbria", "Italia"): left to the LLM */
+export const DEFAULT_VAGUE_PLACES = ['umbria', 'italia', 'italy'];
+
+/**
  * Cheap rule checks run before the LLM. Returns a short Italian reason
  * (shown in the UI) when the job is rejected, or null when it passes.
  *
@@ -21,14 +35,13 @@ const mentions = (text: string, place: string) => place !== '' && ` ${text} `.in
  * 1. the job's location names an excluded place → rejected
  * 2. the location names an accepted place (or is remote) → OK, unless it is only a
  *    generic town (e.g. "Perugia") and the description places the job in an excluded area
- * 3. vague locations ("Umbria", "Italia") → left to the LLM
+ * 3. vague locations (profile.location.vaguePlaces, default "Umbria", "Italia") → left to the LLM
  * 4. anything else → out of area
  */
 export function filterJob(job: FilterInput, profile: Profile): string | null {
   const text = normalize([job.title, job.company, job.description].filter(Boolean).join(' '));
   for (const keyword of profile.exclude.keywords) {
-    const k = normalize(keyword);
-    if (k && text.includes(k)) return `Escluso: contiene "${keyword}"`;
+    if (hasKeyword(text, keyword)) return `Escluso: contiene "${keyword.replace(/\*$/, '')}"`;
   }
 
   if (!job.location) return null;
@@ -45,11 +58,19 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
     // "Perugia" alone says nothing about the district: look for an excluded one in the text
     const desc = normalize(job.description ?? '');
     const blockedInText = blocked.find((p) => mentions(desc, normalize(p)));
-    const onlyTown = allowedHere.every((p) => normalize(p) === normalize(profile.location.searchWhere));
+    // (not for a job that passed only because it is remote)
+    const onlyTown = allowedHere.length > 0
+      && allowedHere.every((p) => normalize(p) === normalize(profile.location.searchWhere));
     if (blockedInText && onlyTown) return `Sede in zona esclusa: ${blockedInText}`;
     return null;
   }
 
-  if (/^(umbria|italia|italy)( italia| italy)?$/.test(loc)) return null;
+  // Nothing left once the vague names are removed ("Umbria, Italia")
+  let rest = ` ${loc} `;
+  for (const place of profile.location.vaguePlaces ?? DEFAULT_VAGUE_PLACES) {
+    const v = normalize(place);
+    if (v) rest = rest.split(` ${v} `).join(' ');
+  }
+  if (rest.trim() === '') return null;
   return `Fuori zona: ${job.location}`;
 }

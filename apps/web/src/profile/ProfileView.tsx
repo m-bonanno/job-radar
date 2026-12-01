@@ -61,7 +61,7 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
       <div className="section">
         <h2>Da evitare</h2>
         <h3>Parole da escludere</h3>
-        <p className="hint">Gli annunci che contengono queste parole vengono scartati.</p>
+        <p className="hint">Gli annunci che contengono queste parole intere vengono scartati. Con * alla fine vale ogni finale: "provvigion*" scarta anche "provvigioni".</p>
         <TermsPicker terms={draft.exclude.keywords} label="Parole da escludere" placeholder="Aggiungi una parola…"
           onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
         <label className="field">

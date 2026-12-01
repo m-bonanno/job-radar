@@ -24,11 +24,14 @@ export interface Profile {
     allowedPlaces: string[];
     /** Places (towns or districts) that are never OK, also looked for in the description */
     blockedPlaces?: string[];
+    /** Locations too vague to judge (e.g. "Umbria"): left to the LLM. Default: umbria, italia, italy */
+    vaguePlaces?: string[];
     allowRemote: boolean;
   };
   tracks: Track[];
   hours: string[];
   shiftsOk: boolean;
+  /** Words or phrases that reject a job; a trailing * matches any ending ("provvigion*") */
   exclude: { keywords: string[] };
   languages: string;
   notes: string;

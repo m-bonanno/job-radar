@@ -140,6 +140,9 @@ export function validateProfile(body: unknown, id: string): Profile | string {
         ...(loc.blockedPlaces !== undefined && {
           blockedPlaces: strList(loc.blockedPlaces, 'location.blockedPlaces', 200, 100),
         }),
+        ...(loc.vaguePlaces !== undefined && {
+          vaguePlaces: strList(loc.vaguePlaces, 'location.vaguePlaces', 50, 100),
+        }),
         allowRemote: bool(loc.allowRemote, 'location.allowRemote'),
       },
       tracks,
