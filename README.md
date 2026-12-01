@@ -9,7 +9,7 @@ Private project, runs only on the local machine.
 ## Architecture
 
 ```
-sources (Adzuna API, Jooble API, LinkedIn public search)
+sources (Jooble API, LinkedIn public search)
         │  polled on a schedule, deduplicated
         ▼
    SQLite database ──► rule filters (location, keywords, contract)
@@ -35,9 +35,8 @@ sources (Adzuna API, Jooble API, LinkedIn public search)
 
 | Source | Method | Notes |
 |---|---|---|
-| Adzuna | Official API | Free key, covers Italy |
 | Jooble | Official API | Free key, aggregates many boards |
-| Indeed | Not used | No public API, and its pages sit behind a bot check that we don't bypass. Adzuna and Jooble cover many of the same postings |
+| Indeed | Not used | No public API, and its pages sit behind a bot check that we don't bypass. Jooble covers many of the same postings |
 | LinkedIn | Public job search pages | Logged-out search only, one OR-combined query per track, hourly; manual searches at most every 20 min; full descriptions at most 10 an hour; pauses 30 min (doubling up to 4 h) on 429/999/403 or a login wall |
 
 LinkedIn is read slowly and only through its public, logged-out listings, for personal use.
@@ -61,7 +60,7 @@ latest tag as its version; `package.json` versions are not bumped.
 ## Setup
 
 1. `npm install`
-2. `cp .env.example .env` and fill in the keys (Adzuna and Jooble are free; Telegram token from @BotFather).
+2. `cp .env.example .env` and fill in the keys (Jooble is free; Telegram token from @BotFather).
 3. Put the candidate's CV in `private/cv/` and a profile in `private/profiles/<id>.json`
    (see `examples/profile.example.json`).
 4. Start the local LLM (Ubuntu: `sudo apt install llama.cpp libggml0-backend-vulkan`):

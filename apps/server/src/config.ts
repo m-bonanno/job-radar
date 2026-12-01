@@ -47,10 +47,6 @@ export const config = {
     token: env('TELEGRAM_BOT_TOKEN'),
     chatId: env('TELEGRAM_CHAT_ID'),
   },
-  adzuna: {
-    appId: env('ADZUNA_APP_ID'),
-    appKey: env('ADZUNA_APP_KEY'),
-  },
   jooble: {
     apiKey: env('JOOBLE_API_KEY'),
     // Keys are per country: an Italian key only works on it.jooble.org
