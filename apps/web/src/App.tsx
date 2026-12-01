@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useLiveData } from './hooks/useLiveData.ts';
+import { placeOf } from './lib/matches.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 
 type Tab = 'jobs' | 'profile' | 'status';
+
+const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
 export function App() {
   const [tab, setTab] = useState<Tab>('jobs');
@@ -15,6 +18,15 @@ export function App() {
 
   const profile = profiles?.find((p) => p.id === profileId);
   const sent = useMemo(() => matches.filter((m) => m.notifiedAt).length, [matches]);
+  // Places of the postings found so far, most frequent first: suggestions for the accepted zones
+  const seenPlaces = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const m of matches) {
+      const place = placeOf(m);
+      if (m.location && !REMOTE_PLACE.test(place)) count.set(place, (count.get(place) ?? 0) + 1);
+    }
+    return [...count].sort((a, b) => b[1] - a[1]).map(([p]) => p);
+  }, [matches]);
   const aiDown = status !== undefined && !status.llm.healthy;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'jobs', label: 'Annunci' },
@@ -69,7 +81,7 @@ export function App() {
           <JobsView profile={profile} matches={matches} onChange={patchMatch} />
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
-            onSaved={patchProfile} />
+            seenPlaces={seenPlaces} onSaved={patchProfile} />
         ) : (
           <StatusView status={status} sent={sent} onRefresh={loadStatus} />
         )}

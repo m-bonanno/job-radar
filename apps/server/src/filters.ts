@@ -24,8 +24,13 @@ function hasKeyword(text: string, keyword: string): boolean {
   return prefix ? ` ${text}`.includes(` ${k}`) : mentions(text, k);
 }
 
-/** Locations too vague to judge ("Umbria", "Italia"): left to the LLM */
-export const DEFAULT_VAGUE_PLACES = ['umbria', 'italia', 'italy'];
+/** Locations too vague to judge (a whole region, "Italia"): left to the LLM. Compared after normalize() */
+export const DEFAULT_VAGUE_PLACES = [
+  'italia', 'italy', 'abruzzo', 'basilicata', 'calabria', 'campania', 'emilia romagna',
+  'friuli venezia giulia', 'lazio', 'liguria', 'lombardia', 'marche', 'molise', 'piemonte',
+  'puglia', 'sardegna', 'sicilia', 'toscana', 'trentino alto adige', 'umbria',
+  "valle d'aosta", 'veneto',
+];
 
 /**
  * Cheap rule checks run before the LLM. Returns a short Italian reason
@@ -35,7 +40,7 @@ export const DEFAULT_VAGUE_PLACES = ['umbria', 'italia', 'italy'];
  * 1. the job's location names an excluded place → rejected
  * 2. the location names an accepted place (or is remote) → OK, unless it is only a
  *    generic town (e.g. "Perugia") and the description places the job in an excluded area
- * 3. vague locations (profile.location.vaguePlaces, default "Umbria", "Italia") → left to the LLM
+ * 3. vague locations (profile.location.vaguePlaces, default the regions and "Italia") → left to the LLM
  * 4. anything else → out of area
  */
 export function filterJob(job: FilterInput, profile: Profile): string | null {

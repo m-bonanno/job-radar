@@ -1,6 +1,6 @@
 import { isStaffingAgency } from '../../../shared/rules.ts';
 import { companyPostings, getCompany, normalize, saveCompany, setJobCompanyKey, type JobRow } from './db.ts';
-import { coordsOf, haversineKm, nominatim, PERUGIA_VIEWBOX, placeCoords, type Coords, type NominatimHit } from './geo.ts';
+import { coordsOf, haversineKm, nominatim, placeCoords, viewboxAround, type Coords, type NominatimHit } from './geo.ts';
 import { log } from './log.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
@@ -49,7 +49,7 @@ const LOOKUP_VERSION = 3;
 const NEAR_AREA_KM = 6;
 
 /**
- * Nominatim searches: "<company>, <town>", then the name alone inside the Perugia area (a business
+ * Nominatim searches: "<company>, <town>", then the name alone around the job's town (a business
  * listed with another town or none); throws when the service doesn't answer properly (not cached then)
  */
 async function lookup(company: string, where: string, area: Coords | null): Promise<NominatimHit | undefined> {
@@ -59,7 +59,7 @@ async function lookup(company: string, where: string, area: Coords | null): Prom
   // By name alone only near the job's area, and only when it is one place: a chain with several
   // shops would be a guess
   if (!area) return undefined;
-  const near = (await nominatim(company, 10, PERUGIA_VIEWBOX)).filter((h) => {
+  const near = (await nominatim(company, 10, viewboxAround(area, NEAR_AREA_KM))).filter((h) => {
     const c = coordsOf(h);
     return ok(h) && c !== null && haversineKm(c, area) <= NEAR_AREA_KM;
   });

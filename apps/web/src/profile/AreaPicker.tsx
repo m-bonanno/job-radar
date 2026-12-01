@@ -1,66 +1,46 @@
 import type { Profile } from '../api.ts';
-import { NEARBY_TOWNS, PERUGIA_DISTRICTS } from '../lib/constants.ts';
 import { TermsPicker } from './TermsPicker.tsx';
 
 type Loc = Profile['location'];
 
 const has = (list: string[], p: string) => list.some((x) => x.toLowerCase() === p.toLowerCase());
 const without = (list: string[], p: string) => list.filter((x) => x.toLowerCase() !== p.toLowerCase());
+const MAX_SUGGESTIONS = 24;
 
 /**
- * Accepted zones as toggle chips (accepted or not set), grouped; excluded zones as a
- * separate list. A zone is never both.
+ * Accepted zones, with one-tap suggestions from the places in the postings found so far,
+ * and excluded zones as a separate list. A zone is never both.
  */
-export function AreaPicker({ location, onChange }: { location: Loc; onChange: (l: Loc) => void }) {
+export function AreaPicker(props: { location: Loc; seenPlaces: string[]; onChange: (l: Loc) => void }) {
+  const { location, seenPlaces, onChange } = props;
   const allowed = location.allowedPlaces;
   const blocked = location.blockedPlaces ?? [];
-  const presets = [...PERUGIA_DISTRICTS, ...NEARBY_TOWNS];
-  const others = allowed.filter((p) => !has(presets, p));
+  const suggestions = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p)).slice(0, MAX_SUGGESTIONS);
 
-  const toggle = (p: string) => {
-    if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p) });
-    else onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
-  };
-  const setOthers = (list: string[]) => {
-    const kept = allowed.filter((p) => has(presets, p));
-    const added = list.filter((p) => !has(kept, p));
-    onChange({
-      ...location,
-      allowedPlaces: [...kept, ...added],
-      blockedPlaces: blocked.filter((b) => !has(added, b)),
-    });
-  };
+  const setAllowed = (list: string[]) =>
+    onChange({ ...location, allowedPlaces: list, blockedPlaces: blocked.filter((b) => !has(list, b)) });
   const setBlocked = (list: string[]) =>
     onChange({ ...location, blockedPlaces: list, allowedPlaces: allowed.filter((a) => !has(list, a)) });
-
-  const group = (title: string, places: string[]) => (
-    <div className="zone-group">
-      <h4>{title}</h4>
-      <div className="chips">
-        {/* Excluded places are listed only under "Zone da escludere" */}
-        {places.filter((p) => !has(blocked, p)).map((p) => {
-          const isBlocked = has(blocked, p);
-          return (
-            <button key={p} type="button" className={`place ${isBlocked ? 'excluded' : ''}`}
-              aria-pressed={has(allowed, p)} title={isBlocked ? 'Esclusa: clicca per accettarla' : undefined}
-              onClick={() => toggle(p)}>
-              {p}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+  const add = (p: string) => onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
 
   return (
     <div className="area">
-      <p className="hint">Tocca le zone in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.</p>
-      {group('Perugia (quartieri)', PERUGIA_DISTRICTS)}
-      {group('Paesi vicini', NEARBY_TOWNS)}
       <div className="zone-group">
-        <h4>Altre zone accettate</h4>
-        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Aggiungi un paese o una zona…" />
+        <h4>Zone accettate</h4>
+        <p className="hint">Paesi, città o quartieri in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.</p>
+        <TermsPicker terms={allowed} onChange={setAllowed} label="Zone accettate" placeholder="Aggiungi un paese o una zona…" />
       </div>
+      {suggestions.length > 0 && (
+        <div className="zone-group">
+          <h4>Zone trovate negli annunci</h4>
+          <p className="hint">Tocca una zona per accettarla.</p>
+          <div className="chips">
+            {suggestions.map((p) => (
+              <button key={p} type="button" className="place" aria-pressed={false} onClick={() => add(p)}>+ {p}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="zone-group">
         <h4>Zone da escludere</h4>
         <p className="hint">Scartate anche quando l'annuncio dice solo "{location.searchWhere}" ma la descrizione le nomina.</p>

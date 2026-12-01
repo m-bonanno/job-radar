@@ -1,7 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config, VERSION } from '../config.ts';
-import { haversineKm, nominatim, PERUGIA_VIEWBOX, type Coords } from '../geo.ts';
+import { haversineKm, nominatim, type Coords } from '../geo.ts';
+
+/** Area of the Perugia urban and suburban bus network (the timetables this importer reads) */
+const PERUGIA_VIEWBOX = '12.20,43.25,12.55,42.95';
 import { askJson, llmHealthy } from '../scorer.ts';
 import { compareNames, searchVariants } from './names.ts';
 import type { Trip } from './parse.ts';

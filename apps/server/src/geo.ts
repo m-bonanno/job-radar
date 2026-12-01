@@ -30,8 +30,12 @@ export interface NominatimHit {
   lon: string;
 }
 
-/** Perugia and the towns around it (Corciano, Torgiano, Valfabbrica...): lon/lat box for bounded searches */
-export const PERUGIA_VIEWBOX = '12.20,43.25,12.55,42.95';
+/** Nominatim viewbox ("west,north,east,south") of about `km` around a point, for bounded searches */
+export function viewboxAround(c: Coords, km: number): string {
+  const dLat = km / 111;
+  const dLon = km / (111 * Math.cos((c.lat * Math.PI) / 180));
+  return [c.lon - dLon, c.lat + dLat, c.lon + dLon, c.lat - dLat].map((n) => n.toFixed(4)).join(',');
+}
 
 /**
  * One Nominatim search in Italy; throws when the service doesn't answer properly (callers don't cache that).

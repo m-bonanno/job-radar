@@ -24,8 +24,14 @@ const normalize = (p: Profile): Profile => {
 };
 
 /** Rendered with key={profile.id}: the draft starts from the profile and is replaced on save */
-export function ProfileView(props: { profile: Profile; telegramConfigured: boolean; onSaved: (p: Profile) => void }) {
-  const { profile, telegramConfigured, onSaved } = props;
+export function ProfileView(props: {
+  profile: Profile;
+  telegramConfigured: boolean;
+  /** Towns and districts of the postings found so far, most frequent first (zone suggestions) */
+  seenPlaces: string[];
+  onSaved: (p: Profile) => void;
+}) {
+  const { profile, telegramConfigured, seenPlaces, onSaved } = props;
   const [draft, setDraft] = useState(profile);
   const saving = useAction(6000);
   const rescore = useAction();
@@ -68,7 +74,7 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
             onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
           {homeStatus(profile, draft, homeWarning)}
         </label>
-        <AreaPicker location={draft.location} onChange={(location) => set('location', location)} />
+        <AreaPicker location={draft.location} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
         <label className="check">
           <input type="checkbox" checked={draft.location.allowRemote}
             onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
