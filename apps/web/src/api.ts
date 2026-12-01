@@ -18,6 +18,7 @@ export interface Profile {
     searchWhere: string;
     radiusKm: number;
     allowedPlaces: string[];
+    blockedPlaces?: string[];
     allowRemote: boolean;
   };
   tracks: Track[];

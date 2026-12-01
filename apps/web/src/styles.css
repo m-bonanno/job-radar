@@ -238,6 +238,24 @@ textarea { resize: vertical; width: 100%; }
   margin-top: 16px; padding: 12px 0; background: color-mix(in srgb, var(--bg) 90%, transparent);
 }
 
+fieldset.wide { grid-column: 1 / -1; }
+.row { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
+label.inline { display: flex; align-items: center; gap: 8px; }
+label.inline input { width: 76px; }
+.area { display: grid; gap: 12px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.place, .chip-demo {
+  font-size: 0.86rem; font-weight: 550; padding: 4px 11px; border-radius: 999px;
+  border: 1px dashed var(--border); background: var(--panel-2); color: var(--muted);
+}
+.place:hover { border-color: var(--accent); color: var(--text); }
+.place.yes, .chip-demo.yes { border: 1px solid transparent; background: var(--good-soft); color: var(--good); }
+.place.no, .chip-demo.no { border: 1px solid transparent; background: var(--bad-soft); color: var(--bad); text-decoration: line-through; }
+.chip-demo { font-size: 0.78rem; }
+.add-place { display: flex; gap: 8px; }
+.add-place input { flex: 1; max-width: 360px; }
+
 /* ---- status ---- */
 .status .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 20px 0; }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }

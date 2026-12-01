@@ -47,24 +47,26 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
           ))}
         </fieldset>
 
-        <fieldset>
-          <legend>Zona</legend>
-          <label>
-            <span>Raggio di ricerca (km) intorno a {draft.location.searchWhere}</span>
-            <input type="number" min={5} max={80} value={draft.location.radiusKm}
-              onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
-          </label>
-          <label>
-            <span>Località accettate <small>(separate da virgola)</small></span>
-            <textarea rows={5} value={draft.location.allowedPlaces.join(', ')}
-              onChange={(e) => set('location', { ...draft.location, allowedPlaces: e.target.value.split(',') })}
-              onBlur={() => set('location', { ...draft.location, allowedPlaces: lines(draft.location.allowedPlaces.join(',')) })} />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={draft.location.allowRemote}
-              onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
-            Accetta anche lavoro da remoto
-          </label>
+        <fieldset className="wide">
+          <legend>Zone</legend>
+          <AreaPicker location={draft.location} onChange={(location) => set('location', location)} />
+          <div className="row">
+            <label className="check">
+              <input type="checkbox" checked={draft.location.allowRemote}
+                onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
+              Accetta anche lavoro da remoto
+            </label>
+            <label className="inline">
+              <span>Raggio di ricerca sulle fonti</span>
+              <input type="number" min={5} max={80} value={draft.location.radiusKm}
+                onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
+              <span>km da {draft.location.searchWhere}</span>
+            </label>
+          </div>
+          <p className="hint">
+            Il raggio decide solo quanto lontano cercano i siti: poi passano solo gli annunci nelle zone accettate.
+            Se un annuncio dice solo "{draft.location.searchWhere}", viene scartato quando la descrizione nomina una zona esclusa.
+          </p>
         </fieldset>
 
         <fieldset>
@@ -113,5 +115,64 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
         {msg && <span className={msg.ok ? 'ok' : 'bad'}>{msg.text}</span>}
       </div>
     </section>
+  );
+}
+
+// Districts and nearby towns around Perugia, west to east
+const PRESET_PLACES = [
+  'Perugia', 'Centro storico', 'Elce', 'Montebello', 'Fontivegge', 'Madonna Alta', 'Prepo', 'Ferro di Cavallo',
+  'Olmo', 'San Sisto', 'Lacugnano', 'Castel del Piano', 'Pila', "Sant'Andrea delle Fratte", 'San Marco', 'Monteluce',
+  'Ponte Felcino', 'Ponte Valleceppi', 'Ponte Pattoli', 'Ponte San Giovanni', 'Collestrada', 'Balanzano',
+  'San Martino in Campo', 'Pianello', 'Ripa', 'Casaglia',
+  'Corciano', 'Ellera', 'Chiugiana', 'San Mariano', 'Mantignana', 'Taverne', 'Solomeo', 'Capocavallo',
+  'Magione', 'Passignano sul Trasimeno', 'Torgiano', 'Deruta', 'Bastia Umbra', 'Assisi', 'Umbertide', 'Marsciano',
+];
+
+type Loc = Profile['location'];
+
+function AreaPicker({ location, onChange }: { location: Loc; onChange: (l: Loc) => void }) {
+  const [extra, setExtra] = useState('');
+  const allowed = location.allowedPlaces;
+  const blocked = location.blockedPlaces ?? [];
+  const has = (list: string[], p: string) => list.some((x) => x.toLowerCase() === p.toLowerCase());
+  const without = (list: string[], p: string) => list.filter((x) => x.toLowerCase() !== p.toLowerCase());
+  const places = [...PRESET_PLACES, ...[...allowed, ...blocked].filter((p) => !has(PRESET_PLACES, p))];
+
+  // Click cycles: not set -> accepted -> excluded -> not set
+  const cycle = (p: string) => {
+    if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p), blockedPlaces: [...blocked, p] });
+    else if (has(blocked, p)) onChange({ ...location, blockedPlaces: without(blocked, p) });
+    else onChange({ ...location, allowedPlaces: [...allowed, p] });
+  };
+  const add = () => {
+    const p = extra.trim();
+    if (p && !has(allowed, p) && !has(blocked, p)) onChange({ ...location, allowedPlaces: [...allowed, p] });
+    setExtra('');
+  };
+
+  return (
+    <div className="area">
+      <div className="legend-row">
+        <span className="chip-demo yes">accettata</span>
+        <span className="chip-demo no">esclusa</span>
+        <span className="chip-demo">non indicata (fuori zona)</span>
+        <span className="hint">Clicca una zona per cambiarla.</span>
+      </div>
+      <div className="chips">
+        {places.map((p) => {
+          const state = has(allowed, p) ? 'yes' : has(blocked, p) ? 'no' : '';
+          return (
+            <button key={p} type="button" className={`place ${state}`} onClick={() => cycle(p)}>
+              {state === 'yes' ? '✓ ' : state === 'no' ? '✕ ' : ''}{p}
+            </button>
+          );
+        })}
+      </div>
+      <div className="add-place">
+        <input placeholder="Aggiungi un'altra zona o paese…" value={extra} onChange={(e) => setExtra(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
+        <button type="button" onClick={add} disabled={!extra.trim()}>Aggiungi</button>
+      </div>
+    </div>
   );
 }

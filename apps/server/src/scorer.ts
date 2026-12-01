@@ -42,6 +42,8 @@ Write "reasons" and "redFlags" in Italian, each item one short sentence (max ~25
 
   const user = `CANDIDATE: ${profile.name}
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
+Reachable places: ${profile.location.allowedPlaces.join(', ')}
+NOT reachable (a job based there is a blocking problem): ${(profile.location.blockedPlaces ?? []).join(', ') || 'none'}
 Hours: ${profile.hours.join(', ')}${profile.shiftsOk ? '; shifts and weekends OK' : ''}
 Languages: ${profile.languages}
 Tracks:

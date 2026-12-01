@@ -18,6 +18,8 @@ export interface Profile {
     radiusKm: number;
     /** A job's location must mention one of these (unless it is remote) */
     allowedPlaces: string[];
+    /** Places (towns or districts) that are never OK, also looked for in the description */
+    blockedPlaces?: string[];
     allowRemote: boolean;
   };
   tracks: Track[];

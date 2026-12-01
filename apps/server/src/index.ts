@@ -3,7 +3,7 @@ import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { config } from './config.ts';
 import {
-  getMatch, getSetting, listMatches, matchesForRefilter, pendingCount, resetMatches,
+  getMatch, getSetting, listMatches, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
   saveFilter, setSetting, setUserState, sourceStatuses,
 } from './db.ts';
 import { addClient, broadcast } from './events.ts';
@@ -32,11 +32,18 @@ app.put<{ Params: { id: string }; Body: Profile }>('/api/profiles/:id', async (r
   if (profile.notify.telegram && (!before.notify.telegram || !getSetting(notifyKey(profile.id)))) {
     setSetting(notifyKey(profile.id), new Date().toISOString());
   }
-  // Re-check rule filters on the queue with the new settings
+  // Re-run the rule filters on every job with the new settings: newly rejected jobs
+  // move to "filtered", jobs that now pass go back to the LLM queue
+  let requeued = 0;
   for (const job of matchesForRefilter(profile.id)) {
     const reason = filterJob(job, profile);
     if (reason) saveFilter(job.id, profile.id, reason);
+    else if (job.status === 'filtered') {
+      requeueMatch(job.id, profile.id);
+      requeued++;
+    }
   }
+  if (requeued) wakeScorer();
   broadcast('jobs', {});
   return profile;
 });

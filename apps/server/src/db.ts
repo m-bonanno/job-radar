@@ -197,12 +197,18 @@ export function resetMatches(profileId: string): number {
   return Number(r.changes);
 }
 
-/** Matches for a profile still in the queue or filtered, with their job (used to re-run filters) */
-export function matchesForRefilter(profileId: string): JobRow[] {
+/** Every match of a profile with its job and status (used to re-run the rule filters) */
+export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus })[] {
   return db.prepare(
-    `SELECT j.* FROM matches m JOIN jobs j ON j.id = m.job_id
-     WHERE m.profile_id = ? AND m.status = 'pending'`,
-  ).all(profileId) as unknown as JobRow[];
+    `SELECT j.*, m.status FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
+  ).all(profileId) as unknown as (JobRow & { status: MatchStatus })[];
+}
+
+/** Send a match back to the LLM queue (e.g. a filter no longer rejects it) */
+export function requeueMatch(jobId: string, profileId: string): void {
+  db.prepare(
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL WHERE job_id = ? AND profile_id = ?`,
+  ).run(jobId, profileId);
 }
 
 export interface MatchView {

@@ -10,9 +10,19 @@ interface FilterInput {
   description?: string | null;
 }
 
+/** Whole-word match of an (already normalized) place inside normalized text */
+const mentions = (text: string, place: string) => place !== '' && ` ${text} `.includes(` ${place} `);
+
 /**
  * Cheap rule checks run before the LLM. Returns a short Italian reason
  * (shown in the UI) when the job is rejected, or null when it passes.
+ *
+ * Area rules, in order:
+ * 1. the job's location names an excluded place → rejected
+ * 2. the location names an accepted place (or is remote) → OK, unless it is only a
+ *    generic town (e.g. "Perugia") and the description places the job in an excluded area
+ * 3. vague locations ("Umbria", "Italia") → left to the LLM
+ * 4. anything else → out of area
  */
 export function filterJob(job: FilterInput, profile: Profile): string | null {
   const text = normalize([job.title, job.company, job.description].filter(Boolean).join(' '));
@@ -21,14 +31,25 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
     if (k && text.includes(k)) return `Escluso: contiene "${keyword}"`;
   }
 
-  if (job.location) {
-    const loc = normalize(job.location);
-    const inArea = profile.location.allowedPlaces.some((p) => loc.includes(normalize(p)));
-    const remote = profile.location.allowRemote && (REMOTE.test(loc) || REMOTE.test(normalize(job.title)));
-    // "Umbria" / "Italia" alone are too vague to reject: the LLM decides
-    const vague = /^(umbria|italia|italy)( italia| italy)?$/.test(loc);
-    if (!inArea && !remote && !vague) return `Fuori zona: ${job.location}`;
+  if (!job.location) return null;
+  const loc = normalize(job.location);
+  const blocked = (profile.location.blockedPlaces ?? []).filter((p) => normalize(p));
+  const allowed = profile.location.allowedPlaces.filter((p) => normalize(p));
+
+  const blockedHere = blocked.find((p) => mentions(loc, normalize(p)));
+  if (blockedHere) return `Zona esclusa: ${blockedHere}`;
+
+  const allowedHere = allowed.filter((p) => mentions(loc, normalize(p)));
+  const remote = profile.location.allowRemote && (REMOTE.test(loc) || REMOTE.test(normalize(job.title)));
+  if (allowedHere.length || remote) {
+    // "Perugia" alone says nothing about the district: look for an excluded one in the text
+    const desc = normalize(job.description ?? '');
+    const blockedInText = blocked.find((p) => mentions(desc, normalize(p)));
+    const onlyTown = allowedHere.every((p) => normalize(p) === normalize(profile.location.searchWhere));
+    if (blockedInText && onlyTown) return `Sede in zona esclusa: ${blockedInText}`;
+    return null;
   }
 
-  return null;
+  if (/^(umbria|italia|italy)( italia| italy)?$/.test(loc)) return null;
+  return `Fuori zona: ${job.location}`;
 }
