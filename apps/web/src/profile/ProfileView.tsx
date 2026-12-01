@@ -1,193 +1,125 @@
 import { useState } from 'react';
-import { RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
+import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { AreaPicker } from './AreaPicker.tsx';
+import { TelegramSettings } from './TelegramSettings.tsx';
+import { TermsPicker } from './TermsPicker.tsx';
 
-const lines = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
 
-/** Textarea edits keep blank lines and spaces until saved: compare and save the cleaned-up lists */
+/** Compare and save trimmed lists */
 const normalize = (p: Profile): Profile => ({
   ...p,
-  tracks: p.tracks.map((t) => ({ ...t, queries: lines(t.queries.join('\n')) })),
-  exclude: { ...p.exclude, keywords: lines(p.exclude.keywords.join(',')) },
+  tracks: p.tracks.map((t) => ({ ...t, queries: clean(t.queries) })),
+  exclude: { ...p.exclude, keywords: clean(p.exclude.keywords) },
 });
 
+/** Rendered with key={profile.id}: the draft starts from the profile and is replaced on save */
 export function ProfileView(props: { profile: Profile; telegramConfigured: boolean; onSaved: (p: Profile) => void }) {
   const { profile, telegramConfigured, onSaved } = props;
   const [draft, setDraft] = useState(profile);
-  const { busy, msg, run: act } = useAction();
-  const [resendDays, setResendDays] = useState(3);
+  const saving = useAction(6000);
+  const rescore = useAction();
+  const [confirmRescore, setConfirmRescore] = useState(false);
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
-
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
-  const save = () => act(async () => {
+  const save = () => saving.run(async () => {
     const { searchStarted, ...saved } = await api.saveProfile(normalize(draft));
     setDraft(saved);
     onSaved(saved);
-    return searchStarted
-      ? 'Profilo salvato: filtri riapplicati e nuova ricerca avviata sulle fonti.'
-      : 'Profilo salvato: filtri riapplicati agli annunci già trovati.';
+    return searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.';
   });
 
   return (
-    <section className="profile">
-      <div className="grid">
-        <fieldset>
-          <legend>Ruoli cercati</legend>
-          {draft.tracks.map((t, i) => (
-            <label key={t.id}>
-              <span>{t.priority === 1 ? '★ ' : ''}{t.label} <small>(una ricerca per riga)</small></span>
-              <textarea rows={6} value={t.queries.join('\n')} onChange={(e) => {
-                const tracks = draft.tracks.slice();
-                tracks[i] = { ...t, queries: e.target.value.split('\n') };
-                set('tracks', tracks);
-              }} onBlur={() => set('tracks', draft.tracks.map((x) => ({ ...x, queries: lines(x.queries.join('\n')) })))} />
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="wide">
-          <legend>Zone</legend>
-          <AreaPicker location={draft.location} onChange={(location) => set('location', location)} />
-          <div className="row">
-            <label className="check">
-              <input type="checkbox" checked={draft.location.allowRemote}
-                onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
-              Accetta anche lavoro da remoto
-            </label>
-            <label className="inline">
-              <span>Raggio di ricerca sulle fonti</span>
-              <input type="number" min={5} max={80} value={draft.location.radiusKm}
-                onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
-              <span>km da {draft.location.searchWhere}</span>
-            </label>
+    <section className="profile" aria-label="Profilo">
+      <div className="section">
+        <h2>Cosa cerca</h2>
+        <p className="hint">Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro.</p>
+        {draft.tracks.map((t, i) => (
+          <div key={t.id} className="track">
+            <h3>{t.priority === 1 && <span className="star" title="Ruolo preferito">★ </span>}{t.label}</h3>
+            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Aggiungi una ricerca…"
+              onChange={(queries) => set('tracks', draft.tracks.map((x, j) => (j === i ? { ...x, queries } : x)))} />
           </div>
-          <p className="hint">
-            Il raggio decide solo quanto lontano cercano i siti: poi passano solo gli annunci nelle zone accettate.
-            Se un annuncio dice solo "{draft.location.searchWhere}", viene scartato quando la descrizione nomina una zona esclusa.
-          </p>
-        </fieldset>
-
-        <fieldset>
-          <legend>Esclusioni e note</legend>
-          <label>
-            <span>Parole da escludere <small>(separate da virgola)</small></span>
-            <textarea rows={4} value={draft.exclude.keywords.join(', ')}
-              onChange={(e) => set('exclude', { keywords: e.target.value.split(',') })}
-              onBlur={() => set('exclude', { keywords: lines(draft.exclude.keywords.join(',')) })} />
-          </label>
-          <label>
-            <span>Note per l'AI <small>(preferenze, cosa evitare)</small></span>
-            <textarea rows={5} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
-          </label>
-        </fieldset>
-
-        <fieldset>
-          <legend>Telegram</legend>
-          {!telegramConfigured && (
-            <p className="note bad">Manca TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID nel file <code>.env</code>.</p>
-          )}
-          <label className="check">
-            <input type="checkbox" checked={draft.notify.telegram} disabled={!telegramConfigured}
-              onChange={(e) => set('notify', { ...draft.notify, telegram: e.target.checked })} />
-            Invia i nuovi annunci adatti sul canale
-          </label>
-          <label>
-            <span>Punteggio minimo per l'invio: <b>{draft.notify.minScore}</b></span>
-            <input type="range" min={40} max={95} step={5} value={draft.notify.minScore}
-              onChange={(e) => set('notify', { ...draft.notify, minScore: Number(e.target.value) })} />
-          </label>
-          <p className="hint">Vengono inviati solo gli annunci trovati dopo l'attivazione, mai quelli vecchi.</p>
-          <button disabled={busy || !telegramConfigured} onClick={() => act(async () => {
-            await api.testTelegram(profile.id);
-            return 'Messaggio di prova inviato.';
-          })}>Invia messaggio di prova</button>
-          <div className="resend">
-            <span>Rinvia sul canale i migliori degli ultimi</span>
-            <select value={resendDays} onChange={(e) => setResendDays(Number(e.target.value))}>
-              {[1, 3, 7].map((d) => <option key={d} value={d}>{d === 1 ? '1 giorno' : `${d} giorni`}</option>)}
-            </select>
-            <button disabled={busy || !telegramConfigured || dirty} onClick={() => act(async () => {
-              const { count, alreadyThere } = await api.resend(profile.id, { days: resendDays, limit: RESEND_MAX });
-              const there = alreadyThere ? ` ${alreadyThere} già presenti sul canale, saltati.` : '';
-              return count
-                ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
-                : `Niente da inviare negli ultimi ${resendDays} giorni.${there}`;
-            })}>Rinvia</button>
-          </div>
-          <p className="hint">Manda gli annunci con punteggio ≥ soglia e affidabilità non bassa che non sono già sul canale (max {RESEND_MAX}).</p>
-        </fieldset>
+        ))}
       </div>
 
-      <div className="savebar">
-        <button className="primary" disabled={!dirty || busy} onClick={save}>Salva profilo</button>
-        <button disabled={dirty || busy} title="Rivaluta con l'AI tutti gli annunci già trovati" onClick={() => act(async () => {
-          const { count } = await api.rescore(profile.id);
-          return `${count} annunci rimessi in coda per la valutazione.`;
-        })}>Rivaluta tutti gli annunci</button>
-        <span role="status" className={msg?.ok === false ? 'bad' : 'ok'}>{msg?.text}</span>
+      <div className="section">
+        <h2>Dove</h2>
+        <AreaPicker location={draft.location} onChange={(location) => set('location', location)} />
+        <label className="check">
+          <input type="checkbox" checked={draft.location.allowRemote}
+            onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
+          Va bene anche lavoro da remoto
+        </label>
       </div>
+
+      <div className="section">
+        <h2>Da evitare</h2>
+        <h3>Parole da escludere</h3>
+        <p className="hint">Gli annunci che contengono queste parole vengono scartati.</p>
+        <TermsPicker terms={draft.exclude.keywords} label="Parole da escludere" placeholder="Aggiungi una parola…"
+          onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
+        <label className="field">
+          <span>Preferenze (in parole tue)</span>
+          <small className="hint">Descrivi cosa ti interessa e cosa no: l'AI ne tiene conto nel punteggio.</small>
+          <textarea rows={5} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
+        </label>
+      </div>
+
+      <div className="section">
+        <h2>Telegram</h2>
+        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} dirty={dirty}
+          onChange={(notify) => set('notify', notify)} />
+      </div>
+
+      <details className="section disclosure">
+        <summary>Avanzate</summary>
+        <div className="stack">
+          <label className="field">
+            <span>Raggio di ricerca (km)</span>
+            <input type="number" min={5} max={80} value={draft.location.radiusKm} className="narrow"
+              onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
+            <small className="hint">Fino a quanti km cercano i siti. Poi restano solo le zone accettate.</small>
+          </label>
+          <div className="field">
+            <span>Rivaluta tutti gli annunci</span>
+            <small className="hint">L'AI ridà il punteggio a tutti gli annunci già trovati. Può richiedere tempo.</small>
+            {confirmRescore ? (
+              <div className="add-row">
+                <span>Sicuro?</span>
+                <button type="button" className="btn primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
+                  const { count } = await api.rescore(profile.id);
+                  setConfirmRescore(false);
+                  return `${count} annunci rimessi in coda per la valutazione.`;
+                })}>Sì, rivaluta</button>
+                <button type="button" className="btn" onClick={() => setConfirmRescore(false)}>Annulla</button>
+              </div>
+            ) : (
+              <div>
+                <button type="button" className="btn" disabled={dirty} title={dirty ? 'Salva prima le modifiche' : undefined}
+                  onClick={() => setConfirmRescore(true)}>Rivaluta tutti gli annunci</button>
+              </div>
+            )}
+            <StatusText msg={rescore.msg} />
+          </div>
+        </div>
+      </details>
+
+      <StatusText msg={saving.msg} className="save-msg" />
+      {dirty && (
+        <div className="savebar" role="region" aria-label="Modifiche non salvate">
+          <span>Modifiche non salvate</span>
+          <span className="spacer" />
+          <button type="button" className="btn" disabled={saving.busy} onClick={() => setDraft(profile)}>Annulla</button>
+          <button type="button" className="btn primary" disabled={saving.busy} onClick={save}>
+            {saving.busy ? 'Salvataggio…' : 'Salva'}
+          </button>
+        </div>
+      )}
     </section>
-  );
-}
-
-// Districts and nearby towns around Perugia, west to east
-const PRESET_PLACES = [
-  'Perugia', 'Centro storico', 'Elce', 'Montebello', 'Fontivegge', 'Madonna Alta', 'Prepo', 'Ferro di Cavallo',
-  'Olmo', 'San Sisto', 'Lacugnano', 'Castel del Piano', 'Pila', "Sant'Andrea delle Fratte", 'San Marco', 'Monteluce',
-  'Ponte Felcino', 'Ponte Valleceppi', 'Ponte Pattoli', 'Ponte San Giovanni', 'Collestrada', 'Balanzano',
-  'San Martino in Campo', 'Pianello', 'Ripa', 'Casaglia',
-  'Corciano', 'Ellera', 'Chiugiana', 'San Mariano', 'Mantignana', 'Taverne', 'Solomeo', 'Capocavallo',
-  'Magione', 'Passignano sul Trasimeno', 'Torgiano', 'Deruta', 'Bastia Umbra', 'Assisi', 'Umbertide', 'Marsciano',
-];
-
-type Loc = Profile['location'];
-
-function AreaPicker({ location, onChange }: { location: Loc; onChange: (l: Loc) => void }) {
-  const [extra, setExtra] = useState('');
-  const allowed = location.allowedPlaces;
-  const blocked = location.blockedPlaces ?? [];
-  const has = (list: string[], p: string) => list.some((x) => x.toLowerCase() === p.toLowerCase());
-  const without = (list: string[], p: string) => list.filter((x) => x.toLowerCase() !== p.toLowerCase());
-  const places = [...PRESET_PLACES, ...[...allowed, ...blocked].filter((p) => !has(PRESET_PLACES, p))];
-
-  // Click cycles: not set -> accepted -> excluded -> not set
-  const cycle = (p: string) => {
-    if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p), blockedPlaces: [...blocked, p] });
-    else if (has(blocked, p)) onChange({ ...location, blockedPlaces: without(blocked, p) });
-    else onChange({ ...location, allowedPlaces: [...allowed, p] });
-  };
-  const add = () => {
-    const p = extra.trim();
-    if (p && !has(allowed, p) && !has(blocked, p)) onChange({ ...location, allowedPlaces: [...allowed, p] });
-    setExtra('');
-  };
-
-  return (
-    <div className="area">
-      <div className="legend-row">
-        <span className="chip-demo yes">accettata</span>
-        <span className="chip-demo no">esclusa</span>
-        <span className="chip-demo">non indicata (fuori zona)</span>
-        <span className="hint">Clicca una zona per cambiarla.</span>
-      </div>
-      <div className="chips">
-        {places.map((p) => {
-          const state = has(allowed, p) ? 'yes' : has(blocked, p) ? 'no' : '';
-          return (
-            <button key={p} type="button" className={`place ${state}`} onClick={() => cycle(p)}>
-              {state === 'yes' ? '✓ ' : state === 'no' ? '✕ ' : ''}{p}
-            </button>
-          );
-        })}
-      </div>
-      <div className="add-place">
-        <input placeholder="Aggiungi un'altra zona o paese…" value={extra} onChange={(e) => setExtra(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
-        <button type="button" onClick={add} disabled={!extra.trim()}>Aggiungi</button>
-      </div>
-    </div>
   );
 }
