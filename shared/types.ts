@@ -45,6 +45,16 @@ export interface Profile {
   home?: { address: string; lat?: number; lon?: number };
   /** Usual working hours and day, for the bus itineraries ("Come arrivare"); defaults when missing */
   commute?: Commute;
+  /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */
+  travel?: Travel;
+}
+
+export type TravelMode = 'car' | 'bus' | 'train' | 'bike';
+
+export interface Travel {
+  modes: TravelMode[];
+  /** Only remote jobs: the ones to go to are left out */
+  remoteOnly?: boolean;
 }
 
 /** "HH:MM" start and end of the working day */

@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
 import { DEFAULT_COMMUTE, parseHHMM } from '../../../shared/rules.ts';
-import type { Commute, Shift, WeekdayPeriod } from '../../../shared/types.ts';
+import type { Commute, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 
@@ -236,6 +236,16 @@ function commute(v: unknown): Commute | undefined {
   };
 }
 
+const MODES: readonly TravelMode[] = ['car', 'bus', 'train', 'bike'];
+
+/** How the candidate gets to work; undefined when not answered yet */
+function travel(v: unknown): Travel | undefined {
+  if (v === undefined) return undefined;
+  if (!isObj(v) || !Array.isArray(v.modes)) throw new Invalid('travel: formato non valido');
+  const modes = [...new Set(v.modes)].filter((m): m is TravelMode => MODES.includes(m as TravelMode));
+  return { modes, ...(v.remoteOnly === true && { remoteOnly: true }) };
+}
+
 function track(v: unknown, i: number): Track {
   const f = `tracks[${i + 1}]`;
   if (!isObj(v)) throw new Invalid(`${f}: formato non valido`);
@@ -311,6 +321,8 @@ export function validateProfile(body: unknown, id: string): Profile | string {
     if (h) profile.home = h;
     const c = commute(body.commute);
     if (c) profile.commute = c;
+    const t = travel(body.travel);
+    if (t) profile.travel = t;
     return profile;
   } catch (err) {
     if (err instanceof Invalid) return `Profilo non valido: ${err.message}`;

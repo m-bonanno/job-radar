@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, isPartTime, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, isPartTime, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
 
 describe('roles', () => {
   it('renames every old feminine label to a current role', () => {
@@ -60,5 +60,33 @@ describe('personalize', () => {
   });
   it('leaves other text alone', () => {
     assert.equal(personalize('Le candidature si chiudono a maggio.', 'Maria'), 'Le candidature si chiudono a maggio.');
+  });
+});
+
+describe('showDistance', () => {
+  const profile = { location: { searchWhere: 'Perugia' }, home: { address: 'Via Roma 1, 06121 Perugia' } } as Parameters<typeof showDistance>[1];
+  it('shows a distance measured to the company', () => {
+    assert.ok(showDistance({ distanceKm: 3.2, distancePrecise: true, location: 'Perugia' }, profile));
+  });
+  it('hides the distance to the centre of the candidate\'s own town', () => {
+    assert.equal(showDistance({ distanceKm: 6.7, distancePrecise: false, location: 'Perugia, Umbria' }, profile), false);
+  });
+  it('keeps it for another town', () => {
+    assert.ok(showDistance({ distanceKm: 13, distancePrecise: false, location: 'Bastia Umbra (PG)' }, profile));
+  });
+});
+
+describe('travel', () => {
+  it('estimates car and bike minutes from the straight-line distance', () => {
+    assert.equal(travelMinutes(2, 'car'), 10);
+    assert.equal(travelMinutes(20, 'car'), 40);
+    assert.equal(travelMinutes(3, 'bike'), 15);
+    assert.equal(travelMinutes(20, 'bike'), null);
+  });
+  it('shows only the bus when the profile has not answered yet', () => {
+    assert.ok(usesTravel({}, 'bus'));
+    assert.equal(usesTravel({}, 'car'), false);
+    assert.ok(usesTravel({ travel: { modes: ['car'] } }, 'car'));
+    assert.equal(usesTravel({ travel: { modes: ['car'] } }, 'bus'), false);
   });
 });

@@ -4,6 +4,7 @@ import type { JobRow } from './db.ts';
 import { currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
 import type { Profile, Score } from './types.ts';
+import type { TravelMode } from '../../../shared/types.ts';
 
 // Talks to llama.cpp's llama-server through its OpenAI-compatible API.
 
@@ -23,6 +24,18 @@ export async function llmHealthy(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+const TRAVEL_EN: Record<TravelMode, string> = { car: 'own car or motorbike', bus: 'bus', train: 'train', bike: 'bike or on foot' };
+
+/** How the candidate gets to work, for judging reachability (a job needing a car is blocking without one) */
+function travelLine(profile: Profile): string {
+  const t = profile.travel;
+  if (!t) return 'Gets to work by: not stated';
+  if (t.remoteOnly) return 'Wants remote work only: a job on site is a blocking problem';
+  const modes = t.modes.map((m) => TRAVEL_EN[m]).join(', ') || 'not stated';
+  const noCar = !t.modes.includes('car') ? '; has NO car: a job that requires one ("automunita", own car, places without buses) is a blocking problem' : '';
+  return `Gets to work by: ${modes}${noCar}`;
 }
 
 /** Worth retrying in a few minutes: network error, timeout, 5xx (e.g. 503 while the model reloads), bad output */
@@ -76,6 +89,7 @@ Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also O
 Reachable places: ${profile.location.allowedPlaces.join(', ')}
 NOT reachable (a job based there is a blocking problem): ${(profile.location.blockedPlaces ?? []).join(', ') || 'none'}
 Hours: ${profile.hours.join(', ')}${profile.shiftsOk ? '; shifts and weekends OK' : ''}
+${travelLine(profile)}
 Languages: ${profile.languages}
 Tracks:
 ${tracks}

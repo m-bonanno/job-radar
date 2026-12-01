@@ -214,11 +214,14 @@ const NET_ASSUMPTIONS = 'dipendente privato, nessun familiare a carico, addizion
 function withNet(view: Omit<PayView, 'netMonthly' | 'netDetail'>, payments: number, apprentice: boolean, ifGross: boolean): PayView {
   if (!view.ral) return { ...view, netMonthly: null, netDetail: null };
   const [lo, hi] = view.ral.map((r) => Math.round(netYearly(r, apprentice) / payments / 10) * 10) as [number, number];
+  const over12 = (r: number) => Math.round(netYearly(r, apprentice) / 12 / 10) * 10;
   return {
     ...view,
     netMonthly: [lo, hi],
-    netDetail: `Stima del netto in busta paga: circa ${range(lo, hi, euro)} € al mese per ${payments} mensilità`
-      + `${ifGross ? ', se le cifre dell\'annuncio sono lorde' : ''}. Ipotesi: ${NET_ASSUMPTIONS}`
+    netDetail: `Stima del netto in busta paga: circa ${range(lo, hi, euro)} € in un mese normale`
+      + `${payments > 12 ? `, più ${payments === 14 ? 'tredicesima e quattordicesima' : 'la tredicesima'} (${payments} mensilità): `
+        + `spalmato su 12 mesi sarebbe circa ${range(over12(view.ral[0]), over12(view.ral[1]), euro)} €` : ''}`
+      + `${ifGross ? '. Vale se le cifre dell\'annuncio sono lorde' : ''}. Ipotesi: ${NET_ASSUMPTIONS}`
       + `${apprentice ? ', contributi da apprendista (5,84%)' : ''}. Regole fiscali 2026.`,
   };
 }

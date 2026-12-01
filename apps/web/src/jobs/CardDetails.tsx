@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { COMPANY_WINDOW_DAYS, mapsSearchUrl } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, mapsSearchUrl, usesTravel } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -55,7 +55,7 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
         <p className="small"><strong>Stipendio:</strong> {m.pay.detail}</p>
       )}
 
-      {transit && <Commute m={m} profile={profile} onChange={onChange} />}
+      {transit && usesTravel(profile, 'bus') && <Commute m={m} profile={profile} onChange={onChange} />}
 
       {(m.status === 'scored' || m.trust !== null) && (
         <p className="muted small">

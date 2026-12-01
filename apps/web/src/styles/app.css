@@ -411,3 +411,10 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .btn.danger:hover:not(:disabled) { background: var(--bad); border-color: var(--bad); filter: brightness(1.08); }
 
 .export-row { margin: 0 0 var(--s3); display: flex; justify-content: flex-end; }
+
+/* Profile: how the candidate gets to work */
+fieldset.travel { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.travel-modes { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: var(--s2) 0; }
+
+.commute-note { margin: 0; padding: var(--s3); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--fs-sm); color: var(--muted); }

@@ -9,7 +9,8 @@ import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
-import { DEFAULT_COMMUTE } from '../../../../shared/rules.ts';
+import { TravelSettings } from './TravelSettings.tsx';
+import { DEFAULT_COMMUTE, usesTravel } from '../../../../shared/rules.ts';
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
 
@@ -91,22 +92,19 @@ export function ProfileView(props: {
         <h2>Dove</h2>
         <label className="field">
           <span>Indirizzo di casa</span>
-          <small className="hint">Serve a calcolare la distanza di ogni annuncio (in linea d'aria). Resta solo su questo computer.</small>
+          <small className="hint">Serve a calcolare la distanza dagli annunci. L'indirizzo viene cercato una sola volta su OpenStreetMap; la posizione trovata resta su questo computer.</small>
           <input type="text" value={draft.home?.address ?? ''} maxLength={200} autoComplete="street-address"
-            placeholder="Via, numero civico, CAP e città"
+            placeholder="Via Roma 12, 06121 Perugia"
             // The same address as saved keeps its position; a new one is looked up on save
             onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
           {homeStatus(profile, draft, homeWarning)}
         </label>
         <AreaPicker profileId={profile.id} location={draft.location} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
-        <label className="check">
-          <input type="checkbox" checked={draft.location.allowRemote}
-            onChange={(e) => set('location', { ...draft.location, allowRemote: e.target.checked })} />
-          Va bene anche lavoro da remoto
-        </label>
+        <TravelSettings travel={draft.travel} allowRemote={draft.location.allowRemote}
+          onChange={(travel, allowRemote) => setDraft((d) => ({ ...d, travel, location: { ...d.location, allowRemote } }))} />
       </div>
 
-      {transit && <div className="section">
+      {transit && usesTravel(draft, 'bus') && <div className="section">
         <h2>Spostamenti</h2>
         <p className="hint">Orari di lavoro usati per calcolare gli autobus di ogni annuncio (in Dettagli, «Come arrivare»). Puoi cambiarli annuncio per annuncio.</p>
         <CommuteSettings commute={draft.commute ?? DEFAULT_COMMUTE} onChange={(commute) => set('commute', commute)} />

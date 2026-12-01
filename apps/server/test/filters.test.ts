@@ -52,6 +52,12 @@ describe('filterJob', () => {
     assert.match(filterJob(job({ location: 'Da remoto' }), { ...profile, location: { ...profile.location, allowRemote: false } })!, /Fuori zona/);
   });
 
+  it('keeps only remote jobs when the profile wants remote work only', () => {
+    const remoteOnly = { ...profile, travel: { modes: [], remoteOnly: true } };
+    assert.match(filterJob(job({ location: 'Bologna' }), remoteOnly)!, /Non da remoto/);
+    assert.equal(filterJob(job({ location: 'Full remote' }), remoteOnly), null);
+  });
+
   it('passes a job without a location (judged by the AI)', () => {
     assert.equal(filterJob(job({ location: null }), profile), null);
   });

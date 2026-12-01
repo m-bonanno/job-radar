@@ -1,5 +1,5 @@
 import { memo, useId, useState } from 'react';
-import { formatKm, jobMapsUrl, TRUST_LABEL, trustLevel } from '../../../../shared/rules.ts';
+import { formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
@@ -22,12 +22,27 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   const hasMore = m.reasons.length > 2 || m.redFlags.length > 1;
   const trust = m.trust === null ? undefined : trustLevel(m.trust);
   const deferred = deferredUntil(m)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  const distance = m.distanceKm !== null && (
-    <Tip key="km" text={`In linea d'aria da casa, misurata ${m.distancePrecise ? "fino alla sede dell'azienda" : 'fino al centro del paese'}.`}>
-      {formatKm(m.distanceKm)}
+  // Distance only where it means something (not "Perugia" for someone living in Perugia)
+  const km = showDistance(m, profile) ? m.distanceKm : null;
+  const distance = km !== null && (
+    <Tip key="km" text={`In linea d'aria da casa, ${m.distancePrecise ? "fino alla sede dell'azienda" : "fino al centro del paese: l'annuncio non dice dove di preciso"}.`}>
+      {m.distancePrecise ? '' : 'circa '}{formatKm(km)}
     </Tip>
   );
-  const bus = m.busMinutes !== null && (
+  // Rough times by car or bike, worked out here from the distance (the home position isn't sent anywhere)
+  const carMin = km !== null && usesTravel(profile, 'car') ? travelMinutes(km, 'car') : null;
+  const bikeMin = km !== null && usesTravel(profile, 'bike') ? travelMinutes(km, 'bike') : null;
+  const car = carMin !== null && (
+    <Tip key="car" className="bus-time" text="Stima in auto dalla distanza in linea d'aria, traffico e parcheggio esclusi: controlla sulla mappa.">
+      <Icon d={ICON.car} /> circa {carMin} min
+    </Tip>
+  );
+  const bike = bikeMin !== null && carMin === null && (
+    <Tip key="bike" className="bus-time" text="Stima in bici dalla distanza in linea d'aria: controlla il percorso sulla mappa.">
+      <Icon d={ICON.bike} /> circa {bikeMin} min
+    </Tip>
+  );
+  const bus = m.busMinutes !== null && usesTravel(profile, 'bus') && (
     <Tip key="bus" className="bus-time" text="Con l'autobus, da casa alla sede con l'orario di lavoro abituale. Il percorso è in Dettagli → Come arrivare.">
       <Icon d={ICON.bus} /> {m.busMinutes} min
     </Tip>
@@ -38,6 +53,8 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),
     distance,
+    car,
+    bike,
     bus,
   ].filter(Boolean);
 

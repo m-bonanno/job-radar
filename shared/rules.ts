@@ -160,3 +160,47 @@ export function personalize(text: string, profileName: string): string {
   for (const [re, by] of forms) out = out.replace(re, by);
   return out;
 }
+
+// ---- Getting to work ---------------------------------------------------------------------------
+
+export const TRAVEL_LABEL: Record<import('./types.ts').TravelMode, string> = {
+  car: 'Auto o moto', bus: 'Autobus', train: 'Treno', bike: 'Bici o a piedi',
+};
+
+/** Does the profile get to work this way? Not asked yet: only the bus (what the app showed before) */
+export function usesTravel(profile: Pick<import('./types.ts').Profile, 'travel'>, mode: import('./types.ts').TravelMode): boolean {
+  return profile.travel ? profile.travel.modes.includes(mode) : mode === 'bus';
+}
+
+const plainPlace = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Town of a job's location: its first part ("Corciano (PG), Umbria" -> "corciano") */
+export const jobTown = (location: string | null | undefined) => plainPlace((location ?? '').split(/[,(]/)[0] ?? '');
+
+/**
+ * Whether a job's distance means something. To the town centre only (no address known) it is shown
+ * for other towns, but not for the candidate's own: a job "in Perugia" could be anywhere in it.
+ */
+export function showDistance(
+  m: Pick<Match, 'distanceKm' | 'distancePrecise' | 'location'>,
+  profile: Pick<import('./types.ts').Profile, 'location' | 'home'>,
+): boolean {
+  if (m.distanceKm === null) return false;
+  if (m.distancePrecise) return true;
+  const town = jobTown(m.location);
+  if (!town) return false;
+  const own = [profile.location.searchWhere, ...(profile.home?.address ?? '').split(/[,\d]+/)].map(plainPlace).filter(Boolean);
+  return !own.includes(town);
+}
+
+/**
+ * Rough door-to-door minutes from a straight-line distance, computed here (sending the home position
+ * to a routing service would leak it): roads are about 1.3 times longer; a car averages 30 km/h in
+ * town and 50 beyond, plus 3 minutes to park; a bike 15 km/h, for up to 12 km of road.
+ */
+export function travelMinutes(km: number, mode: 'car' | 'bike'): number | null {
+  const road = km * 1.3;
+  if (mode === 'bike') return road > 12 ? null : Math.max(5, Math.round((road / 15) * 60 / 5) * 5);
+  const minutes = road <= 10 ? (road / 30) * 60 : 20 + ((road - 10) / 50) * 60;
+  return Math.max(5, Math.round((minutes + 3) / 5) * 5);
+}

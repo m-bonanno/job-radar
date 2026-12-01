@@ -57,8 +57,10 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
   const blockedHere = blocked.find((p) => mentions(loc, normalize(p)));
   if (blockedHere) return `Zona esclusa: ${blockedHere}`;
 
+  const isRemote = REMOTE.test(loc) || REMOTE.test(normalize(job.title));
+  if (profile.travel?.remoteOnly) return isRemote ? null : `Non da remoto: ${job.location}`;
   const allowedHere = allowed.filter((p) => mentions(loc, normalize(p)));
-  const remote = profile.location.allowRemote && (REMOTE.test(loc) || REMOTE.test(normalize(job.title)));
+  const remote = profile.location.allowRemote && isRemote;
   if (allowedHere.length || remote) {
     // "Perugia" alone says nothing about the district: look for an excluded one in the text
     const desc = normalize(job.description ?? '');

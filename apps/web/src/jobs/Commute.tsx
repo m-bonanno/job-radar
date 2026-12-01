@@ -131,7 +131,13 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
 
       {error && <p className="status-text bad">{error}</p>}
       {loading && !result && <p className="muted small">Calcolo il percorso…</p>}
-      {result && (
+      {result && work?.source === 'area' && (
+        <p className="commute-note">
+          L'annuncio non dice dove si lavora di preciso, quindi non calcolo un percorso verso il centro del paese.
+          Se conosci l'indirizzo, scrivilo qui sopra e vedrai come arrivarci.
+        </p>
+      )}
+      {result && work?.source !== 'area' && (
         <div className={`commute-trips ${loading ? 'is-loading' : ''}`} aria-busy={loading}>
           <TripSection title={`Andata (per arrivare alle ${hhmm(result.start)})`} list={result.outbound} note={result.outboundNote}
             maps={home && workQuery ? mapsDirectionsUrl(home, workQuery) : undefined} />

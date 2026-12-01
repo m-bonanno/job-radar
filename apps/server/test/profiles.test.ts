@@ -27,6 +27,12 @@ describe('validateProfile', () => {
     assert.deepEqual(p.commute?.weekend.fullTime, { start: '08:00', end: '16:00' });
   });
 
+  it('keeps known travel modes only', () => {
+    const p = validateProfile({ ...example, travel: { modes: ['car', 'bus', 'car', 'jetpack'], remoteOnly: false } }, 'x');
+    assert.ok(typeof p !== 'string');
+    assert.deepEqual(p.travel, { modes: ['car', 'bus'] });
+  });
+
   it('rejects shifts that end before they start', () => {
     const bad = validateProfile({ ...example, commute: { fullTime: { start: '18:00', end: '09:00' } } }, 'x');
     assert.match(String(bad), /uscita/);
