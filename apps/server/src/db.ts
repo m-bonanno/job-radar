@@ -87,6 +87,8 @@ addColumn('matches', 'telegram_message_id', 'INTEGER');
 addColumn('matches', 'generation', 'INTEGER NOT NULL DEFAULT 0');
 // Last failed Telegram alert: the alert is retried later instead of being lost
 addColumn('matches', 'notify_error', 'TEXT');
+// Failed scoring attempts in a row (LLM down, timeouts): marked 'error' after a few
+addColumn('matches', 'attempts', 'INTEGER NOT NULL DEFAULT 0');
 // Full-description fetches (LinkedIn): when last tried and how many failed in a row
 addColumn('jobs', 'details_tried_at', 'TEXT');
 addColumn('jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
@@ -210,7 +212,7 @@ const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending'
 export function saveScore(m: PendingMatch, score: Score): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
-            trust = ?, trust_notes = ?, error = NULL, retry_after = NULL, scored_at = ?
+            trust = ?, trust_notes = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
@@ -231,6 +233,13 @@ export function saveScorerFilter(m: PendingMatch, reason: string): boolean {
   const r = db.prepare(`UPDATE matches SET status = 'filtered', filter_reason = ? ${SCORER_WHERE}`)
     .run(reason, m.job.id, m.profileId, m.generation);
   return Number(r.changes) > 0;
+}
+
+/** A failed attempt worth retrying: back in `ms`. Returns the attempts so far (undefined: result dropped). */
+export function deferAttempt(m: PendingMatch, ms: number): number | undefined {
+  const row = db.prepare(`UPDATE matches SET retry_after = ?, attempts = attempts + 1 ${SCORER_WHERE} RETURNING attempts`)
+    .get(new Date(Date.now() + ms).toISOString(), m.job.id, m.profileId, m.generation) as { attempts: number } | undefined;
+  return row?.attempts;
 }
 
 export function saveError(m: PendingMatch, error: string): boolean {
@@ -320,7 +329,8 @@ export function clearNotifyError(jobId: string, profileId: string): void {
  */
 export function resetMatches(profileId: string): number {
   const r = db.prepare(
-    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, generation = generation + 1
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, attempts = 0,
+            generation = generation + 1
      WHERE profile_id = ? AND status IN ('pending', 'scored', 'filtered', 'error')`,
   ).run(profileId);
   return Number(r.changes);
@@ -336,7 +346,8 @@ export function matchesForRefilter(profileId: string): (JobRow & { status: Match
 /** Send a match back to the LLM queue (e.g. a filter no longer rejects it) */
 export function requeueMatch(jobId: string, profileId: string): void {
   db.prepare(
-    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, generation = generation + 1
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, attempts = 0,
+            generation = generation + 1
      WHERE job_id = ? AND profile_id = ?`,
   ).run(jobId, profileId);
 }

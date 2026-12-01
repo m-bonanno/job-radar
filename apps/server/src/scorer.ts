@@ -16,6 +16,9 @@ export async function llmHealthy(): Promise<boolean> {
   }
 }
 
+/** Worth retrying in a few minutes: network error, timeout, 5xx (e.g. 503 while the model reloads), bad output */
+export class LlmTransientError extends Error {}
+
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 export async function scoreJob(job: JobRow, profile: Profile, companyCheck: string): Promise<Score> {
@@ -74,45 +77,45 @@ ${clip(job.description ?? '(no description, judge from the title only and be cau
 COMPANY CHECK
 ${companyCheck}`;
 
-  const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(180_000),
-    body: JSON.stringify({
-      model: config.llm.model,
-      temperature: 0.1,
-      repeat_penalty: 1.15,
-      max_tokens: 1600,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      // Qwen-style models: answer directly, no hidden reasoning pass
-      chat_template_kwargs: { enable_thinking: false },
-      response_format: {
-        type: 'json_schema',
-        json_schema: {
-          name: 'job_score',
-          schema: {
-            type: 'object',
-            properties: {
-              score: { type: 'integer', minimum: 0, maximum: 100 },
-              track: { type: 'string', enum: trackIds },
-              reasons: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
-              redFlags: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
-              trust: { type: 'integer', minimum: 0, maximum: 100 },
-              trustNotes: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
-            },
-            required: ['score', 'track', 'reasons', 'redFlags', 'trust', 'trustNotes'],
+  const body = JSON.stringify({
+    model: config.llm.model,
+    temperature: 0.1,
+    repeat_penalty: 1.15,
+    max_tokens: 1600,
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+    // Qwen-style models: answer directly, no hidden reasoning pass
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: {
+      type: 'json_schema',
+      json_schema: {
+        name: 'job_score',
+        schema: {
+          type: 'object',
+          properties: {
+            score: { type: 'integer', minimum: 0, maximum: 100 },
+            track: { type: 'string', enum: trackIds },
+            reasons: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
+            redFlags: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
+            trust: { type: 'integer', minimum: 0, maximum: 100 },
+            trustNotes: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
           },
+          required: ['score', 'track', 'reasons', 'redFlags', 'trust', 'trustNotes'],
         },
       },
-    }),
+    },
   });
-  if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
 
-  const data = (await res.json()) as { choices: { message: { content: string } }[] };
-  const parsed = JSON.parse(data.choices[0]?.message.content ?? '{}') as Partial<Score>;
+  // A cut-off or malformed answer is retried once right away; a second one counts as a failed attempt
+  let parsed: Partial<Score>;
+  try {
+    parsed = await complete(body);
+  } catch (err) {
+    if (!(err instanceof BadAnswer)) throw err;
+    parsed = await complete(body);
+  }
   return {
     score: Math.max(0, Math.min(100, Math.round(Number(parsed.score) || 0))),
     track: trackIds.includes(parsed.track ?? '') ? parsed.track! : 'other',
@@ -121,4 +124,36 @@ ${companyCheck}`;
     trust: Math.max(0, Math.min(100, Math.round(Number(parsed.trust) || 0))),
     trustNotes: (parsed.trustNotes ?? []).slice(0, 3),
   };
+}
+
+class BadAnswer extends LlmTransientError {}
+
+async function complete(body: string): Promise<Partial<Score>> {
+  let res: Response;
+  try {
+    res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(180_000),
+      body,
+    });
+  } catch (err) {
+    // Connection refused, reset, timeout
+    throw new LlmTransientError(`LLM non raggiungibile: ${err instanceof Error ? err.message : err}`);
+  }
+  if (res.status >= 500) throw new LlmTransientError(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
+  if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
+
+  const data = (await res.json().catch(() => undefined)) as
+    | { choices?: { finish_reason?: string; message?: { content?: string } }[] }
+    | undefined;
+  const choice = data?.choices?.[0];
+  if (choice?.finish_reason === 'length') throw new BadAnswer("risposta dell'LLM troncata");
+  try {
+    const parsed = JSON.parse(choice?.message?.content ?? '') as unknown;
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+    return parsed as Partial<Score>;
+  } catch {
+    throw new BadAnswer("risposta dell'LLM non valida (JSON)");
+  }
 }

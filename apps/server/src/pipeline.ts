@@ -1,6 +1,6 @@
 import type { Match } from '../../../shared/types.ts';
 import {
-  clearNotifyError, createMatch, failedAlerts, getMatch, getSetting, markNotified, markNotifyFailed, nextPendingMatch, pendingCount,
+  clearNotifyError, createMatch, deferAttempt, failedAlerts, getMatch, getSetting, markNotified, markNotifyFailed, nextPendingMatch, pendingCount,
   recordDetailsAttempt, recordSourceRun, saveError, sourceStatuses, deferMatch, saveScorerFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -8,7 +8,7 @@ import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, listProfiles } from './profiles.ts';
-import { llmHealthy, scoreJob } from './scorer.ts';
+import { LlmTransientError, llmHealthy, scoreJob } from './scorer.ts';
 import { adzuna } from './sources/adzuna.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
@@ -119,6 +119,7 @@ const sleep = (ms: number) =>
   });
 
 const DETAILS_MAX_FAILURES = 2;
+const LLM_MAX_ATTEMPTS = 3;
 
 // Jobs deferred by one pause are spread out after it ends (not all retried at once)
 let spreadBase = 0;
@@ -191,7 +192,12 @@ export async function runScorer(): Promise<never> {
         else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);
       }
     } catch (err) {
-      saveError(next, err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      // LLM restarting, reloading the model or answering badly: try again in 5 minutes,
+      // and only give up after LLM_MAX_ATTEMPTS
+      const attempts = err instanceof LlmTransientError ? deferAttempt(next, 5 * 60_000) : undefined;
+      if (attempts !== undefined && attempts < LLM_MAX_ATTEMPTS) log(`[scorer] ${job.id}: ${message} (attempt ${attempts}, retrying in 5 min)`);
+      else saveError(next, message);
     }
     broadcast('match', getMatch(job.id, profileId));
     broadcast('status', { pending: pendingCount() });
