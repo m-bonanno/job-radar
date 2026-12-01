@@ -94,6 +94,8 @@ addColumn('jobs', 'details_tried_at', 'TEXT');
 addColumn('jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
 // normalize(company): counts postings per company through an index
 addColumn('jobs', 'company_norm', 'TEXT');
+// Roles the posting hires for (JSON array, from the LLM)
+addColumn('matches', 'roles', 'TEXT');
 
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -252,11 +254,12 @@ const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending'
 export function saveScore(m: PendingMatch, score: Score): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
-            trust = ?, trust_notes = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?
+            trust = ?, trust_notes = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
-    score.trust, JSON.stringify(score.trustNotes), now(), m.job.id, m.profileId, m.generation,
+    score.trust, JSON.stringify(score.trustNotes), JSON.stringify(score.roles), now(), m.job.id, m.profileId,
+    m.generation,
   );
   return Number(r.changes) > 0;
 }
@@ -462,6 +465,7 @@ function toView(r: Record<string, unknown>): MatchView {
     companyAddress: (r.company_address as string | null) ?? null,
     companyPostings: Number(r.company_postings ?? 0),
     telegramMessageId: r.telegram_message_id as number | null,
+    roles: parse(r.roles),
   };
 }
 

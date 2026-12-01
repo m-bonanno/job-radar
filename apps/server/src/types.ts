@@ -41,4 +41,6 @@ export interface Score {
   /** 0-100: how genuine and concrete the posting looks (low = vague, lead-gen or scam-like) */
   trust: number;
   trustNotes: string[];
+  /** Roles the posting hires for, from JOB_ROLES, most specific first */
+  roles: string[];
 }

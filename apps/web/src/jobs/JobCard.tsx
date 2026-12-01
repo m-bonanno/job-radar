@@ -44,6 +44,12 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
           </span>
         </div>
 
+        {m.roles.length > 0 && (
+          <ul className="role-tags" aria-label="Ruoli">
+            {m.roles.map((r) => <li key={r} className="role-tag">{r}</li>)}
+          </ul>
+        )}
+
         {facts.length > 0 && (
           <p className="card-facts">
             {facts.map((f, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{f}</span>)}

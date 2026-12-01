@@ -92,6 +92,7 @@ export function jobMessage(match: MatchView, profile: Profile): string {
   const track = profile.tracks.find((t) => t.id === match.track)?.label;
   const lines = [
     `🆕 <b>${esc(match.title)}</b>`,
+    match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     match.company ? `🏢 ${esc(match.company)}` : '',
     match.location ? `📍 ${esc(match.location)}` : '',
     `⭐ <b>${match.score}/100</b>${track ? ` · ${esc(track)}` : ''}`,

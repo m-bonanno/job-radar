@@ -127,6 +127,11 @@
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .card-meta .sent { display: inline-flex; color: var(--faint); }
 .card-meta .icon { width: 13px; height: 13px; }
+.role-tags { list-style: none; margin: calc(-1 * var(--s1)) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1); }
+.role-tag {
+  font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.5; padding: 0 8px;
+  border-radius: var(--radius-pill); background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+}
 .card-facts { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .card-facts a { text-decoration-color: var(--faint); text-underline-offset: 2px; }
 .card-facts a:hover { color: var(--text); }

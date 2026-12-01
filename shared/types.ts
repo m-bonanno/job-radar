@@ -71,6 +71,8 @@ export interface Match {
   /** Postings by the same company in the last COMPANY_WINDOW_DAYS days */
   companyPostings: number;
   telegramMessageId: number | null;
+  /** Roles the posting hires for, picked by the LLM from JOB_ROLES (empty until scored) */
+  roles: string[];
 }
 
 export interface SourceStatus {

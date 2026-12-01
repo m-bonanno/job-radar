@@ -1,3 +1,4 @@
+import { JOB_ROLES } from '../../../shared/rules.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { cvText } from './profiles.ts';
@@ -50,6 +51,13 @@ Separately, rate "trust" from 0 to 100: how genuine and concrete the posting its
 Use the COMPANY CHECK section as evidence but don't overweight a missing map entry alone.
 Put the evidence behind the trust rating in "trustNotes" (Italian, max 3 short sentences).
 
+Separately, list in "roles" the 1 to 3 roles the posting actually hires for, chosen from the allowed list, most specific first.
+Judge them from the duties described in the posting, not from the candidate's wishes and not from the search that found it. Examples:
+"Segretaria" answers phones and keeps the agenda; "Addetta back office" handles orders, documents and data behind the scenes;
+"Impiegata amministrativa" does invoices and admin paperwork; "Commessa" / "Addetta vendite" serve customers in a shop;
+any manager, head or coordinator role (HR manager, store manager) is "Responsabile / manager"; engineers, developers,
+nurses and other qualified specialists are "Tecnica / specialista". Use "Altro" only when no listed role fits, and never together with another role.
+
 Write "reasons", "redFlags" and "trustNotes" in Italian, each item one short sentence (max ~25 words), never repeating a sentence. Reply with JSON only.`;
 
   const user = `CANDIDATE: ${profile.name}
@@ -95,6 +103,8 @@ ${companyCheck}`;
         schema: {
           type: 'object',
           properties: {
+            // First, so the roles are read off the posting before judging the fit for her
+            roles: { type: 'array', items: { type: 'string', enum: JOB_ROLES }, minItems: 1, maxItems: 3 },
             score: { type: 'integer', minimum: 0, maximum: 100 },
             track: { type: 'string', enum: trackIds },
             reasons: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
@@ -102,7 +112,7 @@ ${companyCheck}`;
             trust: { type: 'integer', minimum: 0, maximum: 100 },
             trustNotes: { type: 'array', items: { type: 'string', maxLength: 220 }, maxItems: 3 },
           },
-          required: ['score', 'track', 'reasons', 'redFlags', 'trust', 'trustNotes'],
+          required: ['roles', 'score', 'track', 'reasons', 'redFlags', 'trust', 'trustNotes'],
         },
       },
     },
@@ -123,7 +133,17 @@ ${companyCheck}`;
     redFlags: (parsed.redFlags ?? []).slice(0, 3),
     trust: Math.max(0, Math.min(100, Math.round(Number(parsed.trust) || 0))),
     trustNotes: (parsed.trustNotes ?? []).slice(0, 3),
+    // The grammar only allows listed roles; checked again in case the server ignored it
+    roles: pickRoles(parsed.roles),
   };
+}
+
+/** Listed roles only, no repeats, at most 3; "Altro" only when it is the only one */
+function pickRoles(roles: unknown): string[] {
+  const listed = [...new Set(Array.isArray(roles) ? roles : [])]
+    .filter((r): r is string => (JOB_ROLES as readonly unknown[]).includes(r));
+  const specific = listed.filter((r) => r !== 'Altro');
+  return (specific.length ? specific : listed).slice(0, 3);
 }
 
 class BadAnswer extends LlmTransientError {}

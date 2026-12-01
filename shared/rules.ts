@@ -29,6 +29,21 @@ export const RESEND_SPACING_S = 3;
 /** Window for counting other postings by the same company */
 export const COMPANY_WINDOW_DAYS = 21;
 
+/**
+ * Roles a posting can hire for: a closed list, so the LLM can only pick real ones (feminine
+ * forms: the app is for one candidate). Shown as tags under the title, most specific first.
+ */
+export const JOB_ROLES = [
+  'Segretaria', 'Receptionist', 'Impiegata amministrativa', 'Addetta front office', 'Addetta back office',
+  'Addetta accoglienza', 'Centralinista', 'Addetta inserimento dati', 'Contabile', 'Assistente alla poltrona',
+  'Operatrice call center', 'Customer care', 'Commessa', 'Addetta vendite', 'Cassiera', 'Banconista',
+  'Scaffalista', 'Magazziniera', 'Addetta logistica', 'Addetta pulizie', 'Cameriera', 'Barista', 'Aiuto cuoca',
+  'Receptionist hotel', 'Hostess / promoter', 'Operaia', 'Addetta produzione', 'OSS / assistenza', 'Educatrice',
+  'Agente di commercio', 'Consulente commerciale', 'Autista', 'Tecnica / specialista', 'Responsabile / manager',
+  'Altro',
+] as const;
+export type JobRole = (typeof JOB_ROLES)[number];
+
 /** Google Maps search (no API key needed) */
 export function mapsSearchUrl(query: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
