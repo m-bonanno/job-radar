@@ -13,6 +13,7 @@ import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
 import { matchesCsv } from './export.ts';
 import { editedLetter, writeLetter } from './letter.ts';
+import { addManualJob } from './manual.ts';
 import { appSettings, updateSettings } from './settings.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
@@ -188,6 +189,7 @@ app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (r
   // move to "filtered", jobs that now pass go back to the LLM queue
   let requeued = 0;
   for (const job of matchesForRefilter(profile.id)) {
+    if (job.source === 'manual') continue; // added by hand: never filtered
     const reason = filterJob(job, profile);
     if (reason) saveFilter(job.id, profile.id, reason);
     else if (job.status === 'filtered') {
@@ -228,6 +230,19 @@ const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
 app.get<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId', async (req, reply) => {
   const match = getMatch(req.params.jobId, req.params.profileId, true);
   return match ?? reply.code(404).send({ error: 'non trovato' });
+});
+
+// A posting added by hand: pasted text and/or a link (read once to check and complete it)
+app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
+  const profile = getProfile(req.params.id);
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
+  try {
+    const result = await addManualJob(profile, req.body);
+    return typeof result === 'string' ? reply.code(400).send({ error: result }) : result;
+  } catch (err) {
+    return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+  }
 });
 
 // Cover letter for one job: written by the local AI (can take a minute), then editable

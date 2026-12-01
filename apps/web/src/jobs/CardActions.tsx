@@ -10,9 +10,11 @@ export function CardActions({ m, onChange }: { m: Match; onChange: (m: Match) =>
 
   return (
     <div className="card-actions">
-      <a className="btn primary" href={m.url} target="_blank" rel="noreferrer">
-        Apri annuncio <Icon d={ICON.external} />
-      </a>
+      {/^https?:/.test(m.url) && (
+        <a className="btn primary" href={m.url} target="_blank" rel="noreferrer">
+          Apri annuncio <Icon d={ICON.external} />
+        </a>
+      )}
       {m.userState === 'new' ? (
         <>
           <button type="button" className="btn" disabled={busy} onClick={() => setState('saved')}>

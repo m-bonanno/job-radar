@@ -211,8 +211,9 @@ export async function runScorer(): Promise<never> {
           }
         }
       }
-      // The full description can contain excluded keywords the snippet didn't show
-      const reason = filterJob(job, profile);
+      // The full description can contain excluded keywords the snippet didn't show (not for a job the
+      // user added by hand: they chose it)
+      const reason = job.source === 'manual' ? null : filterJob(job, profile);
       if (reason) {
         saveScorerFilter(next, reason);
       } else {

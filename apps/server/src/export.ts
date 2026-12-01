@@ -5,7 +5,7 @@ import type { Match, UserState } from '../../../shared/types.ts';
 // Excel in Italian opens it straight into columns with the accents right.
 
 const STATE_LABEL: Partial<Record<UserState, string>> = { saved: 'Salvato', applied: 'Candidatura inviata' };
-const SOURCE_LABEL: Record<string, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire' };
+const SOURCE_LABEL: Record<string, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire', manual: 'Aggiunto a mano' };
 
 function cell(v: unknown): string {
   const s = v === null || v === undefined ? '' : String(v);

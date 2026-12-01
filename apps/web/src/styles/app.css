@@ -449,3 +449,13 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .contacts li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .contacts .icon { color: var(--muted); }
 .contact-value { font-weight: var(--fw-semibold); word-break: break-all; }
+
+/* "Aggiungi un annuncio" */
+.add-job-row { display: flex; justify-content: flex-end; margin: 0 0 var(--s3); }
+.add-job-row:has(.add-job) { display: block; }
+.add-job {
+  display: grid; gap: var(--s3); padding: var(--s4) var(--s5); background: var(--panel);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+.add-job h3 { font-size: var(--fs-md); }
+.add-notes { margin: 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-sm); }

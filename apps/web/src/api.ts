@@ -34,6 +34,9 @@ export const api = {
   removeModel: (id: string) => call<ModelsState>('/api/models/remove', post({ id })),
   /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
   areas: (profileId: string) => call<AreaPlaces>(`/api/areas?profile=${enc(profileId)}`),
+  /** Adds a posting by hand (text and/or link); answers with its card and what was checked */
+  addJob: (profileId: string, body: { text: string; url: string }) =>
+    call<{ match: Match; notes: string[] }>(`/api/profiles/${enc(profileId)}/jobs`, post(body)),
   /** Has the local AI write a cover letter for this job (can take a minute) */
   writeLetter: (m: Match) => call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, { method: 'POST' }),
   saveLetter: (m: Match, letter: Pick<CoverLetter, 'subject' | 'email' | 'message'>) =>

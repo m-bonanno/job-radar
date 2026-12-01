@@ -12,6 +12,15 @@ import { CardDetails } from './CardDetails.tsx';
 import { JobChips } from './JobChips.tsx';
 import { Reasons } from './Reasons.tsx';
 
+/** "www.subito.it" -> "subito.it", for the source of a job added by hand */
+function siteOf(url: string): string | undefined {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return undefined;
+  }
+}
+
 export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const { m, profile, onChange } = props;
   const [open, setOpen] = useState(false);
@@ -64,16 +73,20 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       <div className="card-body">
         <div className="card-head">
           <h3 className="card-title">
-            <a href={m.url} target="_blank" rel="noreferrer">
-              {track?.priority === 1 && m.status === 'scored' && <span className="star" title="Ruolo preferito">★ </span>}
-              {displayTitle(m.title)}
-            </a>
+            {/^https?:/.test(m.url) ? (
+              <a href={m.url} target="_blank" rel="noreferrer">
+                {track?.priority === 1 && m.status === 'scored' && <span className="star" title="Ruolo preferito">★ </span>}
+                {displayTitle(m.title)}
+              </a>
+            ) : displayTitle(m.title)}
           </h3>
           <span className="card-meta">
             {m.notifiedAt && (
               <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>
             )}
-            <span className="source-tag" title="Fonte dell'annuncio">{SOURCE_LABEL[m.source] ?? m.source}</span>
+            <span className="source-tag" title="Fonte dell'annuncio">
+              {SOURCE_LABEL[m.source] ?? m.source}{m.source === 'manual' && siteOf(m.url) ? ` · ${siteOf(m.url)}` : ''}
+            </span>
             <span aria-hidden="true">·</span>
             <time dateTime={date}>{timeAgo(date)}</time>
           </span>

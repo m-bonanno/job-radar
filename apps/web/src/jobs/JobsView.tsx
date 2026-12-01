@@ -7,6 +7,7 @@ import { plural } from '../lib/format.ts';
 import { bucket, countBuckets, filterMatches, placeOf, summarize, type Bucket } from '../lib/matches.ts';
 import { JobCard } from './JobCard.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { AddJob } from './AddJob.tsx';
 import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
@@ -64,6 +65,8 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
         filters={active} defaults={DEFAULTS} onFilters={setFilters}
         profile={profile} places={places} inbox={current === 'inbox'}
       />
+
+      <div className="add-job-row"><AddJob profile={profile} /></div>
 
       {view === 'inbox' && (summary.great > 0 || summary.today > 0) && (
         <p className="summary">

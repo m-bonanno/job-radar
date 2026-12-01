@@ -1,6 +1,6 @@
 // Types shared by the server and the web UI (plain TS, no imports: both apps load it by relative path)
 
-export type SourceId = 'jooble' | 'linkedin' | 'freehire';
+export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'manual';
 export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
 export type UserState = 'new' | 'saved' | 'applied' | 'hidden';
 
