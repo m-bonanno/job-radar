@@ -1,6 +1,6 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
-import type { Commute, Match, Shift, TransitDay } from './types.ts';
+import type { AppStage, Application, Commute, Match, Shift, TransitDay } from './types.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -214,3 +214,26 @@ export const REMOTE_AREA_LABEL: Record<import('./types.ts').RemoteArea, string> 
 /** Searches remote jobs: remote is fine (or the only choice) */
 export const wantsRemote = (p: Pick<import('./types.ts').Profile, 'location' | 'travel'>) =>
   p.location.allowRemote || Boolean(p.travel?.remoteOnly);
+
+// ---- applications ------------------------------------------------------------------------
+
+export const APP_STAGES: readonly AppStage[] = ['sent', 'reply', 'interview', 'offer', 'no'];
+export const APP_STAGE_LABEL: Record<AppStage, string> = {
+  sent: 'Inviata, in attesa',
+  reply: 'Mi hanno risposto',
+  interview: 'Colloquio fissato',
+  offer: 'Proposta di lavoro',
+  no: 'Non è andata',
+};
+/** Days without news before suggesting a follow-up, when the profile doesn't say */
+export const DEFAULT_FOLLOW_UP_DAYS = 7;
+
+/** Whole days since an ISO time */
+export const daysSince = (iso: string, now = Date.now()) => Math.floor((now - Date.parse(iso)) / 86_400_000);
+
+/** Days since an application that still waits for an answer after `days` (time to follow it up), else null */
+export function followUpDue(app: Application | null, days: number, now = Date.now()): number | null {
+  if (!app || app.stage !== 'sent' || days <= 0) return null;
+  const waited = daysSince(app.at, now);
+  return waited >= days ? waited : null;
+}

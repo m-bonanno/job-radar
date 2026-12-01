@@ -1,4 +1,4 @@
-import type { AppSettings, AreaPlaces, CoverLetter, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { Application, AppSettings, AreaPlaces, CoverLetter, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -46,6 +46,9 @@ export const api = {
   match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),
   setState: (m: Match, userState: UserState) =>
     call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}`, { method: 'PATCH', body: JSON.stringify({ userState }) }),
+  /** Date, stage and notes of an application */
+  setApplication: (m: Match, app: Pick<Application, 'at' | 'stage' | 'notes'>) =>
+    call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/application`, { method: 'PUT', body: JSON.stringify(app) }),
   /** Bus itineraries home → work and back (computed on the server, on this PC) */
   route: (m: Match, q: { day: TransitDay; start: string; end: string }) =>
     call<RouteResult>(`/api/route?${new URLSearchParams({ profile: m.profileId, job: m.jobId, ...q })}`),

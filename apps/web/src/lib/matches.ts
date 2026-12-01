@@ -85,7 +85,10 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     else list.push(m);
   }
   const isNew = (m: Match) => inbox && f.since !== null && m.firstSeenAt > f.since;
-  const byOrder = f.sort === 'recent'
+  const sentAt = (m: Match) => m.application?.at ?? m.firstSeenAt;
+  const byOrder = f.bucket === 'applied'
+    ? (a: Match, b: Match) => sentAt(b).localeCompare(sentAt(a))
+    : f.sort === 'recent'
     ? (a: Match, b: Match) => dateOf(b).localeCompare(dateOf(a))
     : (a: Match, b: Match) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt);
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));

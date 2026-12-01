@@ -7,10 +7,11 @@ import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
   getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
-  saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
+  saveFilter, setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
+import { applicationUpdate } from './applications.ts';
 import { matchesCsv } from './export.ts';
 import { editedLetter, writeLetter } from './letter.ts';
 import { addManualJob } from './manual.ts';
@@ -26,6 +27,7 @@ import {
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
 import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
+import { buttonsNote, currentKeyboard, sendJobAlert, startBot, syncButtons } from './bot.ts';
 import type { Profile, UserState } from './types.ts';
 import { log } from './log.ts';
 
@@ -284,6 +286,21 @@ app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: un
     if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
     const match = getMatch(jobId, profileId);
     broadcast('match', match);
+    void syncButtons(jobId, profileId);
+    return match;
+  },
+);
+
+// Follow-up of an application: the day it was sent, where it stands, notes
+app.put<{ Params: { jobId: string; profileId: string }; Body: unknown }>(
+  '/api/matches/:profileId/:jobId/application',
+  async (req, reply) => {
+    const { jobId, profileId } = req.params;
+    const app = applicationUpdate(req.body);
+    if (typeof app === 'string') return reply.code(400).send({ error: app });
+    if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'candidatura non trovata' });
+    const match = getMatch(jobId, profileId);
+    broadcast('match', match);
     return match;
   },
 );
@@ -374,7 +391,7 @@ app.get('/api/status', async (): Promise<Status> => {
     version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState },
     pending: pendingCount(),
-    telegram: { configured: telegramConfigured() },
+    telegram: { configured: telegramConfigured(), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
     transit: { available: loadNetwork() !== null },
     sources: sources.map((s) => ({
       id: s.id,
@@ -449,7 +466,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
       // stored can't be checked and are sent again.
       toSend = [];
       for (const m of picked) {
-        if (m.telegramMessageId && (await messageExists(m.telegramMessageId)) !== false) alreadyThere++;
+        if (m.telegramMessageId && (await messageExists(m.telegramMessageId, currentKeyboard(m))) !== false) alreadyThere++;
         else toSend.push(m);
       }
     } catch (err) {
@@ -461,7 +478,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
     void (async () => {
       for (const m of toSend) {
         try {
-          markNotified(m.jobId, profile.id, await sendTelegram(jobMessage(m, profile)));
+          await sendJobAlert(m, profile);
           broadcast('match', getMatch(m.jobId, profile.id));
         } catch (err) {
           log('[telegram]', err instanceof Error ? err.message : err);
@@ -493,6 +510,7 @@ log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 
 startPolling();
 startPruning();
+startBot();
 startWorkplaces(listProfiles, () => scorerState === 'scoring');
 void runScorer();
 void initDistances();

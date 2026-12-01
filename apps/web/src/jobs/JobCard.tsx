@@ -1,5 +1,5 @@
 import { memo, useId, useState } from 'react';
-import { formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
@@ -7,6 +7,7 @@ import { SOURCE_LABEL } from '../lib/constants.ts';
 import { displayTitle, timeAgo } from '../lib/format.ts';
 import { deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
+import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobChips } from './JobChips.tsx';
@@ -106,6 +107,10 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
         )}
 
         <JobChips m={m} />
+
+        {m.userState === 'applied' && (
+          <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange} />
+        )}
 
         {/* With details open and more to say, the full list is shown there instead */}
         {m.status === 'scored' && (m.reasons.length > 0 || m.redFlags.length > 0) && !(open && hasMore) && (

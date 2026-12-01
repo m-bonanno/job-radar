@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { APP_STAGE_LABEL, APP_STAGES, daysSince, followUpDue } from '../../../../shared/rules.ts';
+import { api, type AppStage, type Match } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { StatusText } from '../components/Status.tsx';
+import { useAction } from '../hooks/useAction.ts';
+import { plural } from '../lib/format.ts';
+
+/** "2026-12-01" for a date input, in local time */
+const dayValue = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * An application on its card (Candidature): the day it was sent, where it stands, notes, and a
+ * nudge to follow it up when it waits for an answer longer than the profile's follow-up days.
+ */
+export function ApplicationRow(props: { m: Match; followUpDays: number; onChange: (m: Match) => void }) {
+  const { m, followUpDays, onChange } = props;
+  const app = m.application;
+  const [notes, setNotes] = useState(app?.notes ?? '');
+  const [editing, setEditing] = useState(false);
+  const save = useAction(3000);
+  if (!app) return null;
+
+  const update = (patch: { at?: string; stage?: AppStage; notes?: string }, done?: string) => save.run(async () => {
+    onChange(await api.setApplication(m, { at: app.at, stage: app.stage, notes: app.notes, ...patch }));
+    if (patch.notes !== undefined) setEditing(false);
+    return done;
+  });
+  const waited = daysSince(app.at);
+  const due = followUpDue(app, followUpDays);
+
+  return (
+    <div className={`application stage-${app.stage}`}>
+      <div className="application-row">
+        <label className="field compact">
+          <span>Inviata il</span>
+          <input type="date" value={dayValue(app.at)} max={dayValue(new Date().toISOString())} disabled={save.busy}
+            onChange={(e) => e.target.value && update({ at: new Date(`${e.target.value}T12:00:00`).toISOString() })} />
+        </label>
+        <label className="field compact">
+          <span>A che punto è</span>
+          <select value={app.stage} disabled={save.busy} onChange={(e) => update({ stage: e.target.value as AppStage })}>
+            {APP_STAGES.map((s) => <option key={s} value={s}>{APP_STAGE_LABEL[s]}</option>)}
+          </select>
+        </label>
+        <span className="muted small application-age">
+          {waited <= 0 ? 'oggi' : waited === 1 ? 'ieri' : `${waited} giorni fa`}
+        </span>
+      </div>
+      {due !== null && (
+        <p className="application-nudge">
+          <Icon d={ICON.clock} /> Nessuna risposta da {plural(due, 'giorno', 'giorni')}: un breve messaggio o una telefonata
+          per chiedere a che punto sono mostra interesse.
+        </p>
+      )}
+      {editing ? (
+        <div className="stack">
+          <label className="field">
+            <span>Note</span>
+            <textarea rows={3} value={notes} maxLength={4000} autoFocus
+              placeholder="Es. ho parlato con la signora Rossi, richiamano dopo il 15"
+              onChange={(e) => setNotes(e.target.value)} />
+          </label>
+          <div className="add-row">
+            <button type="button" className="btn primary" disabled={save.busy}
+              onClick={() => update({ notes }, 'Note salvate.')}>Salva le note</button>
+            <button type="button" className="btn ghost" onClick={() => {
+              setNotes(app.notes);
+              setEditing(false);
+            }}>Annulla</button>
+          </div>
+        </div>
+      ) : app.notes ? (
+        <p className="application-notes">
+          {app.notes}{' '}
+          <button type="button" className="link" onClick={() => setEditing(true)}>modifica</button>
+        </p>
+      ) : (
+        <button type="button" className="link small" onClick={() => setEditing(true)}>
+          <Icon d={ICON.pencil} /> Aggiungi una nota
+        </button>
+      )}
+      <StatusText msg={save.msg} />
+    </div>
+  );
+}

@@ -278,6 +278,26 @@
 .home-status.bad { color: var(--bad); }
 .track { display: grid; gap: var(--s3); }
 .track + .track { padding-top: var(--s5); border-top: 1px solid var(--border); }
+.application {
+  display: grid; gap: var(--s2); padding: var(--s3); border-radius: var(--radius-md);
+  background: var(--panel-2); border: 1px solid var(--border);
+}
+.application-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
+.application-row .field { gap: 2px; }
+.application-age { padding-bottom: 8px; }
+.application-nudge {
+  margin: 0; display: flex; gap: var(--s2); align-items: flex-start; font-size: var(--fs-sm);
+  color: var(--amber-text); background: var(--amber-soft); padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
+}
+.application-nudge .icon { flex: none; margin-top: 2px; }
+.application-notes { margin: 0; white-space: pre-wrap; font-size: var(--fs-sm); }
+.application > .link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
+.application.stage-offer { border-color: var(--good); }
+.application.stage-no { opacity: 1; background: var(--panel); }
+.track-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.track-label { flex: 1 1 220px; font-weight: var(--fw-semibold); font-size: var(--fs-lg, 1.05rem); }
+.star-toggle.on { color: var(--amber-text); }
+.star-toggle.on .icon { fill: currentColor; }
 .stack { display: grid; gap: var(--s3); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }

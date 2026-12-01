@@ -7,7 +7,7 @@ const match = (m: Partial<Match>): Match => ({
   jobId: 'jooble:1', profileId: 'p', source: 'jooble', title: 'Segretaria', company: 'Rossi srl', location: 'Bologna',
   url: 'https://example.com/1', postedAt: '2026-11-20T10:00:00Z', salary: null, contract: null,
   firstSeenAt: '2026-11-21T10:00:00Z', status: 'scored', filterReason: null, score: 80, track: 'main', reasons: [],
-  redFlags: [], error: null, userState: 'saved', notifiedAt: null, trust: 70, trustNotes: [], companyAddress: null,
+  redFlags: [], error: null, userState: 'saved', application: null, notifiedAt: null, trust: 70, trustNotes: [], companyAddress: null,
   companyPostings: 1, telegramMessageId: null, retryAfter: null, roles: [], facts: null, pay: null, distanceKm: null,
   distancePrecise: false, workAddress: null, workSource: 'area', busMinutes: null, partTime: false, ...m,
 });
@@ -20,6 +20,16 @@ describe('matchesCsv', () => {
     assert.ok(csv.startsWith('﻿Stato;Titolo;'));
     assert.equal(lines(csv).length, 3);
     assert.match(lines(csv)[2]!, /^Candidatura inviata;/);
+  });
+
+  it('adds the application date, stage and notes', () => {
+    const applied = match({
+      userState: 'applied',
+      application: { at: '2026-11-25T10:00:00Z', stage: 'interview', notes: 'Colloquio lunedì', remindedAt: null },
+    });
+    const [header, row] = lines(matchesCsv([applied], ['applied']));
+    assert.match(header!, /;Candidatura inviata il;Stato candidatura;Note$/);
+    assert.match(row!, /;25\/11\/2026;Colloquio fissato;Colloquio lunedì$/);
   });
 
   it('quotes semicolons and quotes', () => {

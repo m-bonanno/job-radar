@@ -1,0 +1,102 @@
+import { jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import type { Match } from '../../../shared/types.ts';
+import type { Profile, UserState } from './types.ts';
+
+// What Job Radar writes on Telegram (HTML) and the buttons under a job. No sending here (telegram.ts).
+
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A link, only for http(s) URLs; anything else is shown as plain text */
+export function link(url: string, label: string): string {
+  try {
+    const { protocol } = new URL(url);
+    if (protocol === 'http:' || protocol === 'https:') return `<a href="${esc(url)}">${label}</a>`;
+  } catch {
+    // not a URL
+  }
+  return `${label}: ${esc(url)}`;
+}
+
+/** Buttons under a message */
+export interface Keyboard {
+  inline_keyboard: { text: string; callback_data: string }[][];
+}
+
+/** What a button press does: save, hide, applied, back to the list, or nothing (just a reminder) */
+export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i';
+
+/**
+ * The buttons under a job, for where it stands now. Each one carries the match's row number and a
+ * short check of its ids ("jr:s:123:ab12cd"), within Telegram's 64 bytes.
+ */
+export function jobKeyboard(ref: string, state: UserState): Keyboard {
+  const b = (text: string, action: ButtonAction) => ({ text, callback_data: `jr:${action}:${ref}` });
+  const applied = b('✉️ Ho inviato la candidatura', 'a');
+  switch (state) {
+    case 'saved':
+      return { inline_keyboard: [[b('✅ Salvato (togli)', 'n'), b('🙈 Non mi interessa', 'h')], [applied]] };
+    case 'applied':
+      return { inline_keyboard: [[b('✅ Candidatura inviata', 'i')]] };
+    case 'hidden':
+      return { inline_keyboard: [[b('🙈 Nascosto (ripristina)', 'n')]] };
+    default:
+      return { inline_keyboard: [[b('💾 Salva', 's'), b('🙈 Non mi interessa', 'h')], [applied]] };
+  }
+}
+
+function mapsLink(match: Match): string {
+  const url = jobMapsUrl(match);
+  return url ? link(url, '🗺️ Mappa') : '';
+}
+
+/** Score in words and number: "Molto adatto (82/100)" */
+const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0)]} (${score ?? '–'}/100)`;
+
+/**
+ * A job on the channel. The brief version (profile.notify.brief) leaves out what comes from the
+ * CV and the preferences (the AI's reasons, the track): only the posting and the score.
+ */
+export function jobMessage(match: Match, profile: Profile): string {
+  if (profile.notify.brief) {
+    return [
+      `🆕 <b>${esc(match.title)}</b>`,
+      [match.company && `🏢 ${esc(match.company)}`, match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
+      `⭐ ${scoreText(match.score)}`,
+      link(match.url, "📄 Apri l'annuncio"),
+    ].filter(Boolean).join('\n');
+  }
+  const track = profile.tracks.find((t) => t.id === match.track)?.label;
+  const lines = [
+    `🆕 <b>${esc(match.title)}</b>`,
+    match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
+    match.company ? `🏢 ${esc(match.company)}` : '',
+    match.location ? `📍 ${esc(match.location)}` : '',
+    `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
+    match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
+      + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
+    '',
+    ...match.reasons.map((r) => `✅ ${esc(personalize(r, profile.name))}`),
+    ...match.redFlags.map((r) => `⚠️ ${esc(personalize(r, profile.name))}`),
+    match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : '',
+    '',
+    [link(match.url, "📄 Apri l'annuncio"), mapsLink(match)].filter(Boolean).join('  ·  '),
+  ];
+  return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
+}
+
+/** One message with the day's new jobs, best first (at most DIGEST_MAX listed) */
+export const DIGEST_MAX = 10;
+export function digestMessage(matches: Match[], profile: Profile): string {
+  const shown = matches.slice(0, DIGEST_MAX);
+  const lines = [`📬 <b>${matches.length === 1 ? '1 annuncio nuovo' : `${matches.length} annunci nuovi`}</b>`, ''];
+  shown.forEach((m, i) => {
+    const where = [m.company, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+    const pay = !profile.notify.brief && m.pay?.netMonthly
+      ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : '';
+    lines.push(`${i + 1}. <b>${esc(m.title.slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
+    lines.push(`⭐ ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
+    lines.push('');
+  });
+  if (matches.length > shown.length) lines.push(`…e altri ${matches.length - shown.length} in Job Radar.`);
+  return lines.join('\n').trim();
+}

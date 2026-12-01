@@ -1,20 +1,25 @@
 import { useState } from 'react';
-import { RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 
 type Notify = Profile['notify'];
 
+const DIGEST_HOURS = [7, 8, 9, 12, 13, 18, 19, 20, 21];
+
 export function TelegramSettings(props: {
   profileId: string;
   notify: Notify;
   onChange: (n: Notify) => void;
   configured: boolean;
+  /** Why the buttons under the messages don't work now, if they don't */
+  note?: string;
   /** Unsaved changes: the resend would use the old threshold */
   dirty: boolean;
 }) {
   const { profileId, notify, onChange, configured, dirty } = props;
+  const followUp = notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const { busy, msg, run } = useAction();
   const [days, setDays] = useState(3);
 
@@ -34,11 +39,31 @@ export function TelegramSettings(props: {
               onChange={(e) => onChange({ ...notify, minScore: Number(e.target.value) })} />
             <small className="hint">Solo gli annunci trovati dopo l'attivazione, mai quelli vecchi.</small>
           </label>
+          <label className="field">
+            <span>Quando</span>
+            <select className="fit" value={notify.digestHour ?? -1} onChange={(e) => {
+              const hour = Number(e.target.value);
+              onChange({ ...notify, digestHour: hour < 0 ? undefined : hour });
+            }}>
+              <option value={-1}>Subito, un messaggio per annuncio</option>
+              {DIGEST_HOURS.map((h) => <option key={h} value={h}>Un riepilogo al giorno, alle {h}:00</option>)}
+            </select>
+            {notify.digestHour !== undefined && (
+              <small className="hint">Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima.</small>
+            )}
+          </label>
           <label className="check">
             <input type="checkbox" checked={notify.brief ?? false}
               onChange={(e) => onChange({ ...notify, brief: e.target.checked || undefined })} />
             Messaggi essenziali
           </label>
+          {notify.digestHour === undefined && (
+            <p className="hint">
+              Sotto ogni annuncio ci sono i pulsanti «Salva», «Non mi interessa» e «Ho inviato la candidatura»: Job Radar
+              si aggiorna da solo (quando è acceso).
+            </p>
+          )}
+          {props.note && <p className="hint bad">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</p>}
           <p className="hint">
             {notify.brief
               ? "Su Telegram arrivano solo titolo, azienda, luogo, punteggio e link: niente motivi dell'AI, che parlano del CV."
@@ -46,6 +71,18 @@ export function TelegramSettings(props: {
           </p>
         </>
       )}
+
+      <label className="field">
+        <span>Promemoria per sollecitare una candidatura senza risposta</span>
+        <select className="fit" value={followUp} onChange={(e) => onChange({ ...notify, followUpDays: Number(e.target.value) })}>
+          <option value={0}>Mai</option>
+          {[5, 7, 10, 14].map((d) => <option key={d} value={d}>Dopo {d} giorni</option>)}
+        </select>
+        <small className="hint">
+          {followUp === 0 ? 'Nessun promemoria.'
+            : `Nella lista Candidature${notify.telegram ? ', e una volta sola anche su Telegram (di giorno)' : ''}.`}
+        </small>
+      </label>
 
       {configured && (
         <details className="disclosure">

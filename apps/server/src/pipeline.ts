@@ -1,11 +1,10 @@
-import type { Match } from '../../../shared/types.ts';
 import {
-  clearNotifyError, createMatch, deferAttempt, deferMatch, failedAlerts, getJob, getMatch, getSetting,
-  markNotified, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
+  clearNotifyError, createMatch, deferAttempt, deferMatch, failedAlerts, getJob, getMatch,
+  markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
   recordSourceRun, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
 import { describeDistance, jobDistance } from './geo.ts';
-import { TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
+import { wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
 import { extractFacts } from './facts.ts';
@@ -15,7 +14,8 @@ import { LlmTransientError, llmHealthy, scoreJob } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
-import { jobMessage, sendTelegram, telegramConfigured } from './telegram.ts';
+import { sendTelegram, telegramConfigured } from './telegram.ts';
+import { alertWanted, sendJobAlert } from './bot.ts';
 import { SourcePausedError } from './sources/http.ts';
 import type { JobRow } from './db.ts';
 import type { PollSkip, Profile, Source, SourceId } from './types.ts';
@@ -272,7 +272,7 @@ async function backfillFacts(): Promise<boolean> {
 
 // ---- notifications ---------------------------------------------------------
 
-export const notifyKey = (profileId: string) => `notifyEnabledAt:${profileId}`;
+export { notifyKey } from './bot.ts';
 
 // At most ALERTS_PER_HOUR automatic alerts per hour; the ones over the cap are not sent one
 // by one but counted in a single "N more" message per hour (the channel shouldn't flood).
@@ -282,25 +282,13 @@ const sentAt: number[] = [];
 const overflow = new Map<string, number>(); // profile id -> jobs over the cap not yet summarized
 let lastSummaryAt = 0;
 
-/** Would this match be sent automatically now? */
-function alertWanted(match: Match | undefined, profile: Profile): match is Match {
-  if (!profile.notify.telegram || !telegramConfigured()) return false;
-  const enabledAt = getSetting(notifyKey(profile.id));
-  if (!enabledAt || !match || match.status !== 'scored' || match.score === null) return false;
-  // Only jobs discovered after alerts were switched on: no flood of old postings
-  if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState === 'hidden') return false;
-  if (match.score < profile.notify.minScore) return false;
-  if (match.trust !== null && match.trust < TRUST_MIN) return false; // looks like fluff or a scam
-  if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return false;
-  return true;
-}
-
 async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
   const match = getMatch(jobId, profile.id);
   if (!alertWanted(match, profile)) {
     if (match) clearNotifyError(jobId, profile.id); // no longer wanted (hidden, too old…): stop retrying
     return;
   }
+  if (profile.notify.digestHour !== undefined) return; // goes in the daily summary
   while (sentAt.length && Date.now() - sentAt[0]! > HOUR) sentAt.shift();
   if (sentAt.length >= ALERTS_PER_HOUR) {
     overflow.set(profile.id, (overflow.get(profile.id) ?? 0) + 1);
@@ -308,7 +296,7 @@ async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
     return;
   }
   try {
-    markNotified(jobId, profile.id, await sendTelegram(jobMessage(match, profile)));
+    await sendJobAlert(match, profile);
     sentAt.push(Date.now());
     broadcast('match', getMatch(jobId, profile.id));
   } catch (err) {

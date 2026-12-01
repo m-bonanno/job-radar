@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
-import type { CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
+import type { AppStage, Application, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
@@ -142,6 +142,16 @@ addColumn('matches', 'bus_minutes', 'INTEGER');
 addColumn('matches', 'bus_key', 'TEXT');
 // Cover letter written for this job (JSON CoverLetter)
 addColumn('matches', 'letter', 'TEXT');
+// 1 when the job's Telegram message has its own buttons (not a daily summary or an old message)
+addColumn('matches', 'telegram_buttons', 'INTEGER NOT NULL DEFAULT 0');
+// Application follow-up: when it was sent, where it stands, the user's notes, the reminder sent
+addColumn('matches', 'applied_at', 'TEXT');
+addColumn('matches', 'app_stage', 'TEXT');
+addColumn('matches', 'app_notes', 'TEXT');
+addColumn('matches', 'app_reminded_at', 'TEXT');
+// Applications marked before this existed: dated when the job was found, no reminder for them
+db.exec(`UPDATE matches SET applied_at = created_at, app_stage = 'sent', app_reminded_at = created_at
+         WHERE user_state = 'applied' AND applied_at IS NULL`);
 
 // Role labels were feminine before they became "/a" forms: convert the stored ones (idempotent, cheap)
 {
@@ -475,16 +485,64 @@ export function saveFilter(jobId: string, profileId: string, reason: string): vo
 }
 
 export function setUserState(jobId: string, profileId: string, state: UserState): boolean {
-  const r = db.prepare('UPDATE matches SET user_state = ? WHERE job_id = ? AND profile_id = ?')
-    .run(state, jobId, profileId);
+  // Marked as applied: the application starts today (unless it was already dated)
+  const r = db.prepare(
+    `UPDATE matches SET user_state = ?,
+       applied_at = CASE WHEN ? = 'applied' THEN COALESCE(applied_at, ?) ELSE applied_at END,
+       app_stage = CASE WHEN ? = 'applied' THEN COALESCE(app_stage, 'sent') ELSE app_stage END
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(state, state, now(), state, jobId, profileId);
   return Number(r.changes) > 0;
 }
 
-export function markNotified(jobId: string, profileId: string, messageId: number): void {
+/** Update an application's date, stage and notes */
+export function setApplication(jobId: string, profileId: string, app: Pick<Application, 'at' | 'stage' | 'notes'>): boolean {
+  const r = db.prepare(
+    `UPDATE matches SET applied_at = ?, app_stage = ?, app_notes = ?
+     WHERE job_id = ? AND profile_id = ? AND user_state = 'applied'`,
+  ).run(app.at, app.stage, app.notes || null, jobId, profileId);
+  return Number(r.changes) > 0;
+}
+
+/** Applications sent before `before` still waiting for an answer, never reminded */
+export function followUpsDue(profileId: string, before: string): string[] {
+  return (db.prepare(
+    `SELECT job_id FROM matches
+     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent' AND app_reminded_at IS NULL AND applied_at < ?
+     ORDER BY applied_at LIMIT 5`,
+  ).all(profileId, before) as { job_id: string }[]).map((r) => r.job_id);
+}
+
+export function markReminded(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET app_reminded_at = ? WHERE job_id = ? AND profile_id = ?').run(now(), jobId, profileId);
+}
+
+/** Sent to Telegram: in its own message with buttons, or in a daily summary (buttons false) */
+export function markNotified(jobId: string, profileId: string, messageId: number, buttons = false): void {
   db.prepare(
-    `UPDATE matches SET notified_at = ?, telegram_message_id = ?, notify_error = NULL
+    `UPDATE matches SET notified_at = ?, telegram_message_id = ?, telegram_buttons = ?, notify_error = NULL
      WHERE job_id = ? AND profile_id = ?`,
-  ).run(now(), messageId, jobId, profileId);
+  ).run(now(), messageId, buttons ? 1 : 0, jobId, profileId);
+}
+
+/** The row number of a match (what Telegram buttons carry) */
+export function matchRow(jobId: string, profileId: string): number | undefined {
+  const r = db.prepare('SELECT rowid AS n FROM matches WHERE job_id = ? AND profile_id = ?').get(jobId, profileId) as { n: number } | undefined;
+  return r?.n;
+}
+
+/** The match a Telegram button points to */
+export function matchAtRow(row: number): { jobId: string; profileId: string } | undefined {
+  const r = db.prepare('SELECT job_id, profile_id FROM matches WHERE rowid = ?').get(row) as { job_id: string; profile_id: string } | undefined;
+  return r && { jobId: r.job_id, profileId: r.profile_id };
+}
+
+/** The Telegram message holding this job's own buttons, if any */
+export function buttonsMessage(jobId: string, profileId: string): number | undefined {
+  const r = db.prepare(
+    'SELECT telegram_message_id AS id FROM matches WHERE job_id = ? AND profile_id = ? AND telegram_buttons = 1',
+  ).get(jobId, profileId) as { id: number | null } | undefined;
+  return r?.id ?? undefined;
 }
 
 /** An automatic alert could not be sent: remember it so it is retried */
@@ -617,6 +675,14 @@ function toView(r: Record<string, unknown>): MatchView {
     redFlags: parse(r.red_flags),
     error: r.error as string | null,
     userState: r.user_state as UserState,
+    application: typeof r.applied_at === 'string'
+      ? {
+        at: r.applied_at,
+        stage: (r.app_stage as AppStage | null) ?? 'sent',
+        notes: (r.app_notes as string | null) ?? '',
+        remindedAt: (r.app_reminded_at as string | null) ?? null,
+      }
+      : null,
     notifiedAt: r.notified_at as string | null,
     trust: r.trust as number | null,
     trustNotes: parse(r.trust_notes),

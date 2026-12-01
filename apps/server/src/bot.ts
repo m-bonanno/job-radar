@@ -1,0 +1,210 @@
+import { createHash } from 'node:crypto';
+import { TRUST_MIN } from '../../../shared/rules.ts';
+import type { Match, UserState } from '../../../shared/types.ts';
+import { sendFollowUps } from './applications.ts';
+import {
+  buttonsMessage, getMatch, getSetting, listMatches, markNotified, matchAtRow, matchRow, setSetting, setUserState,
+} from './db.ts';
+import { broadcast } from './events.ts';
+import { log } from './log.ts';
+import { listProfiles } from './profiles.ts';
+import { telegramChatId } from './settings.ts';
+import {
+  botCall, digestMessage, jobKeyboard, jobMessage, sendTelegram, setKeyboard, telegramConfigured,
+  type ButtonAction, type Keyboard,
+} from './telegram.ts';
+import type { Profile } from './types.ts';
+
+// The Telegram side that talks back: buttons under each job (Salva, Non mi interessa, Ho inviato la
+// candidatura) read with long polling (getUpdates: no public address needed), the daily summary for
+// profiles that want one instead of a message per job, and the follow-up reminders of applications.
+// A button press only tells which button on which message: nothing else is read from Telegram.
+
+export const notifyKey = (profileId: string) => `notifyEnabledAt:${profileId}`;
+const digestKey = (profileId: string) => `digestSentOn:${profileId}`;
+
+/** Would this match go to Telegram now (on its own or in the next summary)? */
+export function alertWanted(match: Match | undefined, profile: Profile): match is Match {
+  if (!profile.notify.telegram || !telegramConfigured()) return false;
+  const enabledAt = getSetting(notifyKey(profile.id));
+  if (!enabledAt || !match || match.status !== 'scored' || match.score === null) return false;
+  // Only jobs discovered after alerts were switched on: no flood of old postings
+  if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState !== 'new') return false;
+  if (match.score < profile.notify.minScore) return false;
+  if (match.trust !== null && match.trust < TRUST_MIN) return false; // looks like fluff or a scam
+  if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return false;
+  return true;
+}
+
+// ---- buttons -----------------------------------------------------------------------------
+
+/** "123:ab12cd": the match's row and a check of its ids (a reused row number won't match) */
+function buttonRef(jobId: string, profileId: string): string | undefined {
+  const row = matchRow(jobId, profileId);
+  if (row === undefined) return undefined;
+  return `${row}:${createHash('sha1').update(`${jobId}|${profileId}`).digest('hex').slice(0, 6)}`;
+}
+
+function keyboardFor(m: Match): Keyboard | undefined {
+  const ref = buttonRef(m.jobId, m.profileId);
+  return ref ? jobKeyboard(ref, m.userState) : undefined;
+}
+
+/** The keyboard a job's message should have now, when it has its own buttons */
+export function currentKeyboard(m: Match): Keyboard | undefined {
+  return buttonsMessage(m.jobId, m.profileId) !== undefined ? keyboardFor(m) : undefined;
+}
+
+/** Send one job to the channel with its buttons, and remember the message */
+export async function sendJobAlert(m: Match, profile: Profile): Promise<void> {
+  const keyboard = keyboardFor(m);
+  const id = await sendTelegram(jobMessage(m, profile), keyboard);
+  markNotified(m.jobId, profile.id, id, keyboard !== undefined);
+}
+
+/** The job's state changed (in the UI or by a button): show it on its Telegram buttons */
+export async function syncButtons(jobId: string, profileId: string): Promise<void> {
+  const messageId = buttonsMessage(jobId, profileId);
+  const m = messageId === undefined || !telegramConfigured() ? undefined : getMatch(jobId, profileId);
+  const keyboard = m && keyboardFor(m);
+  if (!keyboard || messageId === undefined) return;
+  try {
+    await setKeyboard(messageId, keyboard);
+  } catch (err) {
+    log('[telegram] buttons:', err instanceof Error ? err.message : err);
+  }
+}
+
+const ACTION_STATE: Partial<Record<ButtonAction, UserState>> = { s: 'saved', h: 'hidden', a: 'applied', n: 'new' };
+const ACTION_REPLY: Record<ButtonAction, string> = {
+  s: 'Salvato in Job Radar ✅',
+  h: 'Nascosto: non lo vedrai più tra gli annunci da vedere',
+  a: 'Candidatura segnata: la trovi in Job Radar → Candidature',
+  n: 'Rimesso tra gli annunci da vedere',
+  i: 'Candidatura già segnata: aggiorna lo stato in Job Radar → Candidature',
+};
+
+interface CallbackQuery {
+  id: string;
+  data?: string;
+  message?: { message_id: number; chat: { id: number; username?: string } };
+}
+
+/** Is this the channel Job Radar writes to? (TELEGRAM_CHAT_ID is a number or an @username) */
+function ourChat(chat: { id: number; username?: string }): boolean {
+  const target = (telegramChatId() ?? '').trim();
+  return target.startsWith('@') ? chat.username?.toLowerCase() === target.slice(1).toLowerCase() : String(chat.id) === target;
+}
+
+async function onButton(q: CallbackQuery): Promise<void> {
+  const answer = (text: string) => botCall('answerCallbackQuery', { callback_query_id: q.id, text }, { chat: false });
+  const parts = /^jr:([shani]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
+  if (!parts || !q.message || !ourChat(q.message.chat)) {
+    await answer('Pulsante non riconosciuto');
+    return;
+  }
+  const [, action, row, check] = parts as unknown as [string, ButtonAction, string, string];
+  const at = matchAtRow(Number(row));
+  if (!at || buttonRef(at.jobId, at.profileId) !== `${row}:${check}`) {
+    await answer('Questo annuncio non è più in Job Radar');
+    return;
+  }
+  const state = ACTION_STATE[action];
+  if (state) {
+    setUserState(at.jobId, at.profileId, state);
+    broadcast('match', getMatch(at.jobId, at.profileId));
+  }
+  await answer(ACTION_REPLY[action]);
+  const m = getMatch(at.jobId, at.profileId);
+  const keyboard = m && keyboardFor(m);
+  if (keyboard) await setKeyboard(q.message.message_id, keyboard);
+}
+
+/** Why the buttons don't work right now (Italian, for the status), if they don't */
+let buttonsProblem: string | undefined;
+export const buttonsNote = () => buttonsProblem;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Read button presses for as long as the server runs (only while some profile has alerts on) */
+async function pollButtons(): Promise<never> {
+  let offset = 0;
+  for (;;) {
+    if (!telegramConfigured() || !listProfiles().some((p) => p.notify.telegram)) {
+      buttonsProblem = undefined;
+      await sleep(60_000);
+      continue;
+    }
+    try {
+      const r = await botCall<{ update_id: number; callback_query?: CallbackQuery }[]>(
+        'getUpdates',
+        { offset, timeout: 50 },
+        { chat: false, timeoutMs: 65_000 },
+      );
+      if (!r.ok) {
+        const conflict = r.error_code === 409;
+        const problem = conflict
+          ? /webhook/i.test(r.description ?? '')
+            ? 'il bot ha un webhook impostato da un altro programma'
+            : 'un altro programma sta leggendo i messaggi dello stesso bot (usa un bot solo per Job Radar)'
+          : `Telegram risponde «${r.description ?? r.error_code}»`;
+        if (problem !== buttonsProblem) log('[telegram] buttons off:', problem);
+        buttonsProblem = problem;
+        await sleep(conflict ? 5 * 60_000 : 60_000);
+        continue;
+      }
+      buttonsProblem = undefined;
+      for (const u of r.result ?? []) {
+        offset = u.update_id + 1;
+        if (u.callback_query) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
+      }
+    } catch (err) {
+      log('[telegram] updates:', err instanceof Error ? err.message : err);
+      await sleep(30_000);
+    }
+  }
+}
+
+// ---- daily summary and reminders -----------------------------------------------------------
+
+/** "2026-12-01" in server time */
+const localDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** The daily summary of one profile, once a day from its hour on; true when one was sent */
+export async function sendDigest(profile: Profile, now = new Date()): Promise<boolean> {
+  const hour = profile.notify.digestHour;
+  if (hour === undefined || !profile.notify.telegram || !telegramConfigured()) return false;
+  const today = localDay(now);
+  if (now.getHours() < hour || getSetting(digestKey(profile.id)) === today) return false;
+  const jobs = listMatches(profile.id)
+    .filter((m) => alertWanted(m, profile))
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  if (jobs.length) {
+    const id = await sendTelegram(digestMessage(jobs, profile));
+    for (const m of jobs) markNotified(m.jobId, profile.id, id);
+    broadcast('jobs', {});
+  }
+  setSetting(digestKey(profile.id), today);
+  return jobs.length > 0;
+}
+
+async function runSchedules(): Promise<void> {
+  for (const profile of listProfiles()) {
+    try {
+      await sendDigest(profile);
+      await sendFollowUps(profile);
+    } catch (err) {
+      log('[telegram] schedule:', err instanceof Error ? err.message : err);
+    }
+  }
+}
+
+let started = false;
+export function startBot(): void {
+  if (started) return;
+  started = true;
+  void pollButtons();
+  setInterval(() => void runSchedules(), 5 * 60_000);
+  setTimeout(() => void runSchedules(), 30_000);
+}

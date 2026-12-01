@@ -4,6 +4,19 @@ export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'manual';
 export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
 export type UserState = 'new' | 'saved' | 'applied' | 'hidden';
 
+/** Where an application stands: sent and waiting, an answer came, interview, job offered, no */
+export type AppStage = 'sent' | 'reply' | 'interview' | 'offer' | 'no';
+
+/** The follow-up of an application (a match the user marked as applied) */
+export interface Application {
+  /** When it was sent (ISO time; the user can correct the day) */
+  at: string;
+  stage: AppStage;
+  notes: string;
+  /** When the follow-up reminder went to Telegram, if it did */
+  remindedAt: string | null;
+}
+
 export interface Track {
   id: string;
   label: string;
@@ -139,6 +152,8 @@ export interface Match {
   redFlags: string[];
   error: string | null;
   userState: UserState;
+  /** Set once the user marks the job as applied (kept if they change their mind) */
+  application: Application | null;
   notifiedAt: string | null;
   /** Full posting text: only in GET /api/matches/:profileId/:jobId (not in lists or live updates) */
   description?: string | null;
@@ -326,7 +341,11 @@ export interface Status {
   version: string;
   llm: { healthy: boolean; state: ScorerState };
   pending: number;
-  telegram: { configured: boolean };
+  telegram: {
+    configured: boolean;
+    /** Why the buttons under the messages don't work now (Italian), if they don't */
+    buttonsNote?: string;
+  };
   /** Bus timetables imported (npm run transit:import): "Come arrivare" and the bus times are shown */
   transit: { available: boolean };
   sources: SourceStatus[];

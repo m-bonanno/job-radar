@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react';
 import { api, type Profile } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { skippedText } from '../lib/constants.ts';
@@ -27,6 +28,12 @@ function suggestionsFor(queries: string[], titles: string[]) {
 }
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
+const MAX_TRACKS = 10;
+
+/** An id for a new track, unlike the ones in use */
+function newTrackId(tracks: Profile['tracks']): string {
+  for (let n = tracks.length + 1; ; n++) if (!tracks.some((t) => t.id === `lavoro-${n}`)) return `lavoro-${n}`;
+}
 
 /** Compare and save trimmed lists (and no home when the address is empty) */
 const normalize = (p: Profile): Profile => {
@@ -34,7 +41,7 @@ const normalize = (p: Profile): Profile => {
   const address = home?.address.trim();
   return {
     ...rest,
-    tracks: p.tracks.map((t) => ({ ...t, queries: clean(t.queries) })),
+    tracks: p.tracks.map((t) => ({ ...t, label: t.label.trim() || 'Lavori cercati', queries: clean(t.queries) })),
     exclude: { ...p.exclude, keywords: clean(p.exclude.keywords) },
     ...(address && { home: { ...home, address } }),
   };
@@ -44,6 +51,8 @@ const normalize = (p: Profile): Profile => {
 export function ProfileView(props: {
   profile: Profile;
   telegramConfigured: boolean;
+  /** Why the Telegram buttons don't work now, if they don't */
+  telegramNote?: string;
   /** Towns and districts of the postings found so far, most frequent first (zone suggestions) */
   seenPlaces: string[];
   /** Postings each excluded word has discarded, by lower-case word without "*" */
@@ -54,7 +63,7 @@ export function ProfileView(props: {
   onNew: () => void;
   onDeleted: () => void;
 }) {
-  const { profile, telegramConfigured, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted } = props;
+  const { profile, telegramConfigured, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -66,6 +75,8 @@ export function ProfileView(props: {
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const setTrack = (i: number, patch: Partial<Profile['tracks'][number]>) =>
+    setDraft((d) => ({ ...d, tracks: d.tracks.map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
 
   const save = () => saving.run(async () => {
     const { searchStarted, skipped, homeWarning: warning, ...saved } = await api.saveProfile(normalize(draft));
@@ -102,12 +113,41 @@ export function ProfileView(props: {
         </p>
         {draft.tracks.map((t, i) => (
           <div key={t.id} className="track">
-            <h3>{t.priority === 1 && <span className="star" title="Ruolo preferito">★ </span>}{t.label}</h3>
+            <div className="track-head">
+              <input type="text" className="track-label" value={t.label} maxLength={120} aria-label="Nome del tipo di lavoro"
+                placeholder="Nome, es. Ufficio" onChange={(e) => setTrack(i, { label: e.target.value })} />
+              <button type="button" className={`btn ghost star-toggle${t.priority === 1 ? ' on' : ''}`} aria-pressed={t.priority === 1}
+                title="Il tipo di lavoro preferito: a parità di adattamento i suoi annunci hanno qualche punto in più"
+                onClick={() => setTrack(i, { priority: t.priority === 1 ? 2 : 1 })}>
+                <Icon d={ICON.star} /> {t.priority === 1 ? 'Preferito' : 'Rendi preferito'}
+              </button>
+              {draft.tracks.length > 1 && (
+                <button type="button" className="btn ghost" aria-label={`Togli ${t.label}`}
+                  onClick={() => {
+                    const n = t.queries.length;
+                    if (!n || window.confirm(`Togliere «${t.label}» e ${n === 1 ? 'la sua ricerca' : `le sue ${n} ricerche`}?`)) {
+                      set('tracks', draft.tracks.filter((_, j) => j !== i));
+                    }
+                  }}>
+                  <Icon d={ICON.x} /> Togli
+                </button>
+              )}
+            </div>
             <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. impiegata"
               suggestions={suggestionsFor(t.queries, goodTitles.filter((g) => g.track === t.id).map((g) => g.title))} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
-              onChange={(queries) => set('tracks', draft.tracks.map((x, j) => (j === i ? { ...x, queries } : x)))} />
+              onChange={(queries) => setTrack(i, { queries })} />
           </div>
         ))}
+        {draft.tracks.length < MAX_TRACKS && (
+          <div>
+            <button type="button" className="btn" onClick={() => set('tracks', [
+              ...draft.tracks, { id: newTrackId(draft.tracks), label: '', priority: 2, queries: [] },
+            ])}>
+              <Icon d={ICON.plus} /> Aggiungi un tipo di lavoro
+            </button>
+            <p className="hint">Es. «Ufficio» e «Negozi»: ogni tipo ha le sue ricerche, e nella lista puoi filtrare per tipo.</p>
+          </div>
+        )}
       </div>
 
       <div className="section">
@@ -158,8 +198,8 @@ export function ProfileView(props: {
       </div>
 
       <div className="section">
-        <h2>Telegram</h2>
-        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} dirty={dirty}
+        <h2>Avvisi e promemoria</h2>
+        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} note={telegramNote} dirty={dirty}
           onChange={(notify) => set('notify', notify)} />
       </div>
 
