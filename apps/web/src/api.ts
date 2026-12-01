@@ -1,4 +1,4 @@
-import type { Match, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { AreaPlaces, Match, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -19,6 +19,8 @@ export const api = {
   saveProfile: (p: Profile) =>
     call<Profile & { searchStarted?: boolean; skipped?: PollSkip[]; homeWarning?: string }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
+  /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
+  areas: (profileId: string) => call<AreaPlaces>(`/api/areas?profile=${enc(profileId)}`),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),
   /** One match with the full description */
   match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),

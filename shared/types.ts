@@ -166,6 +166,23 @@ export interface PayView {
   ral: [number, number] | null;
 }
 
+/** A place near the profile's town, with its distance from the town centre */
+export interface NearPlace {
+  name: string;
+  km: number;
+}
+
+/** GET /api/areas: zones around the profile's town from OpenStreetMap, nearest first */
+export interface AreaPlaces {
+  town: string;
+  /** Districts and neighbourhoods (OSM suburb, quarter, neighbourhood) */
+  districts: NearPlace[];
+  /** Towns, villages and hamlets with their own name (OSM city, town, village) */
+  towns: NearPlace[];
+  /** Why the lists are empty (Italian), when they are */
+  note?: string;
+}
+
 export interface SourceStatus {
   id: SourceId;
   label: string;

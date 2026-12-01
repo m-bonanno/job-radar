@@ -1,0 +1,105 @@
+import type { AreaPlaces, NearPlace } from '../../../shared/types.ts';
+import { VERSION } from './config.ts';
+import { getAreaPlaces, normalize, saveAreaPlaces } from './db.ts';
+import { haversineKm, placeCoords, type Coords } from './geo.ts';
+import { log } from './log.ts';
+
+// Districts and nearby towns of a profile's town, from OpenStreetMap (Overpass), offered as
+// one-tap zones in the profile. Only the town's name and centre are sent out, never the home.
+// One query per town every CACHE_DAYS; a failed query isn't cached (tried again next time).
+
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const CACHE_DAYS = 90;
+/** Districts only this close to the centre: further out the tags mostly name farmsteads */
+const DISTRICT_KM = 8;
+const MAX_DISTRICTS = 40;
+const MAX_TOWNS = 60;
+
+interface OverpassNode {
+  lat: number;
+  lon: number;
+  tags?: Record<string, string>;
+}
+
+async function overpass(query: string): Promise<OverpassNode[]> {
+  let last: unknown;
+  for (const url of OVERPASS) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'User-Agent': `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
+      const data = (await res.json()) as { elements?: OverpassNode[] };
+      if (!Array.isArray(data.elements)) throw new Error('Overpass: unexpected answer');
+      return data.elements;
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
+/** Unique names, nearest first */
+function nearest(nodes: OverpassNode[], centre: Coords, skip: string, max: number): NearPlace[] {
+  const seen = new Set([normalize(skip)]);
+  return nodes
+    .map((n) => ({ name: n.tags?.name?.trim() ?? '', km: Math.round(haversineKm(centre, n) * 10) / 10 }))
+    .filter((p) => p.name)
+    .sort((a, b) => a.km - b.km)
+    .filter((p) => {
+      const key = normalize(p.name);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, max);
+}
+
+const inFlight = new Map<string, Promise<AreaPlaces>>();
+
+export function areaPlaces(town: string, radiusKm: number): Promise<AreaPlaces> {
+  const radius = Math.max(2, Math.min(50, Math.round(radiusKm)));
+  const key = `${normalize(town)}|${radius}`;
+  const cached = getAreaPlaces(key);
+  if (cached && Date.now() - Date.parse(cached.checked_at) < CACHE_DAYS * 86_400_000) {
+    return Promise.resolve(JSON.parse(cached.data) as AreaPlaces);
+  }
+  let pending = inFlight.get(key);
+  if (!pending) {
+    pending = lookup(town, radius, key).finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
+  }
+  return pending;
+}
+
+async function lookup(town: string, radius: number, key: string): Promise<AreaPlaces> {
+  const empty = (note: string): AreaPlaces => ({ town, districts: [], towns: [], note });
+  const centre = await placeCoords(town);
+  if (!centre) return empty(`Non trovo "${town}" su OpenStreetMap.`);
+  const at = `${centre.lat.toFixed(5)},${centre.lon.toFixed(5)}`;
+  const districtKm = Math.min(DISTRICT_KM, radius);
+  const query = '[out:json][timeout:25];('
+    + `node(around:${districtKm * 1000},${at})["place"~"^(suburb|quarter|neighbourhood)$"]["name"];`
+    + `node(around:${radius * 1000},${at})["place"~"^(city|town|village)$"]["name"];`
+    + ');out;';
+  try {
+    const nodes = await overpass(query);
+    const isDistrict = (n: OverpassNode) => /^(suburb|quarter|neighbourhood)$/.test(n.tags?.place ?? '');
+    const result: AreaPlaces = {
+      town,
+      districts: nearest(nodes.filter(isDistrict), centre, town, MAX_DISTRICTS),
+      towns: nearest(nodes.filter((n) => !isDistrict(n)), centre, town, MAX_TOWNS),
+    };
+    saveAreaPlaces(key, result);
+    return result;
+  } catch (err) {
+    log('[areas]', err instanceof Error ? err.message : err);
+    return empty('OpenStreetMap non risponde ora: riprova più tardi.');
+  }
+}

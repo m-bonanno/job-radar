@@ -74,6 +74,13 @@ db.exec(`
   );
 
   -- Job locations ("Corciano (PG)") geocoded on OpenStreetMap, cached
+  -- Districts and nearby towns of a profile's town (OpenStreetMap), JSON AreaPlaces, cached
+  CREATE TABLE IF NOT EXISTS area_places (
+    key         TEXT PRIMARY KEY,           -- normalized town | radius km
+    data        TEXT NOT NULL,
+    checked_at  TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS geo_places (
     key         TEXT PRIMARY KEY,           -- normalized location
     found       INTEGER NOT NULL,
@@ -420,6 +427,18 @@ export function savePlace(key: string, coords: { lat: number; lon: number } | nu
      ON CONFLICT (key) DO UPDATE SET found = excluded.found, lat = excluded.lat, lon = excluded.lon,
        checked_at = excluded.checked_at`,
   ).run(key, coords ? 1 : 0, coords?.lat ?? null, coords?.lon ?? null, now());
+}
+
+export function getAreaPlaces(key: string): { data: string; checked_at: string } | undefined {
+  return db.prepare('SELECT data, checked_at FROM area_places WHERE key = ?').get(key) as
+    { data: string; checked_at: string } | undefined;
+}
+
+export function saveAreaPlaces(key: string, data: unknown): void {
+  db.prepare(
+    `INSERT INTO area_places (key, data, checked_at) VALUES (?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET data = excluded.data, checked_at = excluded.checked_at`,
+  ).run(key, JSON.stringify(data), now());
 }
 
 export function setDistance(jobId: string, profileId: string, km: number | null, precise: boolean): void {

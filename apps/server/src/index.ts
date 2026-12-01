@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import { assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
-import type { Match, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
+import type { AreaPlaces, Match, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
@@ -10,6 +10,7 @@ import {
   saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
+import { areaPlaces } from './areas.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
@@ -41,6 +42,13 @@ app.addHook('onRequest', accessHook);
 // ---- API -------------------------------------------------------------------
 
 app.get('/api/profiles', async () => listProfiles());
+
+// Districts and nearby towns of the profile's town (OpenStreetMap, cached): zone suggestions
+app.get<{ Querystring: { profile?: string } }>('/api/areas', async (req, reply): Promise<AreaPlaces | undefined> => {
+  const profile = getProfile(req.query.profile ?? '');
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  return areaPlaces(profile.location.searchWhere, profile.location.radiusKm);
+});
 
 const HOME_NOT_FOUND = 'Indirizzo non trovato: controlla via e numero civico';
 const MAPS_DOWN = 'Servizio mappe non raggiungibile: riprovo più tardi';

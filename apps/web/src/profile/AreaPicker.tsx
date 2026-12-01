@@ -1,46 +1,87 @@
-import type { Profile } from '../api.ts';
+import { useEffect, useState } from 'react';
+import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
 import { TermsPicker } from './TermsPicker.tsx';
 
 type Loc = Profile['location'];
 
 const has = (list: string[], p: string) => list.some((x) => x.toLowerCase() === p.toLowerCase());
 const without = (list: string[], p: string) => list.filter((x) => x.toLowerCase() !== p.toLowerCase());
-const MAX_SUGGESTIONS = 24;
+const MAX_SEEN = 24;
+const km = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`;
 
 /**
- * Accepted zones, with one-tap suggestions from the places in the postings found so far,
- * and excluded zones as a separate list. A zone is never both.
+ * Accepted zones: one-tap chips for the districts and nearby towns of the profile's town
+ * (OpenStreetMap) and for the places of the postings found so far, plus free text.
+ * Excluded zones are a separate list; a zone is never both.
  */
-export function AreaPicker(props: { location: Loc; seenPlaces: string[]; onChange: (l: Loc) => void }) {
-  const { location, seenPlaces, onChange } = props;
+export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces: string[]; onChange: (l: Loc) => void }) {
+  const { profileId, location, seenPlaces, onChange } = props;
   const allowed = location.allowedPlaces;
   const blocked = location.blockedPlaces ?? [];
-  const suggestions = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p)).slice(0, MAX_SUGGESTIONS);
+  const [areas, setAreas] = useState<AreaPlaces | null | undefined>();
 
-  const setAllowed = (list: string[]) =>
-    onChange({ ...location, allowedPlaces: list, blockedPlaces: blocked.filter((b) => !has(list, b)) });
+  // Asked again when the saved town or radius changes (the server caches the answer)
+  useEffect(() => {
+    let alive = true;
+    setAreas(undefined);
+    api.areas(profileId).then((a) => alive && setAreas(a)).catch(() => alive && setAreas(null));
+    return () => {
+      alive = false;
+    };
+  }, [profileId, location.searchWhere, location.radiusKm]);
+
+  const osmNames = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].map((p) => p.name);
+  const seen = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p) && !has(osmNames, p)).slice(0, MAX_SEEN);
+  const others = allowed.filter((p) => !has(osmNames, p));
+
+  const toggle = (p: string) => {
+    if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p) });
+    else onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
+  };
+  const setOthers = (list: string[]) => {
+    const kept = allowed.filter((p) => has(osmNames, p));
+    const added = list.filter((p) => !has(kept, p));
+    onChange({ ...location, allowedPlaces: [...kept, ...added], blockedPlaces: blocked.filter((b) => !has(added, b)) });
+  };
   const setBlocked = (list: string[]) =>
     onChange({ ...location, blockedPlaces: list, allowedPlaces: allowed.filter((a) => !has(list, a)) });
-  const add = (p: string) => onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
+
+  const group = (title: string, places: NearPlace[]) => places.length > 0 && (
+    <div className="zone-group">
+      <h4>{title}</h4>
+      <div className="chips">
+        {/* Excluded places are listed only under "Zone da escludere" */}
+        {places.filter((p) => !has(blocked, p.name)).map((p) => (
+          <button key={p.name} type="button" className="place" aria-pressed={has(allowed, p.name)}
+            title={`${km(p.km)} dal centro di ${areas?.town}`} onClick={() => toggle(p.name)}>
+            {p.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="area">
-      <div className="zone-group">
-        <h4>Zone accettate</h4>
-        <p className="hint">Paesi, città o quartieri in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.</p>
-        <TermsPicker terms={allowed} onChange={setAllowed} label="Zone accettate" placeholder="Aggiungi un paese o una zona…" />
-      </div>
-      {suggestions.length > 0 && (
+      <p className="hint">Tocca le zone in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.</p>
+      {areas === undefined && <p className="muted small">Cerco quartieri e paesi vicini a {location.searchWhere}…</p>}
+      {areas?.note && <p className="muted small">{areas.note}</p>}
+      {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
+      {areas && group(`Paesi e frazioni vicini (entro ${location.radiusKm} km)`, areas.towns)}
+      {seen.length > 0 && (
         <div className="zone-group">
-          <h4>Zone trovate negli annunci</h4>
-          <p className="hint">Tocca una zona per accettarla.</p>
+          <h4>Trovate negli annunci</h4>
           <div className="chips">
-            {suggestions.map((p) => (
-              <button key={p} type="button" className="place" aria-pressed={false} onClick={() => add(p)}>+ {p}</button>
+            {seen.map((p) => (
+              <button key={p} type="button" className="place" aria-pressed={false} onClick={() => toggle(p)}>{p}</button>
             ))}
           </div>
         </div>
       )}
+      <div className="zone-group">
+        <h4>Altre zone accettate</h4>
+        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Aggiungi un paese o una zona…" />
+      </div>
       <div className="zone-group">
         <h4>Zone da escludere</h4>
         <p className="hint">Scartate anche quando l'annuncio dice solo "{location.searchWhere}" ma la descrizione le nomina.</p>
