@@ -130,8 +130,8 @@ export async function jobDistance(
 
 /** For the LLM prompt */
 export function describeDistance(d: Distance | null): string {
-  if (!d) return 'Distance from her home: unknown.';
-  return `Distance from her home: ~${d.km < 10 ? d.km : Math.round(d.km)} km in a straight line (${d.precise ? 'company address' : 'town centre'}).`;
+  if (!d) return 'Distance from the candidate\'s home: unknown.';
+  return `Distance from the candidate's home: ~${d.km < 10 ? d.km : Math.round(d.km)} km in a straight line (${d.precise ? 'company address' : 'town centre'}).`;
 }
 
 // One recompute at a time; a request during a run starts another one when it ends

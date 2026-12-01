@@ -43,10 +43,10 @@ const FULL_TIME_HOURS = 40;
  * call centres, factories) are left out: no estimate is better than a wrong one.
  */
 const ROLE_LEVEL: Record<string, number> = {
-  'Segretaria': 4, 'Receptionist': 4, 'Impiegata amministrativa': 4, 'Addetta front office': 4,
-  'Addetta back office': 4, 'Addetta accoglienza': 5, 'Centralinista': 5, 'Addetta inserimento dati': 5,
-  'Contabile': 3, 'Customer care': 4, 'Commessa': 4, 'Addetta vendite': 4, 'Cassiera': 4, 'Banconista': 4,
-  'Scaffalista': 5, 'Magazziniera': 5, 'Addetta logistica': 5,
+  'Segretario/a': 4, 'Receptionist': 4, 'Impiegato/a amministrativo/a': 4, 'Addetto/a front office': 4,
+  'Addetto/a back office': 4, 'Addetto/a accoglienza': 5, 'Centralinista': 5, 'Addetto/a inserimento dati': 5,
+  'Contabile': 3, 'Customer care': 4, 'Commesso/a': 4, 'Addetto/a vendite': 4, 'Cassiere/a': 4, 'Banconista': 4,
+  'Scaffalista': 5, 'Magazziniere/a': 5, 'Addetto/a logistica': 5,
 };
 
 const isCommercio = (ccnl: string | null | undefined) => !!ccnl && /commerci|terziari|distribuzion|confcommercio/i.test(ccnl);

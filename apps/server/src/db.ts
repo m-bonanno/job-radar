@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
-import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency } from '../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../shared/types.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
@@ -131,6 +131,20 @@ addColumn('matches', 'work_lon', 'REAL');
 // Door-to-door minutes by bus with the profile's default hours, and what it was computed for
 addColumn('matches', 'bus_minutes', 'INTEGER');
 addColumn('matches', 'bus_key', 'TEXT');
+
+// Role labels were feminine before they became "/a" forms: convert the stored ones (idempotent, cheap)
+{
+  const old = Object.keys(ROLE_RENAMES);
+  const rows = db.prepare(`SELECT job_id, profile_id, roles FROM matches WHERE roles IS NOT NULL`).all() as {
+    job_id: string; profile_id: string; roles: string;
+  }[];
+  const update = db.prepare('UPDATE matches SET roles = ? WHERE job_id = ? AND profile_id = ?');
+  for (const r of rows) {
+    const roles = JSON.parse(r.roles) as string[];
+    if (!roles.some((x) => old.includes(x))) continue;
+    update.run(JSON.stringify(roles.map((x) => ROLE_RENAMES[x] ?? x)), r.job_id, r.profile_id);
+  }
+}
 
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();

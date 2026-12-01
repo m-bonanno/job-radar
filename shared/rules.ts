@@ -30,18 +30,42 @@ export const RESEND_SPACING_S = 3;
 export const COMPANY_WINDOW_DAYS = 21;
 
 /**
- * Roles a posting can hire for: a closed list, so the LLM can only pick real ones (feminine
- * forms: the app is for one candidate). Shown as tags under the title, most specific first.
+ * Roles a posting can hire for: a closed list, so the LLM can only pick real ones (gender-neutral
+ * "/a" forms, as Italian job ads write them). Shown as tags under the title, most specific first.
  */
 export const JOB_ROLES = [
-  'Segretaria', 'Receptionist', 'Impiegata amministrativa', 'Addetta front office', 'Addetta back office',
-  'Addetta accoglienza', 'Centralinista', 'Addetta inserimento dati', 'Contabile', 'Assistente alla poltrona',
-  'Operatrice call center', 'Customer care', 'Commessa', 'Addetta vendite', 'Cassiera', 'Banconista',
-  'Scaffalista', 'Magazziniera', 'Addetta logistica', 'Addetta pulizie', 'Cameriera', 'Barista', 'Aiuto cuoca',
-  'Receptionist hotel', 'Hostess / promoter', 'Operaia', 'Addetta produzione', 'OSS / assistenza', 'Educatrice',
-  'Agente di commercio', 'Consulente commerciale', 'Autista', 'Tecnica / specialista', 'Responsabile / manager',
-  'Altro',
+  'Segretario/a', 'Receptionist', 'Impiegato/a amministrativo/a', 'Addetto/a front office', 'Addetto/a back office',
+  'Addetto/a accoglienza', 'Centralinista', 'Addetto/a inserimento dati', 'Contabile', 'Assistente alla poltrona',
+  'Operatore/trice call center', 'Customer care', 'Commesso/a', 'Addetto/a vendite', 'Cassiere/a', 'Banconista',
+  'Scaffalista', 'Magazziniere/a', 'Addetto/a logistica', 'Addetto/a pulizie', 'Cameriere/a', 'Barista', 'Aiuto cuoco/a',
+  'Receptionist hotel', 'Hostess / steward / promoter', 'Operaio/a', 'Addetto/a produzione', 'OSS / assistenza',
+  'Educatore/trice', 'Agente di commercio', 'Consulente commerciale', 'Autista', 'Tecnico/a / specialista',
+  'Responsabile / manager', 'Altro',
 ] as const;
+
+/** Earlier (feminine) role labels and their current names: stored roles are converted at startup */
+export const ROLE_RENAMES: Record<string, string> = {
+  'Segretaria': 'Segretario/a',
+  'Impiegata amministrativa': 'Impiegato/a amministrativo/a',
+  'Addetta front office': 'Addetto/a front office',
+  'Addetta back office': 'Addetto/a back office',
+  'Addetta accoglienza': 'Addetto/a accoglienza',
+  'Addetta inserimento dati': 'Addetto/a inserimento dati',
+  'Operatrice call center': 'Operatore/trice call center',
+  'Commessa': 'Commesso/a',
+  'Addetta vendite': 'Addetto/a vendite',
+  'Cassiera': 'Cassiere/a',
+  'Magazziniera': 'Magazziniere/a',
+  'Addetta logistica': 'Addetto/a logistica',
+  'Addetta pulizie': 'Addetto/a pulizie',
+  'Cameriera': 'Cameriere/a',
+  'Aiuto cuoca': 'Aiuto cuoco/a',
+  'Hostess / promoter': 'Hostess / steward / promoter',
+  'Operaia': 'Operaio/a',
+  'Addetta produzione': 'Addetto/a produzione',
+  'Educatrice': 'Educatore/trice',
+  'Tecnica / specialista': 'Tecnico/a / specialista',
+};
 export type JobRole = (typeof JOB_ROLES)[number];
 
 /** "6,4 km" under 10 km, "23 km" from there */

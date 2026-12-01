@@ -70,7 +70,7 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
         {(m.userState === 'new' || m.userState === 'saved') && (
           <button type="button" className="btn" disabled={state.busy}
             onClick={() => state.run(async () => onChange(await api.setState(m, 'applied')))}>
-            <Icon d={ICON.check} /> Candidata
+            <Icon d={ICON.check} /> Candidatura inviata
           </button>
         )}
         {m.status === 'scored' && (

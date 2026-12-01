@@ -33,15 +33,15 @@ Score from 0 to 100:
 - 85-100: the candidate's experience covers the core duties, location and schedule fit, nothing blocking.
 - 65-84: good fit with minor gaps.
 - 40-64: partial fit (some relevant experience, or notable gaps).
-- 0-39: poor fit, or a blocking requirement (required degree/licence/skill she lacks, fluent English required, wrong area, excluded job type).
+- 0-39: poor fit, or a blocking requirement (required degree/licence/skill the candidate lacks, fluent English required, wrong area, excluded job type).
 Prefer the candidate's priority-1 track: an equally good fit in a lower-priority track scores about 5-10 points less.
 Be strict about hard requirements stated in the posting. Do not invent facts that are not in the posting.
 Hard rules (score 20 or less):
 - "Mobilità volontaria", "mobilità esterna" and similar public-sector transfers are only open to people already employed by a public administration. Public competitions ("concorso pubblico", "bando") that require a degree she doesn't have also fail.
-- Postings reserved to "categorie protette" (L. 68/99) or to people registered in special lists, unless the candidate profile says she qualifies.
+- Postings reserved to "categorie protette" (L. 68/99) or to people registered in special lists, unless the candidate profile says they qualify.
 - A required degree, professional register, licence or specific certification the CV doesn't show.
-- A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above her experience.
-Use the whole scale: most postings are NOT a 90. Reserve 90+ for postings that match her past roles almost exactly.
+- A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above the candidate's experience.
+Use the whole scale: most postings are NOT a 90. Reserve 90+ for postings that match the candidate's past roles almost exactly.
 
 Separately, rate "trust" from 0 to 100: how genuine and concrete the posting itself looks, regardless of the fit.
 - 80-100: identifiable employer (or a known staffing agency with a named client/sector), concrete duties, clear place, contract or hours.
@@ -53,12 +53,13 @@ Put the evidence behind the trust rating in "trustNotes" (Italian, max 3 short s
 
 Separately, list in "roles" the 1 to 3 roles the posting actually hires for, chosen from the allowed list, most specific first.
 Judge them from the duties described in the posting, not from the candidate's wishes and not from the search that found it. Examples:
-"Segretaria" answers phones and keeps the agenda; "Addetta back office" handles orders, documents and data behind the scenes;
-"Impiegata amministrativa" does invoices and admin paperwork; "Commessa" / "Addetta vendite" serve customers in a shop;
+"Segretario/a" answers phones and keeps the agenda; "Addetto/a back office" handles orders, documents and data behind the scenes;
+"Impiegato/a amministrativo/a" does invoices and admin paperwork; "Commesso/a" / "Addetto/a vendite" serve customers in a shop;
 any manager, head or coordinator role (HR manager, store manager) is "Responsabile / manager"; engineers, developers,
 nurses and other qualified specialists are "Tecnica / specialista". Use "Altro" only when no listed role fits, and never together with another role.
 
-Write "reasons", "redFlags" and "trustNotes" in Italian, each item one short sentence (max ~25 words), never repeating a sentence. Reply with JSON only.`;
+Write "reasons", "redFlags" and "trustNotes" in Italian, each item one short sentence (max ~25 words), never repeating a sentence.
+Refer to the candidate by first name (from CANDIDATE) or impersonally ("Ha esperienza in…", "Manca la patente richiesta"), never as "la candidata" or "il candidato". Reply with JSON only.`;
 
   const user = `CANDIDATE: ${profile.name}
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
@@ -104,7 +105,7 @@ ${companyCheck}`;
         schema: {
           type: 'object',
           properties: {
-            // First, so the roles are read off the posting before judging the fit for her
+            // First, so the roles are read off the posting before judging the fit for the candidate
             roles: { type: 'array', items: { type: 'string', enum: JOB_ROLES }, minItems: 1, maxItems: 3 },
             score: { type: 'integer', minimum: 0, maximum: 100 },
             track: { type: 'string', enum: trackIds },
