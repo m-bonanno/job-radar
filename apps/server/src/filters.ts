@@ -1,7 +1,7 @@
 import { normalize } from './db.ts';
 import type { Profile } from './types.ts';
 
-const REMOTE = /\b(remote|da remoto|smart working|telelavoro|full remote)\b/;
+export const REMOTE = /\b(remote|da remoto|smart working|telelavoro|full remote)\b/;
 
 interface FilterInput {
   title: string;

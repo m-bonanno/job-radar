@@ -38,6 +38,11 @@ export interface Profile {
   /** CV files relative to private/ */
   cvFiles: string[];
   notify: { telegram: boolean; minScore: number };
+  /**
+   * Home address, geocoded once by the server (OpenStreetMap). The coordinates stay in the
+   * profile file: distances to jobs are computed locally, never sent anywhere.
+   */
+  home?: { address: string; lat?: number; lon?: number };
 }
 
 /** A job as seen by one profile: the job, its score and what the user did with it */
@@ -73,6 +78,10 @@ export interface Match {
   telegramMessageId: number | null;
   /** Roles the posting hires for, picked by the LLM from JOB_ROLES (empty until scored) */
   roles: string[];
+  /** Straight-line distance from the candidate's home, null when unknown (no home, remote, place not found) */
+  distanceKm: number | null;
+  /** True when measured to the company's address, false when to the town or district centre */
+  distancePrecise: boolean;
 }
 
 export interface SourceStatus {

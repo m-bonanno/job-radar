@@ -11,7 +11,7 @@ import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
 type ArchiveView = 'hidden' | 'filtered';
 
-const DEFAULTS: ToolbarFilters = { track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true };
+const DEFAULTS: ToolbarFilters = { track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0 };
 
 export function JobsView(props: { profile: Profile; matches: Match[]; onChange: (m: Match) => void }) {
   const { profile, matches, onChange } = props;
@@ -42,10 +42,10 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     () => filterMatches(matches, { bucket: current, query, ...filters, place }),
     [matches, current, query, filters, place],
   );
-  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all';
+  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0;
   const showAll = () => {
     setQuery('');
-    setFilters({ track: 'all', place: 'all', minScore: 0, hideFluff: false });
+    setFilters({ track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 });
   };
 
   const tabs: { id: View; label: string; count?: number }[] = [

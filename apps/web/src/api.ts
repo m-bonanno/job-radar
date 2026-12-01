@@ -17,7 +17,7 @@ const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.strin
 export const api = {
   profiles: () => call<Profile[]>('/api/profiles'),
   saveProfile: (p: Profile) =>
-    call<Profile & { searchStarted?: boolean; skipped?: PollSkip[] }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
+    call<Profile & { searchStarted?: boolean; skipped?: PollSkip[]; homeWarning?: string }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),
   /** One match with the full description */

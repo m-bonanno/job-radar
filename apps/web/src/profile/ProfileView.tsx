@@ -9,12 +9,17 @@ import { TermsPicker } from './TermsPicker.tsx';
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
 
-/** Compare and save trimmed lists */
-const normalize = (p: Profile): Profile => ({
-  ...p,
-  tracks: p.tracks.map((t) => ({ ...t, queries: clean(t.queries) })),
-  exclude: { ...p.exclude, keywords: clean(p.exclude.keywords) },
-});
+/** Compare and save trimmed lists (and no home when the address is empty) */
+const normalize = (p: Profile): Profile => {
+  const { home, ...rest } = p;
+  const address = home?.address.trim();
+  return {
+    ...rest,
+    tracks: p.tracks.map((t) => ({ ...t, queries: clean(t.queries) })),
+    exclude: { ...p.exclude, keywords: clean(p.exclude.keywords) },
+    ...(address && { home: { ...home, address } }),
+  };
+};
 
 /** Rendered with key={profile.id}: the draft starts from the profile and is replaced on save */
 export function ProfileView(props: { profile: Profile; telegramConfigured: boolean; onSaved: (p: Profile) => void }) {
@@ -23,12 +28,14 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
   const saving = useAction(6000);
   const rescore = useAction();
   const [confirmRescore, setConfirmRescore] = useState(false);
+  const [homeWarning, setHomeWarning] = useState<string>();
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const save = () => saving.run(async () => {
-    const { searchStarted, skipped, ...saved } = await api.saveProfile(normalize(draft));
+    const { searchStarted, skipped, homeWarning: warning, ...saved } = await api.saveProfile(normalize(draft));
+    setHomeWarning(warning);
     setDraft(saved);
     onSaved(saved);
     return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', skippedText(skipped)].filter(Boolean).join(' ');
@@ -50,6 +57,15 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
 
       <div className="section">
         <h2>Dove</h2>
+        <label className="field">
+          <span>Indirizzo di casa</span>
+          <small className="hint">Serve a calcolare la distanza di ogni annuncio (in linea d'aria). Resta solo su questo computer.</small>
+          <input type="text" value={draft.home?.address ?? ''} maxLength={200} autoComplete="street-address"
+            placeholder="Via, numero civico, CAP e città"
+            // The same address as saved keeps its position; a new one is looked up on save
+            onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
+          {homeStatus(profile, draft, homeWarning)}
+        </label>
         <AreaPicker location={draft.location} onChange={(location) => set('location', location)} />
         <label className="check">
           <input type="checkbox" checked={draft.location.allowRemote}
@@ -123,4 +139,12 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
       )}
     </section>
   );
+}
+
+/** Under the address: whether the saved address was placed on the map */
+function homeStatus(saved: Profile, draft: Profile, warning: string | undefined) {
+  const home = saved.home;
+  if (!home || draft.home?.address.trim() !== home.address) return null;
+  if (home.lat !== undefined) return <small className="home-status ok">Posizione trovata</small>;
+  return <small className="home-status bad">{warning ?? 'Indirizzo non trovato: controlla via e numero civico'}</small>;
 }

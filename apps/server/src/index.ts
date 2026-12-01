@@ -11,6 +11,7 @@ import {
 } from './db.ts';
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
+import { geocodeAddress, recomputeDistances } from './geo.ts';
 import {
   isRunning, notifyKey, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
@@ -39,12 +40,47 @@ app.addHook('onRequest', accessHook);
 
 app.get('/api/profiles', async () => listProfiles());
 
+const HOME_NOT_FOUND = 'Indirizzo non trovato: controlla via e numero civico';
+const MAPS_DOWN = 'Servizio mappe non raggiungibile: riprovo più tardi';
+
+/**
+ * Give the profile's home its coordinates: the ones already known for the same address,
+ * else one lookup of the address (the only time it leaves this machine). Returns a warning
+ * for the UI when the address can't be placed.
+ */
+async function locateHome(profile: Profile, before: Profile | undefined): Promise<string | undefined> {
+  const home = profile.home;
+  if (!home) return undefined;
+  delete home.lat;
+  delete home.lon;
+  const known = before?.home;
+  if (known?.address === home.address && known.lat !== undefined && known.lon !== undefined) {
+    home.lat = known.lat;
+    home.lon = known.lon;
+    return undefined;
+  }
+  try {
+    const coords = await geocodeAddress(home.address);
+    if (!coords) return HOME_NOT_FOUND;
+    home.lat = coords.lat;
+    home.lon = coords.lon;
+    return undefined;
+  } catch (err) {
+    log('[geo] home:', err instanceof Error ? err.message : err);
+    return MAPS_DOWN;
+  }
+}
+
 app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (req, reply) => {
   const before = getProfile(req.params.id);
   if (!before) return reply.code(404).send({ error: 'profilo non trovato' });
   const profile = validateProfile(req.body, before.id);
   if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+  // Coordinates never come from the client: kept for the same address, else looked up again
+  const homeWarning = await locateHome(profile, before);
   saveProfile(profile);
+  const homeKey = (p: Profile) => JSON.stringify(p.home ?? null);
+  if (homeKey(before) !== homeKey(profile)) void recomputeDistances(profile);
 
   // Alerts switched on: remember when, so only jobs found from now on are sent
   if (profile.notify.telegram && (!before.notify.telegram || !getSetting(notifyKey(profile.id)))) {
@@ -72,7 +108,7 @@ app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (r
   const searchStarted = searchChanged && skipped.length < enabled.length;
 
   broadcast('jobs', {});
-  return { ...profile, searchStarted, skipped };
+  return { ...profile, searchStarted, skipped, homeWarning };
 });
 
 app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, reply) => {
@@ -236,3 +272,21 @@ log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 startPolling();
 startPruning();
 void runScorer();
+void initDistances();
+
+/** A home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
+async function initDistances(): Promise<void> {
+  for (const profile of listProfiles()) {
+    if (!profile.home) continue;
+    if (profile.home.lat === undefined) {
+      const warning = await locateHome(profile, undefined);
+      if (warning) {
+        log(`[geo] ${profile.id}: ${warning}`);
+        continue;
+      }
+      saveProfile(profile);
+      log(`[geo] ${profile.id}: home located`);
+    }
+    await recomputeDistances(profile);
+  }
+}

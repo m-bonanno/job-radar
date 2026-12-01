@@ -71,6 +71,15 @@ db.exec(`
     address     TEXT,
     checked_at  TEXT NOT NULL
   );
+
+  -- Job locations ("Corciano (PG)") geocoded on OpenStreetMap, cached
+  CREATE TABLE IF NOT EXISTS geo_places (
+    key         TEXT PRIMARY KEY,           -- normalized location
+    found       INTEGER NOT NULL,
+    lat         REAL,
+    lon         REAL,
+    checked_at  TEXT NOT NULL
+  );
 `);
 
 // Columns added after the first release
@@ -96,6 +105,12 @@ addColumn('jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('jobs', 'company_norm', 'TEXT');
 // Roles the posting hires for (JSON array, from the LLM)
 addColumn('matches', 'roles', 'TEXT');
+// Straight-line distance from the profile's home; precise = measured to the company's address
+addColumn('matches', 'distance_km', 'REAL');
+addColumn('matches', 'distance_precise', 'INTEGER NOT NULL DEFAULT 0');
+// Company position from OpenStreetMap
+addColumn('companies', 'lat', 'REAL');
+addColumn('companies', 'lon', 'REAL');
 
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -182,16 +197,17 @@ export function getJob(id: string): JobRow | undefined {
 
 /**
  * Forget jobs first seen more than KEEP_DAYS ago (their matches go with them), except
- * the ones saved or applied to; and company lookups as old as that.
+ * the ones saved or applied to; and company and place lookups as old as that.
  */
-export function pruneOld(): { jobs: number; companies: number } {
+export function pruneOld(): { jobs: number; companies: number; places: number } {
   const before = daysAgo(KEEP_DAYS);
   const jobs = db.prepare(
     `DELETE FROM jobs WHERE first_seen_at < ? AND NOT EXISTS (
        SELECT 1 FROM matches m WHERE m.job_id = jobs.id AND m.user_state IN ('saved', 'applied'))`,
   ).run(before);
   const companies = db.prepare('DELETE FROM companies WHERE checked_at < ?').run(before);
-  return { jobs: Number(jobs.changes), companies: Number(companies.changes) };
+  const places = db.prepare('DELETE FROM geo_places WHERE checked_at < ?').run(before);
+  return { jobs: Number(jobs.changes), companies: Number(companies.changes), places: Number(places.changes) };
 }
 
 export function setJobDescription(id: string, description: string): void {
@@ -299,6 +315,8 @@ export interface CompanyRow {
   osm_name: string | null;
   osm_type: string | null;
   address: string | null;
+  lat: number | null;
+  lon: number | null;
   checked_at: string;
 }
 
@@ -312,10 +330,50 @@ export function getCompany(key: string): CompanyRow | undefined {
 
 export function saveCompany(row: Omit<CompanyRow, 'checked_at'>): void {
   db.prepare(
-    `INSERT INTO companies (key, found, osm_name, osm_type, address, checked_at) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO companies (key, found, osm_name, osm_type, address, lat, lon, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (key) DO UPDATE SET found = excluded.found, osm_name = excluded.osm_name,
-       osm_type = excluded.osm_type, address = excluded.address, checked_at = excluded.checked_at`,
-  ).run(row.key, row.found, row.osm_name, row.osm_type, row.address, now());
+       osm_type = excluded.osm_type, address = excluded.address, lat = excluded.lat, lon = excluded.lon,
+       checked_at = excluded.checked_at`,
+  ).run(row.key, row.found, row.osm_name, row.osm_type, row.address, row.lat, row.lon, now());
+}
+
+// ---- places and distances --------------------------------------------------
+
+export interface PlaceRow {
+  key: string;
+  found: number;
+  lat: number | null;
+  lon: number | null;
+  checked_at: string;
+}
+
+export function getPlace(key: string): PlaceRow | undefined {
+  return db.prepare('SELECT * FROM geo_places WHERE key = ?').get(key) as PlaceRow | undefined;
+}
+
+export function savePlace(key: string, coords: { lat: number; lon: number } | null): void {
+  db.prepare(
+    `INSERT INTO geo_places (key, found, lat, lon, checked_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET found = excluded.found, lat = excluded.lat, lon = excluded.lon,
+       checked_at = excluded.checked_at`,
+  ).run(key, coords ? 1 : 0, coords?.lat ?? null, coords?.lon ?? null, now());
+}
+
+export function setDistance(jobId: string, profileId: string, km: number | null, precise: boolean): void {
+  db.prepare('UPDATE matches SET distance_km = ?, distance_precise = ? WHERE job_id = ? AND profile_id = ?')
+    .run(km, precise ? 1 : 0, jobId, profileId);
+}
+
+/** Every match of a profile with what its distance is measured to: the company's position or the job's location */
+export function matchesForDistance(profileId: string): {
+  job_id: string; title: string; location: string | null; company_lat: number | null; company_lon: number | null;
+}[] {
+  return db.prepare(
+    `SELECT m.job_id, j.title, j.location, c.lat AS company_lat, c.lon AS company_lon
+     FROM matches m JOIN jobs j ON j.id = m.job_id
+     LEFT JOIN companies c ON c.key = j.company_key AND c.found = 1
+     WHERE m.profile_id = ?`,
+  ).all(profileId) as never;
 }
 
 /** Other postings by the same company seen in the last `days` days */
@@ -466,6 +524,8 @@ function toView(r: Record<string, unknown>): MatchView {
     companyPostings: Number(r.company_postings ?? 0),
     telegramMessageId: r.telegram_message_id as number | null,
     roles: parse(r.roles),
+    distanceKm: (r.distance_km as number | null) ?? null,
+    distancePrecise: r.distance_precise === 1,
   };
 }
 

@@ -2,8 +2,9 @@ import type { Match } from '../../../shared/types.ts';
 import {
   clearNotifyError, createMatch, deferAttempt, deferMatch, failedAlerts, getJob, getMatch, getSetting,
   markNotified, markNotifyFailed, nextPendingMatch, pendingCount, pruneOld, recordDetailsAttempt,
-  recordSourceRun, saveError, saveScore, saveScorerFilter, setJobDescription, sourceStatuses, upsertJob,
+  recordSourceRun, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
+import { describeDistance, jobDistance } from './geo.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
@@ -95,8 +96,10 @@ export function triggerPoll(source: Source): PollSkip | undefined {
 export function startPruning(): void {
   const prune = () => {
     try {
-      const { jobs, companies } = pruneOld();
-      if (jobs || companies) log(`[prune] removed ${jobs} old jobs, ${companies} old company lookups`);
+      const { jobs, companies, places } = pruneOld();
+      if (jobs || companies || places) {
+        log(`[prune] removed ${jobs} old jobs, ${companies} old company lookups, ${places} old place lookups`);
+      }
     } catch (err) {
       log('[prune]', err);
     }
@@ -202,7 +205,9 @@ export async function runScorer(): Promise<never> {
         saveScorerFilter(next, reason);
       } else {
         const check = await checkCompany(job, profile.location.searchWhere);
-        const score = await scoreJob(job, profile, describeCheck(check));
+        const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
+        setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
+        const score = await scoreJob(job, profile, describeCheck(check), describeDistance(distance));
         // Dropped when the profile was saved or a rescore started while scoring
         if (saveScore(next, score)) await maybeNotify(job.id, profile);
         else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);

@@ -1,17 +1,13 @@
 import { companyPostings, getCompany, normalize, saveCompany, setJobCompanyKey, type JobRow } from './db.ts';
-import { VERSION } from './config.ts';
-import { throttle } from './sources/http.ts';
+import { coordsOf, nominatim, type Coords, type NominatimHit } from './geo.ts';
 import { log } from './log.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
 // - OpenStreetMap (Nominatim): is there a business with this name in the town?
-//   Policy: max 1 request/second, identifying User-Agent, results cached.
+//   Policy: max 1 request/second, identifying User-Agent, results cached (see geo.ts).
 // - Our own database: how many different postings this company published recently.
 
-const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const CACHE_DAYS = 30;
-const wait = throttle(1100);
-const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
 
 // Staffing agencies and aggregators: real companies, but the employer is someone else
 const AGENCIES = /\b(adecco|randstad|gi group|manpower|umana|openjobmetis|synergie|etjca|temporary|orienta|lavoropiu|during|e work|ework|start people|staff spa|maw|tempor|impiegando|jobtech|kelly)\b/;
@@ -19,7 +15,7 @@ const AGENCIES = /\b(adecco|randstad|gi group|manpower|umana|openjobmetis|synerg
 export interface CompanyCheck {
   name: string;
   isAgency: boolean;
-  osm: { found: boolean; name?: string | null; type?: string | null; address?: string | null } | null;
+  osm: { found: boolean; name?: string | null; type?: string | null; address?: string | null; coords?: Coords | null } | null;
   recentPostings: { title: string; location: string | null }[];
 }
 
@@ -45,27 +41,12 @@ export function sameName(company: string, osmName: string, where = ''): boolean 
   return a.some((t) => t.length >= 4 && b.includes(t));
 }
 
-interface NominatimHit {
-  name?: string;
-  category?: string;
-  type?: string;
-  display_name: string;
-}
-
 // Streets, towns and areas share names with companies ("Via Rossi", "Corciano"): not a business
 const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natural', 'waterway', 'railway']);
 
 /** One Nominatim search; throws when the service doesn't answer properly (not cached then) */
 async function lookup(company: string, where: string): Promise<NominatimHit | undefined> {
-  await wait();
-  const params = new URLSearchParams({ format: 'jsonv2', limit: '5', countrycodes: 'it', q: `${company}, ${where}` });
-  const res = await fetch(`${NOMINATIM}?${params}`, {
-    headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
-  const hits = (await res.json()) as NominatimHit[];
-  if (!Array.isArray(hits)) throw new Error('Nominatim: unexpected answer');
+  const hits = await nominatim(`${company}, ${where}`);
   return hits.find((h) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where));
 }
 
@@ -76,7 +57,9 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   setJobCompanyKey(job.id, key);
 
   let cached = getCompany(key);
-  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000;
+  // (found before positions were stored: looked up again for its coordinates)
+  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000
+    || (cached.found === 1 && cached.lat === null);
   if (stale) {
     try {
       const hit = await lookup(job.company, where);
@@ -86,6 +69,8 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
         osm_name: hit?.name ?? null,
         osm_type: hit?.type ?? null,
         address: hit ? hit.display_name.split(',').slice(0, 5).join(',').trim() : null,
+        lat: coordsOf(hit)?.lat ?? null,
+        lon: coordsOf(hit)?.lon ?? null,
       });
       cached = getCompany(key);
     } catch (err) {
@@ -98,7 +83,12 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   return {
     name: job.company,
     isAgency: AGENCIES.test(normalize(job.company)),
-    osm: cached ? { found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address } : null,
+    osm: cached
+      ? {
+          found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address,
+          coords: cached.lat !== null && cached.lon !== null ? { lat: cached.lat, lon: cached.lon } : null,
+        }
+      : null,
     recentPostings: companyPostings(job.company),
   };
 }

@@ -87,6 +87,26 @@ function bool(v: unknown, field: string): boolean {
   return v;
 }
 
+function num(v: unknown, field: string, min: number, max: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
+    throw new Invalid(`${field}: deve essere un numero da ${min} a ${max}`);
+  }
+  return v;
+}
+
+/** Home address with its coordinates when known; undefined when no address is set */
+function home(v: unknown): Profile['home'] {
+  if (v === undefined) return undefined;
+  if (!isObj(v)) throw new Invalid('home: formato non valido');
+  const address = str(v.address, 'home.address', 200, { empty: true });
+  if (!address) return undefined;
+  if ((v.lat === undefined) !== (v.lon === undefined)) throw new Invalid('home: servono sia lat che lon');
+  return {
+    address,
+    ...(v.lat !== undefined && { lat: num(v.lat, 'home.lat', -90, 90), lon: num(v.lon, 'home.lon', -180, 180) }),
+  };
+}
+
 function track(v: unknown, i: number): Track {
   const f = `tracks[${i + 1}]`;
   if (!isObj(v)) throw new Invalid(`${f}: formato non valido`);
@@ -158,6 +178,8 @@ export function validateProfile(body: unknown, id: string): Profile | string {
         minScore: int(notify.minScore, 'notify.minScore', 0, 100),
       },
     };
+    const h = home(body.home);
+    if (h) profile.home = h;
     return profile;
   } catch (err) {
     if (err instanceof Invalid) return `Profilo non valido: ${err.message}`;

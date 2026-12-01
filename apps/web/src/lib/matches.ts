@@ -28,6 +28,8 @@ export interface Filters {
   place: string;
   query: string;
   hideFluff: boolean;
+  /** Max distance from home in km, 0 = any (jobs with no known distance always pass) */
+  maxKm: number;
 }
 
 export interface Filtered {
@@ -49,6 +51,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (bucket(m) !== f.bucket) continue;
     if (f.track !== 'all' && m.track !== f.track) continue;
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
+    if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
     if (q && !`${m.title} ${m.company ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
     if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;

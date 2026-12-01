@@ -9,7 +9,10 @@ export interface ToolbarFilters {
   place: string;
   minScore: number;
   hideFluff: boolean;
+  maxKm: number;
 }
+
+const MAX_KM = [5, 10, 15, 20, 30];
 
 export function JobsToolbar(props: {
   tabs: { id: View; label: string; count?: number }[];
@@ -30,6 +33,7 @@ export function JobsToolbar(props: {
   const changed = [
     f.track !== d.track,
     f.place !== d.place,
+    f.maxKm !== d.maxKm,
     props.inbox && f.minScore !== d.minScore,
     props.inbox && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
@@ -68,6 +72,14 @@ export function JobsToolbar(props: {
               <option value="all">Tutte le zone</option>
               {props.places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
             </select>
+          </label>
+          <label className="field">
+            <span>Distanza massima</span>
+            <select value={f.maxKm} onChange={(e) => set({ maxKm: Number(e.target.value) })}>
+              <option value={0}>Tutte</option>
+              {MAX_KM.map((km) => <option key={km} value={km}>Entro {km} km</option>)}
+            </select>
+            <small className="hint">In linea d'aria da casa. Gli annunci senza distanza restano visibili.</small>
           </label>
           {props.inbox && (
             <>

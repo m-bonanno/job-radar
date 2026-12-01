@@ -44,6 +44,11 @@ export const JOB_ROLES = [
 ] as const;
 export type JobRole = (typeof JOB_ROLES)[number];
 
+/** "6,4 km" under 10 km, "23 km" from there */
+export function formatKm(km: number): string {
+  return km < 10 ? `${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : `${Math.round(km)} km`;
+}
+
 /** Google Maps search (no API key needed) */
 export function mapsSearchUrl(query: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;

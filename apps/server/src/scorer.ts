@@ -22,7 +22,7 @@ export class LlmTransientError extends Error {}
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-export async function scoreJob(job: JobRow, profile: Profile, companyCheck: string): Promise<Score> {
+export async function scoreJob(job: JobRow, profile: Profile, companyCheck: string, distance: string): Promise<Score> {
   const trackIds = [...profile.tracks.map((t) => t.id), 'other'];
   const tracks = profile.tracks
     .map((t) => `- ${t.id}: ${t.label} (priority ${t.priority}${t.priority === 1 ? ', preferred' : ''})`)
@@ -77,6 +77,7 @@ JOB POSTING
 Title: ${job.title}
 Company: ${job.company ?? 'n/a'}
 Location: ${job.location ?? 'n/a'}
+${distance}
 Contract: ${job.contract ?? 'n/a'}
 Salary: ${job.salary ?? 'n/a'}
 Description:

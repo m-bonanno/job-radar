@@ -1,5 +1,5 @@
 import { memo, useId, useState } from 'react';
-import { jobMapsUrl, TRUST_LABEL, trustLevel } from '../../../../shared/rules.ts';
+import { formatKm, jobMapsUrl, TRUST_LABEL, trustLevel } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
@@ -16,11 +16,17 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   const maps = jobMapsUrl(m);
   const hasMore = m.reasons.length > 2 || m.redFlags.length > 1;
   const trust = m.trust === null ? undefined : trustLevel(m.trust);
+  const distance = m.distanceKm !== null && (
+    <span key="km" title={`In linea d'aria da casa (${m.distancePrecise ? "sede dell'azienda" : 'centro del paese'})`}>
+      {formatKm(m.distanceKm)}
+    </span>
+  );
   const facts = [
     m.company,
     m.location && (maps
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),
+    distance,
     m.contract,
     m.salary,
   ].filter(Boolean);

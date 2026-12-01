@@ -1,0 +1,151 @@
+import { VERSION } from './config.ts';
+import { getPlace, matchesForDistance, normalize, savePlace, setDistance } from './db.ts';
+import { broadcast } from './events.ts';
+import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
+import { throttle } from './sources/http.ts';
+import type { Profile } from './types.ts';
+import { log } from './log.ts';
+
+// Positions from OpenStreetMap (Nominatim) and straight-line distances.
+// Policy: max 1 request/second (shared by every lookup in the app), identifying User-Agent,
+// results cached. Privacy: the home address is looked up once, when it is set; its
+// coordinates stay in the profile file and distances are computed here, never sent anywhere.
+
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+const PLACE_CACHE_DAYS = 90;
+const wait = throttle(1100);
+const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
+
+export interface Coords {
+  lat: number;
+  lon: number;
+}
+
+export interface NominatimHit {
+  name?: string;
+  category?: string;
+  type?: string;
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
+/** One Nominatim search in Italy; throws when the service doesn't answer properly (callers don't cache that) */
+export async function nominatim(query: string, limit = 5): Promise<NominatimHit[]> {
+  await wait();
+  const params = new URLSearchParams({ format: 'jsonv2', limit: String(limit), countrycodes: 'it', q: query });
+  const res = await fetch(`${NOMINATIM}?${params}`, {
+    headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
+  const hits = (await res.json()) as NominatimHit[];
+  if (!Array.isArray(hits)) throw new Error('Nominatim: unexpected answer');
+  return hits;
+}
+
+export function coordsOf(hit: Pick<NominatimHit, 'lat' | 'lon'> | undefined): Coords | null {
+  const lat = Number(hit?.lat);
+  const lon = Number(hit?.lon);
+  return hit && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+}
+
+/** The home address (asked for once, when it is set). Null when not found; throws when the service is down. */
+export async function geocodeAddress(address: string): Promise<Coords | null> {
+  return coordsOf((await nominatim(address, 1))[0]);
+}
+
+/**
+ * Position of a job's location ("Corciano (PG)"): the town or district centre, cached.
+ * Null for locations too vague to place ("Umbria, Italia") or not found.
+ */
+export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_PLACES): Promise<Coords | null> {
+  const key = normalize(location);
+  let rest = ` ${key} `;
+  for (const place of vaguePlaces) {
+    const v = normalize(place);
+    if (v) rest = rest.split(` ${v} `).join(' ');
+  }
+  if (rest.trim() === '') return null;
+
+  const cached = getPlace(key);
+  if (cached && Date.now() - Date.parse(cached.checked_at) < PLACE_CACHE_DAYS * 86_400_000) {
+    return cached.found ? { lat: cached.lat!, lon: cached.lon! } : null;
+  }
+  try {
+    // "Corciano (PG)" as written, else only the town ("Pierantonio (Umbertide) Umbria" -> "Pierantonio")
+    const town = location.split(/[,(]/)[0]!.trim();
+    let coords = coordsOf((await nominatim(location.replace(/[()]/g, ' '), 1))[0]);
+    if (!coords && town && town !== location.trim()) coords = coordsOf((await nominatim(town, 1))[0]);
+    savePlace(key, coords);
+    return coords;
+  } catch (err) {
+    // Not cached: tried again next time
+    log('[geo]', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** Straight-line distance in km (haversine) */
+export function haversineKm(a: Coords, b: Coords): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+export interface Distance {
+  km: number;
+  /** Measured to the company's address (true) or to the town or district centre (false) */
+  precise: boolean;
+}
+
+export const homeCoords = (profile: Profile): Coords | null =>
+  profile.home?.lat !== undefined && profile.home.lon !== undefined ? { lat: profile.home.lat, lon: profile.home.lon } : null;
+
+/** Distance of a job from the profile's home: to the company when found on the map, else to its location */
+export async function jobDistance(
+  job: { title: string; location: string | null },
+  profile: Profile,
+  company: Coords | null,
+): Promise<Distance | null> {
+  const home = homeCoords(profile);
+  if (!home) return null;
+  if (REMOTE.test(normalize(job.location ?? '')) || REMOTE.test(normalize(job.title))) return null;
+  const target = company ?? (job.location ? await placeCoords(job.location, profile.location.vaguePlaces) : null);
+  if (!target) return null;
+  return { km: Math.round(haversineKm(home, target) * 10) / 10, precise: company !== null };
+}
+
+/** For the LLM prompt */
+export function describeDistance(d: Distance | null): string {
+  if (!d) return 'Distance from her home: unknown.';
+  return `Distance from her home: ~${d.km < 10 ? d.km : Math.round(d.km)} km in a straight line (${d.precise ? 'company address' : 'town centre'}).`;
+}
+
+// One recompute at a time; a request during a run starts another one when it ends
+const recomputing = new Map<string, Profile | undefined>();
+
+/** Recompute every match's distance after the home changed (in the background), then tell the UI */
+export async function recomputeDistances(profile: Profile): Promise<void> {
+  if (recomputing.has(profile.id)) {
+    recomputing.set(profile.id, profile);
+    return;
+  }
+  recomputing.set(profile.id, undefined);
+  try {
+    for (const m of matchesForDistance(profile.id)) {
+      const company = m.company_lat !== null && m.company_lon !== null ? { lat: m.company_lat, lon: m.company_lon } : null;
+      const d = await jobDistance(m, profile, company);
+      setDistance(m.job_id, profile.id, d?.km ?? null, d?.precise ?? false);
+    }
+    broadcast('jobs', {});
+  } catch (err) {
+    log('[geo] distances:', err instanceof Error ? err.message : err);
+  } finally {
+    const again = recomputing.get(profile.id);
+    recomputing.delete(profile.id);
+    if (again) void recomputeDistances(again);
+  }
+}
