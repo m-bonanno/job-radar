@@ -23,9 +23,9 @@ Personal job-alert tool for one candidate (office/secretary roles first, retail 
 
 ## Running
 
-- Services: `systemctl --user restart job-radar` (UI at http://127.0.0.1:4317, no password from this PC); `job-radar-llm` = llama.cpp `llama-server` on 127.0.0.1:8080 (Qwen3.5 9B, unloads after 5 idle minutes).
-- After web changes: `npm run build`, then restart the service. Always run `npm run typecheck` (both workspaces) before committing.
-- Logs: `journalctl --user -u job-radar`.
+- Runs with Docker Compose (host networking): `app` (UI at http://127.0.0.1:4317, no password from this PC) and `llm` = llama.cpp CUDA `llama-server` on 127.0.0.1:8080 (Qwen3.5 9B from `LLM_MODELS_DIR`, unloads after 5 idle minutes). The systemd units in `deploy/` are disabled; never run both (same ports).
+- After any code change (server or web): `APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build` (the image holds the code and the built UI). Always run `npm run typecheck` (both workspaces) before committing.
+- Logs: `docker compose logs -f app` (or `llm`).
 - Don't trigger Telegram sends, resends or source polls (`POST /api/poll`) just to test: alerts are live on a real channel, and LinkedIn rate-limits quickly (persistent cooldown in the `settings` table). Rescoring (`POST /api/profiles/:id/rescore`) re-queues every job on the LLM: only when scoring logic changed.
 
 ## Sources etiquette
