@@ -1,9 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import { RESEND_MAX, RESEND_SPACING_S, TRUST_MIN } from '../../../shared/rules.ts';
 import type { Status } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
+import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
   getMatch, getSetting, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
@@ -21,30 +21,18 @@ import type { Profile, UserState } from './types.ts';
 
 const app = Fastify({ logger: false });
 
-// ---- access from other devices ---------------------------------------------
+// ---- access ----------------------------------------------------------------
 // This machine gets in freely; any other device on the network needs the password
-// (HTTP Basic auth, the browser shows its own login box).
+// (HTTP Basic auth, the browser shows its own login box). Host, Origin and body type
+// checks against DNS rebinding and cross-site requests: see access.ts.
 
-const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 const listensOnNetwork = !isLoopback(config.host) && config.host !== 'localhost';
 if (listensOnNetwork && !config.uiPassword) {
   console.error(`HOST=${config.host} exposes the UI on the network: set UI_PASSWORD in .env`);
   process.exit(1);
 }
 
-function passwordOk(header: string | undefined): boolean {
-  if (!header?.startsWith('Basic ') || !config.uiPassword) return false;
-  const decoded = Buffer.from(header.slice(6), 'base64').toString();
-  const given = Buffer.from(decoded.slice(decoded.indexOf(':') + 1));
-  const expected = Buffer.from(config.uiPassword);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
-app.addHook('onRequest', async (req, reply) => {
-  if (isLoopback(req.ip) || passwordOk(req.headers.authorization)) return;
-  reply.header('WWW-Authenticate', 'Basic realm="Job Radar", charset="UTF-8"');
-  return reply.code(401).send({ error: 'password richiesta' });
-});
+app.addHook('onRequest', accessHook);
 
 // ---- API -------------------------------------------------------------------
 

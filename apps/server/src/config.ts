@@ -27,6 +27,8 @@ export const config = {
   port: Number(env('PORT') ?? 4317),
   // Required when HOST is not loopback: other devices must log in (any username, this password)
   uiPassword: env('UI_PASSWORD'),
+  // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
+  allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   privateDir: resolve(ROOT, 'private'),
   profilesDir: resolve(ROOT, 'private/profiles'),
   dataDir: resolve(ROOT, 'data'),
