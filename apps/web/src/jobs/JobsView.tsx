@@ -1,7 +1,11 @@
 import { memo, useMemo, useState } from 'react';
-import { api, mapsUrl, timeAgo, type Match, type Profile, type UserState } from './api.ts';
-import { useAction } from './hooks/useAction.ts';
-import { bucket, filterMatches, placeOf, type Bucket as View } from './lib/matches.ts';
+import { jobMapsUrl, SCORE_GREAT, TRUST_ADJECTIVE as TRUST_LABEL, TRUST_MIN, trustLevel } from '../../../../shared/rules.ts';
+import { api, type Match, type Profile, type UserState } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { ScoreRing } from '../components/ScoreRing.tsx';
+import { useAction } from '../hooks/useAction.ts';
+import { timeAgo } from '../lib/format.ts';
+import { bucket, filterMatches, placeOf, type Bucket as View } from '../lib/matches.ts';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'inbox', label: 'Da vedere' },
@@ -32,7 +36,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
     return {
       today: matches.filter((m) => m.firstSeenAt >= dayAgo && m.status !== 'filtered').length,
-      great: matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= 75 && m.userState === 'new').length,
+      great: matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT && m.userState === 'new').length,
       pending: matches.filter((m) => m.status === 'pending').length,
       sent: matches.filter((m) => m.notifiedAt).length,
     };
@@ -52,7 +56,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   // A zone that isn't in the current view anymore no longer filters anything
   const activePlace = places.some(([p]) => p === place) ? place : 'all';
   const { list, hiddenByScore, hiddenFluff } = useMemo(
-    () => filterMatches(matches, { bucket: view, minScore, track, place: activePlace, query, hideFluff }, 40),
+    () => filterMatches(matches, { bucket: view, minScore, track, place: activePlace, query, hideFluff }),
     [matches, view, minScore, track, activePlace, query, hideFluff],
   );
   const filtersActive = query.trim() !== '' || track !== 'all' || activePlace !== 'all';
@@ -67,7 +71,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   return (
     <section>
       <div className="stats">
-        <Stat value={stats.great} label="Ottimi da vedere" hint="punteggio ≥ 75" tone="good" />
+        <Stat value={stats.great} label="Ottimi da vedere" hint={`punteggio ≥ ${SCORE_GREAT}`} tone="good" />
         <Stat value={stats.today} label="Nuovi nelle ultime 24 h" />
         <Stat value={stats.pending} label="In valutazione" tone={stats.pending ? 'accent' : undefined} />
         <Stat value={stats.sent} label="Inviati su Telegram" />
@@ -95,7 +99,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
             {places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
           </select>
           {view === 'inbox' && (
-            <label className="toggle" title="Nasconde gli annunci con affidabilità bassa (sotto 40)">
+            <label className="toggle" title={`Nasconde gli annunci con affidabilità bassa (sotto ${TRUST_MIN})`}>
               <input type="checkbox" checked={hideFluff} onChange={(e) => setHideFluff(e.target.checked)} />
               Nascondi fuffa
             </label>
@@ -152,9 +156,7 @@ const JobCard = memo(function JobCard({ m, profile, onChange }: { m: Match; prof
   const send = useAction(3000);
   const setState = (s: UserState) => state.run(async () => onChange(await api.setState(m, s)));
   const track = profile.tracks.find((t) => t.id === m.track);
-  const maps = m.companyAddress
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m.companyAddress)}`
-    : mapsUrl(m.company, m.location);
+  const maps = jobMapsUrl(m);
 
   return (
     <li className={`card ${m.status}`}>
@@ -267,58 +269,5 @@ function Stat({ value, label, hint, tone }: { value: number; label: string; hint
       <div className="label">{label}</div>
       {hint && <div className="hint">{hint}</div>}
     </div>
-  );
-}
-
-function ScoreRing({ m }: { m: Match }) {
-  const r = 24;
-  const c = 2 * Math.PI * r;
-  if (m.status !== 'scored' || m.score === null) {
-    return (
-      <div className={`ring muted ${m.status === 'pending' ? 'spin' : ''}`} title={m.status === 'pending' ? 'In valutazione' : ''}>
-        <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r={r} className="track" />
-          {m.status === 'pending' && <circle cx="30" cy="30" r={r} className="bar" strokeDasharray={`${c * 0.25} ${c}`} />}
-        </svg>
-        <span>{m.status === 'pending' ? '' : '–'}</span>
-      </div>
-    );
-  }
-  const level = m.score >= 75 ? 'high' : m.score >= 50 ? 'mid' : 'low';
-  return (
-    <div className={`ring ${level}`} title={`Punteggio ${m.score}/100`}>
-      <svg viewBox="0 0 60 60">
-        <circle cx="30" cy="30" r={r} className="track" />
-        <circle cx="30" cy="30" r={r} className="bar" strokeDasharray={`${(c * m.score) / 100} ${c}`} />
-      </svg>
-      <span>{m.score}</span>
-    </div>
-  );
-}
-
-type TrustLevel = 'high' | 'mid' | 'low';
-const trustLevel = (t: number): TrustLevel => (t >= 70 ? 'high' : t >= 40 ? 'mid' : 'low');
-const TRUST_LABEL: Record<TrustLevel, string> = { high: 'alta', mid: 'media', low: 'bassa' };
-
-const ICON = {
-  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
-  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
-  building: 'M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4',
-  pin: 'M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
-  doc: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
-  euro: 'M18 6.5A7 7 0 1 0 18 17.5M4 10h10M4 14h10',
-  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
-  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
-  star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z',
-  check: 'M20 6 9 17l-5-5',
-  hide: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.8 9.8 0 0 0 5.4-1.6',
-  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
-};
-
-function Icon({ d }: { d: string }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
   );
 }

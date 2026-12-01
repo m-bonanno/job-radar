@@ -1,3 +1,4 @@
+import { TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Match } from '../api.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered';
@@ -38,7 +39,7 @@ export interface Filtered {
 }
 
 /** Apply every filter in one pass, counting what the score and trust filters hide */
-export function filterMatches(matches: Match[], f: Filters, trustMin: number): Filtered {
+export function filterMatches(matches: Match[], f: Filters): Filtered {
   const q = f.query.trim().toLowerCase();
   const inbox = f.bucket === 'inbox';
   const list: Match[] = [];
@@ -50,7 +51,7 @@ export function filterMatches(matches: Match[], f: Filters, trustMin: number): F
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
     if (q && !`${m.title} ${m.company ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
     if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
-    else if (inbox && f.hideFluff && m.trust !== null && m.trust < trustMin) hiddenFluff++;
+    else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
     else list.push(m);
   }
   list.sort((a, b) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt));

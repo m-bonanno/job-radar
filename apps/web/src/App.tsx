@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useLiveData } from './hooks/useLiveData.ts';
-import { JobsView } from './JobsView.tsx';
-import { ProfileView } from './ProfileView.tsx';
-import { StatusView } from './StatusView.tsx';
+import { JobsView } from './jobs/JobsView.tsx';
+import { ProfileView } from './profile/ProfileView.tsx';
+import { StatusView } from './status/StatusView.tsx';
 
 type Tab = 'jobs' | 'profile' | 'status';
 

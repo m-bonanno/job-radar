@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { api, type Profile } from './api.ts';
-import { useAction } from './hooks/useAction.ts';
+import { RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
+import { api, type Profile } from '../api.ts';
+import { useAction } from '../hooks/useAction.ts';
 
 const lines = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
 
@@ -109,14 +110,14 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
               {[1, 3, 7].map((d) => <option key={d} value={d}>{d === 1 ? '1 giorno' : `${d} giorni`}</option>)}
             </select>
             <button disabled={busy || !telegramConfigured || dirty} onClick={() => act(async () => {
-              const { count, alreadyThere } = await api.resend(profile.id, { days: resendDays, limit: 15 });
+              const { count, alreadyThere } = await api.resend(profile.id, { days: resendDays, limit: RESEND_MAX });
               const there = alreadyThere ? ` ${alreadyThere} già presenti sul canale, saltati.` : '';
               return count
-                ? `Invio di ${count} annunci in corso (uno ogni 3 secondi).${there}`
+                ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
                 : `Niente da inviare negli ultimi ${resendDays} giorni.${there}`;
             })}>Rinvia</button>
           </div>
-          <p className="hint">Manda gli annunci con punteggio ≥ soglia e affidabilità non bassa che non sono già sul canale (max 15).</p>
+          <p className="hint">Manda gli annunci con punteggio ≥ soglia e affidabilità non bassa che non sono già sul canale (max {RESEND_MAX}).</p>
         </fieldset>
       </div>
 

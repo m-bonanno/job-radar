@@ -1,5 +1,6 @@
-import { api, timeAgo, type Status } from './api.ts';
-import { useAction } from './hooks/useAction.ts';
+import { api, type Status } from '../api.ts';
+import { useAction } from '../hooks/useAction.ts';
+import { timeAgo } from '../lib/format.ts';
 
 const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
 
