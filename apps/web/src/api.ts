@@ -1,4 +1,4 @@
-import type { Match, Profile, Status, UserState } from '../../../shared/types.ts';
+import type { Match, PollResult, PollSkip, Profile, Status, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -17,13 +17,13 @@ const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.strin
 export const api = {
   profiles: () => call<Profile[]>('/api/profiles'),
   saveProfile: (p: Profile) =>
-    call<Profile & { searchStarted?: boolean }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
+    call<Profile & { searchStarted?: boolean; skipped?: PollSkip[] }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),
   setState: (m: Match, userState: UserState) =>
     call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}`, { method: 'PATCH', body: JSON.stringify({ userState }) }),
   status: () => call<Status>('/api/status'),
-  poll: (source?: string) => call<{ started: string[] }>('/api/poll', post({ source })),
+  poll: (source?: string) => call<PollResult>('/api/poll', post({ source })),
   resend: (profileId: string, opts: { jobId?: string; days?: number; limit?: number } = {}) =>
     call<{ count: number; alreadyThere: number }>('/api/telegram/resend', post({ profileId, ...opts })),
   testTelegram: (profileId: string, jobId?: string) => call<{ ok: true }>('/api/telegram/test', post({ profileId, jobId })),

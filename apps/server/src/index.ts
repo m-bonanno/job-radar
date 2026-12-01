@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import { RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
-import type { Match, Status } from '../../../shared/types.ts';
+import type { Match, PollResult, Status } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
@@ -12,7 +12,7 @@ import {
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import {
-  isRunning, notifyKey, pollSource, runScorer, scorerState, sources, startPolling, wakeScorer,
+  isRunning, notifyKey, runScorer, scorerState, sources, startPolling, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { getProfile, listProfiles, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
@@ -63,13 +63,15 @@ app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (r
   if (requeued) wakeScorer();
 
   // New searches (queries, search place or radius): poll the sources now instead of waiting.
-  // LinkedIn keeps its own rate limit and pauses itself if needed.
+  // LinkedIn is skipped when it ran in the last 20 minutes or is paused.
   const searchKey = (p: Profile) => JSON.stringify([p.tracks.map((t) => t.queries), p.location.searchWhere, p.location.radiusKm]);
   const searchChanged = searchKey(before) !== searchKey(profile);
-  if (searchChanged) for (const s of sources) void pollSource(s);
+  const enabled = sources.filter((s) => s.enabled());
+  const skipped = searchChanged ? enabled.map(triggerPoll).filter((s) => s !== undefined) : [];
+  const searchStarted = searchChanged && skipped.length < enabled.length;
 
   broadcast('jobs', {});
-  return { ...profile, searchStarted: searchChanged };
+  return { ...profile, searchStarted, skipped };
 });
 
 app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, reply) => {
@@ -125,10 +127,10 @@ app.get('/api/status', async (): Promise<Status> => {
   };
 });
 
-app.post<{ Body: { source?: string } }>('/api/poll', async (req) => {
-  const targets = sources.filter((s) => !req.body?.source || s.id === req.body.source);
-  for (const s of targets) void pollSource(s);
-  return { started: targets.filter((s) => s.enabled()).map((s) => s.id) };
+app.post<{ Body: { source?: string } | undefined }>('/api/poll', async (req): Promise<PollResult> => {
+  const targets = sources.filter((s) => s.enabled() && (!req.body?.source || s.id === req.body.source));
+  const skipped = targets.map(triggerPoll).filter((s) => s !== undefined);
+  return { started: targets.filter((t) => !skipped.some((s) => s.id === t.id)).map((t) => t.id), skipped };
 });
 
 app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', async (req, reply) => {

@@ -1,6 +1,6 @@
 import type { Profile, SourceId } from '../../../shared/types.ts';
 
-export type { MatchStatus, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
+export type { MatchStatus, PollSkip, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
 
 /** A posting as returned by a source, before it is stored */
 export interface RawJob {
@@ -27,6 +27,10 @@ export interface Source {
   search(query: string, profile: Profile): Promise<RawJob[]>;
   /** Fetch the full description when search results only carry a snippet */
   details?(sourceId: string): Promise<string | undefined>;
+  /** When the source is backing off (rate limited / blocked): ms epoch, 0 when not */
+  pausedUntil?(): number;
+  /** Manual searches (button, profile save) are skipped when the last run is more recent than this */
+  minManualGapMinutes?: number;
 }
 
 export interface Score {

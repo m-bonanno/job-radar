@@ -1,7 +1,7 @@
 import type { Match } from '../../../shared/types.ts';
 import {
   clearNotifyError, createMatch, failedAlerts, getMatch, getSetting, markNotified, markNotifyFailed, nextPendingMatch, pendingCount,
-  recordSourceRun, saveError, sourceStatuses, deferMatch, saveScorerFilter, saveScore, setJobDescription, upsertJob,
+  recordDetailsAttempt, recordSourceRun, saveError, sourceStatuses, deferMatch, saveScorerFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
@@ -13,7 +13,8 @@ import { adzuna } from './sources/adzuna.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { jobMessage, sendTelegram, telegramConfigured } from './telegram.ts';
-import type { Profile, Source, SourceId } from './types.ts';
+import { SourcePausedError } from './sources/http.ts';
+import type { PollSkip, Profile, Source, SourceId } from './types.ts';
 
 export const sources: Source[] = [adzuna, jooble, linkedin];
 
@@ -52,8 +53,8 @@ export async function pollSource(source: Source): Promise<void> {
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           errors.push(`${query}: ${message}`);
-          // Rate limited: stop this run instead of hammering the site
-          if (/429|rate limited/.test(message)) break outer;
+          // Rate limited or paused: stop this run instead of hammering the site
+          if (err instanceof SourcePausedError || /429|rate limited/.test(message)) break outer;
         }
       }
     }
@@ -64,6 +65,28 @@ export async function pollSource(source: Source): Promise<void> {
     broadcast('status', {});
     wakeScorer();
   }
+}
+
+/**
+ * A search asked for by the user (button or profile save) on an enabled source. Sources with a minimum gap
+ * (LinkedIn) are skipped when they ran recently or are paused; the reason is returned.
+ */
+export function triggerPoll(source: Source): PollSkip | undefined {
+  if (running.has(source.id)) return { id: source.id, reason: 'ricerca già in corso' };
+  const paused = source.pausedUntil?.() ?? 0;
+  if (paused) {
+    const at = new Date(paused).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    return { id: source.id, reason: `in pausa fino alle ${at}` };
+  }
+  if (source.minManualGapMinutes) {
+    const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
+    const ago = last ? (Date.now() - Date.parse(last)) / 60_000 : Infinity;
+    if (ago < source.minManualGapMinutes) {
+      return { id: source.id, reason: `ultima ricerca ${Math.floor(ago)} min fa, riprova tra ${Math.ceil(source.minManualGapMinutes - ago)} min` };
+    }
+  }
+  void pollSource(source);
+  return undefined;
 }
 
 export function startPolling(): void {
@@ -95,6 +118,19 @@ const sleep = (ms: number) =>
     };
   });
 
+const DETAILS_MAX_FAILURES = 2;
+
+// Jobs deferred by one pause are spread out after it ends (not all retried at once)
+let spreadBase = 0;
+let spreadCount = 0;
+function spreadAfter(until: number): number {
+  if (until !== spreadBase) {
+    spreadBase = until;
+    spreadCount = 0;
+  }
+  return Math.max(until - Date.now(), 0) + spreadCount++ * (30_000 + Math.random() * 60_000);
+}
+
 export let scorerState: 'idle' | 'scoring' | 'llm-down' = 'idle';
 
 export async function runScorer(): Promise<never> {
@@ -119,16 +155,25 @@ export async function runScorer(): Promise<never> {
       if (!profile) throw new Error(`profilo ${profileId} non trovato`);
 
       const source = sources.find((s) => s.id === job.source);
-      if (source?.details && (job.description ?? '').length < 300) {
+      const detailsWanted = (job.description ?? '').length < 300
+        && (job.details_tried_at === null || (job.details_failures > 0 && job.details_failures < DETAILS_MAX_FAILURES));
+      if (source?.details && detailsWanted) {
         try {
           const full = await source.details(job.source_id);
+          recordDetailsAttempt(job.id, true);
           if (full) {
             job.description = full;
             setJobDescription(job.id, full);
           }
         } catch (err) {
-          // Rate limited: try this job again later instead of judging it on the title alone
-          if (/429|rate limited/.test(String(err))) {
+          // Paused or rate limited: try this job again later instead of judging it on the title alone
+          if (err instanceof SourcePausedError) {
+            deferMatch(next, spreadAfter(err.until));
+            continue;
+          }
+          // Other failures: one more try later, then judge it on the title
+          if (recordDetailsAttempt(job.id, false) < DETAILS_MAX_FAILURES) {
+            log(`[${job.source}] details for ${job.id} failed: ${err instanceof Error ? err.message : err}`);
             deferMatch(next, 30 * 60_000);
             continue;
           }

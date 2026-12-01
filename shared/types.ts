@@ -84,6 +84,18 @@ export interface SourceStatus {
 
 export type ScorerState = 'idle' | 'scoring' | 'llm-down';
 
+/** A source a manual search did not start, and why (Italian, shown in the UI) */
+export interface PollSkip {
+  id: SourceId;
+  reason: string;
+}
+
+/** POST /api/poll */
+export interface PollResult {
+  started: SourceId[];
+  skipped: PollSkip[];
+}
+
 /** GET /api/status */
 export interface Status {
   version: string;

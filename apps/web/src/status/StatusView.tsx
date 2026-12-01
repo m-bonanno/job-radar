@@ -2,6 +2,7 @@ import { api, type Status } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
 import { timeAgo } from '../lib/format.ts';
 
 const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
@@ -11,9 +12,11 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
   if (!status) return <p className="empty">Caricamento…</p>;
 
   const poll = (source?: string) => run(async () => {
-    const { started } = await api.poll(source);
+    const { started, skipped } = await api.poll(source);
     onRefresh();
-    return started.length ? `Ricerca avviata: ${started.join(', ')}.` : 'Nessuna fonte attiva da avviare.';
+    const names = started.map((id) => SOURCE_LABEL[id] ?? id).join(', ');
+    const head = started.length ? `Ricerca avviata: ${names}.` : skipped.length ? 'Nessuna ricerca avviata.' : 'Nessuna fonte attiva da avviare.';
+    return [head, skippedText(skipped)].filter(Boolean).join(' ');
   });
 
   return (

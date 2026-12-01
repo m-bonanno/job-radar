@@ -9,6 +9,15 @@ export class HttpError extends Error {
   }
 }
 
+/** The source asked us to back off (or we hold back ourselves): try again after `until` (ms epoch) */
+export class SourcePausedError extends Error {
+  readonly until: number;
+  constructor(until: number, why = 'rate limited') {
+    super(`${why}, paused until ${new Date(until).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`);
+    this.until = until;
+  }
+}
+
 export async function fetchText(url: string, init: RequestInit = {}): Promise<string> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new HttpError(res.status, url);

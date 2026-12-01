@@ -87,6 +87,9 @@ addColumn('matches', 'telegram_message_id', 'INTEGER');
 addColumn('matches', 'generation', 'INTEGER NOT NULL DEFAULT 0');
 // Last failed Telegram alert: the alert is retried later instead of being lost
 addColumn('matches', 'notify_error', 'TEXT');
+// Full-description fetches (LinkedIn): when last tried and how many failed in a row
+addColumn('jobs', 'details_tried_at', 'TEXT');
+addColumn('jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
 
 const now = () => new Date().toISOString();
 
@@ -120,6 +123,8 @@ export interface JobRow {
   contract: string | null;
   duplicate_of: string | null;
   first_seen_at: string;
+  details_tried_at: string | null;
+  details_failures: number;
 }
 
 /** Insert a job if unseen. Returns the stored row and whether it was new. */
@@ -147,6 +152,14 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
 
 export function setJobDescription(id: string, description: string): void {
   db.prepare('UPDATE jobs SET description = ? WHERE id = ?').run(description, id);
+}
+
+/** Remember a full-description fetch; returns the failures in a row so far */
+export function recordDetailsAttempt(id: string, ok: boolean): number {
+  db.prepare(
+    `UPDATE jobs SET details_tried_at = ?, details_failures = ${ok ? '0' : 'details_failures + 1'} WHERE id = ?`,
+  ).run(now(), id);
+  return ok ? 0 : (db.prepare('SELECT details_failures AS n FROM jobs WHERE id = ?').get(id) as { n: number }).n;
 }
 
 // ---- matches ---------------------------------------------------------------

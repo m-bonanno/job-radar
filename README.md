@@ -38,7 +38,7 @@ sources (Adzuna API, Jooble API, LinkedIn public search)
 | Adzuna | Official API | Free key, covers Italy |
 | Jooble | Official API | Free key, aggregates many boards |
 | Indeed | Not used | No public API, and its pages sit behind a bot check that we don't bypass. Adzuna and Jooble cover many of the same postings |
-| LinkedIn | Public job search pages | Logged-out search only, one OR-combined query per track, hourly; pauses 30 min on HTTP 429 |
+| LinkedIn | Public job search pages | Logged-out search only, one OR-combined query per track, hourly; manual searches at most every 20 min; full descriptions at most 10 an hour; pauses 30 min (doubling up to 4 h) on 429/999/403 or a login wall |
 
 LinkedIn is read slowly and only through its public, logged-out listings, for personal use.
 

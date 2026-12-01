@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { skippedText } from '../lib/constants.ts';
 import { AreaPicker } from './AreaPicker.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
@@ -27,10 +28,10 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const save = () => saving.run(async () => {
-    const { searchStarted, ...saved } = await api.saveProfile(normalize(draft));
+    const { searchStarted, skipped, ...saved } = await api.saveProfile(normalize(draft));
     setDraft(saved);
     onSaved(saved);
-    return searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.';
+    return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', skippedText(skipped)].filter(Boolean).join(' ');
   });
 
   return (

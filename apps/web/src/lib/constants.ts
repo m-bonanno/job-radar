@@ -1,6 +1,10 @@
-import type { SourceId } from '../api.ts';
+import type { PollSkip, SourceId } from '../api.ts';
 
 export const SOURCE_LABEL: Record<SourceId, string> = { adzuna: 'Adzuna', jooble: 'Jooble', linkedin: 'LinkedIn' };
+
+/** "LinkedIn: in pausa fino alle 15:30." for sources a manual search skipped */
+export const skippedText = (skipped: PollSkip[] = []) =>
+  skipped.map((s) => `${SOURCE_LABEL[s.id] ?? s.id}: ${s.reason}.`).join(' ');
 
 /** Default minimum score in the "Da vedere" list */
 export const DEFAULT_MIN_SCORE = 50;
