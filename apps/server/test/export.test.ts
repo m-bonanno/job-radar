@@ -9,7 +9,7 @@ const match = (m: Partial<Match>): Match => ({
   firstSeenAt: '2026-11-21T10:00:00Z', status: 'scored', filterReason: null, score: 80, track: 'main', reasons: [],
   redFlags: [], error: null, userState: 'saved', application: null, notifiedAt: null, trust: 70, trustNotes: [], companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null,
   companyPostings: 1, telegramMessageId: null, retryAfter: null, roles: [], facts: null, pay: null, distanceKm: null,
-  distancePrecise: false, workAddress: null, workSource: 'area', busMinutes: null, partTime: false, ...m,
+  distancePrecise: false, workAddress: null, workSource: 'area', busMinutes: null, partTime: false, excerpt: false, ...m,
 });
 
 describe('matchesCsv', () => {

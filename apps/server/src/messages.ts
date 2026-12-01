@@ -1,4 +1,4 @@
-import { employerLabel, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import { displayTitle, employerLabel, formatKm, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
 
@@ -22,8 +22,11 @@ export interface Keyboard {
   inline_keyboard: { text: string; callback_data: string }[][];
 }
 
-/** What a button press does: save, hide, applied, back to the list, or nothing (just a reminder) */
-export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i';
+/**
+ * What a button press does: save, hide, applied, back to the list, nothing (just a reminder); and on a
+ * follow-up reminder: they answered, interview, it went nowhere, remind me later
+ */
+export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l';
 
 /**
  * The buttons under a job, for where it stands now. Each one carries the match's row number and a
@@ -44,12 +47,23 @@ export function jobKeyboard(ref: string, state: UserState): Keyboard {
   }
 }
 
+/** The buttons under a follow-up reminder: where the application stands */
+export function followUpKeyboard(ref: string): Keyboard {
+  const b = (text: string, action: ButtonAction) => ({ text, callback_data: `jr:${action}:${ref}` });
+  return {
+    inline_keyboard: [
+      [b('💬 Mi hanno risposto', 'r'), b('🤝 Colloquio fissato', 'c')],
+      [b('❌ Non è andata', 'x'), b('⏰ Ricordamelo tra 4 giorni', 'l')],
+    ],
+  };
+}
+
 function mapsLink(match: Match): string {
   const url = jobMapsUrl(match);
   return url ? link(url, '🗺️ Mappa') : '';
 }
 
-/** "🏢 Biba (tramite Atlas)", empty when the posting says nothing about the company */
+/** "🏢 Bar Centrale (tramite Agenzia Rossi)", empty when the posting says nothing about the company */
 function companyLine(m: Match): string {
   if (!m.employer && !m.employerAbout && !m.publisher) return '';
   return `🏢 ${esc(employerLabel(m))}${m.publisher ? ` (tramite ${esc(m.publisher)})` : ''}`;
@@ -65,7 +79,7 @@ const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0
 export function jobMessage(match: Match, profile: Profile): string {
   if (profile.notify.brief) {
     return [
-      `🆕 <b>${esc(match.title)}</b>`,
+      `🆕 <b>${esc(displayTitle(match.title))}</b>`,
       [companyLine(match), match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
       `⭐ ${scoreText(match.score)}`,
       link(match.url, "📄 Apri l'annuncio"),
@@ -73,10 +87,11 @@ export function jobMessage(match: Match, profile: Profile): string {
   }
   const track = profile.tracks.find((t) => t.id === match.track)?.label;
   const lines = [
-    `🆕 <b>${esc(match.title)}</b>`,
+    `🆕 <b>${esc(displayTitle(match.title))}</b>`,
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     companyLine(match),
-    match.location ? `📍 ${esc(match.location)}` : '',
+    match.location ? `📍 ${esc(match.location)}${match.distanceKm !== null ? ` · ${match.distancePrecise ? '' : 'circa '}${formatKm(match.distanceKm)} da casa` : ''}`
+      + `${match.busMinutes !== null ? ` · 🚌 ${match.busMinutes} min` : ''}` : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
       + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
@@ -100,7 +115,7 @@ export function digestMessage(matches: Match[], profile: Profile): string {
     const where = [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
     const pay = !profile.notify.brief && m.pay?.netMonthly
       ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : '';
-    lines.push(`${i + 1}. <b>${esc(m.title.slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
+    lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push(`⭐ ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
     lines.push('');
   });

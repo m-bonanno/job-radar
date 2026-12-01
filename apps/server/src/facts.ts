@@ -23,7 +23,7 @@ when the posting doesn't say something, use null (or an empty list).
   staffing agency, a recruiter or the site that published the posting: use it only when the description confirms it
   is the business hiring. null when the description doesn't name the employer.
 - employerAbout: when the employer is not named, what the description says about it, in Italian, at most 8 words,
-  starting with a small letter (place names keep their capital) ("negozio di abbigliamento nel centro di Magione", "caffetteria a Perugia", "azienda metalmeccanica cliente");
+  starting with a small letter (place names keep their capital) ("negozio di abbigliamento nel centro di Lecco", "caffetteria a Bergamo", "azienda metalmeccanica cliente");
   else null.
 - intermediary: true when Company publishes for another business (an agency, "per azienda cliente", "per conto di",
   or the description presents a different business than Company; OTHER POSTINGS of Company for very different

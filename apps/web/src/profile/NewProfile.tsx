@@ -38,7 +38,7 @@ export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => v
         <div className="field">
           <span>Che lavori cerchi?</span>
           <small className="hint">Tocca un suggerimento o scrivi un lavoro e premi Invio.</small>
-          <TermsPicker terms={queries} onChange={setQueries} label="Lavori da cercare" placeholder="Scrivi un lavoro, es. impiegata"
+          <TermsPicker terms={queries} onChange={setQueries} label="Lavori da cercare" placeholder="Scrivi un lavoro, es. segreteria"
             suggestions={relatedGroups(queries).map(({ group, related }) => ({ heading: group.area, words: group.words, related }))} />
         </div>
         <div className="add-row">

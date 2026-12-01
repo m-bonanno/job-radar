@@ -7,6 +7,7 @@ import { useAction } from '../hooks/useAction.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
+import { JobChips } from './JobChips.tsx';
 import { Reasons } from './Reasons.tsx';
 
 const hostOf = (url: string) => {
@@ -84,9 +85,8 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
         </div>
       )}
 
-      {m.pay && (
-        <p className="small"><strong>Stipendio:</strong> {m.pay.detail}</p>
-      )}
+      <JobChips m={m} />
+      {m.pay && <p className="small muted">{m.pay.detail}</p>}
 
       {transit && usesTravel(profile, 'bus') && <Commute m={m} profile={profile} onChange={onChange} />}
 
@@ -101,10 +101,19 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
 
       {description === undefined
         ? <p className="muted small">Caricamento descrizione…</p>
-        : description && <div className="description">{description}</div>}
+        : description && (
+          <>
+            {m.excerpt && (
+              <p className="excerpt-note">
+                Il sito mostra solo l'inizio dell'annuncio: il testo completo, con tutti i requisiti, è sulla pagina originale.
+              </p>
+            )}
+            <div className="description">{description}</div>
+          </>
+        )}
 
       <div className="card-actions">
-        {(m.userState === 'new' || m.userState === 'saved') && (
+        {m.userState === 'new' && (
           <button type="button" className="btn" disabled={state.busy}
             onClick={() => state.run(async () => onChange(await api.setState(m, 'applied')))}>
             <Icon d={ICON.check} /> Ho inviato la candidatura

@@ -9,7 +9,10 @@ import { broadcast } from './events.ts';
 import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords } from './geo.ts';
 import { log } from './log.ts';
 import { askJson, LlmTransientError } from './scorer.ts';
-import { BROWSER_UA } from './sources/http.ts';
+import { USER_AGENT } from './config.ts';
+import { REMOTE } from './filters.ts';
+import { readCapped, safeFetch } from './net.ts';
+import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import type { Profile } from './types.ts';
@@ -26,17 +29,19 @@ export interface ResolvedWorkplace extends Workplace, Coords {}
 
 const STREET = /(?:^| )(via|viale|piazza|piazzale|strada|str|corso|largo|vicolo|localita|loc|frazione|fraz|vocabolo|voc|contrada|borgo|zona industriale)(?: |$)/;
 
-/** Text of the original posting page (not LinkedIn: it rate limits, and its text is already in the DB) */
+/**
+ * Pages never read automatically: LinkedIn (its terms forbid it, and its text is already in the DB) and
+ * Jooble's own pages (its terms allow the API only). Other sites are read once, saying who we are.
+ */
+const NOT_READ = /(^|\.)(linkedin\.com|jooble\.org)$/i;
+
+/** Text of the original posting page, read once with the project's User-Agent ('' when not allowed or not text) */
 async function pageText(url: string): Promise<string> {
-  if (/(^|\.)linkedin\.com$/i.test(new URL(url).hostname)) return '';
-  const res = await fetch(url, {
-    headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'it' },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok || /(^|\.)linkedin\.com$/i.test(new URL(res.url).hostname)) return '';
-  if (!/html|text/.test(res.headers.get('content-type') ?? '')) return '';
-  const html = (await res.text()).slice(0, 3_000_000);
+  if (NOT_READ.test(new URL(url).hostname)) return '';
+  const res = await safeFetch(url, { headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' }, timeoutMs: 15_000 });
+  if (!res.ok || NOT_READ.test(new URL(res.url).hostname)) return '';
+  if (!/html|text\/plain/.test(res.headers.get('content-type') ?? '')) return '';
+  const html = (await readCapped(res, 3_000_000));
   const $ = cheerio.load(html);
   $('script, style, noscript, svg, nav, footer, header').remove();
   return $('body').text().replace(/\s+/g, ' ').trim();
@@ -73,7 +78,7 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
   const address = answer.address?.trim();
   if (!answer.found || !address) return null;
   const a = normalize(address);
-  // Word for word in the text, and a street (not "Perugia" or a company name)
+  // Word for word in the text, and a street (not "Milano" or a company name)
   if (a.length < 8 || !normalize(text).includes(a) || !STREET.test(a)) {
     log(`[workplace] ${row.job_id}: address "${address}" not kept (not verbatim or not a street)`);
     return null;
@@ -82,12 +87,12 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
 }
 
 /** Geocode a workplace address: as written, then with the job's town; must be near the job's area */
-async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null): Promise<Coords | null> {
+async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: 'user' | 'background' = 'background'): Promise<Coords | null> {
   const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
   const queries = [address];
   if (town && !normalize(address).includes(normalize(town))) queries.push(`${address}, ${town}`);
   for (const q of queries) {
-    const c = coordsOf((await nominatim(q, 1))[0]);
+    const c = coordsOf((await nominatim(q, 1, undefined, priority))[0]);
     if (c && (!near || haversineKm(c, near) <= 25)) return c;
   }
   return null;
@@ -95,7 +100,7 @@ async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>,
 
 /** An address typed by the user: as written, then with the job's town; null when not found */
 export async function geocodeManual(address: string, location: string | null): Promise<Coords | null> {
-  return geocodeWork(address, { location }, null);
+  return geocodeWork(address, { location }, null, 'user');
 }
 
 /**
@@ -106,11 +111,13 @@ export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, look
   if (row.work_lat !== null && row.work_lon !== null) {
     return { address: row.work_address, source: 'manual', approximate: false, lat: row.work_lat, lon: row.work_lon };
   }
+  // Remote work: no workplace to look up
+  if (REMOTE.test(normalize(row.location ?? '')) || REMOTE.test(normalize(row.title))) return null;
   const agency = isStaffingAgency(row.company);
   if (row.company && !agency) {
     if (lookups) {
       const job = getJob(row.job_id);
-      const check = job ? await checkCompany(job, profile.location.searchWhere) : null;
+      const check = job ? await checkCompany(job, profile.location.searchWhere, true) : null;
       if (check?.osm?.found && check.osm.coords) {
         return { address: check.osm.address ?? null, source: 'company', approximate: false, ...check.osm.coords };
       }
@@ -149,7 +156,7 @@ async function placeCoordsMaybe(location: string, profile: Profile, lookups: boo
   return cached?.found && cached.lat !== null && cached.lon !== null ? { lat: cached.lat, lon: cached.lon } : null;
 }
 
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+const today = () => localDay(new Date());
 
 export interface Trip2Work {
   outbound: Itinerary[];

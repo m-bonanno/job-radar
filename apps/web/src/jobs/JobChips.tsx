@@ -15,16 +15,15 @@ interface Fact {
 const MAX_BENEFITS = 3;
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** The posting's key facts as a small labelled grid: pay first, then contract, hours, place, CCNL, experience, perks */
-export function JobChips(props: { m: Match }) {
-  const { m } = props;
+/** The posting's key facts: pay first, then contract, hours, place, CCNL, experience, perks */
+function factsOf(m: Match): Fact[] {
   const f = m.facts;
   const facts: Fact[] = [];
 
   if (m.pay) {
     const [title, ...rest] = m.pay.detail.split(': ');
     facts.push({
-      key: 'pay', label: 'Stipendio', value: m.pay.label.replace(/^RAL ~/, 'RAL circa '),
+      key: 'pay', label: 'Stipendio', value: m.pay.label,
       className: m.pay.estimated ? 'pay is-estimate' : 'pay',
       tag: m.pay.estimated ? 'stima' : undefined,
       tip: rest.length ? { title, text: capitalize(rest.join(': ')) } : { text: m.pay.detail },
@@ -64,6 +63,37 @@ export function JobChips(props: { m: Match }) {
     });
   }
 
+  return facts;
+}
+
+/** What a card shows in one line: pay (or the take-home estimate), contract, hours, experience */
+const CARD_FACTS = new Set(['pay', 'net', 'contract', 'hours', 'exp']);
+
+export function JobFactLine(props: { m: Match }) {
+  const facts = factsOf(props.m).filter((f) => CARD_FACTS.has(f.key));
+  if (!facts.length) return null;
+  return (
+    <p className="fact-line">
+      {facts.map((c, i) => {
+        const text = c.key === 'net' ? `netto ${c.value}` : c.value;
+        const value = <>{text}{c.tag && <> <span className="fact-tag">{c.tag}</span></>}</>;
+        return (
+          <span key={c.key}>
+            {/* The dot sticks to the fact before it: a wrapped line never starts with one */}
+            {i > 0 && <span className="sep" aria-hidden="true">{'\u00a0· '}</span>}
+            <span className={c.className}>
+              {c.tip ? <Tip title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}
+            </span>
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
+/** All the facts as a small labelled grid, in the details */
+export function JobChips(props: { m: Match }) {
+  const facts = factsOf(props.m);
   if (!facts.length) return null;
   return (
     <dl className="job-facts" aria-label="Dettagli dell'annuncio">

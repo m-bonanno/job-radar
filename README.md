@@ -1,188 +1,224 @@
-# job-radar
+# Job Radar
 
-Self-hosted job alerts for Italian job seekers. Job Radar collects new postings from job
-boards, filters them by your area and words to avoid, and has a **local** AI read each one
-against your CV and preferences: a score from 0 to 100, the reasons in plain Italian, how genuine
-the posting looks, the pay (as written, or estimated from the national contract) and the
-distance from home. You browse them in a web page on your own computer and can get the best
-ones on a private Telegram channel.
+**Gli annunci giusti, non tutti gli annunci.** Job Radar legge ogni giorno gli annunci di lavoro nuovi della tua
+zona e li confronta con il CV usando un'intelligenza artificiale che gira **sul tuo computer**. Ti dice quanto ogni
+annuncio è adatto e perché, se sembra serio o una perdita di tempo, chi assume davvero, lo stipendio (scritto o stimato
+dal contratto nazionale) e quanto è lontano da casa. I migliori arrivano su Telegram, con i pulsanti «Salva», «Non mi
+interessa» e «Ho inviato la candidatura».
 
-The CV and the home address never leave your computer: the CV is read only by the AI running on
-it, and the home address is used only to compute distances locally. If you turn on Telegram
-alerts, the messages you receive go through Telegram (see [Privacy](#privacy)). The interface is
-in Italian.
+Gratuito e open source (MIT). Nessuna telemetria: il CV non esce dal computer, e niente arriva a chi ha scritto il
+programma. L'interfaccia è in italiano.
 
-![Job Radar: postings with score, reasons, pay and contract](docs/screenshots/jobs.png)
-<sub>Demo with real public postings, scored for a made-up candidate.</sub>
+## Per chi è
 
-## In italiano
+- **Chi cerca lavoro in Italia**, soprattutto in un mercato locale (uffici, negozi, servizi), e vuole meno annunci
+  anonimi, finti o lontani. Usa Telegram e, quando serve, la pagina web.
+- **Chi lo installa**: di solito un familiare o un amico con un po' di pratica di computer. L'installazione richiede
+  una mezz'ora e un terminale; dopo, tutto si fa dalla pagina web.
 
-Job Radar cerca per te i nuovi annunci di lavoro, scarta quelli fuori zona o con parole che non
-vuoi (provvigioni, porta a porta…) e li fa leggere a un'intelligenza artificiale che gira **sul
-tuo computer**: per ogni annuncio ti dice quanto è adatto al tuo CV e perché, se sembra un annuncio
-serio, lo stipendio (scritto o stimato dal contratto nazionale) e quanto è lontano da casa. I
-migliori possono arrivarti su Telegram. Il CV e l'indirizzo di casa non escono mai dal tuo computer
-(i messaggi Telegram, se li attivi, passano dai server di Telegram: c'è l'opzione «Messaggi
-essenziali» per mandare solo titolo, azienda, luogo e link).
+## Cosa serve
 
-Per installarlo serve un computer con Linux e Docker (vedi sotto, "Quick start"); poi tutto si
-fa dalla pagina web: crei il profilo, scarichi il modello AI, carichi il CV, inserisci la chiave
-gratuita di Jooble. Problemi o idee? Apri una [issue](../../issues), anche in italiano.
+- Un computer con **Linux e Docker**, che resti **acceso** (il radar lavora quando il computer è acceso).
+- Per l'AI, una **scheda video con 8 GB** (NVIDIA, oppure AMD/Intel con Vulkan). Senza scheda video funziona lo
+  stesso, ma molto più lentamente, con il modello «Leggero».
+- Circa **15 GB di spazio**: 7 GB per i programmi, 7 GB per il modello AI.
+- Una **chiave Jooble** gratuita ([it.jooble.org/api/about](https://it.jooble.org/api/about)). Telegram è facoltativo.
 
-## What it does
+**Quanto costa:** niente, a parte la corrente del computer acceso. Quando non lavora, l'AI libera la scheda video.
 
-- **Sources**: [freehire](https://freehire.me) (company career pages, no key needed) and
-  [Jooble](https://jooble.org/api/about) (official API, free key). LinkedIn's public pages can be
-  turned on, off by default (see [Sources](#sources)). Subito, Bakeca and Indeed block automated
-  access, so they aren't read.
-- **Filters**: accepted and excluded zones (districts and nearby towns suggested from
-  OpenStreetMap), words to avoid, duplicates across sources.
-- **AI scoring** with a local model (llama.cpp): fit 0-100, reasons, red flags, roles, how
-  genuine the posting looks; pay, contract, hours, CCNL, experience and perks read from the text.
-- **Pay**: shown as written, or estimated from the CCNL Commercio minimums (marked "stima").
-- **Who the employer is**: its own website (from the posting's email or links), its Wikipedia
-  page and, with an optional [Brave Search](https://brave.com/search/api/) key, a web search,
-  summed up by the local AI in a sentence and used to judge how genuine the posting looks.
-- **Web UI**: live list with the jobs new since your last visit on top, filters, saved jobs,
-  profile and CV upload, AI model download, several profiles; cover letters written from the CV;
-  jobs added by hand (pasted text or link).
-- **Applications**: the day you applied, where it stands, notes, and a reminder to follow up
-  when there's no answer.
-- **Telegram alerts** above a score threshold (one message per job with buttons, or a daily
-  summary), only for postings found after alerts are on; follow-up reminders.
-- **Bus routes** ("Come arrivare"): door to door by urban bus, from local timetables. Currently
-  only Perugia's (see [Bus routes](#bus-routes-come-arrivare)); hidden when no timetable is imported.
-
-## Quick start (Docker)
-
-Linux with Docker Engine 25+. The AI runs best on a graphics card with 8 GB for the recommended
-model; pick the variant for yours:
-
-| Graphics card | Compose profile | Notes |
-|---|---|---|
-| NVIDIA | `llm` | needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) |
-| AMD or Intel | `llm-vulkan` | uses `/dev/dri` |
-| none | `llm-cpu` | works, but slowly: choose the "Leggero" model |
+## Installazione
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
 cd job-radar
-touch .env                # optional: keys can be set from the app
-APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build   # or llm-vulkan / llm-cpu
+./scripts/start.sh
 ```
 
-Open http://127.0.0.1:4317 and:
+Lo script controlla Docker, prepara le cartelle e il file `.env`, sceglie la versione dell'AI adatta alla scheda
+video e avvia tutto. Poi apri http://127.0.0.1:4317 e segui l'elenco **Per iniziare**: crea il profilo, scarica il
+modello AI, inserisci la chiave Jooble, carica il CV. Per Telegram crea un bot con @BotFather, aggiungilo come
+amministratore del tuo canale: Job Radar trova il canale da solo (Impostazioni → Telegram).
 
-1. create your profile (name, town, jobs to look for);
-2. follow the **Per iniziare** list: download an AI model and add your free Jooble key
-   (**Impostazioni**), upload your CV (**Profilo**). Telegram and the home address are optional.
+**Aggiornare:** `./scripts/update.sh`. Prima di avviare una versione nuova, Job Radar fa una copia del database.
 
-The first search starts as soon as a source is on. Already running an OpenAI-compatible server
-(llama.cpp, Ollama, LM Studio)? Leave out the `llm` profile and set `LLM_BASE_URL` (and
-`LLM_MODEL`) in `.env`. Released images are also on `ghcr.io/m-bonanno/job-radar`.
+## Dal telefono
 
-### Docker details
+Il modo più semplice è **Telegram**: gli annunci arrivano lì, con i pulsanti. Per aprire anche la pagina web dal
+telefono, sulla stessa rete Wi-Fi, scrivi nel file `.env` `HOST=0.0.0.0` e una password in `UI_PASSWORD`, poi
+`./scripts/start.sh`. L'indirizzo da aprire compare in Impostazioni → Dal telefono. La rete di casa vede il traffico
+in chiaro: per usarlo fuori casa, o per più sicurezza, usa una VPN come [Tailscale](https://tailscale.com) o
+WireGuard invece di aprire porte sul router.
 
-- `data/` (database, timetables), `private/` (profiles, CVs) and `.env` are mounted, never
-  copied into the image. Models live in `models/` (or `LLM_MODELS_DIR`).
-- The `llm` service runs llama.cpp in router mode (`deploy/llm-router.sh`): every GGUF file in
-  `models/` is usable by its name, and the server restarts itself when the app adds or removes one.
-- Both services use host networking, so the app sees your browser as `127.0.0.1` (no password
-  from this computer). With `HOST=0.0.0.0` other devices on your network can open it too, with
-  `UI_PASSWORD`.
-- The container runs as uid/gid 1000 (`UID`/`GID` to change it), which must be able to write `data/`.
-- Update: `git pull`, then the same `docker compose ... up -d --build`. Logs: `docker compose logs -f app`.
+## Backup e trasloco
 
-## Sources
+Job Radar copia il database ogni giorno in `data/backups/` (le ultime 7 copie) e prima di ogni aggiornamento. Per
+spostarlo su un altro computer, o per salvarlo altrove, basta copiare `data/`, `private/` e `.env`; il modello AI si
+scarica di nuovo. Per tornare a una copia: ferma l'app (`docker compose stop app`), sostituisci `data/job-radar.db`
+con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-radar.db-shm` se ci sono, riavvia.
+
+## Cosa fa
+
+- **Fonti**: [freehire](https://freehire.me) (pagine lavora-con-noi delle aziende, senza chiave) e
+  [Jooble](https://jooble.org/api/about) (API ufficiale, chiave gratuita). LinkedIn si può accendere ma è spento
+  di default (vedi [Sources](#sources)). Subito, Bakeca e Indeed bloccano i programmi automatici: non vengono letti.
+- **Filtri**: zone accettate ed escluse (quartieri e paesi vicini suggeriti da OpenStreetMap), parole da evitare,
+  doppioni tra le fonti.
+- **Valutazione con l'AI locale** (llama.cpp): adattamento 0-100 a parole, motivi, problemi, ruoli, serietà
+  dell'annuncio; stipendio, contratto, orario, CCNL, esperienza e benefit letti dal testo. Gli annunci anonimi di
+  chi non è un'agenzia per il lavoro autorizzata sono segnati «Sospetto» e non partono su Telegram.
+- **Stipendio**: come scritto, o stimato dai minimi del CCNL (segnato «stima»), anche netto in busta.
+- **Chi è l'azienda**: il suo sito (dall'email o dai link dell'annuncio), la pagina Wikipedia e, con una chiave
+  [Brave Search](https://brave.com/search/api/) facoltativa, una ricerca sul web, riassunti in una frase.
+- **Pagina web**: lista in tempo reale con i nuovi dall'ultima visita in cima, filtri, salvati, candidature con
+  promemoria per sollecitare, lettere di presentazione scritte dal CV, annunci aggiunti a mano (testo o link).
+- **Telegram**: un messaggio per annuncio con i pulsanti, oppure un riepilogo al giorno; promemoria per le
+  candidature senza risposta; un riepilogo ogni lunedì; un avviso se qualcosa smette di funzionare.
+- **Autobus** («Come arrivare»): percorso casa-lavoro con gli autobus urbani, dagli orari locali. Per ora solo
+  quelli di Perugia (vedi [Autobus](#autobus-come-arrivare)); nascosto se non ci sono orari.
+
+## Privacy: cosa esce dal computer
+
+- **Il CV** va solo all'AI locale. `private/` (profili, CV, indirizzo di casa) e `data/` (database) restano sul
+  computer e non vanno mai su git.
+- **L'indirizzo di casa** viene cercato **una volta** su OpenStreetMap (Nominatim), quando lo inserisci, per
+  trovarne la posizione; dopo restano sul computer solo le coordinate, e distanze e percorsi si calcolano qui. Il
+  pulsante «Apri in Google Maps» di un percorso apre Google Maps nel browser con casa e destinazione: solo se lo premi.
+- **OpenStreetMap** (Nominatim; Overpass su overpass-api.de, overpass.kumi.systems come riserva) riceve nomi di
+  aziende, indirizzi di lavoro, nomi di paesi e di fermate. Le ricerche in background vanno al massimo una ogni 15
+  secondi, come chiede la [policy](https://operations.osmfoundation.org/policies/nominatim/); `NOMINATIM_ENABLED=false`
+  le spegne.
+- **Le fonti** (Jooble, freehire, LinkedIn se acceso) ricevono le ricerche: lavori e paesi.
+- **Le pagine degli annunci**: per gli annunci con punteggio da 50 in su la pagina originale viene letta una volta,
+  dichiarando chi siamo, per trovare l'indirizzo del posto di lavoro. Mai le pagine di Jooble e di LinkedIn.
+- **Wikipedia** e, con la chiave, **Brave Search** ricevono i nomi delle aziende (Brave anche il paese
+  dell'annuncio); i risultati di Brave non vengono conservati, solo il riassunto. Il sito dell'azienda, quando
+  l'annuncio lo nomina, viene letto una volta. Un annuncio aggiunto con un link viene letto da quel link.
+- **Hugging Face** riceve solo il download dei modelli AI.
+- **Telegram** (facoltativo): i messaggi passano dai server di Telegram, che non li cifra end-to-end. Con
+  **Messaggi essenziali** (attivi di default per i profili nuovi) partono solo titolo, azienda, luogo, punteggio e
+  link; i messaggi completi aggiungono i motivi scritti dall'AI, che citano il nome e le esperienze del CV.
+
+Gli annunci vengono cancellati dopo 90 giorni, tranne quelli salvati e le candidature. I messaggi già inviati
+restano nel canale Telegram finché non li cancelli.
+
+## Uso previsto e responsabilità
+
+Job Radar è uno **strumento personale per chi cerca lavoro**: non serve, e non va usato, per selezionare candidati.
+Se lo installi per un'altra persona, fallo con il suo consenso e mostrale cosa contiene il suo profilo; può
+chiedere in ogni momento di cancellarlo (Profilo → Avanzate → Elimina il profilo). Chi lo usa per lavoro (agenzie,
+orientatori, sportelli) tratta dati di altre persone e deve rispettare il GDPR come titolare del trattamento.
+
+Il software è fornito così com'è, senza garanzie (vedi [LICENSE](LICENSE)). Chi accende una fonte è responsabile
+di rispettarne i termini d'uso: in particolare i termini di LinkedIn non permettono la lettura automatica delle sue
+pagine.
+
+## Come è fatto
+
+Job Radar è nato per aiutare una persona vicina nella sua ricerca di lavoro e viene usato ogni giorno. È scritto con
+l'aiuto di [Claude Code](https://claude.com/claude-code), l'assistente di programmazione di Anthropic: ogni modifica
+è rivista e provata, con test automatici, un set di prova per l'AI (`npm run eval`), controlli in CI e regole sulla
+privacy scritte in [CLAUDE.md](CLAUDE.md).
+
+---
+
+## In English
+
+Self-hosted job alerts for Italian job seekers: new postings from job boards, filtered by area and words to avoid,
+read by a **local** LLM against the CV (fit 0-100 with reasons, how genuine the posting looks, who really hires,
+pay as written or estimated from the national contract, distance from home), in a web UI on your own computer and,
+optionally, on a private Telegram channel. Requirements, install and privacy are above, in Italian: Linux with
+Docker, ideally a GPU with 8 GB, `./scripts/start.sh`.
+
+### Sources
 
 | Source | Method | Notes |
 |---|---|---|
-| Jooble | Official API | Free key (Italian keys work on `it.jooble.org`), aggregates many boards |
-| freehire | Public API, no key | On by default. Company career pages (Teamtailor, Workday, inRecruiting…); its terms allow keyless use for a tool you run for yourself. Postings it takes from LinkedIn are skipped |
-| LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, one query per track hourly, at most 10 full descriptions an hour, backs off 30 min to 4 h when asked to slow down |
-| Indeed | Not used | No public API, and a bot check we never bypass |
+| Jooble | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
+| freehire | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Postings it takes from LinkedIn are skipped |
+| LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
+| Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
 
-## Privacy
+### Docker details
 
-- `private/` (profiles, CVs, home address) and `data/` (database) are git-ignored and stay on
-  your computer. Keys live in `.env` (see `.env.example`).
-- The CV goes only to the local AI. The home position is never sent anywhere: distances and bus
-  routes are computed locally.
-- OpenStreetMap (Nominatim, Overpass) receives only company names, workplace addresses, town
-  names and bus stop names. Hugging Face receives only model downloads.
-- Job sources (Jooble, freehire, LinkedIn if enabled) receive the searches: job titles and towns.
-- Wikipedia and, with a key, Brave Search receive company names (and the job's town); the
-  company's own website, when the posting names it, is read once a month at most.
-  A job added by link is read from that link once, like opening it in a browser.
-- **Telegram** (optional): the alerts go through Telegram's servers. A full message holds the
-  posting, its score and the AI's reasons, which can mention the candidate's first name and past
-  jobs. With **Messaggi essenziali** (Profilo → Telegram) only the title, company, place, score and
-  link are sent. The buttons under each message (Salva, Non mi interessa) only send back which one
-  was pressed.
+- `./scripts/start.sh` picks the AI variant (`llm` NVIDIA, `llm-vulkan` AMD/Intel, `llm-cpu`; `PROFILE=…` to force
+  one, `PROFILE=none` to use an LLM elsewhere via `LLM_BASE_URL`), creates `data/`, `private/`, `models/` owned by
+  you, writes `UID`, `GID` and `LLM_API_KEY` to `.env`, then runs `docker compose --profile … up -d --build`.
+- `data/`, `private/` and `.env` are mounted, never copied into the image. Models live in `models/` (or
+  `LLM_MODELS_DIR`); downloads are pinned to a revision and checked by size and sha256.
+- The `llm` service runs a pinned llama.cpp build in router mode (`deploy/llm-router.sh`) as your user with no
+  capabilities, behind `LLM_API_KEY` and without CORS for other sites, so a web page can't use it.
+- Host networking: the app sees your browser as `127.0.0.1` (no password from this computer). With
+  `HOST=0.0.0.0`, other devices need `UI_PASSWORD`.
+- Ready-made images: `ghcr.io/m-bonanno/job-radar` (see `docker-compose.image.yml`).
+- Logs: `docker compose logs -f app` (rotated, 3 × 10 MB). Times are in `TZ` (default Europe/Rome).
+- Another OpenAI-compatible server (Ollama, LM Studio): `PROFILE=none`, `LLM_BASE_URL`, `LLM_MODEL` and, if it
+  wants a token, `LLM_API_KEY`.
 
-## Architecture
+### Architecture
 
 ```
 sources (Jooble API, freehire API, LinkedIn public pages if enabled, jobs added by hand)
-        │  polled hourly, deduplicated
+        │  polled, deduplicated
         ▼
    SQLite database ──► rule filters (zones, words to avoid)
         │                     │
         │                     ▼
         │            local LLM (llama.cpp): score, reasons, roles, trust;
-        │            pay, contract, CCNL, perks read from the posting
+        │            pay, contract, CCNL, perks read from the posting;
+        │            fixed rules on top (anonymous postings, text aimed at the AI)
         ▼                     ▼
    web UI (React + Vite)            Telegram Bot API (optional)
    live list, profile, CV, models   alerts or a daily summary, buttons,
-   applications and follow-ups      follow-up reminders
+   applications and follow-ups      reminders, weekly summary, health warnings
 ```
 
 - Node 24 runs the TypeScript server directly (type stripping, no build); Fastify, `node:sqlite`.
 - Web UI: React + Vite, live updates over Server-Sent Events.
 - `shared/` holds the types and rules both apps use (labels, thresholds, pay estimates).
 
-## Bus routes ("Come arrivare")
+### Autobus ("Come arrivare")
 
-Each job's details can show how to get there from home by urban bus and back. The importer reads
-Perugia's Busitalia timetable PDFs; other cities need their own importer (a GTFS one would be
-the general solution, contributions welcome).
+Each job's details can show how to get there from home by urban bus and back. The importer reads Perugia's
+Busitalia timetable PDFs; other cities need their own importer (a GTFS one would be the general solution,
+contributions welcome).
 
-1. Put the timetable PDFs in `data/transit/` (`01_Urbano_PG_Inv.pdf`, `20261109-gimo-orari.pdf`)
-   and run `npm run transit:import` (Docker: `docker compose run --rm app npm run transit:import`).
-   It reads the tables from the PDFs' word positions (`pdftotext -bbox`), then places every stop
-   (OpenStreetMap stops by name, the local LLM for doubtful names, Nominatim, or between the
-   neighbouring stops), checking each choice against the bus times.
+1. Put the timetable PDFs in `data/transit/` (`01_Urbano_PG_Inv.pdf`, `20261109-gimo-orari.pdf`) and run
+   `npm run transit:import` (Docker: `docker compose run --rm app npm run transit:import`). It reads the tables from
+   the PDFs' word positions (`pdftotext -bbox`), then places every stop (OpenStreetMap stops by name, the local LLM
+   for doubtful names, Nominatim, or between the neighbouring stops), checking each choice against the bus times.
    `data/transit/stop-overrides.json` (`{ "STOP NAME": [lat, lon] }`) fixes a stop by hand.
-2. The server routes with a Connection Scan over the trips of the chosen day (up to 2 changes,
-   walking up to 1.2 km to and from stops and 400 m between them).
-3. The workplace is the address typed on the job, else the company on OpenStreetMap, else an
-   address written in the posting (only when found word for word), else the town centre.
+2. The server routes with a Connection Scan over the trips of the chosen day (up to 2 changes, walking up to 1.2 km
+   to and from stops and 400 m between them).
+3. The workplace is the address typed on the job, else the company on OpenStreetMap, else an address written in
+   the posting (only when found word for word), else the town centre.
 
-## Without Docker
+### Without Docker
 
 1. Node 24 and `poppler-utils` (`pdftotext`); `npm install`.
 2. `cp .env.example .env` and fill in the keys.
 3. A local LLM server, e.g. llama.cpp:
-   `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja`.
+   `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.
 4. `npm run build` (web UI), then `npm start` and open http://127.0.0.1:4317.
 
-`deploy/` has systemd user units for this setup. Development: `npm run dev:server` and
-`npm run dev:web` (Vite on :5173, proxies `/api`).
+Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`). The systemd units in
+`deploy/` are no longer maintained.
 
-## Development
+### Development
 
 - `npm run typecheck` (both workspaces) and `npm test` (Node's test runner) before committing.
-- Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by
-  commitlint (`npm install` enables the hook); subject in lower case, header ≤ 100 chars.
-- CI (`.github/workflows/ci.yml`) runs typecheck, tests, the web build and a Docker build on
-  pull requests. Every push to `main` runs the same gates, then semantic-release creates the next
-  `vX.Y.Z` tag and GitHub release (`feat` → minor, `fix` → patch) and publishes the Docker image.
-  The app shows the latest tag as its version.
+- `npm run eval` scores 29 invented postings with the real prompt and model and compares the results with
+  `apps/server/eval/baseline.json`: run it before changing the scoring prompt, the rules or the model.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by commitlint; subject in
+  lower case, header ≤ 100 chars.
+- CI runs typecheck, tests, the web build, a Docker build and a start of the image from empty folders. Every push
+  to `main` runs the same, then semantic-release creates the next `vX.Y.Z` tag and GitHub release and publishes
+  the Docker image. The app shows the latest tag as its version.
 
-## Contributing and security
+### Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); vulnerabilities go through [SECURITY.md](SECURITY.md).
 
-## License
+### License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; the Qwen3.5 models are
+Apache-2.0; llama.cpp is MIT.

@@ -2,6 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Match, type Profile, type Status } from '../api.ts';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const keyOf = (m: Match) => `${m.profileId}|${m.jobId}`;
+
+/**
+ * The fetched list, reusing the objects that didn't change (their cards don't redraw) and keeping the ones
+ * the user changed while the request was on its way (a "Salva" is never undone by an older list).
+ */
+function mergeList(prev: Match[], next: Match[], startedAt: number, touched: Map<string, number>): Match[] {
+  const old = new Map(prev.map((m) => [keyOf(m), m]));
+  return next.map((n) => {
+    const o = old.get(keyOf(n));
+    if (!o) return n;
+    if ((touched.get(keyOf(n)) ?? 0) > startedAt) return o;
+    return JSON.stringify(o) === JSON.stringify(n) ? o : n;
+  });
+}
 
 /**
  * Profiles, matches of the selected profile and server status, kept up to date by one
@@ -22,13 +37,16 @@ export function useLiveData() {
   // Only the latest matches request may write the list (no stale responses)
   const matchesSeq = useRef(0);
   const failed = useRef(false);
+  // When each match was last changed by the user here
+  const touched = useRef(new Map<string, number>());
 
   const fetchMatches = useCallback(async () => {
     const id = profileRef.current;
     if (!id) return;
     const seq = ++matchesSeq.current;
+    const startedAt = Date.now();
     const list = await api.matches(id);
-    if (seq === matchesSeq.current && id === profileRef.current) setMatches(list);
+    if (seq === matchesSeq.current && id === profileRef.current) setMatches((prev) => mergeList(prev, list, startedAt, touched.current));
   }, []);
 
   const loadMatches = useCallback(async () => {
@@ -107,7 +125,12 @@ export function useLiveData() {
         return next;
       });
     });
-    es.addEventListener('jobs', () => debounce('jobs', 800, () => void loadMatches()));
+    // New matches: reload the list, only when they are for the profile on screen
+    es.addEventListener('jobs', (e) => {
+      const data = JSON.parse((e as MessageEvent).data || '{}') as { profileId?: string };
+      if (data.profileId && data.profileId !== profileRef.current) return;
+      debounce('jobs', 800, () => void loadMatches());
+    });
     // Sent after every scored job: patch the queue size when given, otherwise refetch (it pings the LLM)
     es.addEventListener('status', (e) => {
       const data = JSON.parse((e as MessageEvent).data || '{}') as { pending?: number };
@@ -127,6 +150,7 @@ export function useLiveData() {
 
   /** Replace one match in the list (after a user action) */
   const patchMatch = useCallback((m: Match) => {
+    touched.current.set(keyOf(m), Date.now());
     setMatches((list) => list.map((x) => (x.jobId === m.jobId && x.profileId === m.profileId ? m : x)));
   }, []);
 

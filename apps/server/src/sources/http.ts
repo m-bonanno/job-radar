@@ -1,3 +1,4 @@
+import { localTime } from '../time.ts';
 export const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -15,7 +16,7 @@ export class SourcePausedError extends Error {
   /** Short Italian explanation for the status page */
   readonly ui: string;
   constructor(until: number, why = 'rate limited') {
-    const at = new Date(until).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    const at = localTime(until);
     super(`${why}, paused until ${at}`);
     this.until = until;
     this.ui = why === 'detail limit'

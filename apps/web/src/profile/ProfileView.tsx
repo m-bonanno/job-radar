@@ -13,7 +13,8 @@ import { CvFiles } from './CvFiles.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
-import { DEFAULT_COMMUTE, usesTravel } from '../../../../shared/rules.ts';
+import { useDirty } from '../lib/dirty.ts';
+import { DEFAULT_COMMUTE, RADIUS_MAX, RADIUS_MIN, usesTravel } from '../../../../shared/rules.ts';
 
 /**
  * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
@@ -74,15 +75,20 @@ export function ProfileView(props: {
   const [homeWarning, setHomeWarning] = useState<string>();
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
+  useDirty(`profile:${profile.id}`, dirty);
+  // After a change the AI reads (CV, notes, kinds of job, travel…): the scores already given stay as they were
+  const [rescoreHint, setRescoreHint] = useState(false);
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setTrack = (i: number, patch: Partial<Profile['tracks'][number]>) =>
     setDraft((d) => ({ ...d, tracks: d.tracks.map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
 
   const save = () => saving.run(async () => {
+    const before = normalize(profile);
     const { searchStarted, skipped, homeWarning: warning, ...saved } = await api.saveProfile(normalize(draft));
     setHomeWarning(warning);
     setDraft(saved);
     onSaved(saved);
+    if (scoringChanged(before, normalize(saved))) setRescoreHint(true);
     return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', skippedText(skipped)].filter(Boolean).join(' ');
   });
 
@@ -102,6 +108,7 @@ export function ProfileView(props: {
         <CvFiles profile={profile} onChange={(p) => {
           onSaved(p);
           setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
+          setRescoreHint(true);
         }} />
       </div>
 
@@ -133,7 +140,7 @@ export function ProfileView(props: {
                 </button>
               )}
             </div>
-            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. impiegata"
+            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. segreteria"
               suggestions={suggestionsFor(t.queries, goodTitles.filter((g) => g.track === t.id).map((g) => g.title))} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
               onChange={(queries) => setTrack(i, { queries })} />
           </div>
@@ -156,16 +163,21 @@ export function ProfileView(props: {
           <span>Indirizzo di casa</span>
           <small className="hint">Serve a calcolare la distanza dagli annunci. L'indirizzo viene cercato una sola volta su OpenStreetMap; la posizione trovata resta su questo computer.</small>
           <input type="text" value={draft.home?.address ?? ''} maxLength={200} autoComplete="street-address"
-            placeholder="Via Roma 12, 06121 Perugia"
+            placeholder="Via Roma 12, 20121 Milano"
             // The same address as saved keeps its position; a new one is looked up on save
             onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
           {homeStatus(profile, draft, homeWarning)}
         </label>
-        <AreaPicker profileId={profile.id} location={draft.location} homeAt={`${profile.home?.lat ?? ''},${profile.home?.lon ?? ''}`} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
+        <AreaPicker profileId={profile.id} location={draft.location} homeAt={`${profile.home?.lat ?? ''},${profile.home?.lon ?? ''}`}
+          savedArea={`${profile.location.searchWhere}|${profile.location.radiusKm}`} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
         <label className="field">
           <span>Raggio di ricerca (km)</span>
-          <input type="number" min={5} max={80} value={draft.location.radiusKm} className="narrow"
-            onChange={(e) => set('location', { ...draft.location, radiusKm: Number(e.target.value) })} />
+          <input type="number" min={RADIUS_MIN} max={RADIUS_MAX} value={draft.location.radiusKm} className="narrow"
+            onChange={(e) => {
+              // An empty field keeps the last number (0 km would find nothing)
+              const km = e.target.valueAsNumber;
+              if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS_MAX, Math.max(RADIUS_MIN, Math.round(km))) });
+            }} />
           <small className="hint">Fino a quanti km dal tuo paese cercano i siti. Poi restano solo le zone accettate.</small>
         </label>
         <TravelSettings travel={draft.travel} allowRemote={draft.location.allowRemote} remoteArea={draft.location.remoteArea}
@@ -246,6 +258,22 @@ export function ProfileView(props: {
         </div>
       </details>
 
+      {rescoreHint && !dirty && (
+        <div className="notice" role="status">
+          <p>
+            Le modifiche valgono per i nuovi annunci. Gli annunci già trovati hanno ancora il punteggio di prima:
+            vuoi che l'AI li rivaluti? Ci vuole qualche minuto, intanto il radar continua a funzionare.
+          </p>
+          <div className="add-row">
+            <button type="button" className="btn primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
+              const { count } = await api.rescore(profile.id);
+              setRescoreHint(false);
+              return `${count} annunci rimessi in coda per la valutazione.`;
+            })}>Rivaluta ora</button>
+            <button type="button" className="btn ghost" onClick={() => setRescoreHint(false)}>Non ora</button>
+          </div>
+        </div>
+      )}
       <StatusText msg={saving.msg} className="save-msg" />
       {dirty && (
         <div className="savebar" role="region" aria-label="Modifiche non salvate">
@@ -269,4 +297,14 @@ function homeStatus(saved: Profile, draft: Profile, warning: string | undefined)
     return <small className="home-status ok">{home.found ? `Trovato: ${home.found}` : 'Posizione trovata'}</small>;
   }
   return <small className="home-status bad">{warning ?? 'Indirizzo non trovato: controlla via e numero civico'}</small>;
+}
+
+/** Did a change touch what the AI reads to score (not the search words, alerts or the address)? */
+function scoringChanged(a: Profile, b: Profile): boolean {
+  const pick = (p: Profile) => JSON.stringify([
+    p.name, p.notes, p.languages, p.hours, p.shiftsOk, p.travel, p.cvFiles,
+    p.tracks.map((t) => [t.id, t.label, t.priority]), p.location.label, p.location.allowedPlaces, p.location.blockedPlaces,
+    p.location.allowRemote,
+  ]);
+  return pick(a) !== pick(b);
 }

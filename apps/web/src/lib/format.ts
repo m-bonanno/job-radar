@@ -13,20 +13,4 @@ export function timeAgo(iso: string | null): string {
 /** "1 annuncio" / "3 annunci" */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// Short Italian words that are not acronyms
-const SMALL_WORDS = new Set([
-  'a', 'ad', 'al', 'ai', 'con', 'da', 'dal', 'dei', 'del', 'di', 'e', 'ed', 'fra', 'gli', 'i', 'il', 'in', 'la',
-  'le', 'lo', 'nei', 'nel', 'o', 'per', 'su', 'sul', 'tra', 'un', 'una', 'uno', 'f', 'm', 'h',
-]);
-
-/**
- * Titles some sources send in ALL CAPS, in sentence case. Words of 2-3 letters that are
- * not common Italian words are kept as acronyms ("HR", "CAD", "ERP").
- */
-export function displayTitle(title: string): string {
-  const letters = title.replace(/[^\p{L}]/gu, '');
-  if (letters.length < 4 || letters !== letters.toUpperCase()) return title;
-  const text = title.replace(/\p{L}+/gu, (w) =>
-    w.length >= 2 && w.length <= 3 && !SMALL_WORDS.has(w.toLowerCase()) ? w : w.toLowerCase());
-  return text.replace(/\p{L}/u, (c) => c.toUpperCase());
-}
+export { displayTitle } from '../../../../shared/rules.ts';

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SCORE_OK } from '../../../shared/rules.ts';
+import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { placeOf } from './lib/matches.ts';
 import { TransitContext } from './lib/transit.ts';
@@ -10,16 +12,58 @@ import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 
 type Tab = 'jobs' | 'profile' | 'settings' | 'status';
+const TABS: Tab[] = ['jobs', 'profile', 'settings', 'status'];
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
+/** The section in the address ("#profilo"), so a reload or a bookmark opens it */
+const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };
+const tabFromHash = (): Tab => TABS.find((t) => `#${HASH[t]}` === window.location.hash) ?? 'jobs';
+
 export function App() {
-  const [tab, setTab] = useState<Tab>('jobs');
+  const [tab, setTabState] = useState<Tab>(tabFromHash);
   const [creating, setCreating] = useState(false);
   const {
-    profiles, profileId, setProfileId, matches, patchMatch, patchProfile,
+    profiles, profileId, setProfileId: switchProfile, matches, patchMatch, patchProfile,
     status, loadStatus, live, loading, error, reload,
   } = useLiveData();
+
+  // Leaving unsaved edits asks first (sections, profiles, closing the page)
+  const setTab = (t: Tab) => {
+    if (t === tab || !confirmLeave()) return;
+    setTabState(t);
+    window.history.replaceState(null, '', `#${HASH[t]}`);
+  };
+  const setProfileId = (id: string) => {
+    if (id !== profileId && confirmLeave()) switchProfile(id);
+  };
+  useEffect(() => {
+    const onHash = () => setTabState(tabFromHash());
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsaved()) e.preventDefault();
+    };
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, []);
+
+  // The server was updated while this page was open: its code is older than the server's
+  const firstVersion = useRef<string>(undefined);
+  if (status && firstVersion.current === undefined) firstVersion.current = status.version;
+  const updated = status !== undefined && firstVersion.current !== undefined && status.version !== firstVersion.current;
+  // Connection lost for more than a few seconds (a quick reconnect isn't worth a banner)
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (live) {
+      setOffline(false);
+      return;
+    }
+    const t = setTimeout(() => setOffline(true), 6000);
+    return () => clearTimeout(t);
+  }, [live]);
 
   const profile = profiles?.find((p) => p.id === profileId);
   const sent = useMemo(() => matches.filter((m) => m.notifiedAt).length, [matches]);
@@ -43,10 +87,11 @@ export function App() {
   }, [matches]);
   // Titles of the well-scored postings: search suggestions related to what the radar found
   const goodTitles = useMemo(
-    () => matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= 60).map((m) => ({ track: m.track, title: m.title })),
+    () => matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= SCORE_OK + 10).map((m) => ({ track: m.track, title: m.title })),
     [matches],
   );
   const aiDown = status !== undefined && !status.llm.healthy;
+  const problems = status?.problems.length ?? 0;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'jobs', label: 'Annunci' },
     { id: 'profile', label: 'Profilo' },
@@ -74,8 +119,10 @@ export function App() {
             <button key={t.id} type="button" className="nav-item" aria-current={tab === t.id ? 'page' : undefined}
               onClick={() => { setTab(t.id); setCreating(false); }}>
               {t.label}
-              {t.id === 'status' && aiDown && (
-                <span className="dot bad" title="AI non raggiungibile"><span className="sr-only">: AI non raggiungibile</span></span>
+              {t.id === 'status' && (aiDown || problems > 0) && (
+                <span className="dot bad" title={aiDown ? 'AI non raggiungibile' : 'Qualcosa non funziona: vedi Stato'}>
+                  <span className="sr-only">: {aiDown ? 'AI non raggiungibile' : 'qualcosa non funziona'}</span>
+                </span>
               )}
             </button>
           ))}
@@ -89,10 +136,19 @@ export function App() {
 
       <div className="app">
 
-      {error && (
+      {error ? (
         <div className="banner" role="alert">
-          <span>Il server non risponde ({error}).</span>
+          <span>{error}</span>
           <button type="button" className="btn" onClick={() => void reload()} disabled={loading}>Riprova</button>
+        </div>
+      ) : offline && profiles ? (
+        <div className="banner" role="status">
+          <span>Connessione con Job Radar persa: riprovo da solo. Se dura, controlla che il computer sia acceso.</span>
+        </div>
+      ) : updated && (
+        <div className="banner" role="status">
+          <span>Job Radar è stato aggiornato alla versione {status?.version}.</span>
+          <button type="button" className="btn" onClick={() => window.location.reload()}>Ricarica la pagina</button>
         </div>
       )}
 
@@ -101,7 +157,7 @@ export function App() {
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (
-          <SettingsView onChanged={() => void loadStatus()} />
+          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             setProfileId(p.id);

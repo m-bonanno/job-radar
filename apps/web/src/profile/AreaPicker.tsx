@@ -19,24 +19,26 @@ export function AreaPicker(props: {
   location: Loc;
   /** The saved home position, when known: the distances are measured from there */
   homeAt: string;
+  /** The saved town and radius: the server answers for those, not for the draft being typed */
+  savedArea: string;
   seenPlaces: string[];
   onChange: (l: Loc) => void;
 }) {
-  const { profileId, location, homeAt, seenPlaces, onChange } = props;
+  const { profileId, location, homeAt, savedArea, seenPlaces, onChange } = props;
   const allowed = location.allowedPlaces;
   const blocked = location.blockedPlaces ?? [];
   const [areas, setAreas] = useState<AreaPlaces | null | undefined>();
   const [showAll, setShowAll] = useState(false);
 
-  // Asked again when the saved town, radius or home changes (the server caches the answer)
+  // Asked again when the saved town, radius or home changes (the server caches the answer); the zones
+  // shown so far stay until the new ones arrive
   useEffect(() => {
     let alive = true;
-    setAreas(undefined);
-    api.areas(profileId).then((a) => alive && setAreas(a)).catch(() => alive && setAreas(null));
+    api.areas(profileId).then((a) => alive && setAreas(a)).catch(() => alive && setAreas((prev) => prev ?? null));
     return () => {
       alive = false;
     };
-  }, [profileId, location.searchWhere, location.radiusKm, homeAt]);
+  }, [profileId, savedArea, homeAt]);
 
   const osmNames = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].map((p) => p.name);
   const seen = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p) && !has(osmNames, p)).slice(0, MAX_SEEN);
@@ -88,7 +90,7 @@ export function AreaPicker(props: {
       {areas === undefined && <p className="muted small">Cerco quartieri e paesi vicini a {location.searchWhere}…</p>}
       {areas?.note && <p className="muted small">{areas.note}</p>}
       {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
-      {areas && group(`Paesi e frazioni vicini (entro ${location.radiusKm} km)`, areas.towns)}
+      {areas && group(`Paesi e frazioni vicini (entro ${savedArea.split('|')[1]} km)`, areas.towns)}
       {(hidden > 0 || showAll) && (
         <button type="button" className="link" onClick={() => setShowAll((s) => !s)}>
           {showAll ? 'Mostra solo le zone principali' : `Mostra altre ${hidden} zone più piccole`}

@@ -1,4 +1,5 @@
-import { createWriteStream, existsSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream, existsSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -14,6 +15,11 @@ import { log } from './log.ts';
 interface CatalogEntry {
   id: string;
   repo: string;
+  /** Repository commit the file is downloaded from (the same file for every install) */
+  revision: string;
+  /** Checked after the download: a cut or corrupted file is never used */
+  sha256: string;
+  bytes: number;
   label: string;
   description: string;
   sizeGb: number;
@@ -24,18 +30,26 @@ interface CatalogEntry {
 export const CATALOG: CatalogEntry[] = [
   {
     id: 'Qwen3.5-4B-Q4_K_M', repo: 'unsloth/Qwen3.5-4B-GGUF', label: 'Leggero (Qwen3.5 4B)', sizeGb: 2.7,
+    revision: 'e87f176479d0855a907a41277aca2f8ee7a09523', bytes: 2740937888,
+    sha256: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
     description: 'Per schede video da 4 GB o per computer senza scheda video (più lento). Giudizi meno precisi.',
   },
   {
     id: 'Qwen3.5-9B-Q5_K_M', repo: 'unsloth/Qwen3.5-9B-GGUF', label: 'Consigliato (Qwen3.5 9B)', sizeGb: 6.6,
+    revision: '3885219b6810b007914f3a7950a8d1b469d598a5', bytes: 6577841376,
+    sha256: 'dc2a39aef291f91a9116ad214058da0d86eb648743a124bd8c333787c4b9c91c',
     description: 'Per schede video da 8 GB. Buon equilibrio tra velocità e qualità.', recommended: true,
   },
   {
     id: 'Qwen3.5-9B-Q8_0', repo: 'unsloth/Qwen3.5-9B-GGUF', label: 'Preciso (Qwen3.5 9B, alta qualità)', sizeGb: 9.5,
+    revision: '3885219b6810b007914f3a7950a8d1b469d598a5', bytes: 9527502048,
+    sha256: '809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4',
     description: 'Per schede video da 12 GB. Un po\' più accurato del consigliato.',
   },
   {
     id: 'Qwen3.5-27B-Q4_K_M', repo: 'unsloth/Qwen3.5-27B-GGUF', label: 'Grande (Qwen3.5 27B)', sizeGb: 16.7,
+    revision: '3221f178a6b842d04f1fb42f1c413534adcc0a6a', bytes: 16740812704,
+    sha256: '84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806',
     description: 'Per schede video da 20 GB o più. Il più accurato, ma lento.',
   },
 ];
@@ -136,12 +150,18 @@ export function startDownload(id: unknown): string | undefined {
   return undefined;
 }
 
+async function sha256Of(path: string): Promise<string> {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(path), hash);
+  return hash.digest('hex');
+}
+
 async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Promise<void> {
   const part = `${fileOf(entry.id)}.part`;
   const firstModel = installed().length === 0;
   const already = existsSync(part) ? statSync(part).size : 0;
   try {
-    const res = await fetch(`https://huggingface.co/${entry.repo}/resolve/main/${entry.id}.gguf`, {
+    const res = await fetch(`https://huggingface.co/${entry.repo}/resolve/${entry.revision}/${entry.id}.gguf`, {
       headers: already ? { Range: `bytes=${already}-` } : {},
       signal: state.abort.signal,
     });
@@ -155,6 +175,13 @@ async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Pr
       state.received += chunk.length;
     });
     await pipeline(body, createWriteStream(part, { flags: resumed ? 'a' : 'w' }));
+    // A cut or corrupted file would look installed and the AI would not start: check it first
+    const size = statSync(part).size;
+    const hash = size === entry.bytes ? await sha256Of(part) : '';
+    if (hash !== entry.sha256) {
+      unlinkSync(part);
+      throw new Error(size !== entry.bytes ? `file incompleto (${size} byte su ${entry.bytes})` : 'file danneggiato (controllo sha256)');
+    }
     renameSync(part, fileOf(entry.id));
     log(`[models] downloaded ${entry.id}`);
     // The first model is used right away; later ones only when chosen with "Usa questo"

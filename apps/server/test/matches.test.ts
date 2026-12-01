@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { filterMatches, type Filters } from '../../web/src/lib/matches.ts';
+import type { Match } from '../../../shared/types.ts';
+
+// The list logic of the web UI ("Da vedere"): pure functions, tested here with the server's tests
+
+const now = new Date().toISOString();
+const match = (m: Partial<Match>): Match => ({
+  jobId: 'j1', profileId: 'p', source: 'freehire', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho',
+  url: 'https://example.com/1', postedAt: null, salary: null, contract: null, firstSeenAt: now, status: 'scored',
+  filterReason: null, score: 80, track: 'main', reasons: [], redFlags: [], error: null, userState: 'new', application: null,
+  notifiedAt: null, trust: 75, trustNotes: [], companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
+  companyAbout: null, companySite: null, companyWiki: null, companyPostings: 1, telegramMessageId: null, retryAfter: null,
+  roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null, workSource: 'area',
+  busMinutes: null, partTime: false, excerpt: false, ...m,
+});
+const filters = (f: Partial<Filters> = {}): Filters => ({
+  bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', query: '', hideFluff: true, maxKm: 0, ...f,
+});
+
+describe('filterMatches', () => {
+  it('keeps a job sent to Telegram visible even when a rescore put it under the filters', () => {
+    const sent = match({ jobId: 'sent', score: 40, trust: 30, notifiedAt: now });
+    const low = match({ jobId: 'low', score: 40 });
+    const r = filterMatches([sent, low], filters());
+    assert.deepEqual(r.list.map((m) => m.jobId), ['sent']);
+    assert.equal(r.hiddenByScore, 1);
+  });
+
+  it('lists only the jobs sent to Telegram on request', () => {
+    const r = filterMatches([match({ jobId: 'a', notifiedAt: now }), match({ jobId: 'b' })], filters({ sentOnly: true }));
+    assert.deepEqual(r.list.map((m) => m.jobId), ['a']);
+  });
+
+  it('puts the posting that names its employer first when the scores are equal', () => {
+    const anonymous = match({ jobId: 'anon', employer: null, publisher: 'Agenzia', employerAbout: 'negozio in centro' });
+    const named = match({ jobId: 'named' });
+    assert.deepEqual(filterMatches([anonymous, named], filters()).list.map((m) => m.jobId), ['named', 'anon']);
+  });
+
+  it('hides suspicious postings by default and counts them', () => {
+    const r = filterMatches([match({ jobId: 'x', trust: 20 })], filters());
+    assert.equal(r.list.length, 0);
+    assert.equal(r.hiddenFluff, 1);
+  });
+});

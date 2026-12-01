@@ -1,0 +1,10 @@
+# Use the ready-made image published with each release instead of building it here:
+#
+#   APP_VERSION=v0.16.0 docker compose -f docker-compose.yml -f docker-compose.image.yml --profile llm up -d
+#
+# Updating is then: change APP_VERSION (or leave "latest"), docker compose ... pull, up -d.
+services:
+  app:
+    image: ghcr.io/m-bonanno/job-radar:${APP_VERSION:-latest}
+    pull_policy: missing
+    build: !reset null

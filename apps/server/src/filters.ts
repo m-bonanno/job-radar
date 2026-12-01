@@ -39,7 +39,7 @@ export const DEFAULT_VAGUE_PLACES = [
  * Area rules, in order:
  * 1. the job's location names an excluded place → rejected
  * 2. the location names an accepted place (or is remote) → OK, unless it is only a
- *    generic town (e.g. "Perugia") and the description places the job in an excluded area
+ *    generic town (e.g. "Milano") and the description places the job in an excluded area
  * 3. vague locations (profile.location.vaguePlaces, default the regions and "Italia") → left to the LLM
  * 4. anything else → out of area
  */
@@ -62,7 +62,7 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
   const allowedHere = allowed.filter((p) => mentions(loc, normalize(p)));
   const remote = profile.location.allowRemote && isRemote;
   if (allowedHere.length || remote) {
-    // "Perugia" alone says nothing about the district: look for an excluded one in the text
+    // "Milano" alone says nothing about the district: look for an excluded one in the text
     const desc = normalize(job.description ?? '');
     const blockedInText = blocked.find((p) => mentions(desc, normalize(p)));
     // (not for a job that passed only because it is remote)

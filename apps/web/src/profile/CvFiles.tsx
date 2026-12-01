@@ -32,7 +32,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
     if (chars === 0) {
       throw new Error("CV salvato, ma non contiene testo leggibile (forse è una scansione): l'AI non può leggerlo. Esporta il CV come PDF da Word o simili.");
     }
-    return `CV aggiunto: letti ${chars.toLocaleString('it-IT')} caratteri. Per applicarlo agli annunci già trovati usa «Rivaluta tutti gli annunci» in Avanzate.`;
+    return `CV aggiunto: letti ${chars.toLocaleString('it-IT')} caratteri.`;
   });
   const remove = (file: string) => action.run(async () => {
     onChange(await api.removeCv(profile.id, file));

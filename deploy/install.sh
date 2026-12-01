@@ -1,4 +1,6 @@
 #!/bin/bash
+# NOT MAINTAINED: Docker is the supported way to run Job Radar (scripts/start.sh). Kept for reference: the
+# llm unit serves one fixed model, so the model chosen in the app has no effect here.
 # Install job-radar as systemd user services (no sudo needed).
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"

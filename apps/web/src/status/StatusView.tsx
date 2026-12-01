@@ -29,6 +29,15 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
       </div>
       <StatusText msg={msg} />
 
+      {status.problems.length > 0 ? (
+        <div className="problems" role="alert">
+          <h3>Cosa non funziona</h3>
+          <ul>{status.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+        </div>
+      ) : (
+        <p className="all-good"><span className="dot good" aria-hidden="true" /> Tutto funziona: fonti, AI e avvisi rispondono.</p>
+      )}
+
       <dl className="facts-grid">
         <div>
           <dt>AI</dt>
@@ -63,24 +72,29 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
       <h3>Fonti</h3>
       <ul className="sources">
         {status.sources.map((s) => {
-          const state = !s.enabled ? 'off' : s.running ? 'running' : s.lastError ? 'bad' : 'good';
+          // Asked to slow down: a normal pause, not a breakdown
+          const paused = s.pausedUntil !== null && Date.parse(s.pausedUntil) > Date.now();
+          const state = !s.enabled ? 'off' : s.running ? 'running' : paused ? 'paused' : s.lastError ? 'bad' : 'good';
           return (
             <li key={s.id} className="source">
               <div className="source-main">
                 <b>{s.label}</b>
-                <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : ''}`} aria-hidden="true" />
+                <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : state === 'paused' ? 'mid' : ''}`} aria-hidden="true" />
                 <span className="muted small">
                   {!s.enabled ? (s.id === 'jooble' ? 'manca la chiave (Impostazioni)' : 'spenta (Impostazioni)')
                     : s.running ? 'ricerca in corso…'
                     : [
-                        s.lastRunAt ? timeAgo(s.lastRunAt) : 'mai',
+                        s.lastRunAt ? `ultima ricerca ${timeAgo(s.lastRunAt)}` : 'mai cercato',
+                        s.lastOkAt && s.lastOkAt !== s.lastRunAt ? `ultima riuscita ${timeAgo(s.lastOkAt)}` : '',
                         s.lastFound !== null ? `${s.lastFound} trovati` : '',
                         s.lastNew !== null ? `${s.lastNew} nuovi` : '',
-                        `ogni ${s.pollMinutes} min`,
+                        `ogni ${s.pollMinutes >= 120 ? `${Math.round(s.pollMinutes / 60)} ore` : `${s.pollMinutes} min`}`,
                       ].filter(Boolean).join(' · ')}
                 </span>
               </div>
-              {s.enabled && !s.running && s.lastError && <p className="source-error bad" title={s.lastError}>{s.lastError}</p>}
+              {s.enabled && !s.running && s.lastError && (
+                <p className={`source-error ${paused ? 'muted' : 'bad'}`} title={s.lastError}>{s.lastError}</p>
+              )}
               <button type="button" className="btn ghost icon-only" disabled={busy || !s.enabled || s.running}
                 aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={() => void poll(s.id)}>
                 <Icon d={ICON.refresh} />

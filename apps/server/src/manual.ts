@@ -3,6 +3,7 @@ import { VERSION } from './config.ts';
 import { createMatch, getJob, getMatch, upsertJob, type MatchView } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
+import { BlockedUrlError, readCapped, safeFetch } from './net.ts';
 import { wakeScorer } from './pipeline.ts';
 import { askJson } from './scorer.ts';
 import { readJobPage, type PageJob } from './sources/page.ts';
@@ -25,18 +26,18 @@ export interface ManualResult {
 
 async function fetchPage(url: string): Promise<{ page?: PageJob; note?: string }> {
   try {
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
-      signal: AbortSignal.timeout(20_000),
-      redirect: 'follow',
+      timeoutMs: 20_000,
     });
     if (!res.ok) {
-      return { note: `Il sito (${new URL(url).hostname}) non si lascia leggere in automatico (HTTP ${res.status}): uso il testo che hai incollato.` };
+      return { note: `Il sito (${new URL(url).hostname}) non si lascia leggere in automatico: uso il testo che hai incollato.` };
     }
     if (!(res.headers.get('content-type') ?? '').includes('html')) return { note: 'Il link non porta a una pagina web.' };
-    return { page: readJobPage((await res.text()).slice(0, 2_000_000)) };
+    return { page: readJobPage(await readCapped(res, 2_000_000)) };
   } catch (err) {
     log('[manual] page:', err instanceof Error ? err.message : err);
+    if (err instanceof BlockedUrlError) return { note: `Questo link non si può aprire (${err.message}): uso il testo che hai incollato.` };
     return { note: 'Non riesco ad aprire il link: uso il testo che hai incollato.' };
   }
 }
@@ -53,7 +54,7 @@ interface Extracted {
 const SYSTEM = `You read one job posting that a person copied by hand, maybe with mistakes or missing parts, and
 optionally the data read from the posting's web page. Extract the job's fields. When the PAGE DATA and the PASTED
 TEXT disagree, trust the PAGE DATA and add a short Italian note to "checks" saying what was corrected (e.g. "Il luogo
-è Corciano, non Perugia"). Use null for what neither says. Never invent. Reply with JSON only.`;
+è Rho, non Milano"). Use null for what neither says. Never invent. Reply with JSON only.`;
 
 const SCHEMA = {
   type: 'object',

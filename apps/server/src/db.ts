@@ -1,14 +1,67 @@
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { normalize } from './text.ts';
 import { resolve } from 'node:path';
-import { config } from './config.ts';
-import { COMPANY_WINDOW_DAYS, employerOf, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
+import { config, VERSION } from './config.ts';
+import { COMPANY_WINDOW_DAYS, employerOf, isExcerptText, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
 import type { AppStage, Application, CompanyInfo, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
-export const db = new DatabaseSync(resolve(config.dataDir, 'job-radar.db'));
+const DB_PATH = resolve(config.dataDir, 'job-radar.db');
+const existed = existsSync(DB_PATH);
+// Waits up to 5 s for a lock (e.g. a timetable import running next to the app) instead of failing
+export const db = new DatabaseSync(DB_PATH, { timeout: 5000 });
+
+// ---- backups -----------------------------------------------------------------
+// A consistent copy (VACUUM INTO, so the WAL is included) in data/backups: one a day, kept for a
+// week, and one before the first start of a new version, kept for the last three versions.
+
+const BACKUP_DIR = resolve(config.dataDir, 'backups');
+const KEEP_DAILY = 7;
+const KEEP_UPGRADE = 3;
+
+function prune(pattern: RegExp, keep: number): void {
+  const files = readdirSync(BACKUP_DIR).filter((f) => pattern.test(f)).sort();
+  for (const f of files.slice(0, -keep)) rmSync(resolve(BACKUP_DIR, f), { force: true });
+}
+
+/** Copy the database to data/backups/<name>; returns the path */
+export function backupDb(name: string): string {
+  mkdirSync(BACKUP_DIR, { recursive: true, mode: 0o700 });
+  const path = resolve(BACKUP_DIR, name);
+  rmSync(path, { force: true });
+  db.exec(`VACUUM INTO '${path.replace(/'/g, "''")}'`);
+  chmodSync(path, 0o600);
+  prune(/^job-radar-\d{4}-\d{2}-\d{2}\.db$/, KEEP_DAILY);
+  prune(/^job-radar-before-.*\.db$/, KEEP_UPGRADE);
+  return path;
+}
+
+/** Today's backup, once a day (from the daily maintenance) */
+export function dailyBackup(day: string): string | undefined {
+  const name = `job-radar-${day}.db`;
+  if (existsSync(resolve(BACKUP_DIR, name))) return undefined;
+  return backupDb(name);
+}
+
+// First start of a new version: copy the database before its migrations run
+{
+  let last: string | undefined;
+  try {
+    last = (db.prepare(`SELECT value FROM settings WHERE key = 'appVersion'`).get() as { value: string } | undefined)?.value;
+  } catch {
+    // no settings table yet: a new database
+  }
+  if (existed && last !== VERSION) {
+    try {
+      backupDb(`job-radar-before-v${VERSION}.db`);
+    } catch (err) {
+      console.error('[backup] before upgrade:', err instanceof Error ? err.message : err);
+    }
+  }
+}
 
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -75,7 +128,7 @@ db.exec(`
     checked_at  TEXT NOT NULL
   );
 
-  -- Job locations ("Corciano (PG)") geocoded on OpenStreetMap, cached
+  -- Job locations ("Rho (MI)") geocoded on OpenStreetMap, cached
   -- Districts and nearby towns of a profile's town (OpenStreetMap), JSON AreaPlaces, cached
   CREATE TABLE IF NOT EXISTS area_places (
     key         TEXT PRIMARY KEY,           -- normalized town | radius km
@@ -126,7 +179,7 @@ addColumn('jobs', 'facts', 'TEXT');
 addColumn('jobs', 'facts_at', 'TEXT');
 // Version of the prompt the facts were read with (older ones are read again while idle)
 addColumn('jobs', 'facts_v', 'INTEGER NOT NULL DEFAULT 1');
-// How the company was looked up: 2 = also by name alone around Perugia (older misses are retried)
+// How the company was looked up: 2 = also by name alone around the job's town (older misses are retried)
 addColumn('companies', 'lookup_v', 'INTEGER NOT NULL DEFAULT 1');
 // Workplace address written in the posting (read by the LLM, checked word for word), and when it was looked for
 addColumn('jobs', 'posting_address', 'TEXT');
@@ -175,6 +228,14 @@ db.exec(`UPDATE matches SET applied_at = created_at, app_stage = 'sent', app_rem
   }
 }
 
+db.prepare(`INSERT INTO settings (key, value) VALUES ('appVersion', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`).run(VERSION);
+// Source runs in a row that found nothing (a source that changed its format fails silently)
+addColumn('source_status', 'zero_runs', 'INTEGER NOT NULL DEFAULT 0');
+// Version of the scoring prompt a match was scored with
+addColumn('matches', 'prompt_v', 'INTEGER');
+// "Ricordamelo più avanti" on a follow-up reminder: the next one goes out after this
+addColumn('matches', 'app_remind_after', 'TEXT');
+
 const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
@@ -206,8 +267,14 @@ export { normalize };
   for (const r of missing) set.run(isPartTime(r) ? 1 : 0, r.id);
 }
 
+/**
+ * Same title, company and town = the same opening. Without a company nothing is merged (two "Commesso/a"
+ * postings by unnamed shops are different jobs); the town keeps a chain's branches apart.
+ */
 export function dedupKey(job: RawJob): string {
-  return `${normalize(job.title)}|${normalize(job.company)}`;
+  if (!job.company?.trim()) return `${job.source}:${job.sourceId}`;
+  const town = normalize((job.location ?? '').split(/[,(·]/)[0] ?? '');
+  return `${normalize(job.title)}|${normalize(job.company)}|${town}`;
 }
 
 // ---- jobs ------------------------------------------------------------------
@@ -310,16 +377,26 @@ export function recordDetailsAttempt(id: string, ok: boolean): number {
 
 // ---- matches ---------------------------------------------------------------
 
+/** Returns true when the match is new */
 export function createMatch(
   jobId: string,
   profileId: string,
   query: string,
   filterReason: string | null,
-): void {
-  db.prepare(
+): boolean {
+  const r = db.prepare(
     `INSERT OR IGNORE INTO matches (job_id, profile_id, query, status, filter_reason, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(jobId, profileId, query, filterReason ? 'filtered' : 'pending', filterReason, now());
+  return Number(r.changes) > 0;
+}
+
+/** Matches the LLM gave up on: one more try (once a day, the LLM may have been fixed) */
+export function requeueErrors(): number {
+  const r = db.prepare(
+    `UPDATE matches SET status = 'pending', error = NULL, attempts = 0, generation = generation + 1 WHERE status = 'error'`,
+  ).run();
+  return Number(r.changes);
 }
 
 export interface PendingMatch {
@@ -353,14 +430,14 @@ export function pendingCount(): number {
 // Each returns false when the result was dropped.
 const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending' AND generation = ?`;
 
-export function saveScore(m: PendingMatch, score: Score): boolean {
+export function saveScore(m: PendingMatch, score: Score, promptVersion: number): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
-            trust = ?, trust_notes = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?
+            trust = ?, trust_notes = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?, prompt_v = ?
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
-    score.trust, JSON.stringify(score.trustNotes), JSON.stringify(score.roles), now(), m.job.id, m.profileId,
+    score.trust, JSON.stringify(score.trustNotes), JSON.stringify(score.roles), now(), promptVersion, m.job.id, m.profileId,
     m.generation,
   );
   return Number(r.changes) > 0;
@@ -489,7 +566,7 @@ export function companyPostings(company: string, days = COMPANY_WINDOW_DAYS): { 
 
 /**
  * Does this company publish for others? Many recent postings that never name it in their text (a
- * recruiter or job site describing each business: "Caffetteria a Perugia ricerca…"). Its own
+ * recruiter or job site describing each business: "Caffetteria a Bergamo ricerca…"). Its own
  * postings that name it, even a few, mean it hires itself.
  */
 export function publishesForOthers(company: string, days = COMPANY_WINDOW_DAYS): boolean {
@@ -532,17 +609,31 @@ export function setApplication(jobId: string, profileId: string, app: Pick<Appli
   return Number(r.changes) > 0;
 }
 
-/** Applications sent before `before` still waiting for an answer, never reminded */
+/** Applications sent before `before` still waiting for an answer: never reminded, or put off until now */
 export function followUpsDue(profileId: string, before: string): string[] {
   return (db.prepare(
     `SELECT job_id FROM matches
-     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent' AND app_reminded_at IS NULL AND applied_at < ?
+     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'
+       AND ((app_reminded_at IS NULL AND applied_at < ?) OR (app_remind_after IS NOT NULL AND app_remind_after < ?))
      ORDER BY applied_at LIMIT 5`,
-  ).all(profileId, before) as { job_id: string }[]).map((r) => r.job_id);
+  ).all(profileId, before, now()) as { job_id: string }[]).map((r) => r.job_id);
 }
 
 export function markReminded(jobId: string, profileId: string): void {
-  db.prepare('UPDATE matches SET app_reminded_at = ? WHERE job_id = ? AND profile_id = ?').run(now(), jobId, profileId);
+  db.prepare('UPDATE matches SET app_reminded_at = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ?').run(now(), jobId, profileId);
+}
+
+/** "Ricordamelo più avanti": one more reminder in `days` days */
+export function snoozeReminder(jobId: string, profileId: string, days: number): void {
+  db.prepare('UPDATE matches SET app_remind_after = ? WHERE job_id = ? AND profile_id = ?')
+    .run(new Date(Date.now() + days * 86_400_000).toISOString(), jobId, profileId);
+}
+
+/** Where an application stands, from a Telegram button */
+export function setAppStage(jobId: string, profileId: string, stage: AppStage): boolean {
+  const r = db.prepare(`UPDATE matches SET app_stage = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ? AND user_state = 'applied'`)
+    .run(stage, jobId, profileId);
+  return Number(r.changes) > 0;
 }
 
 /** Sent to Telegram: in its own message with buttons, or in a daily summary (buttons false) */
@@ -587,6 +678,15 @@ export function failedAlerts(profileId: string): string[] {
   ).all(profileId) as { job_id: string }[]).map((r) => r.job_id);
 }
 
+/** The latest alert that could not be sent, for the status page */
+export function lastNotifyError(): { error: string; jobId: string } | undefined {
+  const r = db.prepare(
+    `SELECT notify_error AS error, job_id FROM matches WHERE notify_error IS NOT NULL AND notified_at IS NULL
+     ORDER BY created_at DESC LIMIT 1`,
+  ).get() as { error: string; job_id: string } | undefined;
+  return r && { error: r.error, jobId: r.job_id };
+}
+
 export function clearNotifyError(jobId: string, profileId: string): void {
   db.prepare('UPDATE matches SET notify_error = NULL WHERE job_id = ? AND profile_id = ?').run(jobId, profileId);
 }
@@ -628,15 +728,18 @@ export function requeueMatch(jobId: string, profileId: string): void {
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
-  j.part_time, j.posting_address, j.posting_lat, j.facts`;
+  j.part_time, j.posting_address, j.posting_lat, j.facts, length(trim(coalesce(j.description, ''))) AS description_len`;
 // Company columns used for the workplace
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info`;
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
 
-/** Matches of a profile, newest first, with the company address and how many postings it published recently */
-export function listMatches(profileId: string, limit = 500): MatchView[] {
+/**
+ * Matches of a profile with the company address and how many postings it published recently: the saved,
+ * applied and sent-to-Telegram ones always, then the newest up to `limit`.
+ */
+export function listMatches(profileId: string, limit = 1000): MatchView[] {
   const rows = db.prepare(
     `WITH recent AS (
        SELECT company_norm, COUNT(*) AS n FROM jobs
@@ -650,7 +753,7 @@ export function listMatches(profileId: string, limit = 500): MatchView[] {
      LEFT JOIN company_info ci ON ci.key = j.company_key
      LEFT JOIN recent r ON r.company_norm = j.company_norm
      WHERE m.profile_id = ?
-     ORDER BY j.first_seen_at DESC LIMIT ?`,
+     ORDER BY (m.user_state IN ('saved', 'applied') OR m.notified_at IS NOT NULL) DESC, j.first_seen_at DESC LIMIT ?`,
   ).all(companySince(), profileId, limit) as Record<string, unknown>[];
   return rows.map((r) => toView(r));
 }
@@ -730,6 +833,7 @@ function toView(r: Record<string, unknown>): MatchView {
     ...workplaceOf(r),
     busMinutes: (r.bus_minutes as number | null) ?? null,
     partTime: r.part_time === 1,
+    excerpt: isExcerptText(r.source as string, Number(r.description_len ?? 0)),
   };
   view.pay = payView({ ...view, facts, roles });
   return view;
@@ -830,15 +934,17 @@ export function setBusMinutes(jobId: string, profileId: string, minutes: number 
 export function recordSourceRun(source: SourceId, found: number, fresh: number, error?: string): void {
   const t = now();
   db.prepare(
-    `INSERT INTO source_status (source, last_run_at, last_ok_at, last_error, last_found, last_new)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO source_status (source, last_run_at, last_ok_at, last_error, last_found, last_new, zero_runs)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (source) DO UPDATE SET
        last_run_at = excluded.last_run_at,
        last_ok_at  = COALESCE(excluded.last_ok_at, source_status.last_ok_at),
        last_error  = excluded.last_error,
        last_found  = excluded.last_found,
-       last_new    = excluded.last_new`,
-  ).run(source, t, error ? null : t, error ?? null, found, fresh);
+       last_new    = excluded.last_new,
+       zero_runs   = CASE WHEN excluded.last_error IS NULL AND excluded.last_found = 0
+                          THEN source_status.zero_runs + 1 ELSE 0 END`,
+  ).run(source, t, error ? null : t, error ?? null, found, fresh, !error && found === 0 ? 1 : 0);
 }
 
 export interface SourceStatusRow {
@@ -848,10 +954,46 @@ export interface SourceStatusRow {
   last_error: string | null;
   last_found: number | null;
   last_new: number | null;
+  zero_runs: number;
 }
 
 export function sourceStatuses(): SourceStatusRow[] {
   return db.prepare('SELECT * FROM source_status').all() as unknown as SourceStatusRow[];
+}
+
+// ---- activity, for the health checks and the weekly summary ------------------
+
+/** Jobs first seen since `since` (every source) */
+export function jobsSince(since: string): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE first_seen_at >= ?').get(since) as { n: number }).n;
+}
+
+export interface WeekStats {
+  /** Postings found for the profile since `since` */
+  seen: number;
+  /** …of which good enough for an alert (score ≥ minScore, not suspicious) */
+  good: number;
+  /** Saved and not applied to yet (all) */
+  saved: number;
+  /** Applications sent since `since` */
+  applied: number;
+  /** Applications waiting for an answer (all) */
+  waiting: number;
+  /** Interviews or offers (all) */
+  interviews: number;
+}
+
+export function weekStats(profileId: string, since: string, minScore: number, trustMin: number): WeekStats {
+  const one = (sql: string, ...params: (string | number)[]) => (db.prepare(sql).get(profileId, ...params) as { n: number }).n;
+  return {
+    seen: one(`SELECT COUNT(*) AS n FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ? AND j.first_seen_at >= ?`, since),
+    good: one(`SELECT COUNT(*) AS n FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ? AND j.first_seen_at >= ?
+               AND m.status = 'scored' AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`, since, minScore, trustMin),
+    saved: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'saved'`),
+    applied: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'applied' AND applied_at >= ?`, since),
+    waiting: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'`),
+    interviews: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'applied' AND app_stage IN ('interview', 'offer')`),
+  };
 }
 
 // ---- settings --------------------------------------------------------------

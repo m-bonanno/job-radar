@@ -12,6 +12,8 @@
   --faint: #a8a59c;
   --border: #e3e0d8;
   --border-strong: #cfcbc1;
+  /* Edges of inputs, selects and buttons: 3:1 on the panel (WCAG 1.4.11), unlike the dividers above */
+  --control-border: #8a857a;
 
   /* Primary: petrol */
   --accent: #0e2433;
@@ -33,6 +35,7 @@
   --mid: #9a4a00;
   --bad: #b3261e;
   --bad-soft: #fbeae9;
+  --on-bad: #ffffff;
 
   --tip-bg: #0e2433;
   --tip-text: #eef2f5;
@@ -46,11 +49,12 @@
   --radius-lg: 8px;
   --radius-pill: 999px;
 
-  --fs-xs: 0.78rem;
-  --fs-sm: 0.88rem;
+  /* 16px root: 13px is the smallest text, the card title 19px */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
   --fs-md: 1rem;
-  --fs-lg: 1.08rem;
-  --fs-xl: 1.25rem;
+  --fs-lg: 1.1875rem;
+  --fs-xl: 1.375rem;
 
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -71,7 +75,7 @@
 
   color-scheme: light;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -85,12 +89,14 @@
     --faint: #5a6873;
     --border: #22323f;
     --border-strong: #2f4352;
+    --control-border: #5b6f7e;
 
-    /* In the dark the primary action is amber: petrol would vanish */
-    --accent: #f2a93b;
-    --accent-hover: #f6bb5f;
-    --accent-soft: #2a2414;
-    --on-accent: #1b1206;
+    /* In the dark the primary action is a light petrol blue (petrol would vanish); amber stays for highlights
+       only, so a button never looks like an "Adatto" score */
+    --accent: #8fd0ea;
+    --accent-hover: #b0def0;
+    --accent-soft: #15303d;
+    --on-accent: #0b151d;
     --amber: #f2a93b;
     --amber-soft: #3a2b12;
     --on-amber: #1b1206;
@@ -105,6 +111,7 @@
     --mid: #f0a85a;
     --bad: #f08a80;
     --bad-soft: #3a1b1a;
+    --on-bad: #1b0806;
 
     --tip-bg: #e8edf1;
     --tip-text: #14212b;

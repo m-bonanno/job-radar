@@ -1,8 +1,9 @@
 import * as cheerio from 'cheerio';
 import type { CompanyInfo } from '../../../shared/types.ts';
-import { VERSION } from './config.ts';
+import { USER_AGENT } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
+import { readCapped, safeFetch } from './net.ts';
 import { askJson } from './scorer.ts';
 import { braveKey } from './settings.ts';
 import { companyDomain, titleMatches } from './site.ts';
@@ -13,8 +14,8 @@ export { companyDomain };
 // posting's contact email or a link in it), its Italian Wikipedia page, and, with a Brave Search
 // key, a web search. Only the company name (and town) or the company's own site go out. The local
 // AI then sums it up in a sentence or two, used in the card and as evidence for the trust rating.
+// Brave's terms don't allow storing search results: they are used for the summary and then dropped.
 
-const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,13 +24,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function readSite(domain: string): Promise<CompanyInfo['site']> {
   for (const url of [`https://${domain}/`, `https://www.${domain}/`]) {
     try {
-      const res = await fetch(url, {
+      const res = await safeFetch(url, {
         headers: { 'User-Agent': USER_AGENT, Accept: 'text/html', 'Accept-Language': 'it' },
-        signal: AbortSignal.timeout(15_000),
-        redirect: 'follow',
+        timeoutMs: 15_000,
       });
       if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) continue;
-      const $ = cheerio.load((await res.text()).slice(0, 1_000_000));
+      const $ = cheerio.load(await readCapped(res, 1_000_000));
       const meta = (name: string) => $(`meta[name="${name}"], meta[property="${name}"]`).attr('content')?.trim();
       $('script, style, noscript, nav, header, footer, form, svg, iframe').remove();
       const text = $('main').first().text() || $('body').text();
@@ -147,6 +147,8 @@ export async function lookupCompanyInfo(company: string, town: string, posting: 
   info.wiki = await attempt(() => wikipedia(company));
   if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
   await summarize(company, town, info);
+  // Search results are not kept (Brave's terms): only the summary made from them
+  delete info.web;
   return info;
 }
 
@@ -163,6 +165,8 @@ export async function addSite(company: string, town: string, info: CompanyInfo, 
 export async function summarize(company: string, town: string, info: CompanyInfo): Promise<void> {
   const sources = describeInfo(info);
   if (!sources.length) return;
+  // The text of its own site says the most about a small business (only here: the scorer gets the summary)
+  if (info.site?.text) sources.push(`Text of its website: ${info.site.text}`);
   try {
     const out = await askJson<{ about: string }>(ABOUT_SYSTEM, `EMPLOYER: ${company} (${town})\n\n${sources.join('\n\n')}`, 'company_about', {
       type: 'object', properties: { about: { type: 'string', maxLength: 320 } }, required: ['about'],

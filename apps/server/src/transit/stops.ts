@@ -296,7 +296,7 @@ export async function locateStops(trips: Trip[], log: (...a: unknown[]) => void)
     for (const q of searchVariants(name, 5)) {
       if (!(q in geoCache)) {
         try {
-          geoCache[q] = (await nominatim(q, 3, PERUGIA_VIEWBOX)).map((h) => ({
+          geoCache[q] = (await nominatim(q, 3, PERUGIA_VIEWBOX, 'user')).map((h) => ({
             name: h.name, display: h.display_name, lat: Number(h.lat), lon: Number(h.lon), category: h.category, type: h.type,
           }));
           writeFileSync(GEOCODE_CACHE, JSON.stringify(geoCache, null, 1));

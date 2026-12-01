@@ -23,7 +23,10 @@ export async function botCall<T>(
   params: Record<string, unknown>,
   opts: { chat?: boolean; timeoutMs?: number } = {},
 ): Promise<BotReply<T>> {
-  if (!telegramConfigured()) throw new Error('Telegram non configurato (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID nel .env)');
+  // Calls that don't write to the channel (getUpdates, getMe) only need the token
+  if (!telegramToken() || (opts.chat !== false && !telegramChatId())) {
+    throw new Error('Telegram non configurato (token del bot e ID del canale in Impostazioni)');
+  }
   const res = await fetch(`https://api.telegram.org/bot${telegramToken()}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

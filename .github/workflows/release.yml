@@ -34,9 +34,36 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The image must start from scratch before a release is made (the image is built again for the release)
+  smoke:
+    name: Docker image starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --build-arg APP_VERSION=ci -t job-radar:smoke .
+      # A real start from scratch: empty data folders (the case that used to crash), no keys, no sources
+      - name: Start the image and wait for the app
+        run: |
+          mkdir -p smoke/data smoke/private smoke/models
+          docker run -d --name smoke --network host --user "$(id -u):$(id -g)" \
+            -e FREEHIRE_ENABLED=false -e NOMINATIM_ENABLED=false -e PORT=4317 \
+            -v "$PWD/smoke/data:/app/data" -v "$PWD/smoke/private:/app/private" -v "$PWD/smoke/models:/app/models" \
+            job-radar:smoke
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4317/api/status > /dev/null; then echo "App up"; exit 0; fi
+            sleep 2
+          done
+          docker logs smoke
+          exit 1
+
   release:
     name: Semantic release
-    needs: gates
+    needs: [gates, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

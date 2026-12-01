@@ -7,6 +7,9 @@
 
 stamp() { stat -c %Y /models/.rescan 2>/dev/null || echo 0; }
 
+# LLAMA_API_KEY (from LLM_API_KEY in .env): set = every request must carry it; empty = no key at all
+[ -n "$LLAMA_API_KEY" ] || unset LLAMA_API_KEY
+
 while true; do
   last=$(stamp)
   /app/llama-server --models-dir /models --models-max 1 "$@" &

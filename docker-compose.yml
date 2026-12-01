@@ -12,17 +12,35 @@
 
 name: job-radar
 
+# Logs: at most 3 files of 10 MB per service (Docker's default driver never rotates them)
+x-logging: &logging
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "3"
+
 # Settings shared by the llm variants below
 x-llm: &llm
+  <<: *logging
   network_mode: host
   volumes:
     # GGUF models (the app downloads them here); each one is served by its file name
     - ${LLM_MODELS_DIR:-./models}:/models:ro
     - ./deploy/llm-router.sh:/llm-router.sh:ro
   entrypoint: [/bin/sh, /llm-router.sh]
-  # -ngl 99: every layer on the GPU. --sleep-idle-seconds: frees the GPU memory after 5 idle
-  # minutes; the model reloads on the next request
-  command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -ngl, "99", -c, "8192", -np, "1", --jinja, --sleep-idle-seconds, "300"]
+  environment:
+    TZ: ${TZ:-Europe/Rome}
+    # Requests without this key are refused (LLM_API_KEY in .env, created by scripts/start.sh): a web page
+    # open on this PC can't use the AI. Empty = no key (the router script then starts without one).
+    LLAMA_API_KEY: ${LLM_API_KEY:-}
+  # Nothing that needs privileges: no Linux capabilities, no privilege escalation
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  # -ngl 99: every layer on the GPU. --sleep-idle-seconds: frees the GPU memory after 5 idle minutes; the
+  # model reloads on the next request. No built-in chat page, no slot monitor, no cross-site requests.
+  command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -ngl, "99", -c, "8192", -np, "1", --jinja,
+            --sleep-idle-seconds, "300", --no-webui, --no-slots, --cors-origins, "http://127.0.0.1:${PORT:-4317}", --no-cors-credentials]
   restart: unless-stopped
 
 services:
@@ -42,6 +60,8 @@ services:
     environment:
       # The container has no git: the version comes from the build argument
       APP_VERSION: ${APP_VERSION:-dev}
+      # Local time for the daily summary, reminders and "paused until…" (the image itself is in UTC)
+      TZ: ${TZ:-Europe/Rome}
     volumes:
       - ${JOB_RADAR_DATA:-./data}:/app/data
       - ${JOB_RADAR_PRIVATE:-./private}:/app/private
@@ -49,8 +69,11 @@ services:
       - ${LLM_MODELS_DIR:-./models}:/app/models
     # Same user as the files in ./data and ./private (1000 on most single-user Linux installs)
     user: ${UID:-1000}:${GID:-1000}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     restart: unless-stopped
     init: true
+    <<: *logging
 
   # The local AI: llama.cpp in router mode over the models folder, restarted when the app adds or
   # removes a model. One of three variants, by graphics card (only one at a time: same port):
@@ -60,8 +83,10 @@ services:
   llm:
     <<: *llm
     profiles: [llm]
-    # Pin a build (e.g. server-cuda-b6000) for repeatable installs
-    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    # A fixed llama.cpp build, the one Job Radar is tested with (same build for the three variants)
+    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b12888}
+    # An ordinary user (the models only need reading); the NVIDIA devices are open to it
+    user: ${UID:-1000}:${GID:-1000}
     deploy:
       resources:
         reservations:
@@ -73,12 +98,14 @@ services:
   llm-vulkan:
     <<: *llm
     profiles: [llm-vulkan]
-    image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan}
+    image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan-b12888}
     devices:
       - /dev/dri:/dev/dri
 
   llm-cpu:
     <<: *llm
     profiles: [llm-cpu]
-    image: ${LLAMA_IMAGE_CPU:-ghcr.io/ggml-org/llama.cpp:server}
-    command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -c, "8192", -np, "1", --jinja, --sleep-idle-seconds, "300"]
+    image: ${LLAMA_IMAGE_CPU:-ghcr.io/ggml-org/llama.cpp:server-b12888}
+    user: ${UID:-1000}:${GID:-1000}
+    command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -c, "8192", -np, "1", --jinja,
+              --sleep-idle-seconds, "300", --no-webui, --no-slots, --cors-origins, "http://127.0.0.1:${PORT:-4317}", --no-cors-credentials]

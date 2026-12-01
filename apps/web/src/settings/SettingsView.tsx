@@ -52,8 +52,8 @@ function SecretField(props: {
 }
 
 /** Keys and switches: job sources, Telegram, the AI model */
-export function SettingsView(props: { onChanged: () => void }) {
-  const { onChanged } = props;
+export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }) {
+  const { lanUrls, onChanged } = props;
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
   const linkedin = useAction(6000);
@@ -135,13 +135,31 @@ export function SettingsView(props: { onChanged: () => void }) {
         <p className="hint">
           Per ricevere gli annunci migliori su un canale Telegram privato: crea un bot con{' '}
           <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> (comando /newbot), crea un canale,
-          aggiungi il bot come amministratore e incolla qui il token del bot e l'ID del canale. Poi accendi gli avvisi nel Profilo.
+          aggiungi il bot come amministratore del canale e incolla qui il token del bot. Job Radar trova da solo il canale a
+          cui hai aggiunto il bot: sceglilo qui sotto. Poi accendi gli avvisi nel Profilo.
         </p>
         <SecretField label="Token del bot" source={settings.telegram.token} placeholder="123456789:AAE…"
           hint="Lo dà @BotFather quando crei il bot." onSave={(v) => update({ telegramToken: v })} />
         <SecretField label="ID del canale" source={settings.telegram.chatId} placeholder="-1001234567890 oppure @nomecanale"
           hint="Per un canale pubblico basta @nomecanale; per uno privato è un numero che inizia con -100."
           onSave={(v) => update({ telegramChatId: v })} />
+        {settings.telegram.token && <FoundChats onPick={(id) => update({ telegramChatId: id })} />}
+      </div>
+
+      <div className="section">
+        <h2>Dal telefono</h2>
+        {lanUrls.length ? (
+          <p className="hint">
+            Con il telefono collegato allo stesso Wi-Fi di questo computer, apri{' '}
+            {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta in
+            UI_PASSWORD (il nome utente non conta). Puoi aggiungerlo alla schermata Home dal menu del browser.
+          </p>
+        ) : (
+          <p className="hint">
+            Ora Job Radar si apre solo da questo computer. Per aprirlo anche dal telefono sulla stessa rete serve
+            HOST=0.0.0.0 e una password in UI_PASSWORD nel file .env: lo spiega il README, «Dal telefono».
+          </p>
+        )}
       </div>
 
       <div className="section">
@@ -149,5 +167,41 @@ export function SettingsView(props: { onChanged: () => void }) {
         <ModelSettings />
       </div>
     </section>
+  );
+}
+
+/** Channels the bot was added to: one tap fills in the channel's id */
+function FoundChats({ onPick }: { onPick: (id: string) => void }) {
+  const [chats, setChats] = useState<{ id: string; title: string; type: string }[]>();
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.telegramChats().then((c) => alive && setChats(c)).catch(() => undefined);
+    void load();
+    // The bot sees a channel a few seconds after it is added: look again now and then
+    const t = setInterval(load, 10_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  if (!chats) return null;
+  return (
+    <div className="field">
+      <span>Canali trovati</span>
+      {chats.length === 0 ? (
+        <small className="hint">
+          Nessuno per ora: aggiungi il bot come amministratore del canale (o scrivi un messaggio nel canale) e attendi qualche secondo.
+        </small>
+      ) : (
+        <ul className="found-chats">
+          {chats.map((c) => (
+            <li key={c.id}>
+              <span>{c.title} <small className="muted">({c.type === 'channel' ? 'canale' : 'gruppo'} {c.id})</small></span>
+              <button type="button" className="btn" onClick={() => onPick(c.id)}>Usa questo</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

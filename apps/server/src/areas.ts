@@ -1,5 +1,5 @@
 import type { AreaPlaces, NearPlace } from '../../../shared/types.ts';
-import { VERSION } from './config.ts';
+import { config, USER_AGENT } from './config.ts';
 import { getAreaPlaces, normalize, saveAreaPlaces } from './db.ts';
 import { haversineKm, placeCoords, type Coords } from './geo.ts';
 import { log } from './log.ts';
@@ -13,7 +13,7 @@ import { log } from './log.ts';
 // the UI shows those first and the rest on request. (An LLM review was tried: a 9B model dropped real
 // districts and invented others, so the signal stays objective.)
 
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS = config.osm.overpassUrls;
 const CACHE_DAYS = 90;
 /** Districts only this close to the centre: further out the tags mostly name farmsteads */
 const DISTRICT_KM = 8;
@@ -44,7 +44,7 @@ async function overpass(query: string): Promise<OverpassNode[]> {
       const res = await fetch(url, {
         method: 'POST',
         headers: {
-          'User-Agent': `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`,
+          'User-Agent': USER_AGENT,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: new URLSearchParams({ data: query }),

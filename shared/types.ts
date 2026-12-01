@@ -214,6 +214,8 @@ export interface Match {
   busMinutes: number | null;
   /** Part-time job (contract, title or description): the itinerary assumes the part-time hours */
   partTime: boolean;
+  /** The description is only the beginning of the posting (the job site cut it): read the rest on its page */
+  excerpt: boolean;
 }
 
 // ---- Pay and posting details ------------------------------------------------------------------
@@ -249,7 +251,7 @@ export interface JobFacts {
   benefits: string[];
   /** The business that will hire, when the text names it (the Company field may be an agency or the publishing site) */
   employer?: string | null;
-  /** What the text says about the employer when it doesn't name it ("negozio di abbigliamento nel centro di Magione") */
+  /** What the text says about the employer when it doesn't name it ("negozio di abbigliamento nel centro di Lecco") */
   employerAbout?: string | null;
   /** Published by an agency, recruiter or job platform for another business */
   intermediary?: boolean | null;
@@ -257,7 +259,7 @@ export interface JobFacts {
 
 /** Pay chip on a card */
 export interface PayView {
-  /** Short text: "RAL 26–35k", "1.200–1.600 €/mese", "RAL ~25k" */
+  /** Short text: "26.000–35.000 € lordi l'anno", "1.200–1.600 €/mese", "circa 25.000 € lordi l'anno" */
   label: string;
   /** Italian explanation (tooltip and details panel) */
   detail: string;
@@ -354,6 +356,8 @@ export interface SourceStatus {
   lastError: string | null;
   lastFound: number | null;
   lastNew: number | null;
+  /** Asked to slow down (rate limit, quota): paused until then, not broken */
+  pausedUntil: string | null;
 }
 
 export type ScorerState = 'idle' | 'scoring' | 'llm-down';
@@ -383,6 +387,10 @@ export interface Status {
   /** Bus timetables imported (npm run transit:import): "Come arrivare" and the bus times are shown */
   transit: { available: boolean };
   sources: SourceStatus[];
+  /** What isn't working right now (Italian sentences); empty when all is well */
+  problems: string[];
+  /** Addresses to open Job Radar from a phone on the same network (empty: only from this computer) */
+  lanUrls: string[];
 }
 
 // ---- "Come arrivare": bus itineraries -------------------------------------------------------

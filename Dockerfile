@@ -31,10 +31,17 @@ RUN npm ci --omit=dev --ignore-scripts -w apps/server && npm cache clean --force
 COPY shared shared
 COPY apps/server/src apps/server/src
 COPY --from=web /app/apps/web/dist apps/web/dist
+COPY LICENSE ./
 # Mount points for the personal data, owned by the unprivileged user
 RUN mkdir -p data private models && chown node:node data private models
 
 ARG APP_VERSION=dev
-ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false
+LABEL org.opencontainers.image.title="job-radar" \
+      org.opencontainers.image.description="Annunci di lavoro valutati con un'AI locale, avvisi su Telegram" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/m-bonanno/job-radar" \
+      org.opencontainers.image.version="${APP_VERSION}"
+# TZ: the daily summary, reminders and times on screen are in Italian time unless set otherwise
+ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false TZ=Europe/Rome
 USER node
 CMD ["node", "--disable-warning=ExperimentalWarning", "apps/server/src/index.ts"]

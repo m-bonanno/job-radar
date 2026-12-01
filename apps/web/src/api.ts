@@ -5,7 +5,13 @@ export type * from '../../../shared/types.ts';
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body) headers.set('Content-Type', 'application/json');
-  const res = await fetch(path, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers });
+  } catch {
+    // "Failed to fetch": the server is off, restarting, or the network is down
+    throw new Error('Job Radar non risponde: forse si sta riavviando o il computer è spento. Riprova tra poco.');
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
   return body as T;
@@ -26,6 +32,7 @@ export const api = {
     call<{ profile: Profile; file: string; chars: number }>(`/api/profiles/${enc(id)}/cv`, post({ fileName, data })),
   removeCv: (id: string, file: string) => call<Profile>(`/api/profiles/${enc(id)}/cv/remove`, post({ file })),
   settings: () => call<AppSettings>('/api/settings'),
+  telegramChats: () => call<{ id: string; title: string; type: string }[]>('/api/telegram/chats'),
   saveSettings: (patch: SettingsUpdate) => call<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
   models: () => call<ModelsState>('/api/models'),
   downloadModel: (id: string) => call<ModelsState>('/api/models/download', post({ id })),

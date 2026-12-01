@@ -8,13 +8,13 @@ describe('readJobPage', () => {
       '@context': 'https://schema.org', '@graph': [{ '@type': 'WebPage' }, {
         '@type': 'JobPosting', title: 'Segretario/a di direzione', datePosted: '2026-11-20',
         hiringOrganization: { '@type': 'Organization', name: 'Rossi Srl' },
-        jobLocation: { '@type': 'Place', address: { addressLocality: 'Corciano', addressRegion: 'PG' } },
+        jobLocation: { '@type': 'Place', address: { addressLocality: 'Rho', addressRegion: 'MI' } },
         employmentType: ['FULL_TIME'], description: '<p>Gestione <b>agenda</b> e telefono.</p>',
         baseSalary: { currency: 'EUR', value: { minValue: 1400, maxValue: 1600, unitText: 'MONTH' } },
       }],
     })}</script></head><body><h1>Altro titolo</h1></body></html>`;
     assert.deepEqual(readJobPage(html), {
-      title: 'Segretario/a di direzione', company: 'Rossi Srl', location: 'Corciano, PG',
+      title: 'Segretario/a di direzione', company: 'Rossi Srl', location: 'Rho, MI',
       description: 'Gestione agenda e telefono.', salary: '1400 - 1600 €/mese', contract: 'FULL_TIME', postedAt: '2026-11-20',
     });
   });

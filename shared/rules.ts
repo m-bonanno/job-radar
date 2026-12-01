@@ -111,6 +111,19 @@ const AGENCIES = /(?:^| )(?:adecco|randstad|gi group|manpower|umana|openjobmetis
 /** A staffing agency: its address is not where the work is */
 export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
 
+/** Job boards in the list above: not agencies authorized to publish for clients they don't name */
+const AGGREGATORS = /(?:^| )(?:impiegando|jobtech)(?: |$)/;
+/** "Aut. Min. Prot. N. …": the ministerial authorization authorized agencies write in their postings */
+const AUTHORIZATION = /\baut(?:\.|orizzazione)?\s*(?:min(?:\.|isteriale|istero)?|ministeriale)\b/i;
+
+/**
+ * A known staffing agency, or one quoting its ministerial authorization in the posting. In Italy only
+ * authorized agencies may publish a posting without naming the employer (d.lgs. 276/2003, art. 9).
+ */
+export function isAuthorizedAgency(company: string | null | undefined, text = ''): boolean {
+  return (isStaffingAgency(company) && !AGGREGATORS.test(plain(company))) || AUTHORIZATION.test(text);
+}
+
 /**
  * Who hires and who published: the employer named in the posting's text wins over the company field
  * (often a staffing agency or the site that published it); a posting by an intermediary that doesn't
@@ -134,7 +147,7 @@ export function employerOf(job: { company: string | null; facts: JobFacts | null
   return { employer: company, publisher: null, employerAbout: null };
 }
 
-/** "Biba" · "Negozio di abbigliamento a Magione" · "Azienda non indicata", for a card or a message */
+/** "Bar Centrale" · "Negozio di abbigliamento in centro" · "Azienda non indicata", for a card or a message */
 export function employerLabel(m: { employer: string | null; employerAbout: string | null }): string {
   if (m.employer) return m.employer;
   const about = m.employerAbout?.trim();
@@ -206,12 +219,12 @@ export function usesTravel(profile: Pick<import('./types.ts').Profile, 'travel'>
 
 const plainPlace = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Town of a job's location: its first part ("Corciano (PG), Umbria" -> "corciano") */
+/** Town of a job's location: its first part ("Rho (MI), Lombardia" -> "rho") */
 export const jobTown = (location: string | null | undefined) => plainPlace((location ?? '').split(/[,(]/)[0] ?? '');
 
 /**
  * Whether a job's distance means something. To the town centre only (no address known) it is shown
- * for other towns, but not for the candidate's own: a job "in Perugia" could be anywhere in it.
+ * for other towns, but not for the candidate's own: a job "in Milano" could be anywhere in it.
  */
 export function showDistance(
   m: Pick<Match, 'distanceKm' | 'distancePrecise' | 'location'>,
@@ -267,3 +280,39 @@ export function followUpDue(app: Application | null, days: number, now = Date.no
   const waited = daysSince(app.at, now);
   return waited >= days ? waited : null;
 }
+
+/**
+ * Is the stored description only part of the posting? Jooble gives a snippet, freehire cuts its text at
+ * about 1000 characters; a very short text from another source is a snippet too.
+ */
+export function isExcerptText(source: string, length: number): boolean {
+  if (source === 'manual') return false;
+  if (source === 'jooble') return true;
+  if (source === 'freehire') return length >= 850;
+  return length > 0 && length < 300;
+}
+
+/** Search radius around the profile's town, km (the UI field and the server check use the same limits) */
+export const RADIUS_MIN = 5;
+export const RADIUS_MAX = 80;
+
+// Short Italian words that are not acronyms
+const SMALL_WORDS = new Set([
+  'a', 'ad', 'al', 'ai', 'con', 'da', 'dal', 'dei', 'del', 'di', 'e', 'ed', 'fra', 'gli', 'i', 'il', 'in', 'la',
+  'le', 'lo', 'nei', 'nel', 'o', 'per', 'su', 'sul', 'tra', 'un', 'una', 'uno', 'f', 'm', 'h',
+]);
+
+/**
+ * Titles some sources send in ALL CAPS, in sentence case. Words of 2-3 letters that are
+ * not common Italian words are kept as acronyms ("HR", "CAD", "ERP").
+ */
+export function displayTitle(title: string): string {
+  const letters = title.replace(/[^\p{L}]/gu, '');
+  if (letters.length < 4 || letters !== letters.toUpperCase()) return title;
+  const text = title.replace(/\p{L}+/gu, (w) =>
+    w.length >= 2 && w.length <= 3 && !SMALL_WORDS.has(w.toLowerCase()) ? w : w.toLowerCase());
+  return text.replace(/\p{L}/u, (c) => c.toUpperCase());
+}
+
+/** Where a posting comes from, for people (cards, CSV) */
+export const SOURCE_LABEL: Record<string, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire', manual: 'Aggiunto da te' };

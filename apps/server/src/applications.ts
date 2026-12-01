@@ -1,7 +1,10 @@
-import { APP_STAGES, DEFAULT_FOLLOW_UP_DAYS, daysSince } from '../../../shared/rules.ts';
+import { APP_STAGES, DEFAULT_FOLLOW_UP_DAYS, daysSince, displayTitle, employerLabel } from '../../../shared/rules.ts';
 import type { AppStage, Application } from '../../../shared/types.ts';
 import { followUpsDue, getMatch, markReminded } from './db.ts';
 import { log } from './log.ts';
+import { localHour } from './time.ts';
+import { followUpKeyboard } from './messages.ts';
+import { buttonRef } from './refs.ts';
 import { esc, link, sendTelegram } from './telegram.ts';
 import type { Profile } from './types.ts';
 
@@ -31,20 +34,22 @@ const DAY_END = 20;
 export async function sendFollowUps(profile: Profile, now = new Date()): Promise<number> {
   const days = followUpDays(profile);
   if (!profile.notify.telegram || days <= 0) return 0;
-  if (now.getHours() < DAY_START || now.getHours() >= DAY_END) return 0;
+  const hour = localHour(now);
+  if (hour < DAY_START || hour >= DAY_END) return 0;
   let sent = 0;
   for (const jobId of followUpsDue(profile.id, new Date(now.getTime() - days * 86_400_000).toISOString())) {
     const m = getMatch(jobId, profile.id);
     if (!m?.application) continue;
     const waited = daysSince(m.application.at, now.getTime());
+    const ref = buttonRef(jobId, profile.id);
     try {
       await sendTelegram([
         `⏰ <b>Candidatura senza risposta da ${waited} giorni</b>`,
-        `${esc(m.title)}${m.company ? ` · ${esc(m.company)}` : ''}`,
+        `${esc(displayTitle(m.title))}${m.employer || m.publisher ? ` · ${esc(employerLabel(m))}` : ''}`,
         '',
-        "Un breve messaggio o una telefonata per chiedere a che punto sono mostra interesse. Se ti hanno risposto, segnalo in Job Radar (Candidature).",
+        'Un breve messaggio o una telefonata per chiedere a che punto sono mostra interesse. Com\'è andata? Rispondi con i pulsanti.',
         link(m.url, "📄 Apri l'annuncio"),
-      ].join('\n'));
+      ].join('\n'), ref ? followUpKeyboard(ref) : undefined);
       markReminded(jobId, profile.id);
       sent++;
     } catch (err) {

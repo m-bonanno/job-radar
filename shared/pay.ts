@@ -168,6 +168,8 @@ const euro = (n: number) => n.toLocaleString('it-IT', {
   useGrouping: 'always', minimumFractionDigits: n < 100 && !Number.isInteger(n) ? 2 : 0, maximumFractionDigits: n < 100 ? 2 : 0,
 });
 const thousands = (n: number) => `${Math.round(n / 1000)}k`;
+/** 25.000, for a yearly amount shown to people who don't use "RAL 25k" */
+const roundThousands = (n: number) => euro(Math.round(n / 1000) * 1000);
 function range(min: number, max: number, fmt: (n: number) => string): string {
   const a = fmt(min);
   const b = fmt(max);
@@ -280,7 +282,7 @@ export function payView(job: PayInput): PayView | null {
     ? ` per ${hours} ore a settimana`
     : partTime ? ' a tempo pieno (per un part-time va ridotta in proporzione alle ore)' : '';
   return withNet({
-    label: `RAL ~${thousands(ral)}${partTime && !hours ? ' tempo pieno' : ''}`,
+    label: `circa ${roundThousands(ral)} € lordi l'anno${partTime && !hours ? ' a tempo pieno' : ''}`,
     detail: `Stima, non scritta nell'annuncio: minimo del CCNL ${table.name} per il ${levelName(level)} (${why})${time}, `
       + `${table.payments} mensilità (tabelle da ${step.label}), cioè circa ${euro(monthly * share)} € lordi al mese.`,
     estimated: true,
@@ -296,7 +298,7 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
 
   if (pay.period === 'year') {
     return {
-      label: `${pay.net ? 'Netto' : 'RAL'} ${range(pay.min, pay.max, thousands)}`,
+      label: `${range(pay.min, pay.max, roundThousands)} € ${pay.net ? 'netti' : 'lordi'} l'anno`,
       detail: `Indicata nell'annuncio: ${range(pay.min, pay.max, euro)} €${kind} ${PER_PERIOD.year}.`,
       estimated: false,
       ral: pay.net ? null : yearly,

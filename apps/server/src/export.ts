@@ -1,12 +1,12 @@
 import { CONTRACT_LABEL } from '../../../shared/pay.ts';
-import { APP_STAGE_LABEL, employerLabel } from '../../../shared/rules.ts';
+import { APP_STAGE_LABEL, employerLabel, SOURCE_LABEL } from '../../../shared/rules.ts';
+import { localDate } from './time.ts';
 import type { Match, UserState } from '../../../shared/types.ts';
 
 // Saved jobs and applications as CSV, for the user's own records. Semicolons and a UTF-8 BOM:
 // Excel in Italian opens it straight into columns with the accents right.
 
 const STATE_LABEL: Partial<Record<UserState, string>> = { saved: 'Salvato', applied: 'Candidatura inviata' };
-const SOURCE_LABEL: Record<string, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire', manual: 'Aggiunto a mano' };
 
 function cell(v: unknown): string {
   const s = v === null || v === undefined ? '' : String(v);
@@ -15,7 +15,7 @@ function cell(v: unknown): string {
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT') : '');
+const day = (iso: string | null) => (iso ? localDate(iso) : '');
 
 export function matchesCsv(matches: Match[], states: UserState[]): string {
   const header = ['Stato', 'Titolo', 'Azienda', 'Pubblicato da', 'Luogo', 'Punteggio', 'Stipendio', 'Contratto', 'Fonte', 'Pubblicato', 'Trovato', 'Link',

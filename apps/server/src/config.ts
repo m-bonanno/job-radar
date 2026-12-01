@@ -1,8 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '../../..');
+
+// Files written by the app (database, backups, profiles, CVs) are readable by this user only
+process.umask(0o077);
 
 const envFile = resolve(ROOT, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -39,13 +42,16 @@ export const config = {
   allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   privateDir: resolve(ROOT, 'private'),
   profilesDir: resolve(ROOT, 'private/profiles'),
-  dataDir: resolve(ROOT, 'data'),
+  // DATA_DIR: another database folder (the eval and tests use a scratch one)
+  dataDir: env('DATA_DIR') ? resolve(env('DATA_DIR')!) : resolve(ROOT, 'data'),
   // GGUF models downloaded from the app, served by llama-server in router mode (Docker setup)
   modelsDir: resolve(ROOT, 'models'),
   webDist: resolve(ROOT, 'apps/web/dist'),
   // How often the API sources are polled (hourly by default, to stay within the free quotas);
   // LinkedIn is never polled more than once an hour
   pollMinutes: intEnv('POLL_MINUTES', 60, 5, 24 * 60),
+  // Jooble: every 4 hours by default (each search covers the last 3 days; hourly runs used up the free quota)
+  jooblePollMinutes: intEnv('JOOBLE_POLL_MINUTES', 240, 30, 24 * 60),
   linkedinPollMinutes: intEnv('LINKEDIN_POLL_MINUTES', 60, 60, 24 * 60),
   telegram: {
     token: env('TELEGRAM_BOT_TOKEN'),
@@ -71,9 +77,33 @@ export const config = {
   llm: {
     baseUrl: (env('LLM_BASE_URL') ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, ''),
     model: env('LLM_MODEL') ?? 'local',
+    // Sent as "Authorization: Bearer …" (llama-server --api-key, LM Studio, a token-protected server)
+    apiKey: env('LLM_API_KEY'),
+  },
+  // OpenStreetMap services (positions of towns and workplaces, zones around a town). Off = no distances.
+  osm: {
+    enabled: env('NOMINATIM_ENABLED') !== 'false',
+    nominatimUrl: env('NOMINATIM_URL') ?? 'https://nominatim.openstreetmap.org/search',
+    // Optional contact sent with each request (Nominatim's policy asks heavy users for one)
+    email: env('NOMINATIM_EMAIL'),
+    overpassUrls: (env('OVERPASS_URL') ?? 'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter')
+      .split(',').map((u) => u.trim()).filter(Boolean),
   },
 };
 
-mkdirSync(config.dataDir, { recursive: true });
-mkdirSync(config.profilesDir, { recursive: true });
-mkdirSync(config.modelsDir, { recursive: true });
+/** Sent with every request to public services, so they know who is asking */
+export const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
+
+// The folders the app writes to. Docker creates missing bind-mounted folders as root, and the app runs as
+// an ordinary user: say what to do instead of crashing with EACCES over and over.
+for (const dir of [config.dataDir, config.profilesDir, config.modelsDir]) {
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    accessSync(dir, constants.W_OK);
+  } catch {
+    const uid = process.getuid?.() ?? 1000;
+    console.error(`\nJob Radar non può scrivere nella cartella ${dir}.`
+      + `\nDal terminale, nella cartella del progetto: sudo chown -R ${uid}:${uid} data private models\n`);
+    process.exit(78);
+  }
+}

@@ -17,7 +17,8 @@
     "transit:import": "npm run transit:import -w apps/server --",
     "prepare": "husky",
     "release": "semantic-release",
-    "test": "npm test -w apps/server"
+    "test": "npm test -w apps/server",
+    "eval": "npm run eval -w apps/server --"
   },
   "engines": {
     "node": ">=24"

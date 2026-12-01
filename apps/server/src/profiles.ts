@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
-import { DEFAULT_COMMUTE, parseHHMM } from '../../../shared/rules.ts';
+import { DEFAULT_COMMUTE, parseHHMM, RADIUS_MAX, RADIUS_MIN } from '../../../shared/rules.ts';
 import type { Commute, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
@@ -93,7 +93,7 @@ export function createProfile(body: unknown): Profile | string {
     languages: '',
     notes: '',
     cvFiles: [],
-    notify: { telegram: false, minScore: 75, followUpDays: 7 },
+    notify: { telegram: false, minScore: 75, followUpDays: 7, brief: true },
   };
   const profile = validateProfile(draft, draft.id);
   if (typeof profile === 'string') return profile;
@@ -296,7 +296,7 @@ export function validateProfile(body: unknown, id: string): Profile | string {
       location: {
         label: str(loc.label, 'location.label', 200, { empty: true }),
         searchWhere: str(loc.searchWhere, 'location.searchWhere', 100),
-        radiusKm: int(loc.radiusKm, 'location.radiusKm', 1, 100),
+        radiusKm: int(loc.radiusKm, 'location.radiusKm', RADIUS_MIN, RADIUS_MAX),
         allowedPlaces: strList(loc.allowedPlaces, 'location.allowedPlaces', 200, 100),
         ...(loc.blockedPlaces !== undefined && {
           blockedPlaces: strList(loc.blockedPlaces, 'location.blockedPlaces', 200, 100),

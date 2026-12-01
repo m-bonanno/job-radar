@@ -1,16 +1,18 @@
 import {
-  clearNotifyError, companyPostings, createMatch, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob, getMatch,
-  markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
-  recordSourceRun, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
+  clearNotifyError, companyPostings, createMatch, dailyBackup, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob,
+  getMatch, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
+  recordSourceRun, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
+import { localDay, localTime } from './time.ts';
 import { describeDistance, jobDistance } from './geo.ts';
 import { wantsRemote } from '../../../shared/rules.ts';
-import { checkCompany, describeCheck } from './company.ts';
+import { checkCompany } from './company.ts';
+import { judgeJob } from './judge.ts';
 import { broadcast } from './events.ts';
 import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, listProfiles } from './profiles.ts';
-import { LlmTransientError, llmHealthy, scoreJob } from './scorer.ts';
+import { LlmTransientError, llmHealthy, PROMPT_VERSION } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
@@ -61,14 +63,16 @@ export async function pollSource(source: Source): Promise<void> {
             seen.set(key, jobs);
             found += jobs.length;
           }
+          let created = 0;
           for (const raw of jobs) {
             const { row, isNew } = upsertJob(raw);
             if (isNew) fresh++;
             // A duplicate counts for its twin: the twin may not have a match for this profile yet
             const job = row.duplicate_of ? getJob(row.duplicate_of) : row;
-            if (job) createMatch(job.id, profile.id, query, filterJob(job, profile));
+            if (job && createMatch(job.id, profile.id, query, filterJob(job, profile))) created++;
           }
-          if (jobs.length) broadcast('jobs', { source: source.id });
+          // Only the profile that got new matches reloads its list
+          if (created) broadcast('jobs', { profileId: profile.id });
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           // A pause isn't about one query: show only the explanation
@@ -95,7 +99,7 @@ export function triggerPoll(source: Source): PollSkip | undefined {
   if (running.has(source.id)) return { id: source.id, reason: 'ricerca già in corso' };
   const paused = source.pausedUntil?.() ?? 0;
   if (paused) {
-    const at = new Date(paused).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    const at = localTime(paused);
     return { id: source.id, reason: `in pausa fino alle ${at}` };
   }
   if (source.minManualGapMinutes) {
@@ -109,20 +113,32 @@ export function triggerPoll(source: Source): PollSkip | undefined {
   return undefined;
 }
 
-/** Daily clean-up of old jobs and lookups */
+/** Daily maintenance: a backup of the database, clean-up of old jobs and lookups, another try for failed scores */
 export function startPruning(): void {
-  const prune = () => {
+  const daily = () => {
+    try {
+      const path = dailyBackup(localDay(new Date()));
+      if (path) log(`[backup] ${path}`);
+    } catch (err) {
+      log('[backup]', err instanceof Error ? err.message : err);
+    }
     try {
       const { jobs, companies, places } = pruneOld();
       if (jobs || companies || places) {
         log(`[prune] removed ${jobs} old jobs, ${companies} old company lookups, ${places} old place lookups`);
       }
+      const retried = requeueErrors();
+      if (retried) {
+        log(`[scorer] ${retried} failed matches queued again`);
+        wakeScorer();
+      }
     } catch (err) {
       log('[prune]', err);
     }
   };
-  setTimeout(prune, 60_000);
-  setInterval(prune, 86_400_000);
+  setTimeout(daily, 60_000);
+  // Checked hourly: the backup is made once per day, the clean-up is cheap
+  setInterval(daily, 3_600_000);
 }
 
 export function startPolling(): void {
@@ -169,13 +185,18 @@ function spreadAfter(until: number): number {
 }
 
 export let scorerState: 'idle' | 'scoring' | 'llm-down' = 'idle';
+/** Since when the LLM doesn't answer while jobs wait for it (null: fine, or nothing waiting) */
+let downSince: number | null = null;
+export const llmDownSince = () => downSince;
 
 export async function runScorer(): Promise<never> {
+  // Failed alerts are retried on their own timer: a slow Telegram never holds up the scoring
+  setInterval(() => void sweepAlerts().catch((err) => log('[telegram]', err)), 5 * 60_000);
   for (;;) {
-    await sweepAlerts().catch((err) => log('[telegram]', err));
     const next = nextPendingMatch();
     if (!next) {
       scorerState = 'idle';
+      downSince = null;
       // Nothing to score: read the details of older jobs that don't have them yet
       if (await backfillFacts()) continue;
       await sleep(60_000);
@@ -184,10 +205,12 @@ export async function runScorer(): Promise<never> {
     if (!(await llmHealthy())) {
       if (scorerState !== 'llm-down') broadcast('status', {});
       scorerState = 'llm-down';
+      downSince ??= Date.now();
       await sleep(30_000);
       continue;
     }
     scorerState = 'scoring';
+    downSince = null;
     const { job, profileId } = next;
     try {
       const profile = getProfile(profileId);
@@ -229,9 +252,10 @@ export async function runScorer(): Promise<never> {
         const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
         const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
         setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-        const score = await scoreJob(job, profile, describeCheck(check), describeDistance(distance));
-        // Dropped when the profile was saved or a rescore started while scoring
-        if (saveScore(next, score)) await maybeNotify(job.id, profile);
+        const score = await judgeJob(getJob(job.id) ?? job, profile, check, describeDistance(distance));
+        // Dropped when the profile was saved or a rescore started while scoring. The alert is sent in the
+        // background: a slow Telegram doesn't hold up the next job.
+        if (saveScore(next, score, PROMPT_VERSION)) void maybeNotify(job.id, profile).catch((err) => log('[telegram]', err));
         else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);
       }
     } catch (err) {
@@ -309,14 +333,22 @@ async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
   }
 }
 
-let lastAlertSweep = 0;
+let sweeping = false;
 
-/** Retry failed alerts and send the hourly "N more" summary. Runs from the scorer loop. */
+/** Retry failed alerts and send the hourly "N more" summary (every 5 minutes) */
 async function sweepAlerts(): Promise<void> {
-  if (Date.now() - lastAlertSweep < 5 * 60_000) return;
-  lastAlertSweep = Date.now();
-  for (const profile of listProfiles()) {
-    for (const jobId of failedAlerts(profile.id)) await maybeNotify(jobId, profile);
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    for (const profile of listProfiles()) {
+      for (const jobId of failedAlerts(profile.id)) {
+        await maybeNotify(jobId, profile);
+        // Telegram still failing: leave the rest for the next round instead of waiting on each one
+        if (getMatch(jobId, profile.id)?.notifiedAt === null && failedAlerts(profile.id).includes(jobId)) break;
+      }
+    }
+  } finally {
+    sweeping = false;
   }
   if (Date.now() - lastSummaryAt < HOUR) return;
   for (const [profileId, n] of overflow) {

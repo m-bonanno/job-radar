@@ -35,7 +35,7 @@ describe('parsePay', () => {
 describe('payView', () => {
   it('shows a yearly figure as RAL', () => {
     const v = payView({ salary: '26.782 € - 35.000 €', facts: null, roles: [] });
-    assert.equal(v?.label, 'RAL 27k–35k');
+    assert.equal(v?.label, "27.000–35.000 € lordi l'anno");
     assert.equal(v?.estimated, false);
     assert.deepEqual(v?.ral, [26782, 35000]);
   });
@@ -53,7 +53,7 @@ describe('payView', () => {
   it('estimates from the usual CCNL level of the role', () => {
     const v = payView({ salary: null, facts: null, roles: ['Segretario/a'] });
     assert.equal(v?.estimated, true);
-    assert.equal(v?.label, 'RAL ~25k');
+    assert.equal(v?.label, "circa 25.000 € lordi l'anno");
   });
 
   it('scales the estimate to the weekly hours, and says "tempo pieno" when they are unknown', () => {

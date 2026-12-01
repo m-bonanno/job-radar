@@ -1,10 +1,12 @@
-import { employerOf, isStaffingAgency } from '../../../shared/rules.ts';
+import { employerOf, isAuthorizedAgency, isStaffingAgency } from '../../../shared/rules.ts';
+import { extractContacts } from '../../../shared/contacts.ts';
 import type { CompanyInfo, JobFacts } from '../../../shared/types.ts';
 import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize } from './about.ts';
 import {
   companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey, type JobRow,
 } from './db.ts';
-import { coordsOf, haversineKm, nominatim, placeCoords, viewboxAround, type Coords, type NominatimHit } from './geo.ts';
+import { coordsOf, haversineKm, nominatim, osmEnabled, placeCoords, viewboxAround, type Coords, type NominatimHit } from './geo.ts';
+import { REMOTE } from './filters.ts';
 import { log } from './log.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
@@ -37,7 +39,7 @@ function town(job: JobRow, fallback: string): string {
 const NOISE = new Set(['srl', 'srls', 'spa', 'snc', 'sas', 'sapa', 'scarl', 'scrl', 'soc', 'societa', 'di', 'del', 'della', 'e', 'the', 'group', 'gruppo', 'italia', 'italy']);
 /**
  * Is this map entry named like the company? Legal forms, filler words and the town name
- * ("Canoa Club Perugia" is not "Università di Perugia") are ignored; short names don't count.
+ * ("Canoa Club Bergamo" is not "Università di Bergamo") are ignored; short names don't count.
  */
 export function sameName(company: string, osmName: string, where = ''): boolean {
   const skip = new Set([...NOISE, ...normalize(where).split(' ')]);
@@ -51,7 +53,7 @@ export function sameName(company: string, osmName: string, where = ''): boolean 
   return a.some((t) => t.length >= 4 && b.includes(t));
 }
 
-// Streets, towns and areas share names with companies ("Via Rossi", "Corciano"): not a business
+// Streets, towns and areas share names with companies ("Via Rossi", "Rho"): not a business
 const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natural', 'waterway', 'railway']);
 
 /** Lookups made with an older method are done again when they found nothing (v2 could pick a far-away branch: redone) */
@@ -101,11 +103,17 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
   return cached ?? null;
 }
 
-export async function checkCompany(job: JobRow, defaultTown: string): Promise<CompanyCheck | null> {
+/**
+ * What is known about the employer. The map is searched only with `osmLookups` (the background workplace
+ * loop, for the jobs worth it, at Nominatim's slow pace); the scorer uses what is already cached. Remote
+ * jobs have no workplace to find on the map.
+ */
+export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false): Promise<CompanyCheck | null> {
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
   const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts });
   if (!employer && !publisher) return null;
-  const where = town(job, defaultTown);
+  const remote = REMOTE.test(normalize(job.location ?? '')) || REMOTE.test(normalize(job.title));
+  const where = remote ? 'remoto' : town(job, defaultTown);
   if (!employer) {
     // Published for a business it doesn't name: nothing to look up, and the publisher's address isn't the workplace
     setJobCompanyKey(job.id, null);
@@ -121,7 +129,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000
     || (cached.found === 1 && cached.lat === null) || (cached.found === 0 && cached.lookup_v < LOOKUP_VERSION)
     || cached.lookup_v === 2;
-  if (stale) {
+  if (stale && osmLookups && !remote && osmEnabled()) {
     try {
       const area = job.location ? await placeCoords(job.location) : null;
       const hit = await lookup(employer, where, area);
@@ -170,8 +178,8 @@ export function describeCheck(check: CompanyCheck | null): string {
     lines.push(`Published by: ${check.publisher}, a recruiter, agency or job platform publishing for other businesses `
       + '(many postings for different businesses are expected from it).');
   }
-  // Nothing is looked up about an employer without a name
-  if (check.name && !check.osm) lines.push('OpenStreetMap: lookup unavailable.');
+  // Nothing is looked up about an employer without a name; not searched yet = nothing to say
+  if (check.name && !check.osm) lines.push('OpenStreetMap: not checked.');
   else if (check.name && check.osm?.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
   else if (check.name) lines.push('OpenStreetMap: not listed (no signal either way: most small businesses are missing).');
   const info = check.info ? describeInfo(check.info) : [];
@@ -182,4 +190,33 @@ export function describeCheck(check: CompanyCheck | null): string {
   lines.push(`Postings by ${check.publisher ?? 'this company'} seen in the last 3 weeks: ${n}`);
   if (n > 1) lines.push(...check.recentPostings.slice(0, 10).map((p) => `  - ${p.title}${p.location ? ` (${p.location})` : ''}`));
   return lines.join('\n');
+}
+
+/** Free webmail: anyone can open an address there */
+const WEBMAIL = /@(?:gmail|googlemail|hotmail|outlook|live|msn|libero|yahoo|ymail|virgilio|tiscali|alice|tim|icloud|me|aol|email|inwind|fastwebnet|katamail)\./i;
+
+/** How the posting asks to be contacted, for the trust rating (only the domain of an address, never the address) */
+export function contactLine(job: Pick<JobRow, 'description' | 'url'>, employer: string | null, excerpt: boolean): string {
+  const text = job.description ?? '';
+  const { emails, phones } = extractContacts(text);
+  const domain = employer ? companyDomain(employer, `${text}\n${job.url}`) : undefined;
+  const own = emails.filter((e) => !WEBMAIL.test(e));
+  const at = (e: string) => e.split('@')[1] ?? '';
+  if (domain && own.some((e) => at(e) === domain || at(e).endsWith(`.${domain}`))) {
+    return `Contact in the posting: an email at the employer's own domain (${domain}).`;
+  }
+  if (own.length) return `Contact in the posting: an email at ${at(own[0]!)}.`;
+  if (emails.length) return `Contact in the posting: only a free webmail address (${at(emails[0]!)}).`;
+  if (/whats\s?app/i.test(text)) return 'Contact in the posting: WhatsApp.';
+  if (phones.length) return 'Contact in the posting: only a phone number.';
+  return excerpt ? 'Contact in the posting: not in the excerpt.' : 'Contact in the posting: none written (apply through the job site).';
+}
+
+/**
+ * The posting doesn't name the employer and whoever published it is not an authorized staffing agency:
+ * in Italy only those may publish for clients they don't name (d.lgs. 276/2003, art. 9). Returns the publisher.
+ */
+export function anonymousPublisher(check: CompanyCheck | null, description: string | null): string | null {
+  if (!check || check.name || !check.publisher) return null;
+  return isAuthorizedAgency(check.publisher, description ?? '') ? null : check.publisher;
 }

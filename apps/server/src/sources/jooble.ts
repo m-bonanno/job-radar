@@ -56,7 +56,7 @@ export const jooble: Source = {
   id: 'jooble',
   label: 'Jooble',
   enabled: () => Boolean(joobleKey()),
-  pollMinutes: () => config.pollMinutes,
+  pollMinutes: () => config.jooblePollMinutes,
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),
 
   async search(query, profile) {

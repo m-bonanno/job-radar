@@ -6,8 +6,8 @@ import type { Profile } from '../../../shared/types.ts';
 const job = (j: Partial<FreehireJob>): FreehireJob => ({
   public_slug: 'segretario-a-di-direzione-abc123', source: 'teamtailor', url: '',
   apply_url: 'https://freehire.me/api/v1/go/segretario-a-di-direzione-abc123?src=web',
-  title: ' Segretario/a di direzione ', company: 'Atlas', location: '\n   Perugia, IT  ',
-  description: '<p>Ricerchiamo un/a <b>segretario/a</b>.</p><p>Sede: Perugia</p>',
+  title: ' Segretario/a di direzione ', company: 'Atlas', location: '\n   Milano, IT  ',
+  description: '<p>Ricerchiamo un/a <b>segretario/a</b>.</p><p>Sede: Milano</p>',
   posted_at: '2026-11-16T09:00:00Z', enrichment: { employment_type: 'part_time' }, ...j,
 });
 
@@ -17,10 +17,10 @@ describe('freehireToRaw', () => {
     assert.equal(r?.source, 'freehire');
     assert.equal(r?.sourceId, 'segretario-a-di-direzione-abc123');
     assert.equal(r?.title, 'Segretario/a di direzione');
-    assert.equal(r?.location, 'Perugia, IT');
+    assert.equal(r?.location, 'Milano, IT');
     assert.equal(r?.contract, 'Part-time');
     assert.equal(r?.url, 'https://freehire.me/api/v1/go/segretario-a-di-direzione-abc123?src=web');
-    assert.match(r!.description!, /^Ricerchiamo un\/a segretario\/a\.\nSede: Perugia$/);
+    assert.match(r!.description!, /^Ricerchiamo un\/a segretario\/a\.\nSede: Milano$/);
   });
 
   it('drops postings freehire took from LinkedIn, and ones without a link', () => {
@@ -31,8 +31,8 @@ describe('freehireToRaw', () => {
 
 describe('freehireCities', () => {
   it('searches the profile town and accepted places, without repeats', () => {
-    const profile = { location: { searchWhere: 'Perugia', allowedPlaces: ['perugia', 'Corciano', ' Bastia Umbra '] } } as Profile;
-    assert.deepEqual(freehireCities(profile), ['Perugia', 'Corciano', 'Bastia Umbra']);
+    const profile = { location: { searchWhere: 'Milano', allowedPlaces: ['milano', 'Rho', ' Sesto San Giovanni '] } } as Profile;
+    assert.deepEqual(freehireCities(profile), ['Milano', 'Rho', 'Sesto San Giovanni']);
   });
 });
 
@@ -43,7 +43,7 @@ describe('remote searches', () => {
     assert.deepEqual(freehireRemoteGeo('world'), []);
   });
   it('marks remote postings so the filters read them as remote', () => {
-    assert.equal(asRemote(freehireToRaw(job({}))!).location, 'Da remoto · Perugia, IT');
+    assert.equal(asRemote(freehireToRaw(job({}))!).location, 'Da remoto · Milano, IT');
     assert.equal(asRemote(freehireToRaw(job({ location: '' }))!).location, 'Da remoto');
   });
 });

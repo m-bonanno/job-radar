@@ -10,7 +10,7 @@ import { CardActions } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
-import { JobChips } from './JobChips.tsx';
+import { JobFactLine } from './JobChips.tsx';
 import { Reasons } from './Reasons.tsx';
 
 /** "www.subito.it" -> "subito.it", for the source of a job added by hand */
@@ -29,10 +29,12 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   const track = profile.tracks.find((t) => t.id === m.track);
   const date = m.postedAt ?? m.firstSeenAt;
   const maps = jobMapsUrl(m);
-  const hasMore = m.reasons.length > 2 || m.redFlags.length > 1;
-  const trust = m.trust === null ? undefined : trustLevel(m.trust);
+  const hasMore = m.reasons.length > 1 || m.redFlags.length > 1;
+  // "Da verificare" is most postings: only what stands out is shown on the card (all of it is in the details)
+  const trust = m.trust === null || trustLevel(m.trust) === 'mid' ? undefined : trustLevel(m.trust);
+  const preferred = track?.priority === 1 && m.status === 'scored';
   const deferred = deferredUntil(m)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  // Distance only where it means something (not "Perugia" for someone living in Perugia)
+  // Distance only where it means something (not "Milano" for someone living in Milano)
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
     <Tip key="km" text={`In linea d'aria da casa, ${m.distancePrecise ? "fino alla sede dell'azienda" : "fino al centro del paese: l'annuncio non dice dove di preciso"}.`}>
@@ -83,10 +85,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
         <div className="card-head">
           <h3 className="card-title">
             {/^https?:/.test(m.url) ? (
-              <a href={m.url} target="_blank" rel="noreferrer">
-                {track?.priority === 1 && m.status === 'scored' && <span className="star" title="Ruolo preferito">★ </span>}
-                {displayTitle(m.title)}
-              </a>
+              <a href={m.url} target="_blank" rel="noreferrer">{displayTitle(m.title)}</a>
             ) : displayTitle(m.title)}
           </h3>
           <span className="card-meta">
@@ -103,7 +102,8 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
         </div>
 
         {m.roles.length > 0 && (
-          <ul className="role-tags" aria-label="Ruoli">
+          <ul className={`role-tags ${preferred ? 'preferred' : ''}`} aria-label={preferred ? 'Ruoli (il lavoro che preferisci)' : 'Ruoli'}
+            title={preferred ? 'Il tipo di lavoro che preferisci' : undefined}>
             {m.roles.map((r) => <li key={r} className="role-tag">{r}</li>)}
           </ul>
         )}
@@ -114,7 +114,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
           </p>
         )}
 
-        <JobChips m={m} />
+        <JobFactLine m={m} />
 
         {m.userState === 'applied' && (
           <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange} />
@@ -122,7 +122,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
 
         {/* With details open and more to say, the full list is shown there instead */}
         {m.status === 'scored' && (m.reasons.length > 0 || m.redFlags.length > 0) && !(open && hasMore) && (
-          <Reasons name={profile.name} pros={m.reasons.slice(0, 2)} cons={m.redFlags.slice(0, 1)} />
+          <Reasons name={profile.name} pros={m.reasons.slice(0, 1)} cons={m.redFlags.slice(0, 1)} />
         )}
         {m.status === 'filtered' && <p className="card-note">{m.filterReason}</p>}
         {m.status === 'pending' && (

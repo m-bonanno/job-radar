@@ -1,4 +1,4 @@
-import { VERSION } from './config.ts';
+import { config, USER_AGENT } from './config.ts';
 import { getPlace, matchesForDistance, normalize, savePlace, setDistance } from './db.ts';
 import { broadcast } from './events.ts';
 import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
@@ -7,14 +7,18 @@ import type { Profile } from './types.ts';
 import { log } from './log.ts';
 
 // Positions from OpenStreetMap (Nominatim) and straight-line distances.
-// Policy: max 1 request/second (shared by every lookup in the app), identifying User-Agent,
-// results cached. Privacy: the home address is looked up once, when it is set; its
-// coordinates stay in the profile file and distances are computed here, never sent anywhere.
+// Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request/second, an identifying
+// User-Agent, results cached, and periodic background work kept to a few requests a minute. So what
+// the user asks for (the home address, a workplace typed by hand) goes at 1/s, everything done in the
+// background (towns of new postings, workplaces) at most one every 15 s. NOMINATIM_ENABLED=false turns
+// it off; NOMINATIM_URL points to another instance. Privacy: the home address is looked up once, when
+// it is set; its coordinates stay in the profile file and distances are computed here.
 
-const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const PLACE_CACHE_DAYS = 90;
-const wait = throttle(1100);
-const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
+const waitAny = throttle(1100);
+const waitBackground = throttle(15_000);
+
+export const osmEnabled = () => config.osm.enabled;
 
 export interface Coords {
   lat: number;
@@ -38,18 +42,22 @@ export function viewboxAround(c: Coords, km: number): string {
 }
 
 /**
- * One Nominatim search in Italy; throws when the service doesn't answer properly (callers don't cache that).
- * `viewbox` limits the results to that box (bounded search).
+ * One Nominatim search in Italy; throws when the service doesn't answer properly or is turned off (callers
+ * don't cache that). `viewbox` limits the results to that box (bounded search). `user` = asked for by the
+ * user right now (1 request/s); background lookups wait their turn (one every 15 s).
  */
-export async function nominatim(query: string, limit = 5, viewbox?: string): Promise<NominatimHit[]> {
-  await wait();
+export async function nominatim(query: string, limit = 5, viewbox?: string, priority: 'user' | 'background' = 'background'): Promise<NominatimHit[]> {
+  if (!osmEnabled()) throw new Error('OpenStreetMap disattivato (NOMINATIM_ENABLED=false)');
+  if (priority === 'background') await waitBackground();
+  await waitAny();
   const params = new URLSearchParams({ format: 'jsonv2', limit: String(limit), countrycodes: 'it', q: query });
   if (viewbox) {
     params.set('viewbox', viewbox);
     params.set('bounded', '1');
   }
+  if (config.osm.email) params.set('email', config.osm.email);
   // Nominatim sometimes stalls for a while: wait longer, and try once more on a timeout or network error
-  const get = () => fetch(`${NOMINATIM}?${params}`, {
+  const get = () => fetch(`${config.osm.nominatimUrl}?${params}`, {
     headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' },
     signal: AbortSignal.timeout(25_000),
   });
@@ -57,7 +65,7 @@ export async function nominatim(query: string, limit = 5, viewbox?: string): Pro
   try {
     res = await get();
   } catch {
-    await wait();
+    await waitAny();
     res = await get();
   }
   if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
@@ -74,14 +82,14 @@ export function coordsOf(hit: Pick<NominatimHit, 'lat' | 'lon'> | undefined): Co
 
 /** The home address (asked for once, when it is set). Null when not found; throws when the service is down. */
 export async function geocodeAddress(address: string): Promise<(Coords & { found: string }) | null> {
-  const hit = (await nominatim(address, 1))[0];
+  const hit = (await nominatim(address, 1, undefined, 'user'))[0];
   const coords = coordsOf(hit);
   // "Via Roma, Centro, Milano, Lombardia, 20121, Italia" without the country
   return coords && hit ? { ...coords, found: hit.display_name.replace(/,\s*Italia$/, '') } : null;
 }
 
 /**
- * Position of a job's location ("Corciano (PG)"): the town or district centre, cached.
+ * Position of a job's location ("Rho (MI)"): the town or district centre, cached.
  * Null for locations too vague to place ("Umbria, Italia") or not found.
  */
 export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_PLACES): Promise<Coords | null> {
@@ -97,8 +105,9 @@ export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_
   if (cached && Date.now() - Date.parse(cached.checked_at) < PLACE_CACHE_DAYS * 86_400_000) {
     return cached.found ? { lat: cached.lat!, lon: cached.lon! } : null;
   }
+  if (!osmEnabled()) return null;
   try {
-    // "Corciano (PG)" as written, else only the town ("Pierantonio (Umbertide) Umbria" -> "Pierantonio")
+    // "Rho (MI)" as written, else only the town ("Vaiano (Prato) Toscana" -> "Vaiano")
     const town = location.split(/[,(]/)[0]!.trim();
     let coords = coordsOf((await nominatim(location.replace(/[()]/g, ' '), 1))[0]);
     if (!coords && town && town !== location.trim()) coords = coordsOf((await nominatim(town, 1))[0]);
@@ -165,7 +174,7 @@ export async function recomputeDistances(profile: Profile): Promise<void> {
       const d = await jobDistance(m, profile, company);
       setDistance(m.job_id, profile.id, d?.km ?? null, d?.precise ?? false);
     }
-    broadcast('jobs', {});
+    broadcast('jobs', { profileId: profile.id });
   } catch (err) {
     log('[geo] distances:', err instanceof Error ? err.message : err);
   } finally {

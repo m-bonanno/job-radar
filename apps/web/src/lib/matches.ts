@@ -35,7 +35,7 @@ export function deferredUntil(m: Match): Date | undefined {
   return at.getTime() > Date.now() ? at : undefined;
 }
 
-/** Town or district of a job: the first part of its location ("Corciano, Umbria, Italia" -> "Corciano") */
+/** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export function placeOf(m: Match): string {
   const first = (m.location ?? '').split(/[,(]/)[0]!.trim();
   return first || 'Non indicata';
@@ -55,6 +55,8 @@ export interface Filters {
   hideFluff: boolean;
   /** Max distance from home in km, 0 = any (jobs with no known distance always pass) */
   maxKm: number;
+  /** Only the jobs sent to Telegram */
+  sentOnly?: boolean;
 }
 
 export interface Filtered {
@@ -80,7 +82,10 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
     if (q && !`${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
-    if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
+    if (f.sentOnly && !m.notifiedAt) continue;
+    // A job sent to Telegram is always found here, even if a later rescore put it under the filters
+    if (m.notifiedAt) list.push(m);
+    else if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
     else list.push(m);
   }
@@ -90,7 +95,9 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     ? (a: Match, b: Match) => sentAt(b).localeCompare(sentAt(a))
     : f.sort === 'recent'
     ? (a: Match, b: Match) => dateOf(b).localeCompare(dateOf(a))
-    : (a: Match, b: Match) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt);
+    // Same score: the posting that names its employer first
+    : (a: Match, b: Match) => order(b) - order(a) || Number(Boolean(b.employer)) - Number(Boolean(a.employer))
+      || b.firstSeenAt.localeCompare(a.firstSeenAt);
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
   const fresh = list.filter(isNew).length;
   return { list, fresh, hiddenByScore, hiddenFluff };
@@ -102,14 +109,17 @@ export function countBuckets(matches: Match[]): Record<Bucket, number> {
   return c;
 }
 
-/** Numbers for the summary line above the list */
-export function summarize(matches: Match[], greatFrom: number): { great: number; today: number } {
+/** Numbers for the summary line above the list: very good ones, new in the last day (above the score filter), sent */
+export function summarize(matches: Match[], greatFrom: number, minScore: number): { great: number; today: number; sent: number } {
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
   let great = 0;
   let today = 0;
+  let sent = 0;
   for (const m of matches) {
-    if (bucket(m) === 'inbox' && m.status === 'scored' && (m.score ?? 0) >= greatFrom) great++;
-    if (m.status !== 'filtered' && m.firstSeenAt >= dayAgo) today++;
+    if (bucket(m) !== 'inbox') continue;
+    if (m.status === 'scored' && (m.score ?? 0) >= greatFrom) great++;
+    if (m.firstSeenAt >= dayAgo && (m.status !== 'scored' || (m.score ?? 0) >= minScore)) today++;
+    if (m.notifiedAt) sent++;
   }
-  return { great, today };
+  return { great, today, sent };
 }

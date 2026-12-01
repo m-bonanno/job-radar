@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import Fastify from 'fastify';
 import { assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AreaPlaces, Match, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
@@ -27,9 +28,10 @@ import {
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
 import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
-import { buttonsNote, currentKeyboard, sendJobAlert, startBot, syncButtons } from './bot.ts';
+import { buttonsNote, currentKeyboard, seenChats, sendJobAlert, startBot, syncButtons } from './bot.ts';
 import type { Profile, UserState } from './types.ts';
 import { log } from './log.ts';
+import { currentProblems, startHealth } from './health.ts';
 
 const app = Fastify({ logger: false });
 
@@ -45,6 +47,14 @@ if (listensOnNetwork && !config.uiPassword) {
 }
 
 app.addHook('onRequest', accessHook);
+
+// No other site may frame the UI (from this PC it needs no password: clickjacking), sniff types or get a referrer
+app.addHook('onSend', async (_req, reply) => {
+  reply.header('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+  reply.header('X-Frame-Options', 'DENY');
+  reply.header('X-Content-Type-Options', 'nosniff');
+  reply.header('Referrer-Policy', 'no-referrer');
+});
 
 // ---- API -------------------------------------------------------------------
 
@@ -100,6 +110,8 @@ app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api
 
 // Keys and switches set from the UI (never sent back: only whether they are set)
 app.get('/api/settings', async () => appSettings());
+// Channels and groups the bot was added to (to pick the channel without typing its id)
+app.get('/api/telegram/chats', async () => seenChats());
 app.put<{ Body: unknown }>('/api/settings', async (req, reply) => {
   const before = new Map(sources.map((s) => [s.id, s.enabled()]));
   const error = updateSettings(req.body);
@@ -404,9 +416,21 @@ app.get('/api/status', async (): Promise<Status> => {
       lastError: rows.get(s.id)?.last_error ?? null,
       lastFound: rows.get(s.id)?.last_found ?? null,
       lastNew: rows.get(s.id)?.last_new ?? null,
+      pausedUntil: s.pausedUntil?.() ? new Date(s.pausedUntil()).toISOString() : null,
     })),
+    problems: currentProblems().map((p) => p.text),
+    lanUrls: lanUrls(),
   };
 });
+
+/** http://192.168.1.20:4317 and the like, when the UI listens on the network (HOST=0.0.0.0) */
+function lanUrls(): string[] {
+  if (!listensOnNetwork) return [];
+  const ips = Object.values(networkInterfaces()).flat()
+    .filter((a) => a && a.family === 'IPv4' && !a.internal && /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(a.address))
+    .map((a) => a!.address);
+  return [...new Set(ips)].map((ip) => `http://${ip}:${config.port}`);
+}
 
 app.post<{ Body: { source?: string } | undefined }>('/api/poll', async (req): Promise<PollResult> => {
   const targets = sources.filter((s) => s.enabled() && (!req.body?.source || s.id === req.body.source));
@@ -511,6 +535,7 @@ log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 startPolling();
 startPruning();
 startBot();
+startHealth();
 startWorkplaces(listProfiles, () => scorerState === 'scoring');
 void runScorer();
 void initDistances();

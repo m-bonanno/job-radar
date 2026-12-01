@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { SCORE_GREAT } from '../../../../shared/rules.ts';
-import type { Match, Profile } from '../api.ts';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { SCORE_GREAT, SCORE_LABEL } from '../../../../shared/rules.ts';
+import { api, type Match, type Profile } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
@@ -22,19 +22,48 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   const [archive, setArchive] = useState<ArchiveView>('hidden');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULTS);
+  const [sentOnly, setSentOnly] = useState(false);
   const current: Bucket = view === 'archive' ? archive : view;
-  // Jobs found since the last visit to this profile's list are shown first, marked as new
-  const [since] = useState(() => startVisit(profile.id));
+  // Jobs found since the last visit to this profile's list are shown first, marked as new. A tab left
+  // open all day starts a new visit when it comes back into view after a while.
+  const [since, setSince] = useState(() => startVisit(profile.id));
   useEffect(() => {
     const timer = setInterval(() => touchVisit(profile.id), 60_000);
+    const onShow = () => {
+      if (document.visibilityState === 'visible') setSince(startVisit(profile.id));
+    };
+    document.addEventListener('visibilitychange', onShow);
     return () => {
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
       touchVisit(profile.id);
     };
   }, [profile.id]);
 
+  // "Non mi interessa" can be taken back for a few seconds
+  const [undo, setUndo] = useState<Match | null>(null);
+  const change = useCallback((m: Match) => {
+    onChange(m);
+    setUndo(m.userState === 'hidden' ? m : null);
+  }, [onChange]);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 7000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  const restore = async () => {
+    if (!undo) return;
+    setUndo(null);
+    onChange(await api.setState(undo, 'new'));
+  };
+
   const counts = useMemo(() => countBuckets(matches), [matches]);
-  const summary = useMemo(() => summarize(matches, SCORE_GREAT), [matches]);
+  const summary = useMemo(() => summarize(matches, SCORE_GREAT, filters.minScore), [matches, filters.minScore]);
+  // The inbox count is what the list shows with the current filters, not every posting found
+  const inboxShown = useMemo(
+    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all' }).list.length,
+    [matches, since, filters],
+  );
 
   // Places that appear in the current list, for the zone filter
   const places = useMemo(() => {
@@ -51,17 +80,18 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   const place = places.some(([p]) => p === filters.place) ? filters.place : 'all';
   const active = { ...filters, place };
   const { list, fresh, hiddenByScore, hiddenFluff } = useMemo(
-    () => filterMatches(matches, { bucket: current, query, since, ...filters, place }),
-    [matches, current, query, since, filters, place],
+    () => filterMatches(matches, { bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox' }),
+    [matches, current, query, since, filters, place, sentOnly],
   );
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0;
   const showAll = () => {
     setQuery('');
+    setSentOnly(false);
     setFilters((f) => ({ ...f, track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 }));
   };
 
   const tabs: { id: View; label: string; count?: number }[] = [
-    { id: 'inbox', label: 'Da vedere', count: counts.inbox },
+    { id: 'inbox', label: 'Da vedere', count: inboxShown },
     { id: 'saved', label: 'Salvati' },
     { id: 'applied', label: 'Candidature' },
     { id: 'archive', label: 'Archivio' },
@@ -78,11 +108,20 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
 
       <div className="add-job-row"><AddJob profile={profile} /></div>
 
-      {view === 'inbox' && (summary.great > 0 || summary.today > 0) && (
+      {view === 'inbox' && (summary.great > 0 || summary.today > 0 || summary.sent > 0) && (
         <p className="summary">
-          {plural(summary.great, 'ottimo', 'ottimi')} · {plural(summary.today, 'nuovo', 'nuovi')} nelle ultime 24 ore
+          {plural(summary.great, SCORE_LABEL.high.toLowerCase(), SCORE_LABEL.high.toLowerCase().replace(/o$/, 'i'))} · {plural(summary.today, 'nuovo', 'nuovi')} nelle ultime 24 ore
+          {summary.sent > 0 && (
+            <>
+              {' · '}
+              <button type="button" className="link" aria-pressed={sentOnly} onClick={() => setSentOnly((s) => !s)}>
+                {sentOnly ? 'mostra tutti' : `${summary.sent} arrivati su Telegram`}
+              </button>
+            </>
+          )}
         </p>
       )}
+      {view === 'applied' && counts.applied > 0 && <ApplicationsSummary matches={matches} />}
       {(view === 'saved' || view === 'applied') && list.length > 0 && (
         <p className="export-row">
           <a className="btn ghost" download
@@ -121,10 +160,17 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
               <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
             )}
             {fresh > 0 && i === fresh && <li className="cards-divider" aria-hidden="true">Già visti</li>}
-            <JobCard m={m} profile={profile} onChange={onChange} isNew={i < fresh} />
+            <JobCard m={m} profile={profile} onChange={change} isNew={i < fresh} />
           </Fragment>
         ))}
       </ul>
+
+      {undo && (
+        <div className="toast" role="status">
+          <span>«{undo.title.slice(0, 60)}» nascosto: lo trovi nell'archivio.</span>
+          <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
+        </div>
+      )}
 
       {hiddenFluff > 0 && (
         <p className="below">
@@ -142,10 +188,25 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   );
 }
 
+/** How the search is going: the applications by stage */
+function ApplicationsSummary({ matches }: { matches: Match[] }) {
+  const n = { sent: 0, reply: 0, interview: 0, offer: 0, no: 0 };
+  for (const m of matches) if (m.userState === 'applied') n[m.application?.stage ?? 'sent']++;
+  const total = n.sent + n.reply + n.interview + n.offer + n.no;
+  const parts = [
+    n.sent && `${n.sent} in attesa di risposta`,
+    n.reply && `${n.reply} con risposta`,
+    n.interview && `${plural(n.interview, 'colloquio', 'colloqui')}`,
+    n.offer && `${plural(n.offer, 'proposta', 'proposte')}`,
+    n.no && `${n.no} non andate`,
+  ].filter(Boolean);
+  return <p className="summary"><b>{plural(total, 'candidatura', 'candidature')}</b>{parts.length > 0 && ` · ${parts.join(' · ')}`}</p>;
+}
+
 const EMPTY: Record<Bucket, string> = {
   inbox: 'Nessun annuncio da vedere per ora. Il radar continua a cercare.',
   saved: 'Nessun annuncio salvato.',
-  applied: 'Nessuna candidatura segnata.',
+  applied: 'Nessuna candidatura segnata. Quando mandi il CV per un annuncio, premi «Ho inviato la candidatura» (anche dal pulsante su Telegram): qui ne segui lo stato e Job Radar ti ricorda di sollecitare.',
   hidden: 'Nessun annuncio nascosto.',
   filtered: 'Nessun annuncio scartato dai filtri.',
   old: `Nessun annuncio più vecchio di ${INBOX_DAYS} giorni: quelli che non salvi né nascondi finiscono qui.`,

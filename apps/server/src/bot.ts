@@ -1,14 +1,16 @@
-import { createHash } from 'node:crypto';
 import { TRUST_MIN } from '../../../shared/rules.ts';
-import type { Match, UserState } from '../../../shared/types.ts';
+import type { AppStage, Match, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
-  buttonsMessage, getMatch, getSetting, listMatches, markNotified, matchAtRow, matchRow, setSetting, setUserState,
+  buttonsMessage, getMatch, getSetting, jobsSince, listMatches, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
+  snoozeReminder,
 } from './db.ts';
 import { broadcast } from './events.ts';
+import { buttonRef } from './refs.ts';
 import { log } from './log.ts';
 import { listProfiles } from './profiles.ts';
-import { telegramChatId } from './settings.ts';
+import { localDay, localHour } from './time.ts';
+import { telegramChatId, telegramToken } from './settings.ts';
 import {
   botCall, digestMessage, jobKeyboard, jobMessage, sendTelegram, setKeyboard, telegramConfigured,
   type ButtonAction, type Keyboard,
@@ -38,12 +40,6 @@ export function alertWanted(match: Match | undefined, profile: Profile): match i
 
 // ---- buttons -----------------------------------------------------------------------------
 
-/** "123:ab12cd": the match's row and a check of its ids (a reused row number won't match) */
-function buttonRef(jobId: string, profileId: string): string | undefined {
-  const row = matchRow(jobId, profileId);
-  if (row === undefined) return undefined;
-  return `${row}:${createHash('sha1').update(`${jobId}|${profileId}`).digest('hex').slice(0, 6)}`;
-}
 
 function keyboardFor(m: Match): Keyboard | undefined {
   const ref = buttonRef(m.jobId, m.profileId);
@@ -82,7 +78,14 @@ const ACTION_REPLY: Record<ButtonAction, string> = {
   a: 'Candidatura segnata: la trovi in Job Radar → Candidature',
   n: 'Rimesso tra gli annunci da vedere',
   i: 'Candidatura già segnata: aggiorna lo stato in Job Radar → Candidature',
+  r: 'Segnato: ti hanno risposto 👍',
+  c: 'Segnato: colloquio fissato. In bocca al lupo! 🍀',
+  x: 'Segnato: non è andata. Avanti con le prossime 💪',
+  l: 'Va bene: te lo ricordo tra 4 giorni',
 };
+/** Follow-up reminder buttons: the application's new stage */
+const ACTION_STAGE: Partial<Record<ButtonAction, AppStage>> = { r: 'reply', c: 'interview', x: 'no' };
+const SNOOZE_DAYS = 4;
 
 interface CallbackQuery {
   id: string;
@@ -98,7 +101,7 @@ function ourChat(chat: { id: number; username?: string }): boolean {
 
 async function onButton(q: CallbackQuery): Promise<void> {
   const answer = (text: string) => botCall('answerCallbackQuery', { callback_query_id: q.id, text }, { chat: false });
-  const parts = /^jr:([shani]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
+  const parts = /^jr:([shanircxl]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
   if (!parts || !q.message || !ourChat(q.message.chat)) {
     await answer('Pulsante non riconosciuto');
     return;
@@ -110,11 +113,17 @@ async function onButton(q: CallbackQuery): Promise<void> {
     return;
   }
   const state = ACTION_STATE[action];
-  if (state) {
-    setUserState(at.jobId, at.profileId, state);
-    broadcast('match', getMatch(at.jobId, at.profileId));
-  }
+  const stage = ACTION_STAGE[action];
+  if (state) setUserState(at.jobId, at.profileId, state);
+  if (stage) setAppStage(at.jobId, at.profileId, stage);
+  if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
+  if (state || stage) broadcast('match', getMatch(at.jobId, at.profileId));
   await answer(ACTION_REPLY[action]);
+  // A reminder's buttons go away once answered; a job's buttons show where it stands now
+  if (stage || action === 'l') {
+    await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } });
+    return;
+  }
   const m = getMatch(at.jobId, at.profileId);
   const keyboard = m && keyboardFor(m);
   if (keyboard) await setKeyboard(q.message.message_id, keyboard);
@@ -126,17 +135,50 @@ export const buttonsNote = () => buttonsProblem;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Read button presses for as long as the server runs (only while some profile has alerts on) */
+// Channels and groups the bot was added to, seen in its updates: Settings offers them, so nobody has to
+// find a private channel's "-100…" number by hand
+interface SeenChat { id: string; title: string; type: string }
+const SEEN_KEY = 'telegram:seenChats';
+type ChatRef = { id: number; title?: string; type?: string; username?: string };
+function remember(chat: ChatRef | undefined): void {
+  if (!chat || !['channel', 'group', 'supergroup'].includes(chat.type ?? '')) return;
+  let list: SeenChat[] = [];
+  try {
+    list = JSON.parse(getSetting(SEEN_KEY) ?? '[]') as SeenChat[];
+  } catch {
+    // start over
+  }
+  const entry = { id: String(chat.id), title: chat.title ?? chat.username ?? String(chat.id), type: chat.type! };
+  setSetting(SEEN_KEY, JSON.stringify([entry, ...list.filter((c) => c.id !== entry.id)].slice(0, 5)));
+}
+export function seenChats(): SeenChat[] {
+  try {
+    return JSON.parse(getSetting(SEEN_KEY) ?? '[]') as SeenChat[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Read the bot's updates for as long as the server runs: button presses while some profile has alerts on,
+ * and, while the channel isn't set yet, the channels the bot is added to
+ */
 async function pollButtons(): Promise<never> {
   let offset = 0;
   for (;;) {
-    if (!telegramConfigured() || !listProfiles().some((p) => p.notify.telegram)) {
+    if (!telegramToken() || (telegramChatId() && !listProfiles().some((p) => p.notify.telegram))) {
       buttonsProblem = undefined;
       await sleep(60_000);
       continue;
     }
     try {
-      const r = await botCall<{ update_id: number; callback_query?: CallbackQuery }[]>(
+      const r = await botCall<{
+        update_id: number;
+        callback_query?: CallbackQuery;
+        my_chat_member?: { chat: ChatRef };
+        channel_post?: { chat: ChatRef };
+        message?: { chat: ChatRef };
+      }[]>(
         'getUpdates',
         { offset, timeout: 50 },
         { chat: false, timeoutMs: 65_000 },
@@ -156,7 +198,8 @@ async function pollButtons(): Promise<never> {
       buttonsProblem = undefined;
       for (const u of r.result ?? []) {
         offset = u.update_id + 1;
-        if (u.callback_query) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
+        remember(u.my_chat_member?.chat ?? u.channel_post?.chat ?? u.message?.chat);
+        if (u.callback_query && telegramConfigured()) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
       }
     } catch (err) {
       log('[telegram] updates:', err instanceof Error ? err.message : err);
@@ -167,23 +210,23 @@ async function pollButtons(): Promise<never> {
 
 // ---- daily summary and reminders -----------------------------------------------------------
 
-/** "2026-12-01" in server time */
-const localDay = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** The daily summary of one profile, once a day from its hour on; true when one was sent */
 export async function sendDigest(profile: Profile, now = new Date()): Promise<boolean> {
   const hour = profile.notify.digestHour;
   if (hour === undefined || !profile.notify.telegram || !telegramConfigured()) return false;
   const today = localDay(now);
-  if (now.getHours() < hour || getSetting(digestKey(profile.id)) === today) return false;
+  if (localHour(now) < hour || getSetting(digestKey(profile.id)) === today) return false;
   const jobs = listMatches(profile.id)
     .filter((m) => alertWanted(m, profile))
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   if (jobs.length) {
     const id = await sendTelegram(digestMessage(jobs, profile));
     for (const m of jobs) markNotified(m.jobId, profile.id, id);
-    broadcast('jobs', {});
+    broadcast('jobs', { profileId: profile.id });
+  } else {
+    // Nothing new is said too: silence would look the same as a radar that stopped
+    await sendTelegram(`📭 Oggi nessun annuncio nuovo sopra la soglia. Il radar funziona: ${jobsSince(new Date(Date.now() - 86_400_000).toISOString())} annunci letti nelle ultime 24 ore.`);
   }
   setSetting(digestKey(profile.id), today);
   return jobs.length > 0;

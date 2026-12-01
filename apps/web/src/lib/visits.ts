@@ -38,8 +38,9 @@ export function startVisit(profileId: string): string | null {
   return since;
 }
 
-/** The list is still open: the visit goes on */
+/** The list is still open and in view: the visit goes on */
 export function touchVisit(profileId: string) {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
   const prev = read(profileId);
   write(profileId, { since: prev?.since ?? null, at: new Date().toISOString() });
 }

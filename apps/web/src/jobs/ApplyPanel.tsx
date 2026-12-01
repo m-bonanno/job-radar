@@ -3,6 +3,7 @@ import { api, type Contacts, type CoverLetter, type Match } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { useDirty } from '../lib/dirty.ts';
 import { useAction } from '../hooks/useAction.ts';
 
 type Kind = 'email' | 'message';
@@ -28,6 +29,7 @@ export function ApplyPanel(props: { m: Match; contacts: Contacts | undefined; le
 
   const dirty = draft && letter
     && (draft.subject !== letter.subject || draft.email !== letter.email || draft.message !== letter.message);
+  useDirty(`letter:${m.profileId}:${m.jobId}`, Boolean(dirty));
   const generate = () => write.run(async () => {
     const fresh = await api.writeLetter(m);
     setLetter(fresh);

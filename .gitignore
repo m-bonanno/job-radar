@@ -18,6 +18,9 @@ data/
 models/
 *.gguf
 
+# Eval runs (the committed baseline is apps/server/eval/baseline.json)
+apps/server/eval/results/
+
 # Logs
 *.log
 logs/
