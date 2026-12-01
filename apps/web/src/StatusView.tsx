@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import { api, timeAgo, type Status } from './api.ts';
+import { useAction } from './hooks/useAction.ts';
 
 const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
 
 export function StatusView({ status, onRefresh }: { status?: Status; onRefresh: () => void }) {
-  const [msg, setMsg] = useState<string>();
+  const { busy, msg, run } = useAction();
   if (!status) return <p className="empty">Caricamento…</p>;
 
-  const poll = async (source?: string) => {
+  const poll = (source?: string) => run(async () => {
     const { started } = await api.poll(source);
-    setMsg(started.length ? `Ricerca avviata: ${started.join(', ')}` : 'Nessuna fonte attiva da avviare.');
     onRefresh();
-  };
+    return started.length ? `Ricerca avviata: ${started.join(', ')}` : 'Nessuna fonte attiva da avviare.';
+  });
 
   return (
     <section className="status">
@@ -45,14 +45,14 @@ export function StatusView({ status, onRefresh }: { status?: Status; onRefresh: 
               <td>{timeAgo(s.lastRunAt) || '—'}</td>
               <td>{s.lastFound ?? '—'}</td>
               <td>{s.lastNew ?? '—'}</td>
-              <td><button disabled={!s.enabled || s.running} onClick={() => void poll(s.id)}>Cerca ora</button></td>
+              <td><button disabled={busy || !s.enabled || s.running} onClick={() => void poll(s.id)}>Cerca ora</button></td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="savebar">
-        <button className="primary" onClick={() => void poll()}>Cerca ora su tutte le fonti</button>
-        {msg && <span className="ok">{msg}</span>}
+        <button className="primary" disabled={busy} onClick={() => void poll()}>Cerca ora su tutte le fonti</button>
+        <span role="status" className={msg?.ok === false ? 'bad' : 'ok'}>{msg?.text}</span>
       </div>
     </section>
   );

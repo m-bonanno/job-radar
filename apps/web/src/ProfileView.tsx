@@ -1,33 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, type Profile } from './api.ts';
+import { useAction } from './hooks/useAction.ts';
 
 const lines = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+
+/** Textarea edits keep blank lines and spaces until saved: compare and save the cleaned-up lists */
+const normalize = (p: Profile): Profile => ({
+  ...p,
+  tracks: p.tracks.map((t) => ({ ...t, queries: lines(t.queries.join('\n')) })),
+  exclude: { ...p.exclude, keywords: lines(p.exclude.keywords.join(',')) },
+});
 
 export function ProfileView(props: { profile: Profile; telegramConfigured: boolean; onSaved: (p: Profile) => void }) {
   const { profile, telegramConfigured, onSaved } = props;
   const [draft, setDraft] = useState(profile);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
-  const [busy, setBusy] = useState(false);
+  const { busy, msg, run: act } = useAction();
   const [resendDays, setResendDays] = useState(3);
 
-  useEffect(() => setDraft(profile), [profile]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(profile);
+  const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
 
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
-  const act = async (fn: () => Promise<string>) => {
-    setBusy(true);
-    setMsg(undefined);
-    try {
-      setMsg({ ok: true, text: await fn() });
-    } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const save = () => act(async () => {
-    const { searchStarted, ...saved } = await api.saveProfile(draft);
+    const { searchStarted, ...saved } = await api.saveProfile(normalize(draft));
+    setDraft(saved);
     onSaved(saved);
     return searchStarted
       ? 'Profilo salvato: filtri riapplicati e nuova ricerca avviata sulle fonti.'
@@ -130,7 +126,7 @@ export function ProfileView(props: { profile: Profile; telegramConfigured: boole
           const { count } = await api.rescore(profile.id);
           return `${count} annunci rimessi in coda per la valutazione.`;
         })}>Rivaluta tutti gli annunci</button>
-        {msg && <span className={msg.ok ? 'ok' : 'bad'}>{msg.text}</span>}
+        <span role="status" className={msg?.ok === false ? 'bad' : 'ok'}>{msg?.text}</span>
       </div>
     </section>
   );

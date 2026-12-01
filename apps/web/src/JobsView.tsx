@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { api, mapsUrl, timeAgo, type Match, type Profile, type UserState } from './api.ts';
-
-type View = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered';
+import { useAction } from './hooks/useAction.ts';
+import { bucket, filterMatches, placeOf, type Bucket as View } from './lib/matches.ts';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'inbox', label: 'Da vedere' },
@@ -49,24 +49,20 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [matches, view]);
 
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return matches
-      .filter((m) => bucket(m) === view)
-      .filter((m) => view !== 'inbox' || m.status !== 'scored' || (m.score ?? 0) >= minScore)
-      .filter((m) => track === 'all' || m.track === track)
-      .filter((m) => place === 'all' || placeOf(m) === place)
-      .filter((m) => view !== 'inbox' || !hideFluff || m.trust === null || m.trust >= 40)
-      .filter((m) => !q || `${m.title} ${m.company ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q))
-      .sort((a, b) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt));
-  }, [matches, view, minScore, track, query, hideFluff, place]);
-
-  const hiddenByScore = view === 'inbox'
-    ? matches.filter((m) => bucket(m) === 'inbox' && m.status === 'scored' && (m.score ?? 0) < minScore).length
-    : 0;
-  const hiddenFluff = view === 'inbox' && hideFluff
-    ? matches.filter((m) => bucket(m) === 'inbox' && m.trust !== null && m.trust < 40 && (m.score ?? 0) >= minScore).length
-    : 0;
+  // A zone that isn't in the current view anymore no longer filters anything
+  const activePlace = places.some(([p]) => p === place) ? place : 'all';
+  const { list, hiddenByScore, hiddenFluff } = useMemo(
+    () => filterMatches(matches, { bucket: view, minScore, track, place: activePlace, query, hideFluff }, 40),
+    [matches, view, minScore, track, activePlace, query, hideFluff],
+  );
+  const filtersActive = query.trim() !== '' || track !== 'all' || activePlace !== 'all';
+  const resetFilters = () => {
+    setQuery('');
+    setTrack('all');
+    setPlace('all');
+    setMinScore(0);
+    setHideFluff(false);
+  };
 
   return (
     <section>
@@ -94,7 +90,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
             {profile.tracks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             <option value="other">Altro</option>
           </select>
-          <select value={place} onChange={(e) => setPlace(e.target.value)} title="Filtra per zona">
+          <select value={activePlace} onChange={(e) => setPlace(e.target.value)} title="Filtra per zona">
             <option value="all">Tutte le zone</option>
             {places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
           </select>
@@ -114,12 +110,19 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
         </div>
       </div>
 
-      {list.length === 0 && (
+      {list.length === 0 && (filtersActive || hiddenByScore + hiddenFluff > 0 ? (
+        <div className="empty">
+          <p>
+            Nessun annuncio con questi filtri ·{' '}
+            <button className="link" onClick={resetFilters}>Azzera filtri</button>
+          </p>
+        </div>
+      ) : (
         <div className="empty">
           <img src="/icon.svg" alt="" />
           <p>{view === 'inbox' ? 'Nessun annuncio da vedere per ora. Il radar continua a cercare.' : 'Niente qui.'}</p>
         </div>
-      )}
+      ))}
 
       <ul className="cards">
         {list.map((m) => (
@@ -143,10 +146,11 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   );
 }
 
-function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
+const JobCard = memo(function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const [open, setOpen] = useState(false);
-  const [sending, setSending] = useState('');
-  const setState = async (s: UserState) => onChange(await api.setState(m, s));
+  const state = useAction(4000);
+  const send = useAction(3000);
+  const setState = (s: UserState) => state.run(async () => onChange(await api.setState(m, s)));
   const track = profile.tracks.find((t) => t.id === m.track);
   const maps = m.companyAddress
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(m.companyAddress)}`
@@ -220,18 +224,11 @@ function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChang
             </a>
           )}
           {m.status === 'scored' && (
-            <button className="btn" disabled={sending !== ''} title="Invia questo annuncio sul canale Telegram" onClick={async () => {
-              setSending('…');
-              try {
-                const r = await api.resend(m.profileId, { jobId: m.jobId });
-                setSending(r.alreadyThere ? 'Già sul canale' : 'Inviato');
-              } catch {
-                setSending('Errore');
-              } finally {
-                setTimeout(() => setSending(''), 3000);
-              }
-            }}>
-              <Icon d={ICON.send} /> {sending || 'Invia sul canale'}
+            <button className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram" onClick={() => send.run(async () => {
+              const r = await api.resend(m.profileId, { jobId: m.jobId });
+              return r.alreadyThere ? 'Già sul canale' : 'Inviato';
+            })}>
+              <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Invia sul canale'}
             </button>
           )}
           {m.description && (
@@ -240,25 +237,28 @@ function JobCard({ m, profile, onChange }: { m: Match; profile: Profile; onChang
             </button>
           )}
           <span className="spacer" />
+          <span role="status" className={send.msg?.ok === false || state.msg?.ok === false ? 'bad' : 'ok'}>
+            {send.msg?.text ?? state.msg?.text}
+          </span>
           {m.userState === 'new' ? (
             <>
-              <button className="btn ghost" onClick={() => setState('saved')}><Icon d={ICON.star} /> Salva</button>
-              <button className="btn ghost" onClick={() => setState('applied')}><Icon d={ICON.check} /> Candidata</button>
-              <button className="btn ghost" onClick={() => setState('hidden')}><Icon d={ICON.hide} /> Nascondi</button>
+              <button className="btn ghost" disabled={state.busy} onClick={() => setState('saved')}><Icon d={ICON.star} /> Salva</button>
+              <button className="btn ghost" disabled={state.busy} onClick={() => setState('applied')}><Icon d={ICON.check} /> Candidata</button>
+              <button className="btn ghost" disabled={state.busy} onClick={() => setState('hidden')}><Icon d={ICON.hide} /> Nascondi</button>
             </>
           ) : (
             <>
               {m.userState === 'saved' && (
-                <button className="btn ghost" onClick={() => setState('applied')}><Icon d={ICON.check} /> Candidata</button>
+                <button className="btn ghost" disabled={state.busy} onClick={() => setState('applied')}><Icon d={ICON.check} /> Candidata</button>
               )}
-              <button className="btn ghost" onClick={() => setState('new')}><Icon d={ICON.undo} /> Rimetti tra i da vedere</button>
+              <button className="btn ghost" disabled={state.busy} onClick={() => setState('new')}><Icon d={ICON.undo} /> Rimetti tra i da vedere</button>
             </>
           )}
         </div>
       </div>
     </li>
   );
-}
+});
 
 function Stat({ value, label, hint, tone }: { value: number; label: string; hint?: string; tone?: 'good' | 'accent' }) {
   return (
@@ -321,22 +321,4 @@ function Icon({ d }: { d: string }) {
       <path d={d} />
     </svg>
   );
-}
-
-/** Town or district of a job: the first part of its location ("Corciano, Umbria, Italia" -> "Corciano") */
-function placeOf(m: Match): string {
-  const first = (m.location ?? '').split(/[,(]/)[0]!.trim();
-  return first || 'Non indicata';
-}
-
-function bucket(m: Match): View {
-  if (m.userState !== 'new') return m.userState;
-  return m.status === 'filtered' ? 'filtered' : 'inbox';
-}
-
-// Scored jobs by score first, then the ones still waiting, then errors
-function order(m: Match): number {
-  if (m.status === 'scored') return 1000 + (m.score ?? 0);
-  if (m.status === 'pending') return 500;
-  return 0;
 }
