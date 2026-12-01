@@ -1,6 +1,6 @@
 import {
   createMatch, getMatch, getSetting, markNotified, nextPendingMatch, pendingCount,
-  recordSourceRun, saveError, sourceStatuses, deferMatch, saveFilter, saveScore, setJobDescription, upsertJob,
+  recordSourceRun, saveError, sourceStatuses, deferMatch, saveScorerFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
@@ -112,8 +112,8 @@ export async function runScorer(): Promise<never> {
     }
     scorerState = 'scoring';
     const { job, profileId } = next;
-    const profile = getProfile(profileId);
     try {
+      const profile = getProfile(profileId);
       if (!profile) throw new Error(`profilo ${profileId} non trovato`);
 
       const source = sources.find((s) => s.id === job.source);
@@ -127,7 +127,7 @@ export async function runScorer(): Promise<never> {
         } catch (err) {
           // Rate limited: try this job again later instead of judging it on the title alone
           if (/429|rate limited/.test(String(err))) {
-            deferMatch(job.id, profileId, 30 * 60_000);
+            deferMatch(next, 30 * 60_000);
             continue;
           }
         }
@@ -135,14 +135,16 @@ export async function runScorer(): Promise<never> {
       // The full description can contain excluded keywords the snippet didn't show
       const reason = filterJob(job, profile);
       if (reason) {
-        saveFilter(job.id, profileId, reason);
+        saveScorerFilter(next, reason);
       } else {
         const check = await checkCompany(job, profile.location.searchWhere);
-        saveScore(job.id, profileId, await scoreJob(job, profile, describeCheck(check)));
-        await maybeNotify(job.id, profile);
+        const score = await scoreJob(job, profile, describeCheck(check));
+        // Dropped when the profile was saved or a rescore started while scoring
+        if (saveScore(next, score)) await maybeNotify(job.id, profile);
+        else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);
       }
     } catch (err) {
-      saveError(job.id, profileId, err instanceof Error ? err.message : String(err));
+      saveError(next, err instanceof Error ? err.message : String(err));
     }
     broadcast('match', getMatch(job.id, profileId));
     broadcast('status', { pending: pendingCount() });

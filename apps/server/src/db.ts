@@ -83,6 +83,8 @@ addColumn('matches', 'trust_notes', 'TEXT');
 addColumn('matches', 'retry_after', 'TEXT');
 addColumn('jobs', 'company_key', 'TEXT');
 addColumn('matches', 'telegram_message_id', 'INTEGER');
+// Bumped whenever a match is (re)queued: a score computed for an older generation is dropped
+addColumn('matches', 'generation', 'INTEGER NOT NULL DEFAULT 0');
 
 const now = () => new Date().toISOString();
 
@@ -163,41 +165,63 @@ export interface PendingMatch {
   job: JobRow;
   profileId: string;
   query: string | null;
+  /** The scorer's results only apply while the match is still at this generation */
+  generation: number;
 }
 
 /** Next match waiting for the LLM: newest postings first */
 export function nextPendingMatch(): PendingMatch | undefined {
   const row = db
     .prepare(
-      `SELECT m.profile_id, m.query, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
+      `SELECT m.profile_id, m.query, m.generation, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
        WHERE m.status = 'pending' AND (m.retry_after IS NULL OR m.retry_after < ?)
        ORDER BY j.first_seen_at DESC LIMIT 1`,
     )
-    .get(now()) as (JobRow & { profile_id: string; query: string | null }) | undefined;
+    .get(now()) as (JobRow & { profile_id: string; query: string | null; generation: number }) | undefined;
   if (!row) return undefined;
-  const { profile_id, query, ...job } = row;
-  return { job: job as JobRow, profileId: profile_id, query };
+  const { profile_id, query, generation, ...job } = row;
+  return { job: job as JobRow, profileId: profile_id, query, generation };
 }
 
 export function pendingCount(): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM matches WHERE status = 'pending'`).get() as { n: number }).n;
 }
 
-export function saveScore(jobId: string, profileId: string, score: Score): void {
-  db.prepare(
+// The scorer's writes only apply to a match still pending at the generation it picked up:
+// if the profile was saved or a rescore started meanwhile, the stale result is dropped.
+// Each returns false when the result was dropped.
+const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending' AND generation = ?`;
+
+export function saveScore(m: PendingMatch, score: Score): boolean {
+  const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
             trust = ?, trust_notes = ?, error = NULL, retry_after = NULL, scored_at = ?
-     WHERE job_id = ? AND profile_id = ?`,
+     ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
-    score.trust, JSON.stringify(score.trustNotes), now(), jobId, profileId,
+    score.trust, JSON.stringify(score.trustNotes), now(), m.job.id, m.profileId, m.generation,
   );
+  return Number(r.changes) > 0;
 }
 
 /** Keep a match in the queue but skip it until `ms` from now (e.g. the source is rate limiting) */
-export function deferMatch(jobId: string, profileId: string, ms: number): void {
-  db.prepare('UPDATE matches SET retry_after = ? WHERE job_id = ? AND profile_id = ?')
-    .run(new Date(Date.now() + ms).toISOString(), jobId, profileId);
+export function deferMatch(m: PendingMatch, ms: number): boolean {
+  const r = db.prepare(`UPDATE matches SET retry_after = ? ${SCORER_WHERE}`)
+    .run(new Date(Date.now() + ms).toISOString(), m.job.id, m.profileId, m.generation);
+  return Number(r.changes) > 0;
+}
+
+/** The full description revealed an excluded keyword or place */
+export function saveScorerFilter(m: PendingMatch, reason: string): boolean {
+  const r = db.prepare(`UPDATE matches SET status = 'filtered', filter_reason = ? ${SCORER_WHERE}`)
+    .run(reason, m.job.id, m.profileId, m.generation);
+  return Number(r.changes) > 0;
+}
+
+export function saveError(m: PendingMatch, error: string): boolean {
+  const r = db.prepare(`UPDATE matches SET status = 'error', error = ? ${SCORER_WHERE}`)
+    .run(error, m.job.id, m.profileId, m.generation);
+  return Number(r.changes) > 0;
 }
 
 // ---- companies -------------------------------------------------------------
@@ -236,15 +260,12 @@ export function companyPostings(company: string, days = COMPANY_WINDOW_DAYS): { 
   ).all(company, since) as { title: string; location: string | null }[];
 }
 
+/** A rule filter rejects the job after a profile change (a score in flight for it is dropped) */
 export function saveFilter(jobId: string, profileId: string, reason: string): void {
   db.prepare(
-    `UPDATE matches SET status = 'filtered', filter_reason = ? WHERE job_id = ? AND profile_id = ?`,
+    `UPDATE matches SET status = 'filtered', filter_reason = ?, generation = generation + 1
+     WHERE job_id = ? AND profile_id = ?`,
   ).run(reason, jobId, profileId);
-}
-
-export function saveError(jobId: string, profileId: string, error: string): void {
-  db.prepare(`UPDATE matches SET status = 'error', error = ? WHERE job_id = ? AND profile_id = ?`)
-    .run(error, jobId, profileId);
 }
 
 export function setUserState(jobId: string, profileId: string, state: UserState): boolean {
@@ -258,11 +279,14 @@ export function markNotified(jobId: string, profileId: string, messageId: number
     .run(now(), messageId, jobId, profileId);
 }
 
-/** Put every match of a profile back in the queue (after the profile changed) */
+/**
+ * Put every match of a profile back in the queue (after the profile changed). Matches
+ * already pending are re-queued too, so a score being computed with the old profile is dropped.
+ */
 export function resetMatches(profileId: string): number {
   const r = db.prepare(
-    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL
-     WHERE profile_id = ? AND status IN ('scored', 'filtered', 'error')`,
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, generation = generation + 1
+     WHERE profile_id = ? AND status IN ('pending', 'scored', 'filtered', 'error')`,
   ).run(profileId);
   return Number(r.changes);
 }
@@ -277,7 +301,8 @@ export function matchesForRefilter(profileId: string): (JobRow & { status: Match
 /** Send a match back to the LLM queue (e.g. a filter no longer rejects it) */
 export function requeueMatch(jobId: string, profileId: string): void {
   db.prepare(
-    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL WHERE job_id = ? AND profile_id = ?`,
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, generation = generation + 1
+     WHERE job_id = ? AND profile_id = ?`,
   ).run(jobId, profileId);
 }
 
