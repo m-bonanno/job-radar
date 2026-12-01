@@ -3,7 +3,6 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
-import { ModelSettings } from './ModelSettings.tsx';
 import { timeAgo } from '../lib/format.ts';
 
 const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
@@ -48,7 +47,7 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
           <dd>
             <span className={`dot ${status.telegram.configured ? 'good' : 'bad'}`} aria-hidden="true" />
             {status.telegram.configured ? 'Collegato' : 'Non collegato'}
-            {!status.telegram.configured && <small>TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID nel file .env</small>}
+            {!status.telegram.configured && <small>Token e canale in Impostazioni</small>}
           </dd>
         </div>
         <div>
@@ -71,7 +70,7 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
                 <b>{s.label}</b>
                 <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : ''}`} aria-hidden="true" />
                 <span className="muted small">
-                  {!s.enabled ? (s.id === 'linkedin' ? 'spenta (LINKEDIN_ENABLED nel file .env)' : 'manca la chiave API')
+                  {!s.enabled ? (s.id === 'linkedin' ? 'spenta (Impostazioni)' : 'manca la chiave (Impostazioni)')
                     : s.running ? 'ricerca in corso…'
                     : [
                         s.lastRunAt ? timeAgo(s.lastRunAt) : 'mai',
@@ -91,8 +90,6 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
         })}
       </ul>
 
-      <h3>Modello AI</h3>
-      <ModelSettings />
     </section>
   );
 }

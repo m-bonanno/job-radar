@@ -1,5 +1,6 @@
 import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
+import { joobleKey } from '../settings.ts';
 import { fetchText, stripHtml, throttle } from './http.ts';
 
 // Official API: https://jooble.org/api/about
@@ -26,14 +27,14 @@ const wait = throttle(1500);
 export const jooble: Source = {
   id: 'jooble',
   label: 'Jooble',
-  enabled: () => Boolean(config.jooble.apiKey),
+  enabled: () => Boolean(joobleKey()),
   pollMinutes: () => config.pollMinutes,
 
   async search(query, profile) {
     await wait();
     const radius = RADII.find((r) => r >= profile.location.radiusKm) ?? 80;
     const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-    const raw = await fetchText(`https://${config.jooble.host}/api/${config.jooble.apiKey}`, {
+    const raw = await fetchText(`https://${config.jooble.host}/api/${joobleKey()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

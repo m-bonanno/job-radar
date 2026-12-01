@@ -375,3 +375,19 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .progress { position: relative; height: 22px; border-radius: var(--radius-sm); background: var(--panel-2); overflow: hidden; }
 .progress span { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width 0.5s; }
 .progress small { position: relative; padding: 0 var(--s2); line-height: 22px; font-size: var(--fs-xs); }
+
+/* "Per iniziare" checklist above the jobs */
+.getting-started {
+  margin-bottom: var(--s4); padding: var(--s4); border-radius: var(--radius-lg);
+  border: 1px solid var(--accent); background: var(--accent-soft);
+}
+.getting-started h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
+.getting-started ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.getting-started li { display: grid; grid-template-columns: 22px 1fr; gap: var(--s2); align-items: start; }
+.getting-started li p { margin: 2px 0 0; }
+.getting-started li.done { color: var(--muted); }
+.gs-mark {
+  width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--accent); display: grid; place-items: center;
+  font-size: 12px; font-weight: var(--fw-bold); color: var(--on-accent);
+}
+.getting-started li.done .gs-mark { background: var(--good); border-color: var(--good); }

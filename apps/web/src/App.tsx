@@ -3,11 +3,13 @@ import { useLiveData } from './hooks/useLiveData.ts';
 import { placeOf } from './lib/matches.ts';
 import { TransitContext } from './lib/transit.ts';
 import { JobsView } from './jobs/JobsView.tsx';
+import { GettingStarted } from './jobs/GettingStarted.tsx';
 import { NewProfile } from './profile/NewProfile.tsx';
+import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 
-type Tab = 'jobs' | 'profile' | 'status';
+type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
@@ -34,6 +36,7 @@ export function App() {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'jobs', label: 'Annunci' },
     { id: 'profile', label: 'Profilo' },
+    { id: 'settings', label: 'Impostazioni' },
     { id: 'status', label: 'Stato' },
   ];
 
@@ -79,6 +82,8 @@ export function App() {
       <main>
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
+        ) : tab === 'settings' ? (
+          <SettingsView onChanged={() => void loadStatus()} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             setProfileId(p.id);
@@ -87,7 +92,10 @@ export function App() {
             void reload();
           }} />
         ) : tab === 'jobs' ? (
-          <JobsView profile={profile} matches={matches} onChange={patchMatch} />
+          <>
+            <GettingStarted profile={profile} status={status} go={setTab} />
+            <JobsView profile={profile} matches={matches} onChange={patchMatch} />
+          </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             seenPlaces={seenPlaces} onSaved={patchProfile} onNew={() => setCreating(true)} />

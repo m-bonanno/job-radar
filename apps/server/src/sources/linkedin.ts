@@ -3,6 +3,7 @@ import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
 import { getSetting, setSetting } from '../db.ts';
 import { BROWSER_UA, HttpError, SourcePausedError, throttle } from './http.ts';
+import { linkedinEnabled } from '../settings.ts';
 import { log } from '../log.ts';
 
 // Public (logged-out) job search pages. No login, no bot-check bypass: when LinkedIn
@@ -63,7 +64,7 @@ const detailsAt: number[] = [];
 export const linkedin: Source = {
   id: 'linkedin',
   label: 'LinkedIn',
-  enabled: () => config.linkedin.enabled,
+  enabled: linkedinEnabled,
   pollMinutes: () => config.linkedinPollMinutes,
   combineQueries: true,
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),

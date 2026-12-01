@@ -1,4 +1,4 @@
-import type { AreaPlaces, Match, ModelsState, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { AppSettings, AreaPlaces, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -24,6 +24,8 @@ export const api = {
   uploadCv: (id: string, fileName: string, data: string) =>
     call<{ profile: Profile; file: string; chars: number }>(`/api/profiles/${enc(id)}/cv`, post({ fileName, data })),
   removeCv: (id: string, file: string) => call<Profile>(`/api/profiles/${enc(id)}/cv/remove`, post({ file })),
+  settings: () => call<AppSettings>('/api/settings'),
+  saveSettings: (patch: SettingsUpdate) => call<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
   models: () => call<ModelsState>('/api/models'),
   downloadModel: (id: string) => call<ModelsState>('/api/models/download', post({ id })),
   cancelDownload: () => call<ModelsState>('/api/models/cancel', { method: 'POST' }),

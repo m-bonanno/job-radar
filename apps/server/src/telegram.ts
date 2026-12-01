@@ -1,11 +1,11 @@
-import { config } from './config.ts';
+import { telegramChatId, telegramToken } from './settings.ts';
 import { RESEND_SPACING_S, jobMapsUrl, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { MatchView } from './db.ts';
 import type { Profile } from './types.ts';
 
 // Telegram Bot API, sendMessage only: https://core.telegram.org/bots/api#sendmessage
 
-export const telegramConfigured = () => Boolean(config.telegram.token && config.telegram.chatId);
+export const telegramConfigured = () => Boolean(telegramToken() && telegramChatId());
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -30,11 +30,11 @@ interface BotReply<T> {
 
 async function botCall<T>(method: string, params: Record<string, unknown>): Promise<BotReply<T>> {
   if (!telegramConfigured()) throw new Error('Telegram non configurato (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID nel .env)');
-  const res = await fetch(`https://api.telegram.org/bot${config.telegram.token}/${method}`, {
+  const res = await fetch(`https://api.telegram.org/bot${telegramToken()}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({ chat_id: config.telegram.chatId, ...params }),
+    body: JSON.stringify({ chat_id: telegramChatId(), ...params }),
   });
   return (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}`, error_code: res.status }))) as BotReply<T>;
 }

@@ -212,6 +212,26 @@ export interface ModelsState {
   freeGb: number | null;
 }
 
+// ---- Settings (keys from the UI) --------------------------------------------------------------
+
+/** Where a key comes from: set in the app, in .env, or nowhere */
+export type SettingSource = 'app' | 'env' | null;
+
+/** GET /api/settings: whether each key is set (never its value) */
+export interface AppSettings {
+  jooble: { source: SettingSource };
+  telegram: { token: SettingSource; chatId: SettingSource };
+  linkedin: { enabled: boolean; source: 'app' | 'env' };
+}
+
+/** PUT /api/settings: only the fields to change; '' clears the value set in the app */
+export interface SettingsUpdate {
+  joobleKey?: string;
+  telegramToken?: string;
+  telegramChatId?: string;
+  linkedinEnabled?: boolean;
+}
+
 export interface SourceStatus {
   id: SourceId;
   label: string;

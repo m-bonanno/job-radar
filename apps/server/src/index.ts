@@ -11,6 +11,7 @@ import {
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
+import { appSettings, updateSettings } from './settings.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
@@ -68,6 +69,18 @@ app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api
   const updated = removeCv(profile, req.body?.file);
   if (typeof updated === 'string') return reply.code(400).send({ error: updated });
   return updated;
+});
+
+// Keys and switches set from the UI (never sent back: only whether they are set)
+app.get('/api/settings', async () => appSettings());
+app.put<{ Body: unknown }>('/api/settings', async (req, reply) => {
+  const before = new Map(sources.map((s) => [s.id, s.enabled()]));
+  const error = updateSettings(req.body);
+  if (error) return reply.code(400).send({ error });
+  // A source just switched on (new key, LinkedIn enabled): search now instead of within the hour
+  for (const s of sources) if (s.enabled() && !before.get(s.id)) triggerPoll(s);
+  broadcast('status', {});
+  return appSettings();
 });
 
 // AI models: catalog, download (in the background, progress in GET), choice, removal
