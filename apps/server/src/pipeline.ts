@@ -1,5 +1,6 @@
+import type { Match } from '../../../shared/types.ts';
 import {
-  createMatch, getMatch, getSetting, markNotified, nextPendingMatch, pendingCount,
+  clearNotifyError, createMatch, failedAlerts, getMatch, getSetting, markNotified, markNotifyFailed, nextPendingMatch, pendingCount,
   recordSourceRun, saveError, sourceStatuses, deferMatch, saveScorerFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -98,6 +99,7 @@ export let scorerState: 'idle' | 'scoring' | 'llm-down' = 'idle';
 
 export async function runScorer(): Promise<never> {
   for (;;) {
+    await sweepAlerts().catch((err) => log('[telegram]', err));
     const next = nextPendingMatch();
     if (!next) {
       scorerState = 'idle';
@@ -155,20 +157,72 @@ export async function runScorer(): Promise<never> {
 
 export const notifyKey = (profileId: string) => `notifyEnabledAt:${profileId}`;
 
-async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
-  if (!profile.notify.telegram || !telegramConfigured()) return;
-  const enabledAt = getSetting(notifyKey(profile.id));
-  const match = getMatch(jobId, profile.id);
-  if (!enabledAt || !match || match.score === null) return;
-  // Only jobs discovered after alerts were switched on: no flood of old postings
-  if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState === 'hidden') return;
-  if (match.score < profile.notify.minScore) return;
-  if (match.trust !== null && match.trust < TRUST_MIN) return; // looks like fluff or a scam
-  if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return;
+// At most ALERTS_PER_HOUR automatic alerts per hour; the ones over the cap are not sent one
+// by one but counted in a single "N more" message per hour (the channel shouldn't flood).
+const ALERTS_PER_HOUR = 10;
+const HOUR = 3_600_000;
+const sentAt: number[] = [];
+const overflow = new Map<string, number>(); // profile id -> jobs over the cap not yet summarized
+let lastSummaryAt = 0;
 
+/** Would this match be sent automatically now? */
+function alertWanted(match: Match | undefined, profile: Profile): match is Match {
+  if (!profile.notify.telegram || !telegramConfigured()) return false;
+  const enabledAt = getSetting(notifyKey(profile.id));
+  if (!enabledAt || !match || match.status !== 'scored' || match.score === null) return false;
+  // Only jobs discovered after alerts were switched on: no flood of old postings
+  if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState === 'hidden') return false;
+  if (match.score < profile.notify.minScore) return false;
+  if (match.trust !== null && match.trust < TRUST_MIN) return false; // looks like fluff or a scam
+  if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return false;
+  return true;
+}
+
+async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
+  const match = getMatch(jobId, profile.id);
+  if (!alertWanted(match, profile)) {
+    if (match) clearNotifyError(jobId, profile.id); // no longer wanted (hidden, too old…): stop retrying
+    return;
+  }
+  while (sentAt.length && Date.now() - sentAt[0]! > HOUR) sentAt.shift();
+  if (sentAt.length >= ALERTS_PER_HOUR) {
+    overflow.set(profile.id, (overflow.get(profile.id) ?? 0) + 1);
+    clearNotifyError(jobId, profile.id);
+    return;
+  }
   try {
     markNotified(jobId, profile.id, await sendTelegram(jobMessage(match, profile)));
+    sentAt.push(Date.now());
+    broadcast('match', getMatch(jobId, profile.id));
   } catch (err) {
-    log('[telegram]', err instanceof Error ? err.message : err);
+    const message = err instanceof Error ? err.message : String(err);
+    markNotifyFailed(jobId, profile.id, message);
+    log('[telegram]', message, '(will retry)');
+  }
+}
+
+let lastAlertSweep = 0;
+
+/** Retry failed alerts and send the hourly "N more" summary. Runs from the scorer loop. */
+async function sweepAlerts(): Promise<void> {
+  if (Date.now() - lastAlertSweep < 5 * 60_000) return;
+  lastAlertSweep = Date.now();
+  for (const profile of listProfiles()) {
+    for (const jobId of failedAlerts(profile.id)) await maybeNotify(jobId, profile);
+  }
+  if (Date.now() - lastSummaryAt < HOUR) return;
+  for (const [profileId, n] of overflow) {
+    const profile = getProfile(profileId);
+    if (!n || !profile?.notify.telegram || !telegramConfigured()) {
+      overflow.delete(profileId);
+      continue;
+    }
+    try {
+      await sendTelegram(`📬 Altri ${n} annunci adatti: aprili in Job Radar`);
+      overflow.delete(profileId);
+      lastSummaryAt = Date.now();
+    } catch (err) {
+      log('[telegram]', err instanceof Error ? err.message : err, '(summary, will retry)');
+    }
   }
 }

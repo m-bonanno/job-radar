@@ -1,5 +1,5 @@
 import { config } from './config.ts';
-import { jobMapsUrl, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import { RESEND_SPACING_S, jobMapsUrl, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { MatchView } from './db.ts';
 import type { Profile } from './types.ts';
 
@@ -9,7 +9,15 @@ export const telegramConfigured = () => Boolean(config.telegram.token && config.
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-async function botCall<T>(method: string, params: Record<string, unknown>): Promise<{ ok: boolean; result?: T; description?: string }> {
+interface BotReply<T> {
+  ok: boolean;
+  result?: T;
+  description?: string;
+  error_code?: number;
+  parameters?: { retry_after?: number };
+}
+
+async function botCall<T>(method: string, params: Record<string, unknown>): Promise<BotReply<T>> {
   if (!telegramConfigured()) throw new Error('Telegram non configurato (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID nel .env)');
   const res = await fetch(`https://api.telegram.org/bot${config.telegram.token}/${method}`, {
     method: 'POST',
@@ -17,20 +25,37 @@ async function botCall<T>(method: string, params: Record<string, unknown>): Prom
     signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({ chat_id: config.telegram.chatId, ...params }),
   });
-  return (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }))) as {
-    ok: boolean; result?: T; description?: string;
-  };
+  return (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}`, error_code: res.status }))) as BotReply<T>;
 }
 
+// Every message (alerts, resends, tests) goes through one queue: at least RESEND_SPACING_S
+// seconds apart, so the channel stays well under Telegram's ~20 messages per minute.
+let queue: Promise<unknown> = Promise.resolve();
+let lastSentAt = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** Send an HTML message to the channel; returns its message id */
-export async function sendTelegram(html: string): Promise<number> {
-  const r = await botCall<{ message_id: number }>('sendMessage', {
-    text: html,
-    parse_mode: 'HTML',
-    link_preview_options: { is_disabled: true },
-  });
-  if (!r.ok || !r.result) throw new Error(`Telegram: ${r.description ?? 'errore sconosciuto'}`);
-  return r.result.message_id;
+export function sendTelegram(html: string): Promise<number> {
+  const send = async (): Promise<number> => {
+    await sleep(lastSentAt + RESEND_SPACING_S * 1000 - Date.now());
+    try {
+      const params = { text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } };
+      let r = await botCall<{ message_id: number }>('sendMessage', params);
+      // Too many requests: Telegram says how long to wait; wait (up to a minute) and retry once
+      const retryAfter = r.parameters?.retry_after;
+      if (!r.ok && r.error_code === 429 && retryAfter !== undefined && retryAfter <= 60) {
+        await sleep(retryAfter * 1000 + 500);
+        r = await botCall<{ message_id: number }>('sendMessage', params);
+      }
+      if (!r.ok || !r.result) throw new Error(`Telegram: ${r.description ?? 'errore sconosciuto'}`);
+      return r.result.message_id;
+    } finally {
+      lastSentAt = Date.now();
+    }
+  };
+  const result = queue.then(send, send);
+  queue = result.catch(() => undefined);
+  return result;
 }
 
 /**

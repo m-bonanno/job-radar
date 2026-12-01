@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
-import { RESEND_MAX, RESEND_SPACING_S, TRUST_MIN } from '../../../shared/rules.ts';
-import type { Status } from '../../../shared/types.ts';
+import { RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
+import type { Match, Status } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
@@ -132,7 +132,7 @@ app.post<{ Body: { source?: string } }>('/api/poll', async (req) => {
 });
 
 app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', async (req, reply) => {
-  const profile = getProfile(req.body.profileId);
+  const profile = getProfile(req.body?.profileId);
   if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
   const match = req.body.jobId ? getMatch(req.body.jobId, profile.id) : undefined;
   try {
@@ -149,36 +149,49 @@ app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', 
 
 // Send jobs to the channel again (e.g. after the channel was cleaned up). The bot can't
 // read the channel, so this resends the best recent jobs whether or not they were sent before.
+// One resend at a time: they run in the background and would otherwise interleave.
+let resendRunning = false;
+
 app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: number } }>(
   '/api/telegram/resend',
   async (req, reply) => {
-    const profile = getProfile(req.body.profileId);
+    const profile = getProfile(req.body?.profileId);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     if (!telegramConfigured()) return reply.code(400).send({ error: 'Telegram non configurato' });
-
-    const days = Math.min(Math.max(req.body.days ?? 3, 1), 14);
-    const limit = Math.min(Math.max(req.body.limit ?? RESEND_MAX, 1), RESEND_MAX);
-    const since = new Date(Date.now() - days * 86_400_000).toISOString();
-    const picked = req.body.jobId
-      ? [getMatch(req.body.jobId, profile.id)].filter((m) => m !== undefined)
-      : listMatches(profile.id)
-          .filter((m) => m.status === 'scored' && m.userState !== 'hidden' && m.firstSeenAt >= since)
-          .filter((m) => (m.score ?? 0) >= profile.notify.minScore && (m.trust === null || m.trust >= TRUST_MIN))
-          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-          .slice(0, limit)
-          .reverse(); // best one last, so it ends up at the bottom of the channel
-    if (req.body.jobId && picked.length === 0) return reply.code(404).send({ error: 'annuncio non trovato' });
-
-    // Skip jobs whose message is still in the channel. Jobs sent before message ids were
-    // stored can't be checked and are sent again.
-    const toSend: typeof picked = [];
+    if (resendRunning) return reply.code(409).send({ error: 'Invio già in corso' });
+    resendRunning = true;
+    let toSend: Match[];
     let alreadyThere = 0;
-    for (const m of picked) {
-      if (m.telegramMessageId && (await messageExists(m.telegramMessageId)) !== false) alreadyThere++;
-      else toSend.push(m);
+    try {
+      const days = Math.min(Math.max(Number(req.body.days) || 3, 1), 14);
+      const limit = Math.min(Math.max(Number(req.body.limit) || RESEND_MAX, 1), RESEND_MAX);
+      const since = new Date(Date.now() - days * 86_400_000).toISOString();
+      const picked = req.body.jobId
+        ? [getMatch(req.body.jobId, profile.id)].filter((m) => m !== undefined)
+        : listMatches(profile.id)
+            .filter((m) => m.status === 'scored' && m.userState !== 'hidden' && m.firstSeenAt >= since)
+            .filter((m) => (m.score ?? 0) >= profile.notify.minScore && (m.trust === null || m.trust >= TRUST_MIN))
+            .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+            .slice(0, limit)
+            .reverse(); // best one last, so it ends up at the bottom of the channel
+      if (req.body.jobId && picked.length === 0) {
+        resendRunning = false;
+        return reply.code(404).send({ error: 'annuncio non trovato' });
+      }
+
+      // Skip jobs whose message is still in the channel. Jobs sent before message ids were
+      // stored can't be checked and are sent again.
+      toSend = [];
+      for (const m of picked) {
+        if (m.telegramMessageId && (await messageExists(m.telegramMessageId)) !== false) alreadyThere++;
+        else toSend.push(m);
+      }
+    } catch (err) {
+      resendRunning = false;
+      throw err;
     }
 
-    // One message every few seconds (Telegram allows ~20 per minute in a channel), in the background
+    // In the background: sendTelegram spaces the messages a few seconds apart
     void (async () => {
       for (const m of toSend) {
         try {
@@ -187,9 +200,10 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
         } catch (err) {
           console.log('[telegram]', err instanceof Error ? err.message : err);
         }
-        await new Promise((r) => setTimeout(r, RESEND_SPACING_S * 1000));
       }
-    })();
+    })().finally(() => {
+      resendRunning = false;
+    });
     return { count: toSend.length, alreadyThere };
   },
 );

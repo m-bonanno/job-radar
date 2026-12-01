@@ -85,6 +85,8 @@ addColumn('jobs', 'company_key', 'TEXT');
 addColumn('matches', 'telegram_message_id', 'INTEGER');
 // Bumped whenever a match is (re)queued: a score computed for an older generation is dropped
 addColumn('matches', 'generation', 'INTEGER NOT NULL DEFAULT 0');
+// Last failed Telegram alert: the alert is retried later instead of being lost
+addColumn('matches', 'notify_error', 'TEXT');
 
 const now = () => new Date().toISOString();
 
@@ -275,8 +277,28 @@ export function setUserState(jobId: string, profileId: string, state: UserState)
 }
 
 export function markNotified(jobId: string, profileId: string, messageId: number): void {
-  db.prepare('UPDATE matches SET notified_at = ?, telegram_message_id = ? WHERE job_id = ? AND profile_id = ?')
-    .run(now(), messageId, jobId, profileId);
+  db.prepare(
+    `UPDATE matches SET notified_at = ?, telegram_message_id = ?, notify_error = NULL
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(now(), messageId, jobId, profileId);
+}
+
+/** An automatic alert could not be sent: remember it so it is retried */
+export function markNotifyFailed(jobId: string, profileId: string, error: string): void {
+  db.prepare('UPDATE matches SET notify_error = ? WHERE job_id = ? AND profile_id = ?').run(error, jobId, profileId);
+}
+
+/** Alerts that failed and haven't been sent since, oldest first */
+export function failedAlerts(profileId: string): string[] {
+  return (db.prepare(
+    `SELECT m.job_id FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.profile_id = ? AND m.notify_error IS NOT NULL AND m.notified_at IS NULL
+     ORDER BY j.first_seen_at LIMIT 20`,
+  ).all(profileId) as { job_id: string }[]).map((r) => r.job_id);
+}
+
+export function clearNotifyError(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET notify_error = NULL WHERE job_id = ? AND profile_id = ?').run(jobId, profileId);
 }
 
 /**
