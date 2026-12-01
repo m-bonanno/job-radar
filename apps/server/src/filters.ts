@@ -1,4 +1,4 @@
-import { normalize } from './db.ts';
+import { normalize } from './text.ts';
 import type { Profile } from './types.ts';
 
 export const REMOTE = /\b(remote|da remoto|smart working|telelavoro|full remote)\b/;

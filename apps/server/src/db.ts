@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { normalize } from './text.ts';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
@@ -159,15 +160,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISO
 const DEDUP_DAYS = 30;
 const KEEP_DAYS = 90;
 
-/** Lowercase, strip accents and punctuation: used for dedup keys and keyword matching */
-export function normalize(text: string | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
+export { normalize };
 
 // One-time backfill of company_norm, then the indexes the list query needs
 {

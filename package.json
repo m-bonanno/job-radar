@@ -16,7 +16,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "transit:import": "npm run transit:import -w apps/server --",
     "prepare": "husky",
-    "release": "semantic-release"
+    "release": "semantic-release",
+    "test": "npm test -w apps/server"
   },
   "engines": {
     "node": ">=24"
