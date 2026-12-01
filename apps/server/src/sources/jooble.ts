@@ -1,0 +1,61 @@
+import { config } from '../config.ts';
+import type { RawJob, Source } from '../types.ts';
+import { fetchJson, stripHtml, throttle } from './http.ts';
+
+// Official API: https://jooble.org/api/about
+interface JoobleResponse {
+  totalCount: number;
+  jobs: {
+    id: number | string;
+    title: string;
+    location?: string;
+    snippet?: string;
+    salary?: string;
+    source?: string;
+    type?: string;
+    link: string;
+    company?: string;
+    updated?: string;
+  }[];
+}
+
+// Jooble only accepts these radius values (km)
+const RADII = [0, 4, 8, 16, 26, 40, 80];
+const wait = throttle(1500);
+
+export const jooble: Source = {
+  id: 'jooble',
+  label: 'Jooble',
+  enabled: () => Boolean(config.jooble.apiKey),
+  pollMinutes: () => config.pollMinutes,
+
+  async search(query, profile) {
+    await wait();
+    const radius = RADII.find((r) => r >= profile.location.radiusKm) ?? 80;
+    const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+    const data = await fetchJson<JoobleResponse>(`https://jooble.org/api/${config.jooble.apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        keywords: query,
+        location: profile.location.searchWhere,
+        radius: String(radius),
+        page: '1',
+        ResultOnPage: '50',
+        datecreatedfrom: since,
+      }),
+    });
+    return data.jobs.map((r): RawJob => ({
+      source: 'jooble',
+      sourceId: String(r.id),
+      title: stripHtml(r.title) ?? r.title,
+      company: r.company || undefined,
+      location: r.location || undefined,
+      description: stripHtml(r.snippet),
+      url: r.link,
+      postedAt: r.updated,
+      salary: r.salary || undefined,
+      contract: r.type || undefined,
+    }));
+  },
+};

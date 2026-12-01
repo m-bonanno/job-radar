@@ -1,0 +1,50 @@
+export const BROWSER_UA =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+export class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number, url: string) {
+    super(`HTTP ${status} from ${new URL(url).host}`);
+    this.status = status;
+  }
+}
+
+export async function fetchText(url: string, init: RequestInit = {}): Promise<string> {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new HttpError(res.status, url);
+  return res.text();
+}
+
+export async function fetchJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  return JSON.parse(await fetchText(url, init)) as T;
+}
+
+/**
+ * Spaces calls to a host: each call waits until at least `minMs` (+ random jitter)
+ * has passed since the previous one.
+ */
+export function throttle(minMs: number, jitterMs = 0): () => Promise<void> {
+  let next = 0;
+  return async () => {
+    const wait = next - Date.now();
+    next = Math.max(Date.now(), next) + minMs + Math.random() * jitterMs;
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  };
+}
+
+/** Strip HTML tags and decode the few entities job APIs actually send */
+export function stripHtml(html: string | undefined): string | undefined {
+  if (!html) return undefined;
+  return html
+    .replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+}

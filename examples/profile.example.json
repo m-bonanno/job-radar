@@ -1,0 +1,75 @@
+{
+  "id": "example",
+  "name": "Example",
+  "location": {
+    "label": "Perugia città e Corciano",
+    "searchWhere": "Perugia",
+    "radiusKm": 15,
+    "allowedPlaces": [
+      "Perugia",
+      "Corciano",
+      "Ellera",
+      "Ponte San Giovanni"
+    ],
+    "allowRemote": true
+  },
+  "tracks": [
+    {
+      "id": "office",
+      "label": "Segreteria / ufficio / front office",
+      "priority": 1,
+      "queries": [
+        "segretaria",
+        "impiegata amministrativa",
+        "addetta segreteria",
+        "receptionist",
+        "front office",
+        "addetta accoglienza",
+        "impiegata back office",
+        "segreteria studio",
+        "addetta sportello"
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Vendita / cassa / banco",
+      "priority": 2,
+      "queries": [
+        "commessa",
+        "addetta vendite",
+        "cassiera",
+        "addetta cassa",
+        "banconista",
+        "addetta al banco"
+      ]
+    }
+  ],
+  "hours": [
+    "full-time",
+    "part-time"
+  ],
+  "shiftsOk": true,
+  "exclude": {
+    "keywords": [
+      "porta a porta",
+      "door to door",
+      "provvigion",
+      "solo provvigioni",
+      "partita iva",
+      "p.iva",
+      "agente di commercio",
+      "notturn",
+      "turno di notte",
+      "turni di notte"
+    ]
+  },
+  "languages": "Spagnolo madrelingua, Italiano C2, Inglese B1",
+  "notes": "Free-text preferences for the AI: preferred roles, what to avoid, schedule constraints.",
+  "cvFiles": [
+    "cv/example-cv.pdf"
+  ],
+  "notify": {
+    "telegram": false,
+    "minScore": 70
+  }
+}

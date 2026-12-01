@@ -1,0 +1,158 @@
+import {
+  createMatch, getMatch, getSetting, markNotified, nextPendingMatch, pendingCount,
+  recordSourceRun, saveError, saveFilter, saveScore, setJobDescription, upsertJob,
+} from './db.ts';
+import { broadcast } from './events.ts';
+import { filterJob } from './filters.ts';
+import { getProfile, listProfiles } from './profiles.ts';
+import { llmHealthy, scoreJob } from './scorer.ts';
+import { adzuna } from './sources/adzuna.ts';
+import { jooble } from './sources/jooble.ts';
+import { linkedin } from './sources/linkedin.ts';
+import { jobMessage, sendTelegram, telegramConfigured } from './telegram.ts';
+import type { Profile, Source, SourceId } from './types.ts';
+
+export const sources: Source[] = [adzuna, jooble, linkedin];
+
+const running = new Set<SourceId>();
+export const isRunning = (id: SourceId) => running.has(id);
+
+const log = (...args: unknown[]) => console.log(new Date().toISOString(), ...args);
+
+// ---- polling ---------------------------------------------------------------
+
+export async function pollSource(source: Source): Promise<void> {
+  if (!source.enabled() || running.has(source.id)) return;
+  running.add(source.id);
+  broadcast('status', {});
+  let found = 0;
+  let fresh = 0;
+  const errors: string[] = [];
+
+  try {
+    outer: for (const profile of listProfiles()) {
+      const tracks = [...profile.tracks].sort((a, b) => a.priority - b.priority);
+      const queries = source.combineQueries
+        ? tracks.map((t) => t.queries.map((q) => (q.includes(' ') ? `"${q}"` : q)).join(' OR '))
+        : tracks.flatMap((t) => t.queries);
+      for (const query of queries) {
+        try {
+          const jobs = await source.search(query, profile);
+          found += jobs.length;
+          for (const raw of jobs) {
+            const { row, isNew } = upsertJob(raw);
+            if (isNew) fresh++;
+            if (row.duplicate_of) continue;
+            createMatch(row.id, profile.id, query, filterJob(row, profile));
+          }
+          if (jobs.length) broadcast('jobs', { source: source.id });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          errors.push(`${query}: ${message}`);
+          // Rate limited: stop this run instead of hammering the site
+          if (/429|rate limited/.test(message)) break outer;
+        }
+      }
+    }
+  } finally {
+    running.delete(source.id);
+    recordSourceRun(source.id, found, fresh, errors.length ? errors.slice(0, 3).join(' | ') : undefined);
+    log(`[${source.id}] found ${found}, new ${fresh}${errors.length ? `, ${errors.length} errors` : ''}`);
+    broadcast('status', {});
+    wakeScorer();
+  }
+}
+
+export function startPolling(): void {
+  sources.forEach((source, i) => {
+    const loop = async () => {
+      await pollSource(source).catch((err) => log(`[${source.id}]`, err));
+      setTimeout(loop, source.pollMinutes() * 60_000);
+    };
+    // Stagger the first runs so the sources don't all start at once
+    setTimeout(loop, 2000 + i * 15_000);
+  });
+}
+
+// ---- scoring ---------------------------------------------------------------
+
+let wake: (() => void) | undefined;
+export function wakeScorer(): void {
+  wake?.();
+}
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    wake = () => {
+      clearTimeout(t);
+      resolve();
+    };
+  });
+
+export let scorerState: 'idle' | 'scoring' | 'llm-down' = 'idle';
+
+export async function runScorer(): Promise<never> {
+  for (;;) {
+    const next = nextPendingMatch();
+    if (!next) {
+      scorerState = 'idle';
+      await sleep(60_000);
+      continue;
+    }
+    if (!(await llmHealthy())) {
+      if (scorerState !== 'llm-down') broadcast('status', {});
+      scorerState = 'llm-down';
+      await sleep(30_000);
+      continue;
+    }
+    scorerState = 'scoring';
+    const { job, profileId } = next;
+    const profile = getProfile(profileId);
+    try {
+      if (!profile) throw new Error(`profilo ${profileId} non trovato`);
+
+      const source = sources.find((s) => s.id === job.source);
+      if (source?.details && (job.description ?? '').length < 300) {
+        const full = await source.details(job.source_id).catch(() => undefined);
+        if (full) {
+          job.description = full;
+          setJobDescription(job.id, full);
+        }
+      }
+      // The full description can contain excluded keywords the snippet didn't show
+      const reason = filterJob(job, profile);
+      if (reason) {
+        saveFilter(job.id, profileId, reason);
+      } else {
+        saveScore(job.id, profileId, await scoreJob(job, profile));
+        await maybeNotify(job.id, profile);
+      }
+    } catch (err) {
+      saveError(job.id, profileId, err instanceof Error ? err.message : String(err));
+    }
+    broadcast('match', getMatch(job.id, profileId));
+    broadcast('status', { pending: pendingCount() });
+  }
+}
+
+// ---- notifications ---------------------------------------------------------
+
+export const notifyKey = (profileId: string) => `notifyEnabledAt:${profileId}`;
+
+async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
+  if (!profile.notify.telegram || !telegramConfigured()) return;
+  const enabledAt = getSetting(notifyKey(profile.id));
+  const match = getMatch(jobId, profile.id);
+  if (!enabledAt || !match || match.score === null) return;
+  // Only jobs discovered after alerts were switched on: no flood of old postings
+  if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState === 'hidden') return;
+  if (match.score < profile.notify.minScore) return;
+  if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return;
+
+  try {
+    await sendTelegram(jobMessage(match, profile));
+    markNotified(jobId, profile.id);
+  } catch (err) {
+    log('[telegram]', err instanceof Error ? err.message : err);
+  }
+}

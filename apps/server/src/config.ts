@@ -1,0 +1,39 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export const ROOT = resolve(import.meta.dirname, '../../..');
+
+const envFile = resolve(ROOT, '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
+
+export const config = {
+  host: env('HOST') ?? '127.0.0.1',
+  port: Number(env('PORT') ?? 4317),
+  privateDir: resolve(ROOT, 'private'),
+  profilesDir: resolve(ROOT, 'private/profiles'),
+  dataDir: resolve(ROOT, 'data'),
+  webDist: resolve(ROOT, 'apps/web/dist'),
+  // How often the API sources are polled; LinkedIn is never polled more than once an hour
+  pollMinutes: Math.max(5, Number(env('POLL_MINUTES') ?? 30)),
+  linkedinPollMinutes: Math.max(60, Number(env('LINKEDIN_POLL_MINUTES') ?? 60)),
+  telegram: {
+    token: env('TELEGRAM_BOT_TOKEN'),
+    chatId: env('TELEGRAM_CHAT_ID'),
+  },
+  adzuna: {
+    appId: env('ADZUNA_APP_ID'),
+    appKey: env('ADZUNA_APP_KEY'),
+  },
+  jooble: {
+    apiKey: env('JOOBLE_API_KEY'),
+  },
+  llm: {
+    baseUrl: (env('LLM_BASE_URL') ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, ''),
+    model: env('LLM_MODEL') ?? 'local',
+  },
+};
+
+mkdirSync(config.dataDir, { recursive: true });
+mkdirSync(config.profilesDir, { recursive: true });
