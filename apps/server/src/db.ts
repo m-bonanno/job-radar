@@ -515,6 +515,12 @@ export function resetMatches(profileId: string): number {
   return Number(r.changes);
 }
 
+/** Forget a deleted profile's matches and its alert switch (the jobs stay for the other profiles) */
+export function deleteProfileData(profileId: string): void {
+  db.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
+  db.prepare('DELETE FROM settings WHERE key = ?').run(`notifyEnabledAt:${profileId}`);
+}
+
 /** Every match of a profile with its job and status (used to re-run the rule filters) */
 export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus })[] {
   return db.prepare(

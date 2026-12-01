@@ -349,7 +349,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .field select.fit { justify-self: start; max-width: 100%; }
 
 /* Profile: new-profile button and CV list */
-.profile-top { display: flex; justify-content: flex-end; }
+.profile-top { display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; }
+.profile-top .profile-name { flex: 1 1 240px; margin: 0; }
 .cv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .cv-list li {
   display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
@@ -391,3 +392,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   font-size: 12px; font-weight: var(--fw-bold); color: var(--on-accent);
 }
 .getting-started li.done .gs-mark { background: var(--good); border-color: var(--good); }
+
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.danger:hover:not(:disabled) { filter: brightness(1.08); }
+
+.export-row { margin: 0 0 var(--s3); display: flex; justify-content: flex-end; }

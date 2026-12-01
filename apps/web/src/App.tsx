@@ -98,7 +98,11 @@ export function App() {
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
-            seenPlaces={seenPlaces} onSaved={patchProfile} onNew={() => setCreating(true)} />
+            seenPlaces={seenPlaces} onSaved={patchProfile} onNew={() => setCreating(true)}
+            onDeleted={() => {
+              setTab('jobs');
+              void reload();
+            }} />
         ) : (
           <StatusView status={status} sent={sent} onRefresh={loadStatus} />
         )}

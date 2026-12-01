@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
@@ -139,6 +139,13 @@ export function removeCv(profile: Profile, file: unknown): Profile | string {
   const updated = { ...profile, cvFiles: profile.cvFiles.filter((f) => f !== file) };
   saveProfile(updated);
   return updated;
+}
+
+/** Delete a profile's file and the CVs uploaded for it (files it points to elsewhere in private/ stay) */
+export function deleteProfile(profile: Profile): void {
+  unlinkSync(resolve(config.profilesDir, `${profile.id}.json`));
+  rmSync(cvDir(profile.id), { recursive: true, force: true });
+  cvCache.delete(profile.id);
 }
 
 // ---- validation --------------------------------------------------------------

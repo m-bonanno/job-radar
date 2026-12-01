@@ -33,8 +33,11 @@ export function ProfileView(props: {
   seenPlaces: string[];
   onSaved: (p: Profile) => void;
   onNew: () => void;
+  onDeleted: () => void;
 }) {
-  const { profile, telegramConfigured, seenPlaces, onSaved, onNew } = props;
+  const { profile, telegramConfigured, seenPlaces, onSaved, onNew, onDeleted } = props;
+  const remove = useAction();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
   const transit = useContext(TransitContext);
   const saving = useAction(6000);
@@ -56,6 +59,10 @@ export function ProfileView(props: {
   return (
     <section className="profile" aria-label="Profilo">
       <div className="profile-top">
+        <label className="field profile-name">
+          <span>Nome</span>
+          <input type="text" value={draft.name} maxLength={80} required onChange={(e) => set('name', e.target.value)} />
+        </label>
         <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
       </div>
 
@@ -153,6 +160,22 @@ export function ProfileView(props: {
               </div>
             )}
             <StatusText msg={rescore.msg} />
+          </div>
+          <div className="field">
+            <span>Elimina il profilo</span>
+            <small className="hint">Cancella il profilo, i CV caricati qui e le sue valutazioni. Non si può annullare.</small>
+            {confirmDelete ? (
+              <div className="add-row">
+                <button type="button" className="btn danger" disabled={remove.busy} onClick={() => remove.run(async () => {
+                  await api.deleteProfile(profile.id);
+                  onDeleted();
+                })}>Sì, elimina {profile.name}</button>
+                <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>Annulla</button>
+              </div>
+            ) : (
+              <div><button type="button" className="btn" onClick={() => setConfirmDelete(true)}>Elimina il profilo</button></div>
+            )}
+            <StatusText msg={remove.msg} />
           </div>
         </div>
       </details>

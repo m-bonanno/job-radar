@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { matchesCsv } from '../src/export.ts';
+import type { Match } from '../../../shared/types.ts';
+
+const match = (m: Partial<Match>): Match => ({
+  jobId: 'jooble:1', profileId: 'p', source: 'jooble', title: 'Segretaria', company: 'Rossi srl', location: 'Bologna',
+  url: 'https://example.com/1', postedAt: '2026-11-20T10:00:00Z', salary: null, contract: null,
+  firstSeenAt: '2026-11-21T10:00:00Z', status: 'scored', filterReason: null, score: 80, track: 'main', reasons: [],
+  redFlags: [], error: null, userState: 'saved', notifiedAt: null, trust: 70, trustNotes: [], companyAddress: null,
+  companyPostings: 1, telegramMessageId: null, retryAfter: null, roles: [], facts: null, pay: null, distanceKm: null,
+  distancePrecise: false, workAddress: null, workSource: 'area', busMinutes: null, partTime: false, ...m,
+});
+
+describe('matchesCsv', () => {
+  const lines = (csv: string) => csv.replace(/^﻿/, '').trim().split('\r\n');
+
+  it('starts with a BOM and a semicolon header, and keeps only the asked states', () => {
+    const csv = matchesCsv([match({}), match({ jobId: 'x', userState: 'new' }), match({ jobId: 'y', userState: 'applied' })], ['saved', 'applied']);
+    assert.ok(csv.startsWith('﻿Stato;Titolo;'));
+    assert.equal(lines(csv).length, 3);
+    assert.match(lines(csv)[2]!, /^Candidatura inviata;/);
+  });
+
+  it('quotes semicolons and quotes', () => {
+    const row = lines(matchesCsv([match({ title: 'Impiegata; "senior"' })], ['saved']))[1]!;
+    assert.match(row, /;"Impiegata; ""senior""";/);
+  });
+
+  it('defuses cells that a spreadsheet would run as formulas', () => {
+    const row = lines(matchesCsv([match({ company: '=HYPERLINK("x")' })], ['saved']))[1]!;
+    assert.match(row, /;"'=HYPERLINK\(""x""\)";/);
+  });
+
+  it('marks estimated pay', () => {
+    const row = lines(matchesCsv([match({ pay: { label: 'RAL ~25k', detail: '', estimated: true, ral: [25000, 25000] } })], ['saved']))[1]!;
+    assert.match(row, /RAL ~25k \(stima\)/);
+  });
+});

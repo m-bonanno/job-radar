@@ -7,10 +7,11 @@ import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
   getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
-  saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses,
+  saveFilter, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
+import { matchesCsv } from './export.ts';
 import { appSettings, updateSettings } from './settings.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
@@ -20,7 +21,7 @@ import { geocodeAddress, recomputeDistances } from './geo.ts';
 import {
   isRunning, notifyKey, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
-import { addCv, createProfile, cvChars, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
+import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
 import { jobMessage, messageExists, sendTelegram, telegramConfigured } from './telegram.ts';
 import type { Profile, UserState } from './types.ts';
@@ -50,6 +51,28 @@ app.post<{ Body: unknown }>('/api/profiles', async (req, reply) => {
   const profile = createProfile(req.body);
   if (typeof profile === 'string') return reply.code(400).send({ error: profile });
   return profile;
+});
+
+// Saved jobs and applications as a CSV download (?states=saved,applied)
+app.get<{ Querystring: { profile?: string; states?: string } }>('/api/export.csv', async (req, reply) => {
+  const profile = getProfile(req.query.profile ?? '');
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  const states = (req.query.states ?? 'saved,applied').split(',')
+    .filter((s): s is UserState => s === 'saved' || s === 'applied');
+  const date = new Date().toISOString().slice(0, 10);
+  return reply
+    .header('Content-Type', 'text/csv; charset=utf-8')
+    .header('Content-Disposition', `attachment; filename="job-radar-${profile.id}-${date}.csv"`)
+    .send(matchesCsv(listMatches(profile.id, 5000), states.length ? states : ['saved', 'applied']));
+});
+
+// Delete a profile: its file, uploaded CVs and matches (jobs shared with other profiles stay)
+app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (req, reply) => {
+  const profile = getProfile(req.params.id);
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  deleteProfile(profile);
+  deleteProfileData(profile.id);
+  return { ok: true };
 });
 
 // CV upload (PDF as base64 in JSON: writes stay JSON-only, see access.ts), with how much text was read

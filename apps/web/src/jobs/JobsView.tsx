@@ -6,6 +6,7 @@ import { DEFAULT_MIN_SCORE } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import { bucket, countBuckets, filterMatches, placeOf, summarize, type Bucket } from '../lib/matches.ts';
 import { JobCard } from './JobCard.tsx';
+import { Icon, ICON } from '../components/Icon.tsx';
 import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
@@ -67,6 +68,15 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
       {view === 'inbox' && (summary.great > 0 || summary.today > 0) && (
         <p className="summary">
           {plural(summary.great, 'ottimo', 'ottimi')} · {plural(summary.today, 'nuovo', 'nuovi')} nelle ultime 24 ore
+        </p>
+      )}
+      {(view === 'saved' || view === 'applied') && list.length > 0 && (
+        <p className="export-row">
+          <a className="btn ghost" download
+            href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' })}`}
+            title="Annunci salvati e candidature in un file da aprire con Excel o LibreOffice">
+            <Icon d={ICON.file} /> Esporta salvati e candidature (CSV)
+          </a>
         </p>
       )}
       {view === 'archive' && (

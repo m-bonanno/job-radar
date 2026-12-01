@@ -19,6 +19,7 @@ export const api = {
   saveProfile: (p: Profile) =>
     call<Profile & { searchStarted?: boolean; skipped?: PollSkip[]; homeWarning?: string }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
   rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
+  deleteProfile: (id: string) => call<{ ok: true }>(`/api/profiles/${enc(id)}`, { method: 'DELETE' }),
   createProfile: (body: { name: string; town: string; queries: string[] }) => call<Profile>('/api/profiles', post(body)),
   /** PDF CV as base64; answers with how many characters of text were read from it */
   uploadCv: (id: string, fileName: string, data: string) =>
