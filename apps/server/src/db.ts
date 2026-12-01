@@ -901,6 +901,7 @@ function toView(r: Record<string, unknown>): MatchView {
     distancePrecise: r.distance_precise === 1,
     ...workplaceOf(r),
     busMinutes: (r.bus_minutes as number | null) ?? null,
+    busApprox: typeof r.bus_key === 'string' && r.bus_key.startsWith('area|'),
     partTime: r.part_time === 1,
     excerpt: r.full_text !== 1 && isExcerptText(r.source as string, Number(r.description_len ?? 0)),
   };

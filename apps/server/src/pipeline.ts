@@ -16,6 +16,7 @@ import { LlmTransientError, llmHealthy, PROMPT_VERSION } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
+import { adzuna } from './sources/adzuna.ts';
 import { chatOf, sendTelegram, telegramReady } from './telegram.ts';
 import { alertWanted, sendJobAlert } from './bot.ts';
 import { SourcePausedError } from './sources/http.ts';
@@ -23,7 +24,7 @@ import type { JobRow } from './db.ts';
 import type { PollSkip, Profile, Source, SourceId } from './types.ts';
 import { log } from './log.ts';
 
-export const sources: Source[] = [jooble, freehire, linkedin];
+export const sources: Source[] = [jooble, freehire, adzuna, linkedin];
 
 const running = new Set<SourceId>();
 export const isRunning = (id: SourceId) => running.has(id);

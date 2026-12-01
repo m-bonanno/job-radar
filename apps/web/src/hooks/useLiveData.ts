@@ -99,6 +99,11 @@ export function useLiveData() {
 
   useEffect(() => {
     void load();
+    // ?static=1: no live updates (screenshots of the demo: a headless browser waits on an open connection)
+    if (new URLSearchParams(window.location.search).has('static')) {
+      setLive(true);
+      return;
+    }
     const es = new EventSource('/api/events');
     const timers = new Map<string, number>();
     const debounce = (key: string, ms: number, fn: () => void) => {

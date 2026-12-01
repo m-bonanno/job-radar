@@ -1,3 +1,4 @@
+import { SOURCES } from '../../../../shared/sources.ts';
 import { api, type Status } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -81,7 +82,7 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
                 <b>{s.label}</b>
                 <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : state === 'paused' ? 'mid' : ''}`} aria-hidden="true" />
                 <span className="muted small">
-                  {!s.enabled ? (s.id === 'jooble' ? 'manca la chiave (Impostazioni)' : 'spenta (Impostazioni)')
+                  {!s.enabled ? (SOURCES[s.id]?.needsKey ? 'manca la chiave (Impostazioni)' : 'spenta (Impostazioni)')
                     : s.running ? 'ricerca in corso…'
                     : [
                         s.lastRunAt ? `ultima ricerca ${timeAgo(s.lastRunAt)}` : 'mai cercato',

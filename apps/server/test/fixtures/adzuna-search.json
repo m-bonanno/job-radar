@@ -1,0 +1,54 @@
+{
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 3,
+  "mean": 27500,
+  "results": [
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4987654321",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.example",
+      "title": "<strong>Segretario/a</strong> amministrativo/a",
+      "description": "Studio professionale cerca <strong>segretario/a</strong> per gestione agenda, centralino e archivio.&nbsp;Richiesta conoscenza del pacchetto Office…",
+      "redirect_url": "https://www.adzuna.it/land/ad/4987654321?se=example&v=example",
+      "created": "2026-11-30T09:15:42Z",
+      "company": { "__CLASS__": "Adzuna::API::Response::Company", "display_name": "Studio Esempio Srl" },
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "display_name": "Città di Esempio, Provincia di Esempio",
+        "area": ["Italia", "Regione di Esempio", "Provincia di Esempio", "Città di Esempio"]
+      },
+      "category": { "__CLASS__": "Adzuna::API::Response::Category", "tag": "admin-jobs", "label": "Offerte di lavoro Amministrazione" },
+      "salary_min": 24000,
+      "salary_max": 28000.5,
+      "salary_is_predicted": "0",
+      "contract_type": "permanent",
+      "contract_time": "full_time",
+      "latitude": 43.1,
+      "longitude": 12.4
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": 4987650000,
+      "title": "Addetto/a vendite",
+      "description": "Negozio di abbigliamento cerca addetto/a vendite part time.",
+      "redirect_url": "https://www.adzuna.it/land/ad/4987650000?se=example",
+      "created": "2026-11-29T16:00:00Z",
+      "company": { "display_name": "Negozio Esempio" },
+      "location": { "display_name": "Città di Esempio" },
+      "salary_min": 21000,
+      "salary_max": 21000,
+      "salary_is_predicted": "1",
+      "contract_type": "contract",
+      "contract_time": "part_time"
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4987600000",
+      "title": "Receptionist",
+      "redirect_url": "https://www.adzuna.it/land/ad/4987600000?se=example",
+      "created": "2026-11-28T08:00:00Z",
+      "location": { "display_name": "" },
+      "salary_max": 18000
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { attributionOf } from '../../../../shared/sources.ts';
 import { memo, useId, useState } from 'react';
 import { DEFAULT_FOLLOW_UP_DAYS, employerLabel, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
@@ -37,7 +38,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   // Distance only where it means something (not "Milano" for someone living in Milano)
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
-    <Tip key="km" text={`In linea d'aria da casa, ${m.distancePrecise ? "fino alla sede dell'azienda" : "fino al centro del paese: l'annuncio non dice dove di preciso"}.`}>
+    <Tip tabbable={false} key="km" text={`In linea d'aria da casa, ${m.distancePrecise ? "fino alla sede dell'azienda" : "fino al centro del paese: l'annuncio non dice dove di preciso"}.`}>
       {m.distancePrecise ? '' : 'circa '}{formatKm(km)}
     </Tip>
   );
@@ -45,23 +46,25 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   const carMin = km !== null && usesTravel(profile, 'car') ? travelMinutes(km, 'car') : null;
   const bikeMin = km !== null && usesTravel(profile, 'bike') ? travelMinutes(km, 'bike') : null;
   const car = carMin !== null && (
-    <Tip key="car" className="bus-time" text="Stima in auto dalla distanza in linea d'aria, traffico e parcheggio esclusi: controlla sulla mappa.">
+    <Tip tabbable={false} key="car" className="bus-time" text="Stima in auto dalla distanza in linea d'aria, traffico e parcheggio esclusi: controlla sulla mappa.">
       <Icon d={ICON.car} /> circa {carMin} min
     </Tip>
   );
   const bike = bikeMin !== null && carMin === null && (
-    <Tip key="bike" className="bus-time" text="Stima in bici dalla distanza in linea d'aria: controlla il percorso sulla mappa.">
+    <Tip tabbable={false} key="bike" className="bus-time" text="Stima in bici dalla distanza in linea d'aria: controlla il percorso sulla mappa.">
       <Icon d={ICON.bike} /> circa {bikeMin} min
     </Tip>
   );
   const bus = m.busMinutes !== null && usesTravel(profile, 'bus') && (
-    <Tip key="bus" className="bus-time" text="Con l'autobus, da casa alla sede con l'orario di lavoro abituale. Il percorso è in Dettagli → Come arrivare.">
-      <Icon d={ICON.bus} /> {m.busMinutes} min
+    <Tip tabbable={false} key="bus" className="bus-time" text={m.busApprox
+      ? `Con l'autobus fino al centro di ${m.location?.split(/[,(]/)[0]?.trim() ?? 'quel paese'}, con l'orario di lavoro abituale: l'annuncio non dice l'indirizzo, quindi è una stima.`
+      : "Con l'autobus, da casa alla sede con l'orario di lavoro abituale. Il percorso è in Dettagli → Come arrivare."}>
+      <Icon d={ICON.bus} /> {m.busApprox ? 'circa ' : ''}{m.busMinutes} min
     </Tip>
   );
   // The employer, and who published the posting for it ("Negozio di abbigliamento · tramite Atlas")
   const company = m.publisher ? (
-    <Tip key="co" text={m.employer
+    <Tip tabbable={false} key="co" text={m.employer
       ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`
       : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>
       {employerLabel(m)} <span className="via">· tramite {m.publisher}</span>
@@ -79,7 +82,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   ].filter(Boolean);
 
   return (
-    <li className={`card is-${m.status}`}>
+    <li className={`card is-${m.status}`} data-job={m.jobId}>
       <ScoreRing m={m} />
       <div className="card-body">
         <div className="card-head">
@@ -93,9 +96,15 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
             {m.notifiedAt && (
               <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>
             )}
-            <span className="source-tag" title="Fonte dell'annuncio">
-              {SOURCE_LABEL[m.source] ?? m.source}{m.source === 'manual' && siteOf(m.url) ? ` · ${siteOf(m.url)}` : ''}
-            </span>
+            {attributionOf(m.source) ? (
+              <a className="source-tag" href={attributionOf(m.source)!.url} target="_blank" rel="noreferrer" title={attributionOf(m.source)!.text}>
+                {SOURCE_LABEL[m.source] ?? m.source}
+              </a>
+            ) : (
+              <span className="source-tag" title="Fonte dell'annuncio">
+                {SOURCE_LABEL[m.source] ?? m.source}{m.source === 'manual' && siteOf(m.url) ? ` · ${siteOf(m.url)}` : ''}
+              </span>
+            )}
             <span aria-hidden="true">·</span>
             <time dateTime={date}>{timeAgo(date)}</time>
           </span>
@@ -138,7 +147,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
           <CardActions m={m} onChange={onChange} />
           <span className="spacer" />
           {trust && (
-            <Tip align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
+            <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
               text={m.trustNotes[0] ?? "Quanto l'annuncio sembra serio e concreto."} className={`trust ${trust === 'low' ? 'bad' : ''}`}>
               <Icon d={ICON.shield} /> {TRUST_LABEL[trust]}
             </Tip>

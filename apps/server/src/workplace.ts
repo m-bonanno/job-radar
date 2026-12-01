@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, showDistance } from '../../../shared/rules.ts';
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
@@ -201,15 +201,18 @@ function busKey(profile: Profile, work: Coords, partTime: boolean): string | nul
 
 /** Minutes of the recommended outbound itinerary with the usual hours, stored for the card */
 export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
-  // Only to a known address: to the centre of the town it would look more exact than it is
-  if (work.source === 'area') {
+  // Without an address, the centre of another town is a fair estimate ("circa"); the centre of the
+  // candidate's own town says nothing about where in it the job is
+  const area = work.source === 'area';
+  if (area && !showDistance({ distanceKm: 1, distancePrecise: false, location: row.location }, profile)) {
     if (row.bus_minutes !== null) {
       setBusMinutes(row.job_id, profile.id, null, null);
       broadcast('match', getMatch(row.job_id, profile.id));
     }
     return;
   }
-  const key = busKey(profile, work, row.part_time === 1);
+  const exact = busKey(profile, work, row.part_time === 1);
+  const key = exact && area ? `area|${exact}` : exact;
   if (!key || key === row.bus_key) return;
   const shift = assumedShift(profile.commute, row.part_time === 1);
   const r = itineraries(profile, work, profile.commute?.day ?? DEFAULT_COMMUTE.day, parseHHMM(shift.start)!, parseHHMM(shift.end)!);

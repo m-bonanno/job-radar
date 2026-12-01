@@ -1,4 +1,5 @@
 import { displayTitle, employerLabel, formatKm, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
 
@@ -69,6 +70,12 @@ function companyLine(m: Match): string {
   return `🏢 ${esc(employerLabel(m))}${m.publisher ? ` (tramite ${esc(m.publisher)})` : ''}`;
 }
 
+/** The link a source's terms ask for next to its postings ("Annunci forniti da Adzuna"), else '' */
+function credit(source: string): string {
+  const a = attributionOf(source);
+  return a ? link(a.url, a.text) : '';
+}
+
 /** Score in words and number: "Molto adatto (82/100)" */
 const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0)]} (${score ?? '–'}/100)`;
 
@@ -83,6 +90,7 @@ export function jobMessage(match: Match, profile: Profile): string {
       [companyLine(match), match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
       `⭐ ${scoreText(match.score)}`,
       link(match.url, "📄 Apri l'annuncio"),
+      credit(match.source),
     ].filter(Boolean).join('\n');
   }
   const track = profile.tracks.find((t) => t.id === match.track)?.label;
@@ -91,7 +99,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     companyLine(match),
     match.location ? `📍 ${esc(match.location)}${match.distanceKm !== null ? ` · ${match.distancePrecise ? '' : 'circa '}${formatKm(match.distanceKm)} da casa` : ''}`
-      + `${match.busMinutes !== null ? ` · 🚌 ${match.busMinutes} min` : ''}` : '',
+      + `${match.busMinutes !== null ? ` · 🚌 ${match.busApprox ? 'circa ' : ''}${match.busMinutes} min` : ''}` : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
       + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
@@ -101,6 +109,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : '',
     '',
     [link(match.url, "📄 Apri l'annuncio"), mapsLink(match)].filter(Boolean).join('  ·  '),
+    credit(match.source),
   ];
   return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
 }
@@ -120,5 +129,7 @@ export function digestMessage(matches: Match[], profile: Profile): string {
     lines.push('');
   });
   if (matches.length > shown.length) lines.push(`…e altri ${matches.length - shown.length} in Job Radar.`);
+  const credits = [...new Set(shown.map((m) => credit(m.source)).filter(Boolean))];
+  if (credits.length) lines.push('', ...credits);
   return lines.join('\n').trim();
 }

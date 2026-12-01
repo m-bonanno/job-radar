@@ -314,8 +314,7 @@ export function displayTitle(title: string): string {
   return text.replace(/\p{L}/u, (c) => c.toUpperCase());
 }
 
-/** Where a posting comes from, for people (cards, CSV) */
-export const SOURCE_LABEL: Record<string, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire', manual: 'Aggiunto da te' };
+export { SOURCE_LABEL } from './sources.ts';
 
 // ---- apprenticeship and age ------------------------------------------------------------------
 // In Italy an apprenticeship ("apprendistato professionalizzante") can start only up to 29 years of

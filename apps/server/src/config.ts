@@ -40,8 +40,9 @@ export const config = {
   uiPassword: env('UI_PASSWORD'),
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
   allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
-  privateDir: resolve(ROOT, 'private'),
-  profilesDir: resolve(ROOT, 'private/profiles'),
+  // PRIVATE_DIR: another folder for profiles and CVs (the demo uses a scratch one)
+  privateDir: env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(ROOT, 'private'),
+  profilesDir: resolve(env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(ROOT, 'private'), 'profiles'),
   // DATA_DIR: another database folder (the eval and tests use a scratch one)
   dataDir: env('DATA_DIR') ? resolve(env('DATA_DIR')!) : resolve(ROOT, 'data'),
   // GGUF models downloaded from the app, served by llama-server in router mode (Docker setup)
@@ -69,6 +70,11 @@ export const config = {
     apiKey: env('JOOBLE_API_KEY'),
     // Keys are per country: an Italian key only works on it.jooble.org
     host: env('JOOBLE_HOST') ?? 'it.jooble.org',
+  },
+  // Adzuna official API (optional): free keys for personal job search, developer.adzuna.com
+  adzuna: {
+    appId: env('ADZUNA_APP_ID'),
+    appKey: env('ADZUNA_APP_KEY'),
   },
   // Brave Search API (optional): web search on employers, for "Chi è l'azienda"
   brave: {

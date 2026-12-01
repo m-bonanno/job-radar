@@ -1,3 +1,4 @@
+import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
 import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
@@ -167,7 +168,8 @@ export function App() {
           }} />
         ) : tab === 'jobs' ? (
           <>
-            <GettingStarted profile={profile} status={status} go={setTab} />
+            {/* ?static=1 is the screenshot view of the demo: the list only */}
+            {!new URLSearchParams(window.location.search).has('static') && <GettingStarted profile={profile} status={status} go={setTab} />}
             <JobsView key={profile.id} profile={profile} matches={matches} onChange={patchMatch} />
           </>
         ) : tab === 'profile' ? (
@@ -189,6 +191,9 @@ export function App() {
         <footer className="app-footer">
           Job Radar v{status.version} · Dati delle mappe ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
+          {status.sources.filter((s) => s.enabled && attributionOf(s.id)).map((s) => (
+            <span key={s.id}> · <a href={attributionOf(s.id)!.url} target="_blank" rel="noreferrer">{attributionOf(s.id)!.text}</a></span>
+          ))}
         </footer>
       )}
       </div>

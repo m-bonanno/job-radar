@@ -1,6 +1,6 @@
 // Types shared by the server and the web UI (plain TS, no imports: both apps load it by relative path)
 
-export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'manual';
+export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'adzuna' | 'manual';
 export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
 export type UserState = 'new' | 'saved' | 'applied' | 'hidden';
 
@@ -218,6 +218,8 @@ export interface Match {
   workSource: WorkplaceSource;
   /** Door-to-door minutes by bus with the profile's usual hours, when computed */
   busMinutes: number | null;
+  /** The bus minutes are to the centre of the job's town (the posting gives no address) */
+  busApprox: boolean;
   /** Part-time job (contract, title or description): the itinerary assumes the part-time hours */
   partTime: boolean;
   /** The description is only the beginning of the posting (the job site cut it): read the rest on its page */
@@ -336,6 +338,7 @@ export type SettingSource = 'app' | 'env' | null;
 export interface AppSettings {
   jooble: { source: SettingSource };
   brave: { source: SettingSource };
+  adzuna: { appId: SettingSource; appKey: SettingSource };
   telegram: { token: SettingSource; chatId: SettingSource };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
   freehire: { enabled: boolean };
@@ -345,6 +348,8 @@ export interface AppSettings {
 export interface SettingsUpdate {
   joobleKey?: string;
   braveKey?: string;
+  adzunaAppId?: string;
+  adzunaAppKey?: string;
   telegramToken?: string;
   telegramChatId?: string;
   linkedinEnabled?: boolean;

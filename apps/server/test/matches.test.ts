@@ -13,7 +13,7 @@ const match = (m: Partial<Match>): Match => ({
   notifiedAt: null, trust: 75, trustNotes: [], companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
   companyAbout: null, companySite: null, companyWiki: null, companyPostings: 1, telegramMessageId: null, retryAfter: null,
   roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null, workSource: 'area',
-  busMinutes: null, partTime: false, excerpt: false, ...m,
+  busMinutes: null, busApprox: false, partTime: false, excerpt: false, ...m,
 });
 const filters = (f: Partial<Filters> = {}): Filters => ({
   bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', query: '', hideFluff: true, maxKm: 0, ...f,

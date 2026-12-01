@@ -21,7 +21,9 @@ export class SourcePausedError extends Error {
     this.until = until;
     this.ui = why === 'detail limit'
       ? `Limite orario di descrizioni raggiunto: riprendo alle ${at}.`
-      : `Il sito ha chiesto di rallentare: in pausa fino alle ${at}.`;
+      : why === 'daily limit'
+        ? `Limite giornaliero di ricerche raggiunto: riprendo domani alle ${at}.`
+        : `Il sito ha chiesto di rallentare: in pausa fino alle ${at}.`;
   }
 }
 

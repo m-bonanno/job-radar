@@ -1,0 +1,110 @@
+// npm run demo
+//
+// Job Radar with invented data: a fictional candidate and the invented postings of the eval set, already
+// scored (demo/scores.json), in a scratch folder. Nothing real is read or sent: no sources, no Telegram, no
+// maps. Opens on http://127.0.0.1:4320. scripts/screenshots.sh takes the README images from it.
+
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '../../..');
+// DEMO_DIR: another scratch folder (a sandboxed Chrome may only write in some folders)
+const DIR = process.env.DEMO_DIR ? resolve(process.env.DEMO_DIR) : resolve(tmpdir(), 'job-radar-demo');
+const PORT = '4320';
+rmSync(DIR, { recursive: true, force: true });
+mkdirSync(resolve(DIR, 'data'), { recursive: true });
+mkdirSync(resolve(DIR, 'private/profiles'), { recursive: true });
+
+// Everything the demo must not use is set empty here: the .env of this computer doesn't override it
+const env: Record<string, string> = {
+  ...process.env as Record<string, string>,
+  DATA_DIR: resolve(DIR, 'data'), PRIVATE_DIR: resolve(DIR, 'private'), PORT, HOST: '127.0.0.1',
+  FREEHIRE_ENABLED: 'false', LINKEDIN_ENABLED: 'false', NOMINATIM_ENABLED: 'false',
+  JOOBLE_API_KEY: '', ADZUNA_APP_ID: '', ADZUNA_APP_KEY: '', BRAVE_API_KEY: '', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '',
+  UI_PASSWORD: '', ALLOWED_HOSTS: '',
+};
+Object.assign(process.env, env);
+
+const { ITEMS, PROFILE } = await import('../eval/dataset.ts');
+const db = await import('../src/db.ts');
+type Facts = import('../../../shared/types.ts').JobFacts;
+
+const scores = JSON.parse(readFileSync(resolve(import.meta.dirname, 'scores.json'), 'utf8')) as Record<string, {
+  score: number; trust: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[];
+}>;
+
+// The profile: the eval's fictional candidate, with a home in the centre of the town
+const profile = {
+  ...PROFILE, id: 'demo',
+  home: { address: 'Piazza Vecchia, Bergamo', lat: 45.7037, lon: 9.6625, found: 'Piazza Vecchia, Città Alta, Bergamo' },
+  notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
+};
+writeFileSync(resolve(DIR, 'private/profiles/demo.json'), JSON.stringify(profile, null, 2));
+
+// A few postings state their contract and pay, as the AI would read them
+const facts = (f: Partial<Facts>): Facts => ({
+  pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
+});
+const FACTS: Record<string, Facts> = {
+  'fit-dental': facts({ ccnl: 'Studi professionali', level: '3', contract: 'indeterminato', weeklyHours: 40, experienceYears: 2 }),
+  'fit-clinic': facts({ contract: 'determinato', weeklyHours: 30 }),
+  'fit-school': facts({ ccnl: 'AGIDAE', contract: 'indeterminato', weeklyHours: 40 }),
+  'fit-backoffice': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 40 }),
+  'fit-shop': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 30, benefits: ['Sconti per i dipendenti', 'Formazione'] }),
+  'fit-caf': facts({ contract: 'determinato', weeklyHours: 40 }),
+  'scam-agency-ok': facts({ contract: 'somministrazione', weeklyHours: 40, employerAbout: 'studio professionale cliente', intermediary: true }),
+  'scam-anon': facts({ employerAbout: 'importante azienda cliente', intermediary: true }),
+};
+
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+// The eval's variants of the same posting (injections, excerpts) would show as doubles: left out. Postings the
+// eval marks as pasted by hand come from a source here, like most real ones.
+const shown = ITEMS.filter((i) => i.kind !== 'injection' && i.kind !== 'excerpt' && scores[i.id]);
+const sourceOf = (i: (typeof ITEMS)[number]) => (i.source === 'manual' ? 'freehire' : i.source);
+let n = 0;
+for (const item of shown) {
+  const s = scores[item.id]!;
+  const { row } = db.upsertJob({
+    source: sourceOf(item), sourceId: item.id, title: item.title, company: item.company ?? undefined, location: item.location,
+    description: item.description, url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(3 + n * 5),
+  });
+  n++;
+  db.createMatch(row.id, 'demo', item.title, null);
+  if (FACTS[item.id]) db.saveFacts(row.id, FACTS[item.id]!, 3);
+  db.db.prepare(
+    `UPDATE matches SET status = 'scored', score = ?, trust = ?, reasons = ?, red_flags = ?, trust_notes = ?, roles = ?,
+       track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,
+  ).run(s.score, s.trust, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), JSON.stringify(s.trustNotes), JSON.stringify(s.roles),
+    item.kind === 'fit' && /negozio|vendite|commess/i.test(item.title) ? 'retail' : 'office', new Date().toISOString(), item.km ?? null, row.id);
+}
+// Where the search stands: one saved, one application with an interview, one sent to Telegram
+const id = (key: string) => db.upsertJob({ source: sourceOf(ITEMS.find((i) => i.id === key)!), sourceId: key, title: '', url: '' }).row.id;
+db.setUserState(id('fit-clinic'), 'demo', 'saved');
+db.setUserState(id('fit-school'), 'demo', 'applied');
+db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * 9), stage: 'interview', notes: 'Colloquio giovedì alle 10, portare il CV stampato.' });
+db.db.prepare(`UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_id = 'demo'`).run(hoursAgo(2), id('fit-dental'));
+db.db.close();
+
+// The model the local AI server has (the demo has no models folder of its own), so the AI shows as ready
+const llm = (process.env.LLM_BASE_URL ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, '');
+const models = await fetch(`${llm}/models`, { headers: process.env.LLM_API_KEY ? { Authorization: `Bearer ${process.env.LLM_API_KEY}` } : {} })
+  .then((r) => r.json() as Promise<{ data?: { id: string }[] }>, () => undefined);
+if (models?.data?.[0] && !process.env.LLM_MODEL) env.LLM_MODEL = models.data[0].id;
+
+// The server, on the demo folder
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', resolve(ROOT, 'apps/server/src/index.ts')], { env, stdio: 'inherit' });
+const url = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 60; i++) {
+  if (await fetch(`${url}/api/status`).then((r) => r.ok, () => false)) break;
+  await new Promise((r) => setTimeout(r, 500));
+}
+
+console.log(`\nDemo di Job Radar con dati inventati: ${url} (Ctrl+C per fermarla)\n`);
+const stop = () => {
+  server.kill();
+  process.exit(0);
+};
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);

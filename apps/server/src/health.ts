@@ -111,7 +111,7 @@ const alertsOn = (): Profile[] => listProfiles().filter((p) => p.notify.telegram
 async function warn(): Promise<void> {
   const problems = currentProblems();
   const active = new Set(problems.map((p) => p.key));
-  for (const key of ['source:jooble', 'source:linkedin', 'source:freehire', 'empty:jooble', 'empty:linkedin', 'empty:freehire', 'llm']) {
+  for (const key of [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), 'llm']) {
     if (!active.has(key)) setSetting(`health:${key}`, '');
   }
   // To the channel in Impostazioni, else to each profile's own channel

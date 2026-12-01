@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "transit:import": "node --disable-warning=ExperimentalWarning src/transit/import.ts",
     "eval": "node --disable-warning=ExperimentalWarning eval/run.ts",
+    "demo": "node --disable-warning=ExperimentalWarning demo/run.ts",
     "test": "node --test --disable-warning=ExperimentalWarning \"test/**/*.test.ts\""
   },
   "dependencies": {

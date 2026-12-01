@@ -82,7 +82,7 @@ export function JobFactLine(props: { m: Match }) {
             {/* The dot sticks to the fact before it: a wrapped line never starts with one */}
             {i > 0 && <span className="sep" aria-hidden="true">{'\u00a0· '}</span>}
             <span className={c.className}>
-              {c.tip ? <Tip title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}
+              {c.tip ? <Tip tabbable={false} title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}
             </span>
           </span>
         );

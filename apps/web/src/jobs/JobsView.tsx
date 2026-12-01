@@ -45,8 +45,19 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   // "Non mi interessa" can be taken back for a few seconds
   const [undo, setUndo] = useState<Match | null>(null);
   const change = useCallback((m: Match) => {
+    // A card that leaves the list takes the keyboard focus with it: move it to the next card
+    const card = document.querySelector(`[data-job="${CSS.escape(m.jobId)}"]`);
+    const leaving = card?.contains(document.activeElement) ? card : null;
+    const next = leaving && [...document.querySelectorAll<HTMLElement>('[data-job]')]
+      .find((el) => el !== leaving && (leaving.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
     onChange(m);
     setUndo(m.userState === 'hidden' ? m : null);
+    if (leaving) {
+      requestAnimationFrame(() => {
+        if (document.contains(leaving)) return; // still in the list (e.g. saved while looking at Salvati)
+        next?.querySelector<HTMLElement>('.card-title a, .card-actions .btn')?.focus();
+      });
+    }
   }, [onChange]);
   useEffect(() => {
     if (!undo) return;
@@ -128,7 +139,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
             <>
               {' · '}
               <button type="button" className="link" aria-pressed={sentOnly} onClick={() => setSentOnly((s) => !s)}>
-                {sentOnly ? 'mostra tutti' : `${summary.sent} arrivati su Telegram`}
+                {sentOnly ? 'mostra tutti' : `${plural(summary.sent, 'arrivato', 'arrivati')} su Telegram`}
               </button>
             </>
           )}

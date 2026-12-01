@@ -1,0 +1,22 @@
+# Adding a job source
+
+A source is a module here that exports a `Source` (see `../types.ts`) and is listed in `sources` in
+`../pipeline.ts`. What people see about it (name, the attribution its terms ask for, its terms, whether it
+needs a key) goes in `SOURCES` in `shared/sources.ts`, which the web UI and the Telegram messages read: a new
+source needs no change in the UI.
+
+1. **Add the id** to `SourceId` (`shared/types.ts`) and an entry to `SOURCES` (`shared/sources.ts`).
+2. **Write `sources/<id>.ts`**:
+   - `search(query, profile)` returns `RawJob[]` for one search word around `profile.location.searchWhere`
+     within `profile.location.radiusKm`; `searchRemote` only if the source can search remote jobs.
+   - Map the source's data in a pure, exported function (`mapXJob`), so it can be tested without the network.
+   - `enabled()` is false without a key; keys come from `settings.ts` (set in Impostazioni) or `.env`.
+   - Be polite: `throttle()` between requests, `pollMinutes()` within the free limits, and throw
+     `SourcePausedError` when the source says to slow down (429) so the pause is shown and respected.
+3. **Respect the source**: official APIs first; identify with `USER_AGENT` from `config.ts`; never bypass a
+   bot check or a login; if the terms ask for an attribution, add it to `SOURCES` (cards, footer and Telegram
+   show it).
+4. **Test the mapping** with a fixture in `test/fixtures/` (invented postings in the documented shape) and a test
+   like `test/adzuna.test.ts`.
+5. **Document it**: README («Sources» table, «Privacy» if something new leaves the computer), `.env.example`
+   for its keys, CLAUDE.md («Sources etiquette»).

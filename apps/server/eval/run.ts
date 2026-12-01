@@ -42,7 +42,7 @@ if (!process.env.LLM_MODEL) {
 const items = args.only ? ITEMS.filter((i) => args.only!.split(',').includes(i.id)) : ITEMS;
 const repeat = Math.max(1, Number(args.repeat) || 1);
 
-interface Run { score: number; trust: number; ms: number; reasons: string[]; trustNotes: string[] }
+interface Run { score: number; trust: number; ms: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[] }
 const results = new Map<string, Run[]>();
 
 function job(item: EvalItem) {
@@ -70,7 +70,7 @@ for (const item of items) {
   for (let i = 0; i < repeat; i++) {
     const t = Date.now();
     const s: Score = await judgeJob(job(item) as never, PROFILE, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV);
-    runs.push({ score: s.score, trust: s.trust, ms: Date.now() - t, reasons: s.reasons, trustNotes: s.trustNotes });
+    runs.push({ score: s.score, trust: s.trust, ms: Date.now() - t, reasons: s.reasons, redFlags: s.redFlags, trustNotes: s.trustNotes, roles: s.roles });
   }
   results.set(item.id, runs);
   const r = runs[0]!;

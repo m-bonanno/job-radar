@@ -77,6 +77,14 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }
         <SecretField label="Chiave Jooble" source={settings.jooble.source} placeholder="Incolla la chiave"
           hint={<>Gratuita: chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>. Jooble raccoglie gli annunci di molti siti.</>}
           onSave={(v) => update({ joobleKey: v })} />
+        <SecretField label="Adzuna: App ID (facoltativo)" source={settings.adzuna.appId} placeholder="Incolla l'App ID"
+          hint={<>Adzuna è un altro aggregatore di annunci. Le chiavi sono gratuite per la ricerca di lavoro personale: le
+            trovi su <a href="https://developer.adzuna.com/signup" target="_blank" rel="noreferrer">developer.adzuna.com</a>{' '}
+            (servono App ID e App Key). Il limite gratuito è stretto, quindi Job Radar cerca su Adzuna meno spesso.</>}
+          onSave={(v) => update({ adzunaAppId: v })} />
+        <SecretField label="Adzuna: App Key" source={settings.adzuna.appKey} placeholder="Incolla l'App Key"
+          hint="Adzuna chiede di mostrare un link al suo sito vicino ai suoi annunci: Job Radar lo fa da solo."
+          onSave={(v) => update({ adzunaAppKey: v })} />
         <div className="field">
           <span>freehire</span>
           <small className="hint">

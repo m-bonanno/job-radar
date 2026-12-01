@@ -9,6 +9,12 @@ interessa» e «Ho inviato la candidatura».
 Gratuito e open source (MIT). Nessuna telemetria: il CV non esce dal computer, e niente arriva a chi ha scritto il
 programma. L'interfaccia è in italiano.
 
+<p>
+  <img src="docs/screenshots/jobs.png" alt="La lista degli annunci: punteggio a parole, stipendio, motivi dell'AI" width="68%">
+  <img src="docs/screenshots/mobile.png" alt="La stessa lista sul telefono" width="28%">
+</p>
+<sub>Demo con dati inventati (<code>npm run demo</code>): la persona e gli annunci non esistono.</sub>
+
 ## Per chi è
 
 - **Chi cerca lavoro in Italia**, soprattutto in un mercato locale (uffici, negozi, servizi), e vuole meno annunci
@@ -41,6 +47,29 @@ amministratore del tuo canale: Job Radar trova il canale da solo (Impostazioni �
 
 **Aggiornare:** `./scripts/update.sh`. Prima di avviare una versione nuova, Job Radar fa una copia del database.
 
+### Windows e Mac (guide non ancora provate)
+
+Job Radar è sviluppato e usato su Linux. Su Windows e Mac dovrebbe funzionare così, ma **queste strade non sono
+ancora state provate**: se le provi, racconta com'è andata in una [issue](../../issues).
+
+**Windows 10/11 (WSL2)**
+1. In PowerShell come amministratore: `wsl --install`, poi riavvia (installa Ubuntu).
+2. Installa [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) (4.34 o più recente) con il
+   motore WSL2; in Settings → Resources → WSL integration attiva Ubuntu, in Settings → Resources → Network attiva
+   «Enable host networking».
+3. Con una scheda NVIDIA basta il driver NVIDIA per Windows aggiornato: Docker Desktop la passa ai container.
+4. Nel terminale di Ubuntu, nella tua cartella Linux (non in `/mnt/c`): `git clone …`, `cd job-radar`,
+   `./scripts/start.sh`. Poi apri http://127.0.0.1:4317 nel browser di Windows; se chiede una password, impostala in
+   `UI_PASSWORD` nel file `.env`.
+
+**Mac (Apple Silicon)**
+Docker su Mac non può usare la scheda video: l'AI va fatta girare fuori da Docker con
+[Ollama](https://ollama.com), che usa la GPU del Mac.
+1. Installa Ollama e scarica un modello Qwen3.5 da 9B (il nome esatto è su ollama.com, per esempio `qwen3.5:9b`).
+2. Installa Docker Desktop (4.34+) e attiva «Enable host networking».
+3. Nel file `.env`: `LLM_BASE_URL=http://host.docker.internal:11434/v1` e `LLM_MODEL=` con il nome del modello.
+4. `PROFILE=none ./scripts/start.sh` (solo l'app, senza il container dell'AI).
+
 ## Dal telefono
 
 Il modo più semplice è **Telegram**: gli annunci arrivano lì, con i pulsanti. Per aprire anche la pagina web dal
@@ -58,8 +87,9 @@ con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-rada
 
 ## Cosa fa
 
-- **Fonti**: [freehire](https://freehire.me) (pagine lavora-con-noi delle aziende, senza chiave) e
-  [Jooble](https://jooble.org/api/about) (API ufficiale, chiave gratuita). LinkedIn si può accendere ma è spento
+- **Fonti**: [freehire](https://freehire.me) (pagine lavora-con-noi delle aziende, senza chiave),
+  [Jooble](https://jooble.org/api/about) (API ufficiale, chiave gratuita) e, se vuoi,
+  [Adzuna](https://developer.adzuna.com) (API ufficiale, chiavi gratuite). LinkedIn si può accendere ma è spento
   di default (vedi [Sources](#sources)). Subito, Bakeca e Indeed bloccano i programmi automatici: non vengono letti.
 - **Filtri**: zone accettate ed escluse (quartieri e paesi vicini suggeriti da OpenStreetMap), parole da evitare,
   doppioni tra le fonti.
@@ -87,7 +117,7 @@ con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-rada
   aziende, indirizzi di lavoro, nomi di paesi e di fermate. Le ricerche in background vanno al massimo una ogni 15
   secondi, come chiede la [policy](https://operations.osmfoundation.org/policies/nominatim/); `NOMINATIM_ENABLED=false`
   le spegne.
-- **Le fonti** (Jooble, freehire, LinkedIn se acceso) ricevono le ricerche: lavori e paesi.
+- **Le fonti** (Jooble, freehire, Adzuna e LinkedIn se accesi) ricevono le ricerche: lavori e paesi.
 - **Le pagine degli annunci**: per gli annunci con punteggio da 50 in su la pagina originale viene letta una volta,
   dichiarando chi siamo, per trovare l'indirizzo del posto di lavoro. Mai le pagine di Jooble e di LinkedIn.
 - **Wikipedia** e, con la chiave, **Brave Search** ricevono i nomi delle aziende (Brave anche il paese
@@ -135,6 +165,7 @@ Docker, ideally a GPU with 8 GB, `./scripts/start.sh`.
 |---|---|---|
 | Jooble | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
 | freehire | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Postings it takes from LinkedIn are skipped |
+| Adzuna | Official API | Optional, free keys for personal job search (`developer.adzuna.com`). Searched within its free limits (80 calls a day); its postings carry the link to Adzuna its terms ask for |
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
 | Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
 
@@ -200,7 +231,9 @@ contributions welcome).
    `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.
 4. `npm run build` (web UI), then `npm start` and open http://127.0.0.1:4317.
 
-Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`). The systemd units in
+Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`). `npm run demo` opens the
+app with invented data on :4320 (no sources, Telegram or maps); `scripts/screenshots.sh` takes the README images
+from it. The systemd units in
 `deploy/` are no longer maintained.
 
 ### Development
@@ -213,6 +246,8 @@ Development: `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies 
 - CI runs typecheck, tests, the web build, a Docker build and a start of the image from empty folders. Every push
   to `main` runs the same, then semantic-release creates the next `vX.Y.Z` tag and GitHub release and publishes
   the Docker image. The app shows the latest tag as its version.
+
+Adding a source: see [apps/server/src/sources/README.md](apps/server/src/sources/README.md).
 
 ### Contributing and security
 
