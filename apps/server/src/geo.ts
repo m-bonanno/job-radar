@@ -48,10 +48,18 @@ export async function nominatim(query: string, limit = 5, viewbox?: string): Pro
     params.set('viewbox', viewbox);
     params.set('bounded', '1');
   }
-  const res = await fetch(`${NOMINATIM}?${params}`, {
+  // Nominatim sometimes stalls for a while: wait longer, and try once more on a timeout or network error
+  const get = () => fetch(`${NOMINATIM}?${params}`, {
     headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(25_000),
   });
+  let res: Response;
+  try {
+    res = await get();
+  } catch {
+    await wait();
+    res = await get();
+  }
   if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
   const hits = (await res.json()) as NominatimHit[];
   if (!Array.isArray(hits)) throw new Error('Nominatim: unexpected answer');
