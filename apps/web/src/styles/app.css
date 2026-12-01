@@ -95,7 +95,9 @@
   display: grid; grid-template-columns: 76px minmax(0, 1fr);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
-.card.is-filtered, .card.is-error { opacity: 0.75; }
+/* Muted without opacity: opacity would also fade the card's tooltips and trap them under the next card */
+.card.is-filtered, .card.is-error { background: var(--panel-2); box-shadow: none; }
+.card.is-filtered .card-title, .card.is-error .card-title { color: var(--muted); }
 
 .score {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
