@@ -1,0 +1,92 @@
+import { TRUST_MIN } from '../../../../shared/rules.ts';
+import type { Profile } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { Popover } from '../components/Popover.tsx';
+import type { View } from './JobsView.tsx';
+
+export interface ToolbarFilters {
+  track: string;
+  place: string;
+  minScore: number;
+  hideFluff: boolean;
+}
+
+export function JobsToolbar(props: {
+  tabs: { id: View; label: string; count?: number }[];
+  view: View;
+  onView: (v: View) => void;
+  query: string;
+  onQuery: (q: string) => void;
+  filters: ToolbarFilters;
+  defaults: ToolbarFilters;
+  onFilters: (f: ToolbarFilters) => void;
+  profile: Profile;
+  places: [string, number][];
+  /** The inbox has the score and trust filters too */
+  inbox: boolean;
+}) {
+  const { filters: f, defaults: d, onFilters } = props;
+  const set = (patch: Partial<ToolbarFilters>) => onFilters({ ...f, ...patch });
+  const changed = [
+    f.track !== d.track,
+    f.place !== d.place,
+    props.inbox && f.minScore !== d.minScore,
+    props.inbox && f.hideFluff !== d.hideFluff,
+  ].filter(Boolean).length;
+
+  return (
+    <div className="toolbar">
+      <nav className="tabs" aria-label="Elenchi">
+        {props.tabs.map((t) => (
+          <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}>
+            {t.label}
+            {t.count ? <span className="count">{t.count}</span> : null}
+          </button>
+        ))}
+      </nav>
+
+      <div className="toolbar-row">
+        <label className="search">
+          <Icon d={ICON.search} />
+          <input type="search" placeholder="Cerca titolo, azienda, luogo…" aria-label="Cerca negli annunci"
+            value={props.query} onChange={(e) => props.onQuery(e.target.value)} />
+        </label>
+
+        <Popover className="filters" buttonLabel={changed ? `Filtri, ${changed} attivi` : 'Filtri'}
+          button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="badge">{changed}</span>}</>}>
+          <label className="field">
+            <span>Ruolo</span>
+            <select value={f.track} onChange={(e) => set({ track: e.target.value })}>
+              <option value="all">Tutti i ruoli</option>
+              {props.profile.tracks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              <option value="other">Altro</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Zona</span>
+            <select value={f.place} onChange={(e) => set({ place: e.target.value })}>
+              <option value="all">Tutte le zone</option>
+              {props.places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
+            </select>
+          </label>
+          {props.inbox && (
+            <>
+              <label className="field">
+                <span>Punteggio minimo: <b>{f.minScore}</b></span>
+                <input type="range" min={0} max={100} step={5} value={f.minScore}
+                  onChange={(e) => set({ minScore: Number(e.target.value) })} />
+              </label>
+              <label className="check" title={`Affidabilità sotto ${TRUST_MIN} su 100`}>
+                <input type="checkbox" checked={f.hideFluff} onChange={(e) => set({ hideFluff: e.target.checked })} />
+                Nascondi annunci poco affidabili
+              </label>
+            </>
+          )}
+          <button type="button" className="link" disabled={changed === 0} onClick={() => onFilters(d)}>
+            Ripristina filtri
+          </button>
+        </Popover>
+      </div>
+    </div>
+  );
+}

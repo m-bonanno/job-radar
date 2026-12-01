@@ -57,3 +57,21 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   list.sort((a, b) => order(b) - order(a) || b.firstSeenAt.localeCompare(a.firstSeenAt));
   return { list, hiddenByScore, hiddenFluff };
 }
+
+export function countBuckets(matches: Match[]): Record<Bucket, number> {
+  const c: Record<Bucket, number> = { inbox: 0, saved: 0, applied: 0, hidden: 0, filtered: 0 };
+  for (const m of matches) c[bucket(m)]++;
+  return c;
+}
+
+/** Numbers for the summary line above the list */
+export function summarize(matches: Match[], greatFrom: number): { great: number; today: number } {
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  let great = 0;
+  let today = 0;
+  for (const m of matches) {
+    if (bucket(m) === 'inbox' && m.status === 'scored' && (m.score ?? 0) >= greatFrom) great++;
+    if (m.status !== 'filtered' && m.firstSeenAt >= dayAgo) today++;
+  }
+  return { great, today };
+}

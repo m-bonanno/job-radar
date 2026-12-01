@@ -1,0 +1,72 @@
+import { COMPANY_WINDOW_DAYS, mapsSearchUrl } from '../../../../shared/rules.ts';
+import { api, type Match } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { StatusText } from '../components/Status.tsx';
+import { useAction } from '../hooks/useAction.ts';
+import { SOURCE_LABEL } from '../lib/constants.ts';
+
+/** Everything that is one click away: all reasons, the company check, the description, secondary actions */
+export function CardDetails(props: { id: string; m: Match; track?: string; maps?: string; onChange: (m: Match) => void }) {
+  const { id, m, track, maps, onChange } = props;
+  const send = useAction(4000);
+  const state = useAction(4000);
+  const weeks = Math.round(COMPANY_WINDOW_DAYS / 7);
+
+  return (
+    <div className="card-details" id={id}>
+      {(m.reasons.length > 2 || m.redFlags.length > 1) && (
+        <ul className="card-reasons">
+          {m.reasons.map((r, i) => <li key={i} className="pro">{r}</li>)}
+          {m.redFlags.map((r, i) => <li key={`f${i}`} className="con">{r}</li>)}
+        </ul>
+      )}
+
+      {m.status === 'scored' && (m.company || m.trustNotes.length > 0) && (
+        <div className="company">
+          <h4>Azienda{m.company ? `: ${m.company}` : ''}</h4>
+          {m.companyAddress ? (
+            <p>Sede trovata su OpenStreetMap:{' '}
+              <a href={mapsSearchUrl(m.companyAddress)} target="_blank" rel="noreferrer">{m.companyAddress}</a>
+            </p>
+          ) : m.company && <p className="muted">Nessuna sede trovata su OpenStreetMap.</p>}
+          {m.companyPostings > 1 && (
+            <p className="muted">{m.companyPostings} annunci di {m.company} nelle ultime {weeks} settimane</p>
+          )}
+          {m.trustNotes.length > 0 && (
+            <ul>{m.trustNotes.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          )}
+        </div>
+      )}
+
+      <p className="muted small">
+        Fonte: {SOURCE_LABEL[m.source] ?? m.source}
+        {m.status === 'scored' && <> · Ruolo: {track ?? 'Altro'}</>}
+        {m.trust !== null && <> · Affidabilità {m.trust}/100</>}
+      </p>
+
+      {m.description && <div className="description">{m.description}</div>}
+
+      <div className="card-actions">
+        {(m.userState === 'new' || m.userState === 'saved') && (
+          <button type="button" className="btn" disabled={state.busy}
+            onClick={() => state.run(async () => onChange(await api.setState(m, 'applied')))}>
+            <Icon d={ICON.check} /> Candidata
+          </button>
+        )}
+        {m.status === 'scored' && (
+          <button type="button" className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram"
+            onClick={() => send.run(async () => {
+              const r = await api.resend(m.profileId, { jobId: m.jobId });
+              return r.alreadyThere ? 'Già sul canale.' : 'Inviato.';
+            })}>
+            <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Invia sul canale'}
+          </button>
+        )}
+        {maps && (
+          <a className="btn" href={maps} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Mappa</a>
+        )}
+        <StatusText msg={send.msg ?? state.msg} />
+      </div>
+    </div>
+  );
+}

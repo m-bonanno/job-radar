@@ -1,21 +1,46 @@
+/* Design tokens. Text uses --text or --muted; --faint is only for icons and borders. */
 :root {
-  --bg: #f3f5fa;
+  --bg: #f5f6f8;
   --panel: #ffffff;
-  --panel-2: #f7f8fc;
-  --text: #141a2e;
-  --muted: #5f6880;
-  --faint: #8a93a8;
-  --border: #e3e7f0;
-  --accent: #2f6bff;
-  --accent-soft: #e8efff;
-  --good: #12a36b;
-  --good-soft: #e3f7ee;
-  --mid: #d98a00;
-  --mid-soft: #fff3dc;
-  --bad: #db4848;
-  --bad-soft: #fde8e8;
-  --shadow: 0 1px 2px rgb(20 26 46 / 0.04), 0 4px 16px rgb(20 26 46 / 0.06);
-  --radius: 14px;
+  --panel-2: #f1f3f6;
+  --text: #171a21;
+  --muted: #5a6170;
+  --faint: #a3a9b5;
+  --border: #e2e5ea;
+  --accent: #2b5fe0;
+  --accent-soft: #e9effd;
+  --on-accent: #ffffff;
+  --good: #0a7d52;
+  --mid: #a86400;
+  --bad: #c2362e;
+  --bad-soft: #fbeceb;
+  --shadow: 0 1px 2px rgb(20 26 46 / 0.04), 0 2px 8px rgb(20 26 46 / 0.04);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --fs-xs: 0.78rem;
+  --fs-sm: 0.88rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.08rem;
+  --fs-xl: 1.25rem;
+
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+
+  --control-h: 36px;
+
   color-scheme: light;
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 15px;
@@ -24,22 +49,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1120;
-    --panel: #151b2e;
-    --panel-2: #1a2136;
-    --text: #e8ecf6;
-    --muted: #9aa3bb;
-    --faint: #6f7893;
-    --border: #252d45;
-    --accent: #5b8cff;
-    --accent-soft: #1c2950;
-    --good: #2ec987;
-    --good-soft: #10301f;
+    --bg: #0f1115;
+    --panel: #171a20;
+    --panel-2: #1f232b;
+    --text: #e8eaef;
+    --muted: #a3aab7;
+    --faint: #5c6370;
+    --border: #2a2f38;
+    --accent: #7299ff;
+    --accent-soft: #1c2742;
+    --on-accent: #0b1220;
+    --good: #3ccf8e;
     --mid: #f0a52a;
-    --mid-soft: #33270f;
-    --bad: #f06a6a;
-    --bad-soft: #3a1818;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+    --bad: #f27a70;
+    --bad-soft: #3a1b1a;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
     color-scheme: dark;
   }
 }

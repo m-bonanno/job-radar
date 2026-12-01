@@ -1,27 +1,30 @@
 import { scoreLevel } from '../../../../shared/rules.ts';
 import type { Match } from '../api.ts';
 
+const R = 24;
+const C = 2 * Math.PI * R;
+
 export function ScoreRing({ m }: { m: Match }) {
-  const r = 24;
-  const c = 2 * Math.PI * r;
   if (m.status !== 'scored' || m.score === null) {
+    const pending = m.status === 'pending';
     return (
-      <div className={`ring muted ${m.status === 'pending' ? 'spin' : ''}`} title={m.status === 'pending' ? 'In valutazione' : ''}>
-        <svg viewBox="0 0 60 60"><circle cx="30" cy="30" r={r} className="track" />
-          {m.status === 'pending' && <circle cx="30" cy="30" r={r} className="bar" strokeDasharray={`${c * 0.25} ${c}`} />}
+      <div className={`ring muted ${pending ? 'spin' : ''}`} role="img"
+        aria-label={pending ? 'In valutazione' : 'Senza punteggio'} title={pending ? 'In valutazione' : undefined}>
+        <svg viewBox="0 0 60 60" aria-hidden="true">
+          <circle cx="30" cy="30" r={R} className="track" />
+          {pending && <circle cx="30" cy="30" r={R} className="bar" strokeDasharray={`${C * 0.25} ${C}`} />}
         </svg>
-        <span>{m.status === 'pending' ? '' : '–'}</span>
+        <span aria-hidden="true">{pending ? '' : '–'}</span>
       </div>
     );
   }
-  const level = scoreLevel(m.score);
   return (
-    <div className={`ring ${level}`} title={`Punteggio ${m.score}/100`}>
-      <svg viewBox="0 0 60 60">
-        <circle cx="30" cy="30" r={r} className="track" />
-        <circle cx="30" cy="30" r={r} className="bar" strokeDasharray={`${(c * m.score) / 100} ${c}`} />
+    <div className={`ring ${scoreLevel(m.score)}`} role="img" aria-label={`Punteggio ${m.score} su 100`}>
+      <svg viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="30" r={R} className="track" />
+        <circle cx="30" cy="30" r={R} className="bar" strokeDasharray={`${(C * m.score) / 100} ${C}`} />
       </svg>
-      <span>{m.score}</span>
+      <span aria-hidden="true">{m.score}</span>
     </div>
   );
 }
