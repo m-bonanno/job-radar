@@ -9,6 +9,12 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
 
+/** Integer setting: the default when missing or not a number, then clamped to [min, max] */
+function intEnv(key: string, fallback: number, min: number, max: number): number {
+  const n = Math.round(Number(env(key)));
+  return Math.min(max, Math.max(min, Number.isFinite(n) && env(key) !== undefined ? n : fallback));
+}
+
 /** Version = latest release tag (semantic-release tags vX.Y.Z), else package.json */
 export const VERSION = (() => {
   try {
@@ -24,7 +30,7 @@ export const VERSION = (() => {
 
 export const config = {
   host: env('HOST') ?? '127.0.0.1',
-  port: Number(env('PORT') ?? 4317),
+  port: intEnv('PORT', 4317, 1, 65535),
   // Required when HOST is not loopback: other devices must log in (any username, this password)
   uiPassword: env('UI_PASSWORD'),
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
@@ -33,9 +39,10 @@ export const config = {
   profilesDir: resolve(ROOT, 'private/profiles'),
   dataDir: resolve(ROOT, 'data'),
   webDist: resolve(ROOT, 'apps/web/dist'),
-  // How often the API sources are polled; LinkedIn is never polled more than once an hour
-  pollMinutes: Math.max(5, Number(env('POLL_MINUTES') ?? 30)),
-  linkedinPollMinutes: Math.max(60, Number(env('LINKEDIN_POLL_MINUTES') ?? 60)),
+  // How often the API sources are polled (hourly by default, to stay within the free quotas);
+  // LinkedIn is never polled more than once an hour
+  pollMinutes: intEnv('POLL_MINUTES', 60, 5, 24 * 60),
+  linkedinPollMinutes: intEnv('LINKEDIN_POLL_MINUTES', 60, 60, 24 * 60),
   telegram: {
     token: env('TELEGRAM_BOT_TOKEN'),
     chatId: env('TELEGRAM_CHAT_ID'),
