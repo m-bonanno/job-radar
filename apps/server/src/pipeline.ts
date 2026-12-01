@@ -2,6 +2,7 @@ import {
   createMatch, getMatch, getSetting, markNotified, nextPendingMatch, pendingCount,
   recordSourceRun, saveError, sourceStatuses, deferMatch, saveFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
+import { TRUST_MIN } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
 import { broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
@@ -72,7 +73,7 @@ export function startPolling(): void {
     };
     // Resume the schedule from the last run (restarts don't trigger an extra poll),
     // and stagger the sources so they don't all start at once
-    const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at as string | undefined;
+    const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
     const due = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
     setTimeout(loop, Math.max(due, 0) + 2000 + i * 15_000);
   });
@@ -160,7 +161,7 @@ async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
   // Only jobs discovered after alerts were switched on: no flood of old postings
   if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState === 'hidden') return;
   if (match.score < profile.notify.minScore) return;
-  if (match.trust !== null && match.trust < 40) return; // looks like fluff or a scam
+  if (match.trust !== null && match.trust < TRUST_MIN) return; // looks like fluff or a scam
   if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return;
 
   try {

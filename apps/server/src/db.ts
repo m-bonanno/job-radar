@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
+import { COMPANY_WINDOW_DAYS } from '../../../shared/rules.ts';
+import type { Match } from '../../../shared/types.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
 export const db = new DatabaseSync(resolve(config.dataDir, 'job-radar.db'));
@@ -226,7 +228,7 @@ export function saveCompany(row: Omit<CompanyRow, 'checked_at'>): void {
 }
 
 /** Other postings by the same company seen in the last `days` days */
-export function companyPostings(company: string, days = 21): { title: string; location: string | null }[] {
+export function companyPostings(company: string, days = COMPANY_WINDOW_DAYS): { title: string; location: string | null }[] {
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   return db.prepare(
     `SELECT title, location FROM jobs WHERE lower(company) = lower(?) AND first_seen_at >= ? AND duplicate_of IS NULL
@@ -279,41 +281,14 @@ export function requeueMatch(jobId: string, profileId: string): void {
   ).run(jobId, profileId);
 }
 
-// Company address (from the OSM cache) and how many postings it published in 21 days
+// Company address (from the OSM cache) and how many postings it published recently
 const COMPANY_COLS = `
   (SELECT c.address FROM companies c WHERE c.key = j.company_key) AS company_address,
   (SELECT COUNT(*) FROM jobs o WHERE o.company IS NOT NULL AND lower(o.company) = lower(j.company)
      AND o.duplicate_of IS NULL
-     AND o.first_seen_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-21 days')) AS company_postings`;
+     AND o.first_seen_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${COMPANY_WINDOW_DAYS} days')) AS company_postings`;
 
-export interface MatchView {
-  jobId: string;
-  profileId: string;
-  source: SourceId;
-  title: string;
-  company: string | null;
-  location: string | null;
-  url: string;
-  postedAt: string | null;
-  salary: string | null;
-  contract: string | null;
-  firstSeenAt: string;
-  status: MatchStatus;
-  filterReason: string | null;
-  score: number | null;
-  track: string | null;
-  reasons: string[];
-  redFlags: string[];
-  error: string | null;
-  userState: UserState;
-  notifiedAt: string | null;
-  description: string | null;
-  trust: number | null;
-  trustNotes: string[];
-  companyAddress: string | null;
-  companyPostings: number;
-  telegramMessageId: number | null;
-}
+export type MatchView = Match;
 
 export function listMatches(profileId: string, limit = 500): MatchView[] {
   const rows = db.prepare(
@@ -383,8 +358,17 @@ export function recordSourceRun(source: SourceId, found: number, fresh: number, 
   ).run(source, t, error ? null : t, error ?? null, found, fresh);
 }
 
-export function sourceStatuses(): Record<string, unknown>[] {
-  return db.prepare('SELECT * FROM source_status').all() as Record<string, unknown>[];
+export interface SourceStatusRow {
+  source: SourceId;
+  last_run_at: string | null;
+  last_ok_at: string | null;
+  last_error: string | null;
+  last_found: number | null;
+  last_new: number | null;
+}
+
+export function sourceStatuses(): SourceStatusRow[] {
+  return db.prepare('SELECT * FROM source_status').all() as unknown as SourceStatusRow[];
 }
 
 // ---- settings --------------------------------------------------------------

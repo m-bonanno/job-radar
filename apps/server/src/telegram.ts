@@ -1,4 +1,5 @@
 import { config } from './config.ts';
+import { jobMapsUrl, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { MatchView } from './db.ts';
 import type { Profile } from './types.ts';
 
@@ -46,20 +47,8 @@ export async function messageExists(messageId: number): Promise<boolean | undefi
   return undefined;
 }
 
-/** Google Maps search for the company in the job's location (no API key needed) */
-export function mapsUrl(company: string | null, location: string | null): string | undefined {
-  const query = [company, location].filter(Boolean).join(', ');
-  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : undefined;
-}
-
-export function trustLabel(trust: number): string {
-  return trust >= 70 ? 'alta' : trust >= 40 ? 'media' : 'bassa';
-}
-
 function mapsLink(match: MatchView): string {
-  const url = match.companyAddress
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(match.companyAddress)}`
-    : mapsUrl(match.company, match.location);
+  const url = jobMapsUrl(match);
   return url ? `<a href="${esc(url)}">🗺️ Mappa</a>` : '';
 }
 
@@ -74,7 +63,7 @@ export function jobMessage(match: MatchView, profile: Profile): string {
     '',
     ...match.reasons.map((r) => `✅ ${esc(r)}`),
     ...match.redFlags.map((r) => `⚠️ ${esc(r)}`),
-    match.trust !== null ? `🛡️ Affidabilità annuncio: ${trustLabel(match.trust)} (${match.trust}/100)` : '',
+    match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : '',
     '',
     [`<a href="${esc(match.url)}">📄 Apri l'annuncio</a>`, mapsLink(match)].filter(Boolean).join('  ·  '),
   ];

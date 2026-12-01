@@ -1,37 +1,6 @@
-export type SourceId = 'adzuna' | 'jooble' | 'linkedin';
+import type { Profile, SourceId } from '../../../shared/types.ts';
 
-export interface Track {
-  id: string;
-  label: string;
-  /** 1 = preferred; higher numbers are fallbacks */
-  priority: number;
-  queries: string[];
-}
-
-export interface Profile {
-  id: string;
-  name: string;
-  location: {
-    label: string;
-    /** Place name sent to the job sources */
-    searchWhere: string;
-    radiusKm: number;
-    /** A job's location must mention one of these (unless it is remote) */
-    allowedPlaces: string[];
-    /** Places (towns or districts) that are never OK, also looked for in the description */
-    blockedPlaces?: string[];
-    allowRemote: boolean;
-  };
-  tracks: Track[];
-  hours: string[];
-  shiftsOk: boolean;
-  exclude: { keywords: string[] };
-  languages: string;
-  notes: string;
-  /** CV files relative to private/ */
-  cvFiles: string[];
-  notify: { telegram: boolean; minScore: number };
-}
+export type { MatchStatus, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
 
 /** A posting as returned by a source, before it is stored */
 export interface RawJob {
@@ -59,9 +28,6 @@ export interface Source {
   /** Fetch the full description when search results only carry a snippet */
   details?(sourceId: string): Promise<string | undefined>;
 }
-
-export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
-export type UserState = 'new' | 'saved' | 'applied' | 'hidden';
 
 export interface Score {
   score: number;

@@ -1,6 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
+import { RESEND_MAX, RESEND_SPACING_S, TRUST_MIN } from '../../../shared/rules.ts';
+import type { Status } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { config, VERSION } from './config.ts';
 import {
@@ -109,8 +111,8 @@ app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState: Use
   },
 );
 
-app.get('/api/status', async () => {
-  const rows = new Map(sourceStatuses().map((r) => [r.source as string, r]));
+app.get('/api/status', async (): Promise<Status> => {
+  const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
   return {
     version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState },
@@ -163,13 +165,13 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
     if (!telegramConfigured()) return reply.code(400).send({ error: 'Telegram non configurato' });
 
     const days = Math.min(Math.max(req.body.days ?? 3, 1), 14);
-    const limit = Math.min(Math.max(req.body.limit ?? 10, 1), 30);
+    const limit = Math.min(Math.max(req.body.limit ?? RESEND_MAX, 1), RESEND_MAX);
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
     const picked = req.body.jobId
       ? [getMatch(req.body.jobId, profile.id)].filter((m) => m !== undefined)
       : listMatches(profile.id)
           .filter((m) => m.status === 'scored' && m.userState !== 'hidden' && m.firstSeenAt >= since)
-          .filter((m) => (m.score ?? 0) >= profile.notify.minScore && (m.trust === null || m.trust >= 40))
+          .filter((m) => (m.score ?? 0) >= profile.notify.minScore && (m.trust === null || m.trust >= TRUST_MIN))
           .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
           .slice(0, limit)
           .reverse(); // best one last, so it ends up at the bottom of the channel
@@ -184,7 +186,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
       else toSend.push(m);
     }
 
-    // One message every 3 s (Telegram allows ~20 per minute in a channel), in the background
+    // One message every few seconds (Telegram allows ~20 per minute in a channel), in the background
     void (async () => {
       for (const m of toSend) {
         try {
@@ -193,7 +195,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
         } catch (err) {
           console.log('[telegram]', err instanceof Error ? err.message : err);
         }
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((r) => setTimeout(r, RESEND_SPACING_S * 1000));
       }
     })();
     return { count: toSend.length, alreadyThere };
