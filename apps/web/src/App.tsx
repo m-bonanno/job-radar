@@ -74,6 +74,8 @@ export function App() {
           <StatusView status={status} sent={sent} onRefresh={loadStatus} />
         )}
       </main>
+
+      {status && <footer className="app-footer">Job Radar v{status.version}</footer>}
     </div>
   );
 }

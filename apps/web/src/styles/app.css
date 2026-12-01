@@ -30,6 +30,8 @@
   background: var(--bad-soft); color: var(--text);
 }
 
+.app-footer { margin-top: var(--s6); text-align: center; color: var(--muted); font-size: var(--fs-xs); }
+
 .empty { text-align: center; color: var(--muted); padding: 48px 0; }
 .empty p { margin: 0; }
 .empty img { width: 56px; height: 56px; border-radius: 14px; opacity: 0.85; margin-bottom: var(--s2); }
