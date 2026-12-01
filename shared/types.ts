@@ -43,6 +43,20 @@ export interface Profile {
    * profile file: distances to jobs are computed locally, never sent anywhere.
    */
   home?: { address: string; lat?: number; lon?: number };
+  /** Usual working hours and day, for the bus itineraries ("Come arrivare"); defaults when missing */
+  commute?: Commute;
+}
+
+/** "HH:MM" start and end of the working day */
+export interface Shift {
+  start: string;
+  end: string;
+}
+
+export interface Commute {
+  day: TransitDay;
+  fullTime: Shift;
+  partTime: Shift;
 }
 
 /** A job as seen by one profile: the job, its score and what the user did with it */
@@ -84,6 +98,14 @@ export interface Match {
   distanceKm: number | null;
   /** True when measured to the company's address, false when to the town or district centre */
   distancePrecise: boolean;
+  /** Workplace address, when known (typed by the user, found on OpenStreetMap or written in the posting) */
+  workAddress: string | null;
+  /** Where the workplace position comes from ('area': only the town or district) */
+  workSource: WorkplaceSource;
+  /** Door-to-door minutes by bus with the profile's usual hours, when computed */
+  busMinutes: number | null;
+  /** Part-time job (contract, title or description): the itinerary assumes the part-time hours */
+  partTime: boolean;
 }
 
 export interface SourceStatus {

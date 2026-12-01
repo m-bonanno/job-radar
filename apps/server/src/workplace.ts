@@ -1,0 +1,253 @@
+import * as cheerio from 'cheerio';
+import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM } from '../../../shared/rules.ts';
+import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
+import { checkCompany } from './company.ts';
+import {
+  getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setPostingAddress, workplaceCandidates, type WorkplaceRow,
+} from './db.ts';
+import { broadcast } from './events.ts';
+import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords } from './geo.ts';
+import { log } from './log.ts';
+import { askJson, LlmTransientError } from './scorer.ts';
+import { BROWSER_UA } from './sources/http.ts';
+import { route } from './transit/router.ts';
+import { loadNetwork } from './transit/timetable.ts';
+import type { Profile } from './types.ts';
+
+// Where the work is, for "Come arrivare", most reliable first:
+// 1. manual:  an address the user typed on the job;
+// 2. company: the company on OpenStreetMap (not for staffing agencies: their office isn't the workplace);
+// 3. posting: an address written in the posting (its text, and the original page unless it is LinkedIn),
+//             picked by the LLM but kept only when it appears word for word in the text;
+// 4. area:    the centre of the job's town or district (approximate).
+// Only workplace addresses, company names and the job's own URL go out; the home position never does.
+
+export interface ResolvedWorkplace extends Workplace, Coords {}
+
+const STREET = /(?:^| )(via|viale|piazza|piazzale|strada|str|corso|largo|vicolo|localita|loc|frazione|fraz|vocabolo|voc|contrada|borgo|zona industriale)(?: |$)/;
+
+/** Text of the original posting page (not LinkedIn: it rate limits, and its text is already in the DB) */
+async function pageText(url: string): Promise<string> {
+  if (/(^|\.)linkedin\.com$/i.test(new URL(url).hostname)) return '';
+  const res = await fetch(url, {
+    headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'it' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok || /(^|\.)linkedin\.com$/i.test(new URL(res.url).hostname)) return '';
+  if (!/html|text/.test(res.headers.get('content-type') ?? '')) return '';
+  const html = (await res.text()).slice(0, 3_000_000);
+  const $ = cheerio.load(html);
+  $('script, style, noscript, svg, nav, footer, header').remove();
+  return $('body').text().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The workplace address written in the posting, as written, or null. The LLM only points at it:
+ * the answer is kept when it appears verbatim in the text and looks like a street address.
+ */
+async function postingAddress(row: WorkplaceRow): Promise<string | null> {
+  let page = '';
+  try {
+    page = await pageText(row.url);
+  } catch (err) {
+    log('[workplace] page', row.url, err instanceof Error ? err.message : err);
+  }
+  const text = [row.description ?? '', page].filter(Boolean).join('\n\n---\n\n');
+  if (!STREET.test(normalize(text))) return null; // no street word at all: nothing to find
+  const answer = await askJson<{ found: boolean; address: string }>(
+    'You read an Italian job posting and copy the street address of the place where the job is done, exactly as '
+    + 'written in the text (street type, name, house number, and the town if written next to it). Rules: copy it '
+    + 'character for character; never complete, correct or guess an address, never answer from memory; ignore '
+    + 'addresses of staffing agencies, recruiting offices, registered offices elsewhere or where to send a CV unless '
+    + 'the text says the work is done there; if no such address is written, answer found=false with an empty address.',
+    `Company: ${row.company ?? 'n/a'}\nJob location: ${row.location ?? 'n/a'}\nTitle: ${row.title}\n\nTEXT:\n${text.slice(0, 12_000)}`,
+    'workplace_address',
+    {
+      type: 'object',
+      properties: { found: { type: 'boolean' }, address: { type: 'string', maxLength: 160 } },
+      required: ['found', 'address'],
+    },
+    200,
+  );
+  const address = answer.address?.trim();
+  if (!answer.found || !address) return null;
+  const a = normalize(address);
+  // Word for word in the text, and a street (not "Perugia" or a company name)
+  if (a.length < 8 || !normalize(text).includes(a) || !STREET.test(a)) {
+    log(`[workplace] ${row.job_id}: address "${address}" not kept (not verbatim or not a street)`);
+    return null;
+  }
+  return address;
+}
+
+/** Geocode a workplace address: as written, then with the job's town; must be near the job's area */
+async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null): Promise<Coords | null> {
+  const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
+  const queries = [address];
+  if (town && !normalize(address).includes(normalize(town))) queries.push(`${address}, ${town}`);
+  for (const q of queries) {
+    const c = coordsOf((await nominatim(q, 1))[0]);
+    if (c && (!near || haversineKm(c, near) <= 25)) return c;
+  }
+  return null;
+}
+
+/** An address typed by the user: as written, then with the job's town; null when not found */
+export async function geocodeManual(address: string, location: string | null): Promise<Coords | null> {
+  return geocodeWork(address, { location }, null);
+}
+
+/**
+ * The best known workplace of a match. With `lookups` false only what is already stored is used
+ * (no network, no LLM). Null when not even the area can be placed.
+ */
+export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, lookups: boolean): Promise<ResolvedWorkplace | null> {
+  if (row.work_lat !== null && row.work_lon !== null) {
+    return { address: row.work_address, source: 'manual', approximate: false, lat: row.work_lat, lon: row.work_lon };
+  }
+  const agency = isStaffingAgency(row.company);
+  if (row.company && !agency) {
+    if (lookups) {
+      const job = getJob(row.job_id);
+      const check = job ? await checkCompany(job, profile.location.searchWhere) : null;
+      if (check?.osm?.found && check.osm.coords) {
+        return { address: check.osm.address ?? null, source: 'company', approximate: false, ...check.osm.coords };
+      }
+    } else if (row.company_found === 1 && row.company_lat !== null && row.company_lon !== null) {
+      return { address: row.company_address, source: 'company', approximate: false, lat: row.company_lat, lon: row.company_lon };
+    }
+  }
+  const area = row.location ? await placeCoordsMaybe(row.location, profile, lookups) : null;
+  if (row.posting_checked_at === null && lookups) {
+    try {
+      const address = await postingAddress(row);
+      const coords = address ? await geocodeWork(address, row, area) : null;
+      if (address && !coords) log(`[workplace] ${row.job_id}: "${address}" not found on the map`);
+      setPostingAddress(row.job_id, coords ? address : null, coords);
+      row = getWorkplaceRow(row.job_id, profile.id) ?? row;
+    } catch (err) {
+      // LLM or map down: tried again next time
+      if (!(err instanceof LlmTransientError)) log('[workplace]', err instanceof Error ? err.message : err);
+    }
+  }
+  if (row.posting_lat !== null && row.posting_lon !== null && row.posting_address) {
+    return {
+      address: row.posting_address, source: 'posting',
+      // Without a house number it is somewhere along the street
+      approximate: !/\d/.test(row.posting_address), lat: row.posting_lat, lon: row.posting_lon,
+    };
+  }
+  if (area) return { address: row.location, source: 'area', approximate: true, ...area };
+  return null;
+}
+
+/** Centre of the job's town or district; without lookups only from the cache */
+async function placeCoordsMaybe(location: string, profile: Profile, lookups: boolean): Promise<Coords | null> {
+  if (lookups) return placeCoords(location, profile.location.vaguePlaces);
+  const cached = getPlace(normalize(location));
+  return cached?.found && cached.lat !== null && cached.lon !== null ? { lat: cached.lat, lon: cached.lon } : null;
+}
+
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+
+export interface Trip2Work {
+  outbound: Itinerary[];
+  back: Itinerary[];
+  outboundNote?: string;
+  backNote?: string;
+}
+
+/** Itineraries both ways for a day and hours; null when the timetable isn't imported */
+export function itineraries(profile: Profile, work: Coords, day: TransitDay, start: number, end: number): Trip2Work | null {
+  const net = loadNetwork();
+  const home = homeCoords(profile);
+  if (!net || !home) return null;
+  const date = today();
+  const there = route(net, { from: { ...home, label: 'casa' }, to: { ...work, label: 'lavoro' }, day, time: start, mode: 'arrive', date });
+  const back = route(net, { from: { ...work, label: 'lavoro' }, to: { ...home, label: 'casa' }, day, time: end, mode: 'depart', date });
+  return { outbound: there.itineraries, back: back.itineraries, outboundNote: there.note, backNote: back.note };
+}
+
+/** What the card's "🚌 N min" was computed for: changes when anything it depends on changes */
+function busKey(profile: Profile, work: Coords, partTime: boolean): string | null {
+  const net = loadNetwork();
+  const home = homeCoords(profile);
+  if (!net || !home) return null;
+  const shift = assumedShift(profile.commute, partTime);
+  const day = profile.commute?.day ?? DEFAULT_COMMUTE.day;
+  return [net.version, day, shift.start, shift.end, home.lat, home.lon, work.lat.toFixed(5), work.lon.toFixed(5), today()].join('|');
+}
+
+/** Minutes of the recommended outbound itinerary with the usual hours, stored for the card */
+export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
+  // Only to a known address: to the centre of the town it would look more exact than it is
+  if (work.source === 'area') {
+    if (row.bus_minutes !== null) {
+      setBusMinutes(row.job_id, profile.id, null, null);
+      broadcast('match', getMatch(row.job_id, profile.id));
+    }
+    return;
+  }
+  const key = busKey(profile, work, row.part_time === 1);
+  if (!key || key === row.bus_key) return;
+  const shift = assumedShift(profile.commute, row.part_time === 1);
+  const r = itineraries(profile, work, profile.commute?.day ?? DEFAULT_COMMUTE.day, parseHHMM(shift.start)!, parseHHMM(shift.end)!);
+  const best = r?.outbound.find((it) => it.best) ?? r?.outbound[0];
+  // Only real bus trips count (a walk-only route has no bus to show)
+  const minutes = best && best.legs.some((l) => l.kind === 'bus') ? best.minutes : null;
+  setBusMinutes(row.job_id, profile.id, minutes, key);
+  broadcast('match', getMatch(row.job_id, profile.id));
+}
+
+/** Distance from home measured to the best known workplace (precise unless it is only the area) */
+export function updateDistance(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
+  const home = homeCoords(profile);
+  if (!home) return;
+  setDistance(row.job_id, profile.id, Math.round(haversineKm(home, work) * 10) / 10, work.source !== 'area');
+}
+
+// ---- background: workplaces and bus minutes of the good matches ---------------------------
+
+const BACKGROUND_MIN_SCORE = 50;
+const tried = new Set<string>();
+
+/**
+ * One at a time, slowly (Nominatim allows 1 request/s, the LLM is shared with the scorer):
+ * looks up the workplace of scored matches from score 50 and computes their bus minutes.
+ */
+export function startWorkplaces(profiles: () => Profile[], busy: () => boolean): void {
+  const tick = async () => {
+    try {
+      if (!busy()) await step(profiles());
+    } catch (err) {
+      log('[workplace]', err instanceof Error ? err.message : err);
+    }
+    setTimeout(tick, 20_000);
+  };
+  setTimeout(tick, 90_000);
+}
+
+async function step(profiles: Profile[]): Promise<void> {
+  for (const profile of profiles) {
+    if (!homeCoords(profile)) continue;
+    for (const row of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE)) {
+      const id = `${profile.id}|${row.job_id}`;
+      const known = await resolveWorkplace(row, profile, false);
+      const needsLookup = row.work_lat === null && !tried.has(id)
+        && (row.posting_checked_at === null || (row.company !== null && row.company_checked_at === null));
+      if (!needsLookup) {
+        if (known) updateBusMinutes(profile, row, known);
+        continue;
+      }
+      tried.add(id);
+      const work = await resolveWorkplace(row, profile, true);
+      if (work) {
+        const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
+        updateDistance(profile, fresh, work);
+        updateBusMinutes(profile, fresh, work);
+      }
+      return; // one lookup per tick
+    }
+  }
+}
