@@ -1,8 +1,9 @@
 // Timetable import: `npm run transit:import` (from the repository root).
 //
 // Reads the urban (01_Urbano_PG_Inv.pdf) and night (20261109-gimo-orari.pdf) timetables in
-// data/transit/, writes data/transit/timetable.json (trips) and prints a summary to check against
-// the PDFs. Options:
+// data/transit/, writes data/transit/timetable.json (trips) and data/transit/stops.json (stop
+// positions), and prints a summary to check against the PDFs. Options:
+//   --no-stops      parse only, keep the stop positions as they are
 //   --show <line>   print every trip of that line (e.g. --show G) with its source page
 // The PDFs and everything derived from them stay in data/ (git-ignored).
 
@@ -10,14 +11,14 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { bboxLines, fmt, parseTimetable, type Trip } from './parse.ts';
-import { config } from '../config.ts';
+import { locateStops, TRANSIT_DIR } from './stops.ts';
 
 const SOURCES = [
   { pdf: '01_Urbano_PG_Inv.pdf', text: 'urbano.txt', label: 'Urbano Perugia, orario invernale 15/11/2026 - 8/6/2027' },
   { pdf: '20261109-gimo-orari.pdf', text: 'gimo.txt', label: 'Linee notturne NB1-NB4 (Gimo), fino al 31/12/2026' },
 ];
-const TRANSIT_DIR = resolve(config.dataDir, 'transit');
 export const TIMETABLE_FILE = resolve(TRANSIT_DIR, 'timetable.json');
+export const STOPS_FILE = resolve(TRANSIT_DIR, 'stops.json');
 
 const args = process.argv.slice(2);
 const show = args.includes('--show') ? args[args.indexOf('--show') + 1] : undefined;
@@ -67,4 +68,14 @@ if (show) {
   }
 }
 
+if (!args.includes('--no-stops')) {
+  log('\nPosizione delle fermate…');
+  const { file, report } = await locateStops(trips, log);
+  writeFileSync(STOPS_FILE, JSON.stringify(file, null, 1));
+  log(`${report.total} fermate: ${Object.entries(report.bySource).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  for (const l of report.lines) log(l);
+  if (report.suspect.length) log(`Sospette (posizione incompatibile con gli orari):\n  ${report.suspect.join('\n  ')}`);
+  if (file.unresolved.length) log(`Senza posizione: ${file.unresolved.join(', ')}`);
+  log(`Scritto ${STOPS_FILE}`);
+}
 process.exit(0);

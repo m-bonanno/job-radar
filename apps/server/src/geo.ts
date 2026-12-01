@@ -30,10 +30,20 @@ export interface NominatimHit {
   lon: string;
 }
 
-/** One Nominatim search in Italy; throws when the service doesn't answer properly (callers don't cache that) */
-export async function nominatim(query: string, limit = 5): Promise<NominatimHit[]> {
+/** Perugia and the towns around it (Corciano, Torgiano, Valfabbrica...): lon/lat box for bounded searches */
+export const PERUGIA_VIEWBOX = '12.20,43.25,12.55,42.95';
+
+/**
+ * One Nominatim search in Italy; throws when the service doesn't answer properly (callers don't cache that).
+ * `viewbox` limits the results to that box (bounded search).
+ */
+export async function nominatim(query: string, limit = 5, viewbox?: string): Promise<NominatimHit[]> {
   await wait();
   const params = new URLSearchParams({ format: 'jsonv2', limit: String(limit), countrycodes: 'it', q: query });
+  if (viewbox) {
+    params.set('viewbox', viewbox);
+    params.set('bounded', '1');
+  }
   const res = await fetch(`${NOMINATIM}?${params}`, {
     headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' },
     signal: AbortSignal.timeout(15_000),
