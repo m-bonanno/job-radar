@@ -85,17 +85,24 @@ const AGENCIES = /(?:^| )(?:adecco|randstad|gi group|manpower|umana|openjobmetis
 /** A staffing agency: its address is not where the work is */
 export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
 
-/** Usual hours when the profile doesn't say: full time 9-18, part time 9-13, weekdays in the school period */
+/** Usual hours when the profile doesn't say: full time 9-18, part time 9-13, every day; weekdays in the school period */
 export const DEFAULT_COMMUTE: Commute = {
   day: 'weekday-school',
   fullTime: { start: '09:00', end: '18:00' },
   partTime: { start: '09:00', end: '13:00' },
+  weekend: {
+    fullTime: { start: '09:00', end: '18:00' },
+    partTime: { start: '09:00', end: '13:00' },
+  },
 };
 
-/** The hours assumed for a job: the profile's part-time or full-time ones */
-export function assumedShift(commute: Commute | undefined, partTime: boolean): Shift {
+export const isWeekend = (day: TransitDay) => day === 'saturday' || day === 'sunday';
+
+/** The hours assumed for a job on that day: the profile's part-time or full-time ones, weekend or weekdays */
+export function assumedShift(commute: Commute | undefined, partTime: boolean, day: TransitDay = 'weekday-school'): Shift {
   const c = commute ?? DEFAULT_COMMUTE;
-  return partTime ? c.partTime : c.fullTime;
+  const shifts = isWeekend(day) ? c.weekend ?? c : c;
+  return partTime ? shifts.partTime : shifts.fullTime;
 }
 
 /** "08:05" -> 485; undefined when not a valid time */
@@ -103,14 +110,6 @@ export function parseHHMM(s: string | undefined): number | undefined {
   const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s ?? '');
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
 }
-
-/** Days to choose from for the bus itineraries (the timetable differs on each) */
-export const TRANSIT_DAY_LABEL: Record<TransitDay, string> = {
-  'weekday-school': 'Lunedì-venerdì (periodo scolastico)',
-  'weekday-holiday': 'Lunedì-venerdì (vacanze scolastiche)',
-  saturday: 'Sabato (periodo scolastico)',
-  sunday: 'Domenica e festivi',
-};
 
 /** Google Maps directions by public transport (no API key); opened by the user in their browser */
 export function mapsDirectionsUrl(origin: string, destination: string): string {

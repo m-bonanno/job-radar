@@ -162,7 +162,7 @@ app.get<{ Querystring: { profile?: string; job?: string; day?: string; start?: s
     if (!row) return reply.code(404).send({ error: 'annuncio non trovato' });
     const day = (req.query.day ?? profile.commute?.day ?? DEFAULT_COMMUTE.day) as TransitDay;
     if (!TRANSIT_DAYS.includes(day)) return reply.code(400).send({ error: 'giorno non valido' });
-    const shift = assumedShift(profile.commute, row.part_time === 1);
+    const shift = assumedShift(profile.commute, row.part_time === 1, day);
     const start = parseHHMM(req.query.start ?? shift.start);
     const end = parseHHMM(req.query.end ?? shift.end);
     if (start === undefined || end === undefined) return reply.code(400).send({ error: 'orari nel formato HH:MM' });

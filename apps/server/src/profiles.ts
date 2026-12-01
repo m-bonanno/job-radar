@@ -4,7 +4,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
 import { DEFAULT_COMMUTE, parseHHMM } from '../../../shared/rules.ts';
-import type { Commute, Shift, TransitDay } from '../../../shared/types.ts';
+import type { Commute, Shift, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 
@@ -109,7 +109,7 @@ function home(v: unknown): Profile['home'] {
   };
 }
 
-const DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday', 'saturday', 'sunday'];
+const PERIODS: readonly WeekdayPeriod[] = ['weekday-school', 'weekday-holiday'];
 
 function shift(v: unknown, field: string, fallback: Shift): Shift {
   if (v === undefined) return fallback;
@@ -126,12 +126,21 @@ function shift(v: unknown, field: string, fallback: Shift): Shift {
 function commute(v: unknown): Commute | undefined {
   if (v === undefined) return undefined;
   if (!isObj(v)) throw new Invalid('commute: formato non valido');
-  const day = v.day ?? DEFAULT_COMMUTE.day;
-  if (typeof day !== 'string' || !DAYS.includes(day as TransitDay)) throw new Invalid('commute.day: giorno non valido');
+  // Older profiles had one usual day, possibly saturday or sunday: weekdays are now always Monday-Friday
+  const day = PERIODS.includes(v.day as WeekdayPeriod) ? (v.day as WeekdayPeriod) : DEFAULT_COMMUTE.day;
+  const fullTime = shift(v.fullTime, 'commute.fullTime', DEFAULT_COMMUTE.fullTime);
+  const partTime = shift(v.partTime, 'commute.partTime', DEFAULT_COMMUTE.partTime);
+  // No weekend hours yet: the same as on weekdays
+  const weekend = v.weekend === undefined ? {} : v.weekend;
+  if (!isObj(weekend)) throw new Invalid('commute.weekend: formato non valido');
   return {
-    day: day as TransitDay,
-    fullTime: shift(v.fullTime, 'commute.fullTime', DEFAULT_COMMUTE.fullTime),
-    partTime: shift(v.partTime, 'commute.partTime', DEFAULT_COMMUTE.partTime),
+    day,
+    fullTime,
+    partTime,
+    weekend: {
+      fullTime: shift(weekend.fullTime, 'commute.weekend.fullTime', fullTime),
+      partTime: shift(weekend.partTime, 'commute.weekend.partTime', partTime),
+    },
   };
 }
 

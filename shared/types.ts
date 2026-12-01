@@ -53,10 +53,19 @@ export interface Shift {
   end: string;
 }
 
-export interface Commute {
-  day: TransitDay;
+/** Full-time and part-time hours */
+export interface Shifts {
   fullTime: Shift;
   partTime: Shift;
+}
+
+/** Monday-Friday timetable: school period or school holidays */
+export type WeekdayPeriod = 'weekday-school' | 'weekday-holiday';
+
+/** Usual working hours: Monday-Friday (the top-level shifts) and Saturday-Sunday */
+export interface Commute extends Shifts {
+  day: WeekdayPeriod;
+  weekend: Shifts;
 }
 
 /** A job as seen by one profile: the job, its score and what the user did with it */

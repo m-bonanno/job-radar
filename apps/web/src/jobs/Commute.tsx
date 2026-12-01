@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useState } from 'react';
-import { assumedShift, mapsDirectionsUrl, TRANSIT_DAY_LABEL } from '../../../../shared/rules.ts';
+import { assumedShift, isWeekend, mapsDirectionsUrl } from '../../../../shared/rules.ts';
 import { api, type BusLeg, type Itinerary, type Match, type Profile, type RouteResult, type TransitDay, type WalkLeg, type Workplace } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -13,9 +13,9 @@ interface Preset {
   end: string;
 }
 
-/** Hours to choose from: the profile's usual ones for this kind of job first */
-function presets(m: Match, profile: Profile): Preset[] {
-  const usual = assumedShift(profile.commute, m.partTime);
+/** Hours to choose from: the profile's usual ones for this kind of job and day first */
+function presets(m: Match, profile: Profile, day: TransitDay): Preset[] {
+  const usual = assumedShift(profile.commute, m.partTime, day);
   const list: Preset[] = m.partTime
     ? [
         { id: 'usual', label: 'Mattina', ...usual },
@@ -49,11 +49,25 @@ export function Commute(props: { m: Match; profile: Profile; onChange: (m: Match
 
 function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const { id, m, profile, onChange } = props;
-  const options = presets(m, profile);
+  // Monday-Friday uses the profile's timetable period (school or holidays)
+  const weekday: TransitDay = profile.commute?.day === 'weekday-holiday' ? 'weekday-holiday' : 'weekday-school';
+  const [day, setDay] = useState<TransitDay>(weekday);
+  const options = presets(m, profile, day);
   const usual = options[0]!;
-  const [day, setDay] = useState<TransitDay>(profile.commute?.day ?? 'weekday-school');
   const [preset, setPreset] = useState('usual');
   const [custom, setCustom] = useState({ start: usual.start, end: usual.end });
+  // Weekdays and weekends have their own usual hours
+  const pickDay = (d: TransitDay) => {
+    const next = presets(m, profile, d)[0]!;
+    setDay(d);
+    setPreset('usual');
+    setCustom({ start: next.start, end: next.end });
+  };
+  const days: { id: TransitDay; label: string }[] = [
+    { id: weekday, label: 'Lun–ven' },
+    { id: 'saturday', label: 'Sabato' },
+    { id: 'sunday', label: 'Domenica' },
+  ];
   const hours = preset === 'custom' ? custom : options.find((p) => p.id === preset) ?? usual;
   const [result, setResult] = useState<RouteResult>();
   const [error, setError] = useState<string>();
@@ -83,12 +97,14 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
   return (
     <div className="commute-panel" id={id}>
       <div className="commute-controls">
-        <label className="field compact">
+        <div className="field compact">
           <span>Giorno</span>
-          <select value={day} onChange={(e) => setDay(e.target.value as TransitDay)}>
-            {(Object.keys(TRANSIT_DAY_LABEL) as TransitDay[]).map((d) => <option key={d} value={d}>{TRANSIT_DAY_LABEL[d]}</option>)}
-          </select>
-        </label>
+          <div className="segmented" role="group" aria-label="Giorno">
+            {days.map((d) => (
+              <button key={d.id} type="button" aria-pressed={day === d.id} onClick={() => pickDay(d.id)}>{d.label}</button>
+            ))}
+          </div>
+        </div>
         <div className="field compact">
           <span>Orario di lavoro</span>
           <div className="segmented wrap" role="group" aria-label="Orario di lavoro">
@@ -107,7 +123,7 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
           </div>
         )}
         <p className="hint">
-          Ipotesi: {hhmm(usual.start)}–{hhmm(usual.end)} ({m.partTime ? 'part-time' : 'tempo pieno'}){preset !== 'usual' && `; ora stai guardando ${hhmm(hours.start)}–${hhmm(hours.end)}`}.
+          Ipotesi: {hhmm(usual.start)}–{hhmm(usual.end)} ({m.partTime ? 'part-time' : 'tempo pieno'}, {isWeekend(day) ? 'orario del sabato e della domenica' : 'orario da lunedì a venerdì'}){preset !== 'usual' && `; ora stai guardando ${hhmm(hours.start)}–${hhmm(hours.end)}`}.
         </p>
       </div>
 
