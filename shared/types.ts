@@ -121,3 +121,84 @@ export interface Status {
   telegram: { configured: boolean };
   sources: SourceStatus[];
 }
+
+// ---- "Come arrivare": bus itineraries -------------------------------------------------------
+
+/** Day the itinerary is for (the timetable has different trips on each) */
+export type TransitDay = 'weekday-school' | 'weekday-holiday' | 'saturday' | 'sunday';
+
+/** Where the workplace position comes from, most reliable first */
+export type WorkplaceSource = 'manual' | 'company' | 'posting' | 'area';
+
+export interface WalkLeg {
+  kind: 'walk';
+  /** "casa", "lavoro" or a stop name */
+  from: string;
+  to: string;
+  minutes: number;
+  meters: number;
+}
+
+export interface BusLeg {
+  kind: 'bus';
+  line: string;
+  /** Route as printed in the timetable header ("Girasole_(G5/S.Mariano)-P.Italia") */
+  route: string;
+  /** Last stop of this trip: the direction shown on the bus */
+  direction: string;
+  from: string;
+  /** "HH:MM" */
+  departure: string;
+  to: string;
+  arrival: string;
+  /** Stops after boarding, the alighting one included */
+  stops: number;
+  /** Stops in between where the bus stops */
+  intermediate: string[];
+  /** Where to read it in the PDF ("orario urbano p. 24") */
+  source: string;
+  /** Positions of the two stops are only indicative */
+  fromApproximate: boolean;
+  toApproximate: boolean;
+}
+
+export type Leg = WalkLeg | BusLeg;
+
+export interface Itinerary {
+  legs: Leg[];
+  /** Time to leave (home or work), "HH:MM" */
+  leave: string;
+  /** Time of arrival at the destination */
+  arrive: string;
+  minutes: number;
+  transfers: number;
+  walkMeters: number;
+  /** The recommended one (latest bus that arrives on time / first one back) */
+  best?: boolean;
+}
+
+export interface Workplace {
+  address: string | null;
+  source: WorkplaceSource;
+  /** Only the area (town or district centre) is known, or the street without a number */
+  approximate: boolean;
+  lat: number;
+  lon: number;
+}
+
+/** GET /api/route */
+export interface RouteResult {
+  workplace: Workplace | null;
+  day: TransitDay;
+  start: string;
+  end: string;
+  /** Home → work, arriving by `start` (5 minutes early) */
+  outbound: Itinerary[];
+  /** Work → home, leaving after `end` */
+  back: Itinerary[];
+  /** Why a list is empty (Italian), when it is */
+  outboundNote?: string;
+  backNote?: string;
+  /** Timetable in use, e.g. "Orario invernale 15/11/2026 - 8/6/2027" */
+  timetable?: string;
+}
