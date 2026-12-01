@@ -7,7 +7,18 @@ import type { Profile } from './types.ts';
 
 export const telegramConfigured = () => Boolean(config.telegram.token && config.telegram.chatId);
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A link, only for http(s) URLs; anything else is shown as plain text */
+function link(url: string, label: string): string {
+  try {
+    const { protocol } = new URL(url);
+    if (protocol === 'http:' || protocol === 'https:') return `<a href="${esc(url)}">${label}</a>`;
+  } catch {
+    // not a URL
+  }
+  return `${label}: ${esc(url)}`;
+}
 
 interface BotReply<T> {
   ok: boolean;
@@ -74,7 +85,7 @@ export async function messageExists(messageId: number): Promise<boolean | undefi
 
 function mapsLink(match: MatchView): string {
   const url = jobMapsUrl(match);
-  return url ? `<a href="${esc(url)}">🗺️ Mappa</a>` : '';
+  return url ? link(url, '🗺️ Mappa') : '';
 }
 
 export function jobMessage(match: MatchView, profile: Profile): string {
@@ -90,7 +101,7 @@ export function jobMessage(match: MatchView, profile: Profile): string {
     ...match.redFlags.map((r) => `⚠️ ${esc(r)}`),
     match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : '',
     '',
-    [`<a href="${esc(match.url)}">📄 Apri l'annuncio</a>`, mapsLink(match)].filter(Boolean).join('  ·  '),
+    [link(match.url, "📄 Apri l'annuncio"), mapsLink(match)].filter(Boolean).join('  ·  '),
   ];
   return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
 }
