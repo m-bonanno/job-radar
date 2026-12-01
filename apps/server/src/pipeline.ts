@@ -14,13 +14,14 @@ import { getProfile, listProfiles } from './profiles.ts';
 import { LlmTransientError, llmHealthy, scoreJob } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
+import { freehire } from './sources/freehire.ts';
 import { jobMessage, sendTelegram, telegramConfigured } from './telegram.ts';
 import { SourcePausedError } from './sources/http.ts';
 import type { JobRow } from './db.ts';
 import type { PollSkip, Profile, Source, SourceId } from './types.ts';
 import { log } from './log.ts';
 
-export const sources: Source[] = [jooble, linkedin];
+export const sources: Source[] = [jooble, freehire, linkedin];
 
 const running = new Set<SourceId>();
 export const isRunning = (id: SourceId) => running.has(id);

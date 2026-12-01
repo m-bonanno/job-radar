@@ -55,6 +55,10 @@ export const config = {
     // Off unless asked for: LinkedIn's terms don't allow automated reading of its pages
     enabled: env('LINKEDIN_ENABLED') === 'true',
   },
+  // freehire.me public API: no key needed, on by default
+  freehire: {
+    enabled: env('FREEHIRE_ENABLED') !== 'false',
+  },
   jooble: {
     apiKey: env('JOOBLE_API_KEY'),
     // Keys are per country: an Italian key only works on it.jooble.org

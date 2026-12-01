@@ -27,8 +27,10 @@ gratuita di Jooble. Problemi o idee? Apri una [issue](../../issues), anche in it
 
 ## What it does
 
-- **Sources**: [Jooble](https://jooble.org/api/about) (official API, free key). LinkedIn's public
-  pages can be turned on, off by default (see [Sources](#sources)).
+- **Sources**: [freehire](https://freehire.me) (company career pages, no key needed) and
+  [Jooble](https://jooble.org/api/about) (official API, free key). LinkedIn's public pages can be
+  turned on, off by default (see [Sources](#sources)). Subito, Bakeca and Indeed block automated
+  access, so they aren't read.
 - **Filters**: accepted and excluded zones (districts and nearby towns suggested from
   OpenStreetMap), words to avoid, duplicates across sources.
 - **AI scoring** with a local model (llama.cpp): fit 0-100, reasons, red flags, roles, how
@@ -85,6 +87,7 @@ The first search starts as soon as a source is on. Already running an OpenAI-com
 | Source | Method | Notes |
 |---|---|---|
 | Jooble | Official API | Free key (Italian keys work on `it.jooble.org`), aggregates many boards |
+| freehire | Public API, no key | On by default. Company career pages (Teamtailor, Workday, inRecruiting…); its terms allow keyless use for a tool you run for yourself. Postings it takes from LinkedIn are skipped |
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, one query per track hourly, at most 10 full descriptions an hour, backs off 30 min to 4 h when asked to slow down |
 | Indeed | Not used | No public API, and a bot check we never bypass |
 

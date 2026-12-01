@@ -1,6 +1,6 @@
 import type { PollSkip, SourceId } from '../api.ts';
 
-export const SOURCE_LABEL: Record<SourceId, string> = { jooble: 'Jooble', linkedin: 'LinkedIn' };
+export const SOURCE_LABEL: Record<SourceId, string> = { jooble: 'Jooble', linkedin: 'LinkedIn', freehire: 'freehire' };
 
 /** "LinkedIn: in pausa fino alle 15:30." for sources a manual search skipped */
 export const skippedText = (skipped: PollSkip[] = []) =>

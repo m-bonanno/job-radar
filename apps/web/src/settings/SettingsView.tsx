@@ -78,6 +78,25 @@ export function SettingsView(props: { onChanged: () => void }) {
           hint={<>Gratuita: chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>. Jooble raccoglie gli annunci di molti siti.</>}
           onSave={(v) => update({ joobleKey: v })} />
         <div className="field">
+          <span>freehire</span>
+          <small className="hint">
+            Raccoglie gli annunci dalle pagine &quot;lavora con noi&quot; delle aziende. Gratuito e senza chiave, per uso
+            personale (<a href="https://freehire.me/terms" target="_blank" rel="noreferrer">termini</a>). Gli annunci che
+            freehire prende da LinkedIn sono esclusi.
+          </small>
+          <label className="check">
+            <input type="checkbox" checked={settings.freehire.enabled} disabled={linkedin.busy}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                void linkedin.run(async () => {
+                  await update({ freehireEnabled: enabled });
+                  return enabled ? 'freehire attivato.' : 'freehire spento.';
+                });
+              }} />
+            Cerca anche su freehire
+          </label>
+        </div>
+        <div className="field">
           <span>LinkedIn</span>
           <small className="hint">
             Legge le pagine pubbliche degli annunci di LinkedIn, piano e poche volte all'ora. I termini di LinkedIn non

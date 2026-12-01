@@ -11,6 +11,7 @@ const KEY = {
   telegramToken: 'secret:telegram.token',
   telegramChatId: 'secret:telegram.chatId',
   linkedinEnabled: 'option:linkedin.enabled',
+  freehireEnabled: 'option:freehire.enabled',
 } as const;
 
 const fromApp = (key: string) => getSetting(key)?.trim() || undefined;
@@ -23,6 +24,12 @@ export function linkedinEnabled(): boolean {
   return app !== undefined ? app === 'true' : config.linkedin.enabled;
 }
 
+/** freehire needs no key: on unless switched off in the app or with FREEHIRE_ENABLED=false */
+export function freehireEnabled(): boolean {
+  const app = fromApp(KEY.freehireEnabled);
+  return app !== undefined ? app === 'true' : config.freehire.enabled;
+}
+
 const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env' : null);
 
 export function appSettings(): AppSettings {
@@ -33,6 +40,7 @@ export function appSettings(): AppSettings {
       chatId: source(KEY.telegramChatId, config.telegram.chatId),
     },
     linkedin: { enabled: linkedinEnabled(), source: fromApp(KEY.linkedinEnabled) !== undefined ? 'app' : 'env' },
+    freehire: { enabled: freehireEnabled() },
   };
 }
 
@@ -57,5 +65,6 @@ export function updateSettings(body: unknown): string | undefined {
   if (token !== undefined) setSetting(KEY.telegramToken, token);
   if (chat !== undefined) setSetting(KEY.telegramChatId, chat);
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));
+  if (typeof b.freehireEnabled === 'boolean') setSetting(KEY.freehireEnabled, String(b.freehireEnabled));
   return undefined;
 }

@@ -1,6 +1,6 @@
 // Types shared by the server and the web UI (plain TS, no imports: both apps load it by relative path)
 
-export type SourceId = 'jooble' | 'linkedin';
+export type SourceId = 'jooble' | 'linkedin' | 'freehire';
 export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
 export type UserState = 'new' | 'saved' | 'applied' | 'hidden';
 
@@ -222,6 +222,7 @@ export interface AppSettings {
   jooble: { source: SettingSource };
   telegram: { token: SettingSource; chatId: SettingSource };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
+  freehire: { enabled: boolean };
 }
 
 /** PUT /api/settings: only the fields to change; '' clears the value set in the app */
@@ -230,6 +231,7 @@ export interface SettingsUpdate {
   telegramToken?: string;
   telegramChatId?: string;
   linkedinEnabled?: boolean;
+  freehireEnabled?: boolean;
 }
 
 export interface SourceStatus {

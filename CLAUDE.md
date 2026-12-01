@@ -34,7 +34,9 @@ Keep the code generic: no names, places or preferences of a specific candidate i
 
 - Indeed is deliberately not used (bot check: we never bypass bot protection).
 - LinkedIn: off by default (`LINKEDIN_ENABLED=true` in `.env` turns it on; the owner's install has it on). Public logged-out pages only, low frequency, backs off on 429/999/403/authwall.
-- Jooble: Italian key, host `it.jooble.org`. Adzuna was removed (paid).
+- Jooble: Italian key, host `it.jooble.org`; searches spaced 3-4 s apart (it answers 429 to bursts).
+- freehire.me: public API, no key, on by default; keyless use is allowed for personal, self-run tools. Skip its LinkedIn-sourced postings. Identify with the project User-Agent.
+- Subito, Bakeca and Indeed actively block automated clients (403, bot checks): never crawl them. Adzuna (free for personal job search) is on branch `claude/jovial-cori-c619b0`, waiting for keys.
 
 ## Commits and releases
 

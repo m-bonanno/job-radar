@@ -70,7 +70,7 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
                 <b>{s.label}</b>
                 <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : ''}`} aria-hidden="true" />
                 <span className="muted small">
-                  {!s.enabled ? (s.id === 'linkedin' ? 'spenta (Impostazioni)' : 'manca la chiave (Impostazioni)')
+                  {!s.enabled ? (s.id === 'jooble' ? 'manca la chiave (Impostazioni)' : 'spenta (Impostazioni)')
                     : s.running ? 'ricerca in corso…'
                     : [
                         s.lastRunAt ? timeAgo(s.lastRunAt) : 'mai',
