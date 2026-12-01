@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { COMPANY_WINDOW_DAYS, mapsSearchUrl } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
 import { Reasons } from './Reasons.tsx';
 
 /** Everything that is one click away: all reasons, the company check, the description, secondary actions */
 export function CardDetails(props: { id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void }) {
+  const transit = useContext(TransitContext);
   const { id, m, profile, track, maps, onChange } = props;
   const send = useAction(4000);
   const state = useAction(4000);
@@ -53,7 +55,7 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
         <p className="small"><strong>Stipendio:</strong> {m.pay.detail}</p>
       )}
 
-      <Commute m={m} profile={profile} onChange={onChange} />
+      {transit && <Commute m={m} profile={profile} onChange={onChange} />}
 
       {(m.status === 'scored' || m.trust !== null) && (
         <p className="muted small">

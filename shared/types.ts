@@ -199,6 +199,8 @@ export interface Status {
   llm: { healthy: boolean; state: ScorerState };
   pending: number;
   telegram: { configured: boolean };
+  /** Bus timetables imported (npm run transit:import): "Come arrivare" and the bus times are shown */
+  transit: { available: boolean };
   sources: SourceStatus[];
 }
 

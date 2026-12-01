@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { placeOf } from './lib/matches.ts';
+import { TransitContext } from './lib/transit.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
@@ -72,6 +73,7 @@ export function App() {
         </div>
       )}
 
+      <TransitContext.Provider value={status?.transit.available ?? false}>
       <main>
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
@@ -86,6 +88,7 @@ export function App() {
           <StatusView status={status} sent={sent} onRefresh={loadStatus} />
         )}
       </main>
+      </TransitContext.Provider>
 
       {status && <footer className="app-footer">Job Radar v{status.version}</footer>}
     </div>

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { skippedText } from '../lib/constants.ts';
+import { TransitContext } from '../lib/transit.ts';
 import { AreaPicker } from './AreaPicker.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
@@ -33,6 +34,7 @@ export function ProfileView(props: {
 }) {
   const { profile, telegramConfigured, seenPlaces, onSaved } = props;
   const [draft, setDraft] = useState(profile);
+  const transit = useContext(TransitContext);
   const saving = useAction(6000);
   const rescore = useAction();
   const [confirmRescore, setConfirmRescore] = useState(false);
@@ -82,11 +84,11 @@ export function ProfileView(props: {
         </label>
       </div>
 
-      <div className="section">
+      {transit && <div className="section">
         <h2>Spostamenti</h2>
         <p className="hint">Orari di lavoro usati per calcolare gli autobus di ogni annuncio (in Dettagli, «Come arrivare»). Puoi cambiarli annuncio per annuncio.</p>
         <CommuteSettings commute={draft.commute ?? DEFAULT_COMMUTE} onChange={(commute) => set('commute', commute)} />
-      </div>
+      </div>}
 
       <div className="section">
         <h2>Da evitare</h2>

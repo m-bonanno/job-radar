@@ -236,6 +236,7 @@ app.get('/api/status', async (): Promise<Status> => {
     llm: { healthy: await llmHealthy(), state: scorerState },
     pending: pendingCount(),
     telegram: { configured: telegramConfigured() },
+    transit: { available: loadNetwork() !== null },
     sources: sources.map((s) => ({
       id: s.id,
       label: s.label,

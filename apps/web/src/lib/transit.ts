@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import type { WorkplaceSource } from '../api.ts';
 
 /** How the workplace was found, after "Sede: ..." */
@@ -27,3 +28,6 @@ export function prettyStop(name: string): string {
 
 /** "09:00" -> "9:00" */
 export const hhmm = (t: string) => t.replace(/^0(\d)/, '$1');
+
+/** Bus timetables imported on the server: "Come arrivare" and the bus times are shown only then */
+export const TransitContext = createContext(false);
