@@ -1,7 +1,7 @@
 # job-radar with Docker. Linux, Docker Engine 25+ (or Docker Desktop with host networking enabled).
 #
 #   docker compose up -d                  # the app only (the LLM runs elsewhere, see LLM_BASE_URL in .env)
-#   docker compose --profile llm up -d    # the app and a local llama.cpp server on an NVIDIA GPU
+#   docker compose --profile llm up -d    # the app and the local AI on an NVIDIA GPU (llm-vulkan: AMD/Intel, llm-cpu: no GPU)
 #
 # Personal data stays on this machine, outside the image: ./data (database, timetables),
 # ./private (CVs, profiles) and .env (keys). See README, "Docker".
@@ -11,6 +11,19 @@
 # Through Docker's port mapping every request would come from the bridge address instead.
 
 name: job-radar
+
+# Settings shared by the llm variants below
+x-llm: &llm
+  network_mode: host
+  volumes:
+    # GGUF models (the app downloads them here); each one is served by its file name
+    - ${LLM_MODELS_DIR:-./models}:/models:ro
+    - ./deploy/llm-router.sh:/llm-router.sh:ro
+  entrypoint: [/bin/sh, /llm-router.sh]
+  # -ngl 99: every layer on the GPU. --sleep-idle-seconds: frees the GPU memory after 5 idle
+  # minutes; the model reloads on the next request
+  command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -ngl, "99", -c, "8192", -np, "1", --jinja, --sleep-idle-seconds, "300"]
+  restart: unless-stopped
 
 services:
   app:
@@ -39,32 +52,16 @@ services:
     restart: unless-stopped
     init: true
 
+  # The local AI: llama.cpp in router mode over the models folder, restarted when the app adds or
+  # removes a model. One of three variants, by graphics card (only one at a time: same port):
+  #   --profile llm         NVIDIA (CUDA; needs the NVIDIA Container Toolkit)
+  #   --profile llm-vulkan  AMD or Intel (Vulkan)
+  #   --profile llm-cpu     no graphics card (slower: prefer the "Leggero" model)
   llm:
+    <<: *llm
     profiles: [llm]
-    # llama.cpp's OpenAI-compatible server built with CUDA. Pin a build (e.g. server-cuda-b6000) for repeatable installs.
+    # Pin a build (e.g. server-cuda-b6000) for repeatable installs
     image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
-    network_mode: host
-    volumes:
-      # GGUF models (the app downloads them here); each one is served by its file name
-      - ${LLM_MODELS_DIR:-./models}:/models:ro
-      - ./deploy/llm-router.sh:/llm-router.sh:ro
-    # Router mode over /models, restarted when the app adds or removes a model
-    entrypoint: [/bin/sh, /llm-router.sh]
-    command:
-      - --host
-      - 127.0.0.1
-      - --port
-      - ${LLM_PORT:-8080}
-      - -ngl
-      - "99"
-      - -c
-      - "8192"
-      - -np
-      - "1"
-      - --jinja
-      # Frees the GPU memory after 5 idle minutes; the model reloads on the next request
-      - --sleep-idle-seconds
-      - "300"
     deploy:
       resources:
         reservations:
@@ -72,4 +69,16 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-    restart: unless-stopped
+
+  llm-vulkan:
+    <<: *llm
+    profiles: [llm-vulkan]
+    image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan}
+    devices:
+      - /dev/dri:/dev/dri
+
+  llm-cpu:
+    <<: *llm
+    profiles: [llm-cpu]
+    image: ${LLAMA_IMAGE_CPU:-ghcr.io/ggml-org/llama.cpp:server}
+    command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -c, "8192", -np, "1", --jinja, --sleep-idle-seconds, "300"]

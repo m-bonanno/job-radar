@@ -27,27 +27,31 @@ home address is used only to compute distances locally. The interface is in Ital
 
 ## Quick start (Docker)
 
-Linux with Docker Engine 25+ and, for the AI on the GPU, an NVIDIA card (8 GB for the
-recommended model) with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/).
+Linux with Docker Engine 25+. The AI runs best on a graphics card with 8 GB for the recommended
+model; pick the variant for yours:
+
+| Graphics card | Compose profile | Notes |
+|---|---|---|
+| NVIDIA | `llm` | needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) |
+| AMD or Intel | `llm-vulkan` | uses `/dev/dri` |
+| none | `llm-cpu` | works, but slowly: choose the "Leggero" model |
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
 cd job-radar
-cp .env.example .env      # add your Jooble key; Telegram is optional
-APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build
+touch .env                # optional: keys can be set from the app
+APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build   # or llm-vulkan / llm-cpu
 ```
 
 Open http://127.0.0.1:4317 and:
 
 1. create your profile (name, town, jobs to look for);
-2. **Stato → Modello AI**: download a model (the recommended one is 6.6 GB);
-3. **Profilo**: upload your CV (PDF), pick the zones, add your preferences.
+2. follow the **Per iniziare** list: download an AI model and add your free Jooble key
+   (**Impostazioni**), upload your CV (**Profilo**). Telegram and the home address are optional.
 
-The first search starts within the hour, or right away with **Stato → Cerca ora**.
-
-Without an NVIDIA GPU, leave out `--profile llm` and point `LLM_BASE_URL` in `.env` at any
-OpenAI-compatible server on your machine (llama.cpp, Ollama, LM Studio), e.g. on the CPU with the
-"Leggero" model. Released images are also on `ghcr.io/m-bonanno/job-radar`.
+The first search starts as soon as a source is on. Already running an OpenAI-compatible server
+(llama.cpp, Ollama, LM Studio)? Leave out the `llm` profile and set `LLM_BASE_URL` (and
+`LLM_MODEL`) in `.env`. Released images are also on `ghcr.io/m-bonanno/job-radar`.
 
 ### Docker details
 
