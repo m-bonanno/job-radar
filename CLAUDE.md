@@ -1,11 +1,13 @@
 # Job Radar
 
-Personal job-alert tool for one candidate (office/secretary roles first, retail second, Perugia area). It polls job sources, filters by rules, scores each posting with a **local** LLM, shows them in a local web UI and can post the best ones to a private Telegram channel. Single user, runs only on this PC. See README.md for the architecture.
+Open-source (MIT) job-alert tool for Italian job seekers. It polls job sources, filters by rules, scores each posting against a candidate profile and CV with a **local** LLM, shows them in a local web UI and can post the best ones to a private Telegram channel. Runs on the user's own PC; nothing personal leaves it. The owner's own install serves one candidate (office roles first, retail second): their profile lives in `private/`, never in the code. See README.md for the architecture.
+
+Keep the code generic: no names, places or preferences of a specific candidate in code, prompts or defaults (they belong in the profile). Italian wording is gender-neutral: role names with "/a" ("Segretario/a"), and the profile's name or impersonal phrasing instead of "la candidata".
 
 ## Language
 
 - Code, comments, commit messages, docs: **English**.
-- UI text, Telegram messages, LLM reasons: **Italian** (the users are Italian; the candidate is not technical).
+- UI text, Telegram messages, LLM reasons: **Italian** (the users are Italian and often not technical).
 - The owner chats in Italian.
 
 ## Layout
@@ -31,7 +33,7 @@ Personal job-alert tool for one candidate (office/secretary roles first, retail 
 ## Sources etiquette
 
 - Indeed is deliberately not used (bot check: we never bypass bot protection).
-- LinkedIn: public logged-out pages only, low frequency, backs off on 429/999/403/authwall.
+- LinkedIn: off by default (`LINKEDIN_ENABLED=true` in `.env` turns it on; the owner's install has it on). Public logged-out pages only, low frequency, backs off on 429/999/403/authwall.
 - Jooble: Italian key, host `it.jooble.org`. Adzuna was removed (paid).
 
 ## Commits and releases

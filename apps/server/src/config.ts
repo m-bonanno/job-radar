@@ -49,6 +49,10 @@ export const config = {
     token: env('TELEGRAM_BOT_TOKEN'),
     chatId: env('TELEGRAM_CHAT_ID'),
   },
+  linkedin: {
+    // Off unless asked for: LinkedIn's terms don't allow automated reading of its pages
+    enabled: env('LINKEDIN_ENABLED') === 'true',
+  },
   jooble: {
     apiKey: env('JOOBLE_API_KEY'),
     // Keys are per country: an Italian key only works on it.jooble.org
