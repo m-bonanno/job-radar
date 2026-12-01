@@ -1,4 +1,5 @@
 import { companyPostings, getCompany, normalize, saveCompany, setJobCompanyKey, type JobRow } from './db.ts';
+import { VERSION } from './config.ts';
 import { throttle } from './sources/http.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
@@ -9,6 +10,7 @@ import { throttle } from './sources/http.ts';
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const CACHE_DAYS = 30;
 const wait = throttle(1100);
+const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
 
 // Staffing agencies and aggregators: real companies, but the employer is someone else
 const AGENCIES = /\b(adecco|randstad|gi group|manpower|umana|openjobmetis|synergie|etjca|temporary|orienta|lavoropiu|during|e work|ework|start people|staff spa|maw|tempor|impiegando|jobtech|kelly)\b/;
@@ -24,6 +26,48 @@ function town(job: JobRow, fallback: string): string {
   return (job.location ?? fallback).split(/[,(]/)[0]!.trim() || fallback;
 }
 
+// Legal forms and filler words that say nothing about which company it is
+const NOISE = new Set(['srl', 'srls', 'spa', 'snc', 'sas', 'sapa', 'scarl', 'scrl', 'soc', 'societa', 'di', 'del', 'della', 'e', 'the', 'group', 'gruppo', 'italia', 'italy']);
+/**
+ * Is this map entry named like the company? Legal forms, filler words and the town name
+ * ("Canoa Club Perugia" is not "Università di Perugia") are ignored; short names don't count.
+ */
+export function sameName(company: string, osmName: string, where = ''): boolean {
+  const skip = new Set([...NOISE, ...normalize(where).split(' ')]);
+  const tokens = (name: string) => normalize(name).split(' ').filter((t) => t.length > 1 && !skip.has(t));
+  const a = tokens(company);
+  const b = tokens(osmName);
+  const [as, bs] = [a.join(' '), b.join(' ')];
+  if (as.length < 4 || bs.length < 4) return false;
+  const [shorter, longer] = as.length <= bs.length ? [as, bs] : [bs, as];
+  if (` ${longer} `.includes(` ${shorter} `)) return true;
+  return a.some((t) => t.length >= 4 && b.includes(t));
+}
+
+interface NominatimHit {
+  name?: string;
+  category?: string;
+  type?: string;
+  display_name: string;
+}
+
+// Streets, towns and areas share names with companies ("Via Rossi", "Corciano"): not a business
+const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natural', 'waterway', 'railway']);
+
+/** One Nominatim search; throws when the service doesn't answer properly (not cached then) */
+async function lookup(company: string, where: string): Promise<NominatimHit | undefined> {
+  await wait();
+  const params = new URLSearchParams({ format: 'jsonv2', limit: '5', countrycodes: 'it', q: `${company}, ${where}` });
+  const res = await fetch(`${NOMINATIM}?${params}`, {
+    headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
+  const hits = (await res.json()) as NominatimHit[];
+  if (!Array.isArray(hits)) throw new Error('Nominatim: unexpected answer');
+  return hits.find((h) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where));
+}
+
 export async function checkCompany(job: JobRow, defaultTown: string): Promise<CompanyCheck | null> {
   if (!job.company) return null;
   const where = town(job, defaultTown);
@@ -34,16 +78,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000;
   if (stale) {
     try {
-      await wait();
-      const params = new URLSearchParams({ format: 'jsonv2', limit: '3', countrycodes: 'it', q: `${job.company}, ${where}` });
-      const res = await fetch(`${NOMINATIM}?${params}`, {
-        headers: { 'User-Agent': 'job-radar/0.1 (personal job alert tool)', 'Accept-Language': 'it' },
-        signal: AbortSignal.timeout(15_000),
-      });
-      const hits = res.ok ? ((await res.json()) as { name?: string; type?: string; display_name: string }[]) : [];
-      // Only count hits that are actually named like the company (not a street or a town)
-      const name = normalize(job.company);
-      const hit = hits.find((h) => h.name && (normalize(h.name).includes(name) || name.includes(normalize(h.name))));
+      const hit = await lookup(job.company, where);
       saveCompany({
         key,
         found: hit ? 1 : 0,
@@ -52,8 +87,10 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
         address: hit ? hit.display_name.split(',').slice(0, 5).join(',').trim() : null,
       });
       cached = getCompany(key);
-    } catch {
-      // Lookup failed: judge without it, retry next time
+    } catch (err) {
+      // Service down or refusing: not cached, retried next time; judged without it ("lookup
+      // unavailable") unless an older answer is still in the cache
+      console.log('[company]', err instanceof Error ? err.message : err);
     }
   }
 
