@@ -12,7 +12,7 @@ Keep the code generic: no names, places or preferences of a specific candidate i
 
 ## Layout
 
-- `apps/server/src` — Fastify + `node:sqlite`, run **directly by Node 24 type stripping** (no build): only erasable TS syntax (no enums, namespaces, parameter properties). Key files: `index.ts` (routes, SSE), `access.ts` (host allowlist, CSRF checks, LAN Basic auth), `pipeline.ts` (polling + scorer loop + alerts), `db.ts` (schema, `addColumn` migrations, queries), `scorer.ts` (llama-server, JSON-schema output), `filters.ts`, `company.ts` / `geo.ts` (OpenStreetMap Nominatim, cached, shared 1 req/s throttle), `telegram.ts`, `profiles.ts` (validation, atomic writes), `sources/` (jooble, linkedin), `transit/` (bus timetables and routing).
+- `apps/server/src` — Fastify + `node:sqlite`, run **directly by Node 24 type stripping** (no build): only erasable TS syntax (no enums, namespaces, parameter properties). Key files: `index.ts` (routes, SSE), `access.ts` (host allowlist, CSRF checks, LAN Basic auth), `pipeline.ts` (polling + scorer loop + alerts), `db.ts` (schema, `addColumn` migrations, queries), `scorer.ts` (llama-server, JSON-schema output), `filters.ts`, `company.ts` / `geo.ts` (OpenStreetMap Nominatim, cached, shared 1 req/s throttle), `about.ts` (who the employer is: website, Wikipedia, Brave), `telegram.ts` / `messages.ts` / `bot.ts` (sending, message text, buttons via getUpdates, daily summary, follow-ups), `applications.ts`, `profiles.ts` (validation, atomic writes), `sources/` (jooble, linkedin, freehire, page.ts for links added by hand), `transit/` (bus timetables and routing).
 - `apps/web/src` — React + Vite, plain CSS with tokens (`styles/tokens.css`, `base.css`, `app.css`); feature folders `jobs/`, `profile/`, `status/`; `hooks/useLiveData.ts` (single SSE connection), `lib/`.
 - `shared/` — `types.ts` and `rules.ts` imported by both apps by relative path. Keep server and web in sync through these; don't duplicate thresholds or labels.
 - `deploy/` — systemd **user** units (`job-radar`, `job-radar-llm`) and `install.sh`.
@@ -21,7 +21,7 @@ Keep the code generic: no names, places or preferences of a specific candidate i
 
 - `private/` (CVs, `profiles/*.json` incl. the home address and coordinates) and `data/` (SQLite DB, timetable PDFs and derived data) are git-ignored.
 - `.env` holds secrets (Telegram token, Jooble key, UI password): never print their values.
-- The CV text goes only to the local LLM. Home coordinates never leave the machine: distances and routing are computed locally. Only company names, workplace addresses and bus-stop queries may go to OpenStreetMap.
+- The CV text goes only to the local LLM. Home coordinates never leave the machine: distances and routing are computed locally. Only company names, workplace addresses and bus-stop queries may go to OpenStreetMap; company names (and the job's town) to Wikipedia and, with the user's key, Brave Search; the company's own site (named in the posting) is read once. Telegram receives the alerts (brief mode: no AI reasons).
 
 ## Running
 

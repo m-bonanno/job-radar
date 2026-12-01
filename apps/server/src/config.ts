@@ -64,6 +64,10 @@ export const config = {
     // Keys are per country: an Italian key only works on it.jooble.org
     host: env('JOOBLE_HOST') ?? 'it.jooble.org',
   },
+  // Brave Search API (optional): web search on employers, for "Chi è l'azienda"
+  brave: {
+    apiKey: env('BRAVE_API_KEY'),
+  },
   llm: {
     baseUrl: (env('LLM_BASE_URL') ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, ''),
     model: env('LLM_MODEL') ?? 'local',

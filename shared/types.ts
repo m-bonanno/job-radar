@@ -131,6 +131,21 @@ export interface Notify {
   followUpDays?: number;
 }
 
+/** What public pages say about an employer (server side, cached per company and town) */
+export interface CompanyInfo {
+  checkedAt: string;
+  /** Its own website, when the posting's contact email or a link names it */
+  site?: { url: string; title?: string; description?: string; text?: string };
+  /** Its Italian Wikipedia page */
+  wiki?: { title: string; description?: string; extract: string; url: string };
+  /** Web search results (Brave Search, only with the user's key) */
+  web?: { title: string; url: string; snippet: string }[];
+  /** One or two sentences by the local AI on who it is */
+  about?: string;
+  /** The AI has summed up the sources (false: try again when the AI is back) */
+  summarized?: boolean;
+}
+
 /** A job as seen by one profile: the job, its score and what the user did with it */
 export interface Match {
   jobId: string;
@@ -165,6 +180,11 @@ export interface Match {
   trustNotes: string[];
   /** Address of the company from OpenStreetMap, when found */
   companyAddress: string | null;
+  /** Who the employer is, in a sentence or two (local AI, from its website, Wikipedia, web search) */
+  companyAbout: string | null;
+  /** The employer's own website and Wikipedia page, when found */
+  companySite: string | null;
+  companyWiki: string | null;
   /** Postings by the same company in the last COMPANY_WINDOW_DAYS days */
   companyPostings: number;
   telegramMessageId: number | null;
@@ -295,6 +315,7 @@ export type SettingSource = 'app' | 'env' | null;
 /** GET /api/settings: whether each key is set (never its value) */
 export interface AppSettings {
   jooble: { source: SettingSource };
+  brave: { source: SettingSource };
   telegram: { token: SettingSource; chatId: SettingSource };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
   freehire: { enabled: boolean };
@@ -303,6 +324,7 @@ export interface AppSettings {
 /** PUT /api/settings: only the fields to change; '' clears the value set in the app */
 export interface SettingsUpdate {
   joobleKey?: string;
+  braveKey?: string;
   telegramToken?: string;
   telegramChatId?: string;
   linkedinEnabled?: boolean;

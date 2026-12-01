@@ -1,11 +1,16 @@
 import { isStaffingAgency } from '../../../shared/rules.ts';
-import { companyPostings, getCompany, normalize, saveCompany, setJobCompanyKey, type JobRow } from './db.ts';
+import type { CompanyInfo } from '../../../shared/types.ts';
+import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize } from './about.ts';
+import {
+  companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey, type JobRow,
+} from './db.ts';
 import { coordsOf, haversineKm, nominatim, placeCoords, viewboxAround, type Coords, type NominatimHit } from './geo.ts';
 import { log } from './log.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
 // - OpenStreetMap (Nominatim): is there a business with this name in the town?
 //   Policy: max 1 request/second, identifying User-Agent, results cached (see geo.ts).
+// - Who it is: its own website, Wikipedia, web search (about.ts), cached the same way.
 // - Our own database: how many different postings this company published recently.
 
 const CACHE_DAYS = 30;
@@ -15,6 +20,7 @@ export interface CompanyCheck {
   name: string;
   isAgency: boolean;
   osm: { found: boolean; name?: string | null; type?: string | null; address?: string | null; coords?: Coords | null } | null;
+  info: CompanyInfo | null;
   recentPostings: { title: string; location: string | null }[];
 }
 
@@ -68,6 +74,29 @@ async function lookup(company: string, where: string, area: Coords | null): Prom
   return near[0];
 }
 
+/** What public pages say about the company: cached CACHE_DAYS, completed when a posting names its website */
+async function companyInfo(job: JobRow, where: string, key: string): Promise<CompanyInfo | null> {
+  const company = job.company!;
+  const cached = getCompanyInfo(key);
+  const posting = `${job.description ?? ''}\n${job.url}`;
+  try {
+    if (!cached || Date.now() - Date.parse(cached.checkedAt) > CACHE_DAYS * 86_400_000) {
+      const info = await lookupCompanyInfo(company, where, posting, (a, b) => sameName(a, b, where));
+      saveCompanyInfo(key, info);
+      return info;
+    }
+    const domain = cached.site ? undefined : companyDomain(company, posting);
+    if (domain && (await addSite(company, where, cached, domain))) saveCompanyInfo(key, cached);
+    else if (!cached.summarized && describeInfo(cached).length) {
+      await summarize(company, where, cached);
+      if (cached.summarized) saveCompanyInfo(key, cached);
+    }
+  } catch (err) {
+    log('[company] info:', err instanceof Error ? err.message : err);
+  }
+  return cached ?? null;
+}
+
 export async function checkCompany(job: JobRow, defaultTown: string): Promise<CompanyCheck | null> {
   if (!job.company) return null;
   const where = town(job, defaultTown);
@@ -103,6 +132,7 @@ export async function checkCompany(job: JobRow, defaultTown: string): Promise<Co
   return {
     name: job.company,
     isAgency: isStaffingAgency(job.company),
+    info: await companyInfo(job, where, key),
     osm: cached
       ? {
           found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address,
@@ -119,6 +149,10 @@ export function describeCheck(check: CompanyCheck | null): string {
   if (!check.osm) lines.push('OpenStreetMap: lookup unavailable.');
   else if (check.osm.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
   else lines.push('OpenStreetMap: not listed (no signal either way: most small businesses are missing).');
+  const info = check.info ? describeInfo(check.info) : [];
+  if (info.length) lines.push(...info);
+  else if (check.info) lines.push('Website, Wikipedia, web search: nothing found (no signal either way for a small business).');
+  if (check.info?.about) lines.push(`Summary: ${check.info.about}`);
   const n = check.recentPostings.length;
   lines.push(`Postings by this company seen in the last 3 weeks: ${n}`);
   if (n > 1) lines.push(...check.recentPostings.slice(0, 10).map((p) => `  - ${p.title}${p.location ? ` (${p.location})` : ''}`));

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { COMPANY_WINDOW_DAYS, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
-import type { AppStage, Application, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
+import type { AppStage, Application, CompanyInfo, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
@@ -142,6 +142,12 @@ addColumn('matches', 'bus_minutes', 'INTEGER');
 addColumn('matches', 'bus_key', 'TEXT');
 // Cover letter written for this job (JSON CoverLetter)
 addColumn('matches', 'letter', 'TEXT');
+// What public pages say about a company (JSON CompanyInfo), by the same key as companies
+db.exec(`CREATE TABLE IF NOT EXISTS company_info (
+  key        TEXT PRIMARY KEY,
+  info       TEXT NOT NULL,
+  checked_at TEXT NOT NULL
+)`);
 // 1 when the job's Telegram message has its own buttons (not a daily summary or an old message)
 addColumn('matches', 'telegram_buttons', 'INTEGER NOT NULL DEFAULT 0');
 // Application follow-up: when it was sent, where it stands, the user's notes, the reminder sent
@@ -602,7 +608,7 @@ export function requeueMatch(jobId: string, profileId: string): void {
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
   j.part_time, j.posting_address, j.posting_lat, j.facts`;
 // Company columns used for the workplace
-const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat`;
+const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info`;
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
@@ -619,6 +625,7 @@ export function listMatches(profileId: string, limit = 500): MatchView[] {
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
      LEFT JOIN companies c ON c.key = j.company_key
+     LEFT JOIN company_info ci ON ci.key = j.company_key
      LEFT JOIN recent r ON r.company_norm = j.company_norm
      WHERE m.profile_id = ?
      ORDER BY j.first_seen_at DESC LIMIT ?`,
@@ -635,6 +642,7 @@ export function getMatch(jobId: string, profileId: string, withDescription = fal
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
      LEFT JOIN companies c ON c.key = j.company_key
+     LEFT JOIN company_info ci ON ci.key = j.company_key
      WHERE m.job_id = ? AND m.profile_id = ?`,
   ).get(companySince(), jobId, profileId) as Record<string, unknown> | undefined;
   if (!row) return undefined;
@@ -687,6 +695,7 @@ function toView(r: Record<string, unknown>): MatchView {
     trust: r.trust as number | null,
     trustNotes: parse(r.trust_notes),
     companyAddress: (r.company_address as string | null) ?? null,
+    ...companyLinks(r.company_info),
     companyPostings: Number(r.company_postings ?? 0),
     telegramMessageId: r.telegram_message_id as number | null,
     retryAfter: (r.retry_after as string | null) ?? null,
@@ -701,6 +710,23 @@ function toView(r: Record<string, unknown>): MatchView {
   };
   view.pay = payView({ ...view, facts, roles });
   return view;
+}
+
+function companyLinks(json: unknown): Pick<MatchView, 'companyAbout' | 'companySite' | 'companyWiki'> {
+  const info = typeof json === 'string' ? (JSON.parse(json) as CompanyInfo) : undefined;
+  return { companyAbout: info?.about ?? null, companySite: info?.site?.url ?? null, companyWiki: info?.wiki?.url ?? null };
+}
+
+export function getCompanyInfo(key: string): CompanyInfo | undefined {
+  const r = db.prepare('SELECT info FROM company_info WHERE key = ?').get(key) as { info: string } | undefined;
+  return r ? (JSON.parse(r.info) as CompanyInfo) : undefined;
+}
+
+export function saveCompanyInfo(key: string, info: CompanyInfo): void {
+  db.prepare(
+    `INSERT INTO company_info (key, info, checked_at) VALUES (?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET info = excluded.info, checked_at = excluded.checked_at`,
+  ).run(key, JSON.stringify(info), info.checkedAt);
 }
 
 /** Best known workplace: typed by the user, the company on the map (not a staffing agency), the posting, else the area */

@@ -40,9 +40,16 @@ gratuita di Jooble. Problemi o idee? Apri una [issue](../../issues), anche in it
 - **AI scoring** with a local model (llama.cpp): fit 0-100, reasons, red flags, roles, how
   genuine the posting looks; pay, contract, hours, CCNL, experience and perks read from the text.
 - **Pay**: shown as written, or estimated from the CCNL Commercio minimums (marked "stima").
-- **Web UI**: live list, filters, saved and applied jobs, profile and CV upload, AI model
-  download, several profiles.
-- **Telegram alerts** above a score threshold, only for postings found after alerts are on.
+- **Who the employer is**: its own website (from the posting's email or links), its Wikipedia
+  page and, with an optional [Brave Search](https://brave.com/search/api/) key, a web search,
+  summed up by the local AI in a sentence and used to judge how genuine the posting looks.
+- **Web UI**: live list with the jobs new since your last visit on top, filters, saved jobs,
+  profile and CV upload, AI model download, several profiles; cover letters written from the CV;
+  jobs added by hand (pasted text or link).
+- **Applications**: the day you applied, where it stands, notes, and a reminder to follow up
+  when there's no answer.
+- **Telegram alerts** above a score threshold (one message per job with buttons, or a daily
+  summary), only for postings found after alerts are on; follow-up reminders.
 - **Bus routes** ("Come arrivare"): door to door by urban bus, from local timetables. Currently
   only Perugia's (see [Bus routes](#bus-routes-come-arrivare)); hidden when no timetable is imported.
 
@@ -104,6 +111,8 @@ The first search starts as soon as a source is on. Already running an OpenAI-com
 - OpenStreetMap (Nominatim, Overpass) receives only company names, workplace addresses, town
   names and bus stop names. Hugging Face receives only model downloads.
 - Job sources (Jooble, freehire, LinkedIn if enabled) receive the searches: job titles and towns.
+- Wikipedia and, with a key, Brave Search receive company names (and the job's town); the
+  company's own website, when the posting names it, is read once a month at most.
   A job added by link is read from that link once, like opening it in a browser.
 - **Telegram** (optional): the alerts go through Telegram's servers. A full message holds the
   posting, its score and the AI's reasons, which can mention the candidate's first name and past

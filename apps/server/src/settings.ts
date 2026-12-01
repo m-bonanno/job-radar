@@ -8,6 +8,7 @@ import { getSetting, setSetting } from './db.ts';
 
 const KEY = {
   joobleKey: 'secret:jooble.apiKey',
+  braveKey: 'secret:brave.apiKey',
   telegramToken: 'secret:telegram.token',
   telegramChatId: 'secret:telegram.chatId',
   linkedinEnabled: 'option:linkedin.enabled',
@@ -17,6 +18,7 @@ const KEY = {
 const fromApp = (key: string) => getSetting(key)?.trim() || undefined;
 
 export const joobleKey = () => fromApp(KEY.joobleKey) ?? config.jooble.apiKey;
+export const braveKey = () => fromApp(KEY.braveKey) ?? config.brave.apiKey;
 export const telegramToken = () => fromApp(KEY.telegramToken) ?? config.telegram.token;
 export const telegramChatId = () => fromApp(KEY.telegramChatId) ?? config.telegram.chatId;
 export function linkedinEnabled(): boolean {
@@ -35,6 +37,7 @@ const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env
 export function appSettings(): AppSettings {
   return {
     jooble: { source: source(KEY.joobleKey, config.jooble.apiKey) },
+    brave: { source: source(KEY.braveKey, config.brave.apiKey) },
     telegram: {
       token: source(KEY.telegramToken, config.telegram.token),
       chatId: source(KEY.telegramChatId, config.telegram.chatId),
@@ -49,6 +52,7 @@ const TOKEN = /^\d{5,12}:[A-Za-z0-9_-]{30,}$/;
 /** A channel or group id ("-100…"), a user id, or a public @channel name */
 const CHAT = /^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/;
 const JOOBLE = /^[A-Za-z0-9-]{20,64}$/;
+const BRAVE = /^[A-Za-z0-9_-]{20,64}$/;
 
 /** Apply what the UI sent ('' clears the app value); returns an Italian error message, or undefined */
 export function updateSettings(body: unknown): string | undefined {
@@ -56,12 +60,15 @@ export function updateSettings(body: unknown): string | undefined {
   const b = body as SettingsUpdate;
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : undefined);
   const jooble = text(b.joobleKey);
+  const brave = text(b.braveKey);
   const token = text(b.telegramToken);
   const chat = text(b.telegramChatId);
   if (jooble && !JOOBLE.test(jooble)) return 'La chiave Jooble non sembra valida (lettere, numeri e trattini)';
+  if (brave && !BRAVE.test(brave)) return 'La chiave Brave Search non sembra valida (lettere, numeri e trattini)';
   if (token && !TOKEN.test(token)) return 'Il token Telegram non sembra valido: è come 123456789:AAE… (lo dà @BotFather)';
   if (chat && !CHAT.test(chat)) return "L'ID della chat Telegram non sembra valido: è come -1001234567890 oppure @nomecanale";
   if (jooble !== undefined) setSetting(KEY.joobleKey, jooble);
+  if (brave !== undefined) setSetting(KEY.braveKey, brave);
   if (token !== undefined) setSetting(KEY.telegramToken, token);
   if (chat !== undefined) setSetting(KEY.telegramChatId, chat);
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));

@@ -9,6 +9,14 @@ import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
 import { Reasons } from './Reasons.tsx';
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
+
 /** Everything that is one click away: all reasons, the company check, the description, secondary actions */
 export function CardDetails(props: { id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void }) {
   const transit = useContext(TransitContext);
@@ -43,11 +51,23 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
       {m.status === 'scored' && (m.company || m.trustNotes.length > 0) && (
         <div className="company">
           <h4>Azienda{m.company ? `: ${m.company}` : ''}</h4>
-          {m.companyAddress ? (
+          {m.companyAbout && <p className="company-about">{m.companyAbout}</p>}
+          {(m.companySite || m.companyWiki) && (
+            <p className="company-links">
+              {m.companySite && (
+                <a href={m.companySite} target="_blank" rel="noreferrer"><Icon d={ICON.external} /> {hostOf(m.companySite)}</a>
+              )}
+              {m.companyWiki && (
+                <a href={m.companyWiki} target="_blank" rel="noreferrer"><Icon d={ICON.external} /> Wikipedia</a>
+              )}
+            </p>
+          )}
+          {/* Not found on the map says nothing (most small businesses aren't there): only a found address is shown */}
+          {m.companyAddress && (
             <p>Sede trovata su OpenStreetMap:{' '}
               <a href={mapsSearchUrl(m.companyAddress)} target="_blank" rel="noreferrer">{m.companyAddress}</a>
             </p>
-          ) : m.company && <p className="muted">Nessuna sede trovata su OpenStreetMap.</p>}
+          )}
           {m.companyPostings > 1 && (
             <p className="muted">{m.companyPostings} annunci di {m.company} nelle ultime {weeks} settimane</p>
           )}

@@ -70,8 +70,9 @@ Separately, rate "trust" from 0 to 100: how genuine and concrete the posting its
 - 50-79: real but thin posting (few details, generic text).
 - 20-49: suspicious: no identifiable employer or office, vague or copy-paste duties, one "consulting" company posting many unrelated roles at once (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
 - 0-19: likely scam or disguised commission-only sales / pyramid scheme.
-Use the COMPANY CHECK section as evidence. A company found on the map is a good sign; a company NOT found on the map
-means nothing (most small businesses are missing): never mention it in "trustNotes" or "redFlags".
+Use the COMPANY CHECK section as evidence. A company found on the map, its own website or a Wikipedia page matching it
+are good signs; a company NOT found on the map or online means nothing (most small businesses are missing): never
+mention that in "trustNotes" or "redFlags".
 Put the evidence behind the trust rating in "trustNotes" (Italian, max 3 short sentences).
 
 Separately, list in "roles" the 1 to 3 roles the posting actually hires for, chosen from the allowed list, most specific first.

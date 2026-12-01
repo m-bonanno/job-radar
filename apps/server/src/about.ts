@@ -1,0 +1,180 @@
+import * as cheerio from 'cheerio';
+import type { CompanyInfo } from '../../../shared/types.ts';
+import { VERSION } from './config.ts';
+import { getSetting, setSetting } from './db.ts';
+import { log } from './log.ts';
+import { askJson } from './scorer.ts';
+import { braveKey } from './settings.ts';
+import { companyDomain, titleMatches } from './site.ts';
+
+export { companyDomain };
+
+// Who the employer is, from public pages: the company's own website (its domain read off the
+// posting's contact email or a link in it), its Italian Wikipedia page, and, with a Brave Search
+// key, a web search. Only the company name (and town) or the company's own site go out. The local
+// AI then sums it up in a sentence or two, used in the card and as evidence for the trust rating.
+
+const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---- the company's website ---------------------------------------------------------------
+
+async function readSite(domain: string): Promise<CompanyInfo['site']> {
+  for (const url of [`https://${domain}/`, `https://www.${domain}/`]) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html', 'Accept-Language': 'it' },
+        signal: AbortSignal.timeout(15_000),
+        redirect: 'follow',
+      });
+      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) continue;
+      const $ = cheerio.load((await res.text()).slice(0, 1_000_000));
+      const meta = (name: string) => $(`meta[name="${name}"], meta[property="${name}"]`).attr('content')?.trim();
+      $('script, style, noscript, nav, header, footer, form, svg, iframe').remove();
+      const text = $('main').first().text() || $('body').text();
+      return {
+        url: res.url || url,
+        title: clip($('title').first().text().trim(), 160) || undefined,
+        description: clip(meta('description') ?? meta('og:description') ?? '', 400) || undefined,
+        text: clip(text.replace(/\s+/g, ' ').trim(), 1500) || undefined,
+      };
+    } catch {
+      // not reachable this way: try the next
+    }
+  }
+  return undefined;
+}
+
+// ---- Wikipedia -----------------------------------------------------------------------------
+
+/** What a page about a company tends to say of itself */
+const COMPANY_WORDS = /aziend|societ|impres|grupp|agenzia|multinazional|cooperativ|catena|marchio|holding|banca|compagnia|supermercat|distribuzion|produttore|industria|fabbrica|S\.p\.A|retail|negozi/i;
+
+async function wikipedia(company: string, sameName: (a: string, b: string) => boolean): Promise<CompanyInfo['wiki']> {
+  const api = new URL('https://it.wikipedia.org/w/api.php');
+  api.search = new URLSearchParams({ action: 'query', list: 'search', srsearch: company, srlimit: '3', format: 'json', srnamespace: '0' }).toString();
+  const headers = { 'User-Agent': USER_AGENT, 'Api-User-Agent': USER_AGENT };
+  const res = await fetch(api, { headers, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Wikipedia HTTP ${res.status}`);
+  const hits = ((await res.json()) as { query?: { search?: { title: string }[] } }).query?.search ?? [];
+  for (const { title } of hits.filter((h) => titleMatches(company, h.title, sameName))) {
+    const r = await fetch(`https://it.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`, {
+      headers, signal: AbortSignal.timeout(15_000),
+    });
+    if (!r.ok) continue;
+    const page = (await r.json()) as {
+      type?: string; title: string; description?: string; extract?: string; content_urls?: { desktop?: { page?: string } };
+    };
+    if (page.type === 'disambiguation' || !page.extract) continue;
+    if (!COMPANY_WORDS.test(`${page.description ?? ''} ${page.extract.slice(0, 300)}`)) continue;
+    return {
+      title: page.title,
+      description: page.description,
+      extract: clip(page.extract, 600),
+      url: page.content_urls?.desktop?.page ?? `https://it.wikipedia.org/wiki/${encodeURIComponent(title)}`,
+    };
+  }
+  return undefined;
+}
+
+// ---- Brave Search (optional, with the user's key) -------------------------------------------
+
+/** Searches a month at most: Brave's monthly free credit covers about 1000 */
+const BRAVE_MONTHLY = 900;
+let lastBraveAt = 0;
+
+async function braveSearch(company: string, town: string): Promise<CompanyInfo['web']> {
+  const key = braveKey();
+  if (!key) return undefined;
+  const month = new Date().toISOString().slice(0, 7);
+  const usedKey = `braveSearches:${month}`;
+  const used = Number(getSetting(usedKey) ?? 0);
+  if (used >= BRAVE_MONTHLY) return undefined;
+  await sleep(lastBraveAt + 1200 - Date.now());
+  lastBraveAt = Date.now();
+  setSetting(usedKey, String(used + 1));
+  const url = new URL('https://api.search.brave.com/res/v1/web/search');
+  url.search = new URLSearchParams({ q: `"${company}" ${town}`, country: 'IT', search_lang: 'it', count: '5' }).toString();
+  const res = await fetch(url, {
+    headers: { 'X-Subscription-Token': key, Accept: 'application/json', 'User-Agent': USER_AGENT },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Brave Search HTTP ${res.status}`);
+  const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
+  const text = (html: string) => cheerio.load(`<p>${html}</p>`).text();
+  return results.slice(0, 5).map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }));
+}
+
+// ---- together ------------------------------------------------------------------------------
+
+const ABOUT_SYSTEM = `You read what public pages say about one employer named in a job posting: its website, its
+Italian Wikipedia page, web search results. In "about" write in Italian one or two short sentences (max ~40 words) on
+who it is: what it does, its sector, how big, where. Only what the sources say about THIS company (same name, same
+place); if they are about something else or say nothing useful, write "". Never invent. Reply with JSON only.`;
+
+/** Sources as text, for the summary and for the scorer's COMPANY CHECK */
+export function describeInfo(info: CompanyInfo): string[] {
+  const lines: string[] = [];
+  if (info.site) {
+    lines.push(`Own website (from the posting's contact): ${info.site.url}${info.site.title ? ` — "${info.site.title}"` : ''}`
+      + `${info.site.description ? `: ${info.site.description}` : ''}`);
+  }
+  if (info.wiki) lines.push(`Italian Wikipedia page "${info.wiki.title}"${info.wiki.description ? ` (${info.wiki.description})` : ''}: ${info.wiki.extract}`);
+  for (const r of info.web ?? []) lines.push(`Web result: ${r.title} (${new URL(r.url).hostname}): ${r.snippet}`);
+  return lines;
+}
+
+/**
+ * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Throws when
+ * a lookup failed and nothing was found (then it isn't cached and is tried again later).
+ */
+export async function lookupCompanyInfo(
+  company: string,
+  town: string,
+  posting: string,
+  sameName: (a: string, b: string) => boolean,
+): Promise<CompanyInfo> {
+  const info: CompanyInfo = { checkedAt: new Date().toISOString() };
+  const failures: unknown[] = [];
+  const attempt = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await fn();
+    } catch (err) {
+      failures.push(err);
+      log('[about]', company, err instanceof Error ? err.message : err);
+      return undefined;
+    }
+  };
+  const domain = companyDomain(company, posting);
+  if (domain) info.site = await attempt(() => readSite(domain));
+  info.web = await attempt(() => braveSearch(company, town));
+  info.wiki = await attempt(() => wikipedia(company, sameName));
+  if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
+  await summarize(company, town, info);
+  return info;
+}
+
+/** The company's website, read when a later posting names it and the cached lookup had none */
+export async function addSite(company: string, town: string, info: CompanyInfo, domain: string): Promise<boolean> {
+  const site = await readSite(domain).catch(() => undefined);
+  if (!site) return false;
+  info.site = site;
+  await summarize(company, town, info);
+  return true;
+}
+
+/** The AI's one or two sentences, when there is something to sum up (left out if the AI is unavailable) */
+export async function summarize(company: string, town: string, info: CompanyInfo): Promise<void> {
+  const sources = describeInfo(info);
+  if (!sources.length) return;
+  try {
+    const out = await askJson<{ about: string }>(ABOUT_SYSTEM, `EMPLOYER: ${company} (${town})\n\n${sources.join('\n\n')}`, 'company_about', {
+      type: 'object', properties: { about: { type: 'string', maxLength: 320 } }, required: ['about'],
+    }, 200);
+    info.about = out.about.trim() || undefined;
+    info.summarized = true;
+  } catch (err) {
+    log('[about] summary:', err instanceof Error ? err.message : err);
+  }
+}
