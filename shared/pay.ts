@@ -25,31 +25,118 @@ export const CONTRACT_LABEL: Record<ContractKind, string> = {
 export const WORK_MODES: readonly WorkMode[] = ['sede', 'ibrido', 'remoto'];
 export const WORK_MODE_LABEL: Record<WorkMode, string> = { sede: 'In sede', ibrido: 'Ibrido', remoto: 'Da remoto' };
 
-/**
- * CCNL Terziario, Distribuzione e Servizi (Confcommercio): monthly gross minimum (paga base +
- * contingenza, full time, 40 h/week, 14 payments a year) by level, index 0 = quadro.
- * Tables in force from 1 November 2026; next step 1 February 2027 (update then).
- */
-const COMMERCIO_MONTHLY = [3044.98, 2558.8, 2280.93, 2022.31, 1816.68, 1689.63, 1568.09, 1420.2];
-const COMMERCIO_SINCE = 'novembre 2026';
-const COMMERCIO_PAYMENTS = 14;
-/** Payments a year assumed for other contracts (tredicesima only) */
+/** Payments a year assumed when the contract isn't known (tredicesima only) */
 const DEFAULT_PAYMENTS = 13;
 const FULL_TIME_HOURS = 40;
 
 /**
- * Usual CCNL Commercio level for a role (the JOB_ROLES label), used only to estimate when the
- * posting gives neither pay nor level. Roles usually under other contracts (hotels, restaurants,
- * call centres, factories) are left out: no estimate is better than a wrong one.
+ * A collective agreement's monthly gross minimums (full time, 40 h/week, paga base plus
+ * contingenza/EDR where those are separate) by level, in force from each step's date. Sources:
+ * the published tables (ilccnl.it, leggeinchiaro.it, lexplain.it, money.it, dottrinalavoro.it),
+ * checked in December 2026. Add the next step when it's published.
  */
-const ROLE_LEVEL: Record<string, number> = {
-  'Segretario/a': 4, 'Receptionist': 4, 'Impiegato/a amministrativo/a': 4, 'Addetto/a front office': 4,
-  'Addetto/a back office': 4, 'Addetto/a accoglienza': 5, 'Centralinista': 5, 'Addetto/a inserimento dati': 5,
-  'Contabile': 3, 'Customer care': 4, 'Commesso/a': 4, 'Addetto/a vendite': 4, 'Cassiere/a': 4, 'Banconista': 4,
-  'Scaffalista': 5, 'Magazziniere/a': 5, 'Addetto/a logistica': 5,
-};
+interface CcnlTable {
+  name: string;
+  /** Matched against the CCNL named in the posting */
+  match: RegExp;
+  payments: number;
+  steps: { from: string; label: string; levels: Record<string, number> }[];
+  /**
+   * Usual level for a role (a JOB_ROLES label) under this contract. Only roles where the level is
+   * fairly certain: no estimate is better than a wrong one.
+   */
+  roles: Record<string, string>;
+  /** Used for those roles even when the posting names no CCNL */
+  default?: boolean;
+}
 
-const isCommercio = (ccnl: string | null | undefined) => !!ccnl && /commerci|terziari|distribuzion|confcommercio/i.test(ccnl);
+const CCNL: CcnlTable[] = [
+  {
+    name: 'Pubblici esercizi', match: /pubblici esercizi|fipe|ristorazion/i, payments: 14, default: true,
+    steps: [{
+      from: '2026-06-01', label: 'giugno 2026',
+      levels: { QA: 2537.97, QB: 2341.62, '1': 2107.67, '2': 1916.34, '3': 1800.73, '4': 1692.69, '5': 1580.09, '6S': 1514.82, '6': 1491.57, '7': 1390.2 },
+    }],
+    roles: { 'Cameriere/a': '5', 'Barista': '5', 'Aiuto cuoco/a': '5' },
+  },
+  {
+    name: 'Turismo (alberghi)', match: /turismo|alberg|federalberghi/i, payments: 14,
+    steps: [{
+      from: '2026-05-01', label: 'maggio 2026',
+      levels: { QA: 2491.82, QB: 2307.53, '1': 2084.71, '2': 1905.4, '3': 1797.04, '4': 1695.69, '5': 1590.27, '6S': 1529.13, '6': 1507.45, '7': 1412.6 },
+    }],
+    roles: {},
+  },
+  {
+    name: 'Studi professionali', match: /studi professionali|confprofessioni/i, payments: 14,
+    steps: [{
+      from: '2026-12-01', label: 'dicembre 2026',
+      levels: { Q: 2436.76, '1': 2156.38, '2': 1878.26, '3S': 1742.2, '3': 1726.37, '4S': 1674.1, '4': 1614.12, '5': 1502.19 },
+    }],
+    roles: {},
+  },
+  {
+    name: 'Metalmeccanico industria', match: /metalmeccanic|federmeccanica/i, payments: 13,
+    steps: [{
+      from: '2026-06-01', label: 'giugno 2026',
+      levels: { D1: 1784.94, D2: 1979.37, C1: 2022.12, C2: 2064.88, C3: 2211.43, B1: 2370.33, B2: 2542.98, B3: 2838.99, A1: 2907.01 },
+    }],
+    roles: {},
+  },
+  {
+    name: 'Multiservizi', match: /multiservizi|pulizi|servizi integrati/i, payments: 14, default: true,
+    steps: [{
+      from: '2026-10-01', label: 'ottobre 2026',
+      levels: { Q: 2337.11, '7': 2182.11, '6': 1954.56, '5': 1670.94, '4': 1572.03, '3': 1488.38, '2': 1413.5, '1': 1338.83 },
+    }],
+    roles: { 'Addetto/a pulizie': '2' },
+  },
+  // Last: "Confcommercio" also appears in the names of the tourism contracts above
+  {
+    name: 'Commercio', match: /commerci|terziari|distribuzion|confcommercio/i, payments: 14, default: true,
+    steps: [
+      {
+        from: '2026-11-01', label: 'novembre 2026',
+        levels: { Q: 3044.98, '1': 2558.8, '2': 2280.93, '3': 2022.31, '4': 1816.68, '5': 1689.63, '6': 1568.09, '7': 1420.2 },
+      },
+      {
+        from: '2027-02-01', label: 'febbraio 2027',
+        levels: { Q: 3114.42, '1': 2621.36, '2': 2335.06, '3': 2068.56, '4': 1856.68, '5': 1725.77, '6': 1600.54, '7': 1447.98 },
+      },
+    ],
+    roles: {
+      'Segretario/a': '4', 'Receptionist': '4', 'Impiegato/a amministrativo/a': '4', 'Addetto/a front office': '4',
+      'Addetto/a back office': '4', 'Addetto/a accoglienza': '5', 'Centralinista': '5', 'Addetto/a inserimento dati': '5',
+      'Contabile': '3', 'Customer care': '4', 'Commesso/a': '4', 'Addetto/a vendite': '4', 'Cassiere/a': '4',
+      'Banconista': '4', 'Scaffalista': '5', 'Magazziniere/a': '5', 'Addetto/a logistica': '5',
+    },
+  },
+];
+
+export const ccnlOf = (name: string | null | undefined) => (name ? CCNL.find((c) => c.match.test(name)) : undefined);
+
+/** "4° livello" -> "4", "3 super" -> "3S", "quadro" -> "Q", "D1" -> "D1"; also old numeric values */
+export function normalizeLevel(level: string | number | null | undefined): string | null {
+  if (level === null || level === undefined) return null;
+  const s = String(level).toUpperCase().replace(/LIVELLO|LIV\.?|°|º/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  if (/^QUADRO( A)?$/.test(s)) return 'Q';
+  if (s === '0') return 'Q';
+  const m = /^(Q[AB]?|[A-D]\d|\d)\s*(S|SUPER)?$/.exec(s);
+  return m ? `${m[1]}${m[2] ? 'S' : ''}` : null;
+}
+
+/** Shown name of a level: "4° livello", "3° super", "livello D1", "quadro" */
+export function levelName(level: string): string {
+  if (/^Q/.test(level)) return level === 'Q' ? 'quadro' : `quadro ${level.slice(1)}`;
+  const m = /^(\d)(S?)$/.exec(level);
+  return m ? `${m[1]}° ${m[2] ? 'super' : 'livello'}` : `livello ${level}`;
+}
+
+/** The step in force today */
+function currentStep(c: CcnlTable, today = new Date().toISOString().slice(0, 10)) {
+  return [...c.steps].reverse().find((s) => s.from <= today) ?? c.steps[0]!;
+}
 
 const PERIOD_WORDS: [PayPeriod, RegExp][] = [
   ['hour', /\b(or[ae]|orari[ao]?|\/\s*h)\b/i],
@@ -107,31 +194,45 @@ export function payView(job: PayInput): PayView | null {
   const facts = job.facts;
   const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : null;
   const partTime = job.partTime || (hours !== null && hours < FULL_TIME_HOURS) || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`);
-  const payments = isCommercio(facts?.ccnl) ? COMMERCIO_PAYMENTS : DEFAULT_PAYMENTS;
+  const stated = ccnlOf(facts?.ccnl);
+  const payments = stated?.payments ?? DEFAULT_PAYMENTS;
 
   const pay = facts?.pay ?? parsePay(job.salary);
   if (pay) return postedPay(pay, payments, hours);
 
-  // Estimate: the level the posting states (Commercio only), else the usual one for the role
-  const statedLevel = isCommercio(facts?.ccnl) && facts?.level !== null && facts?.level !== undefined ? facts.level : null;
-  const otherCcnl = facts?.ccnl && !isCommercio(facts.ccnl);
-  const level = statedLevel ?? (otherCcnl ? undefined : job.roles.map((r) => ROLE_LEVEL[r]).find((l) => l !== undefined));
-  const monthly = level === undefined ? undefined : COMMERCIO_MONTHLY[level];
-  if (monthly === undefined || level === undefined) return null;
+  // Estimate: the CCNL named in the posting (its stated level, else the role's usual one there),
+  // else the contract usually applied to the role
+  const statedLevel = normalizeLevel(facts?.level);
+  let table: CcnlTable | undefined;
+  let level: string | undefined;
+  let why: string;
+  if (stated) {
+    table = stated;
+    level = statedLevel && stated.steps[0]!.levels[statedLevel] !== undefined
+      ? statedLevel : job.roles.map((r) => stated.roles[r]).find(Boolean);
+    why = level === statedLevel ? "indicato nell'annuncio" : `tipico per ${job.roles.find((r) => stated.roles[r] === level)?.toLowerCase()}`;
+  } else if (facts?.ccnl) {
+    return null; // a contract we have no table for
+  } else {
+    const role = job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
+    table = role ? CCNL.find((c) => c.default && c.roles[role]) : undefined;
+    level = role ? table?.roles[role] : undefined;
+    why = `tipico per ${role?.toLowerCase()}`;
+  }
+  if (!table || !level) return null;
+  const step = currentStep(table);
+  const monthly = step.levels[level];
+  if (monthly === undefined) return null;
 
   const share = hours ? hours / FULL_TIME_HOURS : 1;
-  const ral = monthly * COMMERCIO_PAYMENTS * share;
-  const levelName = level === 0 ? 'quadro' : `${level}° livello`;
-  const basis = statedLevel !== null
-    ? `il ${levelName} indicato nell'annuncio`
-    : `il ${levelName}, quello tipico per ${job.roles.find((r) => ROLE_LEVEL[r] === level)?.toLowerCase()}`;
+  const ral = monthly * table.payments * share;
   const time = hours
     ? ` per ${hours} ore a settimana`
     : partTime ? ' a tempo pieno (per un part-time va ridotta in proporzione alle ore)' : '';
   return {
     label: `RAL ~${thousands(ral)}${partTime && !hours ? ' tempo pieno' : ''}`,
-    detail: `Stima, non scritta nell'annuncio: minimo del CCNL Commercio per ${basis}${time}, `
-      + `${COMMERCIO_PAYMENTS} mensilità (tabelle da ${COMMERCIO_SINCE}), cioè circa ${euro(monthly * share)} € lordi al mese.`,
+    detail: `Stima, non scritta nell'annuncio: minimo del CCNL ${table.name} per il ${levelName(level)} (${why})${time}, `
+      + `${table.payments} mensilità (tabelle da ${step.label}), cioè circa ${euro(monthly * share)} € lordi al mese.`,
     estimated: true,
     ral: [Math.round(ral), Math.round(ral)],
   };

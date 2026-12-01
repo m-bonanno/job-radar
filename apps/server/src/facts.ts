@@ -1,4 +1,4 @@
-import { BENEFITS, CONTRACT_KINDS, WORK_MODES } from '../../../shared/pay.ts';
+import { BENEFITS, CONTRACT_KINDS, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
 import type { JobFacts, PayAmount } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { askJson } from './scorer.ts';
@@ -12,7 +12,7 @@ when the posting doesn't say something, use null (or an empty list).
   min and max in euro (same value when there is one figure; "1.200" means 1200); period: year, month, day or hour;
   net true for "netto/netti", false for "lordo/lordi/RAL", null when not said.
 - ccnl: the collective agreement named in the posting, short, e.g. "Commercio", "Studi professionali", "Metalmeccanico", "Turismo".
-- level: the CCNL level number (e.g. "4° livello" → 4, "quadro" → 0).
+- level: the CCNL level as written, short: "4° livello" → "4", "3° super" → "3S", "D1" → "D1", "quadro" → "Q".
 - contract: the contract type stated.
 - weeklyHours: hours per week when stated (e.g. "part-time 24 ore" → 24).
 - workMode: sede (on site), ibrido (hybrid) or remoto (fully remote), only when stated.
@@ -37,7 +37,7 @@ const SCHEMA = {
       required: ['min', 'max', 'period', 'net'],
     }),
     ccnl: nullable({ type: 'string', maxLength: 40 }),
-    level: nullable({ type: 'integer', minimum: 0, maximum: 8 }),
+    level: nullable({ type: 'string', maxLength: 12 }),
     contract: nullable({ type: 'string', enum: CONTRACT_KINDS }),
     weeklyHours: nullable({ type: 'integer', minimum: 1, maximum: 48 }),
     workMode: nullable({ type: 'string', enum: WORK_MODES }),
@@ -83,7 +83,7 @@ function cleanFacts(raw: Partial<JobFacts>, text: string): JobFacts {
   return {
     pay: cleanPay(raw.pay),
     ccnl: typeof raw.ccnl === 'string' && !/^(n\/?a|none|null|-*)$/i.test(raw.ccnl.trim()) ? raw.ccnl.trim().slice(0, 40) : null,
-    level: int(raw.level, 0, 8),
+    level: normalizeLevel(raw.level),
     contract: pick(raw.contract, CONTRACT_KINDS),
     weeklyHours: int(raw.weeklyHours, 1, 48),
     workMode: pick(raw.workMode, WORK_MODES),

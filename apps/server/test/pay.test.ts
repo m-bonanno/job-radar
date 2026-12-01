@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parsePay, payView } from '../../../shared/pay.ts';
+import { normalizeLevel, parsePay, payView } from '../../../shared/pay.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 
 const facts = (f: Partial<JobFacts>): JobFacts => ({
@@ -63,8 +63,35 @@ describe('payView', () => {
     assert.match(payView({ salary: null, partTime: true, facts: null, roles: ['Commesso/a'] })!.label, /tempo pieno/);
   });
 
-  it("doesn't estimate under another CCNL or for roles without a usual level", () => {
+  it("doesn't estimate without a known level, or under a contract without a table", () => {
     assert.equal(payView({ salary: null, facts: facts({ ccnl: 'Metalmeccanico' }), roles: ['Segretario/a'] }), null);
-    assert.equal(payView({ salary: null, facts: null, roles: ['Cameriere/a'] }), null);
+    assert.equal(payView({ salary: null, facts: facts({ ccnl: 'Chimico farmaceutico' }), roles: ['Segretario/a'] }), null);
+    assert.equal(payView({ salary: null, facts: null, roles: ['Operaio/a'] }), null);
+  });
+
+  it('uses the CCNL and level named in the posting, with its number of payments', () => {
+    const studi = payView({ salary: null, facts: facts({ ccnl: 'CCNL Studi Professionali', level: '3S' }), roles: [] });
+    assert.deepEqual(studi?.ral, [Math.round(1742.2 * 14), Math.round(1742.2 * 14)]);
+    assert.match(studi!.detail, /Studi professionali per il 3° super \(indicato nell'annuncio\)/);
+    const metal = payView({ salary: null, facts: facts({ ccnl: 'Metalmeccanico industria', level: 'D1' }), roles: [] });
+    assert.equal(metal?.ral?.[0], Math.round(1784.94 * 13));
+  });
+
+  it('estimates restaurant and cleaning roles under their usual contracts', () => {
+    assert.match(payView({ salary: null, facts: null, roles: ['Cameriere/a'] })!.detail, /Pubblici esercizi per il 5° livello/);
+    assert.match(payView({ salary: null, facts: null, roles: ['Addetto/a pulizie'] })!.detail, /Multiservizi per il 2° livello/);
+  });
+});
+
+describe('normalizeLevel', () => {
+  it('reads the ways a level is written', () => {
+    assert.equal(normalizeLevel('4° livello'), '4');
+    assert.equal(normalizeLevel('3 super'), '3S');
+    assert.equal(normalizeLevel('6S'), '6S');
+    assert.equal(normalizeLevel('d1'), 'D1');
+    assert.equal(normalizeLevel('Quadro'), 'Q');
+    assert.equal(normalizeLevel(4), '4');
+    assert.equal(normalizeLevel(0), 'Q');
+    assert.equal(normalizeLevel('apprendista'), null);
   });
 });

@@ -1,4 +1,4 @@
-import { CONTRACT_LABEL, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
+import { CONTRACT_LABEL, levelName, normalizeLevel, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 
@@ -33,7 +33,8 @@ export function JobChips(props: { m: Match }) {
   }
   if (f?.workMode) facts.push({ key: 'mode', icon: ICON.building, text: WORK_MODE_LABEL[f.workMode], title: 'Dove si lavora' });
   if (f?.ccnl) {
-    const level = f.level === null ? '' : f.level === 0 ? ', quadro' : `, ${f.level}° livello`;
+    const lv = normalizeLevel(f.level);
+    const level = lv ? `, ${levelName(lv)}` : '';
     facts.push({ key: 'ccnl', icon: ICON.file, text: `CCNL ${f.ccnl.replace(/^ccnl\s+/i, '')}${level}`, title: 'Contratto collettivo' });
   }
   if (f?.experienceYears !== null && f?.experienceYears !== undefined) {

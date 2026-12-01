@@ -143,8 +143,8 @@ export interface JobFacts {
   pay: PayAmount | null;
   /** Collective agreement as named in the posting ("Commercio", "Studi professionali"…) */
   ccnl: string | null;
-  /** CCNL level, 1-7 (0 = quadro) */
-  level: number | null;
+  /** CCNL level as written: "4", "3S" (super), "6S", "D1", "Q" (quadro). Older facts may hold a number */
+  level: string | number | null;
   contract: ContractKind | null;
   weeklyHours: number | null;
   workMode: WorkMode | null;
