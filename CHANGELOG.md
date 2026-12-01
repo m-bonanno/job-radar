@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/);
-commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+From v0.1.1 on, releases are made by semantic-release and their notes are on
+[GitHub Releases](https://github.com/m-bonanno/job-radar/releases). This file keeps the first release.
 
 ## [0.1.0] - 2026-12-01
 

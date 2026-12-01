@@ -49,9 +49,14 @@ this machine. Secrets live in `.env` (see `.env.example`).
 
 ## Releases
 
-Versions follow semver, with the same number in every `package.json`; changes are listed in
-[CHANGELOG.md](CHANGELOG.md). To release: bump the versions, add the changelog section,
-commit `chore(release): vX.Y.Z`, tag `vX.Y.Z` and create the GitHub release from that section.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by commitlint
+in a husky `commit-msg` hook (`npm install` enables it). Allowed types: feat, fix, hotfix, refactor,
+test, chore, docs, style, perf, ci, build, release, revert; subject in lower case, header ≤ 100 chars.
+
+Every push to `main` runs `.github/workflows/release.yml`: typecheck and build, then
+semantic-release creates the next `vX.Y.Z` tag and the GitHub release when the new commits
+contain a `feat` (minor), `fix`/`hotfix` (patch) or a breaking change (major). The app shows the
+latest tag as its version; `package.json` versions are not bumped.
 
 ## Setup
 

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -8,7 +9,18 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
 
-export const VERSION = (JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+/** Version = latest release tag (semantic-release tags vX.Y.Z), else package.json */
+export const VERSION = (() => {
+  try {
+    const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], {
+      cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'],
+    }).toString().trim();
+    if (tag) return tag.replace(/^v/, '');
+  } catch {
+    // not a git checkout
+  }
+  return (JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+})();
 
 export const config = {
   host: env('HOST') ?? '127.0.0.1',
