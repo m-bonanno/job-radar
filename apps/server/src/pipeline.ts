@@ -1,6 +1,6 @@
 import {
   createMatch, getMatch, getSetting, markNotified, nextPendingMatch, pendingCount,
-  recordSourceRun, saveError, saveFilter, saveScore, setJobDescription, upsertJob,
+  recordSourceRun, saveError, sourceStatuses, saveFilter, saveScore, setJobDescription, upsertJob,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
@@ -69,8 +69,11 @@ export function startPolling(): void {
       await pollSource(source).catch((err) => log(`[${source.id}]`, err));
       setTimeout(loop, source.pollMinutes() * 60_000);
     };
-    // Stagger the first runs so the sources don't all start at once
-    setTimeout(loop, 2000 + i * 15_000);
+    // Resume the schedule from the last run (restarts don't trigger an extra poll),
+    // and stagger the sources so they don't all start at once
+    const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at as string | undefined;
+    const due = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
+    setTimeout(loop, Math.max(due, 0) + 2000 + i * 15_000);
   });
 }
 

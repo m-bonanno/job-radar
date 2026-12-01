@@ -45,7 +45,11 @@ export function App() {
       window.clearTimeout(refetch.current);
       refetch.current = window.setTimeout(fn, 800);
     };
-    es.onopen = () => setLive(true);
+    es.onopen = () => {
+      setLive(true);
+      void loadMatches();
+      void loadStatus();
+    };
     es.onerror = () => setLive(false);
     es.addEventListener('match', (e) => {
       const m = JSON.parse((e as MessageEvent).data) as Match | null;
@@ -69,7 +73,8 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="logo">📡</span> Job Radar
+          <img className="logo" src="/icon.svg" alt="" />
+          <span className="name">Job Radar</span>
           {profile && profiles.length > 1 ? (
             <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
               {profiles.map((p) => (
@@ -80,7 +85,7 @@ export function App() {
             profile && <span className="who">per {profile.name}</span>
           )}
         </div>
-        <nav>
+        <nav className="segmented">
           <button className={tab === 'jobs' ? 'active' : ''} onClick={() => setTab('jobs')}>Annunci</button>
           <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>Profilo</button>
           <button className={tab === 'status' ? 'active' : ''} onClick={() => setTab('status')}>

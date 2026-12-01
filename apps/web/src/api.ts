@@ -51,6 +51,7 @@ export interface Match {
   error: string | null;
   userState: UserState;
   notifiedAt: string | null;
+  description: string | null;
 }
 
 export interface SourceStatus {
@@ -108,4 +109,9 @@ export function timeAgo(iso: string | null): string {
   if (h < 24) return `${h} h fa`;
   const d = Math.round(h / 24);
   return d === 1 ? 'ieri' : `${d} giorni fa`;
+}
+
+export function mapsUrl(company: string | null, location: string | null): string | undefined {
+  const query = [company, location].filter(Boolean).join(', ');
+  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : undefined;
 }

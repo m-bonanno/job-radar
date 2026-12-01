@@ -38,7 +38,7 @@ Hard rules (score 20 or less):
 - A required degree, professional register, licence or specific certification the CV doesn't show.
 - A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above her experience.
 Use the whole scale: most postings are NOT a 90. Reserve 90+ for postings that match her past roles almost exactly.
-Write "reasons" and "redFlags" in Italian, each item one short sentence (max ~25 words). Reply with JSON only.`;
+Write "reasons" and "redFlags" in Italian, each item one short sentence (max ~25 words), never repeating a sentence. Reply with JSON only.`;
 
   const user = `CANDIDATE: ${profile.name}
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
@@ -67,6 +67,7 @@ ${clip(job.description ?? '(no description, judge from the title only and be cau
     body: JSON.stringify({
       model: config.llm.model,
       temperature: 0.1,
+      repeat_penalty: 1.15,
       max_tokens: 1200,
       messages: [
         { role: 'system', content: system },

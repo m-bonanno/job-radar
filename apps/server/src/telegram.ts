@@ -27,6 +27,17 @@ export async function sendTelegram(html: string): Promise<void> {
   }
 }
 
+/** Google Maps search for the company in the job's location (no API key needed) */
+export function mapsUrl(company: string | null, location: string | null): string | undefined {
+  const query = [company, location].filter(Boolean).join(', ');
+  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : undefined;
+}
+
+function mapsLink(match: MatchView): string {
+  const url = mapsUrl(match.company, match.location);
+  return url ? `<a href="${esc(url)}">🗺️ Mappa</a>` : '';
+}
+
 export function jobMessage(match: MatchView, profile: Profile): string {
   const track = profile.tracks.find((t) => t.id === match.track)?.label;
   const lines = [
@@ -39,7 +50,7 @@ export function jobMessage(match: MatchView, profile: Profile): string {
     ...match.reasons.map((r) => `✅ ${esc(r)}`),
     ...match.redFlags.map((r) => `⚠️ ${esc(r)}`),
     '',
-    `<a href="${esc(match.url)}">Apri l'annuncio</a>`,
+    [`<a href="${esc(match.url)}">📄 Apri l'annuncio</a>`, mapsLink(match)].filter(Boolean).join('  ·  '),
   ];
   return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
 }

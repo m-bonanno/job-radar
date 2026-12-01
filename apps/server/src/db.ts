@@ -226,12 +226,13 @@ export interface MatchView {
   error: string | null;
   userState: UserState;
   notifiedAt: string | null;
+  description: string | null;
 }
 
 export function listMatches(profileId: string, limit = 500): MatchView[] {
   const rows = db.prepare(
     `SELECT m.*, j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary,
-            j.contract, j.first_seen_at
+            j.contract, j.first_seen_at, j.description
      FROM matches m JOIN jobs j ON j.id = m.job_id
      WHERE m.profile_id = ?
      ORDER BY j.first_seen_at DESC LIMIT ?`,
@@ -242,7 +243,7 @@ export function listMatches(profileId: string, limit = 500): MatchView[] {
 export function getMatch(jobId: string, profileId: string): MatchView | undefined {
   const row = db.prepare(
     `SELECT m.*, j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary,
-            j.contract, j.first_seen_at
+            j.contract, j.first_seen_at, j.description
      FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.job_id = ? AND m.profile_id = ?`,
   ).get(jobId, profileId) as Record<string, unknown> | undefined;
   return row ? toView(row) : undefined;
@@ -271,6 +272,7 @@ function toView(r: Record<string, unknown>): MatchView {
     error: r.error as string | null,
     userState: r.user_state as UserState,
     notifiedAt: r.notified_at as string | null,
+    description: r.description as string | null,
   };
 }
 
