@@ -1,0 +1,14 @@
+# job-radar server: polls the sources, scores jobs, serves the UI on http://127.0.0.1:4317
+[Unit]
+Description=job-radar
+Wants=job-radar-llm.service network-online.target
+After=job-radar-llm.service network-online.target
+
+[Service]
+WorkingDirectory=%h/Developer/job-radar
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning apps/server/src/index.ts
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

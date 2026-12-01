@@ -1,0 +1,18 @@
+# Local LLM for job-radar (llama.cpp from Ubuntu's apt, Vulkan on the GPU).
+# The model is unloaded from VRAM after 5 idle minutes and reloaded on the next request,
+# so it doesn't hold GPU memory while gaming.
+[Unit]
+Description=job-radar local LLM (llama-server)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/llama-server \
+  -m %h/.local/share/llama-models/Qwen3.5-9B-Q5_K_M.gguf \
+  --host 127.0.0.1 --port 8080 \
+  -ngl 99 -c 8192 -np 1 --jinja \
+  --sleep-idle-seconds 300
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
