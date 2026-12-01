@@ -1,5 +1,5 @@
 import { telegramChatId, telegramToken } from './settings.ts';
-import { RESEND_SPACING_S, jobMapsUrl, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import { RESEND_SPACING_S, jobMapsUrl, personalize, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
 import type { MatchView } from './db.ts';
 import type { Profile } from './types.ts';
 
@@ -98,8 +98,8 @@ export function jobMessage(match: MatchView, profile: Profile): string {
     `⭐ <b>${match.score}/100</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}` : '',
     '',
-    ...match.reasons.map((r) => `✅ ${esc(r)}`),
-    ...match.redFlags.map((r) => `⚠️ ${esc(r)}`),
+    ...match.reasons.map((r) => `✅ ${esc(personalize(r, profile.name))}`),
+    ...match.redFlags.map((r) => `⚠️ ${esc(personalize(r, profile.name))}`),
     match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : '',
     '',
     [link(match.url, "📄 Apri l'annuncio"), mapsLink(match)].filter(Boolean).join('  ·  '),

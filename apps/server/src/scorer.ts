@@ -36,6 +36,7 @@ export async function scoreJob(job: JobRow, profile: Profile, companyCheck: stri
     .map((t) => `- ${t.id}: ${t.label} (priority ${t.priority}${t.priority === 1 ? ', preferred' : ''})`)
     .join('\n');
 
+  const firstName = profile.name.trim().split(/\s+/)[0] || 'the candidate';
   const system = `You are a careful recruiter in Italy. You rate how well one job posting fits one candidate.
 Score from 0 to 100:
 - 85-100: the candidate's experience covers the core duties, location and schedule fit, nothing blocking.
@@ -67,7 +68,8 @@ any manager, head or coordinator role (HR manager, store manager) is "Responsabi
 nurses and other qualified specialists are "Tecnica / specialista". Use "Altro" only when no listed role fits, and never together with another role.
 
 Write "reasons", "redFlags" and "trustNotes" in Italian, each item one short sentence (max ~25 words), never repeating a sentence.
-Refer to the candidate by first name (from CANDIDATE) or impersonally ("Ha esperienza in…", "Manca la patente richiesta"), never as "la candidata" or "il candidato". Reply with JSON only.`;
+Refer to the candidate as "${firstName}" or impersonally, never as "la candidata" or "il candidato".
+Example reasons: "${firstName} ha già fatto accoglienza e agenda in uno studio", "Manca la patente C richiesta". Reply with JSON only.`;
 
   const user = `CANDIDATE: ${profile.name}
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}

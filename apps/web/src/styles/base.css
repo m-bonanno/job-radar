@@ -3,7 +3,7 @@ html { scrollbar-gutter: stable; }
 body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 a { color: inherit; }
-code { font-family: 'MonoLisaCode', ui-monospace, monospace; font-size: 0.9em; }
+code { font-family: var(--font-mono); font-size: 0.9em; }
 
 button, select, input, textarea {
   font: inherit;
@@ -50,9 +50,10 @@ textarea { resize: vertical; width: 100%; }
   font-size: var(--fs-sm); font-weight: var(--fw-semibold); text-decoration: none; white-space: nowrap;
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text);
 }
-.btn:hover:not(:disabled) { border-color: var(--faint); }
+.btn { border-color: var(--border-strong); }
+.btn:hover:not(:disabled) { border-color: var(--faint); background: var(--panel-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn.ghost { border-color: transparent; background: none; color: var(--muted); }
 .btn.ghost:hover:not(:disabled) { background: var(--panel-2); color: var(--text); border-color: transparent; }
 .btn.icon-only { padding: 6px; width: var(--control-h); }

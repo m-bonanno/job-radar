@@ -140,3 +140,23 @@ export function mapsDirectionsUrl(origin: string, destination: string): string {
   const q = new URLSearchParams({ api: '1', origin, destination, travelmode: 'transit' });
   return `https://www.google.com/maps/dir/?${q}`;
 }
+
+/**
+ * The AI often writes "la candidata" / "il candidato" despite the prompt: use the profile's first
+ * name instead ("della candidata" -> "di Maria"). Applied when reasons are shown or sent.
+ */
+export function personalize(text: string, profileName: string): string {
+  const first = profileName.trim().split(/\s+/)[0];
+  if (!first) return text;
+  const forms: [RegExp, string][] = [
+    [/\b(della|del)\s+candidat[ao]\b/gi, `di ${first}`],
+    [/\b(alla|al)\s+candidat[ao]\b/gi, `a ${first}`],
+    [/\b(dalla|dal)\s+candidat[ao]\b/gi, `da ${first}`],
+    [/\b(nella|nel)\s+candidat[ao]\b/gi, `in ${first}`],
+    [/\b(sulla|sul)\s+candidat[ao]\b/gi, `su ${first}`],
+    [/\b(la|il)\s+candidat[ao]\b/gi, first],
+  ];
+  let out = text;
+  for (const [re, by] of forms) out = out.replace(re, by);
+  return out;
+}

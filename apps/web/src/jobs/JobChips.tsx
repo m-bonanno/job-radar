@@ -1,66 +1,76 @@
 import { CONTRACT_LABEL, levelName, normalizeLevel, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
-import { Icon, ICON } from '../components/Icon.tsx';
+import { Tip } from '../components/Tip.tsx';
 
 interface Fact {
   key: string;
-  icon: string;
-  text: string;
-  title?: string;
+  label: string;
+  value: string;
   className?: string;
+  /** Shown as a tooltip on the value */
+  tip?: { title?: string; text: string };
   tag?: string;
 }
 
 const MAX_BENEFITS = 3;
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** The posting's key facts at a glance: pay first, then contract, hours, place of work, CCNL, experience, perks */
+/** The posting's key facts as a small labelled grid: pay first, then contract, hours, place, CCNL, experience, perks */
 export function JobChips(props: { m: Match }) {
   const { m } = props;
   const f = m.facts;
   const facts: Fact[] = [];
 
   if (m.pay) {
+    const [title, ...rest] = m.pay.detail.split(': ');
     facts.push({
-      key: 'pay', icon: ICON.euro, text: m.pay.label.replace(/^RAL ~/, 'RAL circa '), title: m.pay.detail,
+      key: 'pay', label: 'Stipendio', value: m.pay.label.replace(/^RAL ~/, 'RAL circa '),
       className: m.pay.estimated ? 'pay is-estimate' : 'pay',
       tag: m.pay.estimated ? 'stima' : undefined,
+      tip: rest.length ? { title, text: capitalize(rest.join(': ')) } : { text: m.pay.detail },
     });
   }
   const contract = f?.contract ? CONTRACT_LABEL[f.contract] : m.contract;
-  if (contract) facts.push({ key: 'contract', icon: ICON.file, text: contract, title: 'Contratto' });
+  if (contract) facts.push({ key: 'contract', label: 'Contratto', value: contract });
   if (f?.weeklyHours) {
-    facts.push({ key: 'hours', icon: ICON.clock, text: `${f.weeklyHours < 40 ? 'Part-time, ' : ''}${f.weeklyHours} ore a settimana`, title: 'Orario' });
+    facts.push({ key: 'hours', label: 'Orario', value: `${f.weeklyHours < 40 ? 'Part-time, ' : ''}${f.weeklyHours} h a settimana` });
   }
-  if (f?.workMode) facts.push({ key: 'mode', icon: ICON.building, text: WORK_MODE_LABEL[f.workMode], title: 'Dove si lavora' });
+  if (f?.workMode) facts.push({ key: 'mode', label: 'Dove', value: WORK_MODE_LABEL[f.workMode] });
   if (f?.ccnl) {
     const lv = normalizeLevel(f.level);
-    const level = lv ? `, ${levelName(lv)}` : '';
-    facts.push({ key: 'ccnl', icon: ICON.file, text: `CCNL ${f.ccnl.replace(/^ccnl\s+/i, '')}${level}`, title: 'Contratto collettivo' });
+    facts.push({ key: 'ccnl', label: 'CCNL', value: `${f.ccnl.replace(/^ccnl\s+/i, '')}${lv ? `, ${levelName(lv)}` : ''}` });
   }
   if (f?.experienceYears !== null && f?.experienceYears !== undefined) {
     const y = f.experienceYears;
-    facts.push({
-      key: 'exp', icon: ICON.briefcase, title: 'Esperienza richiesta',
-      text: y === 0 ? 'Anche senza esperienza' : `Esperienza: almeno ${y} ann${y === 1 ? 'o' : 'i'}`,
-    });
+    facts.push({ key: 'exp', label: 'Esperienza', value: y === 0 ? 'Non richiesta' : `Almeno ${y} ann${y === 1 ? 'o' : 'i'}` });
   }
   const benefits = f?.benefits ?? [];
   if (benefits.length) {
     const shown = benefits.slice(0, MAX_BENEFITS).join(', ');
     const more = benefits.length > MAX_BENEFITS ? ` e altri ${benefits.length - MAX_BENEFITS}` : '';
-    facts.push({ key: 'benefits', icon: ICON.gift, text: `${shown}${more}`, title: `Benefit: ${benefits.join(', ')}` });
+    facts.push({
+      key: 'benefits', label: 'Benefit', value: `${shown}${more}`,
+      ...(more && { tip: { text: benefits.join(', ') } }),
+    });
   }
 
   if (!facts.length) return null;
   return (
-    <ul className="job-facts" aria-label="Dettagli dell'annuncio">
-      {facts.map((c) => (
-        <li key={c.key} className={`job-fact ${c.className ?? ''}`} title={c.title}>
-          <Icon d={c.icon} />
-          <span>{c.text}</span>
-          {c.tag && <span className="fact-tag">{c.tag}</span>}
-        </li>
-      ))}
-    </ul>
+    <dl className="job-facts" aria-label="Dettagli dell'annuncio">
+      {facts.map((c) => {
+        const value = (
+          <>
+            <span className="job-fact-value">{c.value}</span>
+            {c.tag && <span className="fact-tag">{c.tag}</span>}
+          </>
+        );
+        return (
+          <div key={c.key} className={`job-fact ${c.className ?? ''}`}>
+            <dt>{c.label}</dt>
+            <dd>{c.tip ? <Tip title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}</dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

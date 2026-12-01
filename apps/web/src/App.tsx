@@ -41,8 +41,9 @@ export function App() {
   ];
 
   return (
-    <div className="app">
+    <>
       <header className="topbar">
+       <div className="topbar-inner">
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />
           <h1>Job Radar</h1>
@@ -69,7 +70,10 @@ export function App() {
           <span className="dot" aria-hidden="true" />
           <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
         </span>
+       </div>
       </header>
+
+      <div className="app">
 
       {error && (
         <div className="banner" role="alert">
@@ -110,6 +114,7 @@ export function App() {
       </TransitContext.Provider>
 
       {status && <footer className="app-footer">Job Radar v{status.version}</footer>}
-    </div>
+      </div>
+    </>
   );
 }

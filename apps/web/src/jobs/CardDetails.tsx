@@ -31,7 +31,7 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
   return (
     <div className="card-details" id={id}>
       {(m.reasons.length > 2 || m.redFlags.length > 1) && (
-        <Reasons pros={m.reasons} cons={m.redFlags} />
+        <Reasons name={profile.name} pros={m.reasons} cons={m.redFlags} />
       )}
 
       {m.status === 'scored' && (m.company || m.trustNotes.length > 0) && (

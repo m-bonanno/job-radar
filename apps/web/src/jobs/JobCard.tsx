@@ -7,6 +7,7 @@ import { SOURCE_LABEL } from '../lib/constants.ts';
 import { displayTitle, timeAgo } from '../lib/format.ts';
 import { deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
+import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobChips } from './JobChips.tsx';
 import { Reasons } from './Reasons.tsx';
@@ -22,14 +23,14 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   const trust = m.trust === null ? undefined : trustLevel(m.trust);
   const deferred = deferredUntil(m)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const distance = m.distanceKm !== null && (
-    <span key="km" title={`In linea d'aria da casa (${m.distancePrecise ? "sede dell'azienda" : 'centro del paese'})`}>
+    <Tip key="km" text={`In linea d'aria da casa, misurata ${m.distancePrecise ? "fino alla sede dell'azienda" : 'fino al centro del paese'}.`}>
       {formatKm(m.distanceKm)}
-    </span>
+    </Tip>
   );
   const bus = m.busMinutes !== null && (
-    <span key="bus" className="bus-time" title="Con l'autobus, da casa alla sede con l'orario di lavoro abituale (vedi Dettagli, Come arrivare)">
+    <Tip key="bus" className="bus-time" text="Con l'autobus, da casa alla sede con l'orario di lavoro abituale. Il percorso è in Dettagli → Come arrivare.">
       <Icon d={ICON.bus} /> {m.busMinutes} min
-    </span>
+    </Tip>
   );
   const facts = [
     m.company,
@@ -77,7 +78,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
 
         {/* With details open and more to say, the full list is shown there instead */}
         {m.status === 'scored' && (m.reasons.length > 0 || m.redFlags.length > 0) && !(open && hasMore) && (
-          <Reasons pros={m.reasons.slice(0, 2)} cons={m.redFlags.slice(0, 1)} />
+          <Reasons name={profile.name} pros={m.reasons.slice(0, 2)} cons={m.redFlags.slice(0, 1)} />
         )}
         {m.status === 'filtered' && <p className="card-note">{m.filterReason}</p>}
         {m.status === 'pending' && (
@@ -93,9 +94,10 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
           <CardActions m={m} onChange={onChange} />
           <span className="spacer" />
           {trust && (
-            <span className={`trust ${trust === 'low' ? 'bad' : ''}`} title={`Affidabilità ${m.trust}/100`}>
+            <Tip align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
+              text={m.trustNotes[0] ?? "Quanto l'annuncio sembra serio e concreto."} className={`trust ${trust === 'low' ? 'bad' : ''}`}>
               <Icon d={ICON.shield} /> {TRUST_LABEL[trust]}
-            </span>
+            </Tip>
           )}
           <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId}
             onClick={() => setOpen((o) => !o)}>

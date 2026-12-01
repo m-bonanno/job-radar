@@ -1,25 +1,49 @@
-/* Design tokens. Text uses --text or --muted; --faint is only for icons and borders. */
+/*
+ * Design tokens, "Petrolio e ambra": a dark petrol header and primary actions, amber for
+ * highlights and counts, warm neutral paper. Text uses --text or --muted (both pass 4.5:1 on
+ * --panel and --bg); --faint is only for icons and borders.
+ */
 :root {
-  --bg: #f5f6f8;
+  --bg: #f5f4f0;
   --panel: #ffffff;
-  --panel-2: #f1f3f6;
-  --text: #171a21;
-  --muted: #5a6170;
-  --faint: #a3a9b5;
-  --border: #e2e5ea;
-  --accent: #2b5fe0;
-  --accent-soft: #e9effd;
-  --on-accent: #ffffff;
-  --good: #0a7d52;
-  --good-soft: #e6f4ed;
-  --mid: #a86400;
-  --bad: #c2362e;
-  --bad-soft: #fbeceb;
-  --shadow: 0 1px 2px rgb(20 26 46 / 0.04), 0 2px 8px rgb(20 26 46 / 0.04);
+  --panel-2: #faf9f6;
+  --text: #14212b;
+  --muted: #46535d;
+  --faint: #a8a59c;
+  --border: #e3e0d8;
+  --border-strong: #cfcbc1;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* Primary: petrol */
+  --accent: #0e2433;
+  --accent-hover: #1c3d55;
+  --accent-soft: #e6ecf0;
+  --on-accent: #ffffff;
+  /* Highlight: amber (fills only, with dark text on it) */
+  --amber: #f2a93b;
+  --amber-soft: #fce9cc;
+  --on-amber: #1b1206;
+  --amber-text: #7a3a00;
+
+  --header-bg: #0e2433;
+  --header-text: #ffffff;
+  --header-muted: #c6d2db;
+
+  --good: #1f6b45;
+  --good-soft: #e4f1ea;
+  --mid: #9a4a00;
+  --bad: #b3261e;
+  --bad-soft: #fbeae9;
+
+  --tip-bg: #0e2433;
+  --tip-text: #eef2f5;
+  --tip-title: #f2a93b;
+
+  --shadow: 0 1px 2px rgb(14 36 51 / 0.05);
+  --shadow-pop: 0 10px 30px rgb(14 36 51 / 0.18);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   --radius-pill: 999px;
 
   --fs-xs: 0.78rem;
@@ -40,32 +64,54 @@
   --s6: 24px;
   --s8: 32px;
 
-  --control-h: 36px;
+  --control-h: 38px;
+
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   color-scheme: light;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
-    --panel: #171a20;
-    --panel-2: #1f232b;
-    --text: #e8eaef;
-    --muted: #a3aab7;
-    --faint: #5c6370;
-    --border: #2a2f38;
-    --accent: #7299ff;
-    --accent-soft: #1c2742;
-    --on-accent: #0b1220;
-    --good: #3ccf8e;
-    --good-soft: #13291f;
-    --mid: #f0a52a;
-    --bad: #f27a70;
+    --bg: #0b151d;
+    --panel: #111e28;
+    --panel-2: #152532;
+    --text: #e8edf1;
+    --muted: #a9b6c0;
+    --faint: #5a6873;
+    --border: #22323f;
+    --border-strong: #2f4352;
+
+    /* In the dark the primary action is amber: petrol would vanish */
+    --accent: #f2a93b;
+    --accent-hover: #f6bb5f;
+    --accent-soft: #2a2414;
+    --on-accent: #1b1206;
+    --amber: #f2a93b;
+    --amber-soft: #3a2b12;
+    --on-amber: #1b1206;
+    --amber-text: #f6c27a;
+
+    --header-bg: #07111a;
+    --header-text: #ffffff;
+    --header-muted: #a9b6c0;
+
+    --good: #5fc591;
+    --good-soft: #143326;
+    --mid: #f0a85a;
+    --bad: #f08a80;
     --bad-soft: #3a1b1a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+
+    --tip-bg: #e8edf1;
+    --tip-text: #14212b;
+    --tip-title: #7a3a00;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.5);
     color-scheme: dark;
   }
 }

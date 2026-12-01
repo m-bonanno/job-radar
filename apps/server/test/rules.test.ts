@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, isPartTime, JOB_ROLES, parseHHMM, ROLE_RENAMES } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, isPartTime, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES } from '../../../shared/rules.ts';
 
 describe('roles', () => {
   it('renames every old feminine label to a current role', () => {
@@ -49,5 +49,16 @@ describe('isPartTime', () => {
     assert.ok(isPartTime({ contract: 'Part-time' }));
     assert.ok(isPartTime({ title: 'Commessa part time' }));
     assert.ok(!isPartTime({ title: 'Impiegata amministrativa', contract: 'Tempo pieno' }));
+  });
+});
+
+describe('personalize', () => {
+  it('puts the first name in place of "la candidata" / "il candidato"', () => {
+    assert.equal(personalize('La candidata possiede il diploma richiesto.', 'Maria Rossi'), 'Maria possiede il diploma richiesto.');
+    assert.equal(personalize("Il profilo della candidata è adatto all'ufficio.", 'Maria'), "Il profilo di Maria è adatto all'ufficio.");
+    assert.equal(personalize('Utile al candidato con patente.', 'Luca'), 'Utile a Luca con patente.');
+  });
+  it('leaves other text alone', () => {
+    assert.equal(personalize('Le candidature si chiudono a maggio.', 'Maria'), 'Le candidature si chiudono a maggio.');
   });
 });
