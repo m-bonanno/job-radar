@@ -10,6 +10,21 @@ ones on a private Telegram channel.
 Nothing personal leaves your computer: the CV is read only by the AI running on it, and the
 home address is used only to compute distances locally. The interface is in Italian.
 
+![Job Radar: postings with score, reasons, pay and contract](docs/screenshots/jobs.png)
+<sub>Demo with real public postings, scored for a made-up candidate.</sub>
+
+## In italiano
+
+Job Radar cerca per te i nuovi annunci di lavoro, scarta quelli fuori zona o con parole che non
+vuoi (provvigioni, porta a porta…) e li fa leggere a un'intelligenza artificiale che gira **sul
+tuo computer**: per ogni annuncio ti dice quanto è adatto al tuo CV e perché, se sembra un annuncio
+serio, lo stipendio (scritto o stimato dal contratto nazionale) e quanto è lontano da casa. I
+migliori possono arrivarti su Telegram. Il CV e l'indirizzo di casa non escono mai dal tuo computer.
+
+Per installarlo serve un computer con Linux e Docker (vedi sotto, "Quick start"); poi tutto si
+fa dalla pagina web: crei il profilo, scarichi il modello AI, carichi il CV, inserisci la chiave
+gratuita di Jooble. Problemi o idee? Apri una [issue](../../issues), anche in italiano.
+
 ## What it does
 
 - **Sources**: [Jooble](https://jooble.org/api/about) (official API, free key). LinkedIn's public
@@ -139,6 +154,10 @@ the general solution, contributions welcome).
   pull requests. Every push to `main` runs the same gates, then semantic-release creates the next
   `vX.Y.Z` tag and GitHub release (`feat` → minor, `fix` → patch) and publishes the Docker image.
   The app shows the latest tag as its version.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); vulnerabilities go through [SECURITY.md](SECURITY.md).
 
 ## License
 

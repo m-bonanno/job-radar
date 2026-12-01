@@ -1,0 +1,27 @@
+name: Problema / Bug
+description: Qualcosa non funziona come dovrebbe
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa succede
+      description: Cosa hai fatto, cosa ti aspettavi e cosa è successo invece.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione
+      description: In fondo alla pagina (es. v0.8.0).
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Installazione
+      options: [Docker con NVIDIA, Docker con AMD/Intel (Vulkan), Docker senza scheda video, Senza Docker]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: "Le righe utili di `docker compose logs app` (togli dati personali: nomi, indirizzi, chiavi)."
+      render: text
