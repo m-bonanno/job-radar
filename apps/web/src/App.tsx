@@ -32,6 +32,15 @@ export function App() {
     }
     return [...count].sort((a, b) => b[1] - a[1]).map(([p]) => p);
   }, [matches]);
+  // How many postings each excluded word discarded ("Escluso: contiene \"provvigion\"")
+  const exclusionCounts = useMemo(() => {
+    const count: Record<string, number> = {};
+    for (const m of matches) {
+      const word = /^Escluso: contiene "(.+)"$/.exec(m.filterReason ?? '')?.[1]?.toLowerCase();
+      if (word) count[word] = (count[word] ?? 0) + 1;
+    }
+    return count;
+  }, [matches]);
   const aiDown = status !== undefined && !status.llm.healthy;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'jobs', label: 'Annunci' },
@@ -102,7 +111,7 @@ export function App() {
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
-            seenPlaces={seenPlaces} onSaved={patchProfile} onNew={() => setCreating(true)}
+            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               setTab('jobs');
               void reload();

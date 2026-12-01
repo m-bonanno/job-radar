@@ -198,6 +198,7 @@ function home(v: unknown): Profile['home'] {
   return {
     address,
     ...(v.lat !== undefined && { lat: num(v.lat, 'home.lat', -90, 90), lon: num(v.lon, 'home.lon', -180, 180) }),
+    ...(typeof v.found === 'string' && v.found.trim() && { found: v.found.trim().slice(0, 300) }),
   };
 }
 

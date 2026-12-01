@@ -42,7 +42,13 @@ export interface Profile {
    * Home address, geocoded once by the server (OpenStreetMap). The coordinates stay in the
    * profile file: distances to jobs are computed locally, never sent anywhere.
    */
-  home?: { address: string; lat?: number; lon?: number };
+  home?: {
+    address: string;
+    lat?: number;
+    lon?: number;
+    /** The place OpenStreetMap found for the address, shown so a wrong match can be spotted */
+    found?: string;
+  };
   /** Usual working hours and day, for the bus itineraries ("Come arrivare"); defaults when missing */
   commute?: Commute;
   /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */

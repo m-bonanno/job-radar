@@ -1,0 +1,83 @@
+// Curated Italian suggestions for the profile forms: what to search on job boards, and words that
+// usually mark postings to avoid. Shared so the server could use them too; nothing here is personal.
+
+export interface SearchGroup {
+  /** Area of work, shown as a heading */
+  area: string;
+  /** Words as people type them on job boards: masculine and feminine forms are separate searches */
+  words: string[];
+}
+
+export const SEARCH_GROUPS: SearchGroup[] = [
+  {
+    area: 'Ufficio e segreteria',
+    words: [
+      'segretaria', 'segretario', 'addetta segreteria', 'addetto segreteria', 'impiegata amministrativa',
+      'impiegato amministrativo', 'impiegata contabile', 'impiegato contabile', 'receptionist', 'front office', 'back office',
+      'addetta accoglienza', 'addetto accoglienza', 'centralinista', 'inserimento dati', 'data entry',
+      'segreteria studio medico', 'assistente alla poltrona',
+    ],
+  },
+  {
+    area: 'Assistenza clienti',
+    words: ['customer care', 'customer service', 'operatrice call center inbound', 'operatore call center inbound'],
+  },
+  {
+    area: 'Vendita',
+    words: [
+      'commessa', 'commesso', 'addetta vendite', 'addetto vendite', 'sales assistant', 'cassiera', 'cassiere',
+      'addetta cassa', 'addetto cassa', 'banconista', 'scaffalista', 'addetta reparto', 'addetto reparto',
+    ],
+  },
+  {
+    area: 'Ristorazione e hotel',
+    words: [
+      'cameriera', 'cameriere', 'barista', 'aiuto cuoca', 'aiuto cuoco', 'lavapiatti', 'addetta sala', 'addetto sala',
+      'addetta mensa', 'addetto mensa', 'receptionist hotel', 'cameriera ai piani', 'cameriere ai piani',
+    ],
+  },
+  {
+    area: 'Logistica e produzione',
+    words: [
+      'magazziniera', 'magazziniere', 'addetta magazzino', 'addetto magazzino', 'addetta confezionamento',
+      'addetto confezionamento', 'operaia', 'operaio', 'addetta produzione', 'addetto produzione', 'carrellista',
+    ],
+  },
+  { area: 'Pulizie', words: ['addetta pulizie', 'addetto pulizie', 'pulizie uffici', 'colf', 'governante'] },
+  {
+    area: 'Assistenza alla persona',
+    words: [
+      'OSS', 'operatrice socio sanitaria', 'operatore socio sanitario', 'badante', 'assistente familiare', 'babysitter',
+      'educatrice', 'educatore',
+    ],
+  },
+];
+
+export interface ExcludePreset {
+  /** The word stored in the profile ("*" at the end: any ending) */
+  word: string;
+  /** Plain-Italian explanation shown next to it */
+  why: string;
+}
+
+/**
+ * Words that usually mark postings to avoid. Deliberately absent: "p.iva" (matches the company's own
+ * VAT number at the bottom of many real postings) and "stag*" (would also drop "stagionale").
+ */
+export const EXCLUDE_PRESETS: ExcludePreset[] = [
+  { word: 'porta a porta', why: 'Vendita andando di casa in casa.' },
+  { word: 'provvigion*', why: 'Paga legata a quanto vendi. Scarta anche "fisso + provvigioni".' },
+  { word: 'solo provvigioni', why: 'Solo provvigioni, senza fisso: più mirato di "provvigion*".' },
+  { word: 'partita iva', why: 'Ti fanno aprire la partita IVA: niente stipendio, tasse e contributi a carico tuo. Scarta anche "non serve partita IVA".' },
+  { word: 'agente di commercio', why: 'Lavoro da agente, pagato a provvigione.' },
+  { word: 'enasarco', why: 'La cassa degli agenti di commercio: indica un lavoro da agente.' },
+  { word: 'vendita telefonica', why: 'Telefonare a sconosciuti per vendere.' },
+  { word: 'outbound', why: 'Chiamate in uscita per vendere (call center).' },
+  { word: 'network marketing', why: 'Guadagni vendendo e reclutando altri venditori.' },
+  { word: 'investimento iniziale', why: 'Ti chiedono soldi per cominciare.' },
+  { word: 'volantinaggio', why: 'Distribuire volantini, spesso pagato a pezzo.' },
+  { word: 'tirocin*', why: 'Tirocinio: un rimborso spese al posto dello stipendio.' },
+  { word: 'garanzia giovani', why: 'Riservati a chi ha meno di 30 anni.' },
+  { word: 'automunit*', why: 'Serve un\'auto tua (utile se ti muovi con i mezzi pubblici).' },
+  { word: 'notturn*', why: 'Lavoro di notte. Scarta anche "niente turni notturni".' },
+];

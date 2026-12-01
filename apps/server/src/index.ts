@@ -147,17 +147,20 @@ async function locateHome(profile: Profile, before: Profile | undefined): Promis
   if (!home) return undefined;
   delete home.lat;
   delete home.lon;
+  delete home.found;
   const known = before?.home;
   if (known?.address === home.address && known.lat !== undefined && known.lon !== undefined) {
     home.lat = known.lat;
     home.lon = known.lon;
+    if (known.found) home.found = known.found;
     return undefined;
   }
   try {
-    const coords = await geocodeAddress(home.address);
-    if (!coords) return HOME_NOT_FOUND;
-    home.lat = coords.lat;
-    home.lon = coords.lon;
+    const place = await geocodeAddress(home.address);
+    if (!place) return HOME_NOT_FOUND;
+    home.lat = place.lat;
+    home.lon = place.lon;
+    home.found = place.found;
     return undefined;
   } catch (err) {
     log('[geo] home:', err instanceof Error ? err.message : err);

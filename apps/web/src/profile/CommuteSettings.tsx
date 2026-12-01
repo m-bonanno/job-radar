@@ -1,8 +1,8 @@
 import type { Commute, Shift, Shifts, WeekdayPeriod } from '../api.ts';
 
 const PERIOD_LABEL: Record<WeekdayPeriod, string> = {
-  'weekday-school': 'Periodo scolastico',
-  'weekday-holiday': 'Vacanze scolastiche',
+  'weekday-school': 'Scuole aperte',
+  'weekday-holiday': 'Scuole chiuse (estate e vacanze)',
 };
 
 /** Usual working hours, Monday-Friday and Saturday-Sunday (full time and part time), for the bus itineraries */
@@ -14,7 +14,7 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
     <div className="stack">
       <h3>Lunedì–venerdì</h3>
       <label className="field">
-        <span>Orari degli autobus</span>
+        <span>Orario degli autobus da usare</span>
         <select value={commute.day} className="fit" onChange={(e) => onChange({ ...commute, day: e.target.value as WeekdayPeriod })}>
           {(Object.keys(PERIOD_LABEL) as WeekdayPeriod[]).map((d) => <option key={d} value={d}>{PERIOD_LABEL[d]}</option>)}
         </select>

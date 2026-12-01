@@ -73,8 +73,11 @@ export function coordsOf(hit: Pick<NominatimHit, 'lat' | 'lon'> | undefined): Co
 }
 
 /** The home address (asked for once, when it is set). Null when not found; throws when the service is down. */
-export async function geocodeAddress(address: string): Promise<Coords | null> {
-  return coordsOf((await nominatim(address, 1))[0]);
+export async function geocodeAddress(address: string): Promise<(Coords & { found: string }) | null> {
+  const hit = (await nominatim(address, 1))[0];
+  const coords = coordsOf(hit);
+  // "Via Roma, Centro, Milano, Lombardia, 20121, Italia" without the country
+  return coords && hit ? { ...coords, found: hit.display_name.replace(/,\s*Italia$/, '') } : null;
 }
 
 /**

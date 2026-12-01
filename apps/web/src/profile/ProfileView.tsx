@@ -9,8 +9,19 @@ import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
+import { ExcludeWords } from './ExcludeWords.tsx';
+import { SEARCH_GROUPS } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { DEFAULT_COMMUTE, usesTravel } from '../../../../shared/rules.ts';
+
+const SEARCH_SUGGESTIONS = SEARCH_GROUPS.map((g) => ({ heading: g.area, words: g.words }));
+
+/** Suggestion groups for a track, the areas it already searches in first ("commessa" -> Vendita) */
+function suggestionsFor(queries: string[]) {
+  const mine = new Set(queries.map((q) => q.toLowerCase()));
+  const overlap = (words: string[]) => words.filter((w) => mine.has(w.toLowerCase())).length;
+  return [...SEARCH_SUGGESTIONS].sort((a, b) => overlap(b.words) - overlap(a.words));
+}
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
 
@@ -32,11 +43,13 @@ export function ProfileView(props: {
   telegramConfigured: boolean;
   /** Towns and districts of the postings found so far, most frequent first (zone suggestions) */
   seenPlaces: string[];
+  /** Postings each excluded word has discarded, by lower-case word without "*" */
+  exclusionCounts: Record<string, number>;
   onSaved: (p: Profile) => void;
   onNew: () => void;
   onDeleted: () => void;
 }) {
-  const { profile, telegramConfigured, seenPlaces, onSaved, onNew, onDeleted } = props;
+  const { profile, telegramConfigured, seenPlaces, exclusionCounts, onSaved, onNew, onDeleted } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -78,11 +91,15 @@ export function ProfileView(props: {
 
       <div className="section">
         <h2>Cosa cerca</h2>
-        <p className="hint">Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro.</p>
+        <p className="hint">
+          Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro. Ogni parola è una ricerca in più:
+          meglio poche e precise. Tocca un suggerimento per aggiungerlo.
+        </p>
         {draft.tracks.map((t, i) => (
           <div key={t.id} className="track">
             <h3>{t.priority === 1 && <span className="star" title="Ruolo preferito">★ </span>}{t.label}</h3>
-            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Aggiungi una ricerca…"
+            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. impiegata"
+              suggestions={suggestionsFor(t.queries)} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
               onChange={(queries) => set('tracks', draft.tracks.map((x, j) => (j === i ? { ...x, queries } : x)))} />
           </div>
         ))}
@@ -113,13 +130,18 @@ export function ProfileView(props: {
       <div className="section">
         <h2>Da evitare</h2>
         <h3>Parole da escludere</h3>
-        <p className="hint">Gli annunci che contengono queste parole intere vengono scartati. Con * alla fine vale ogni finale: "provvigion*" scarta anche "provvigioni".</p>
-        <TermsPicker terms={draft.exclude.keywords} label="Parole da escludere" placeholder="Aggiungi una parola…"
+        <p className="hint">
+          Gli annunci con queste parole finiscono in «Scartati dai filtri». Vale per titolo, azienda e testo, anche in
+          frasi come «non serve partita IVA». Con * alla fine vale ogni finale: «provvigion*» scarta anche «provvigioni».
+        </p>
+        <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
           onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
         <label className="field">
-          <span>Preferenze (in parole tue)</span>
-          <small className="hint">Descrivi cosa ti interessa e cosa no: l'AI ne tiene conto nel punteggio.</small>
-          <textarea rows={5} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
+          <span>Cosa ti interessa e cosa no</span>
+          <small className="hint">Scrivilo con parole tue: l'AI ne tiene conto nel punteggio. Resta su questo computer.</small>
+          <textarea rows={5} value={draft.notes} maxLength={4000}
+            placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
+            onChange={(e) => set('notes', e.target.value)} />
         </label>
       </div>
 
@@ -197,6 +219,8 @@ export function ProfileView(props: {
 function homeStatus(saved: Profile, draft: Profile, warning: string | undefined) {
   const home = saved.home;
   if (!home || draft.home?.address.trim() !== home.address) return null;
-  if (home.lat !== undefined) return <small className="home-status ok">Posizione trovata</small>;
+  if (home.lat !== undefined) {
+    return <small className="home-status ok">{home.found ? `Trovato: ${home.found}` : 'Posizione trovata'}</small>;
+  }
   return <small className="home-status bad">{warning ?? 'Indirizzo non trovato: controlla via e numero civico'}</small>;
 }

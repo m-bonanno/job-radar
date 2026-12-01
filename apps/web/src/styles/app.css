@@ -420,3 +420,22 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .travel-modes { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: var(--s2) 0; }
 
 .commute-note { margin: 0; padding: var(--s3); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--fs-sm); color: var(--muted); }
+
+/* Suggestions under a chip input, counts on chips, exclusion presets */
+.suggestions { display: grid; gap: var(--s2); }
+.suggestion-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.suggestion-head { flex-basis: 100%; font-weight: var(--fw-semibold); margin-top: var(--s1); }
+.suggestion {
+  font-size: var(--fs-sm); padding: 3px 10px; min-height: 30px; border-radius: var(--radius-pill);
+  border: 1px dashed var(--border-strong); background: none; color: var(--text);
+}
+.suggestion:hover { border-style: solid; background: var(--panel-2); }
+.chip-count {
+  margin-left: 6px; font-size: var(--fs-xs); color: var(--amber-text); background: var(--amber-soft);
+  padding: 0 6px; border-radius: var(--radius-sm); white-space: nowrap;
+}
+.presets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.presets .check { align-items: flex-start; }
+.presets .check input { margin-top: 3px; }
+.preset-why { display: block; }
+.place-km { color: var(--muted); font-size: var(--fs-xs); margin-left: 4px; }

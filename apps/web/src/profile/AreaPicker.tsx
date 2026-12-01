@@ -34,6 +34,8 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
   const osmNames = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].map((p) => p.name);
   const seen = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p) && !has(osmNames, p)).slice(0, MAX_SEEN);
   const others = allowed.filter((p) => !has(osmNames, p));
+  // Completions: every name already known (OpenStreetMap and postings), spelled as they are
+  const knownPlaces = [...new Set([...osmNames, ...seenPlaces])];
 
   const toggle = (p: string) => {
     if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p) });
@@ -61,8 +63,8 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
         {/* Excluded places are listed only under "Zone da escludere" */}
         {visible(places).map((p) => (
           <button key={p.name} type="button" className="place" aria-pressed={has(allowed, p.name)}
-            title={`${km(p.km)} dal centro di ${areas?.town}`} onClick={() => toggle(p.name)}>
-            {p.name}
+            aria-label={`${p.name}, ${km(p.km)} dal centro di ${areas?.town}`} onClick={() => toggle(p.name)}>
+            {p.name} <span className="place-km" aria-hidden="true">{km(p.km)}</span>
           </button>
         ))}
       </div>
@@ -86,20 +88,21 @@ export function AreaPicker(props: { profileId: string; location: Loc; seenPlaces
           <h4>Trovate negli annunci</h4>
           <div className="chips">
             {seen.map((p) => (
-              <button key={p} type="button" className="place" aria-pressed={false} onClick={() => toggle(p)}>{p}</button>
+              <button key={p} type="button" className="place" aria-label={`Accetta ${p}`} onClick={() => toggle(p)}>+ {p}</button>
             ))}
           </div>
         </div>
       )}
       <div className="zone-group">
         <h4>Altre zone accettate</h4>
-        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Aggiungi un paese o una zona…" />
+        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Scrivi un paese o un quartiere…"
+          options={knownPlaces} />
       </div>
       <div className="zone-group">
         <h4>Zone da escludere</h4>
         <p className="hint">Scartate anche quando l'annuncio dice solo "{location.searchWhere}" ma la descrizione le nomina.</p>
         <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
-          placeholder="Aggiungi una zona da escludere…" />
+          placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} />
       </div>
     </div>
   );
