@@ -12,7 +12,7 @@ import {
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import {
-  isRunning, notifyKey, runScorer, scorerState, sources, startPolling, triggerPoll, wakeScorer,
+  isRunning, notifyKey, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { getProfile, listProfiles, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
@@ -233,4 +233,5 @@ await app.listen({ host: config.host, port: config.port });
 console.log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
 
 startPolling();
+startPruning();
 void runScorer();

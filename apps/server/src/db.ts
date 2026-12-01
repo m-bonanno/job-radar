@@ -96,6 +96,10 @@ addColumn('jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('jobs', 'company_norm', 'TEXT');
 
 const now = () => new Date().toISOString();
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+const DEDUP_DAYS = 30;
+const KEEP_DAYS = 90;
 
 /** Lowercase, strip accents and punctuation: used for dedup keys and keyword matching */
 export function normalize(text: string | undefined): string {
@@ -151,10 +155,12 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) return { row: existing, isNew: false };
 
+  // Same title and company seen recently (on another source, or reposted): a duplicate.
+  // Older twins don't count: a job reposted months later is a new opening.
   const key = dedupKey(job);
   const twin = db
-    .prepare('SELECT id FROM jobs WHERE dedup_key = ? AND duplicate_of IS NULL LIMIT 1')
-    .get(key) as { id: string } | undefined;
+    .prepare('SELECT id FROM jobs WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1')
+    .get(key, daysAgo(DEDUP_DAYS)) as { id: string } | undefined;
 
   db.prepare(
     `INSERT INTO jobs (id, source, source_id, title, company, company_norm, location, description, url,
@@ -166,6 +172,24 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
     job.contract ?? null, key, twin?.id ?? null, now(),
   );
   return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true };
+}
+
+export function getJob(id: string): JobRow | undefined {
+  return db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
+}
+
+/**
+ * Forget jobs first seen more than KEEP_DAYS ago (their matches go with them), except
+ * the ones saved or applied to; and company lookups as old as that.
+ */
+export function pruneOld(): { jobs: number; companies: number } {
+  const before = daysAgo(KEEP_DAYS);
+  const jobs = db.prepare(
+    `DELETE FROM jobs WHERE first_seen_at < ? AND NOT EXISTS (
+       SELECT 1 FROM matches m WHERE m.job_id = jobs.id AND m.user_state IN ('saved', 'applied'))`,
+  ).run(before);
+  const companies = db.prepare('DELETE FROM companies WHERE checked_at < ?').run(before);
+  return { jobs: Number(jobs.changes), companies: Number(companies.changes) };
 }
 
 export function setJobDescription(id: string, description: string): void {

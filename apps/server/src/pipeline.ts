@@ -1,7 +1,8 @@
 import type { Match } from '../../../shared/types.ts';
 import {
-  clearNotifyError, createMatch, deferAttempt, failedAlerts, getMatch, getSetting, markNotified, markNotifyFailed, nextPendingMatch, pendingCount,
-  recordDetailsAttempt, recordSourceRun, saveError, sourceStatuses, deferMatch, saveScorerFilter, saveScore, setJobDescription, upsertJob,
+  clearNotifyError, createMatch, deferAttempt, deferMatch, failedAlerts, getJob, getMatch, getSetting,
+  markNotified, markNotifyFailed, nextPendingMatch, pendingCount, pruneOld, recordDetailsAttempt,
+  recordSourceRun, saveError, saveScore, saveScorerFilter, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
 import { checkCompany, describeCheck } from './company.ts';
@@ -46,8 +47,9 @@ export async function pollSource(source: Source): Promise<void> {
           for (const raw of jobs) {
             const { row, isNew } = upsertJob(raw);
             if (isNew) fresh++;
-            if (row.duplicate_of) continue;
-            createMatch(row.id, profile.id, query, filterJob(row, profile));
+            // A duplicate counts for its twin: the twin may not have a match for this profile yet
+            const job = row.duplicate_of ? getJob(row.duplicate_of) : row;
+            if (job) createMatch(job.id, profile.id, query, filterJob(job, profile));
           }
           if (jobs.length) broadcast('jobs', { source: source.id });
         } catch (err) {
@@ -87,6 +89,20 @@ export function triggerPoll(source: Source): PollSkip | undefined {
   }
   void pollSource(source);
   return undefined;
+}
+
+/** Daily clean-up of old jobs and lookups */
+export function startPruning(): void {
+  const prune = () => {
+    try {
+      const { jobs, companies } = pruneOld();
+      if (jobs || companies) log(`[prune] removed ${jobs} old jobs, ${companies} old company lookups`);
+    } catch (err) {
+      log('[prune]', err);
+    }
+  };
+  setTimeout(prune, 60_000);
+  setInterval(prune, 86_400_000);
 }
 
 export function startPolling(): void {
