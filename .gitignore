@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Env & secrets (Telegram bot token, API keys)
+.env
+.env.*
+!.env.example
+
+# Personal data: CVs, profiles and the job database never leave this machine
+private/
+data/
+
+# Local LLM models
+models/
+*.gguf
+
+# Logs
+*.log
+logs/
+
+# OS / editor
+.DS_Store
+.idea/
