@@ -7,7 +7,9 @@
     <!-- On a phone: an app with its name and icon (installable over HTTPS, see README) -->
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta name="theme-color" content="#0e2433" />
+    <!-- The browser bar takes the header's colour (--header-bg); lib/theme.ts sets both when a theme is chosen -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0e2433" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07111a" />
     <title>Job Radar</title>
   </head>
   <body>

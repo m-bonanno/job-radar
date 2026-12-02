@@ -14,7 +14,7 @@ export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => v
   const create = useAction();
 
   return (
-    <section className="profile" aria-label="Nuovo profilo">
+    <section className="page" aria-label="Nuovo profilo">
       <form className="section stack" onSubmit={(e) => {
         e.preventDefault();
         void create.run(async () => onCreated(await api.createProfile({ name: name.trim(), town: town.trim(), queries })));

@@ -284,7 +284,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
   const telegramReady = Boolean(settings.telegram.token && settings.telegram.chatId);
 
   return (
-    <section className="profile" aria-label="Impostazioni">
+    <section className="page" aria-label="Impostazioni">
       <div className="section" id="modello">
         <h2>Modello AI</h2>
         <ModelSettings />

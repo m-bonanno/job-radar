@@ -48,9 +48,8 @@ textarea { resize: vertical; width: 100%; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: var(--control-h); padding: 6px 12px;
   font-size: var(--fs-sm); font-weight: var(--fw-semibold); text-decoration: none; white-space: nowrap;
-  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text);
+  border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--panel); color: var(--text);
 }
-.btn { border-color: var(--control-border); }
 .btn:hover:not(:disabled) { border-color: var(--faint); background: var(--panel-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
@@ -64,6 +63,7 @@ button.link {
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .dot.good { background: var(--good); }
+.dot.mid { background: var(--amber); }
 .dot.bad { background: var(--bad); }
 
 .status-text { font-size: var(--fs-sm); color: var(--muted); }
@@ -71,8 +71,4 @@ button.link {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-}
-
-@media (max-width: 760px) {
-  :root { --control-h: 40px; }
 }

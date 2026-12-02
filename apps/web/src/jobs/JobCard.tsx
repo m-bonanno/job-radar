@@ -123,7 +123,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
             )}
             {attributionOf(m.source) ? (
               <a className="source-tag" href={attributionOf(m.source)!.url} target="_blank" rel="noreferrer" title={attributionOf(m.source)!.text}>
-                {SOURCE_LABEL[m.source] ?? m.source}
+                {SOURCE_LABEL[m.source] ?? m.source}<Icon d={ICON.external} />
               </a>
             ) : (
               <span className="source-tag" title="Fonte dell'annuncio">
