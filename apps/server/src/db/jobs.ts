@@ -1,0 +1,151 @@
+import { isExcerptText, isPartTime } from '../../../../shared/rules.ts';
+import type { JobFacts } from '../../../../shared/types.ts';
+import { log } from '../log.ts';
+import { normalize } from '../text.ts';
+import type { RawJob, SourceId } from '../types.ts';
+import { daysAgo, now } from './clock.ts';
+import { db } from './connection.ts';
+import { requeueMatch } from './matches.ts';
+
+// The postings found by the sources, one row each; a duplicate (the same opening seen again) points to its twin
+
+const DEDUP_DAYS = 30;
+/** Characters a duplicate's whole text must add to its twin's excerpt to replace it (not just formatting) */
+const TWIN_TEXT_GAIN = 200;
+
+/**
+ * Same title, company and town = the same opening. Without a company nothing is merged (two "Commesso/a"
+ * postings by unnamed shops are different jobs); the town keeps a chain's branches apart.
+ */
+export function dedupKey(job: RawJob): string {
+  if (!job.company?.trim()) return `${job.source}:${job.sourceId}`;
+  const town = normalize((job.location ?? '').split(/[,(·]/)[0] ?? '');
+  return `${normalize(job.title)}|${normalize(job.company)}|${town}`;
+}
+
+export interface JobRow {
+  id: string;
+  source: SourceId;
+  source_id: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  description: string | null;
+  url: string;
+  posted_at: string | null;
+  salary: string | null;
+  contract: string | null;
+  duplicate_of: string | null;
+  first_seen_at: string;
+  details_tried_at: string | null;
+  details_failures: number;
+  facts: string | null;
+  facts_at: string | null;
+  facts_v: number;
+  full_text?: number;
+  /** The employer's lookups key ("name|town"), set by the company check; null without a named employer */
+  company_key?: string | null;
+}
+
+/**
+ * Insert a job if unseen. Returns the stored row and whether it was new. A job stored with only an
+ * excerpt gets the whole text when the source now sends it (read again by the AI once, like a page read).
+ * `twinUpdated`: the job is a duplicate whose whole text replaced its twin's excerpt (the twin is scored again).
+ */
+export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdated?: boolean } {
+  const id = `${job.source}:${job.sourceId}`;
+  // A link from a source is kept only as a web address (never javascript:, data: or file:)
+  if (!/^https?:\/\//i.test(job.url)) job = { ...job, url: '' };
+  const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
+  if (existing) {
+    if (!job.fullText || existing.full_text === 1) return { row: existing, isNew: false };
+    const text = job.description?.trim() ?? '';
+    const stored = (existing.description ?? '').trim().length;
+    if (isExcerptText(existing.source, stored) && text.length > stored) {
+      const profiles = setFullText(id, text);
+      log(`[jobs] ${id}: whole text from ${job.source} (${text.length} characters), scored again for ${profiles.length} profile(s)`);
+    } else {
+      // Short enough to have been whole already (only the formatting differs): nothing to judge again
+      db.prepare('UPDATE jobs SET full_text = 1 WHERE id = ?').run(id);
+    }
+    return { row: getJob(id)!, isNew: false };
+  }
+
+  // Same title and company seen recently (on another source, or reposted): a duplicate.
+  // Older twins don't count: a job reposted months later is a new opening.
+  const key = dedupKey(job);
+  const twin = db
+    .prepare(`SELECT id, full_text, length(trim(coalesce(description, ''))) AS len FROM jobs
+              WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
+    .get(key, daysAgo(DEDUP_DAYS)) as { id: string; full_text: number; len: number } | undefined;
+  // The duplicate brings the whole text (a source that gives it, or a posting pasted by hand) and the twin
+  // has only an excerpt (Jooble's snippet of the same Indeed or Subito posting): the twin, the one listed
+  // and scored, takes the text and is judged again
+  const text = job.description?.trim() ?? '';
+  const twinUpdated = Boolean(twin && (job.fullText || job.source === 'manual') && twin.full_text !== 1
+    && text.length >= Number(twin.len) + TWIN_TEXT_GAIN);
+  if (twin && twinUpdated) {
+    const profiles = setFullText(twin.id, text);
+    log(`[jobs] ${twin.id}: whole text from its twin ${id} (${text.length} characters), scored again for ${profiles.length} profile(s)`);
+  }
+
+  db.prepare(
+    `INSERT INTO jobs (id, source, source_id, title, company, company_norm, location, description, url,
+                       posted_at, salary, contract, dedup_key, duplicate_of, first_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id, job.source, job.sourceId, job.title, job.company ?? null, job.company ? normalize(job.company) : null,
+    job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
+    job.contract ?? null, key, twin?.id ?? null, now(),
+  );
+  db.prepare('UPDATE jobs SET part_time = ?, full_text = ? WHERE id = ?')
+    .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0, id);
+  return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true, twinUpdated };
+}
+
+export function getJob(id: string): JobRow | undefined {
+  return db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
+}
+
+/** Store the details read off a posting; null = extraction failed (not tried again) */
+export function saveFacts(id: string, facts: JobFacts | null, version: number): void {
+  db.prepare('UPDATE jobs SET facts = ?, facts_at = ?, facts_v = ? WHERE id = ?')
+    .run(facts ? JSON.stringify(facts) : null, now(), version, id);
+}
+
+/** A job whose details were never read, or read with an older prompt (scored jobs, newest first) */
+export function nextJobWithoutFacts(version: number): JobRow | undefined {
+  return db.prepare(
+    `SELECT * FROM jobs j WHERE (j.facts_at IS NULL OR j.facts_v < ?)
+       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND m.status = 'scored')
+     ORDER BY j.facts_at IS NOT NULL, j.first_seen_at DESC LIMIT 1`,
+  ).get(version) as JobRow | undefined;
+}
+
+export function setJobDescription(id: string, description: string): void {
+  db.prepare('UPDATE jobs SET description = ? WHERE id = ?').run(description, id);
+  const job = getJob(id);
+  if (job) db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime(job) ? 1 : 0, id);
+}
+
+/**
+ * The posting's full text, read from its own page when the source gave only an excerpt: it replaces the
+ * excerpt, the details are read again and every profile's match goes back to the AI once
+ */
+export function setFullText(id: string, text: string): string[] {
+  db.prepare('UPDATE jobs SET description = ?, full_text = 1, facts = NULL, facts_at = NULL WHERE id = ?').run(text, id);
+  const job = getJob(id);
+  if (job) db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime(job) ? 1 : 0, id);
+  const profiles = (db.prepare(`SELECT profile_id FROM matches WHERE job_id = ? AND status IN ('scored', 'pending')`).all(id) as { profile_id: string }[])
+    .map((r) => r.profile_id);
+  for (const p of profiles) requeueMatch(id, p);
+  return profiles;
+}
+
+/** Remember a full-description fetch; returns the failures in a row so far */
+export function recordDetailsAttempt(id: string, ok: boolean): number {
+  db.prepare(
+    `UPDATE jobs SET details_tried_at = ?, details_failures = ${ok ? '0' : 'details_failures + 1'} WHERE id = ?`,
+  ).run(now(), id);
+  return ok ? 0 : (db.prepare('SELECT details_failures AS n FROM jobs WHERE id = ?').get(id) as { n: number }).n;
+}

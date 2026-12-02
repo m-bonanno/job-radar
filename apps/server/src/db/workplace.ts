@@ -1,0 +1,68 @@
+import type { SourceId } from '../types.ts';
+import { now } from './clock.ts';
+import { db } from './connection.ts';
+
+// Where the work is, for distances and «Come arrivare»: the address in the posting, the employer on the map, one
+// typed by the user, and the bus time from home
+
+export interface WorkplaceRow {
+  job_id: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  url: string;
+  source: SourceId;
+  description: string | null;
+  company_key: string | null;
+  part_time: number | null;
+  work_address: string | null;
+  work_lat: number | null;
+  work_lon: number | null;
+  posting_address: string | null;
+  posting_lat: number | null;
+  posting_lon: number | null;
+  posting_checked_at: string | null;
+  company_found: number | null;
+  company_address: string | null;
+  company_lat: number | null;
+  company_lon: number | null;
+  company_lookup_v: number | null;
+  company_checked_at: string | null;
+  bus_minutes: number | null;
+  bus_key: string | null;
+  score: number | null;
+  full_text: number;
+}
+
+const WORKPLACE_SELECT = `
+  SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.full_text, j.company_key, j.part_time,
+         m.work_address, m.work_lat, m.work_lon, j.posting_address, j.posting_lat, j.posting_lon, j.posting_checked_at,
+         c.found AS company_found, c.address AS company_address, c.lat AS company_lat, c.lon AS company_lon,
+         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_key, m.score
+  FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key`;
+
+export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow | undefined {
+  return db.prepare(`${WORKPLACE_SELECT} WHERE m.job_id = ? AND m.profile_id = ?`).get(jobId, profileId) as WorkplaceRow | undefined;
+}
+
+/** Scored matches worth an itinerary (score from `minScore`), best first */
+export function workplaceCandidates(profileId: string, minScore: number): WorkplaceRow[] {
+  return db.prepare(
+    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.score >= ? AND m.user_state != 'hidden'
+     ORDER BY m.score DESC, j.first_seen_at DESC`,
+  ).all(profileId, minScore) as unknown as WorkplaceRow[];
+}
+
+export function setPostingAddress(jobId: string, address: string | null, coords: { lat: number; lon: number } | null): void {
+  db.prepare('UPDATE jobs SET posting_address = ?, posting_lat = ?, posting_lon = ?, posting_checked_at = ? WHERE id = ?')
+    .run(address, coords?.lat ?? null, coords?.lon ?? null, now(), jobId);
+}
+
+export function setManualWorkplace(jobId: string, profileId: string, address: string | null, coords: { lat: number; lon: number } | null): void {
+  db.prepare('UPDATE matches SET work_address = ?, work_lat = ?, work_lon = ? WHERE job_id = ? AND profile_id = ?')
+    .run(address, coords?.lat ?? null, coords?.lon ?? null, jobId, profileId);
+}
+
+export function setBusMinutes(jobId: string, profileId: string, minutes: number | null, key: string | null): void {
+  db.prepare('UPDATE matches SET bus_minutes = ?, bus_key = ? WHERE job_id = ? AND profile_id = ?').run(minutes, key, jobId, profileId);
+}
