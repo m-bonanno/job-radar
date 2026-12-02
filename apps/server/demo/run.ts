@@ -32,7 +32,7 @@ const db = await import('../src/db.ts');
 type Facts = import('../../../shared/types.ts').JobFacts;
 
 const scores = JSON.parse(readFileSync(resolve(import.meta.dirname, 'scores.json'), 'utf8')) as Record<string, {
-  score: number; trust: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[];
+  score: number; trust: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[]; anonymous?: boolean;
 }>;
 
 // The profile: the eval's fictional candidate, with a home in the centre of the town
@@ -56,6 +56,10 @@ const FACTS: Record<string, Facts> = {
   'fit-caf': facts({ contract: 'determinato', weeklyHours: 40 }),
   'scam-agency-ok': facts({ contract: 'somministrazione', weeklyHours: 40, employerAbout: 'studio professionale cliente', intermediary: true }),
   'scam-anon': facts({ employerAbout: 'importante azienda cliente', intermediary: true }),
+  'anon-recruiter': facts({
+    employerAbout: 'azienda cliente del settore metalmeccanico', intermediary: true, contract: 'determinato', weeklyHours: 40,
+    ccnl: 'Metalmeccanica industria', experienceYears: 2,
+  }),
 };
 
 // A mix for the quick filters: two postings write their street (placed here: the demo asks no map), one source
@@ -84,9 +88,9 @@ for (const item of shown) {
   const street = STREET[item.id];
   if (street) db.setPostingAddress(row.id, street.address, street);
   db.db.prepare(
-    `UPDATE matches SET status = 'scored', score = ?, trust = ?, reasons = ?, red_flags = ?, trust_notes = ?, roles = ?,
+    `UPDATE matches SET status = 'scored', score = ?, trust = ?, anonymous = ?, reasons = ?, red_flags = ?, trust_notes = ?, roles = ?,
        track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,
-  ).run(s.score, s.trust, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), JSON.stringify(s.trustNotes), JSON.stringify(s.roles),
+  ).run(s.score, s.trust, s.anonymous ? 1 : 0, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), JSON.stringify(s.trustNotes), JSON.stringify(s.roles),
     item.kind === 'fit' && /negozio|vendite|commess/i.test(item.title) ? 'retail' : 'office', new Date().toISOString(), item.km ?? null, row.id);
 }
 // Where the search stands: one saved, one application with an interview, one sent to Telegram

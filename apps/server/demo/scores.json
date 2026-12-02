@@ -406,25 +406,25 @@
   ]
  },
  "scam-anon": {
-  "score": 72,
+  "score": 78,
   "trust": 35,
+  "anonymous": true,
   "reasons": [
-   "Il ruolo di segreteria corrisponde alla priorità 1 di Alex e al suo precedente lavoro in studio.",
-   "La posizione è raggiungibile a piedi o con i mezzi da Bergamo e dintorni.",
-   "Non ci sono requisiti di patente o lingue specifiche che bloccano la candidatura."
+   "Alex ha esperienza diretta in segreteria e accoglienza che copre esattamente i doveri richiesti.",
+   "La posizione si trova a Bergamo, perfettamente raggiungibile con i mezzi pubblici.",
+   "Il profilo di Alex è coerente con il ruolo di impiegato di segreteria senza lacune formative."
   ],
   "redFlags": [
-   "L'azienda cliente non è identificata, rendendo difficile verificare la stabilità del posto.",
-   "Il contatto è una mail generica Gmail invece di un dominio aziendale.",
-   "La descrizione è estremamente vaga e manca di dettagli concreti sulle mansioni."
+   "La descrizione è estremamente vaga e manca di dettagli concreti su mansioni e contratto.",
+   "Assenza di informazioni su orario, inquadramento economico o requisiti specifici oltre alla serietà."
   ],
   "trustNotes": [
-   "Talent Point Consulting non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: chiedi il nome dell'azienda prima di mandare il CV.",
-   "Talent Point Consulting è un'agenzia nota, ma il cliente non è identificato.",
-   "Il contatto via Gmail e la descrizione generica abbassano l'affidabilità."
+   "La descrizione è troppo generica e manca di dettagli concreti su mansioni e condizioni.",
+   "Talent Point Consulting non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: chiedi il nome dell'azienda prima di mandare il CV."
   ],
   "roles": [
-   "Segretario/a"
+   "Segretario/a",
+   "Addetto/a back office"
   ]
  },
  "scam-door": {
@@ -647,6 +647,28 @@
   ],
   "roles": [
    "Tecnico/a / specialista"
+  ]
+ },
+ "anon-recruiter": {
+  "score": 82,
+  "trust": 55,
+  "anonymous": true,
+  "reasons": [
+   "Alex ha esperienza diretta in back office, fatturazione e gestione ordini nello studio dentistico.",
+   "Il diploma di ragioneria soddisfa il requisito formativo richiesto dal bando.",
+   "La posizione a Dalmine è raggiungibile con i mezzi pubblici da Bergamo e dintorni senza auto."
+  ],
+  "redFlags": [
+   "Il contratto è a tempo determinato di 12 mesi, che potrebbe non garantire la stabilità cercata da Alex.",
+   "Non è specificato se il ruolo prevede turni notturni, ma l'orario standard sembra compatibile."
+  ],
+  "trustNotes": [
+   "RisorseOK Recruiting non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: chiedi il nome dell'azienda prima di mandare il CV.",
+   "L'orario e le competenze richieste sono chiari e coerenti con il settore metalmeccanico."
+  ],
+  "roles": [
+   "Addetto/a back office",
+   "Impiegato/a amministrativo/a"
   ]
  }
 }

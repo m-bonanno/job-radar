@@ -51,4 +51,6 @@ export interface Score {
   trustNotes: string[];
   /** Roles the posting hires for, from JOB_ROLES, most specific first */
   roles: string[];
+  /** Set by the rules (judge.ts): the employer is left unnamed by a publisher that may not do so («Azienda non indicata») */
+  anonymous?: boolean;
 }

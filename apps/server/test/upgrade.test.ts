@@ -97,6 +97,10 @@ describe('updating an old database', () => {
     assert.equal(db.getMatch('freehire:v1-4', 'example')?.filterReason, 'Fuori zona: Pavia');
   });
 
+  it('gives the matches scored before an unset «Azienda non indicata» (step 8)', () => {
+    assert.equal(db.getMatch('freehire:v1-1', 'example')?.anonymous, false);
+  });
+
   it('ends with the same schema a new database gets', () => {
     assert.deepEqual(schemaOf(db.db), freshSchema());
   });

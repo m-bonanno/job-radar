@@ -1,6 +1,8 @@
 import { attributionOf } from '../../../../shared/sources.ts';
 import { memo, useId, useState } from 'react';
-import { DEFAULT_FOLLOW_UP_DAYS, employerLabel, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevel, usesTravel } from '../../../../shared/rules.ts';
+import {
+  ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTravel,
+} from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
@@ -52,8 +54,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const maps = jobMapsUrl(m);
   const hasMore = m.reasons.length > 1 || m.redFlags.length > 1;
   // "Da verificare" is most postings: only what stands out is shown on the card (all of it is in the details).
-  // A suspicious posting says so under its score (ScoreRing), «Affidabile» sits in the footer
-  const reliable = m.trust !== null && trustLevel(m.trust) === 'high';
+  // A suspicious posting says so under its score (ScoreRing), «Affidabile» and «Azienda non indicata» sit in the footer
+  const level = m.trust !== null ? trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) : null;
   const preferred = track?.priority === 1 && m.status === 'scored';
   const deferred = deferredUntil(m, now)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   // Distance only where it means something (not "Milano" for someone living in Milano)
@@ -174,10 +176,16 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <div className="card-footer">
           <CardActions m={m} onChange={onChange} />
           <span className="spacer" />
-          {reliable && (
+          {level === 'high' && (
             <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
               text={m.trustNotes[0] ?? "Quanto l'annuncio sembra serio e concreto."} className="trust">
               <Icon d={ICON.shield} /> {TRUST_LABEL.high}
+            </Tip>
+          )}
+          {level === 'unnamed' && (
+            <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
+              text={`L'annuncio non dice per quale azienda è: ${ASK_EMPLOYER}.`} className="trust">
+              <Icon d={ICON.building} /> {TRUST_LABEL.unnamed}
             </Tip>
           )}
           <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId}

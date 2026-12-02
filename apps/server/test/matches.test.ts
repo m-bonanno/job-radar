@@ -14,7 +14,7 @@ const match = (m: Partial<Match>): Match => ({
   jobId: 'j1', profileId: 'p', source: 'freehire', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho',
   url: 'https://example.com/1', postedAt: null, salary: null, contract: null, firstSeenAt: now, status: 'scored',
   filterReason: null, score: 80, track: 'main', reasons: [], redFlags: [], error: null, userState: 'new', application: null,
-  notifiedAt: null, trust: 75, trustNotes: [], companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
+  notifiedAt: null, trust: 75, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
   companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null, retryAfter: null,
   roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null, workSource: 'area',
   busMinutes: null, busApprox: false, partTime: false, excerpt: false, ...m,
@@ -110,7 +110,7 @@ describe('what "Da vedere" shows first', () => {
     assert.ok(!isGreat(suspicious));
     assert.ok(isGreat(unjudged));
     assert.ok(!isGreat(match({ status: 'pending', score: null })));
-    assert.equal(summarize([great, suspicious, unjudged], 50, t).great, 2);
+    assert.equal(summarize([great, suspicious, unjudged], 50, true, t).great, 2);
   });
 
   it('counts as new in the last day only the postings already scored above the score filter', () => {
@@ -120,7 +120,22 @@ describe('what "Da vedere" shows first', () => {
       match({ jobId: 'c', status: 'pending', score: null, firstSeenAt: at(1) }),
       match({ jobId: 'd', score: 80, firstSeenAt: at(30) }),
     ];
-    assert.equal(summarize(list, 50, t).today, 1);
+    assert.equal(summarize(list, 50, true, t).today, 1);
+  });
+
+  it('counts only what the list shows: suspicious postings too only once they are shown', () => {
+    const list = [
+      match({ jobId: 'great', score: 90, firstSeenAt: at(2) }),
+      match({ jobId: 'unnamed', score: 80, trust: 60, anonymous: true, firstSeenAt: at(2) }),
+      match({ jobId: 'suspicious', score: 80, trust: 30, firstSeenAt: at(2) }),
+    ];
+    const shown = (hideFluff: boolean) => filterMatches(list, filters({ hideFluff, now: t })).list.length;
+    assert.deepEqual(summarize(list, 50, true, t), { great: 2, today: shown(true), sent: 0 });
+    assert.equal(shown(true), 2);
+    assert.deepEqual(summarize(list, 50, false, t), { great: 2, today: shown(false), sent: 0 });
+    assert.equal(shown(false), 3);
+    // Under the score filter: neither among the very good ones nor the new ones
+    assert.deepEqual(summarize(list, 85, true, t), { great: 1, today: 1, sent: 0 });
   });
 });
 
@@ -157,7 +172,7 @@ describe('the lists over time', () => {
     assert.deepEqual(filterMatches([m], filters({ now: t })).list.map((x) => x.jobId), ['aging']);
     assert.deepEqual(filterMatches([m], filters({ now: t + 2 * DAY })).list, []);
     assert.deepEqual(filterMatches([m], filters({ bucket: 'old', now: t + 2 * DAY })).list.map((x) => x.jobId), ['aging']);
-    assert.equal(summarize([m], 50, t + 2 * DAY).great + summarize([m], 50, t + 2 * DAY).sent, 0);
+    assert.equal(summarize([m], 50, true, t + 2 * DAY).great + summarize([m], 50, true, t + 2 * DAY).sent, 0);
   });
 
   it('keeps sent, saved and applied jobs in the lists held whole only while they belong there', () => {

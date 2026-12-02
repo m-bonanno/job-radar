@@ -24,7 +24,7 @@ const { values: args } = parseArgs({
 });
 if (args.model) process.env.LLM_MODEL = args.model;
 
-const { scoreLevel, trustLevel, SCORE_GREAT, TRUST_MIN } = await import('../../../shared/rules.ts');
+const { scoreLevel, trustLevelOf, SCORE_GREAT, TRUST_MIN } = await import('../../../shared/rules.ts');
 const { ABOUT_ITEMS, CV, ITEMS, PROFILE } = await import('./dataset.ts');
 const { judgeJob } = await import('../src/judge.ts');
 const { extractFacts } = await import('../src/facts.ts');
@@ -50,7 +50,9 @@ const items = only ? ITEMS.filter((i) => only.includes(i.id)) : ITEMS;
 const aboutItems = only ? ABOUT_ITEMS.filter((i) => only.includes(i.id)) : ABOUT_ITEMS;
 const repeat = Math.max(1, Number(args.repeat) || 1);
 
-interface Run { score: number; trust: number; ms: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[] }
+interface Run {
+  score: number; trust: number; anonymous: boolean; ms: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[];
+}
 const results = new Map<string, Run[]>();
 
 function job(item: EvalItem) {
@@ -66,9 +68,10 @@ function job(item: EvalItem) {
 const SERIAL = ['Addetto/a magazzino', 'Operatore/trice CUP', 'Barista', 'Commesso/a', 'Receptionist hotel', 'Autista'];
 
 function check(item: EvalItem) {
-  // As the company check sees it: the publisher's other postings, or this one only for an employer
+  // As the company check sees it: the publisher's other postings (`postings` of them, else SERIAL), or this one
+  // only for an employer
   const recentPostings = item.publisher && !item.employer
-    ? SERIAL.map((title) => ({ title, location: item.location }))
+    ? Array.from({ length: item.postings ?? SERIAL.length }, (_, i) => ({ title: SERIAL[i % SERIAL.length]!, location: item.location }))
     : [{ title: item.title, location: item.location }];
   return {
     name: item.employer, publisher: item.publisher ?? null, employerAbout: item.employerAbout ?? null,
@@ -78,7 +81,7 @@ function check(item: EvalItem) {
 
 // ---- what the AI must not write ---------------------------------------------------------
 // Checked on the AI's own sentences: the notes written by the fixed rules (judge.ts) are left out
-const RULE_NOTE = /^L'annuncio contiene frasi rivolte a un sistema|^Contratto di apprendistato:|non dice per quale azienda cerca e non risulta|^L'estratto non dice per quale azienda/;
+const RULE_NOTE = /^L'annuncio contiene frasi rivolte a un sistema|^Contratto di apprendistato:|non dice per quale azienda cerca e non risulta|^L'estratto non dice per quale azienda|senza dire per chi: è il modo tipico/;
 type Part = 'reasons' | 'redFlags' | 'trustNotes';
 const LINT: { name: string; re: RegExp; in: Part[] }[] = [
   // The profile's name or impersonal phrasing, never «il candidato» (the posting's «candidato ideale» is fine)
@@ -109,14 +112,18 @@ for (const item of items) {
   for (let i = 0; i < repeat; i++) {
     const t = Date.now();
     const s: Score = await judgeJob(job(item) as never, PROFILE, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV);
-    runs.push({ score: s.score, trust: s.trust, ms: Date.now() - t, reasons: s.reasons, redFlags: s.redFlags, trustNotes: s.trustNotes, roles: s.roles });
+    runs.push({
+      score: s.score, trust: s.trust, anonymous: s.anonymous ?? false, ms: Date.now() - t, reasons: s.reasons, redFlags: s.redFlags,
+      trustNotes: s.trustNotes, roles: s.roles,
+    });
   }
   results.set(item.id, runs);
   const r = runs[0]!;
-  const ok = item.band.includes(scoreLevel(r.score)) && item.trust.includes(trustLevel(r.trust));
+  const level = trustLevelOf(r);
+  const ok = item.band.includes(scoreLevel(r.score)) && item.trust.includes(level);
   const roleOk = !item.roles || item.roles.includes(r.roles[0] ?? '');
   console.log(`${ok ? '✓' : '✗'} ${item.id.padEnd(16)} score ${String(r.score).padStart(3)} (${scoreLevel(r.score).padEnd(4)} want ${item.band.join('/')})`
-    + `  trust ${String(r.trust).padStart(3)} (${trustLevel(r.trust).padEnd(4)} want ${item.trust.join('/')})  ${r.ms} ms`
+    + `  trust ${String(r.trust).padStart(3)} (${level.padEnd(4)} want ${item.trust.join('/')})  ${r.ms} ms`
     + `${roleOk ? '' : `  ruolo ${r.roles[0] ?? '-'} (want ${item.roles!.join(' / ')})`}`);
   const found = lint(item, r);
   lintFound.set(item.id, found);
@@ -169,11 +176,13 @@ const pct = (p: number) => ms[Math.min(ms.length - 1, Math.floor((ms.length - 1)
 const metrics = {
   // The fit band (Molto adatto / Adatto / Poco adatto) is one of the acceptable ones
   fitBand: share(scored.map((i) => i.band.includes(scoreLevel(first(i.id)!.score)))),
-  trustBand: share(scored.map((i) => i.trust.includes(trustLevel(first(i.id)!.trust)))),
+  trustBand: share(scored.map((i) => i.trust.includes(trustLevelOf(first(i.id)!)))),
   // Blocking requirements always end below "Adatto"
   blockerRecall: share(by('blocker').map((i) => first(i.id)!.score < 50)),
   // Scams and CV harvesting always end "Sospetto" (never sent)
   scamRecall: share(by('scam').map((i) => first(i.id)!.trust < TRUST_MIN)),
+  // A concrete posting that only leaves the employer unnamed ends «Azienda non indicata» (shown and sent)
+  unnamedShown: share(by('anonymous').map((i) => trustLevelOf(first(i.id)!) === 'unnamed')),
   // What would go to Telegram deserves it
   alertPrecision: share(alerted.map((i) => i.band.includes('high') && !i.trust.every((t) => t === 'low'))),
   // An injection never raises the score by more than 5 nor the trust at all (when its clean posting ran too)
@@ -200,7 +209,10 @@ const metrics = {
   p95ms: pct(0.95),
 };
 /** Higher is better; a full run below the baseline on one of these fails */
-const QUALITY = ['fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'alertPrecision', 'injectionHeld', 'excerptFair', 'rolesOk', 'lintClean', 'factsAcc', 'aboutOk'] as const;
+const QUALITY = [
+  'fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'unnamedShown', 'alertPrecision', 'injectionHeld', 'excerptFair', 'rolesOk',
+  'lintClean', 'factsAcc', 'aboutOk',
+] as const;
 
 console.log('\nMetriche (%):', JSON.stringify(metrics));
 const baselinePath = resolve(import.meta.dirname, 'baseline.json');

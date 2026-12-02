@@ -135,7 +135,9 @@ export function JobsView(props: {
     props.onMatch,
   );
 
-  const summary = useMemo(() => summarize(matches, filters.minScore, now), [matches, filters.minScore, now]);
+  const summary = useMemo(
+    () => summarize(matches, filters.minScore, filters.hideFluff, now), [matches, filters.minScore, filters.hideFluff, now],
+  );
   // The inbox count is what the list shows with the current filters (not the postings still in valutazione),
   // not every posting found
   const inboxShown = useMemo(

@@ -102,12 +102,13 @@ const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending'
 export function saveScore(m: PendingMatch, score: Score, promptVersion: number): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
-            trust = ?, trust_notes = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?, prompt_v = ?
+            trust = ?, trust_notes = ?, anonymous = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?,
+            prompt_v = ?
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
-    score.trust, JSON.stringify(score.trustNotes), JSON.stringify(score.roles), now(), promptVersion, m.job.id, m.profileId,
-    m.generation,
+    score.trust, JSON.stringify(score.trustNotes), score.anonymous ? 1 : 0, JSON.stringify(score.roles), now(), promptVersion,
+    m.job.id, m.profileId, m.generation,
   );
   return Number(r.changes) > 0;
 }
