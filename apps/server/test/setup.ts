@@ -1,0 +1,12 @@
+// Loaded before every test file (package.json: node --import ./test/setup.ts --test): tests never open
+// the real database, profiles or keys. Each test process gets empty scratch folders, removed at exit; a
+// test file may still point DATA_DIR / PRIVATE_DIR at its own before importing the app's modules.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+process.env.NODE_ENV = 'test';
+const scratch = mkdtempSync(join(tmpdir(), 'job-radar-test-'));
+process.env.DATA_DIR = join(scratch, 'data');
+process.env.PRIVATE_DIR = join(scratch, 'private');
+process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
