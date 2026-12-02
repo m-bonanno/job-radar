@@ -54,7 +54,12 @@ app.addHook('onRequest', accessHook);
 
 // No other site may frame the UI (from this PC it needs no password: clickjacking), sniff types or get a referrer
 app.addHook('onSend', async (_req, reply) => {
-  reply.header('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+  // The page shows text and links from postings: only this server's own scripts, styles, images and calls
+  reply.header('Content-Security-Policy', [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+    "connect-src 'self'", "font-src 'self'", "manifest-src 'self'", "form-action 'self'",
+    "frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'",
+  ].join('; '));
   reply.header('X-Frame-Options', 'DENY');
   reply.header('X-Content-Type-Options', 'nosniff');
   reply.header('Referrer-Policy', 'no-referrer');
@@ -552,6 +557,13 @@ if (existsSync(config.webDist)) {
 
 await app.listen({ host: config.host, port: config.port });
 log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
+// Settings that leave a door open: said once at startup, where the person who installed it looks
+if (!config.llm.apiKey && /\/\/(127\.0\.0\.1|localhost):8080\b/.test(config.llm.baseUrl)) {
+  log('WARNING: LLM_API_KEY is empty: the local AI server accepts requests from any program. Run ./scripts/start.sh again to add one.');
+}
+if (!config.uiPassword && config.allowedHosts.length && !listensOnNetwork) {
+  log('WARNING: ALLOWED_HOSTS is set but UI_PASSWORD is empty: requests through those names are refused until you set one in .env.');
+}
 
 startPolling();
 startPruning();

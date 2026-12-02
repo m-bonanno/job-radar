@@ -43,10 +43,44 @@ describe('access', () => {
     const ok = await app.inject({ method: 'GET', url: '/api/x', headers: { ...headers, authorization: basic('prova-segreta') }, ...local });
     assert.equal(ok.statusCode, 200);
     // The name given in ALLOWED_HOSTS works with and without the port, others still don't
-    const direct = await app.inject({ method: 'GET', url: '/api/x', headers: { host: 'pc.tail1234.ts.net:4317' }, ...local });
-    assert.equal(direct.statusCode, 200);
     const other = await app.inject({ method: 'GET', url: '/api/x', headers: { host: 'evil.example' }, ...local });
     assert.equal(other.statusCode, 421);
+  });
+
+  it('asks for the password from loopback by any non-loopback name, even without proxy headers (TCP forwards)', async () => {
+    const none = await app.inject({ method: 'GET', url: '/api/x', headers: { host: 'pc.tail1234.ts.net:4317' }, ...local });
+    assert.equal(none.statusCode, 401);
+    const ok = await app.inject({ method: 'GET', url: '/api/x', headers: { host: 'pc.tail1234.ts.net:4317', authorization: basic('prova-segreta') }, ...local });
+    assert.equal(ok.statusCode, 200);
+    const via = await app.inject({ method: 'GET', url: '/api/x', headers: { host: '127.0.0.1:4317', via: '1.1 proxy' }, ...local });
+    assert.equal(via.statusCode, 401);
+  });
+
+  it('locks out by the address the nearest proxy added, which the client cannot rotate', async () => {
+    for (let i = 0; i < 5; i++) {
+      await app.inject({ method: 'GET', url: '/api/x', ...local,
+        headers: { host: 'pc.tail1234.ts.net', 'x-forwarded-for': `10.0.0.${i}, 100.64.0.9`, authorization: basic('sbagliata') } });
+    }
+    const r = await app.inject({ method: 'GET', url: '/api/x', ...local,
+      headers: { host: 'pc.tail1234.ts.net', 'x-forwarded-for': '10.0.0.99, 100.64.0.9', authorization: basic('prova-segreta') } });
+    assert.equal(r.statusCode, 429);
+    // Another device behind the same proxy is not locked out by it
+    const other = await app.inject({ method: 'GET', url: '/api/x', ...local,
+      headers: { host: 'pc.tail1234.ts.net', 'x-forwarded-for': '100.64.0.10', authorization: basic('prova-segreta') } });
+    assert.equal(other.statusCode, 200);
+  });
+
+  it('stops all proxied guessing after 20 wrong passwords, whatever the headers say', async () => {
+    for (let i = 0; i < 20; i++) {
+      await app.inject({ method: 'GET', url: '/api/x', ...local,
+        headers: { host: 'pc.tail1234.ts.net', 'x-forwarded-for': `100.64.1.${i}`, authorization: basic('sbagliata') } });
+    }
+    const r = await app.inject({ method: 'GET', url: '/api/x', ...local,
+      headers: { host: 'pc.tail1234.ts.net', 'x-forwarded-for': '100.64.2.1', authorization: basic('prova-segreta') } });
+    assert.equal(r.statusCode, 429);
+    // This computer's own browser is never locked out
+    const me = await app.inject({ method: 'GET', url: '/api/x', headers: { host: '127.0.0.1:4317' }, ...local });
+    assert.equal(me.statusCode, 200);
   });
 
   it('gives the app icons and manifest without the password (a phone installs with them), nothing else', async () => {

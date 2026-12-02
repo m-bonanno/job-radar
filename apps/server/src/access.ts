@@ -8,20 +8,35 @@ import { config } from './config.ts';
 //   whose domain suddenly resolves to 127.0.0.1 would send its own name as Host).
 // - Writes (POST/PUT/PATCH/DELETE): JSON body only and, when the browser says where the
 //   request comes from (Origin), it must be this app. Blocks cross-site forms and fetches.
-// - This machine (loopback) needs no password; other devices use HTTP Basic auth, with a
-//   per-IP lockout after repeated wrong passwords.
-// - A reverse proxy on this machine (Tailscale serve for HTTPS, nginx…) makes requests come from
-//   loopback: those carrying a proxy's headers count as another device and need the password.
-//   There is no trustProxy: the forwarded address only keys the lockout of proxied requests.
+// - This machine needs no password when the browser opens it by a loopback name (127.0.0.1,
+//   localhost); other devices use HTTP Basic auth, with a per-IP lockout after repeated wrong passwords.
+// - A forwarder on this machine (Tailscale serve, nginx, socat, an SSH tunnel) makes requests come from
+//   loopback. Such a request needs the password when it carries a proxy's header, or when it asks for any
+//   name other than a loopback one (a browser on this PC that opens the LAN address connects from it, so it
+//   isn't loopback anyway). There is no trustProxy: the forwarded address only keys the lockout.
 
 const VITE_DEV_PORT = 5173;
 const LOOPBACK_NAMES = ['127.0.0.1', 'localhost', '[::1]'];
+/** The development UI's origin (npm run dev:web) is accepted only outside the production image */
+const DEV = process.env.NODE_ENV !== 'production';
 
 export const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 
 /** Headers a reverse proxy adds: the request came from another device, through this machine */
-const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'tailscale-user-login'];
+const PROXY_HEADERS = [
+  'x-forwarded-for', 'forwarded', 'x-real-ip', 'tailscale-user-login', 'x-forwarded-host', 'x-forwarded-proto',
+  'x-forwarded-port', 'via', 'cf-connecting-ip', 'true-client-ip', 'x-client-ip',
+];
 const viaProxy = (req: FastifyRequest) => PROXY_HEADERS.some((h) => req.headers[h] !== undefined);
+
+/** "127.0.0.1:4317", "localhost:5173": the names a browser on this machine uses */
+function loopbackHost(host: string | undefined): boolean {
+  const h = (host ?? '').toLowerCase();
+  return LOOPBACK_NAMES.some((n) => h === `${n}:${config.port}` || (DEV && h === `${n}:${VITE_DEV_PORT}`));
+}
+
+/** This machine's own browser: from loopback, by a loopback name, not through a proxy */
+const fromThisComputer = (req: FastifyRequest) => isLoopback(req.ip) && loopbackHost(req.headers.host) && !viaProxy(req);
 
 /**
  * Files a phone fetches to install the app, without sending the password: name and icons only, nothing
@@ -29,10 +44,20 @@ const viaProxy = (req: FastifyRequest) => PROXY_HEADERS.some((h) => req.headers[
  */
 const PUBLIC_FILES = new Set(['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png']);
 
-/** Who a wrong-password lockout applies to: the device, or for a proxied request the address the proxy gives */
+/** The last for= of an RFC 7239 Forwarded header (the one the nearest proxy added) */
+function lastForwardedFor(header: unknown): string {
+  const all = [...String(header ?? '').matchAll(/for=("?)([^;,"]+)\1/gi)];
+  return all.at(-1)?.[2]?.trim() ?? '';
+}
+
+/**
+ * Who a wrong-password lockout applies to: the device, or for a request through a proxy on this machine the
+ * address the nearest proxy added (the last X-Forwarded-For entry: the first ones are the client's to choose)
+ */
 function clientKey(req: FastifyRequest): string {
-  if (!isLoopback(req.ip) || !viaProxy(req)) return req.ip;
-  const forwarded = String(req.headers['x-forwarded-for'] ?? req.headers['x-real-ip'] ?? '').split(',')[0]!.trim();
+  if (!isLoopback(req.ip)) return req.ip;
+  const list = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const forwarded = list.at(-1) || String(req.headers['x-real-ip'] ?? '').trim() || lastForwardedFor(req.headers.forwarded);
   return `proxy:${forwarded || 'unknown'}`;
 }
 
@@ -41,7 +66,7 @@ function computeAllowedHosts(): Set<string> {
   const names = new Set<string>();
   for (const name of LOOPBACK_NAMES) {
     names.add(`${name}:${port}`);
-    names.add(`${name}:${VITE_DEV_PORT}`); // `npm run dev:web` (Vite proxy keeps the browser's Host)
+    if (DEV) names.add(`${name}:${VITE_DEV_PORT}`); // `npm run dev:web` (Vite proxy keeps the browser's Host)
   }
   for (const list of Object.values(networkInterfaces())) {
     for (const a of list ?? []) if (a.family === 'IPv4') names.add(`${a.address}:${port}`);
@@ -97,6 +122,9 @@ function passwordOk(header: string | undefined): boolean {
 const MAX_FAILURES = 5;
 const WINDOW_MS = 10 * 60_000;
 const LOCK_MS = 10 * 60_000;
+/** All wrong passwords through a proxy together: past this, every proxied request waits (headers can't be trusted) */
+const PROXY_MAX_FAILURES = 20;
+const PROXY_KEY = 'proxy:*';
 const failures = new Map<string, { count: number; since: number; lockedUntil: number }>();
 
 function lockedUntil(ip: string): number {
@@ -104,7 +132,7 @@ function lockedUntil(ip: string): number {
   return f && f.lockedUntil > Date.now() ? f.lockedUntil : 0;
 }
 
-function recordFailure(ip: string): void {
+function recordFailure(ip: string, max = MAX_FAILURES): void {
   const t = Date.now();
   if (failures.size > 1000) {
     for (const [k, v] of failures) if (v.lockedUntil < t && t - v.since > WINDOW_MS) failures.delete(k);
@@ -112,7 +140,7 @@ function recordFailure(ip: string): void {
   let f = failures.get(ip);
   if (!f || t - f.since > WINDOW_MS) f = { count: 0, since: t, lockedUntil: 0 };
   f.count++;
-  if (f.count >= MAX_FAILURES) f.lockedUntil = t + LOCK_MS;
+  if (f.count >= max) f.lockedUntil = t + LOCK_MS;
   failures.set(ip, f);
 }
 
@@ -124,16 +152,26 @@ export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
   }
 
   const publicFile = (req.method === 'GET' || req.method === 'HEAD') && PUBLIC_FILES.has(req.url.split('?')[0]!);
-  if ((!isLoopback(req.ip) || viaProxy(req)) && !publicFile) {
+  if (!fromThisComputer(req) && !publicFile) {
+    // No password set: asking for one would only loop (and count as wrong guesses)
+    if (!config.uiPassword) {
+      return reply.code(403).send({
+        error: 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.',
+      });
+    }
     const who = clientKey(req);
-    const locked = lockedUntil(who);
+    const proxied = isLoopback(req.ip);
+    const locked = lockedUntil(who) || (proxied ? lockedUntil(PROXY_KEY) : 0);
     if (locked) {
       reply.header('Retry-After', String(Math.ceil((locked - Date.now()) / 1000)));
       return reply.code(429).send({ error: 'troppi tentativi, riprova più tardi' });
     }
     if (!passwordOk(req.headers.authorization)) {
       // A first request without credentials is normal (the browser then asks): only wrong ones count
-      if (req.headers.authorization) recordFailure(who);
+      if (req.headers.authorization) {
+        recordFailure(who);
+        if (proxied) recordFailure(PROXY_KEY, PROXY_MAX_FAILURES);
+      }
       reply.header('WWW-Authenticate', 'Basic realm="Job Radar", charset="UTF-8"');
       return reply.code(401).send({ error: 'password richiesta' });
     }

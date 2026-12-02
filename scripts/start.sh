@@ -22,7 +22,13 @@ chmod 700 data private
 # .env: copied from the example the first time, readable only by this user
 [ -f .env ] || cp .env.example .env
 chmod 600 .env
-setting() { grep -q "^$1=" .env || printf '\n%s=%s\n' "$1" "$2" >> .env; }
+# A setting already given a value is kept; an empty one ("NAME=", as in older copies of .env.example) is filled
+setting() {
+  grep -q "^$1=." .env && return
+  grep -v "^$1=\$" .env > .env.tmp || true
+  mv .env.tmp .env && chmod 600 .env
+  printf '\n%s=%s\n' "$1" "$2" >> .env
+}
 # The containers run as this user (bash doesn't pass UID/GID to Docker Compose)
 setting UID "$(id -u)"
 setting GID "$(id -g)"
