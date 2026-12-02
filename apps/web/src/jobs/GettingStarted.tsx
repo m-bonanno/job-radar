@@ -1,23 +1,35 @@
 import { useEffect, useState } from 'react';
 import { api, type Profile, type Status } from '../api.ts';
+import { onboardingSteps, onboardingView } from '../lib/onboarding.ts';
+import type { Go } from '../lib/sections.ts';
 
-type Target = 'profile' | 'settings';
-
-interface Step {
-  done: boolean;
-  text: string;
-  hint: string;
-  target: Target;
-  optional?: boolean;
+// «Nascondi» on the optional steps, per profile, in this browser only
+const hiddenKey = (profileId: string) => `job-radar:onboarding-hidden:${profileId}`;
+function isHidden(profileId: string): boolean {
+  try {
+    return localStorage.getItem(hiddenKey(profileId)) === '1';
+  } catch {
+    return false;
+  }
+}
+function hide(profileId: string): void {
+  try {
+    localStorage.setItem(hiddenKey(profileId), '1');
+  } catch {
+    // storage blocked: hidden until the page is reloaded
+  }
 }
 
 /**
- * What a new install still needs before jobs arrive and get a score: shown above the jobs
- * while a required step is missing, each with a link to where it is done.
+ * What a new install still needs before jobs arrive and get a score, shown above the jobs, each step with
+ * a link to where it is done. Once the required steps are done, the optional ones still open stay as
+ * «Per completare», until done or hidden.
  */
-export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: (t: Target) => void }) {
+export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: Go }) {
   const { profile, status, go } = props;
   const [hasModel, setHasModel] = useState<boolean>();
+  // Hidden in this session (also when the browser keeps nothing), by profile
+  const [hiddenNow, setHiddenNow] = useState<string[]>([]);
 
   // Asked again when the AI's state changes (a model downloaded or chosen)
   useEffect(() => {
@@ -25,42 +37,42 @@ export function GettingStarted(props: { profile: Profile; status: Status | undef
   }, [status?.llm.healthy]);
 
   if (!status || hasModel === undefined) return null;
-  const steps: Step[] = [
-    {
-      done: hasModel, target: 'settings', text: 'Scarica il modello AI',
-      hint: "Impostazioni → Modello AI. Serve a dare un punteggio agli annunci; resta su questo computer.",
+  const steps = onboardingSteps({
+    model: hasModel,
+    source: status.sources.some((s) => s.enabled),
+    cv: profile.cvFiles.length > 0,
+    home: Boolean(profile.home?.address),
+    telegram: {
+      token: status.telegram.token,
+      configured: status.telegram.configured,
+      ownChat: Boolean(profile.notify.chatId),
+      on: profile.notify.telegram,
     },
-    {
-      done: status.sources.some((s) => s.enabled), target: 'settings', text: 'Attiva almeno una fonte di annunci',
-      hint: 'Impostazioni → Fonti: la chiave Jooble è gratuita.',
-    },
-    {
-      done: profile.cvFiles.length > 0, target: 'profile', text: 'Carica il CV',
-      hint: "Profilo → Curriculum. L'AI lo legge per capire quanto ogni annuncio è adatto.",
-    },
-    {
-      done: Boolean(profile.home?.address), target: 'profile', text: "Scrivi l'indirizzo di casa", optional: true,
-      hint: 'Profilo → Dove. Per la distanza da casa di ogni annuncio.',
-    },
-    {
-      done: status.telegram.configured, target: 'settings', text: 'Collega Telegram', optional: true,
-      hint: 'Impostazioni → Telegram. Per ricevere i migliori annunci sul telefono.',
-    },
-  ];
-  if (steps.every((s) => s.done || s.optional)) return null;
+  });
+  const view = onboardingView(steps, hiddenNow.includes(profile.id) || isHidden(profile.id));
+  if (!view) return null;
 
   return (
-    <section className="getting-started" aria-label="Per iniziare">
-      <h2>Per iniziare</h2>
+    <section className={`getting-started ${view.required ? '' : 'later'}`} aria-label={view.title}>
+      <div className="gs-head">
+        <h2>{view.title}</h2>
+        {view.canHide && (
+          <button type="button" className="link small" onClick={() => {
+            hide(profile.id);
+            setHiddenNow((ids) => [...ids, profile.id]);
+          }}>Nascondi</button>
+        )}
+      </div>
+      {!view.required && <p className="muted small">Job Radar è pronto. Questi passi sono facoltativi:</p>}
       <ol>
-        {steps.map((s) => (
-          <li key={s.text} className={s.done ? 'done' : ''}>
+        {view.steps.map((s) => (
+          <li key={s.id} className={s.done ? 'done' : ''}>
             <span className="gs-mark" aria-hidden="true">{s.done ? '✓' : ''}</span>
             <div>
               {s.done ? <span>{s.text}</span> : (
-                <button type="button" className="link" onClick={() => go(s.target)}>{s.text}</button>
+                <button type="button" className="link" onClick={() => go(s.tab, s.section)}>{s.text}</button>
               )}
-              {s.optional && <span className="muted small"> (facoltativo)</span>}
+              {view.required && s.optional && <span className="muted small"> (facoltativo)</span>}
               {!s.done && <p className="muted small">{s.hint}</p>}
             </div>
           </li>

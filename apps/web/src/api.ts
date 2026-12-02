@@ -1,4 +1,4 @@
-import type { Application, AppSettings, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, LetterStyle, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { Application, AppSettings, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, LetterStyle, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TelegramChat, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -32,7 +32,7 @@ export const api = {
     call<{ profile: Profile; file: string; chars: number }>(`/api/profiles/${enc(id)}/cv`, post({ fileName, data })),
   removeCv: (id: string, file: string) => call<Profile>(`/api/profiles/${enc(id)}/cv/remove`, post({ file })),
   settings: () => call<AppSettings>('/api/settings'),
-  telegramChats: () => call<{ id: string; title: string; type: string }[]>('/api/telegram/chats'),
+  telegramChats: () => call<TelegramChat[]>('/api/telegram/chats'),
   saveSettings: (patch: SettingsUpdate) => call<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
   models: () => call<ModelsState>('/api/models'),
   downloadModel: (id: string) => call<ModelsState>('/api/models/download', post({ id })),

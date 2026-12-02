@@ -1,5 +1,5 @@
 import { TRUST_MIN } from '../../../shared/rules.ts';
-import type { AppStage, Match, UserState } from '../../../shared/types.ts';
+import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
   buttonsMessage, getMatch, getSetting, jobsSince, listMatches, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
@@ -145,23 +145,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)))
 interface SeenChat { id: string; title: string; type: string }
 const SEEN_KEY = 'telegram:seenChats';
 type ChatRef = { id: number; title?: string; type?: string; username?: string };
-function remember(chat: ChatRef | undefined): void {
-  if (!chat || !['channel', 'group', 'supergroup'].includes(chat.type ?? '')) return;
-  let list: SeenChat[] = [];
-  try {
-    list = JSON.parse(getSetting(SEEN_KEY) ?? '[]') as SeenChat[];
-  } catch {
-    // start over
-  }
-  const entry = { id: String(chat.id), title: chat.title ?? chat.username ?? String(chat.id), type: chat.type! };
-  setSetting(SEEN_KEY, JSON.stringify([entry, ...list.filter((c) => c.id !== entry.id)].slice(0, 5)));
-}
-export function seenChats(): SeenChat[] {
+function stored(): SeenChat[] {
   try {
     return JSON.parse(getSetting(SEEN_KEY) ?? '[]') as SeenChat[];
   } catch {
-    return [];
+    return []; // start over
   }
+}
+function remember(chat: ChatRef | undefined): void {
+  if (!chat || !['channel', 'group', 'supergroup'].includes(chat.type ?? '')) return;
+  const entry = { id: String(chat.id), title: chat.title ?? chat.username ?? String(chat.id), type: chat.type! };
+  setSetting(SEEN_KEY, JSON.stringify([entry, ...stored().filter((c) => c.id !== entry.id)].slice(0, 5)));
+}
+/** The chats seen, marking the one set in Impostazioni: the UI names it by its title, never by its id */
+export function seenChats(): TelegramChat[] {
+  const current = telegramChatId()?.trim();
+  return stored().map((c) => ({ ...c, current: c.id === current }));
 }
 
 /**
