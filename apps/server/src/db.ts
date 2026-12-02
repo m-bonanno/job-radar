@@ -862,8 +862,8 @@ export function resetMatches(profileId: string): number {
   return Number(r.changes);
 }
 
-/** Settings kept per profile, as "<name>:<profile id>" (alerts on since, daily and weekly summaries sent) */
-const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly'];
+/** Settings kept per profile, as "<name>:<profile id>" (alerts on since, daily and weekly summaries sent, quiet-day line) */
+const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay'];
 
 /**
  * Remove what a profile left in a database (this one or a copy): its matches, i.e. scores, the AI's reasons
