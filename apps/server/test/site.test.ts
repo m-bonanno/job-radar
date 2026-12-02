@@ -13,7 +13,7 @@ describe('companyDomain', () => {
     assert.equal(companyDomain('Bianchi', 'CV a bianchi.mario@gmail.com o bianchi@pec.it, annuncio su www.infojobs.it'), undefined);
   });
   it('matches a short name run together', () => {
-    assert.equal(companyDomain('Gi Group SpA', 'CV a perugia@gigroup.com'), 'gigroup.com');
+    assert.equal(companyDomain('Gi Group SpA', 'CV a bergamo@gigroup.com'), 'gigroup.com');
   });
   it('ignores a domain that only shares a generic word with the name', () => {
     assert.equal(companyDomain('Studio Rossi', 'scrivere a info@studioverdi.it'), undefined);

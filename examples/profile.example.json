@@ -1,46 +1,42 @@
 {
   "id": "example",
-  "name": "Example",
+  "name": "Alex",
   "location": {
-    "label": "Perugia città e Corciano",
-    "searchWhere": "Perugia",
+    "label": "Bergamo e dintorni",
+    "searchWhere": "Bergamo",
     "radiusKm": 15,
     "allowedPlaces": [
-      "Perugia",
-      "Corciano",
-      "Ellera",
-      "Ponte San Giovanni"
+      "Bergamo",
+      "Seriate",
+      "Dalmine",
+      "Treviolo"
     ],
-    "allowRemote": true
+    "allowRemote": false
   },
   "tracks": [
     {
       "id": "office",
-      "label": "Segreteria / ufficio / front office",
+      "label": "Segreteria, accoglienza e back office",
       "priority": 1,
       "queries": [
+        "segretario",
         "segretaria",
-        "impiegata amministrativa",
-        "addetta segreteria",
         "receptionist",
-        "front office",
+        "addetto accoglienza",
         "addetta accoglienza",
-        "impiegata back office",
-        "segreteria studio",
-        "addetta sportello"
+        "impiegato back office",
+        "impiegata back office"
       ]
     },
     {
-      "id": "sales",
-      "label": "Vendita / cassa / banco",
+      "id": "retail",
+      "label": "Negozi e vendita al banco",
       "priority": 2,
       "queries": [
+        "commesso",
         "commessa",
-        "addetta vendite",
-        "cassiera",
-        "addetta cassa",
-        "banconista",
-        "addetta al banco"
+        "addetto vendite",
+        "addetta vendite"
       ]
     }
   ],
@@ -48,21 +44,17 @@
     "full-time",
     "part-time"
   ],
-  "shiftsOk": true,
+  "shiftsOk": false,
   "exclude": {
     "keywords": [
       "porta a porta",
-      "door to door",
       "provvigion*",
-      "solo provvigioni",
       "partita iva",
       "agente di commercio",
-      "notturn*",
-      "turno di notte",
-      "turni di notte"
+      "notturn*"
     ]
   },
-  "languages": "Spagnolo madrelingua, Italiano C2, Inglese B1",
+  "languages": "Italiano madrelingua, inglese A2",
   "notes": "Free-text preferences for the AI: preferred roles, what to avoid, schedule constraints.",
   "cvFiles": [
     "cv/example-cv.pdf"
