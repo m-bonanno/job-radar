@@ -64,8 +64,8 @@ channel is a mock (nothing was sent).</sub>
   detailed), postings added by hand (text or link). The person looking for work has two tabs, Annunci and
   Profilo; Impostazioni and Stato, for whoever installed Job Radar, sit behind the «Gestione» gear, which shows a
   red dot when something stops working. A strip under the header says what is running in the background;
-  «Stato» shows everything (sources, next searches, today and the last 7 days, the AI, free limits).
-  Light or dark theme in Impostazioni → Aspetto.
+  «Stato» shows everything (each source with how many fitting postings it brought in the last 7 days, next
+  searches, today and the last 7 days, the AI, free limits). Light or dark theme in Impostazioni → Aspetto.
 - **Telegram**: one message per posting with buttons, or one summary a day; reminders for applications without an
   answer; a summary every Monday; a warning when something stops working. Something arrives every day (with a
   message per posting, a line at 20:00 when nothing was sent), and after the computer was off for more than 6 hours

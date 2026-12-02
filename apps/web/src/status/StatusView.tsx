@@ -53,12 +53,14 @@ const AI_DOT: Record<ReturnType<typeof aiState>, string> = { down: 'bad', workin
 
 function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll: () => void }) {
   const { state, label, note } = s.health;
-  // A source searching now says so in its label («Sta cercando…»): no second line
-  const facts = state === 'searching' ? null
-    : state === 'off' ? 'Spenta: si accende in Impostazioni.'
-    : state === 'nokey' ? 'Manca la chiave: si mette in Impostazioni.'
+  // Whether a source is worth keeping on: the postings it brought lately that fit, not how many it finds
+  const fits = `Adatti negli ultimi 7 giorni: ${s.fitsWeek}`;
+  // A source searching now says so in its label («Sta cercando…»); one switched off only when it brought some
+  const facts = state === 'searching' ? fits
+    : state === 'off' ? `Spenta: si accende in Impostazioni.${s.fitsWeek ? ` ${fits}.` : ''}`
+    : state === 'nokey' ? `Manca la chiave: si mette in Impostazioni.${s.fitsWeek ? ` ${fits}.` : ''}`
     : s.lastRunAt
-      ? `Ultima ricerca ${timeAgo(s.lastRunAt)}${s.lastFound !== null ? `: ${s.lastFound === 1 ? '1 risultato' : `${s.lastFound} risultati`}, ${s.lastNew ?? 0} nuovi` : ''}`
+      ? `${fits} · ultima ricerca ${timeAgo(s.lastRunAt)}`
         + `${s.nextRunAt ? ` · prossima ${when(s.nextRunAt)}` : ''} (${every(s.pollMinutes)})`
       : `Non ha ancora cercato${s.nextRunAt ? `: parte ${when(s.nextRunAt)}` : ''}.`;
   return (

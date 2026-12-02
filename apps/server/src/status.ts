@@ -6,7 +6,7 @@ import { braveUsage } from './about.ts';
 import { listensOnNetwork } from './access.ts';
 import { buttonsNote } from './bot.ts';
 import { config, VERSION } from './config.ts';
-import { backupInfo, pendingCount, recap, sourceStatuses } from './db.ts';
+import { backupInfo, fitsBySource, pendingCount, recap, sourceStatuses } from './db.ts';
 import { currentProblems, sourceHealth } from './health.ts';
 import { currentModel, modelLabel } from './models.ts';
 import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
@@ -20,6 +20,8 @@ import { loadNetwork } from './transit/timetable.ts';
 /** Everything «Stato» shows: version, AI, queue, quotas, recent numbers, Telegram, sources, problems, backups */
 export async function currentStatus(): Promise<Status> {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const fits = fitsBySource(weekAgo, SCORE_OK, TRUST_MIN);
   return {
     version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
@@ -30,7 +32,7 @@ export async function currentStatus(): Promise<Status> {
     },
     recent: {
       today: recap(localMidnight().toISOString(), SCORE_OK, TRUST_MIN),
-      week: recap(new Date(Date.now() - 7 * 86_400_000).toISOString(), SCORE_OK, TRUST_MIN),
+      week: recap(weekAgo, SCORE_OK, TRUST_MIN),
     },
     telegram: { configured: telegramConfigured(), token: Boolean(telegramToken()), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
     transit: { available: loadNetwork() !== null },
@@ -46,8 +48,7 @@ export async function currentStatus(): Promise<Status> {
         lastRunAt: row?.last_run_at ?? null,
         lastOkAt: row?.last_ok_at ?? null,
         lastError: row?.last_error ?? null,
-        lastFound: row?.last_found ?? null,
-        lastNew: row?.last_new ?? null,
+        fitsWeek: fits[s.id] ?? 0,
         pausedUntil: s.pausedUntil?.() ? new Date(s.pausedUntil()).toISOString() : null,
         nextRunAt: next,
         health: sourceHealth(s, row, { running: isRunning(s.id), nextRunAt: next }),
