@@ -2,8 +2,8 @@
 
 A source is a module here that exports a `Source` (see `../types.ts`) and is listed in `sources` in
 `../pipeline.ts`. What people see about it (name, the attribution its terms ask for, its terms, whether it
-needs a key) goes in `SOURCES` in `shared/sources.ts`, which the web UI and the Telegram messages read: a new
-source needs no change in the UI.
+needs a key) goes in `SOURCES` in `shared/sources.ts`, which the web UI, «Stato», the health warnings and the
+Telegram messages read: a new source needs no change in the UI.
 
 1. **Add the id** to `SourceId` (`shared/types.ts`) and an entry to `SOURCES` (`shared/sources.ts`).
 2. **Write `sources/<id>.ts`**:

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { AppStage, Application, CoverLetter } from '../../../../shared/types.ts';
+import { filterText } from '../../../../shared/rules.ts';
+import type { AppStage, Application, CoverLetter, FilterResult } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
@@ -10,17 +11,23 @@ import type { JobRow } from './jobs.ts';
 // A job for a profile (a match): its turn in the AI's queue, the score, the user's state, the application,
 // the Telegram alert. How the UI shows one: matchView.ts.
 
+/**
+ * A rule filter's verdict as stored: the rule and its value (what the UI words, and the excluded words are
+ * counted by), and the text too, which older versions show after a rollback
+ */
+const filterColumns = (f: FilterResult | null) => [f && filterText(f), f?.kind ?? null, f?.value ?? null];
+
 /** Returns true when the match is new */
 export function createMatch(
   jobId: string,
   profileId: string,
   query: string,
-  filterReason: string | null,
+  filter: FilterResult | null,
 ): boolean {
   const r = db.prepare(
-    `INSERT OR IGNORE INTO matches (job_id, profile_id, query, status, filter_reason, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(jobId, profileId, query, filterReason ? 'filtered' : 'pending', filterReason, now());
+    `INSERT OR IGNORE INTO matches (job_id, profile_id, query, status, filter_reason, filter_kind, filter_value, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(jobId, profileId, query, filter ? 'filtered' : 'pending', ...filterColumns(filter), now());
   return Number(r.changes) > 0;
 }
 
@@ -113,9 +120,9 @@ export function deferMatch(m: PendingMatch, ms: number): boolean {
 }
 
 /** The full description revealed an excluded keyword or place */
-export function saveScorerFilter(m: PendingMatch, reason: string): boolean {
-  const r = db.prepare(`UPDATE matches SET status = 'filtered', filter_reason = ? ${SCORER_WHERE}`)
-    .run(reason, m.job.id, m.profileId, m.generation);
+export function saveScorerFilter(m: PendingMatch, filter: FilterResult): boolean {
+  const r = db.prepare(`UPDATE matches SET status = 'filtered', filter_reason = ?, filter_kind = ?, filter_value = ? ${SCORER_WHERE}`)
+    .run(...filterColumns(filter), m.job.id, m.profileId, m.generation);
   return Number(r.changes) > 0;
 }
 
@@ -153,11 +160,11 @@ export function matchesForDistance(profileId: string): {
 }
 
 /** A rule filter rejects the job after a profile change (a score in flight for it is dropped) */
-export function saveFilter(jobId: string, profileId: string, reason: string): void {
+export function saveFilter(jobId: string, profileId: string, filter: FilterResult): void {
   db.prepare(
-    `UPDATE matches SET status = 'filtered', filter_reason = ?, generation = generation + 1
+    `UPDATE matches SET status = 'filtered', filter_reason = ?, filter_kind = ?, filter_value = ?, generation = generation + 1
      WHERE job_id = ? AND profile_id = ?`,
-  ).run(reason, jobId, profileId);
+  ).run(...filterColumns(filter), jobId, profileId);
 }
 
 export function setUserState(jobId: string, profileId: string, state: UserState): boolean {
@@ -294,7 +301,7 @@ export function clearNotifyError(jobId: string, profileId: string): void {
  */
 export function resetMatches(profileId: string): number {
   const r = db.prepare(
-    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, attempts = 0,
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, filter_kind = NULL, filter_value = NULL, error = NULL, attempts = 0,
             generation = generation + 1
      WHERE profile_id = ? AND status IN ('pending', 'scored', 'filtered', 'error')`,
   ).run(profileId);
@@ -344,7 +351,7 @@ export function chooseMatch(jobId: string, profileId: string): void {
 /** Send a match back to the LLM queue (e.g. a filter no longer rejects it) */
 export function requeueMatch(jobId: string, profileId: string): void {
   db.prepare(
-    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, attempts = 0,
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, filter_kind = NULL, filter_value = NULL, error = NULL, attempts = 0,
             generation = generation + 1
      WHERE job_id = ? AND profile_id = ?`,
   ).run(jobId, profileId);

@@ -1,6 +1,6 @@
 import { normalize, STREET } from './text.ts';
 import type { Profile } from './types.ts';
-import type { RemoteArea } from '../../../shared/types.ts';
+import type { FilterResult, RemoteArea } from '../../../shared/types.ts';
 
 export const REMOTE = /\b(remote|da remoto|smart working|telelavoro|full remote)\b/;
 
@@ -196,8 +196,8 @@ export function remoteAbroad(location: string, where: RemoteWhere = {}): string 
 }
 
 /**
- * Cheap rule checks run before the LLM. Returns a short Italian reason
- * (shown in the UI) when the job is rejected, or null when it passes.
+ * Cheap rule checks run before the LLM. Returns the rule and the word or place that rejected the job (worded
+ * for the UI by filterText, shared/rules.ts), or null when it passes.
  *
  * Area rules, in order:
  * 1. the job's location names an excluded place → rejected
@@ -206,10 +206,10 @@ export function remoteAbroad(location: string, where: RemoteWhere = {}): string 
  * 3. vague locations (profile.location.vaguePlaces, default the regions and "Italia") → left to the LLM
  * 4. anything else → out of area
  */
-export function filterJob(job: FilterInput, profile: Profile): string | null {
+export function filterJob(job: FilterInput, profile: Profile): FilterResult | null {
   const text = normalize([job.title, job.company, job.description].filter(Boolean).join(' '));
   for (const keyword of profile.exclude.keywords) {
-    if (hasKeyword(text, keyword)) return `Escluso: contiene "${keyword.replace(/\*$/, '')}"`;
+    if (hasKeyword(text, keyword)) return { kind: 'keyword', value: keyword.replace(/\*$/, '') };
   }
 
   if (!job.location) return null;
@@ -218,13 +218,15 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
   const allowed = profile.location.allowedPlaces.filter((p) => normalize(p));
 
   const blockedHere = blocked.find((p) => mentions(loc, normalize(p)));
-  if (blockedHere) return `Zona esclusa: ${blockedHere}`;
+  if (blockedHere) return { kind: 'blocked-place', value: blockedHere };
 
   const isRemote = REMOTE.test(loc) || REMOTE.test(normalize(job.title));
   // Remote, but for a country outside the profile's remote area (e.g. a US job for someone in Italy)
   const abroad = isRemote ? remoteAbroad(job.location, profile.location) : null;
-  const abroadReason = abroad && ((profile.location.remoteArea ?? 'it') === 'it' ? `Da remoto ma all'estero: ${abroad}` : `Da remoto fuori dalla zona scelta: ${abroad}`);
-  if (profile.travel?.remoteOnly) return !isRemote ? `Non da remoto: ${job.location}` : abroadReason || null;
+  const abroadReason: FilterResult | null = abroad
+    ? { kind: (profile.location.remoteArea ?? 'it') === 'it' ? 'abroad' : 'outside-remote-area', value: abroad }
+    : null;
+  if (profile.travel?.remoteOnly) return !isRemote ? { kind: 'not-remote', value: job.location } : abroadReason;
   const allowedHere = allowed.filter((p) => mentions(loc, normalize(p)));
   const remote = profile.location.allowRemote && isRemote;
   if (!allowedHere.length && remote && abroadReason) return abroadReason;
@@ -235,7 +237,7 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
     // (not for a job that passed only because it is remote)
     const onlyTown = allowedHere.length > 0
       && allowedHere.every((p) => normalize(p) === normalize(profile.location.searchWhere));
-    if (blockedInText && onlyTown) return `Sede in zona esclusa: ${blockedInText}`;
+    if (blockedInText && onlyTown) return { kind: 'blocked-in-text', value: blockedInText };
     return null;
   }
 
@@ -246,5 +248,5 @@ export function filterJob(job: FilterInput, profile: Profile): string | null {
     if (v) rest = rest.split(` ${v} `).join(' ');
   }
   if (rest.trim() === '') return null;
-  return `Fuori zona: ${job.location}`;
+  return { kind: 'out-of-area', value: job.location };
 }

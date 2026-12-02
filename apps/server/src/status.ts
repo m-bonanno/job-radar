@@ -1,5 +1,6 @@
 import { networkInterfaces } from 'node:os';
 import { SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
+import { SOURCES } from '../../../shared/sources.ts';
 import type { Status } from '../../../shared/types.ts';
 import { braveUsage } from './about.ts';
 import { listensOnNetwork } from './access.ts';
@@ -38,7 +39,7 @@ export async function currentStatus(): Promise<Status> {
       const next = nextRunAt(s, row?.last_run_at);
       return {
         id: s.id,
-        label: s.label,
+        label: SOURCES[s.id].label,
         enabled: s.enabled(),
         running: isRunning(s.id),
         pollMinutes: s.pollMinutes(),

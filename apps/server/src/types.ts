@@ -18,9 +18,9 @@ export interface RawJob {
   fullText?: boolean;
 }
 
+/** A job source's searching side (its name and terms for people: SOURCES in shared/sources.ts) */
 export interface Source {
   id: SourceId;
-  label: string;
   /** False when the source is missing its API key */
   enabled(): boolean;
   pollMinutes(): number;

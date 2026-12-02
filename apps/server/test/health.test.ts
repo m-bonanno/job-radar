@@ -14,7 +14,7 @@ const { untilNextRun } = await import('../src/pipeline.ts');
 const HOUR = 3_600_000;
 const row = (id: 'jooble' | 'freehire' | 'adzuna' | 'linkedin') => db.sourceStatuses().find((r) => r.source === id);
 const fake = (id: 'jooble' | 'freehire' | 'adzuna' | 'linkedin', pausedUntil = 0) => ({
-  id, label: id, enabled: () => true, pollMinutes: () => 60, pausedUntil: () => pausedUntil,
+  id, enabled: () => true, pollMinutes: () => 60, pausedUntil: () => pausedUntil,
 });
 const at = { running: false, nextRunAt: null };
 

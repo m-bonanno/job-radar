@@ -14,8 +14,9 @@ const dbPath = resolve(dir, 'job-radar.db');
 const fixture = readFileSync(new URL('./fixtures/db-v1.sql', import.meta.url), 'utf8');
 const old = new DatabaseSync(dbPath);
 old.exec(fixture);
-// Rows the one-time updates of step 6 are for: a company without company_norm, a job without part_time, an
-// application marked before the follow-up existed, a role label from before the "/a" forms
+// Rows the one-time updates of steps 6 and 7 are for: a company without company_norm, a job without part_time, an
+// application marked before the follow-up existed, a role label from before the "/a" forms, jobs the filters
+// discarded with the reason as text only
 old.exec(`
   INSERT INTO jobs (id, source, source_id, title, company, location, url, contract, dedup_key, first_seen_at)
   VALUES ('freehire:v1-2', 'freehire', 'v1-2', 'Addetta accoglienza', 'Bianchi & Figli', 'Rho (MI)',
@@ -23,6 +24,14 @@ old.exec(`
           '2026-01-12T08:00:00.000Z');
   INSERT INTO matches (job_id, profile_id, query, status, score, roles, user_state, created_at)
   VALUES ('freehire:v1-2', 'example', 'accoglienza', 'scored', 76, '["Addetta accoglienza"]', 'applied', '2026-01-12T08:05:00.000Z');
+  INSERT INTO jobs (id, source, source_id, title, company, location, url, dedup_key, first_seen_at)
+  VALUES ('freehire:v1-3', 'freehire', 'v1-3', 'Venditore/trice', 'Verdi spa', 'Rho (MI)', 'https://example.com/v1-3',
+          'venditore trice|verdi|rho', '2026-01-13T08:00:00.000Z'),
+         ('freehire:v1-4', 'freehire', 'v1-4', 'Segretario/a', 'Neri srl', 'Pavia', 'https://example.com/v1-4',
+          'segretario a|neri|pavia', '2026-01-13T08:00:00.000Z');
+  INSERT INTO matches (job_id, profile_id, query, status, filter_reason, created_at)
+  VALUES ('freehire:v1-3', 'example', 'segretario', 'filtered', 'Escluso: contiene "Provvigion"', '2026-01-13T08:05:00.000Z'),
+         ('freehire:v1-4', 'example', 'segretario', 'filtered', 'Fuori zona: Pavia', '2026-01-13T08:05:00.000Z');
 `);
 old.close();
 
@@ -76,6 +85,16 @@ describe('updating an old database', () => {
     assert.deepEqual(match?.roles, ['Addetto/a accoglienza']);
     assert.equal(match?.application?.at, '2026-01-12T08:05:00.000Z');
     assert.equal(match?.application?.remindedAt, '2026-01-12T08:05:00.000Z');
+  });
+
+  it('stores the filters\' old reasons as a rule and a value (step 7), so the excluded words are still counted', () => {
+    const kinds = db.db.prepare(`SELECT job_id, filter_kind, filter_value FROM matches WHERE status = 'filtered' ORDER BY job_id`).all();
+    assert.deepEqual(kinds.map((r) => ({ ...r })), [
+      { job_id: 'freehire:v1-3', filter_kind: 'keyword', filter_value: 'Provvigion' },
+      { job_id: 'freehire:v1-4', filter_kind: 'out-of-area', filter_value: 'Pavia' },
+    ]);
+    assert.deepEqual(db.exclusionCounts('example'), { provvigion: 1 });
+    assert.equal(db.getMatch('freehire:v1-4', 'example')?.filterReason, 'Fuori zona: Pavia');
   });
 
   it('ends with the same schema a new database gets', () => {

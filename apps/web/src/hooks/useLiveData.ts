@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onServerEvent } from '../../../../shared/api.ts';
 import { api, type Activity, type Match, type MatchList, type Profile, type Status } from '../api.ts';
 import { keyOf, mergeList, upsert } from '../lib/lists.ts';
 import { readShot } from '../lib/shot.ts';
@@ -139,27 +140,23 @@ export function useLiveData() {
       opened = true;
     };
     es.onerror = () => setLive(false);
-    es.addEventListener('match', (e) => {
-      const m = JSON.parse((e as MessageEvent).data) as Match | null;
+    onServerEvent(es, 'match', (m) => {
       if (!m || m.profileId !== profileRef.current) return;
       setMatches((list) => upsert(list, m));
       tell(m);
     });
     // New matches: reload the list, only when they are for the profile on screen
-    es.addEventListener('jobs', (e) => {
-      const data = JSON.parse((e as MessageEvent).data || '{}') as { profileId?: string };
+    onServerEvent(es, 'jobs', (data) => {
       if (data.profileId && data.profileId !== profileRef.current) return;
       debounce('jobs', 800, () => void loadMatches());
     });
-    es.addEventListener('activity', (e) => {
-      const a = JSON.parse((e as MessageEvent).data) as Activity;
+    onServerEvent(es, 'activity', (a) => {
       takeActivity(a);
       if (phase.current !== undefined && a.queue.phase !== phase.current) debounce('status', 1000, () => void loadStatus());
       phase.current = a.queue.phase;
     });
     // Sent after every scored job: patch the queue size when given, otherwise refetch (it pings the LLM)
-    es.addEventListener('status', (e) => {
-      const data = JSON.parse((e as MessageEvent).data || '{}') as { pending?: number };
+    onServerEvent(es, 'status', (data) => {
       if (typeof data.pending === 'number') {
         const pending = data.pending;
         setStatus((s) => (s ? { ...s, pending } : s));

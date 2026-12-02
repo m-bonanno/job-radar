@@ -19,7 +19,6 @@ const wait = throttle(1500, 500);
 
 export const freehire: Source = {
   id: 'freehire',
-  label: 'freehire',
   enabled: freehireEnabled,
   pollMinutes: () => config.pollMinutes,
 

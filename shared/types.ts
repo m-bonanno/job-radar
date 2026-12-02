@@ -240,6 +240,15 @@ export interface Match {
 
 // ---- Job lists ----------------------------------------------------------------------------------
 
+/** The rule that discarded a job (filters.ts on the server), stored apart from its wording */
+export type FilterKind = 'keyword' | 'blocked-place' | 'blocked-in-text' | 'abroad' | 'outside-remote-area' | 'not-remote' | 'out-of-area';
+
+/** Why the rule filters discarded a job: the rule, and the excluded word or the place that decided it */
+export interface FilterResult {
+  kind: FilterKind;
+  value: string;
+}
+
 /**
  * GET /api/matches: every saved job, application and job in "Da vedere" (new, not filtered, first seen in
  * the last INBOX_DAYS days); the archive's lists are paged (GET /api/matches/archive)

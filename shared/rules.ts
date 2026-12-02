@@ -1,6 +1,8 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
-import type { AppStage, Application, ArchiveBucket, Commute, JobFacts, Match, Shift, TransitDay } from './types.ts';
+import type {
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, Match, Shift, TransitDay,
+} from './types.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -411,3 +413,18 @@ export function apprenticeshipProblem(profile: { birthYear?: number; naspi?: boo
   if (age[0] >= 30) return 'too-old';
   return age[1] >= 30 ? 'maybe' : null;
 }
+
+// ---- the rule filters -----------------------------------------------------------------------------
+
+const FILTER_TEXT: Record<FilterKind, (value: string) => string> = {
+  'keyword': (word) => `Escluso: contiene "${word}"`,
+  'blocked-place': (place) => `Zona esclusa: ${place}`,
+  'blocked-in-text': (place) => `Sede in zona esclusa: ${place}`,
+  'abroad': (country) => `Da remoto ma all'estero: ${country}`,
+  'outside-remote-area': (country) => `Da remoto fuori dalla zona scelta: ${country}`,
+  'not-remote': (location) => `Non da remoto: ${location}`,
+  'out-of-area': (location) => `Fuori zona: ${location}`,
+};
+
+/** Why a job was discarded, as the card shows it (the one place that words it) */
+export const filterText = (f: FilterResult): string => FILTER_TEXT[f.kind](f.value);
