@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '../../..');
@@ -113,3 +113,30 @@ for (const dir of [config.dataDir, config.profilesDir, config.modelsDir]) {
     process.exit(78);
   }
 }
+
+// Files made before the private umask (or by hand) may be readable by other users of this computer: the
+// database holds the keys set in the app, private/ the CVs. Tightened at every start; failures are harmless.
+function tighten(path: string, mode: number): void {
+  try {
+    chmodSync(path, mode);
+  } catch {
+    // missing, or owned by someone else
+  }
+}
+/** A folder and everything in it (CVs per profile, profiles): folders 700, files 600 */
+function tightenTree(dir: string, depth = 4): void {
+  tighten(dir, 0o700);
+  try {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const path = resolve(dir, e.name);
+      if (e.isDirectory() && depth > 0) tightenTree(path, depth - 1);
+      else if (e.isFile()) tighten(path, 0o600);
+    }
+  } catch {
+    // not created yet
+  }
+}
+tighten(config.dataDir, 0o700);
+for (const f of ['job-radar.db', 'job-radar.db-wal', 'job-radar.db-shm']) tighten(resolve(config.dataDir, f), 0o600);
+tightenTree(config.privateDir);
+if (!config.profilesDir.startsWith(config.privateDir)) tightenTree(config.profilesDir);

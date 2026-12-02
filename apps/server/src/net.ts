@@ -1,5 +1,5 @@
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 // Fetching pages named by untrusted text (a posting's link or contact email, a link added by hand):
 // only public http(s) addresses on the standard ports, every redirect checked again, at most a few
@@ -11,22 +11,27 @@ const MAX_REDIRECTS = 5;
 
 export class BlockedUrlError extends Error {}
 
-/** Private, loopback, link-local, carrier-grade NAT, multicast and reserved addresses */
+/**
+ * Addresses a page from a posting may never make us call: private, loopback, link-local, carrier-grade NAT,
+ * benchmarking, multicast and reserved ranges, and the IPv6 forms that reach them (IPv4-compatible, NAT64,
+ * 6to4). IPv4-mapped IPv6 addresses (::ffff:7f00:1) are checked against the IPv4 ranges by BlockList itself.
+ */
+const BLOCKED = new BlockList();
+for (const [net, prefix] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+  ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24],
+  ['224.0.0.0', 4], ['240.0.0.0', 4],
+] as const) BLOCKED.addSubnet(net, prefix, 'ipv4');
+for (const [net, prefix] of [
+  ['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001:db8::', 32], ['2002::', 16],
+  ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
+] as const) BLOCKED.addSubnet(net, prefix, 'ipv6');
+
+/** Whether an address is one we never call (anything that isn't an IP address counts as blocked) */
 export function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a = 0, b = 0] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224
-      || (a === 100 && b >= 64 && b <= 127)
-      || (a === 169 && b === 254)
-      || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168)
-      || (a === 192 && b === 0)
-      || (a === 198 && (b === 18 || b === 19));
-  }
-  const v6 = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return isPrivateAddress(mapped[1]!);
-  return v6 === '::' || v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith('ff');
+  const family = isIP(ip);
+  if (family === 0) return true;
+  return BLOCKED.check(ip, family === 6 ? 'ipv6' : 'ipv4');
 }
 
 /** Throws BlockedUrlError unless the URL is http(s) on a standard port and resolves to public addresses only */

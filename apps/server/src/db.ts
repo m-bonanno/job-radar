@@ -364,6 +364,8 @@ export interface JobRow {
  */
 export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
   const id = `${job.source}:${job.sourceId}`;
+  // A link from a source is kept only as a web address (never javascript:, data: or file:)
+  if (!/^https?:\/\//i.test(job.url)) job = { ...job, url: '' };
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) {
     if (!job.fullText || existing.full_text === 1) return { row: existing, isNew: false };
