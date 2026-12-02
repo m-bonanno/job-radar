@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type SettingSource, type SettingsUpdate, type TelegramChat,
 } from '../api.ts';
@@ -369,6 +370,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
             aggiungi il bot come amministratore del canale e incolla qui il token del bot. Job Radar trova da solo il canale a
             cui hai aggiunto il bot: sceglilo qui sotto. Poi{' '}
             <button type="button" className="link" onClick={() => go('profile', 'avvisi')}>accendi gli avvisi nel Profilo</button>.
+            {' '}Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
           </p>
         )}
         <SecretField label="Token del bot" setWord="impostato"

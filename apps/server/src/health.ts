@@ -1,22 +1,24 @@
-import { TRUST_MIN } from '../../../shared/rules.ts';
+import { QUIET_DAY_HOUR, TRUST_MIN } from '../../../shared/rules.ts';
 import { SOURCES } from '../../../shared/sources.ts';
 import type { Profile, SourceHealth } from '../../../shared/types.ts';
 import {
-  followUpsDue, getSetting, lastNotifyError, pendingCount, setSetting, sourceStatuses, weekStats, type SourceStatusRow,
+  alertsSentSince, followUpsDue, getSetting, jobsSince, lastNotifyError, pendingCount, setSetting, sourceStatuses, weekStats,
+  type SourceStatusRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
+import { offMessage, quietDayMessage } from './messages.ts';
 import { llmDownSince, sources } from './pipeline.ts';
 import { followUpDays } from './applications.ts';
 import { listProfiles } from './profiles.ts';
 import { botCall, chatOf, esc, sendTelegram, telegramConfigured, telegramReady } from './telegram.ts';
 import { telegramChatId, telegramToken } from './settings.ts';
 import type { Source } from './types.ts';
-import { localDay, localHour, localTime, TIME_ZONE } from './time.ts';
+import { localDay, localHour, localMidnight, localTime, TIME_ZONE } from './time.ts';
 
 // Is the radar working? What stopped and since when, for the status page; a Telegram warning once a day
-// per problem (the person looking for work only sees Telegram: silence must not mean "broken"); and a
-// weekly summary of how the search is going.
+// per problem (the person looking for work only sees Telegram: silence must not mean "broken"), the time
+// it was off and a line on quiet days; and a weekly summary of how the search is going.
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -166,6 +168,9 @@ async function checkTelegram(): Promise<void> {
 
 const alertsOn = (): Profile[] => listProfiles().filter((p) => p.notify.telegram && telegramReady(p));
 
+/** Where warnings go: the channel in Impostazioni, else each profile's own channel */
+const warningChats = (): string[] => (telegramConfigured() ? [telegramChatId()!] : [...new Set(alertsOn().map((p) => chatOf(p)!))]);
+
 /** One Telegram warning per problem a day; a solved problem can be told again when it comes back */
 async function warn(): Promise<void> {
   const problems = currentProblems();
@@ -173,8 +178,7 @@ async function warn(): Promise<void> {
   for (const key of [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), 'llm']) {
     if (!active.has(key)) setSetting(`health:${key}`, '');
   }
-  // To the channel in Impostazioni, else to each profile's own channel
-  const chats = telegramConfigured() ? [telegramChatId()!] : [...new Set(alertsOn().map((p) => chatOf(p)!))];
+  const chats = warningChats();
   if (!chats.length) return;
   for (const p of problems.filter((x) => x.telegram)) {
     const last = getSetting(`health:${p.key}`);
@@ -220,12 +224,81 @@ export async function sendWeekly(now = new Date()): Promise<void> {
   }
 }
 
+// ---- signs of life: a quiet day is told, and so is the time Job Radar was off -----------------
+
+/** The last health check: when the app starts again, the time since it is the time it was off */
+const ALIVE_KEY = 'aliveAt';
+/** A stretch off ({ from, to } in ms) not told on Telegram yet */
+const OFF_KEY = 'offPeriod';
+/** Off (computer off or asleep) for longer than this: told when it starts again */
+const OFF_TELL_MS = 6 * HOUR;
+
+function pendingOff(): { from: number; to: number } | null {
+  try {
+    const off = JSON.parse(getSetting(OFF_KEY) || 'null') as { from?: unknown; to?: unknown } | null;
+    return off && typeof off.from === 'number' && typeof off.to === 'number' ? { from: off.from, to: off.to } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * At startup: was Job Radar off for long, since its last health check? The stretch is kept until it is told
+ * (joined to one not told yet), and now counts as alive.
+ */
+export function noteStart(now = Date.now()): void {
+  const alive = Date.parse(getSetting(ALIVE_KEY) ?? '');
+  if (Number.isFinite(alive) && now - alive > OFF_TELL_MS) {
+    setSetting(OFF_KEY, JSON.stringify({ from: pendingOff()?.from ?? alive, to: now }));
+  }
+  setSetting(ALIVE_KEY, new Date(now).toISOString());
+}
+
+/**
+ * The time Job Radar was off, told once where the warnings go: a day without messages would otherwise look
+ * like a quiet day. Not told when Telegram isn't set up; tried again at the next check when it fails.
+ */
+export async function tellOffPeriod(): Promise<void> {
+  const off = pendingOff();
+  if (!off) return;
+  try {
+    for (const chatId of warningChats()) await sendTelegram(offMessage(off.from, off.to), undefined, chatId);
+    setSetting(OFF_KEY, '');
+  } catch (err) {
+    log('[health] off period:', err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * From QUIET_DAY_HOUR, each profile getting a message per job that got none since midnight is told the day
+ * was quiet, once (profiles with a daily summary get that line in it).
+ */
+export async function sendQuietDay(now = new Date()): Promise<void> {
+  if (localHour(now) < QUIET_DAY_HOUR) return;
+  const today = localDay(now);
+  for (const profile of alertsOn()) {
+    const key = `quietDay:${profile.id}`;
+    if (profile.notify.digestHour !== undefined || getSetting(key) === today) continue;
+    if (alertsSentSince(profile.id, localMidnight(now).toISOString()) > 0) continue;
+    try {
+      await sendTelegram(quietDayMessage(jobsSince(new Date(now.getTime() - 24 * HOUR).toISOString())), undefined, chatOf(profile));
+      setSetting(key, today);
+    } catch (err) {
+      log('[health] quiet day:', err instanceof Error ? err.message : err);
+    }
+  }
+}
+
 export function startHealth(): void {
+  noteStart();
   const tick = async () => {
     try {
+      setSetting(ALIVE_KEY, new Date().toISOString());
       await checkTelegram();
+      await tellOffPeriod();
       await warn();
       await sendWeekly();
+      await sendQuietDay();
       broadcast('status', {});
     } catch (err) {
       log('[health]', err instanceof Error ? err.message : err);

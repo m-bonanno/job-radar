@@ -3,6 +3,7 @@ import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
 import { freehireLink } from './sources/freehire-map.ts';
+import { localWhen } from './time.ts';
 
 // What Job Radar writes on Telegram (HTML) and the buttons under a job. No sending here (telegram.ts).
 
@@ -114,6 +115,17 @@ export function jobMessage(match: Match, profile: Profile): string {
     credit(match.source),
   ];
   return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
+}
+
+/** A day with nothing to send is told too: silence would look the same as a radar that stopped */
+export function quietDayMessage(readLastDay: number): string {
+  return `📭 Oggi nessun annuncio nuovo sopra la soglia. Il radar funziona: ${readLastDay} annunci letti nelle ultime 24 ore.`;
+}
+
+/** Job Radar was off (the computer off or asleep) from `from` to `to` (ms): postings of that time may be missing */
+export function offMessage(from: number, to: number): string {
+  const span = to - from >= 24 * 3_600_000 ? 'quei giorni' : 'quelle ore';
+  return `⏸️ Job Radar è rimasto spento da ${localWhen(from, to)} a ${localWhen(to, to)}: ho ripreso, gli annunci di ${span} potrebbero mancare.`;
 }
 
 /** One message with the day's new jobs, best first (at most DIGEST_MAX listed) */

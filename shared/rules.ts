@@ -28,6 +28,10 @@ export const SCORE_LABEL: Record<Level, string> = { high: 'Molto adatto', mid: '
 export const RESEND_MAX = 15;
 /** Seconds between two Telegram messages (Telegram allows ~20 per minute in a channel) */
 export const RESEND_SPACING_S = 3;
+/** Local hour from which a day without alerts gets one line saying so (a message per job, not a daily summary) */
+export const QUIET_DAY_HOUR = 20;
+/** Something arrives on Telegram every day: told where alerts are set up and in the test message */
+export const SILENCE_HINT = "Se per un giorno intero non arriva niente, il radar è fermo: avvisa chi l'ha installato.";
 /** Window for counting other postings by the same company */
 export const COMPANY_WINDOW_DAYS = 21;
 

@@ -46,7 +46,9 @@ the program. The interface is in Italian: it is made for job seekers in Italy.
   background; «Stato» shows everything (sources, next searches, today and the last 7 days, the AI, free limits).
   Light or dark theme in Impostazioni → Aspetto.
 - **Telegram**: one message per posting with buttons, or one summary a day; reminders for applications without an
-  answer; a summary every Monday; a warning when something stops working.
+  answer; a summary every Monday; a warning when something stops working. Something arrives every day (with a
+  message per posting, a line at 20:00 when nothing was sent), and after the computer was off for more than 6 hours
+  a message says from when to when: a whole day of silence means the radar is stopped.
 - **Buses** («Come arrivare»): the trip from home to work by bus, from your city's timetables in GTFS format (what
   most transport companies publish) or from Perugia's PDF timetables (see [Bus routes](#bus-routes-come-arrivare));
   hidden when there are no timetables.
