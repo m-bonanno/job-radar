@@ -10,10 +10,27 @@ Free and open source (MIT). No telemetry: the CV never leaves the computer, and 
 the program. The interface is in Italian: it is made for job seekers in Italy.
 
 <p>
-  <img src="docs/screenshots/jobs.png" alt="The list of postings: fit in words, pay, the AI's reasons" width="68%">
-  <img src="docs/screenshots/mobile.png" alt="The same list on a phone" width="28%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png">
+    <img src="docs/screenshots/jobs.png" alt="The list of postings: fit in words, pay, the AI's reasons" width="72%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-dark.png">
+    <img src="docs/screenshots/mobile.png" alt="The same list on a phone" width="24%">
+  </picture>
 </p>
-<sub>Demo with invented data (<code>npm run demo</code>): the person and the postings don't exist.</sub>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/details-dark.png">
+    <img src="docs/screenshots/details.png" alt="A posting's details: pay, the posting's text, who the employer is, the application" width="55%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/telegram-dark.png">
+    <img src="docs/screenshots/telegram.png" alt="Alerts on Telegram, with their buttons" width="41%">
+  </picture>
+</p>
+<sub>Demo with invented data (<code>npm run demo</code>): the person and the postings don't exist, and the Telegram
+channel is a mock (nothing was sent).</sub>
 
 ## Who it's for
 
@@ -314,7 +331,8 @@ The systemd units in `deploy/` are no longer maintained.
 ## Development
 
 - `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`). `npm run demo` opens the app with
-  invented data on :4320 (no sources, Telegram or maps); `scripts/screenshots.sh` takes the README images from it.
+  invented data on :4320 (no sources, Telegram or maps); `scripts/screenshots.sh` takes the README images from it,
+  light and dark, with a mock of the Telegram alerts (`apps/server/demo/telegram.ts`).
 - `npm run typecheck` (both workspaces) and `npm test` (Node's test runner) before committing.
 - `npm run eval` scores 37 invented postings with the real prompt and model (fit, trust, roles, and what the
   reasons must never say), reads the facts of some and sums up three company lookups, then compares the results

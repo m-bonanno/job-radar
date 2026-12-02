@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Activity, type Match, type MatchList, type Profile, type Status } from '../api.ts';
 import { keyOf, mergeList, upsert } from '../lib/lists.ts';
+import { readShot } from '../lib/shot.ts';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -119,7 +120,7 @@ export function useLiveData() {
   useEffect(() => {
     void load();
     // ?static=1: no live updates (screenshots of the demo: a headless browser waits on an open connection)
-    if (new URLSearchParams(window.location.search).has('static')) {
+    if (readShot(window.location.search).static) {
       setLive(true);
       return;
     }

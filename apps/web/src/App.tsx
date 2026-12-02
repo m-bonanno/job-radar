@@ -15,6 +15,7 @@ import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import type { SectionId } from './lib/sections.ts';
+import { readShot } from './lib/shot.ts';
 
 type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 const TABS: Tab[] = ['jobs', 'profile', 'settings', 'status'];
@@ -24,6 +25,9 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 /** The section in the address ("#profilo"), so a reload or a bookmark opens it */
 const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };
 const tabFromHash = (): Tab => TABS.find((t) => `#${HASH[t]}` === window.location.hash) ?? 'jobs';
+
+/** ?static=1: the screenshot view of the demo (lib/shot.ts) */
+const SHOT = readShot(window.location.search);
 
 export function App() {
   const [tab, setTabState] = useState<Tab>(tabFromHash);
@@ -120,7 +124,7 @@ export function App() {
             <button key={t.id} type="button" className="nav-item" aria-current={tab === t.id ? 'page' : undefined}
               onClick={() => { setTab(t.id); setCreating(false); }}>
               {t.label}
-              {t.id === 'status' && (aiDown || problems > 0) && (
+              {t.id === 'status' && (aiDown || problems > 0) && !SHOT.static && (
                 <span className="dot bad" title={aiDown ? 'AI non raggiungibile' : 'Qualcosa non funziona: vedi Stato'}>
                   <span className="sr-only">: {aiDown ? 'AI non raggiungibile' : 'qualcosa non funziona'}</span>
                 </span>
@@ -133,7 +137,7 @@ export function App() {
           <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
         </span>
        </div>
-       {!new URLSearchParams(window.location.search).has('static') && (
+       {!SHOT.static && (
          <ActivityStrip activity={activity} live={live} onOpen={() => { setTab('status'); setCreating(false); }} />
        )}
       </header>
@@ -172,8 +176,8 @@ export function App() {
         ) : tab === 'jobs' ? (
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
-            {!new URLSearchParams(window.location.search).has('static') && <GettingStarted profile={profile} status={status} go={go} />}
-            <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id}
+            {!SHOT.static && <GettingStarted profile={profile} status={status} go={go} />}
+            <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
               listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} />
           </>
         ) : tab === 'profile' ? (

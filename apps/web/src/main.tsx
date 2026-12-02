@@ -11,9 +11,10 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
 import { applyTheme, readTheme } from './lib/theme.ts';
+import { readShot } from './lib/shot.ts';
 
-// Before the first paint: no flash of the other theme
-applyTheme(readTheme());
+// Before the first paint: no flash of the other theme (the screenshot view may set one without keeping it)
+applyTheme(readShot(window.location.search).theme ?? readTheme());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
