@@ -16,7 +16,8 @@ user interface, Telegram messages and the AI's reasons are in Italian (the users
    | Task | Planned work (from a review, a decision or the plan): goal, work items, done when |
 
 2. **Agree on it in the issue** before writing code for anything bigger than a small fix. The maintainer
-   labels it; say in the issue that you're taking it.
+   labels it (see below). **To take an issue, assign it to yourself**; an issue without an assignee is free.
+   Unassign yourself if you stop.
 3. **Work on a branch**, named after the issue: `12-strip-count`, never on `main`.
 4. **Open a pull request** from the template: `Closes #12` (or `Part of #12` when the issue needs more than
    one), what changes, and the checklist. Its **title follows Conventional Commits** in lower case (`fix: the strip shows the right
@@ -24,6 +25,27 @@ user interface, Telegram messages and the AI's reasons are in Italian (the users
    the next version (`fix` → patch, `feat` → minor) and its release notes. CI checks the title.
 5. **Review.** CI runs the checks below; the maintainer reviews every pull request (CODEOWNERS) and merges
    it. A merge to `main` publishes a release and its Docker image, so nobody pushes to `main` directly.
+
+## Labels and assignees
+
+Every issue has a **type** and a **priority**; the templates set the type, the maintainer the priority.
+
+| Label | Means |
+|---|---|
+| `bug` | Something doesn't work as it should |
+| `enhancement` | A new feature or an improvement |
+| `ui` | Look, layout or wording |
+| `accessibility` | Keyboard, screen readers, contrast, touch targets |
+| `documentation` | README, guides, comments |
+| `security` | Security or privacy |
+| `decision` | Needs the maintainer's choice before anyone codes it |
+| `priority: high` | Fix first: it breaks something or exposes data |
+| `priority: medium` | Important, after the high ones |
+| `priority: low` | Nice to have |
+| `good first issue` | Small and self-contained: a good start |
+
+A pull request carries **the same labels as its issue**, and its author is its assignee. Pick free issues
+by priority: `priority: high` first.
 
 ## Ground rules
 
