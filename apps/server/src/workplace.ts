@@ -14,6 +14,7 @@ import { askJson, LlmTransientError } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, safeFetch } from './net.ts';
+import { mayHaveStreet, STREET } from './text.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
 import { loadNetwork } from './transit/timetable.ts';
@@ -28,8 +29,6 @@ import type { Profile } from './types.ts';
 // Only workplace addresses, company names and the job's own URL go out; the home position never does.
 
 export interface ResolvedWorkplace extends Workplace, Coords {}
-
-const STREET = /(?:^| )(via|viale|piazza|piazzale|strada|str|corso|largo|vicolo|localita|loc|frazione|fraz|vocabolo|voc|contrada|borgo|zona industriale)(?: |$)/;
 
 /**
  * Pages never read automatically: LinkedIn (its terms forbid it, and its text is already in the DB),
@@ -74,7 +73,7 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
     wakeScorer();
   }
   const text = [row.description ?? '', page].filter(Boolean).join('\n\n---\n\n');
-  if (!STREET.test(normalize(text))) return null; // no street word at all: nothing to find
+  if (!mayHaveStreet(normalize(text))) return null; // no street word at all: nothing to find
   const answer = await askJson<{ found: boolean; address: string }>(
     'You read an Italian job posting and copy the street address of the place where the job is done, exactly as '
     + 'written in the text (street type, name, house number, and the town if written next to it). Rules: copy it '
