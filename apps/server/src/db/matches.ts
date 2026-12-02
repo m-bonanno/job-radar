@@ -1,0 +1,357 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { AppStage, Application, CoverLetter } from '../../../../shared/types.ts';
+import { log } from '../log.ts';
+import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
+import { now } from './clock.ts';
+import { db } from './connection.ts';
+import type { JobRow } from './jobs.ts';
+
+// A job for a profile (a match): its turn in the AI's queue, the score, the user's state, the application,
+// the Telegram alert. How the UI shows one: matchView.ts.
+
+/** Returns true when the match is new */
+export function createMatch(
+  jobId: string,
+  profileId: string,
+  query: string,
+  filterReason: string | null,
+): boolean {
+  const r = db.prepare(
+    `INSERT OR IGNORE INTO matches (job_id, profile_id, query, status, filter_reason, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(jobId, profileId, query, filterReason ? 'filtered' : 'pending', filterReason, now());
+  return Number(r.changes) > 0;
+}
+
+/** Matches the LLM gave up on: one more try (once a day, the LLM may have been fixed) */
+export function requeueErrors(): number {
+  const r = db.prepare(
+    `UPDATE matches SET status = 'pending', error = NULL, attempts = 0, generation = generation + 1 WHERE status = 'error'`,
+  ).run();
+  return Number(r.changes);
+}
+
+export interface PendingMatch {
+  job: JobRow;
+  profileId: string;
+  query: string | null;
+  /** The scorer's results only apply while the match is still at this generation */
+  generation: number;
+  /** Failed scoring attempts so far (0 the first time) */
+  attempts: number;
+}
+
+/** Next match waiting for the LLM: newest postings first */
+export function nextPendingMatch(): PendingMatch | undefined {
+  const row = db
+    .prepare(
+      `SELECT m.profile_id, m.query, m.generation, m.attempts AS match_attempts, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
+       WHERE m.status = 'pending' AND (m.retry_after IS NULL OR m.retry_after < ?)
+       ORDER BY j.first_seen_at DESC LIMIT 1`,
+    )
+    .get(now()) as (JobRow & { profile_id: string; query: string | null; generation: number; match_attempts: number }) | undefined;
+  if (!row) return undefined;
+  const { profile_id, query, generation, match_attempts, ...job } = row;
+  return { job: job as JobRow, profileId: profile_id, query, generation, attempts: match_attempts };
+}
+
+export function pendingCount(): number {
+  return (db.prepare(`SELECT COUNT(*) AS n FROM matches WHERE status = 'pending'`).get() as { n: number }).n;
+}
+
+export interface QueueSnapshot {
+  /** Ready to be evaluated now */
+  ready: number;
+  /** Waiting, but coming back within `soonMs` */
+  soon: number;
+  /** Waiting, by source (null: the AI failed and will try again), soonest first */
+  waiting: { source: SourceId | null; count: number; until: string }[];
+}
+
+/** The AI's queue split into what is ready and what waits on purpose (for the progress bar) */
+export function queueSnapshot(soonMs: number): QueueSnapshot {
+  const at = now();
+  const ready = (db.prepare(
+    `SELECT COUNT(*) AS n FROM matches WHERE status = 'pending' AND (retry_after IS NULL OR retry_after < ?)`,
+  ).get(at) as { n: number }).n;
+  const soon = (db.prepare(
+    `SELECT COUNT(*) AS n FROM matches WHERE status = 'pending' AND retry_after >= ? AND retry_after <= ?`,
+  ).get(at, new Date(Date.now() + soonMs).toISOString()) as { n: number }).n;
+  const waiting = (db.prepare(
+    `SELECT CASE WHEN m.attempts > 0 THEN NULL ELSE j.source END AS source, COUNT(*) AS count, MIN(m.retry_after) AS until
+     FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.status = 'pending' AND m.retry_after >= ?
+     GROUP BY 1 ORDER BY until`,
+  ).all(at) as unknown as { source: SourceId | null; count: number; until: string }[]);
+  return { ready, soon, waiting };
+}
+
+// The scorer's writes only apply to a match still pending at the generation it picked up:
+// if the profile was saved or a rescore started meanwhile, the stale result is dropped.
+// Each returns false when the result was dropped.
+const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending' AND generation = ?`;
+
+export function saveScore(m: PendingMatch, score: Score, promptVersion: number): boolean {
+  const r = db.prepare(
+    `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
+            trust = ?, trust_notes = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?, prompt_v = ?
+     ${SCORER_WHERE}`,
+  ).run(
+    score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
+    score.trust, JSON.stringify(score.trustNotes), JSON.stringify(score.roles), now(), promptVersion, m.job.id, m.profileId,
+    m.generation,
+  );
+  return Number(r.changes) > 0;
+}
+
+/** Keep a match in the queue but skip it until `ms` from now (e.g. the source is rate limiting) */
+export function deferMatch(m: PendingMatch, ms: number): boolean {
+  const r = db.prepare(`UPDATE matches SET retry_after = ? ${SCORER_WHERE}`)
+    .run(new Date(Date.now() + ms).toISOString(), m.job.id, m.profileId, m.generation);
+  return Number(r.changes) > 0;
+}
+
+/** The full description revealed an excluded keyword or place */
+export function saveScorerFilter(m: PendingMatch, reason: string): boolean {
+  const r = db.prepare(`UPDATE matches SET status = 'filtered', filter_reason = ? ${SCORER_WHERE}`)
+    .run(reason, m.job.id, m.profileId, m.generation);
+  return Number(r.changes) > 0;
+}
+
+/** A failed attempt worth retrying: back in `ms`. Returns the attempts so far (undefined: result dropped). */
+export function deferAttempt(m: PendingMatch, ms: number): number | undefined {
+  const row = db.prepare(`UPDATE matches SET retry_after = ?, attempts = attempts + 1 ${SCORER_WHERE} RETURNING attempts`)
+    .get(new Date(Date.now() + ms).toISOString(), m.job.id, m.profileId, m.generation) as { attempts: number } | undefined;
+  return row?.attempts;
+}
+
+export function saveError(m: PendingMatch, error: string): boolean {
+  const r = db.prepare(`UPDATE matches SET status = 'error', error = ? ${SCORER_WHERE}`)
+    .run(error, m.job.id, m.profileId, m.generation);
+  return Number(r.changes) > 0;
+}
+
+export function setDistance(jobId: string, profileId: string, km: number | null, precise: boolean): void {
+  db.prepare('UPDATE matches SET distance_km = ?, distance_precise = ? WHERE job_id = ? AND profile_id = ?')
+    .run(km, precise ? 1 : 0, jobId, profileId);
+}
+
+/** Every match of a profile with what its distance is measured to: the workplace when known, else the job's location */
+export function matchesForDistance(profileId: string): {
+  job_id: string; title: string; location: string | null; company_lat: number | null; company_lon: number | null;
+}[] {
+  return db.prepare(
+    `SELECT m.job_id, j.title, j.location,
+            -- the best known workplace: typed by the user, the company on the map, the posting
+            COALESCE(m.work_lat, c.lat, j.posting_lat) AS company_lat,
+            COALESCE(m.work_lon, c.lon, j.posting_lon) AS company_lon
+     FROM matches m JOIN jobs j ON j.id = m.job_id
+     LEFT JOIN companies c ON c.key = j.company_key AND c.found = 1
+     WHERE m.profile_id = ?`,
+  ).all(profileId) as never;
+}
+
+/** A rule filter rejects the job after a profile change (a score in flight for it is dropped) */
+export function saveFilter(jobId: string, profileId: string, reason: string): void {
+  db.prepare(
+    `UPDATE matches SET status = 'filtered', filter_reason = ?, generation = generation + 1
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(reason, jobId, profileId);
+}
+
+export function setUserState(jobId: string, profileId: string, state: UserState): boolean {
+  // Marked as applied: the application starts today (unless it was already dated)
+  const r = db.prepare(
+    `UPDATE matches SET user_state = ?,
+       applied_at = CASE WHEN ? = 'applied' THEN COALESCE(applied_at, ?) ELSE applied_at END,
+       app_stage = CASE WHEN ? = 'applied' THEN COALESCE(app_stage, 'sent') ELSE app_stage END
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(state, state, now(), state, jobId, profileId);
+  return Number(r.changes) > 0;
+}
+
+/** Update an application's date, stage and notes */
+export function setApplication(jobId: string, profileId: string, app: Pick<Application, 'at' | 'stage' | 'notes'>): boolean {
+  const r = db.prepare(
+    `UPDATE matches SET applied_at = ?, app_stage = ?, app_notes = ?
+     WHERE job_id = ? AND profile_id = ? AND user_state = 'applied'`,
+  ).run(app.at, app.stage, app.notes || null, jobId, profileId);
+  return Number(r.changes) > 0;
+}
+
+/** Applications sent before `before` still waiting for an answer: never reminded, or put off until now */
+export function followUpsDue(profileId: string, before: string): string[] {
+  return (db.prepare(
+    `SELECT job_id FROM matches
+     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'
+       AND ((app_reminded_at IS NULL AND applied_at < ?) OR (app_remind_after IS NOT NULL AND app_remind_after < ?))
+     ORDER BY applied_at LIMIT 5`,
+  ).all(profileId, before, now()) as { job_id: string }[]).map((r) => r.job_id);
+}
+
+export function markReminded(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET app_reminded_at = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ?').run(now(), jobId, profileId);
+}
+
+/** "Ricordamelo più avanti": one more reminder in `days` days */
+export function snoozeReminder(jobId: string, profileId: string, days: number): void {
+  db.prepare('UPDATE matches SET app_remind_after = ? WHERE job_id = ? AND profile_id = ?')
+    .run(new Date(Date.now() + days * 86_400_000).toISOString(), jobId, profileId);
+}
+
+/** Where an application stands, from a Telegram button */
+export function setAppStage(jobId: string, profileId: string, stage: AppStage): boolean {
+  const r = db.prepare(`UPDATE matches SET app_stage = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ? AND user_state = 'applied'`)
+    .run(stage, jobId, profileId);
+  return Number(r.changes) > 0;
+}
+
+/** Sent to Telegram: in its own message with buttons, or in a daily summary (buttons false) */
+export function markNotified(jobId: string, profileId: string, messageId: number, buttons = false): void {
+  db.prepare(
+    `UPDATE matches SET notified_at = ?, telegram_message_id = ?, telegram_buttons = ?, notify_error = NULL, notify_deferred = 0
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(now(), messageId, buttons ? 1 : 0, jobId, profileId);
+}
+
+/** Good enough for an alert but over the hourly cap: counted in the next "N more" message instead */
+export function markNotifyDeferred(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET notify_deferred = 1, notify_error = NULL WHERE job_id = ? AND profile_id = ?').run(jobId, profileId);
+}
+
+/** Profiles with alerts over the cap that no "N more" message has counted yet */
+export function profilesWithDeferredAlerts(): string[] {
+  return (db.prepare('SELECT DISTINCT profile_id FROM matches WHERE notify_deferred = 1').all() as { profile_id: string }[])
+    .map((r) => r.profile_id);
+}
+
+/** Alerts put off by the cap and still worth a mention: not sent since, not saved, hidden or applied to */
+export function deferredAlerts(profileId: string): string[] {
+  return (db.prepare(
+    `SELECT job_id FROM matches WHERE profile_id = ? AND notify_deferred = 1 AND notified_at IS NULL AND user_state = 'new'`,
+  ).all(profileId) as { job_id: string }[]).map((r) => r.job_id);
+}
+
+/** These deferred alerts were counted in a message (or aren't wanted any more); the ones no longer worth a mention go too */
+export function clearDeferredAlerts(profileId: string, jobIds: string[]): void {
+  db.prepare(
+    `UPDATE matches SET notify_deferred = 0 WHERE profile_id = ? AND notify_deferred = 1
+       AND (job_id IN (SELECT value FROM json_each(?)) OR notified_at IS NOT NULL OR user_state <> 'new')`,
+  ).run(profileId, JSON.stringify(jobIds));
+}
+
+/** The row number of a match (what Telegram buttons carry) */
+export function matchRow(jobId: string, profileId: string): number | undefined {
+  const r = db.prepare('SELECT rowid AS n FROM matches WHERE job_id = ? AND profile_id = ?').get(jobId, profileId) as { n: number } | undefined;
+  return r?.n;
+}
+
+/** The match a Telegram button points to */
+export function matchAtRow(row: number): { jobId: string; profileId: string } | undefined {
+  const r = db.prepare('SELECT job_id, profile_id FROM matches WHERE rowid = ?').get(row) as { job_id: string; profile_id: string } | undefined;
+  return r && { jobId: r.job_id, profileId: r.profile_id };
+}
+
+/** The Telegram message holding this job's own buttons, if any */
+export function buttonsMessage(jobId: string, profileId: string): number | undefined {
+  const r = db.prepare(
+    'SELECT telegram_message_id AS id FROM matches WHERE job_id = ? AND profile_id = ? AND telegram_buttons = 1',
+  ).get(jobId, profileId) as { id: number | null } | undefined;
+  return r?.id ?? undefined;
+}
+
+/** An automatic alert could not be sent: remember it so it is retried */
+export function markNotifyFailed(jobId: string, profileId: string, error: string): void {
+  db.prepare('UPDATE matches SET notify_error = ? WHERE job_id = ? AND profile_id = ?').run(error, jobId, profileId);
+}
+
+/** Alerts that failed and haven't been sent since, oldest first */
+export function failedAlerts(profileId: string): string[] {
+  return (db.prepare(
+    `SELECT m.job_id FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.profile_id = ? AND m.notify_error IS NOT NULL AND m.notified_at IS NULL
+     ORDER BY j.first_seen_at LIMIT 20`,
+  ).all(profileId) as { job_id: string }[]).map((r) => r.job_id);
+}
+
+/** The latest alert that could not be sent, for the status page */
+export function lastNotifyError(): { error: string; jobId: string } | undefined {
+  const r = db.prepare(
+    `SELECT notify_error AS error, job_id FROM matches WHERE notify_error IS NOT NULL AND notified_at IS NULL
+     ORDER BY created_at DESC LIMIT 1`,
+  ).get() as { error: string; job_id: string } | undefined;
+  return r && { error: r.error, jobId: r.job_id };
+}
+
+export function clearNotifyError(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET notify_error = NULL WHERE job_id = ? AND profile_id = ?').run(jobId, profileId);
+}
+
+/**
+ * Put every match of a profile back in the queue (after the profile changed). Matches
+ * already pending are re-queued too, so a score being computed with the old profile is dropped.
+ */
+export function resetMatches(profileId: string): number {
+  const r = db.prepare(
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, attempts = 0,
+            generation = generation + 1
+     WHERE profile_id = ? AND status IN ('pending', 'scored', 'filtered', 'error')`,
+  ).run(profileId);
+  return Number(r.changes);
+}
+
+/** Settings kept per profile, as "<name>:<profile id>" (alerts on since, daily and weekly summaries sent, quiet-day line) */
+const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay'];
+
+/**
+ * Remove what a profile left in a database (this one or a copy): its matches, i.e. scores, the AI's reasons
+ * citing the CV, applications, notes and letters, and its settings. The jobs stay for the other profiles.
+ */
+export function forgetProfile(target: DatabaseSync, profileId: string): void {
+  target.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
+  const setting = target.prepare('DELETE FROM settings WHERE key = ?');
+  for (const name of PROFILE_SETTINGS) setting.run(`${name}:${profileId}`);
+}
+
+/**
+ * Forget a deleted profile, then rewrite the database file: deleted rows stay in its free pages until
+ * overwritten, and in the WAL until a checkpoint
+ */
+export function deleteProfileData(profileId: string): void {
+  forgetProfile(db, profileId);
+  try {
+    db.exec('VACUUM');
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  } catch (err) {
+    log('[db] vacuum after deleting a profile:', err instanceof Error ? err.message : err);
+  }
+}
+
+/** Every match of a profile with its job and status (used to re-run the rule filters) */
+export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus; query: string | null; user_state: UserState })[] {
+  return db.prepare(
+    `SELECT j.*, m.status, m.query, m.user_state FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
+  ).all(profileId) as unknown as (JobRow & { status: MatchStatus; query: string | null; user_state: UserState })[];
+}
+
+/** What a match added by hand is queued for: the rule filters don't apply to a job the user chose */
+export const CHOSEN_BY_USER = 'aggiunto a mano';
+
+/** A job the user added by hand that a source had found and the filters discarded: score it anyway */
+export function chooseMatch(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET query = ? WHERE job_id = ? AND profile_id = ?').run(CHOSEN_BY_USER, jobId, profileId);
+  requeueMatch(jobId, profileId);
+}
+
+/** Send a match back to the LLM queue (e.g. a filter no longer rejects it) */
+export function requeueMatch(jobId: string, profileId: string): void {
+  db.prepare(
+    `UPDATE matches SET status = 'pending', filter_reason = NULL, error = NULL, attempts = 0,
+            generation = generation + 1
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(jobId, profileId);
+}
+
+export function saveLetter(jobId: string, profileId: string, letter: CoverLetter): void {
+  db.prepare('UPDATE matches SET letter = ? WHERE job_id = ? AND profile_id = ?').run(JSON.stringify(letter), jobId, profileId);
+}

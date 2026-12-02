@@ -1,0 +1,260 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { isPartTime, ROLE_RENAMES } from '../../../../shared/rules.ts';
+import { normalize } from '../text.ts';
+
+// The schema as numbered steps: a database is at the step in its PRAGMA user_version, and each start runs the
+// steps after it once, in order, each inside a transaction (an existing database is copied first:
+// connection.ts). A released step is never edited: a schema change, or a one-time update of the stored rows,
+// is a new step at the end.
+
+/** Add a column unless the table has it already */
+function addColumn(db: DatabaseSync, table: string, column: string, type: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+
+/**
+ * Step 1: the schema as it was before numbered steps existed (0.17.0), frozen. Releases before 0.17.0 left
+ * user_version at 0 with only some of these columns, so every part of it skips what is already there. It used
+ * to run at every start: every release since 0.17.0 has all of it.
+ */
+function baseSchema(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS jobs (
+      id            TEXT PRIMARY KEY,          -- "<source>:<sourceId>"
+      source        TEXT NOT NULL,
+      source_id     TEXT NOT NULL,
+      title         TEXT NOT NULL,
+      company       TEXT,
+      location      TEXT,
+      description   TEXT,
+      url           TEXT NOT NULL,
+      posted_at     TEXT,
+      salary        TEXT,
+      contract      TEXT,
+      dedup_key     TEXT NOT NULL,
+      duplicate_of  TEXT,
+      first_seen_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS jobs_dedup ON jobs (dedup_key);
+
+    CREATE TABLE IF NOT EXISTS matches (
+      job_id        TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+      profile_id    TEXT NOT NULL,
+      query         TEXT,
+      status        TEXT NOT NULL,             -- pending | filtered | scored | error
+      filter_reason TEXT,
+      score         INTEGER,
+      track         TEXT,
+      reasons       TEXT,                      -- JSON array
+      red_flags     TEXT,                      -- JSON array
+      error         TEXT,
+      scored_at     TEXT,
+      user_state    TEXT NOT NULL DEFAULT 'new',
+      notified_at   TEXT,
+      created_at    TEXT NOT NULL,
+      PRIMARY KEY (job_id, profile_id)
+    );
+    CREATE INDEX IF NOT EXISTS matches_status ON matches (status);
+
+    CREATE TABLE IF NOT EXISTS source_status (
+      source        TEXT PRIMARY KEY,
+      last_run_at   TEXT,
+      last_ok_at    TEXT,
+      last_error    TEXT,
+      last_found    INTEGER,
+      last_new      INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    -- Company lookups on OpenStreetMap, cached
+    CREATE TABLE IF NOT EXISTS companies (
+      key         TEXT PRIMARY KEY,           -- normalized "<company>|<town>"
+      found       INTEGER NOT NULL,
+      osm_name    TEXT,
+      osm_type    TEXT,
+      address     TEXT,
+      checked_at  TEXT NOT NULL
+    );
+
+    -- Districts and nearby towns of a profile's town (OpenStreetMap), JSON AreaPlaces, cached
+    CREATE TABLE IF NOT EXISTS area_places (
+      key         TEXT PRIMARY KEY,           -- normalized town | radius km
+      data        TEXT NOT NULL,
+      checked_at  TEXT NOT NULL
+    );
+
+    -- Job locations ("Rho (MI)") geocoded on OpenStreetMap, cached
+    CREATE TABLE IF NOT EXISTS geo_places (
+      key         TEXT PRIMARY KEY,           -- normalized location
+      found       INTEGER NOT NULL,
+      lat         REAL,
+      lon         REAL,
+      checked_at  TEXT NOT NULL
+    );
+  `);
+  addColumn(db, 'matches', 'trust', 'INTEGER');
+  addColumn(db, 'matches', 'trust_notes', 'TEXT');
+  addColumn(db, 'matches', 'retry_after', 'TEXT');
+  addColumn(db, 'jobs', 'company_key', 'TEXT');
+  addColumn(db, 'matches', 'telegram_message_id', 'INTEGER');
+  // Bumped whenever a match is (re)queued: a score computed for an older generation is dropped
+  addColumn(db, 'matches', 'generation', 'INTEGER NOT NULL DEFAULT 0');
+  // Last failed Telegram alert: the alert is retried later instead of being lost
+  addColumn(db, 'matches', 'notify_error', 'TEXT');
+  // Failed scoring attempts in a row (LLM down, timeouts): marked 'error' after a few
+  addColumn(db, 'matches', 'attempts', 'INTEGER NOT NULL DEFAULT 0');
+  // Full-description fetches (LinkedIn): when last tried and how many failed in a row
+  addColumn(db, 'jobs', 'details_tried_at', 'TEXT');
+  addColumn(db, 'jobs', 'details_failures', 'INTEGER NOT NULL DEFAULT 0');
+  // normalize(company): counts postings per company through an index
+  addColumn(db, 'jobs', 'company_norm', 'TEXT');
+  // Roles the posting hires for (JSON array, from the LLM)
+  addColumn(db, 'matches', 'roles', 'TEXT');
+  // Straight-line distance from the profile's home; precise = measured to the company's address
+  addColumn(db, 'matches', 'distance_km', 'REAL');
+  addColumn(db, 'matches', 'distance_precise', 'INTEGER NOT NULL DEFAULT 0');
+  // Company position from OpenStreetMap
+  addColumn(db, 'companies', 'lat', 'REAL');
+  addColumn(db, 'companies', 'lon', 'REAL');
+  // Details read off the posting by the LLM (JSON JobFacts) and when it was tried (set on failure too)
+  addColumn(db, 'jobs', 'facts', 'TEXT');
+  addColumn(db, 'jobs', 'facts_at', 'TEXT');
+  // Version of the prompt the facts were read with (older ones are read again while idle)
+  addColumn(db, 'jobs', 'facts_v', 'INTEGER NOT NULL DEFAULT 1');
+  // How the company was looked up: 2 = also by name alone around the job's town (older misses are retried)
+  addColumn(db, 'companies', 'lookup_v', 'INTEGER NOT NULL DEFAULT 1');
+  // Workplace address written in the posting (read by the LLM, checked word for word), and when it was looked for
+  addColumn(db, 'jobs', 'posting_address', 'TEXT');
+  addColumn(db, 'jobs', 'posting_lat', 'REAL');
+  addColumn(db, 'jobs', 'posting_lon', 'REAL');
+  addColumn(db, 'jobs', 'posting_checked_at', 'TEXT');
+  // Part-time job (contract, title or description say so): 1/0, null = not computed yet
+  addColumn(db, 'jobs', 'part_time', 'INTEGER');
+  // Workplace address typed by the user for this job, with its position
+  addColumn(db, 'matches', 'work_address', 'TEXT');
+  addColumn(db, 'matches', 'work_lat', 'REAL');
+  addColumn(db, 'matches', 'work_lon', 'REAL');
+  // Door-to-door minutes by bus with the profile's default hours, and what it was computed for
+  addColumn(db, 'matches', 'bus_minutes', 'INTEGER');
+  addColumn(db, 'matches', 'bus_key', 'TEXT');
+  // Cover letter written for this job (JSON CoverLetter)
+  addColumn(db, 'matches', 'letter', 'TEXT');
+  // What public pages say about a company (JSON CompanyInfo), by the same key as companies
+  db.exec(`CREATE TABLE IF NOT EXISTS company_info (
+    key        TEXT PRIMARY KEY,
+    info       TEXT NOT NULL,
+    checked_at TEXT NOT NULL
+  )`);
+  // 1 when the job's Telegram message has its own buttons (not a daily summary or an old message)
+  addColumn(db, 'matches', 'telegram_buttons', 'INTEGER NOT NULL DEFAULT 0');
+  // Application follow-up: when it was sent, where it stands, the user's notes, the reminder sent
+  addColumn(db, 'matches', 'applied_at', 'TEXT');
+  addColumn(db, 'matches', 'app_stage', 'TEXT');
+  addColumn(db, 'matches', 'app_notes', 'TEXT');
+  addColumn(db, 'matches', 'app_reminded_at', 'TEXT');
+  // The indexes the lists need
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS jobs_company ON jobs (company_norm, first_seen_at);
+    CREATE INDEX IF NOT EXISTS jobs_first_seen ON jobs (first_seen_at);
+    CREATE INDEX IF NOT EXISTS matches_profile ON matches (profile_id);
+  `);
+}
+
+export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync) => void }[] = [
+  { version: 1, name: 'schema before numbered migrations', up: baseSchema },
+  {
+    version: 2,
+    name: 'health, prompt version, reminder snooze',
+    up: (db) => {
+      // Source runs in a row that found nothing (a source that changed its format fails silently)
+      addColumn(db, 'source_status', 'zero_runs', 'INTEGER NOT NULL DEFAULT 0');
+      // Version of the scoring prompt a match was scored with
+      addColumn(db, 'matches', 'prompt_v', 'INTEGER');
+      // "Ricordamelo più avanti" on a follow-up reminder: the next one goes out after this
+      addColumn(db, 'matches', 'app_remind_after', 'TEXT');
+    },
+  },
+  {
+    version: 3,
+    name: 'full text of postings read from their page',
+    up: (db) => {
+      // 1 when the description is the posting's full text read from its own page (not the source's excerpt)
+      addColumn(db, 'jobs', 'full_text', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
+  {
+    version: 4,
+    name: 'freehire links say they come from the app',
+    up: (db) => {
+      // freehire's redirects count clicks by origin: the app's links are `src=api`, not freehire's own `web`
+      db.exec(`UPDATE jobs SET url = replace(url, 'src=web', 'src=api')
+               WHERE source = 'freehire' AND url LIKE 'https://freehire.me/api/v1/go/%src=web%'`);
+    },
+  },
+  {
+    version: 5,
+    name: 'alerts over the hourly cap kept until summarized',
+    up: (db) => {
+      // 1 = good enough for an alert but over the hourly cap: counted in the next "N more" message
+      addColumn(db, 'matches', 'notify_deferred', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
+  {
+    version: 6,
+    name: 'one-time updates that used to run at every start',
+    up: (db) => {
+      // Applications marked before the follow-up existed: dated when the job was found, no reminder for them
+      db.exec(`UPDATE matches SET applied_at = created_at, app_stage = 'sent', app_reminded_at = created_at
+               WHERE user_state = 'applied' AND applied_at IS NULL`);
+      // Role labels were feminine before they became "/a" forms
+      const old = Object.keys(ROLE_RENAMES);
+      const rows = db.prepare(`SELECT job_id, profile_id, roles FROM matches WHERE roles IS NOT NULL`).all() as {
+        job_id: string; profile_id: string; roles: string;
+      }[];
+      const setRoles = db.prepare('UPDATE matches SET roles = ? WHERE job_id = ? AND profile_id = ?');
+      for (const r of rows) {
+        const roles = JSON.parse(r.roles) as string[];
+        if (!roles.some((x) => old.includes(x))) continue;
+        setRoles.run(JSON.stringify(roles.map((x) => ROLE_RENAMES[x] ?? x)), r.job_id, r.profile_id);
+      }
+      // Jobs stored before company_norm and part_time were set on insert
+      const noNorm = db.prepare('SELECT id, company FROM jobs WHERE company_norm IS NULL AND company IS NOT NULL').all() as {
+        id: string; company: string;
+      }[];
+      const setNorm = db.prepare('UPDATE jobs SET company_norm = ? WHERE id = ?');
+      for (const r of noNorm) setNorm.run(normalize(r.company), r.id);
+      const noPartTime = db.prepare('SELECT id, title, contract, description FROM jobs WHERE part_time IS NULL').all() as {
+        id: string; title: string; contract: string | null; description: string | null;
+      }[];
+      const setPartTime = db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?');
+      for (const r of noPartTime) setPartTime.run(isPartTime(r) ? 1 : 0, r.id);
+    },
+  },
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
+
+/** Run the steps the database hasn't had yet; `beforeFirst` is called once, before the first one that runs */
+export function migrate(db: DatabaseSync, beforeFirst: () => void): void {
+  const version = () => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  let first = true;
+  for (const m of MIGRATIONS) {
+    if (m.version <= version()) continue;
+    if (first) beforeFirst();
+    first = false;
+    db.exec('BEGIN');
+    try {
+      m.up(db);
+      db.exec(`PRAGMA user_version = ${m.version}`);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw new Error(`Database migration ${m.version} (${m.name}) failed: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+}

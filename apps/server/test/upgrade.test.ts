@@ -1,24 +1,59 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 
-// An update: the database of an old release (schema version 1, Job Radar 0.20.0) in a scratch folder, then the
-// current code starts on it
-const dir = mkdtempSync(resolve(tmpdir(), 'job-radar-upgrade-'));
+// Updates: the database of an old release in a scratch folder, then the current code starts on it. Version 1
+// (Job Radar 0.20.0) is the fixture; older releases (before 0.17.0, user_version 0) are built below.
+const scratch = () => mkdtempSync(resolve(tmpdir(), 'job-radar-upgrade-'));
+const dir = scratch();
 process.env.DATA_DIR = dir;
 const dbPath = resolve(dir, 'job-radar.db');
 const fixture = readFileSync(new URL('./fixtures/db-v1.sql', import.meta.url), 'utf8');
 const old = new DatabaseSync(dbPath);
 old.exec(fixture);
+// Rows the one-time updates of step 6 are for: a company without company_norm, a job without part_time, an
+// application marked before the follow-up existed, a role label from before the "/a" forms
+old.exec(`
+  INSERT INTO jobs (id, source, source_id, title, company, location, url, contract, dedup_key, first_seen_at)
+  VALUES ('freehire:v1-2', 'freehire', 'v1-2', 'Addetta accoglienza', 'Bianchi & Figli', 'Rho (MI)',
+          'https://freehire.me/api/v1/go/v1-2?src=web', 'Part-time 20 ore', 'addetta accoglienza|bianchi figli|rho',
+          '2026-01-12T08:00:00.000Z');
+  INSERT INTO matches (job_id, profile_id, query, status, score, roles, user_state, created_at)
+  VALUES ('freehire:v1-2', 'example', 'accoglienza', 'scored', 76, '["Addetta accoglienza"]', 'applied', '2026-01-12T08:05:00.000Z');
+`);
 old.close();
 
 const db = await import('../src/db.ts');
 const { VERSION } = await import('../src/config.ts');
-const copies = () => readdirSync(resolve(dir, 'backups'));
+const copies = (d = dir) => readdirSync(resolve(d, 'backups'));
 const userVersion = (d: DatabaseSync) => (d.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+
+/** Every table's columns and every index, in a comparable form */
+function schemaOf(d: DatabaseSync): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const objects = d.prepare(`SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name`).all() as {
+    type: string; name: string; tbl_name: string;
+  }[];
+  for (const o of objects) {
+    if (o.type === 'index') {
+      (out[`index ${o.tbl_name}`] ??= []).push(o.name);
+      continue;
+    }
+    const cols = d.prepare(`PRAGMA table_info(${o.name})`).all() as { name: string; type: string; notnull: number; dflt_value: string | null; pk: number }[];
+    out[o.name] = cols.map((c) => `${c.name} ${c.type} notnull=${c.notnull} default=${c.dflt_value} pk=${c.pk}`).sort();
+  }
+  return out;
+}
+/** The schema a brand-new database gets */
+const freshSchema = () => {
+  const fresh = db.openDatabase(resolve(scratch(), 'job-radar.db'));
+  const s = schemaOf(fresh);
+  fresh.close();
+  return s;
+};
 
 describe('updating an old database', () => {
   it('brings a version-1 database to the latest schema, keeping its jobs and applications', () => {
@@ -26,9 +61,25 @@ describe('updating an old database', () => {
     const match = db.getMatch('freehire:v1-1', 'example');
     assert.equal(match?.score, 82);
     assert.equal(match?.userState, 'applied');
+    assert.equal(match?.application?.notes, 'Richiamare lunedì');
     // Migration 4 ran on the old rows
     assert.match(db.getJob('freehire:v1-1')?.url ?? '', /src=api/);
     assert.equal(db.getSetting('appVersion'), VERSION);
+  });
+
+  it('runs the one-time updates on the old rows (step 6)', () => {
+    const job = db.db.prepare(`SELECT company_norm, part_time FROM jobs WHERE id = 'freehire:v1-2'`).get() as { company_norm: string; part_time: number };
+    assert.equal(job.company_norm, 'bianchi figli');
+    assert.equal(job.part_time, 1);
+    assert.equal((db.db.prepare(`SELECT part_time FROM jobs WHERE id = 'freehire:v1-1'`).get() as { part_time: number }).part_time, 0);
+    const match = db.getMatch('freehire:v1-2', 'example');
+    assert.deepEqual(match?.roles, ['Addetto/a accoglienza']);
+    assert.equal(match?.application?.at, '2026-01-12T08:05:00.000Z');
+    assert.equal(match?.application?.remindedAt, '2026-01-12T08:05:00.000Z');
+  });
+
+  it('ends with the same schema a new database gets', () => {
+    assert.deepEqual(schemaOf(db.db), freshSchema());
   });
 
   it('copies it first, untouched, named after the version that left it', () => {
@@ -36,20 +87,78 @@ describe('updating an old database', () => {
     assert.ok(copy, `no copy before the upgrade in ${copies().join(', ')}`);
     const saved = new DatabaseSync(resolve(dir, 'backups', copy), { readOnly: true });
     assert.equal(userVersion(saved), 1);
-    assert.equal((saved.prepare('SELECT url FROM jobs').get() as { url: string }).url, 'https://freehire.me/api/v1/go/v1-1?src=web');
+    assert.equal((saved.prepare(`SELECT url FROM jobs WHERE id = 'freehire:v1-1'`).get() as { url: string }).url, 'https://freehire.me/api/v1/go/v1-1?src=web');
     saved.close();
   });
 
-  it('copies a database whose schema changes under the same version name too (a development build)', async () => {
+  it('runs each step once: the next start changes nothing and copies nothing', () => {
+    // A row the one-time updates would fix, written after they ran: it stays as it is
+    db.db.prepare(`UPDATE jobs SET part_time = NULL WHERE id = 'freehire:v1-1'`).run();
+    const before = copies();
     db.db.close();
-    for (const f of readdirSync(dir)) rmSync(resolve(dir, f), { recursive: true, force: true });
-    const same = new DatabaseSync(dbPath);
-    same.exec(fixture.replace(`VALUES ('appVersion', '0.20.0')`, `VALUES ('appVersion', '${VERSION}')`));
-    same.close();
-    // The same module again, as a new start (a query string makes it a new module instance)
-    const again = (await import(new URL('../src/db.ts?same-version', import.meta.url).href)) as typeof db;
-    assert.equal(again.schemaVersion(), again.SCHEMA_VERSION);
-    assert.deepEqual(copies(), [`job-radar-before-schema-${again.SCHEMA_VERSION}.db`]);
-    again.db.close();
+    const again = db.openDatabase(dbPath);
+    assert.equal(userVersion(again), db.SCHEMA_VERSION);
+    assert.equal((again.prepare(`SELECT part_time FROM jobs WHERE id = 'freehire:v1-1'`).get() as { part_time: number | null }).part_time, null);
+    assert.deepEqual(copies(), before);
+    again.close();
+  });
+
+  it('copies a database whose schema changes under the same version name too (a development build)', () => {
+    const same = scratch();
+    const path = resolve(same, 'job-radar.db');
+    const d = new DatabaseSync(path);
+    d.exec(fixture.replace(`VALUES ('appVersion', '0.20.0')`, `VALUES ('appVersion', '${VERSION}')`));
+    d.close();
+    const again = db.openDatabase(path);
+    assert.equal(userVersion(again), db.SCHEMA_VERSION);
+    assert.deepEqual(copies(same), [`job-radar-before-schema-${db.SCHEMA_VERSION}.db`]);
+    again.close();
+  });
+
+  it('brings a database from before numbered migrations (user_version 0, the first tables only) to the latest schema', () => {
+    const older = scratch();
+    const path = resolve(older, 'job-radar.db');
+    const d = new DatabaseSync(path);
+    // The tables of the first releases, without the columns added later; no company_info nor area_places yet
+    d.exec(`
+      CREATE TABLE jobs (
+        id TEXT PRIMARY KEY, source TEXT NOT NULL, source_id TEXT NOT NULL, title TEXT NOT NULL, company TEXT, location TEXT,
+        description TEXT, url TEXT NOT NULL, posted_at TEXT, salary TEXT, contract TEXT, dedup_key TEXT NOT NULL,
+        duplicate_of TEXT, first_seen_at TEXT NOT NULL
+      );
+      CREATE INDEX jobs_dedup ON jobs (dedup_key);
+      CREATE TABLE matches (
+        job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE, profile_id TEXT NOT NULL, query TEXT, status TEXT NOT NULL,
+        filter_reason TEXT, score INTEGER, track TEXT, reasons TEXT, red_flags TEXT, error TEXT, scored_at TEXT,
+        user_state TEXT NOT NULL DEFAULT 'new', notified_at TEXT, created_at TEXT NOT NULL, PRIMARY KEY (job_id, profile_id)
+      );
+      CREATE INDEX matches_status ON matches (status);
+      CREATE TABLE source_status (source TEXT PRIMARY KEY, last_run_at TEXT, last_ok_at TEXT, last_error TEXT, last_found INTEGER, last_new INTEGER);
+      CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE companies (key TEXT PRIMARY KEY, found INTEGER NOT NULL, osm_name TEXT, osm_type TEXT, address TEXT, checked_at TEXT NOT NULL);
+      CREATE TABLE geo_places (key TEXT PRIMARY KEY, found INTEGER NOT NULL, lat REAL, lon REAL, checked_at TEXT NOT NULL);
+      INSERT INTO jobs (id, source, source_id, title, company, location, url, dedup_key, first_seen_at)
+      VALUES ('jooble:1', 'jooble', '1', 'Segretario/a part time', 'Rossi srl', 'Rho', 'https://example.com/1', 'segretario a part time|rossi|rho',
+              '2025-10-01T08:00:00.000Z');
+      INSERT INTO matches (job_id, profile_id, query, status, score, user_state, created_at)
+      VALUES ('jooble:1', 'example', 'segretario', 'scored', 80, 'saved', '2025-10-01T08:05:00.000Z');
+      INSERT INTO settings (key, value) VALUES ('appVersion', '0.16.0');
+    `);
+    d.close();
+    const upgraded = db.openDatabase(path);
+    assert.equal(userVersion(upgraded), db.SCHEMA_VERSION);
+    assert.deepEqual(schemaOf(upgraded), freshSchema());
+    const job = upgraded.prepare(`SELECT company_norm, part_time FROM jobs WHERE id = 'jooble:1'`).get() as { company_norm: string; part_time: number };
+    assert.deepEqual({ ...job }, { company_norm: 'rossi srl', part_time: 1 });
+    const match = upgraded.prepare(`SELECT user_state, generation, attempts FROM matches WHERE job_id = 'jooble:1'`).get() as Record<string, unknown>;
+    assert.deepEqual({ ...match }, { user_state: 'saved', generation: 0, attempts: 0 });
+    upgraded.close();
+    // Copied before anything changed
+    const copy = copies(older).find((f) => f.startsWith('job-radar-v0.16.0-before-'));
+    assert.ok(copy, copies(older).join(', '));
+    const saved = new DatabaseSync(resolve(older, 'backups', copy), { readOnly: true });
+    assert.equal(userVersion(saved), 0);
+    assert.equal((saved.prepare('PRAGMA table_info(jobs)').all() as unknown[]).length, 14);
+    saved.close();
   });
 });
