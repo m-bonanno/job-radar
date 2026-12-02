@@ -240,9 +240,10 @@ export function startPruning(): void {
       log('[backup] profiles:', err instanceof Error ? err.message : err);
     }
     try {
-      const { jobs, companies, places } = pruneOld();
-      if (jobs || companies || places) {
-        log(`[prune] removed ${jobs} old jobs, ${companies} old company lookups, ${places} old place lookups`);
+      const { jobs, companies, about, places, areas, counters } = pruneOld();
+      if (jobs || companies || about || places || areas || counters) {
+        log(`[prune] removed ${jobs} old jobs, ${companies} company lookups, ${about} company summaries, ${places} place lookups, `
+          + `${areas} area lookups, ${counters} past counters`);
       }
       const retried = requeueErrors();
       if (retried) {

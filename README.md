@@ -214,8 +214,9 @@ elsewhere, such as on a USB stick, are yours to delete.
   **Messaggi essenziali** (on by default for new profiles) only title, company, place, score and link are sent; full
   messages add the reasons written by the AI, which mention the name and the experience in the CV.
 
-Postings are deleted after 90 days, except saved ones and applications. Messages already sent stay in the Telegram
-channel until you delete them.
+Postings are deleted after 90 days, except saved ones and applications; so are map lookups and what was found
+about an employer no remaining posting names. Messages already sent stay in the Telegram channel until you delete
+them.
 
 ## Intended use and responsibility
 

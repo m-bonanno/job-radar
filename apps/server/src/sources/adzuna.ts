@@ -1,8 +1,7 @@
 import { config } from '../config.ts';
-import { getSetting, setSetting } from '../db.ts';
+import { counterKey, getSetting, setSetting } from '../db.ts';
 import { listProfiles } from '../profiles.ts';
 import { adzunaEveryHours, adzunaKeys } from '../settings.ts';
-import { localDay } from '../time.ts';
 import type { RawJob, Source } from '../types.ts';
 import { fetchJson, SourcePausedError, stripHtml, throttle } from './http.ts';
 
@@ -34,7 +33,7 @@ interface AdzunaResponse {
 // calls are counted in the database (they survive restarts).
 const DAILY_BUDGET = 80;
 const wait = throttle(3000);
-const countKey = () => `adzuna:calls:${localDay(new Date())}`;
+const countKey = () => counterKey('adzunaDay');
 const callsToday = () => Number(getSetting(countKey()) ?? 0);
 
 /** Calls made today and the daily maximum */

@@ -4,8 +4,8 @@ import type { Profile, SourceHealth } from '../../../shared/types.ts';
 import { statfsSync } from 'node:fs';
 import { config } from './config.ts';
 import {
-  alertsSentSince, backupInfo, followUpsDue, getSetting, jobsSince, lastNotifyError, pendingCount, setSetting, sourceStatuses,
-  weekStats, type SourceStatusRow,
+  alertsSentSince, backupInfo, followUpsDue, getSetting, jobsSince, lastNotifyError, pendingCount, profileKey, setSetting,
+  sourceStatuses, weekStats, type SourceStatusRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
@@ -242,7 +242,7 @@ export async function sendWeekly(now = new Date()): Promise<void> {
   if (!isMonday(now)) return;
   const today = localDay(now);
   for (const profile of alertsOn()) {
-    if (localHour(now) < (profile.notify.digestHour ?? 9) || getSetting(`weekly:${profile.id}`) === today) continue;
+    if (localHour(now) < (profile.notify.digestHour ?? 9) || getSetting(profileKey('weekly', profile.id)) === today) continue;
     const since = new Date(now.getTime() - 7 * 24 * HOUR).toISOString();
     const w = weekStats(profile.id, since, profile.notify.minScore, TRUST_MIN);
     const due = followUpsDue(profile.id, new Date(now.getTime() - followUpDays(profile) * 24 * HOUR).toISOString()).length;
@@ -257,7 +257,7 @@ export async function sendWeekly(now = new Date()): Promise<void> {
     ];
     try {
       await sendTelegram(lines.join('\n'), undefined, chatOf(profile));
-      setSetting(`weekly:${profile.id}`, today);
+      setSetting(profileKey('weekly', profile.id), today);
     } catch (err) {
       log('[health] weekly:', err instanceof Error ? err.message : err);
     }
@@ -317,7 +317,7 @@ export async function sendQuietDay(now = new Date()): Promise<void> {
   if (localHour(now) < QUIET_DAY_HOUR) return;
   const today = localDay(now);
   for (const profile of alertsOn()) {
-    const key = `quietDay:${profile.id}`;
+    const key = profileKey('quietDay', profile.id);
     if (profile.notify.digestHour !== undefined || getSetting(key) === today) continue;
     if (alertsSentSince(profile.id, localMidnight(now).toISOString()) > 0) continue;
     try {
