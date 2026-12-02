@@ -1,0 +1,30 @@
+name: Task
+description: Planned work (from a review, a decision or the plan), done in one or more pull requests
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done, and for whom (the user, a contributor, the maintainer).
+    validations:
+      required: true
+  - type: textarea
+    id: items
+    attributes:
+      label: Work items
+      description: One checkbox per change; a pull request ticks the ones it does.
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How anyone can check it's finished (a test, a screen, a number).
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Where it comes from, constraints, links, what is out of scope.

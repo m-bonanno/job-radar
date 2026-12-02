@@ -5,13 +5,21 @@ user interface, Telegram messages and the AI's reasons are in Italian (the users
 
 ## How we work: issue → pull request → release
 
-1. **Open an issue** from a template (Bug, Idea, Look or wording). Blank issues are off: the templates ask
-   what a fix needs, and remind you to leave personal data out.
+1. **Open an issue** from a template. Blank issues are off: the templates ask what the work needs, and remind
+   you to leave personal data out.
+
+   | Template | For |
+   |---|---|
+   | Bug | Something doesn't work as it should |
+   | Idea | A new feature, a job source, an improvement |
+   | Look or wording | Something that looks wrong or is hard to understand |
+   | Task | Planned work (from a review, a decision or the plan): goal, work items, done when |
+
 2. **Agree on it in the issue** before writing code for anything bigger than a small fix. The maintainer
    labels it; say in the issue that you're taking it.
 3. **Work on a branch**, named after the issue: `12-strip-count`, never on `main`.
-4. **Open a pull request** that closes the issue (`Closes #12` in the description) and fill in the checklist
-   of the template. Its **title follows Conventional Commits** in lower case (`fix: the strip shows the right
+4. **Open a pull request** from the template: `Closes #12` (or `Part of #12` when the issue needs more than
+   one), what changes, and the checklist. Its **title follows Conventional Commits** in lower case (`fix: the strip shows the right
    count`): the pull request is merged as one commit with that title, and semantic-release reads it to make
    the next version (`fix` → patch, `feat` → minor) and its release notes. CI checks the title.
 5. **Review.** CI runs the checks below; the maintainer reviews every pull request (CODEOWNERS) and merges
