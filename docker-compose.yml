@@ -108,12 +108,13 @@ services:
     <<: *llm
     profiles: [llm-vulkan]
     image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan-b12888}
-    # An ordinary user, in the groups that may open the graphics card (scripts/start.sh writes their numbers in
-    # .env; 44 is "video" on Debian and Ubuntu)
+    # An ordinary user, in the groups that may open the graphics card: scripts/start.sh writes their numbers on
+    # this computer in .env. Without them: 44, "video" on Debian and Ubuntu, and the image's own "video" group
+    # (Compose wants the two entries to differ)
     user: ${UID:-1000}:${GID:-1000}
     group_add:
       - "${VIDEO_GID:-44}"
-      - "${RENDER_GID:-44}"
+      - "${RENDER_GID:-video}"
     devices:
       - /dev/dri:/dev/dri
 
