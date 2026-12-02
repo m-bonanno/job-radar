@@ -61,7 +61,10 @@ channel is a mock (nothing was sent).</sub>
   spread over the weeks); in a card's details, the «Azienda» box says when the company was searched that way, with
   Brave's logo and «Powered by Brave», the attribution Brave's API terms describe (the logo is a trademark of Brave
   Software). The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is
-  asked again only after 3 months (changeable in Impostazioni).
+  asked again only after 3 months (changeable in Impostazioni). One search per employer: the same company hiring
+  in another town (the same website or Wikipedia page, never just the same name) takes over that search and its
+  summary, two lookups at the same moment share one search, and when the AI can't sum the results up they wait
+  in memory (a day at most) for its next attempt instead of being searched again.
 - **Web page**: a live list with the new postings since your last visit on top, filters, one-tap filters for
   the postings that give the workplace address, name the employer or write the pay, saved postings,
   applications with reminders to follow up, cover letters written from the CV (formal or friendly, short or
@@ -219,7 +222,8 @@ elsewhere, such as on a USB stick, are yours to delete.
   the workplace's address. Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
   for the employers: a program would count fake ones).
 - **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
-  the job is remote); Brave's results are not kept, only the summary. The company's website, when the posting names
+  the job is remote); Brave's results are never stored, only the summary (when the AI can't sum them up, they
+  wait in memory for a day at most). The company's website, when the posting names
   it, is read once. A posting added with a link is read from that link.
 - **The web page on a phone** (optional): with `HOST=0.0.0.0` it travels over the Wi-Fi as plain HTTP, password
   and postings included; through Tailscale serve it is encrypted and reaches only your devices (see

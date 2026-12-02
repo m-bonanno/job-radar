@@ -55,7 +55,8 @@ export async function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { o
   const { onProgress, onRequeued } = hooks;
   if (!braveKey()) return 'Serve la chiave Brave Search';
   if (progress) return 'La ricerca sulle aziende è già in corso';
-  // Without the AI the results would be lost (they can't be kept, only its summary)
+  // Without the AI the searches would be spent with no summary to show (the results can't be stored, only its
+  // summary: they wait in memory a day at most)
   if (!(await llmHealthy())) return "L'AI non risponde: riprova quando è tornata (lo vedi in Stato)";
   const budget = left();
   if (budget === 0) {

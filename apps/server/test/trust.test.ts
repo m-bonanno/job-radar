@@ -34,6 +34,9 @@ const job = (r: Partial<JobRow> = {}) => ({
   contract: null, salary: null, full_text: 1, facts: null, ...r,
 }) as unknown as JobRow;
 
+/** The employer the lookups below are about, by the key its lookups are cached under */
+const bakery = { key: 'panificio rossi|rho', name: 'Panificio Rossi', town: 'Rho' };
+
 const answer = (s: Partial<Score> = {}): Score => ({
   score: 80, track: 'office', reasons: [], redFlags: [], trust: 80, trustNotes: [], roles: ['Segretario/a'], ...s,
 });
@@ -250,7 +253,7 @@ describe('who the employer is (about.ts)', () => {
       return new Response(JSON.stringify({ query: { search: [] } }), { status: 200 });
     }) as typeof fetch;
     const previous = { checkedAt: '2026-10-01T00:00:00Z', braveAt: new Date().toISOString(), about: 'Panificio di Rho.', summarized: true };
-    const info = await lookupCompanyInfo('Panificio Rossi', 'Rho', 'Presentarsi in negozio', previous, false, { title: 'Banconista' });
+    const info = await lookupCompanyInfo(bakery, 'Presentarsi in negozio', previous, false, { title: 'Banconista' });
     assert.equal(info.about, 'Panificio di Rho.');
     assert.equal(info.braveAt, previous.braveAt);
     assert.ok(asked.every((u) => u.includes('wikipedia.org')), asked.join(' '));
@@ -259,12 +262,18 @@ describe('who the employer is (about.ts)', () => {
   // Brave's terms: its results make the summary, and are never stored
   describe('with a Brave Search key', () => {
     const result = { title: 'Panificio Rossi – Forno a Rho', url: 'https://panificiorossi.example/', description: 'Pane e focacce a Rho dal 1985' };
+    /** Brave searches made since the last stub */
+    let searches = 0;
     /** Brave finds the bakery, Wikipedia nothing; the AI answers with `llm` */
     const stub = (llm: () => Response) => {
       const prompts: string[] = [];
+      searches = 0;
       globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
         const u = String(url);
-        if (u.startsWith('https://api.search.brave.com/')) return new Response(JSON.stringify({ web: { results: [result] } }), { status: 200 });
+        if (u.startsWith('https://api.search.brave.com/')) {
+          searches++;
+          return new Response(JSON.stringify({ web: { results: [result] } }), { status: 200 });
+        }
         if (u.includes('wikipedia.org')) return new Response(JSON.stringify({ query: { search: [] } }), { status: 200 });
         if (u.endsWith('/chat/completions')) {
           prompts.push(String(init?.body));
@@ -282,7 +291,7 @@ describe('who the employer is (about.ts)', () => {
 
     it('sums the results up and keeps only the summary', async () => {
       const prompts = stub(summary('Forno artigianale di Rho, aperto dal 1985.'));
-      const info = await lookupCompanyInfo('Panificio Rossi', 'Rho', 'Presentarsi in negozio', undefined, false, { title: 'Banconista' });
+      const info = await lookupCompanyInfo(bakery, 'Presentarsi in negozio', undefined, false, { title: 'Banconista' });
       assert.match(prompts[0] ?? '', /Pane e focacce a Rho dal 1985/);
       assert.equal(info.about, 'Forno artigianale di Rho, aperto dal 1985.');
       assert.equal(info.braveAt, info.checkedAt);
@@ -290,15 +299,28 @@ describe('who the employer is (about.ts)', () => {
       assert.doesNotMatch(JSON.stringify(info), /panificiorossi\.example|focacce/);
     });
 
-    it('keeps neither the results nor the search when the AI could not sum them up', async () => {
+    it('keeps the search but not the results when the AI could not sum them up, and sums them up later', async () => {
       stub(() => new Response('loading model', { status: 503 }));
       const previous = { checkedAt: '2026-01-01T00:00:00Z', about: 'Panificio di Rho.', summarized: true };
-      const info = await lookupCompanyInfo('Panificio Rossi', 'Rho', 'Presentarsi in negozio', previous, true, { title: 'Banconista' });
-      assert.equal('web' in info, false);
-      // Not marked as searched: Brave is asked again later, and the old summary stays meanwhile
-      assert.equal(info.braveAt, undefined);
-      assert.equal(info.about, 'Panificio di Rho.');
-      assert.equal(info.summarized, false);
+      const failed = await lookupCompanyInfo(bakery, 'Presentarsi in negozio', previous, true, { title: 'Banconista' });
+      assert.equal(searches, 1);
+      assert.equal('web' in failed, false);
+      assert.doesNotMatch(JSON.stringify(failed), /panificiorossi\.example|focacce/);
+      // Searched is searched: not offered for another search, and the old summary stays meanwhile
+      assert.equal(failed.braveAt, failed.checkedAt);
+      assert.equal(failed.about, 'Panificio di Rho.');
+      assert.equal(failed.summarized, false);
+      // The AI is back: what Brave found, held in memory, makes the summary without a second search
+      let prompts = stub(summary('Forno artigianale di Rho, aperto dal 1985.'));
+      const info = await lookupCompanyInfo(bakery, 'Presentarsi in negozio', failed, false, { title: 'Banconista' });
+      assert.equal(searches, 0);
+      assert.match(prompts[0] ?? '', /Pane e focacce a Rho dal 1985/);
+      assert.equal(info.about, 'Forno artigianale di Rho, aperto dal 1985.');
+      assert.equal(info.braveAt, failed.braveAt);
+      // Used once: the next lookup has nothing new to sum up
+      prompts = stub(summary('Altro.'));
+      assert.equal((await lookupCompanyInfo(bakery, 'Presentarsi in negozio', info, false)).about, info.about);
+      assert.deepEqual([searches, prompts.length], [0, 0]);
     });
   });
 });
