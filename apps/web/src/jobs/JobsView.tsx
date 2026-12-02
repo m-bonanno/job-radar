@@ -4,7 +4,8 @@ import { api, type Match, type Profile } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
-import { bucket, countBuckets, filterMatches, foldPublishers, placeOf, summarize, type Bucket, type ListItem } from '../lib/matches.ts';
+import { bucket, filterMatches, foldPublishers, placeOf, summarize, type Bucket, type Filtered, type ListItem } from '../lib/matches.ts';
+import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob } from './AddJob.tsx';
@@ -14,11 +15,24 @@ import { startVisit, touchVisit } from '../lib/visits.ts';
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
 type ArchiveView = 'hidden' | 'old' | 'filtered';
 
-const ARCHIVE_PAGE = 50;
+/** Now, to the minute */
+const thisMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
 
 const DEFAULTS: ToolbarFilters = { sort: 'score', track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0 };
 
-export function JobsView(props: { profile: Profile; matches: Match[]; onChange: (m: Match) => void }) {
+export function JobsView(props: {
+  profile: Profile;
+  /** Saved jobs, applications and "Da vedere" (the archive is asked page by page) */
+  matches: Match[];
+  /** The matches are this profile's (false while its first list is on its way) */
+  loaded: boolean;
+  /** Bumped by every list that arrives: the archive pages on screen are asked again */
+  listVersion: number;
+  onMatch: (fn: (m: Match) => void) => () => void;
+  /** The postings opened in this visit: the live list keeps them while they are on screen */
+  onHold: (jobIds: ReadonlySet<string>) => void;
+  onChange: (m: Match) => void;
+}) {
   const { profile, matches, onChange } = props;
   const [view, setView] = useState<View>('inbox');
   const [archive, setArchive] = useState<ArchiveView>('hidden');
@@ -29,10 +43,18 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   // Jobs found since the last visit to this profile's list are shown first, marked as new. A tab left
   // open all day starts a new visit when it comes back into view after a while.
   const [since, setSince] = useState(() => startVisit(profile.id));
+  // The lists' clock, to the minute: jobs leave "Da vedere" after INBOX_DAYS days and "3 h fa" moves on, also
+  // on a tab left open (a tick redraws only the cards whose time text changes: JobCard)
+  const [now, setNow] = useState(thisMinute);
   useEffect(() => {
-    const timer = setInterval(() => touchVisit(profile.id), 60_000);
+    const timer = setInterval(() => {
+      touchVisit(profile.id);
+      setNow(thisMinute());
+    }, 60_000);
     const onShow = () => {
-      if (document.visibilityState === 'visible') setSince(startVisit(profile.id));
+      if (document.visibilityState !== 'visible') return;
+      setSince(startVisit(profile.id));
+      setNow(thisMinute());
     };
     document.addEventListener('visibilitychange', onShow);
     return () => {
@@ -70,37 +92,56 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     onChange(await api.setState(undo, 'new'));
   };
 
-  const counts = useMemo(() => countBuckets(matches), [matches]);
-  const summary = useMemo(() => summarize(matches, SCORE_GREAT, filters.minScore), [matches, filters.minScore]);
-  // The inbox count is what the list shows with the current filters, not every posting found
-  const inboxShown = useMemo(
-    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all' }).list.length,
-    [matches, since, filters],
+  const inArchive = view === 'archive';
+  // The archive's lists can hold thousands of jobs: the server filters, sorts and sends them a page at a time
+  const archived = useArchive(
+    profile.id,
+    inArchive ? { bucket: archive, sort: filters.sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, query } : null,
+    props.listVersion,
+    props.onMatch,
   );
 
-  // Places that appear in the current list, for the zone filter
-  const places = useMemo(() => {
+  const summary = useMemo(() => summarize(matches, SCORE_GREAT, filters.minScore, now), [matches, filters.minScore, now]);
+  // The inbox count is what the list shows with the current filters, not every posting found
+  const inboxShown = useMemo(
+    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', now }).list.length,
+    [matches, since, filters, now],
+  );
+
+  // Places that appear in the current list, for the zone filter (the archive's come with its pages)
+  const ownPlaces = useMemo(() => {
+    if (inArchive) return [];
     const count = new Map<string, number>();
     for (const m of matches) {
-      if (bucket(m) !== current) continue;
+      if (bucket(m, now) !== current) continue;
       const p = placeOf(m);
       count.set(p, (count.get(p) ?? 0) + 1);
     }
     return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [matches, current]);
+  }, [matches, current, inArchive, now]);
+  const places = inArchive ? archived.places : ownPlaces;
 
   // A zone that isn't in the current view anymore no longer filters anything
-  const place = places.some(([p]) => p === filters.place) ? filters.place : 'all';
+  const place = inArchive ? archived.place : places.some(([p]) => p === filters.place) ? filters.place : 'all';
   const active = { ...filters, place };
-  // Postings opened in this visit stay in the list when their new score is under the filters: what is
-  // being read or written in their details doesn't vanish (a new visit starts clean)
+  // Postings opened in this visit stay in the list when their new score is under the filters, or when their
+  // days in "Da vedere" run out meanwhile: what is being read or written in their details doesn't vanish (a
+  // new visit starts clean). The live list holds on to them too, though the server files them in the archive.
   const [kept, setKept] = useState<Set<string>>(() => new Set());
   useEffect(() => setKept(new Set()), [since]);
+  const { onHold } = props;
+  useEffect(() => onHold(kept), [kept, onHold]);
+  useEffect(() => () => onHold(new Set()), [onHold]);
   const keep = useCallback((jobId: string) => setKept((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
-  const { list, fresh, hiddenByScore, hiddenFluff } = useMemo(
-    () => filterMatches(matches, { bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', keep: kept }),
-    [matches, current, query, since, filters, place, sentOnly, kept],
+  const own = useMemo<Filtered | null>(
+    () => (inArchive ? null : filterMatches(matches, {
+      bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', keep: kept, now,
+    })),
+    [inArchive, matches, current, query, since, filters, place, sentOnly, kept, now],
   );
+  // The archive's jobs in the server's order, without the ones just moved to another list
+  const archivedList = useMemo(() => archived.matches.filter((m) => bucket(m, now) === current), [archived.matches, current, now]);
+  const { list, fresh, hiddenByScore, hiddenFluff } = own ?? { list: archivedList, fresh: 0, hiddenByScore: 0, hiddenFluff: 0 };
   // Anonymous postings of one publisher folded under its best one (inbox only), unless unfolded
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const items = useMemo<ListItem[]>(
@@ -108,10 +149,9 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
     [list, current, unfolded],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
-  // The archive can grow to thousands of cards: 50 at a time
-  const [shown, setShown] = useState(ARCHIVE_PAGE);
-  useEffect(() => setShown(ARCHIVE_PAGE), [current]);
-  const paged = view === 'archive' ? items.slice(0, shown) : items;
+  // The archive's jobs not loaded yet: 50 more at a time
+  const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
+  const loading = inArchive ? archived.loading : !props.loaded;
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0;
   const showAll = () => {
     setQuery('');
@@ -120,7 +160,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   };
 
   const tabs: { id: View; label: string; count?: number }[] = [
-    { id: 'inbox', label: 'Da vedere', count: inboxShown },
+    { id: 'inbox', label: 'Da vedere', count: props.loaded ? inboxShown : undefined },
     { id: 'saved', label: 'Salvati' },
     { id: 'applied', label: 'Candidature' },
     { id: 'archive', label: 'Archivio' },
@@ -150,7 +190,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
           )}
         </p>
       )}
-      {view === 'applied' && counts.applied > 0 && <ApplicationsSummary matches={matches} />}
+      {view === 'applied' && <ApplicationsSummary matches={matches} />}
       {(view === 'saved' || view === 'applied') && list.length > 0 && (
         <p className="export-row">
           <a className="btn ghost" download
@@ -162,13 +202,23 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
       )}
       {view === 'archive' && (
         <Segmented label="Archivio" className="sub" value={archive} onChange={setArchive} options={[
-          { id: 'hidden', label: `Nascosti da te${counts.hidden ? ` (${counts.hidden})` : ''}` },
-          { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counts.old ? ` (${counts.old})` : ''}` },
-          { id: 'filtered', label: `Scartati dai filtri${counts.filtered ? ` (${counts.filtered})` : ''}` },
+          { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
+          { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counted(archived.counts?.old)}` },
+          { id: 'filtered', label: `Scartati dai filtri${counted(archived.counts?.filtered)}` },
         ]} />
       )}
 
-      {list.length === 0 && (narrowed || hiddenByScore + hiddenFluff > 0 ? (
+      {inArchive && archived.failed && (
+        <div className="empty" role="alert">
+          <p>
+            Archivio non raggiungibile ·{' '}
+            <button type="button" className="link" onClick={archived.retry}>Riprova</button>
+          </p>
+        </div>
+      )}
+      {loading ? (
+        <p className="empty" role="status">Caricamento annunci…</p>
+      ) : list.length === 0 && !(inArchive && archived.failed) && (narrowed || hiddenByScore + hiddenFluff > 0 ? (
         <div className="empty">
           <p>
             Nessun annuncio con questi filtri ·{' '}
@@ -183,13 +233,13 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
       ))}
 
       <ul className="cards">
-        {paged.map(({ m, more }, i) => (
+        {!loading && items.map(({ m, more }, i) => (
           <Fragment key={m.jobId}>
             {fresh > 0 && i === 0 && (
               <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
             )}
             {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
-            <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} />
+            <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} now={now} />
             {more && (
               <li className="folded">
                 <span>
@@ -205,10 +255,10 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
         ))}
       </ul>
 
-      {paged.length < items.length && (
+      {!loading && remaining > 0 && (
         <p className="below">
-          <button type="button" className="btn" onClick={() => setShown((n) => n + ARCHIVE_PAGE)}>
-            Mostra altri {Math.min(ARCHIVE_PAGE, items.length - paged.length)} (ne restano {items.length - paged.length})
+          <button type="button" className="btn" disabled={archived.busy} onClick={archived.more}>
+            Mostra altri {Math.min(ARCHIVE_PAGE, remaining)} (ne restano {remaining})
           </button>
         </p>
       )}
@@ -241,6 +291,7 @@ function ApplicationsSummary({ matches }: { matches: Match[] }) {
   const n = { sent: 0, reply: 0, interview: 0, offer: 0, no: 0 };
   for (const m of matches) if (m.userState === 'applied') n[m.application?.stage ?? 'sent']++;
   const total = n.sent + n.reply + n.interview + n.offer + n.no;
+  if (total === 0) return null;
   const parts = [
     n.sent && `${n.sent} in attesa di risposta`,
     n.reply && `${n.reply} con risposta`,
@@ -250,6 +301,9 @@ function ApplicationsSummary({ matches }: { matches: Match[] }) {
   ].filter(Boolean);
   return <p className="summary"><b>{plural(total, 'candidatura', 'candidature')}</b>{parts.length > 0 && ` · ${parts.join(' · ')}`}</p>;
 }
+
+/** " (12)" after an archive list's name, once its count is known and not zero */
+const counted = (n: number | undefined) => (n ? ` (${n})` : '');
 
 const EMPTY: Record<Bucket, string> = {
   inbox: 'Nessun annuncio da vedere per ora. Il radar continua a cercare.',

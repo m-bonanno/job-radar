@@ -30,19 +30,6 @@ describe('database', () => {
     assert.equal(e.duplicate_of, null);
   });
 
-  it('always lists saved jobs and applications, however many newer ones there are', () => {
-    const saved = db.upsertJob(raw(100, { title: 'Vecchio salvato', company: 'Bianchi' })).row;
-    db.createMatch(saved.id, 'p', 'q', null);
-    db.setUserState(saved.id, 'p', 'saved');
-    for (let i = 101; i < 111; i++) {
-      const j = db.upsertJob(raw(i, { title: `Nuovo ${i}`, company: `Azienda ${i}` })).row;
-      db.createMatch(j.id, 'p', 'q', null);
-    }
-    const list = db.listMatches('p', 5);
-    assert.equal(list.length, 5);
-    assert.ok(list.some((m) => m.jobId === saved.id));
-  });
-
   it('puts a snoozed follow-up back in the reminders when its time comes', () => {
     const j = db.upsertJob(raw(200, { title: 'Candidatura', company: 'Verdi' })).row;
     db.createMatch(j.id, 'p', 'q', null);

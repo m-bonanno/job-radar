@@ -6,7 +6,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { displayTitle, timeAgo } from '../lib/format.ts';
-import { deferredUntil } from '../lib/matches.ts';
+import { cardClock, deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
@@ -23,8 +23,26 @@ function siteOf(url: string): string | undefined {
   }
 }
 
-export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void; isNew?: boolean; onOpen?: (jobId: string) => void }) {
-  const { m, profile, onChange, onOpen } = props;
+interface CardProps {
+  m: Match;
+  profile: Profile;
+  onChange: (m: Match) => void;
+  isNew?: boolean;
+  onOpen?: (jobId: string) => void;
+  /** The list's clock, to the minute: "3 h fa" and the retry times follow it */
+  now: number;
+}
+
+/** A tick of the clock redraws only the cards whose time text changes (every other prop compared as memo does) */
+function sameCard(a: CardProps, b: CardProps): boolean {
+  const keys = Object.keys(b) as (keyof CardProps)[];
+  if (Object.keys(a).length !== keys.length) return false;
+  if (keys.some((k) => k !== 'now' && !Object.is(a[k], b[k]))) return false;
+  return a.now === b.now || cardClock(a.m, a.now) === cardClock(b.m, b.now);
+}
+
+export const JobCard = memo(function JobCard(props: CardProps) {
+  const { m, profile, onChange, onOpen, now } = props;
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const track = profile.tracks.find((t) => t.id === m.track);
@@ -34,7 +52,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
   // "Da verificare" is most postings: only what stands out is shown on the card (all of it is in the details)
   const trust = m.trust === null || trustLevel(m.trust) === 'mid' ? undefined : trustLevel(m.trust);
   const preferred = track?.priority === 1 && m.status === 'scored';
-  const deferred = deferredUntil(m)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const deferred = deferredUntil(m, now)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   // Distance only where it means something (not "Milano" for someone living in Milano)
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
@@ -90,7 +108,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
 
   return (
     <li className={`card is-${m.status}`} data-job={m.jobId}>
-      <ScoreRing m={m} />
+      <ScoreRing m={m} now={now} />
       <div className="card-body">
         <div className="card-head">
           <h3 className="card-title">
@@ -113,7 +131,7 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
               </span>
             )}
             <span aria-hidden="true">·</span>
-            <time dateTime={date}>{timeAgo(date)}</time>
+            <time dateTime={date}>{timeAgo(date, now)}</time>
           </span>
         </div>
 
@@ -172,4 +190,4 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       </div>
     </li>
   );
-});
+}, sameCard);

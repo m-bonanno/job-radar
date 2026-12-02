@@ -2,7 +2,7 @@ import { TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
-  buttonsMessage, getMatch, getSetting, jobsSince, listMatches, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
+  alertCandidates, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
   snoozeReminder,
 } from './db.ts';
 import { broadcast } from './events.ts';
@@ -221,9 +221,9 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
   if (hour === undefined || !profile.notify.telegram || !telegramReady(profile)) return false;
   const today = localDay(now);
   if (localHour(now) < hour || getSetting(digestKey(profile.id)) === today) return false;
-  const jobs = listMatches(profile.id)
-    .filter((m) => alertWanted(m, profile))
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  // Every job not sent yet since alerts were switched on (however many postings the profile has), best first
+  const enabledAt = getSetting(notifyKey(profile.id));
+  const jobs = enabledAt ? alertCandidates(profile.id, enabledAt, profile.notify.minScore).filter((m) => alertWanted(m, profile)) : [];
   if (jobs.length) {
     const id = await sendTelegram(digestMessage(jobs, profile), undefined, chatOf(profile));
     for (const m of jobs) markNotified(m.jobId, profile.id, id);

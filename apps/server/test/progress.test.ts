@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addSample, estimateMs, LINGER_MS, queueView, reconcile, type Round } from '../src/progress.ts';
+import { addSample, estimateMs, LINGER_MS, parseSamples, queueView, reconcile, type Round } from '../src/progress.ts';
 
 const T = 1_700_000_000_000;
 
@@ -57,5 +57,15 @@ describe('time estimate', () => {
     for (let i = 0; i < 20; i++) s = addSample(s, i);
     assert.equal(s.length, 15);
     assert.equal(s[0], 5);
+  });
+
+  it('reads back the durations saved before a restart, dropping anything unreadable', () => {
+    const saved = Array.from({ length: 20 }, (_, i) => i * 1000);
+    assert.deepEqual(parseSamples(JSON.stringify(saved)), saved.slice(-15));
+    assert.equal(estimateMs(parseSamples(JSON.stringify([6000, 5000, 7000])), 2), 12_000);
+    assert.deepEqual(parseSamples(JSON.stringify([5000, 'x', null, -1, 6000])), [5000, 6000]);
+    assert.deepEqual(parseSamples('{"a":1}'), []);
+    assert.deepEqual(parseSamples('not json'), []);
+    assert.deepEqual(parseSamples(undefined), []);
   });
 });

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
 import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
-import { placeOf } from './lib/matches.ts';
 import { TransitContext } from './lib/transit.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { GettingStarted } from './jobs/GettingStarted.tsx';
@@ -28,8 +27,8 @@ export function App() {
   const [tab, setTabState] = useState<Tab>(tabFromHash);
   const [creating, setCreating] = useState(false);
   const {
-    profiles, profileId, setProfileId: switchProfile, matches, patchMatch, patchProfile,
-    status, activity, loadStatus, live, loading, error, reload,
+    profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
+    listVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
   } = useLiveData();
 
   // Leaving unsaved edits asks first (sections, profiles, closing the page). False: the user stayed
@@ -76,24 +75,9 @@ export function App() {
   }, [live]);
 
   const profile = profiles?.find((p) => p.id === profileId);
-  // Places of the postings found so far, most frequent first: suggestions for the accepted zones
-  const seenPlaces = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const m of matches) {
-      const place = placeOf(m);
-      if (m.location && !REMOTE_PLACE.test(place)) count.set(place, (count.get(place) ?? 0) + 1);
-    }
-    return [...count].sort((a, b) => b[1] - a[1]).map(([p]) => p);
-  }, [matches]);
-  // How many postings each excluded word discarded ("Escluso: contiene \"provvigion\"")
-  const exclusionCounts = useMemo(() => {
-    const count: Record<string, number> = {};
-    for (const m of matches) {
-      const word = /^Escluso: contiene "(.+)"$/.exec(m.filterReason ?? '')?.[1]?.toLowerCase();
-      if (word) count[word] = (count[word] ?? 0) + 1;
-    }
-    return count;
-  }, [matches]);
+  // Places of the postings found so far (archive included, counted by the server), most frequent first:
+  // suggestions for the accepted zones. How many postings each excluded word discarded comes with them.
+  const seenPlaces = useMemo(() => allPlaces.filter((p) => !REMOTE_PLACE.test(p)), [allPlaces]);
   // Titles of the well-scored postings: search suggestions related to what the radar found
   const goodTitles = useMemo(
     () => matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= SCORE_OK + 10).map((m) => ({ track: m.track, title: m.title })),
@@ -181,7 +165,8 @@ export function App() {
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
             {!new URLSearchParams(window.location.search).has('static') && <GettingStarted profile={profile} status={status} go={go} />}
-            <JobsView key={profile.id} profile={profile} matches={matches} onChange={patchMatch} />
+            <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id}
+              listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} />
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}

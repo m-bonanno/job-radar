@@ -1,21 +1,27 @@
-import { TRUST_MIN } from '../../../../shared/rules.ts';
-import type { Match } from '../api.ts';
-import { INBOX_DAYS } from './constants.ts';
+import { inboxCutoff, placeName, searchText, TRUST_MIN } from '../../../../shared/rules.ts';
+import type { ListSort, Match } from '../api.ts';
+import { timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered' | 'old';
 
-/** Jobs found before this leave "Da vedere" for the archive (recomputed every minute is plenty) */
-let cutoff = { at: 0, iso: '' };
-function oldBefore(): string {
-  const now = Date.now();
-  if (now - cutoff.at > 60_000) cutoff = { at: now, iso: new Date(now - INBOX_DAYS * 86_400_000).toISOString() };
+/** Jobs found before this leave "Da vedere" for the archive (a list passes one `now` to every job: worked out once) */
+let cutoff = { now: Number.NaN, iso: '' };
+function oldBefore(now: number): string {
+  if (now !== cutoff.now) cutoff = { now, iso: inboxCutoff(now) };
   return cutoff.iso;
 }
 
-export function bucket(m: Match): Bucket {
+/** The list a job is in at `now` (the server files the archive's lists the same way: listArchive in db.ts) */
+export function bucket(m: Match, now = Date.now()): Bucket {
   if (m.userState !== 'new') return m.userState;
   if (m.status === 'filtered') return 'filtered';
-  return m.firstSeenAt < oldBefore() ? 'old' : 'inbox';
+  return m.firstSeenAt < oldBefore(now) ? 'old' : 'inbox';
+}
+
+/** In the lists the server sends whole (saved, applied, "Da vedere"); the archive's come page by page */
+export function listedWhole(m: Match, now = Date.now()): boolean {
+  const b = bucket(m, now);
+  return b === 'inbox' || b === 'saved' || b === 'applied';
 }
 
 /** The date a card shows: when it was posted, else when it was found */
@@ -29,19 +35,20 @@ export function order(m: Match): number {
 }
 
 /** A pending match put off until later (not next in the AI queue): the time it is retried */
-export function deferredUntil(m: Match): Date | undefined {
+export function deferredUntil(m: Match, now = Date.now()): Date | undefined {
   if (m.status !== 'pending' || !m.retryAfter) return undefined;
   const at = new Date(m.retryAfter);
-  return at.getTime() > Date.now() ? at : undefined;
+  return at.getTime() > now ? at : undefined;
 }
+
+/** What the clock changes on a card: how long ago it was posted and whether it waits for a retry (JobCard redraws on a tick only when this does) */
+export const cardClock = (m: Match, now: number): string =>
+  `${timeAgo(m.postedAt ?? m.firstSeenAt, now)}|${deferredUntil(m, now)?.getTime() ?? ''}`;
 
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
-export function placeOf(m: Match): string {
-  const first = (m.location ?? '').split(/[,(]/)[0]!.trim();
-  return first || 'Non indicata';
-}
+export const placeOf = (m: Match): string => placeName(m.location);
 
-export type Sort = 'score' | 'recent';
+export type Sort = ListSort;
 
 export interface Filters {
   bucket: Bucket;
@@ -57,8 +64,13 @@ export interface Filters {
   maxKm: number;
   /** Only the jobs sent to Telegram */
   sentOnly?: boolean;
-  /** Jobs opened in this visit: still listed when a new score puts them under minScore or the trust filter */
+  /**
+   * Jobs opened in this visit: still listed when a new score puts them under minScore or the trust filter, and
+   * still in "Da vedere" when their INBOX_DAYS run out meanwhile
+   */
   keep?: Set<string>;
+  /** The time the lists are worked out for (jobs leave "Da vedere" as it passes) */
+  now?: number;
 }
 
 export interface Filtered {
@@ -78,12 +90,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   const list: Match[] = [];
   let hiddenByScore = 0;
   let hiddenFluff = 0;
+  const now = f.now ?? Date.now();
   for (const m of matches) {
-    if (bucket(m) !== f.bucket) continue;
+    const b = bucket(m, now);
+    if (b !== f.bucket && !(b === 'old' && inbox && f.keep?.has(m.jobId))) continue;
     if (f.track !== 'all' && m.track !== f.track) continue;
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
-    if (q && !`${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
+    if (q && !searchText(m).includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
     // A job sent to Telegram is always found here, even if a later rescore put it under the filters. So is
     // one opened in this visit: scored while its details are being read, it doesn't vanish with them
@@ -106,20 +120,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   return { list, fresh, hiddenByScore, hiddenFluff };
 }
 
-export function countBuckets(matches: Match[]): Record<Bucket, number> {
-  const c: Record<Bucket, number> = { inbox: 0, saved: 0, applied: 0, hidden: 0, filtered: 0, old: 0 };
-  for (const m of matches) c[bucket(m)]++;
-  return c;
-}
-
 /** Numbers for the summary line above the list: very good ones, new in the last day (above the score filter), sent */
-export function summarize(matches: Match[], greatFrom: number, minScore: number): { great: number; today: number; sent: number } {
-  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+export function summarize(matches: Match[], greatFrom: number, minScore: number, now = Date.now()): { great: number; today: number; sent: number } {
+  const dayAgo = new Date(now - 86_400_000).toISOString();
   let great = 0;
   let today = 0;
   let sent = 0;
   for (const m of matches) {
-    if (bucket(m) !== 'inbox') continue;
+    if (bucket(m, now) !== 'inbox') continue;
     if (m.status === 'scored' && (m.score ?? 0) >= greatFrom) great++;
     if (m.firstSeenAt >= dayAgo && (m.status !== 'scored' || (m.score ?? 0) >= minScore)) today++;
     if (m.notifiedAt) sent++;

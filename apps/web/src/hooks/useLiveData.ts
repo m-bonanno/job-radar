@@ -1,22 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Activity, type Match, type Profile, type Status } from '../api.ts';
+import { api, type Activity, type Match, type MatchList, type Profile, type Status } from '../api.ts';
+import { keyOf, mergeList, upsert } from '../lib/lists.ts';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const keyOf = (m: Match) => `${m.profileId}|${m.jobId}`;
 
-/**
- * The fetched list, reusing the objects that didn't change (their cards don't redraw) and keeping the ones
- * the user changed while the request was on its way (a "Salva" is never undone by an older list).
- */
-function mergeList(prev: Match[], next: Match[], startedAt: number, touched: Map<string, number>): Match[] {
-  const old = new Map(prev.map((m) => [keyOf(m), m]));
-  return next.map((n) => {
-    const o = old.get(keyOf(n));
-    if (!o) return n;
-    if ((touched.get(keyOf(n)) ?? 0) > startedAt) return o;
-    return JSON.stringify(o) === JSON.stringify(n) ? o : n;
-  });
-}
+const NO_SEEN: Pick<MatchList, 'seenPlaces' | 'exclusions'> = { seenPlaces: [], exclusions: {} };
 
 /**
  * Profiles, matches of the selected profile and server status, kept up to date by one
@@ -27,6 +15,12 @@ export function useLiveData() {
   const [profiles, setProfiles] = useState<Profile[]>();
   const [profileId, setProfileIdState] = useState<string>();
   const [matches, setMatches] = useState<Match[]>([]);
+  /** The profile `matches` belongs to: undefined while a profile's first list is on its way */
+  const [matchesFor, setMatchesFor] = useState<string>();
+  /** Places and excluded words over every posting of the profile, archive included (for the profile page) */
+  const [seen, setSeen] = useState(NO_SEEN);
+  /** Bumped by every list that arrives: the archive pages on screen are asked again too */
+  const [listVersion, setListVersion] = useState(0);
   const [status, setStatus] = useState<Status>();
   // Background work: pushed by the server as it changes, also part of the status (the newest one wins)
   const [activity, setActivity] = useState<Activity>();
@@ -41,14 +35,25 @@ export function useLiveData() {
   const failed = useRef(false);
   // When each match was last changed by the user here
   const touched = useRef(new Map<string, number>());
+  // Postings opened in this visit (JobsView): kept in the list when the server files them in the archive
+  const held = useRef<ReadonlySet<string>>(new Set());
+  // Lists kept elsewhere (the archive's pages) told of every change to a match of this profile
+  const listeners = useRef(new Set<(m: Match) => void>());
+  const tell = (m: Match) => {
+    for (const fn of listeners.current) fn(m);
+  };
 
   const fetchMatches = useCallback(async () => {
     const id = profileRef.current;
     if (!id) return;
     const seq = ++matchesSeq.current;
     const startedAt = Date.now();
-    const list = await api.matches(id);
-    if (seq === matchesSeq.current && id === profileRef.current) setMatches((prev) => mergeList(prev, list, startedAt, touched.current));
+    const res = await api.matches(id);
+    if (seq !== matchesSeq.current || id !== profileRef.current) return;
+    setMatches((prev) => mergeList(prev, res.matches, startedAt, touched.current, Date.now(), held.current));
+    setMatchesFor(id);
+    setSeen({ seenPlaces: res.seenPlaces, exclusions: res.exclusions });
+    setListVersion((v) => v + 1);
   }, []);
 
   const loadMatches = useCallback(async () => {
@@ -100,6 +105,8 @@ export function useLiveData() {
       profileRef.current = id;
       setProfileIdState(id);
       setMatches([]);
+      setMatchesFor(undefined);
+      setSeen(NO_SEEN);
       void loadMatches();
     },
     [loadMatches],
@@ -129,14 +136,9 @@ export function useLiveData() {
     es.onerror = () => setLive(false);
     es.addEventListener('match', (e) => {
       const m = JSON.parse((e as MessageEvent).data) as Match | null;
-      if (!m) return;
-      setMatches((list) => {
-        const i = list.findIndex((x) => x.jobId === m.jobId && x.profileId === m.profileId);
-        if (i === -1) return list;
-        const next = list.slice();
-        next[i] = m;
-        return next;
-      });
+      if (!m || m.profileId !== profileRef.current) return;
+      setMatches((list) => upsert(list, m));
+      tell(m);
     });
     // New matches: reload the list, only when they are for the profile on screen
     es.addEventListener('jobs', (e) => {
@@ -165,7 +167,21 @@ export function useLiveData() {
   /** Replace one match in the list (after a user action) */
   const patchMatch = useCallback((m: Match) => {
     touched.current.set(keyOf(m), Date.now());
-    setMatches((list) => list.map((x) => (x.jobId === m.jobId && x.profileId === m.profileId ? m : x)));
+    setMatches((list) => upsert(list, m));
+    tell(m);
+  }, []);
+
+  /** The postings the list on screen holds on to (opened in this visit) */
+  const hold = useCallback((jobIds: ReadonlySet<string>) => {
+    held.current = jobIds;
+  }, []);
+
+  /** Be told of every change to a match of the profile on screen; returns the way to stop */
+  const onMatch = useCallback((fn: (m: Match) => void) => {
+    listeners.current.add(fn);
+    return () => {
+      listeners.current.delete(fn);
+    };
   }, []);
 
   const patchProfile = useCallback((p: Profile) => {
@@ -173,7 +189,7 @@ export function useLiveData() {
   }, []);
 
   return {
-    profiles, profileId, setProfileId, matches, patchMatch, patchProfile,
-    status, activity, loadStatus, live, loading, error, reload: load,
+    profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions, listVersion,
+    patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload: load,
   };
 }

@@ -1,14 +1,15 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import Fastify from 'fastify';
-import { assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
-import type { AreaPlaces, Match, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
+import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
+import type { ArchiveBucket, ArchivePage, AreaPlaces, Match, MatchList, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
-  getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, pendingCount, recap, resetMatches,
-  setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
+  bestScored, exclusionCounts, getMatch, getSetting, getWorkplaceRow, listArchive, listMatches, markNotified, pendingCount, recap,
+  resetMatches, seenPlaces, setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob,
+  saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
@@ -86,7 +87,7 @@ app.get<{ Querystring: { profile?: string; states?: string } }>('/api/export.csv
   return reply
     .header('Content-Type', 'text/csv; charset=utf-8')
     .header('Content-Disposition', `attachment; filename="job-radar-${profile.id}-${date}.csv"`)
-    .send(matchesCsv(listMatches(profile.id, 5000), states.length ? states : ['saved', 'applied']));
+    .send(matchesCsv(listMatches(profile.id), states.length ? states : ['saved', 'applied']));
 });
 
 // Delete a profile: its file, uploaded CVs and matches (jobs shared with other profiles stay)
@@ -251,9 +252,34 @@ app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, re
   return { count };
 });
 
-app.get<{ Querystring: { profile?: string } }>('/api/matches', async (req) => {
+// Saved jobs, applications and "Da vedere" whole; the archive page by page (below)
+app.get<{ Querystring: { profile?: string } }>('/api/matches', async (req): Promise<MatchList> => {
   const profileId = req.query.profile ?? listProfiles()[0]?.id;
-  return profileId ? listMatches(profileId) : [];
+  if (!profileId) return { matches: [], seenPlaces: [], exclusions: {} };
+  return { matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId) };
+});
+
+/** Most jobs one archive request returns (the UI asks 50 at a time, or the ones it shows again after a change) */
+const ARCHIVE_MAX = 2000;
+const whole = (v: string | undefined, max: number) => Math.min(Math.max(Math.floor(Number(v) || 0), 0), max);
+
+app.get<{
+  Querystring: { profile?: string; bucket?: string; sort?: string; track?: string; place?: string; maxKm?: string; q?: string; offset?: string; limit?: string };
+}>('/api/matches/archive', async (req, reply): Promise<ArchivePage | undefined> => {
+  const q = req.query;
+  const profile = getProfile(q.profile ?? '');
+  if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+  if (!ARCHIVE_BUCKETS.includes(q.bucket as ArchiveBucket)) return reply.code(400).send({ error: 'elenco non valido' });
+  return listArchive(profile.id, {
+    bucket: q.bucket as ArchiveBucket,
+    sort: q.sort === 'recent' ? 'recent' : 'score',
+    track: q.track?.slice(0, 100),
+    place: q.place?.slice(0, 200),
+    maxKm: whole(q.maxKm, 1000),
+    query: q.q?.slice(0, 200),
+    offset: whole(q.offset, Number.MAX_SAFE_INTEGER),
+    limit: whole(q.limit ?? '50', ARCHIVE_MAX),
+  });
 });
 
 const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
@@ -508,12 +534,8 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
       const since = new Date(Date.now() - days * 86_400_000).toISOString();
       const picked = req.body.jobId
         ? [getMatch(req.body.jobId, profile.id)].filter((m) => m !== undefined)
-        : listMatches(profile.id)
-            .filter((m) => m.status === 'scored' && m.userState !== 'hidden' && m.firstSeenAt >= since)
-            .filter((m) => (m.score ?? 0) >= profile.notify.minScore && (m.trust === null || m.trust >= TRUST_MIN))
-            .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-            .slice(0, limit)
-            .reverse(); // best one last, so it ends up at the bottom of the channel
+        // best one last, so it ends up at the bottom of the channel
+        : bestScored(profile.id, since, profile.notify.minScore, TRUST_MIN, limit).reverse();
       if (req.body.jobId && picked.length === 0) {
         resendRunning = false;
         return reply.code(404).send({ error: 'annuncio non trovato' });

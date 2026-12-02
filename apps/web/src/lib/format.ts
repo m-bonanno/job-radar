@@ -1,9 +1,9 @@
 import type { PayView } from '../api.ts';
 
 /** "ora", "12 min fa", "3 h fa", "ieri", "5 giorni fa" */
-export function timeAgo(iso: string | null): string {
+export function timeAgo(iso: string | null, now = Date.now()): string {
   if (!iso) return '';
-  const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  const min = Math.round((now - Date.parse(iso)) / 60_000);
   if (min < 1) return 'ora';
   if (min < 60) return `${min} min fa`;
   const h = Math.round(min / 60);

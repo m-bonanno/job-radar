@@ -3,9 +3,9 @@ import type { Match } from '../api.ts';
 import { deferredUntil } from '../lib/matches.ts';
 
 /** The card's score column: the number in mono, a bar as long as the score and the score in words, coloured by level */
-export function ScoreRing({ m }: { m: Match }) {
+export function ScoreRing({ m, now }: { m: Match; now?: number }) {
   if (m.status !== 'scored' || m.score === null) {
-    const deferred = deferredUntil(m) !== undefined;
+    const deferred = deferredUntil(m, now) !== undefined;
     const pending = m.status === 'pending' && !deferred;
     const label = pending ? 'In valutazione' : deferred ? 'In attesa' : 'Senza punteggio';
     return (
