@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import dns from 'node:dns';
+import dnsPromises from 'node:dns/promises';
+import { createServer, get as httpGet, type IncomingMessage } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
+import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
-import { BlockedUrlError, checkPublicUrl, isPrivateAddress } from '../src/net.ts';
+import { gzipSync } from 'node:zlib';
+import { BlockedUrlError, checkPublicUrl, isPrivateAddress, publicLookup, readCapped, safeFetch, toResponse } from '../src/net.ts';
 
 describe('addresses a posting may not make us call', () => {
   it('blocks private, loopback and reserved addresses, also in their IPv6 forms', () => {
@@ -19,6 +25,47 @@ describe('addresses a posting may not make us call', () => {
     for (const url of ['http://[::ffff:127.0.0.1]/', 'http://[::ffff:c0a8:101]/', 'http://[::7f00:1]/', 'http://2130706433/',
       'http://0x7f.1/', 'http://127.1/', 'http://[::1]/', 'http://localhost.:8080/', 'ftp://example.com/']) {
       await assert.rejects(checkPublicUrl(url), BlockedUrlError, url);
+    }
+  });
+});
+
+describe('the address is checked again when connecting', () => {
+  it('refuses a name that resolves to a private address at connection time', async () => {
+    const error = await new Promise<Error | null>((resolve) => publicLookup('localhost', { all: true }, (err) => resolve(err)));
+    assert.ok(error instanceof BlockedUrlError);
+  });
+
+  it('refuses a name that turns private between the check and the connection (DNS rebinding)', async (t) => {
+    t.mock.method(dnsPromises, 'lookup', async () => [{ address: '93.184.216.34', family: 4 }]);
+    t.mock.method(dns, 'lookup', (_host: string, _options: unknown, callback: (err: null, list: unknown) => void) => {
+      callback(null, [{ address: '127.0.0.1', family: 4 }]);
+    });
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(safeFetch('http://rebind.example/', { timeoutMs: 2_000 }), BlockedUrlError);
+    } finally {
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
+    }
+  });
+
+  it('turns the answer into a web Response, the body decompressed', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-encoding': 'gzip' });
+      res.end(gzipSync('<p>Offerta di lavoro</p>'));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const url = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/annuncio`);
+      const msg = await new Promise<IncomingMessage>((resolve) => httpGet(url, resolve));
+      const res = toResponse(msg, url);
+      assert.equal(res.ok, true);
+      assert.equal(res.url, url.href);
+      assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8');
+      assert.equal(res.headers.get('content-encoding'), null);
+      assert.equal(await readCapped(res, 1_000), '<p>Offerta di lavoro</p>');
+    } finally {
+      server.close();
     }
   });
 });
