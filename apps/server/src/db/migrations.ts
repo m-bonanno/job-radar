@@ -235,6 +235,38 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       for (const r of noPartTime) setPartTime.run(isPartTime(r) ? 1 : 0, r.id);
     },
   },
+  {
+    version: 7,
+    name: 'the filters\' verdict as a rule and a value',
+    up: (db) => {
+      // The rule that discarded a job and the word or place that decided it (FilterResult): the UI words it, and
+      // the excluded words are counted by it. filter_reason keeps the text, for older versions.
+      addColumn(db, 'matches', 'filter_kind', 'TEXT');
+      addColumn(db, 'matches', 'filter_value', 'TEXT');
+      // The reasons stored so far, as the filters worded them until now (a text that matches none stays as it is)
+      const rules: [RegExp, string][] = [
+        [/^Escluso: contiene "(.*)"$/s, 'keyword'],
+        [/^Zona esclusa: (.*)$/s, 'blocked-place'],
+        [/^Sede in zona esclusa: (.*)$/s, 'blocked-in-text'],
+        [/^Da remoto ma all'estero: (.*)$/s, 'abroad'],
+        [/^Da remoto fuori dalla zona scelta: (.*)$/s, 'outside-remote-area'],
+        [/^Non da remoto: (.*)$/s, 'not-remote'],
+        [/^Fuori zona: (.*)$/s, 'out-of-area'],
+      ];
+      const reasons = db.prepare('SELECT DISTINCT filter_reason AS reason FROM matches WHERE filter_reason IS NOT NULL').all() as {
+        reason: string;
+      }[];
+      const set = db.prepare('UPDATE matches SET filter_kind = ?, filter_value = ? WHERE filter_reason = ?');
+      for (const { reason } of reasons) {
+        for (const [re, kind] of rules) {
+          const m = re.exec(reason);
+          if (!m) continue;
+          set.run(kind, m[1]!, reason);
+          break;
+        }
+      }
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

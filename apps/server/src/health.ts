@@ -93,7 +93,7 @@ export function sourceHealth(
  * that keeps finding no postings at all. A pause still running is never told on Telegram: it ends by itself.
  */
 export function sourceProblem(
-  s: Pick<Source, 'id' | 'label' | 'enabled' | 'pollMinutes' | 'pausedUntil'>,
+  s: Pick<Source, 'id' | 'enabled' | 'pollMinutes' | 'pausedUntil'>,
   row: SourceStatusRow | undefined,
   now = Date.now(),
 ): Problem | undefined {
@@ -108,12 +108,12 @@ export function sourceProblem(
         ? ': rifiuta le ricerche per troppe richieste, probabilmente la chiave ha finito la quota (una nuova si chiede su it.jooble.org/api/about)'
         : `: il sito ha chiesto di rallentare, riprovo alle ${localTime(paused)}`
       : row.last_error ? ` («${row.last_error.slice(0, 120)}»)` : '';
-    return { key: `source:${s.id}`, text: `${s.label}: ${since}${why}.`, telegram: paused <= now };
+    return { key: `source:${s.id}`, text: `${SOURCES[s.id].label}: ${since}${why}.`, telegram: paused <= now };
   }
   if (row.zero_runs * s.pollMinutes() * MIN >= 24 * HOUR && row.zero_runs >= 3) {
     return {
       key: `empty:${s.id}`,
-      text: `${s.label}: nessun annuncio nelle ultime ${row.zero_runs} ricerche, forse il sito è cambiato.`,
+      text: `${SOURCES[s.id].label}: nessun annuncio nelle ultime ${row.zero_runs} ricerche, forse il sito è cambiato.`,
       telegram: true,
     };
   }

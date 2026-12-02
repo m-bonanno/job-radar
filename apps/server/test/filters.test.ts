@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { filterJob } from '../src/filters.ts';
+import { filterJob as filterRule } from '../src/filters.ts';
+import { filterText } from '../../../shared/rules.ts';
 import type { Profile } from '../../../shared/types.ts';
 
 const profile: Profile = {
@@ -25,8 +26,19 @@ const profile: Profile = {
 };
 
 const job = (j: { title?: string; location?: string | null; description?: string }) => ({ title: 'Segretaria', ...j });
+/** The reason a job was discarded, as the card shows it */
+const filterJob = (...args: Parameters<typeof filterRule>) => {
+  const f = filterRule(...args);
+  return f && filterText(f);
+};
 
 describe('filterJob', () => {
+  it('says which rule discarded a job and the word or place that decided it', () => {
+    assert.deepEqual(filterRule(job({ location: 'Bologna', description: 'Compenso a provvigioni' }), profile), { kind: 'keyword', value: 'provvigion' });
+    assert.deepEqual(filterRule(job({ location: 'Borgo Panigale, Bologna' }), profile), { kind: 'blocked-place', value: 'Borgo Panigale' });
+    assert.deepEqual(filterRule(job({ location: 'Modena' }), profile), { kind: 'out-of-area', value: 'Modena' });
+  });
+
   it('passes a job in an accepted place', () => {
     assert.equal(filterJob(job({ location: 'Casalecchio di Reno (BO)' }), profile), null);
   });

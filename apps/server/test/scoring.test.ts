@@ -105,7 +105,7 @@ describe('one match through the scorer (processMatch)', () => {
     return { deps, judged, notified };
   };
   const linkedin = (details: Source['details']): Source => ({
-    id: 'linkedin', label: 'LinkedIn', enabled: () => true, pollMinutes: () => 60, search: async () => [], details,
+    id: 'linkedin', enabled: () => true, pollMinutes: () => 60, search: async () => [], details,
   });
 
   it('saves the score and hands the match to the alerts', async () => {

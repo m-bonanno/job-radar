@@ -1,8 +1,8 @@
 import type { SQLInputValue } from 'node:sqlite';
-import { COMPANY_WINDOW_DAYS, employerOf, inboxCutoff, isExcerptText, isStaffingAgency } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, isStaffingAgency } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
 import type {
-  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, JobFacts, ListSort, Match,
+  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
 import type { MatchStatus, SourceId, UserState } from '../types.ts';
@@ -148,15 +148,15 @@ export function seenPlaces(profileId: string): string[] {
   ).all(profileId) as { place: string }[]).map((r) => r.place);
 }
 
-/** How many postings each excluded word discarded (the filter's reason, filters.ts), by word in lower case */
+/** How many postings each excluded word discarded (filters.ts), by word in lower case */
 export function exclusionCounts(profileId: string): Record<string, number> {
   const rows = db.prepare(
-    `SELECT filter_reason AS reason, COUNT(*) AS n FROM matches
-     WHERE profile_id = ? AND filter_reason LIKE 'Escluso: contiene "%' GROUP BY filter_reason`,
-  ).all(profileId) as { reason: string; n: number }[];
+    `SELECT filter_value AS word, COUNT(*) AS n FROM matches
+     WHERE profile_id = ? AND filter_kind = 'keyword' GROUP BY filter_value`,
+  ).all(profileId) as { word: string; n: number }[];
   const counts: Record<string, number> = {};
   for (const r of rows) {
-    const word = /^Escluso: contiene "(.+)"$/.exec(r.reason)?.[1]?.toLowerCase();
+    const word = r.word.toLowerCase();
     if (word) counts[word] = (counts[word] ?? 0) + r.n;
   }
   return counts;
@@ -222,7 +222,10 @@ function toView(r: Record<string, unknown>): MatchView {
     contract: r.contract as string | null,
     firstSeenAt: r.first_seen_at as string,
     status: r.status as MatchStatus,
-    filterReason: r.filter_reason as string | null,
+    // Worded now from the rule (a reason stored before rules had kinds keeps its text)
+    filterReason: typeof r.filter_kind === 'string'
+      ? filterText({ kind: r.filter_kind as FilterKind, value: (r.filter_value as string | null) ?? '' })
+      : (r.filter_reason as string | null),
     score: r.score as number | null,
     track: r.track as string | null,
     reasons: parse(r.reasons),

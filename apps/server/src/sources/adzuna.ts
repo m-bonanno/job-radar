@@ -84,7 +84,6 @@ export function adzunaMinMinutes(): number {
 
 export const adzuna: Source = {
   id: 'adzuna',
-  label: 'Adzuna',
   enabled: () => Boolean(adzunaKeys().appId && adzunaKeys().appKey),
   // As often as the free limit allows, or less often if chosen in Impostazioni
   pollMinutes: () => Math.max(adzunaMinMinutes(), (adzunaEveryHours() ?? 0) * 60),

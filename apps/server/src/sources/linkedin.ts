@@ -65,7 +65,6 @@ const detailsAt: number[] = [];
 
 export const linkedin: Source = {
   id: 'linkedin',
-  label: 'LinkedIn',
   enabled: linkedinEnabled,
   pollMinutes: () => config.linkedinPollMinutes,
   combineQueries: true,

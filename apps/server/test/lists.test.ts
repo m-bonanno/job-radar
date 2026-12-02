@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import type { ArchiveQuery } from '../src/db.ts';
+import type { FilterResult } from '../../../shared/types.ts';
 
 // The database on a scratch folder (DATA_DIR): never the real one
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
@@ -26,7 +27,7 @@ interface Seed {
   track?: string;
   km?: number | null;
   facts?: object;
-  filterReason?: string;
+  filter?: FilterResult;
 }
 
 /** One job with its match for `profile`, as the pipeline would leave it; returns the job id */
@@ -40,12 +41,12 @@ function seed(profile: string, s: Seed = {}): string {
     .run(daysAgo(s.age ?? 0), s.facts ? JSON.stringify(s.facts) : null, job.id);
   db.createMatch(job.id, profile, 'q', null);
   db.db.prepare(
-    `UPDATE matches SET status = ?, score = ?, trust = ?, user_state = ?, notified_at = ?, track = ?, distance_km = ?, filter_reason = ?
+    `UPDATE matches SET status = ?, score = ?, trust = ?, user_state = ?, notified_at = ?, track = ?, distance_km = ?, filter_kind = ?, filter_value = ?
      WHERE job_id = ? AND profile_id = ?`,
   ).run(
     s.status ?? 'scored', s.status === 'pending' || s.status === 'filtered' ? null : (s.score ?? 60), s.trust === undefined ? 70 : s.trust,
     s.state ?? 'new', s.notified ? daysAgo(s.age ?? 0) : null, s.track ?? 'office', s.km ?? null,
-    s.status === 'filtered' ? (s.filterReason ?? 'Fuori zona: altrove') : null, job.id, profile,
+    ...(s.status === 'filtered' ? [s.filter?.kind ?? 'out-of-area', s.filter?.value ?? 'altrove'] : [null, null]), job.id, profile,
   );
   return job.id;
 }
@@ -136,9 +137,9 @@ describe('job lists past 1000 postings', () => {
   });
 
   it('counts the places and the excluded words over every posting, archive included', () => {
-    seed('words', { status: 'filtered', filterReason: 'Escluso: contiene "provvigion"', location: 'Collealto' });
-    seed('words', { status: 'filtered', filterReason: 'Escluso: contiene "Provvigion"', location: 'Collealto (XX)', age: 50 });
-    seed('words', { status: 'filtered', filterReason: 'Fuori zona: Valfonda', location: 'Valfonda' });
+    seed('words', { status: 'filtered', filter: { kind: 'keyword', value: 'provvigion' }, location: 'Collealto' });
+    seed('words', { status: 'filtered', filter: { kind: 'keyword', value: 'Provvigion' }, location: 'Collealto (XX)', age: 50 });
+    seed('words', { status: 'filtered', filter: { kind: 'out-of-area', value: 'Valfonda' }, location: 'Valfonda' });
     seed('words', { location: '' });
     assert.deepEqual(db.exclusionCounts('words'), { provvigion: 2 });
     assert.deepEqual(db.seenPlaces('words'), ['Collealto', 'Valfonda']);

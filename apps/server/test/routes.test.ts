@@ -44,7 +44,7 @@ describe('the API', () => {
       source: 'freehire', sourceId: id, title, company: `Studio ${id}`, location: 'Rho (MI)', url: `https://example.com/${id}`,
     }).row.id;
     createMatch(job('a', 'Segretario/a'), profile.id, 'segretario', null);
-    createMatch(job('b', 'Venditore/trice a provvigioni'), profile.id, 'segretario', 'Escluso: contiene "provvigion"');
+    createMatch(job('b', 'Venditore/trice a provvigioni'), profile.id, 'segretario', { kind: 'keyword', value: 'provvigion' });
     const r = await call('GET', `/api/matches?profile=${profile.id}`);
     assert.equal(r.statusCode, 200);
     const list = r.json<MatchList>();
