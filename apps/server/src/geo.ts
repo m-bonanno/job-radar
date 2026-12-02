@@ -20,6 +20,9 @@ const waitBackground = throttle(15_000);
 
 export const osmEnabled = () => config.osm.enabled;
 
+/** user: someone is waiting for the answer now (1 request/s); background: one every 15 s */
+export type MapPriority = 'user' | 'background';
+
 export interface Coords {
   lat: number;
   lon: number;
@@ -46,7 +49,7 @@ export function viewboxAround(c: Coords, km: number): string {
  * don't cache that). `viewbox` limits the results to that box (bounded search). `user` = asked for by the
  * user right now (1 request/s); background lookups wait their turn (one every 15 s).
  */
-export async function nominatim(query: string, limit = 5, viewbox?: string, priority: 'user' | 'background' = 'background'): Promise<NominatimHit[]> {
+export async function nominatim(query: string, limit = 5, viewbox?: string, priority: MapPriority = 'background'): Promise<NominatimHit[]> {
   if (!osmEnabled()) throw new Error('OpenStreetMap disattivato (NOMINATIM_ENABLED=false)');
   if (priority === 'background') await waitBackground();
   await waitAny();
@@ -92,7 +95,7 @@ export async function geocodeAddress(address: string): Promise<(Coords & { found
  * Position of a job's location ("Rho (MI)"): the town or district centre, cached.
  * Null for locations too vague to place ("Umbria, Italia") or not found.
  */
-export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_PLACES): Promise<Coords | null> {
+export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_PLACES, priority: MapPriority = 'background'): Promise<Coords | null> {
   const key = normalize(location);
   let rest = ` ${key} `;
   for (const place of vaguePlaces) {
@@ -109,8 +112,8 @@ export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_
   try {
     // "Rho (MI)" as written, else only the town ("Vaiano (Prato) Toscana" -> "Vaiano")
     const town = location.split(/[,(]/)[0]!.trim();
-    let coords = coordsOf((await nominatim(location.replace(/[()]/g, ' '), 1))[0]);
-    if (!coords && town && town !== location.trim()) coords = coordsOf((await nominatim(town, 1))[0]);
+    let coords = coordsOf((await nominatim(location.replace(/[()]/g, ' '), 1, undefined, priority))[0]);
+    if (!coords && town && town !== location.trim()) coords = coordsOf((await nominatim(town, 1, undefined, priority))[0]);
     savePlace(key, coords);
     return coords;
   } catch (err) {

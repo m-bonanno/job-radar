@@ -15,7 +15,7 @@ import { broadcast } from './events.ts';
 import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, listProfiles } from './profiles.ts';
-import { LlmTransientError, llmHealthy, PROMPT_VERSION } from './scorer.ts';
+import { LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
@@ -42,6 +42,8 @@ export async function pollSource(source: Source): Promise<void> {
   pushActivity();
   let found = 0;
   let fresh = 0;
+  // Searches that answered: one is enough for the run to count as working (the others' errors are kept apart)
+  let okSearches = 0;
   const seen = new Map<string, Awaited<ReturnType<Source['search']>>>();
   const errors: string[] = [];
 
@@ -67,6 +69,7 @@ export async function pollSource(source: Source): Promise<void> {
             jobs = remote ? await source.searchRemote!(query, profile) : await source.search(query, profile);
             seen.set(key, jobs);
             found += jobs.length;
+            okSearches++;
           }
           let created = 0;
           for (const raw of jobs) {
@@ -89,8 +92,10 @@ export async function pollSource(source: Source): Promise<void> {
     }
   } finally {
     running.delete(source.id);
-    recordSourceRun(source.id, found, fresh, errors.length ? errors.slice(0, 3).join(' | ') : undefined);
-    log(`[${source.id}] found ${found}, new ${fresh}${errors.length ? `, ${errors.length} errors` : ''}`);
+    // Worked when a search answered, or when nothing failed (a run without searches)
+    const ok = okSearches > 0 || errors.length === 0;
+    recordSourceRun(source.id, { found, fresh, ok, error: errors.length ? errors.slice(0, 3).join(' | ') : undefined });
+    log(`[${source.id}] found ${found}, new ${fresh}${errors.length ? `, ${errors.length} errors (${okSearches} searches answered)` : ''}`);
     broadcast('status', {});
     wakeScorer();
   }
@@ -124,12 +129,24 @@ let round: Round | null = null;
 /** How long the last postings took to evaluate (ms), for the time estimate */
 let samples: number[] = [];
 
+/** A paused source searches again this long after its pause ends */
+const AFTER_PAUSE_MS = 5_000;
+
+/** How long until a source's next scheduled search: the rest of its interval since the last run, or the end of a pause */
+export function untilNextRun(source: Pick<Source, 'pollMinutes' | 'pausedUntil'>, lastRunAt: string | null | undefined, now = Date.now()): number {
+  const rest = lastRunAt ? Date.parse(lastRunAt) + source.pollMinutes() * 60_000 - now : 0;
+  const paused = source.pausedUntil?.() ?? 0;
+  return Math.max(rest, paused > now ? paused - now + AFTER_PAUSE_MS : 0, 0);
+}
+
 /** When a source searches next: its last run plus its interval, or the end of a pause; null when off or searching */
 export function nextRunAt(source: Source, lastRunAt: string | null | undefined): string | null {
   if (!source.enabled() || running.has(source.id)) return null;
-  const due = lastRunAt ? Date.parse(lastRunAt) + source.pollMinutes() * 60_000 : Date.now();
-  return new Date(Math.max(due, source.pausedUntil?.() ?? 0, Date.now())).toISOString();
+  const now = Date.now();
+  return new Date(now + untilNextRun(source, lastRunAt, now)).toISOString();
 }
+
+const lastRunOf = (id: SourceId) => sourceStatuses().find((r) => r.source === id)?.last_run_at;
 
 /** Next scheduled search of any enabled source */
 function nextSearchAt(): string | null {
@@ -188,7 +205,7 @@ export function triggerPoll(source: Source): PollSkip | undefined {
     return { id: source.id, reason: `in pausa fino alle ${at}` };
   }
   if (source.minManualGapMinutes) {
-    const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
+    const last = lastRunOf(source.id);
     const ago = last ? (Date.now() - Date.parse(last)) / 60_000 : Infinity;
     if (ago < source.minManualGapMinutes) {
       return { id: source.id, reason: `ultima ricerca ${Math.floor(ago)} min fa, riprova tra ${Math.ceil(source.minManualGapMinutes - ago)} min` };
@@ -242,23 +259,22 @@ export function startPolling(): void {
   sources.forEach((source, i) => {
     const later = (ms: number) => timers.set(source.id, setTimeout(loop, ms));
     const loop = async () => {
-      // The interval may have grown since this timer was set (Adzuna's slider), or a search by hand ran
-      // meanwhile: wait for the rest instead of searching now
-      const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
-      const rest = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
-      if (rest > 60_000) {
+      // The source asked for a pause, the interval grew since this timer was set (Adzuna's slider), or a
+      // search by hand ran meanwhile: wait for the rest instead of searching now
+      const paused = (source.pausedUntil?.() ?? 0) > Date.now();
+      const rest = untilNextRun(source, lastRunOf(source.id));
+      if (paused || rest > 60_000) {
         later(rest);
         return;
       }
       await pollSource(source).catch((err) => log(`[${source.id}]`, err));
-      later(source.pollMinutes() * 60_000);
+      // The next run after the interval, or after a pause the run ran into
+      later(Math.max(source.pollMinutes() * 60_000, untilNextRun(source, lastRunOf(source.id))));
     };
     loops.set(source.id, () => void loop());
-    // Resume the schedule from the last run (restarts don't trigger an extra poll),
+    // Resume the schedule from the last run or the end of a pause (restarts don't trigger an extra poll),
     // and stagger the sources so they don't all start at once
-    const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
-    const due = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
-    later(Math.max(due, 0) + 2000 + i * 15_000);
+    later(untilNextRun(source, lastRunOf(source.id)) + 2000 + i * 15_000);
   });
 }
 
@@ -334,7 +350,8 @@ export async function runScorer(): Promise<never> {
       const source = sources.find((s) => s.id === job.source);
       const detailsWanted = (job.description ?? '').length < 300
         && (job.details_tried_at === null || (job.details_failures > 0 && job.details_failures < DETAILS_MAX_FAILURES));
-      if (!early && source?.details && detailsWanted) {
+      // A source turned off isn't asked for anything: its jobs are judged on what is stored
+      if (!early && source?.details && source.enabled() && detailsWanted) {
         try {
           const full = await source.details(job.source_id);
           recordDetailsAttempt(job.id, true);
@@ -361,12 +378,15 @@ export async function runScorer(): Promise<never> {
       if (reason) {
         saveScorerFilter(next, reason);
       } else {
-        // Details first: they say who the employer is, which the company check looks up
-        if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
-        const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
-        const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
-        setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-        const score = await judgeJob(getJob(job.id) ?? job, profile, check, describeDistance(distance));
+        // Its LLM requests go before background work's; a later attempt on this match starts from another seed
+        const score = await withLlm({ priority: 'scoring', attempt: next.attempts }, async () => {
+          // Details first: they say who the employer is, which the company check looks up
+          if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
+          const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
+          const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
+          setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
+          return judgeJob(getJob(job.id) ?? job, profile, check, describeDistance(distance));
+        });
         // Dropped when the profile was saved or a rescore started while scoring. The alert is sent in the
         // background: a slow Telegram doesn't hold up the next job.
         if (saveScore(next, score, PROMPT_VERSION)) void maybeNotify(job.id, profile).catch((err) => log('[telegram]', err));
@@ -403,10 +423,10 @@ async function readFacts(job: JobRow): Promise<void> {
   }
 }
 
-/** One job without details, while idle; true when one was done */
+/** One job without details, while idle (nothing to score, and nobody else waiting for the AI); true when one was done */
 async function backfillFacts(): Promise<boolean> {
   const job = nextJobWithoutFacts(FACTS_VERSION);
-  if (!job || !(await llmHealthy())) return false;
+  if (!job || !llmIdle() || !(await llmHealthy())) return false;
   const before = job.facts_at;
   await readFacts(job);
   for (const profile of listProfiles()) {

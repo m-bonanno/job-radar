@@ -90,6 +90,7 @@ export const adzuna: Source = {
   // As often as the free limit allows, or less often if chosen in Impostazioni
   pollMinutes: () => Math.max(adzunaMinMinutes(), (adzunaEveryHours() ?? 0) * 60),
   pausedUntil: () => (callsToday() >= DAILY_BUDGET ? tomorrow() : 0),
+  pauseNote: 'Finite le ricerche gratuite di oggi: riprendo domani.',
 
   async search(query, profile) {
     if (callsToday() >= DAILY_BUDGET) throw new SourcePausedError(tomorrow(), 'daily limit');

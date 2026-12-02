@@ -5,7 +5,9 @@ import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize } fr
 import {
   companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey, type JobRow,
 } from './db.ts';
-import { coordsOf, haversineKm, nominatim, osmEnabled, placeCoords, viewboxAround, type Coords, type NominatimHit } from './geo.ts';
+import {
+  coordsOf, haversineKm, nominatim, osmEnabled, placeCoords, viewboxAround, type Coords, type MapPriority, type NominatimHit,
+} from './geo.ts';
 import { REMOTE } from './filters.ts';
 import { log } from './log.ts';
 
@@ -65,14 +67,14 @@ const NEAR_AREA_KM = 6;
  * Nominatim searches: "<company>, <town>", then the name alone around the job's town (a business
  * listed with another town or none); throws when the service doesn't answer properly (not cached then)
  */
-async function lookup(company: string, where: string, area: Coords | null): Promise<NominatimHit | undefined> {
+async function lookup(company: string, where: string, area: Coords | null, priority: MapPriority): Promise<NominatimHit | undefined> {
   const ok = (h: NominatimHit) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where);
-  const hit = (await nominatim(`${company}, ${where}`)).find(ok);
+  const hit = (await nominatim(`${company}, ${where}`, 5, undefined, priority)).find(ok);
   if (hit) return hit;
   // By name alone only near the job's area, and only when it is one place: a chain with several
   // shops would be a guess
   if (!area) return undefined;
-  const near = (await nominatim(company, 10, viewboxAround(area, NEAR_AREA_KM))).filter((h) => {
+  const near = (await nominatim(company, 10, viewboxAround(area, NEAR_AREA_KM), priority)).filter((h) => {
     const c = coordsOf(h);
     return ok(h) && c !== null && haversineKm(c, area) <= NEAR_AREA_KM;
   });
@@ -81,9 +83,21 @@ async function lookup(company: string, where: string, area: Coords | null): Prom
   return near[0];
 }
 
-/** What public pages say about the company: cached CACHE_DAYS, completed when a posting names its website */
-async function companyInfo(company: string, job: JobRow, where: string, key: string): Promise<CompanyInfo | null> {
+/** A website that couldn't be read is not tried again for this long */
+const SITE_RETRY_MS = CACHE_DAYS * 86_400_000;
+
+/** Was this domain tried lately without success? */
+export function siteTriedLately(info: CompanyInfo, domain: string, now = Date.now()): boolean {
+  return info.siteTried?.domain === domain && now - Date.parse(info.siteTried.at) < SITE_RETRY_MS;
+}
+
+/**
+ * What public pages say about the company: cached CACHE_DAYS, completed when a posting names its website.
+ * `refresh` false (someone is waiting for the answer): only what is cached.
+ */
+async function companyInfo(company: string, job: JobRow, where: string, key: string, refresh = true): Promise<CompanyInfo | null> {
   const cached = getCompanyInfo(key);
+  if (!refresh) return cached ?? null;
   const posting = `${job.description ?? ''}\n${job.url}`;
   try {
     if (!cached || Date.now() - Date.parse(cached.checkedAt) > CACHE_DAYS * 86_400_000) {
@@ -92,8 +106,17 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
       return info;
     }
     const domain = cached.site ? undefined : companyDomain(company, posting);
-    if (domain && (await addSite(company, where, cached, domain))) saveCompanyInfo(key, cached);
-    else if (!cached.summarized && describeInfo(cached).length) {
+    if (domain && !siteTriedLately(cached, domain)) {
+      if (await addSite(company, where, cached, domain)) {
+        delete cached.siteTried;
+        saveCompanyInfo(key, cached);
+        return cached;
+      }
+      // A site that can't be read is remembered, not asked again for every posting that names it
+      cached.siteTried = { domain, at: new Date().toISOString() };
+      saveCompanyInfo(key, cached);
+    }
+    if (!cached.summarized && describeInfo(cached).length) {
       await summarize(company, where, cached);
       if (cached.summarized) saveCompanyInfo(key, cached);
     }
@@ -103,11 +126,6 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
   return cached ?? null;
 }
 
-/**
- * What is known about the employer. The map is searched only with `osmLookups` (the background workplace
- * loop, for the jobs worth it, at Nominatim's slow pace); the scorer uses what is already cached. Remote
- * jobs have no workplace to find on the map.
- */
 /** Who the employer is and where: the key its lookups are cached under */
 function employerKey(job: JobRow, defaultTown: string) {
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
@@ -131,7 +149,13 @@ export async function refreshCompanyInfo(job: JobRow, defaultTown: string, key: 
   return { before: previous?.about, after: info.about };
 }
 
-export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false): Promise<CompanyCheck | null> {
+/**
+ * What is known about the employer. The map is searched only with `osmLookups` (the background workplace
+ * loop, for the jobs worth it, at Nominatim's slow pace; «Come arrivare» at `priority` 'user'); the scorer uses
+ * what is already cached. Remote jobs have no workplace to find on the map. With 'user' priority someone is
+ * waiting: who the employer is comes from the cache only (no website, Wikipedia or AI summary).
+ */
+export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false, priority: MapPriority = 'background'): Promise<CompanyCheck | null> {
   const { employer, publisher, employerAbout, remote, where } = employerKey(job, defaultTown);
   if (!employer && !publisher) return null;
   if (!employer) {
@@ -151,8 +175,8 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
     || cached.lookup_v === 2;
   if (stale && osmLookups && !remote && osmEnabled()) {
     try {
-      const area = job.location ? await placeCoords(job.location) : null;
-      const hit = await lookup(employer, where, area);
+      const area = job.location ? await placeCoords(job.location, undefined, priority) : null;
+      const hit = await lookup(employer, where, area, priority);
       saveCompany({
         key,
         found: hit ? 1 : 0,
@@ -175,7 +199,7 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
     publisher,
     employerAbout,
     isAgency: publisher !== null || isStaffingAgency(employer),
-    info: await companyInfo(employer, job, where, key),
+    info: await companyInfo(employer, job, where, key, priority === 'background'),
     osm: cached
       ? {
           found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address,

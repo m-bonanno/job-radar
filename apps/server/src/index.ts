@@ -30,12 +30,12 @@ import {
   currentActivity, isRunning, msPerPosting, nextRunAt, notifyKey, pushActivity, refilterMatches, reschedule, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
-import { llmHealthy } from './scorer.ts';
+import { llmHealthy, llmIdle, withLlm } from './scorer.ts';
 import { chatOf, jobMessage, messageExists, sendTelegram, telegramConfigured, telegramReady } from './telegram.ts';
 import { buttonsNote, currentKeyboard, seenChats, sendJobAlert, startBot, syncButtons } from './bot.ts';
 import type { Profile, UserState } from './types.ts';
 import { log } from './log.ts';
-import { currentProblems, startHealth } from './health.ts';
+import { currentProblems, sourceHealth, startHealth } from './health.ts';
 
 const app = Fastify({ logger: false });
 
@@ -269,7 +269,8 @@ app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/jobs', { 
   if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
   if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
   try {
-    const result = await addManualJob(profile, req.body);
+    // Someone is waiting: the AI reads it before the scorer's queue
+    const result = await withLlm({ priority: 'user' }, () => addManualJob(profile, req.body));
     return typeof result === 'string' ? reply.code(400).send({ error: result }) : result;
   } catch (err) {
     return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
@@ -284,7 +285,7 @@ app.post<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/
   if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
   if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
   try {
-    const letter = await writeLetter(job, profile, letterStyle(req.body));
+    const letter = await withLlm({ priority: 'user' }, () => writeLetter(job, profile, letterStyle(req.body)));
     saveLetter(jobId, profileId, letter);
     return letter;
   } catch (err) {
@@ -355,7 +356,8 @@ app.get<{ Querystring: { profile?: string; job?: string; day?: string; start?: s
     if (!profile.home || profile.home.lat === undefined) {
       return { ...base, workplace: null, outboundNote: "Manca l'indirizzo di casa: scrivilo nel Profilo, sezione Dove." };
     }
-    const work = await resolveWorkplace(row, profile, true);
+    // Someone is waiting: the map at its normal pace (not the background one), the AI before the scorer
+    const work = await resolveWorkplace(row, profile, 'user');
     const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
     if (!work) {
       return { ...base, workplace: null, outboundNote: 'Non so dove si trova il posto di lavoro: scrivi l\'indirizzo qui sotto.' };
@@ -427,20 +429,25 @@ app.get('/api/status', async (): Promise<Status> => {
     },
     telegram: { configured: telegramConfigured(), token: Boolean(telegramToken()), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
     transit: { available: loadNetwork() !== null },
-    sources: sources.map((s) => ({
-      id: s.id,
-      label: s.label,
-      enabled: s.enabled(),
-      running: isRunning(s.id),
-      pollMinutes: s.pollMinutes(),
-      lastRunAt: rows.get(s.id)?.last_run_at ?? null,
-      lastOkAt: rows.get(s.id)?.last_ok_at ?? null,
-      lastError: rows.get(s.id)?.last_error ?? null,
-      lastFound: rows.get(s.id)?.last_found ?? null,
-      lastNew: rows.get(s.id)?.last_new ?? null,
-      pausedUntil: s.pausedUntil?.() ? new Date(s.pausedUntil()).toISOString() : null,
-      nextRunAt: nextRunAt(s, rows.get(s.id)?.last_run_at),
-    })),
+    sources: sources.map((s) => {
+      const row = rows.get(s.id);
+      const next = nextRunAt(s, row?.last_run_at);
+      return {
+        id: s.id,
+        label: s.label,
+        enabled: s.enabled(),
+        running: isRunning(s.id),
+        pollMinutes: s.pollMinutes(),
+        lastRunAt: row?.last_run_at ?? null,
+        lastOkAt: row?.last_ok_at ?? null,
+        lastError: row?.last_error ?? null,
+        lastFound: row?.last_found ?? null,
+        lastNew: row?.last_new ?? null,
+        pausedUntil: s.pausedUntil?.() ? new Date(s.pausedUntil()).toISOString() : null,
+        nextRunAt: next,
+        health: sourceHealth(s, row, { running: isRunning(s.id), nextRunAt: next }),
+      };
+    }),
     problems: currentProblems().map((p) => p.text),
     lanUrls: lanUrls(),
     activity: currentActivity(),
@@ -569,7 +576,7 @@ startPolling();
 startPruning();
 startBot();
 startHealth();
-startWorkplaces(listProfiles, () => scorerState === 'scoring');
+startWorkplaces(listProfiles, () => scorerState === 'scoring' || !llmIdle());
 // The rules may have changed with this version: apply them to the jobs already found
 for (const profile of listProfiles()) refilterMatches(profile);
 void runScorer();

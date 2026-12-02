@@ -90,4 +90,44 @@ describe('remote postings abroad', () => {
   it('does not touch a job in an accepted place that names a foreign street', () => {
     assert.equal(remote('Bologna, Via Francia'), null);
   });
+
+  it('knows the smaller European countries, by name or by code after a comma', () => {
+    assert.equal(remote('Da remoto · Tallinn, Harju County, Estonia'), "Da remoto ma all'estero: Estonia");
+    assert.equal(remote('Da remoto · Tallinn, EE'), "Da remoto ma all'estero: Estonia");
+    assert.equal(remote('Da remoto · Riga, LV'), "Da remoto ma all'estero: Lettonia");
+    assert.equal(remote('Da remoto · Bratislava, SK'), "Da remoto ma all'estero: Slovacchia");
+    assert.equal(remote('Da remoto · Belgrade, RS'), "Da remoto ma all'estero: Serbia");
+    assert.equal(remote('Da remoto · Limassol, CY'), "Da remoto ma all'estero: Cipro");
+    assert.equal(remote('Da remoto · Sofia, Bulgaria'), "Da remoto ma all'estero: Bulgaria");
+    assert.equal(remote('Da remoto · Vilnius'), "Da remoto ma all'estero: Lituania");
+    assert.equal(remote('Da remoto · Ljubljana'), "Da remoto ma all'estero: Slovenia");
+    assert.equal(remote('Da remoto · Malta'), "Da remoto ma all'estero: Malta");
+    assert.equal(remote('Da remoto · Reykjavik'), "Da remoto ma all'estero: Islanda");
+  });
+
+  it('knows big foreign cities written without the country', () => {
+    assert.equal(remote('Da remoto · Berlin'), "Da remoto ma all'estero: Germania");
+    assert.equal(remote('Da remoto · Barcelona'), "Da remoto ma all'estero: Spagna");
+    assert.equal(remote('Da remoto · Amsterdam'), "Da remoto ma all'estero: Paesi Bassi");
+    assert.equal(remote('Remote · London'), "Da remoto ma all'estero: Regno Unito");
+  });
+
+  it('never reads an Italian province code as a country', () => {
+    assert.equal(remote('Da remoto · Bergamo, BG'), null);
+    assert.equal(remote('Da remoto · Siena, SI'), null);
+    assert.equal(remote('Da remoto · Latina, LT'), null);
+    assert.equal(remote('Da remoto · Matera, MT'), null);
+    assert.equal(remote('Da remoto · Isernia, IS'), null);
+    assert.equal(remote('Da remoto · Cagliari, CA'), null);
+    assert.equal(remote('Da remoto · Frosinone, FR'), null);
+  });
+
+  it('reads no code or city where the location names an Italian place', () => {
+    // A code after the profile's own town, or after a region
+    assert.equal(remote('Da remoto · Bologna, EE'), null);
+    assert.equal(remote('Da remoto · Emilia-Romagna, LV'), null);
+    // A street named after a foreign city is not the city
+    assert.equal(remote('Da remoto · Via Londra 5, Modena'), null);
+    assert.equal(remote('Da remoto · Viale Berlino, Rimini'), null);
+  });
 });

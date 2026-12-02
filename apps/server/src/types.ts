@@ -33,6 +33,8 @@ export interface Source {
   details?(sourceId: string): Promise<string | undefined>;
   /** When the source is backing off (rate limited / blocked): ms epoch, 0 when not */
   pausedUntil?(): number;
+  /** Why it is paused, for the status page (Italian), when it isn't the site asking to slow down */
+  pauseNote?: string;
   /** Manual searches (button, profile save) are skipped when the last run is more recent than this */
   minManualGapMinutes?: number;
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { activityLines } from '../../../../shared/activity.ts';
-import { SOURCES } from '../../../../shared/sources.ts';
-import { api, type Activity, type Profile, type Recap, type SourceStatus, type Status } from '../api.ts';
+import { api, type Activity, type Profile, type Recap, type SourceHealth, type SourceStatus, type Status } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -30,35 +29,17 @@ function every(minutes: number): string {
   return `ogni ${minutes} min`;
 }
 
-type SourceState = 'off' | 'nokey' | 'running' | 'paused' | 'bad' | 'good';
-
-function sourceState(s: SourceStatus): SourceState {
-  if (!s.enabled) return SOURCES[s.id]?.needsKey ? 'nokey' : 'off';
-  if (s.running) return 'running';
-  if (s.pausedUntil !== null && Date.parse(s.pausedUntil) > Date.now()) return 'paused';
-  return s.lastError ? 'bad' : 'good';
-}
-
-const STATE_LABEL: Record<SourceState, string> = {
-  off: 'Spenta', nokey: 'Manca la chiave', running: 'Sta cercando…', paused: 'In pausa', bad: 'Non funziona', good: 'Attiva',
+const STATE_DOT: Record<SourceHealth['state'], string> = {
+  off: '', nokey: '', searching: 'mid', paused: 'mid', partial: 'mid', failing: 'bad', ok: 'good',
 };
-const STATE_DOT: Record<SourceState, string> = { off: '', nokey: '', running: 'mid', paused: 'mid', bad: 'bad', good: 'good' };
-
-/** A source's last error in plain words (the raw text stays under «Dettagli tecnici») */
-function errorText(s: SourceStatus): string {
-  const e = s.lastError ?? '';
-  if (/\b(401|403)\b/.test(e) && SOURCES[s.id]?.needsKey) return 'La chiave non funziona: controllala in Impostazioni.';
-  if (/timeout|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRE|fetch failed|aborted/i.test(e)) {
-    return 'Il sito non ha risposto: controlla la connessione a internet.';
-  }
-  return `L'ultima ricerca non è riuscita${s.nextRunAt ? `: riprovo ${when(s.nextRunAt)}` : ''}.`;
-}
+/** The note's colour: amber for a pause or a partial run, red for a source that fails */
+const NOTE_TONE: Partial<Record<SourceHealth['state'], string>> = { paused: 'mid', partial: 'mid', failing: 'bad' };
 
 function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll: () => void }) {
-  const state = sourceState(s);
+  const { state, label, note } = s.health;
   const facts = state === 'off' ? 'Spenta: si accende in Impostazioni.'
     : state === 'nokey' ? 'Manca la chiave: si mette in Impostazioni.'
-    : state === 'running' ? 'Sta cercando nuovi annunci adesso.'
+    : state === 'searching' ? 'Sta cercando nuovi annunci adesso.'
     : s.lastRunAt
       ? `Ultima ricerca ${timeAgo(s.lastRunAt)}${s.lastFound !== null ? `: ${s.lastFound === 1 ? '1 risultato' : `${s.lastFound} risultati`}, ${s.lastNew ?? 0} nuovi` : ''}`
         + `${s.nextRunAt ? ` · prossima ${when(s.nextRunAt)}` : ''} (${every(s.pollMinutes)})`
@@ -68,24 +49,18 @@ function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll
       <div className="source-main">
         <b>{s.label}</b>
         <span className={`dot ${STATE_DOT[state]}`} aria-hidden="true" />
-        <span className="small">{STATE_LABEL[state]}</span>
+        <span className="small">{label}</span>
       </div>
       <p className="muted small source-facts">{facts}</p>
-      {state === 'paused' && (
-        <p className="source-note mid small">
-          {s.id === 'adzuna'
-            ? 'Finite le ricerche gratuite di oggi: riprendo domani.'
-            : `Il sito ha chiesto di rallentare: riprendo da solo ${when(s.pausedUntil!)}. Non serve fare niente.`}
-          {s.lastOkAt && s.id !== 'adzuna' && <> Ultima ricerca riuscita {timeAgo(s.lastOkAt)}.</>}
-        </p>
-      )}
-      {state === 'bad' && (
-        <div className="source-note bad small">
-          <p>{errorText(s)}</p>
-          <details>
-            <summary>Dettagli tecnici</summary>
-            <code>{s.lastError}</code>
-          </details>
+      {note && (
+        <div className={`source-note ${NOTE_TONE[state] ?? ''} small`}>
+          <p>{note}</p>
+          {(state === 'partial' || state === 'failing') && s.lastError && (
+            <details>
+              <summary>Dettagli tecnici</summary>
+              <code>{s.lastError}</code>
+            </details>
+          )}
         </div>
       )}
       <button type="button" className="btn ghost icon-only" disabled={busy || !s.enabled || s.running}

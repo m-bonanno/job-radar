@@ -159,7 +159,8 @@ again. To go back to a copy: stop the app (`docker compose stop app`), replace `
   in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
 - **OpenStreetMap** (Nominatim; Overpass on overpass-api.de, with overpass.kumi.systems as a fallback) receives
   company names, workplace addresses, names of towns and bus stops. Background lookups are at most one every 15
-  seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks; `NOMINATIM_ENABLED=false`
+  seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks, and the ones you wait for
+  (the home address, «Come arrivare», an address typed on a job) at most one a second; `NOMINATIM_ENABLED=false`
   turns them off.
 - **The sources** (Jooble, freehire, Adzuna, and LinkedIn when on) receive the searches: jobs and towns.
 - **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
@@ -242,6 +243,9 @@ sources (Jooble, freehire, Adzuna and LinkedIn APIs or pages, jobs added by hand
 ```
 
 - Node 24 runs the TypeScript server directly (type stripping, no build); Fastify, `node:sqlite`.
+- Every request to the LLM waits in one queue in the app: what a page waits for (a letter, a posting added by hand,
+  «Come arrivare») first, then the scoring, then background work. `LLM_PARALLEL` (default 1) is how many go at
+  once: the server's slots (`-np`).
 - Web UI: React + Vite, live updates over Server-Sent Events.
 - `shared/` holds the types and rules both apps use (labels, thresholds, pay estimates).
 
