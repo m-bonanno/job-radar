@@ -57,6 +57,7 @@ export const jooble: Source = {
   enabled: () => Boolean(joobleKey()),
   pollMinutes: () => config.jooblePollMinutes,
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),
+  backingOff: () => cooldown.lastMs > 0,
 
   async search(query, profile) {
     if (cooldown.until > Date.now()) throw new SourcePausedError(cooldown.until);

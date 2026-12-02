@@ -82,15 +82,20 @@ function credit(source: string): string {
 /** Score in words and number: "Molto adatto (82/100)" */
 const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0)]} (${score ?? '–'}/100)`;
 
+/** "💶 circa 25.000 € lordi l'anno (stima)": the pay, from the posting or the CCNL; '' when unknown */
+const payLine = (m: Match) => (m.pay ? `💶 ${esc(m.pay.label)}${m.pay.estimated ? ' (stima)' : ''}` : '');
+
 /**
  * A job on the channel. The brief version (profile.notify.brief) leaves out what comes from the
- * CV and the preferences (the AI's reasons, the track): only the posting and the score.
+ * CV and the preferences (the AI's reasons, the track) and where the person lives (distance, buses):
+ * only the posting, its pay and the score.
  */
 export function jobMessage(match: Match, profile: Profile): string {
   if (profile.notify.brief) {
     return [
       `🆕 <b>${esc(displayTitle(match.title))}</b>`,
       [companyLine(match), match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
+      payLine(match),
       `⭐ ${scoreText(match.score)}`,
       link(match.url, "📄 Apri l'annuncio"),
       credit(match.source),
@@ -128,6 +133,14 @@ export function offMessage(from: number, to: number): string {
   return `⏸️ Job Radar è rimasto spento da ${localWhen(from, to)} a ${localWhen(to, to)}: ho ripreso, gli annunci di ${span} potrebbero mancare.`;
 }
 
+/**
+ * The job seeker's one line when alerts stopped (`ago`: "26 ore"): whoever installed Job Radar got the details
+ * in the technical warnings chat (`installerTold`), else the person is asked to tell them
+ */
+export function stoppedMessage(ago: string, installerTold: boolean): string {
+  return `⚠️ Il radar è fermo da ${ago}: ${installerTold ? "chi l'ha installato è stato avvisato." : "avvisa chi l'ha installato."}`;
+}
+
 /** One message with the day's new jobs, best first (at most DIGEST_MAX listed) */
 export const DIGEST_MAX = 10;
 export function digestMessage(matches: Match[], profile: Profile): string {
@@ -136,8 +149,8 @@ export function digestMessage(matches: Match[], profile: Profile): string {
   shown.forEach((m, i) => {
     const who = m.employer || m.employerAbout || m.publisher ? employerLabel(m) : null;
     const where = [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
-    const pay = !profile.notify.brief && m.pay?.netMonthly
-      ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : '';
+    const pay = m.pay?.netMonthly
+      ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese${m.pay.estimated ? ' (stima)' : ''}` : '';
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push(`⭐ ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
     lines.push('');

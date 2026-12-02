@@ -13,6 +13,7 @@ const KEY = {
   adzunaAppKey: 'secret:adzuna.appKey',
   telegramToken: 'secret:telegram.token',
   telegramChatId: 'secret:telegram.chatId',
+  telegramWarnChatId: 'secret:telegram.warnChatId',
   linkedinEnabled: 'option:linkedin.enabled',
   freehireEnabled: 'option:freehire.enabled',
   adzunaEveryHours: 'option:adzuna.everyHours',
@@ -49,6 +50,11 @@ export function braveDue(braveAt: string | undefined, now = Date.now()): boolean
 
 export const telegramToken = () => fromApp(KEY.telegramToken) ?? config.telegram.token;
 export const telegramChatId = () => fromApp(KEY.telegramChatId) ?? config.telegram.chatId;
+/**
+ * Where technical warnings go («Avvisi tecnici a»): usually the installer's private chat with the bot. Only
+ * set in the app; none by default, and then problems show only on the Stato page.
+ */
+export const telegramWarnChatId = () => fromApp(KEY.telegramWarnChatId);
 export function linkedinEnabled(): boolean {
   const app = fromApp(KEY.linkedinEnabled);
   return app !== undefined ? app === 'true' : config.linkedin.enabled;
@@ -79,6 +85,7 @@ export function appSettings(adzunaMinHours: number, brave: { used: number; month
     telegram: {
       token: source(KEY.telegramToken, config.telegram.token),
       chatId: source(KEY.telegramChatId, config.telegram.chatId),
+      warnChatId: source(KEY.telegramWarnChatId, undefined),
     },
     linkedin: { enabled: linkedinEnabled(), source: fromApp(KEY.linkedinEnabled) !== undefined ? 'app' : 'env' },
     freehire: { enabled: freehireEnabled() },
@@ -102,6 +109,7 @@ export function updateSettings(body: unknown): string | undefined {
   const brave = text(b.braveKey);
   const token = text(b.telegramToken);
   const chat = text(b.telegramChatId);
+  const warnChat = text(b.telegramWarnChatId);
   const adzunaId = text(b.adzunaAppId);
   const adzunaKey = text(b.adzunaAppKey);
   if ((adzunaId && !ADZUNA.test(adzunaId)) || (adzunaKey && !ADZUNA.test(adzunaKey))) {
@@ -110,13 +118,16 @@ export function updateSettings(body: unknown): string | undefined {
   if (jooble && !JOOBLE.test(jooble)) return 'La chiave Jooble non sembra valida (lettere, numeri e trattini)';
   if (brave && !BRAVE.test(brave)) return 'La chiave Brave Search non sembra valida (lettere, numeri e trattini)';
   if (token && !TOKEN.test(token)) return 'Il token Telegram non sembra valido: è come 123456789:AAE… (lo dà @BotFather)';
-  if (chat && !CHAT.test(chat)) return "L'ID della chat Telegram non sembra valido: è come -1001234567890 oppure @nomecanale";
+  if ((chat && !CHAT.test(chat)) || (warnChat && !CHAT.test(warnChat))) {
+    return "L'ID della chat Telegram non sembra valido: è come -1001234567890, 123456789 oppure @nomecanale";
+  }
   if (jooble !== undefined) setSetting(KEY.joobleKey, jooble);
   if (brave !== undefined) setSetting(KEY.braveKey, brave);
   if (adzunaId !== undefined) setSetting(KEY.adzunaAppId, adzunaId);
   if (adzunaKey !== undefined) setSetting(KEY.adzunaAppKey, adzunaKey);
   if (token !== undefined) setSetting(KEY.telegramToken, token);
   if (chat !== undefined) setSetting(KEY.telegramChatId, chat);
+  if (warnChat !== undefined) setSetting(KEY.telegramWarnChatId, warnChat);
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));
   if (typeof b.freehireEnabled === 'boolean') setSetting(KEY.freehireEnabled, String(b.freehireEnabled));
   if (b.braveRefreshMonths !== undefined) {

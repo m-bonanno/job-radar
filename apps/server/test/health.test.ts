@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const db = await import('../src/db.ts');
-const { sourceHealth, sourceProblem, storageProblems } = await import('../src/health.ts');
+const { sourceHealth, sourceProblem, stoppedSince, storageProblems } = await import('../src/health.ts');
 const { untilNextRun } = await import('../src/pipeline.ts');
 
 const HOUR = 3_600_000;
@@ -52,17 +52,33 @@ describe('source health, one result per search run', () => {
     assert.match(problem!.text, /nessuna ricerca riuscita da 25 ore/);
   });
 
-  it('never tells Telegram about a pause still running, and says when it resumes', () => {
+  it('never tells Telegram about a pause still running while the other sources work, and says when it resumes', () => {
     db.recordSourceRun('linkedin', { found: 0, fresh: 0, ok: false, error: 'Il sito ha chiesto di rallentare: in pausa fino alle 18:00.' });
     const now = Date.now() + 25 * HOUR;
     const paused = fake('linkedin', now + 2 * HOUR);
-    const problem = sourceProblem(paused, row('linkedin'), now);
+    const problem = sourceProblem(paused, row('linkedin'), now, true);
     assert.equal(problem?.telegram, false);
+    // With no other source working the pause stops the alerts: worth a message
+    assert.equal(sourceProblem(paused, row('linkedin'), now, false)?.telegram, true);
     const health = sourceHealth(paused, row('linkedin'), { ...at, now });
     assert.equal(health.state, 'paused');
     assert.match(health.note!, /riprendo da solo/);
     // Once the pause is over, a source still not working is worth a message
     assert.equal(sourceProblem(fake('linkedin'), row('linkedin'), now)?.telegram, true);
+  });
+
+  it('tells Telegram about a source in its backoff only after 3 days, saying whether the others still work', () => {
+    const lastOk = Date.parse(row('freehire')!.last_ok_at!);
+    const backoff = (pausedUntil: number) => ({ ...fake('freehire', pausedUntil), backingOff: () => true });
+    const after30h = sourceProblem(backoff(lastOk + 31 * HOUR), row('freehire'), lastOk + 30 * HOUR, true);
+    assert.equal(after30h?.telegram, false, 'shown on Stato, not told yet');
+    // Between two pauses it is still the backoff, not a source that broke
+    const between = sourceProblem(backoff(0), row('freehire'), lastOk + 73 * HOUR, true);
+    assert.equal(between?.telegram, true);
+    assert.equal(between?.text, 'freehire è in pausa: gli annunci arrivano dalle altre fonti. Nessuna ricerca riuscita da 3 giorni: il sito ha chiesto di rallentare.');
+    const alone = sourceProblem(backoff(0), row('freehire'), lastOk + 30 * HOUR, false);
+    assert.match(alone!.text, /^freehire è in pausa\. Nessuna/);
+    assert.equal(alone?.telegram, true, 'no other source works: the alerts stopped');
   });
 
   it('uses the source\'s own words for its pause, and counts runs without postings only when they worked', () => {
@@ -73,6 +89,33 @@ describe('source health, one result per search run', () => {
     assert.equal(row('adzuna')!.zero_runs, 2);
     db.recordSourceRun('adzuna', { found: 0, fresh: 0, ok: false, error: 'fetch failed' });
     assert.equal(row('adzuna')!.zero_runs, 0);
+  });
+});
+
+describe('alerts stopped, for the job seeker', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const ago = (h: number) => new Date(now - h * HOUR).toISOString();
+  const on = (id: 'jooble' | 'freehire', enabled = true) => ({ id, enabled: () => enabled });
+  const rows = (freehire: string | null, jooble: string | null = null) => [
+    { source: 'freehire' as const, last_ok_at: freehire }, { source: 'jooble' as const, last_ok_at: jooble },
+  ];
+  const both = [on('freehire'), on('jooble')];
+
+  it('when no source had a working search for a day, since the last one', () => {
+    assert.equal(stoppedSince(both, rows(ago(23), ago(30)), null, now, now - 5 * HOUR), null);
+    assert.equal(stoppedSince(both, rows(ago(26), ago(30)), null, now, now - 5 * HOUR), now - 26 * HOUR);
+    // A source switched off doesn't keep the radar going
+    assert.equal(stoppedSince([on('freehire'), on('jooble', false)], rows(ago(26), ago(1)), null, now, now - 5 * HOUR), now - 26 * HOUR);
+  });
+
+  it('not right after a start (the computer was off: told apart), nor on an install that never worked', () => {
+    assert.equal(stoppedSince(both, rows(ago(40)), null, now, now - HOUR), null);
+    assert.equal(stoppedSince(both, rows(null), null, now, now - 5 * HOUR), null);
+  });
+
+  it('when the AI has not answered for 2 hours', () => {
+    assert.equal(stoppedSince(both, rows(ago(1)), now - HOUR, now, now - 5 * HOUR), null);
+    assert.equal(stoppedSince(both, rows(ago(1)), now - 3 * HOUR, now, now - 5 * HOUR), now - 3 * HOUR);
   });
 });
 

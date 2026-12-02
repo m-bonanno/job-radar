@@ -69,6 +69,7 @@ export const linkedin: Source = {
   pollMinutes: () => config.linkedinPollMinutes,
   combineQueries: true,
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),
+  backingOff: () => cooldown.lastMs > 0,
   minManualGapMinutes: 20,
 
   async search(query, profile) {

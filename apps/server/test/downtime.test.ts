@@ -51,6 +51,8 @@ describe('the time Job Radar was off', () => {
   });
 
   it('is told once on Telegram after more than 6 hours off, never after a restart', async () => {
+    // A profile with alerts on: its channel (the one in Impostazioni) is told
+    profile('daily', { digestHour: 9 });
     const now = Date.now();
     db.setSetting('aliveAt', new Date(now - 20 * 60_000).toISOString());
     noteStart(now);

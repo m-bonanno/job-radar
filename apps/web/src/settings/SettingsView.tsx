@@ -393,7 +393,22 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
             await update({ telegramChatId: id });
             reloadChats();
           }}
-          more={settings.telegram.token ? (pick, busy) => <FoundChats chats={chats} busy={busy} onPick={(id) => pick([id])} /> : undefined} />
+          more={settings.telegram.token
+            ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
+            : undefined} />
+        <SecretField label="Avvisi tecnici a" value={chats?.find((c) => c.warnings)?.title}
+          inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: settings.telegram.warnChatId }]}
+          hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l'AI ferma, il disco quasi pieno, il computer
+            rimasto spento. Di solito è la chat privata con il bot di chi ha installato Job Radar: apri il bot su Telegram,
+            premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella pagina Stato. Sul
+            canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
+          onSave={async ([id]) => {
+            await update({ telegramWarnChatId: id });
+            reloadChats();
+          }}
+          more={settings.telegram.token
+            ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
+            : undefined} />
       </div>
 
       <div className="section">
@@ -458,23 +473,29 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
   );
 }
 
-/** Channels the bot was added to: one tap saves the channel's id */
-function FoundChats({ chats, busy, onPick }: { chats: TelegramChat[] | undefined; busy: boolean; onPick: (id: string) => void }) {
+const CHAT_KIND: Record<string, string> = { channel: 'canale', private: 'chat privata' };
+
+/** Chats the bot was added to or written in: one tap saves the chat's id (`inUse`: the one set in this field) */
+function FoundChats(props: {
+  chats: TelegramChat[] | undefined; inUse: (c: TelegramChat) => boolean; busy: boolean; onPick: (id: string) => void;
+}) {
+  const { chats, inUse, busy, onPick } = props;
   if (!chats) return null;
   return (
     <div className="field">
-      <span>Canali trovati</span>
+      <span>Chat trovate</span>
       {chats.length === 0 ? (
         <small className="hint">
-          Nessuno per ora: aggiungi il bot come amministratore del canale (o scrivi un messaggio nel canale) e attendi qualche secondo.
+          Nessuna per ora: aggiungi il bot come amministratore del canale (o scrivi un messaggio nel canale), oppure premi
+          «Avvia» nella chat privata con il bot, e attendi qualche secondo.
         </small>
       ) : (
         <ul className="found-chats">
           {chats.map((c) => (
             <li key={c.id}>
-              <span>{c.title} <small className="muted">({c.type === 'channel' ? 'canale' : 'gruppo'} {c.id})</small></span>
-              {c.current ? <span className="muted small">in uso</span> : (
-                <button type="button" className="btn" disabled={busy} onClick={() => onPick(c.id)}>Usa questo</button>
+              <span>{c.title} <small className="muted">({CHAT_KIND[c.type] ?? 'gruppo'} {c.id})</small></span>
+              {inUse(c) ? <span className="muted small">in uso</span> : (
+                <button type="button" className="btn" disabled={busy} onClick={() => onPick(c.id)}>Usa questa</button>
               )}
             </li>
           ))}

@@ -396,19 +396,23 @@ export interface AppSettings {
   brave: { source: SettingSource; used: number; monthly: number; week: number; weekly: number; refreshMonths: number };
   /** everyHours: chosen interval between searches (null: as often as the free limit allows); minHours: that limit */
   adzuna: { appId: SettingSource; appKey: SettingSource; everyHours: number | null; minHours: number };
-  telegram: { token: SettingSource; chatId: SettingSource };
+  /** warnChatId: the chat for technical warnings («Avvisi tecnici a»), only set in the app */
+  telegram: { token: SettingSource; chatId: SettingSource; warnChatId: SettingSource };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
   freehire: { enabled: boolean };
 }
 
-/** GET /api/telegram/chats: a channel or group the bot was added to */
+/** GET /api/telegram/chats: a channel or group the bot was added to, or a private chat with it */
 export interface TelegramChat {
   id: string;
-  /** Its title (or @username) as Telegram gave it */
+  /** Its title (a private chat: the person's name or @username) as Telegram gave it */
   title: string;
+  /** 'channel', 'group', 'supergroup' or 'private' */
   type: string;
   /** It is the channel set in Impostazioni */
   current: boolean;
+  /** It is the chat set in «Avvisi tecnici a» */
+  warnings: boolean;
 }
 
 /** PUT /api/settings: only the fields to change; '' clears the value set in the app */
@@ -423,6 +427,8 @@ export interface SettingsUpdate {
   braveRefreshMonths?: number;
   telegramToken?: string;
   telegramChatId?: string;
+  /** The chat for technical warnings («Avvisi tecnici a») */
+  telegramWarnChatId?: string;
   linkedinEnabled?: boolean;
   freehireEnabled?: boolean;
 }

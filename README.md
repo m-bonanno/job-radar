@@ -64,9 +64,12 @@ channel is a mock (nothing was sent).</sub>
   background; «Stato» shows everything (sources, next searches, today and the last 7 days, the AI, free limits).
   Light or dark theme in Impostazioni → Aspetto.
 - **Telegram**: one message per posting with buttons, or one summary a day; reminders for applications without an
-  answer; a summary every Monday; a warning when something stops working. Something arrives every day (with a
-  message per posting, a line at 20:00 when nothing was sent), and after the computer was off for more than 6 hours
-  a message says from when to when: a whole day of silence means the radar is stopped.
+  answer; a summary every Monday. Something arrives every day (with a message per posting, a line at 20:00 when
+  nothing was sent), and after the computer was off for more than 6 hours a message says from when to when: a whole
+  day of silence means the radar is stopped. Technical problems (a source or the AI not working, backups, disk
+  space) go to a chat of their own, «Avvisi tecnici a» in Impostazioni → Telegram, usually the private chat with the
+  bot of whoever installed it; without one they show only on Stato. The channel with the postings hears only when
+  alerts stop: «Il radar è fermo da 26 ore: chi l'ha installato è stato avvisato.»
 - **Buses** («Come arrivare»): the trip from home to work by bus, from your city's timetables in GTFS format (what
   most transport companies publish) or from Perugia's PDF timetables (see [Bus routes](#bus-routes-come-arrivare));
   hidden when there are no timetables.
@@ -112,7 +115,8 @@ The script checks Docker, prepares the folders and the `.env` file (with a rando
 AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and follow the
 **Per iniziare** list: create the profile, download the AI model, enter the Jooble key, upload the CV. For Telegram,
 create a bot with @BotFather and add it as an administrator of your channel: Job Radar finds the channel by itself
-(Impostazioni → Telegram).
+(Impostazioni → Telegram). If you install it for someone else, press «Avvia» in your own private chat with the bot
+and choose it in «Avvisi tecnici a»: the technical warnings come to you, not to their channel.
 
 **Updating:** `./scripts/update.sh`. It moves to the latest release (never code that hasn't passed the release
 checks), starts it and waits until it answers; if the new version doesn't start, the previous one is started
@@ -171,8 +175,8 @@ certificate logs, so give the computer a name that says nothing about you.
 Job Radar copies its database every day into `data/backups/` (the last 7 copies) and before a new version first
 starts (the last 3, named after both versions: `job-radar-v0.26.1-before-v0.27.0.db` is the database as 0.26.1 left
 it). The Stato page says when the last copy was made; when there has been none for two days, or the disk is almost
-full, Job Radar says so there and on Telegram. The copies are on the same disk: copy `data/backups/` to a USB
-stick from time to time.
+full, Job Radar says so there and in the «Avvisi tecnici a» chat. The copies are on the same disk: copy
+`data/backups/` to a USB stick from time to time.
 
 To move Job Radar to another computer, or to keep a copy elsewhere, copy `data/`, `private/` and `.env`; the AI
 model is downloaded again. To go back to a copy: stop the app (`docker compose stop app`), replace
@@ -211,8 +215,10 @@ elsewhere, such as on a USB stick, are yours to delete.
   added with a link is read from that link.
 - **Hugging Face** receives only the AI model downloads.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With
-  **Messaggi essenziali** (on by default for new profiles) only title, company, place, score and link are sent; full
-  messages add the reasons written by the AI, which mention the name and the experience in the CV.
+  **Messaggi essenziali** (on by default for new profiles) only title, company, place, pay (from the posting or
+  estimated from the national agreement), score and link are sent, never the distance from home or the bus times;
+  full messages add those and the reasons written by the AI, which mention the name and the experience in the CV.
+  The technical warnings («Avvisi tecnici a») say which source or service isn't working, nothing about the person.
 
 Postings are deleted after 90 days, except saved ones and applications; so are map lookups and what was found
 about an employer no remaining posting names. Messages already sent stay in the Telegram channel until you delete

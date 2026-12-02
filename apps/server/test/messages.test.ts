@@ -51,7 +51,24 @@ describe('jobMessage', () => {
     assert.match(text, /Segretario\/a/);
     assert.match(text, /href="https:\/\/example.com\/1"/);
   });
+
+  it('says the pay in the brief version, never the distance from home or the bus', () => {
+    const near = { distanceKm: 3.2, distancePrecise: true, busMinutes: 25 };
+    const text = jobMessage(match({ ...near, pay: pay(false) }), profile({ brief: true }));
+    assert.match(text, /📍 Rho\n💶 1\.400–1\.600 € lordi al mese\n⭐/);
+    assert.doesNotMatch(text, /km|casa|🚌|min\b/);
+    assert.match(jobMessage(match({ pay: pay(true) }), profile({ brief: true })), /💶 circa 25\.000 € lordi l'anno \(stima\)\n/);
+    assert.doesNotMatch(jobMessage(match({}), profile({ brief: true })), /💶/);
+  });
 });
+
+/** A pay as payView() gives it: from the posting, or estimated from the CCNL */
+function pay(estimated: boolean): NonNullable<Match['pay']> {
+  return {
+    label: estimated ? "circa 25.000 € lordi l'anno" : '1.400–1.600 € lordi al mese', detail: '', estimated,
+    ral: [25_000, 25_000], netMonthly: [1450, 1450], netDetail: null,
+  };
+}
 
 describe('digestMessage', () => {
   it('lists the best ten and counts the rest', () => {
@@ -62,6 +79,12 @@ describe('digestMessage', () => {
     assert.doesNotMatch(text, /Lavoro 11/);
     assert.match(text, /altri 2 in Job Radar/);
     assert.ok(text.length < 4096);
+  });
+
+  it('says the pay in the brief version too, marking the estimates', () => {
+    const text = digestMessage([match({ pay: pay(false) }), match({ jobId: '2', pay: pay(true) })], profile({ brief: true }));
+    assert.match(text, /⭐ Molto adatto \(82\/100\) · 💶 netto circa 1\.450 €\/mese · <a/);
+    assert.match(text, /💶 netto circa 1\.450 €\/mese \(stima\) · <a/);
   });
 });
 
