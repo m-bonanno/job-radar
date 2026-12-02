@@ -8,7 +8,8 @@ export const ROOT = resolve(import.meta.dirname, '../../..');
 process.umask(0o077);
 
 const envFile = resolve(ROOT, '.env');
-if (existsSync(envFile)) process.loadEnvFile(envFile);
+// Tests (NODE_ENV=test, set by test/setup.ts) never read the real keys
+if (process.env.NODE_ENV !== 'test' && existsSync(envFile)) process.loadEnvFile(envFile);
 
 const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
 
