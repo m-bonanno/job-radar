@@ -4,7 +4,7 @@ import { USER_AGENT } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
 import { mentionsPlace } from './text.ts';
-import { localDay } from './time.ts';
+import { localDay, weekInMonth, weeklyShare } from './time.ts';
 import { readCapped, safeFetch } from './net.ts';
 import { askJson } from './scorer.ts';
 import { braveDue, braveKey } from './settings.ts';
@@ -85,17 +85,31 @@ async function wikipedia(company: string): Promise<CompanyInfo['wiki']> {
 /** Searches a month at most: Brave's monthly free credit covers about 1000 */
 const BRAVE_MONTHLY = 900;
 let lastBraveAt = 0;
-/** The month's counter, in local time like the rest of the app */
+/** The month's and the week's counters, in local time like the rest of the app (a week across two months is two) */
 const braveMonthKey = () => `braveSearches:${localDay(new Date()).slice(0, 7)}`;
+const braveWeekKey = () => `braveSearchesWeek:${weekInMonth(localDay(new Date())).start}`;
 /** The last Brave failure ("HTTP 401", "rete"), cleared by a search that works: a company refresh stops on it */
 let braveError: string | null = null;
 export const braveLastError = () => braveError;
 /** One search at a time, 1.2 s apart: the scorer, the workplace loop and a company refresh may all ask */
 let braveChain: Promise<unknown> = Promise.resolve();
 
-/** Brave searches made this month, and the most Job Radar makes */
-export function braveUsage(): { used: number; monthly: number } {
-  return { used: Number(getSetting(braveMonthKey()) ?? 0), monthly: BRAVE_MONTHLY };
+/**
+ * Brave searches made this month and this week, the monthly maximum, and this week's share of it: the month
+ * spread over its weeks, so a big company search can't use up the month at once
+ */
+export function braveUsage(): { used: number; monthly: number; week: number; weekly: number } {
+  const used = Number(getSetting(braveMonthKey()) ?? 0);
+  // A week that began on the 1st holds all of the month's searches (also those made before this counter existed)
+  const weekStartsMonth = weekInMonth(localDay(new Date())).start.endsWith('-01');
+  const week = Number(getSetting(braveWeekKey()) ?? (weekStartsMonth ? used : 0));
+  return { used, monthly: BRAVE_MONTHLY, week, weekly: weeklyShare(BRAVE_MONTHLY, used - week, localDay(new Date())) };
+}
+
+/** Searches still allowed now: within this week's share and the month's maximum */
+export function braveLeft(): number {
+  const u = braveUsage();
+  return Math.max(0, Math.min(u.monthly - u.used, u.weekly - u.week));
 }
 
 function braveSearch(company: string, town: string): Promise<CompanyInfo['web']> {
@@ -107,8 +121,7 @@ function braveSearch(company: string, town: string): Promise<CompanyInfo['web']>
 async function braveSearchNow(company: string, town: string): Promise<CompanyInfo['web']> {
   const key = braveKey();
   if (!key) return undefined;
-  const usedKey = braveMonthKey();
-  if (Number(getSetting(usedKey) ?? 0) >= BRAVE_MONTHLY) return undefined;
+  if (braveLeft() === 0) return undefined;
   await sleep(lastBraveAt + 1200 - Date.now());
   lastBraveAt = Date.now();
   const url = new URL('https://api.search.brave.com/res/v1/web/search');
@@ -128,8 +141,10 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
     throw new Error(`Brave Search HTTP ${res.status}`);
   }
   braveError = null;
-  // Counted once Brave answered: a refused key or a network failure doesn't use up the month's searches
-  setSetting(usedKey, String(Number(getSetting(usedKey) ?? 0) + 1));
+  // Counted once Brave answered: a refused key or a network failure doesn't use up the searches
+  const { used, week } = braveUsage();
+  setSetting(braveMonthKey(), String(used + 1));
+  setSetting(braveWeekKey(), String(week + 1));
   const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
   const text = (html: string) => cheerio.load(`<p>${html}</p>`).text();
   const found = results

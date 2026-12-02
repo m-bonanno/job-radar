@@ -145,8 +145,9 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
     <div className="field">
       <span>Cerca di nuovo le aziende già trovate</span>
       <small className="hint">
-        Le aziende viste prima della chiave non sono state cercate sul web. Serve una ricerca Brave per azienda: questo
-        mese ne restano {plan.left} su {monthly}. Poi l'AI rivaluta i loro annunci con quello che ha trovato.
+        Le aziende viste prima della chiave non sono state cercate sul web. Serve una ricerca Brave per azienda: le
+        {monthly} del mese sono distribuite sulle settimane, e questa settimana ne restano {plan.left}. Poi l'AI
+        rivaluta i loro annunci con quello che ha trovato.
       </small>
       {SCOPES.map((s) => (
         <label key={s.id} className="check">
@@ -154,7 +155,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
           {s.label} · {aziende(plan.counts[s.id])}
         </label>
       ))}
-      {plan.counts[scope] > plan.left && <small className="hint">Ne cerco {plan.left}: le ricerche rimaste questo mese.</small>}
+      {plan.counts[scope] > plan.left && <small className="hint">Ne cerco {plan.left}, quelle rimaste questa settimana: le altre dalla prossima.</small>}
       <div>
         <button type="button" className="btn primary" disabled={run.busy || n === 0 || plan.running !== null}
           onClick={() => void run.run(async () => {
@@ -258,7 +259,8 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }
         <SecretField label="Chiave Brave Search (facoltativa)" source={settings.brave.source} placeholder="Incolla la chiave"
           hint={<>Aggiunge una ricerca sul web, utile per le piccole aziende. Chiedila su{' '}
             <a href="https://brave.com/search/api/" target="_blank" rel="noreferrer">brave.com/search/api</a>: ogni mese
-            ci sono 5 $ di credito gratuito (circa 1000 ricerche, serve una carta). Job Radar ne usa al massimo 900 al mese.</>}
+            ci sono 5 $ di credito gratuito (circa 1000 ricerche, serve una carta). Job Radar ne usa al massimo 900 al mese,
+            distribuite sulle settimane.</>}
           onSave={(v) => update({ braveKey: v })} />
         {settings.brave.source && (
           <label className="field">

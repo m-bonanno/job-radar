@@ -413,7 +413,7 @@ app.get('/api/status', async (): Promise<Status> => {
     llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
     pending: pendingCount(),
     usage: {
-      brave: braveKey() ? (({ used, monthly }) => ({ used, max: monthly }))(braveUsage()) : null,
+      brave: braveKey() ? (({ used, monthly, week, weekly }) => ({ used, max: monthly, week, weekly }))(braveUsage()) : null,
       adzuna: adzuna.enabled() ? adzunaUsage() : null,
     },
     recent: {

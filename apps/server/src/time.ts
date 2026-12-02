@@ -31,3 +31,35 @@ export function localMidnight(now = new Date()): Date {
   d.setHours(0, 0, 0, 0);
   return d;
 }
+
+/** Days left in the month of a local day, that day included ("2026-12-02" → 30) */
+export function daysLeftInMonth(day: string): number {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return last - d + 1;
+}
+
+const ymd = (day: string) => day.split('-').map(Number) as [number, number, number];
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * The week of a local day for a monthly allowance: from Monday (or the 1st, when the week began in the month
+ * before) to Sunday (or the last day of the month). Its first day and how many days it has.
+ */
+export function weekInMonth(day: string): { start: string; days: number } {
+  const [y, m, d] = ymd(day);
+  const at = Date.UTC(y, m - 1, d);
+  const sinceMonday = (new Date(at).getUTCDay() + 6) % 7;
+  const start = Math.max(at - sinceMonday * 86_400_000, Date.UTC(y, m - 1, 1));
+  const end = Math.min(at + (6 - sinceMonday) * 86_400_000, Date.UTC(y, m, 0));
+  return { start: iso(start), days: Math.round((end - start) / 86_400_000) + 1 };
+}
+
+/**
+ * This week's share of a monthly allowance: what was left of it when the week began, spread over the month's
+ * days left, times the week's days (rounded up). A quiet week leaves more for the next ones.
+ */
+export function weeklyShare(monthly: number, usedBeforeWeek: number, day: string): number {
+  const week = weekInMonth(day);
+  return Math.max(0, Math.ceil(((monthly - usedBeforeWeek) * week.days) / daysLeftInMonth(week.start)));
+}

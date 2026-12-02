@@ -1,5 +1,5 @@
 import type { CompanyRefreshPlan, CompanyRefreshScope } from '../../../shared/types.ts';
-import { braveLastError, braveUsage } from './about.ts';
+import { braveLastError, braveLeft, braveUsage } from './about.ts';
 import { refreshCompanyInfo } from './company.ts';
 import { companiesToRefresh, getCompanyInfo, getJob, getMatch, matchesOfCompany, requeueMatch, saveCompanyInfo } from './db.ts';
 import { broadcast } from './events.ts';
@@ -7,6 +7,7 @@ import { log } from './log.ts';
 import { getProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
 import { braveKey } from './settings.ts';
+import { localDay, weekInMonth } from './time.ts';
 
 // Companies looked up again on request (Impostazioni): the ones already found before a Brave Search key was
 // set were never searched on the web. One Brave search each, within the month's budget, one at a time.
@@ -17,10 +18,15 @@ let note: string | null = null;
 
 export const companyRefreshProgress = () => progress;
 
-const left = () => {
-  const { used, monthly } = braveUsage();
-  return Math.max(0, monthly - used);
-};
+/** Brave searches still allowed this week (the week's share of the month) */
+const left = () => braveLeft();
+
+/** "lunedì 7 dicembre": when this week's share starts again (a new week, or a new month) */
+function nextWeekText(): string {
+  const w = weekInMonth(localDay(new Date()));
+  const [y, m, d] = w.start.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + w.days)).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
 
 export function companyRefreshPlan(): CompanyRefreshPlan {
   return {
@@ -52,7 +58,12 @@ export async function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { o
   // Without the AI the results would be lost (they can't be kept, only its summary)
   if (!(await llmHealthy())) return "L'AI non risponde: riprova quando è tornata (lo vedi in Stato)";
   const budget = left();
-  if (budget === 0) return 'Le ricerche Brave di questo mese sono finite: riprendono il primo del mese';
+  if (budget === 0) {
+    const { used, monthly } = braveUsage();
+    return used >= monthly
+      ? 'Le ricerche Brave di questo mese sono finite: riprendono il primo del mese'
+      : `Le ricerche Brave di questa settimana sono finite: riprendono ${nextWeekText()}`;
+  }
   const todo = companiesToRefresh(scope).slice(0, budget);
   if (!todo.length) return 'Nessuna azienda da cercare: sono già state cercate tutte';
   progress = { done: 0, total: todo.length };
@@ -98,8 +109,11 @@ export async function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { o
         if (requeued) onRequeued();
         progress = { done: progress!.done + 1, total: progress!.total };
         onProgress();
-        // The month's searches ran out meanwhile (the scorer uses them too)
-        if (left() === 0) break;
+        // Today's searches ran out meanwhile (the scorer uses them too)
+        if (left() === 0) {
+          if (progress!.done < progress!.total) note = `Finite le ricerche Brave di questa settimana: le altre aziende da ${nextWeekText()}.`;
+          break;
+        }
       }
       log(`[companies] ${progress?.done ?? 0} companies looked up again`);
     } finally {

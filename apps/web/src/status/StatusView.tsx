@@ -259,9 +259,9 @@ export function StatusView(props: {
             <div className="section">
               <h3>Limiti gratuiti</h3>
               {status.usage.brave && (
-                <Meter label="Brave Search, ricerche questo mese" used={status.usage.brave.used} max={status.usage.brave.max}
-                  hint="Servono per le informazioni sulle aziende. Ripartono da zero il primo del mese."
-                  over="Finite per questo mese: fino al primo le aziende si cercano solo sul loro sito e su Wikipedia." />
+                <Meter label="Brave Search, ricerche questa settimana" used={status.usage.brave.week} max={status.usage.brave.weekly}
+                  hint={`Servono per le informazioni sulle aziende. Questo mese: ${status.usage.brave.used} di ${status.usage.brave.max}, distribuite sulle settimane.`}
+                  over="Finite per questa settimana: fino a lunedì le aziende si cercano solo sul loro sito e su Wikipedia." />
               )}
               {status.usage.adzuna && (
                 <Meter label="Adzuna, ricerche oggi" used={status.usage.adzuna.used} max={status.usage.adzuna.max}

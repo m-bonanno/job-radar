@@ -342,10 +342,11 @@ export type SettingSource = 'app' | 'env' | null;
 export interface AppSettings {
   jooble: { source: SettingSource };
   /**
-   * used / monthly: Brave searches made this month, and the most Job Radar makes; refreshMonths: after how
-   * many months a company is searched on Brave again (0: never)
+   * used / monthly: Brave searches made this month, and the most Job Radar makes; week / weekly: made this week,
+   * and this week's share of the month; refreshMonths: after how many months a company is searched on Brave
+   * again (0: never)
    */
-  brave: { source: SettingSource; used: number; monthly: number; refreshMonths: number };
+  brave: { source: SettingSource; used: number; monthly: number; week: number; weekly: number; refreshMonths: number };
   /** everyHours: chosen interval between searches (null: as often as the free limit allows); minHours: that limit */
   adzuna: { appId: SettingSource; appKey: SettingSource; everyHours: number | null; minHours: number };
   telegram: { token: SettingSource; chatId: SettingSource };
@@ -406,8 +407,14 @@ export interface Status {
   /** model: the model's name (catalog label or file); msPerPosting: median time per posting, null before 3 */
   llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null };
   pending: number;
-  /** Limited free services: used and maximum (Brave this month, Adzuna today); null when not in use */
-  usage: { brave: { used: number; max: number } | null; adzuna: { used: number; max: number } | null };
+  /**
+   * Limited free services: used and maximum (Brave this month, with this week's share; Adzuna today); null
+   * when not in use
+   */
+  usage: {
+    brave: { used: number; max: number; week: number; weekly: number } | null;
+    adzuna: { used: number; max: number } | null;
+  };
   /** What happened since local midnight and in the last 7 days, all profiles together */
   recent: { today: Recap; week: Recap };
   telegram: {
@@ -480,7 +487,7 @@ export type CompanyRefreshScope = 'saved' | 'good' | 'all';
 export interface CompanyRefreshPlan {
   /** Companies never searched on Brave, for each choice */
   counts: Record<CompanyRefreshScope, number>;
-  /** Brave searches left this month */
+  /** Brave searches left this week (its share of the month) */
   left: number;
   running: { done: number; total: number } | null;
   /** Why the last run stopped early (Italian), null when it ended normally */
