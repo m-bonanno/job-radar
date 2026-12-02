@@ -114,7 +114,7 @@ export function TelegramSettings(props: {
           {props.note && <p className="hint bad">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</p>}
           <p className="hint">
             {notify.brief
-              ? "Su Telegram arrivano solo titolo, azienda, luogo, punteggio e link: niente motivi dell'AI, che parlano del CV."
+              ? "Su Telegram arrivano solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
               : "I messaggi contengono anche i motivi dell'AI, che citano il nome e le esperienze del CV: passano dai server di Telegram."}
           </p>
         </>

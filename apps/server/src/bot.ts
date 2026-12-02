@@ -11,7 +11,7 @@ import { log } from './log.ts';
 import { quietDayMessage } from './messages.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
-import { telegramChatId, telegramToken } from './settings.ts';
+import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
 import {
   botCall, chatOf, digestMessage, jobKeyboard, jobMessage, messageExists, sendTelegram, setKeyboard, telegramReady,
   type ButtonAction, type Keyboard,
@@ -199,11 +199,11 @@ export const buttonsNote = () => buttonsProblem;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-// Channels and groups the bot was added to, seen in its updates: Settings offers them, so nobody has to
-// find a private channel's "-100…" number by hand
+// Channels and groups the bot was added to, and private chats with it, seen in its updates: Settings offers
+// them, so nobody has to find a private channel's "-100…" number (or their own user id) by hand
 interface SeenChat { id: string; title: string; type: string }
 const SEEN_KEY = 'telegram:seenChats';
-type ChatRef = { id: number; title?: string; type?: string; username?: string };
+type ChatRef = { id: number; title?: string; type?: string; username?: string; first_name?: string };
 function stored(): SeenChat[] {
   try {
     return JSON.parse(getSetting(SEEN_KEY) ?? '[]') as SeenChat[];
@@ -211,25 +211,38 @@ function stored(): SeenChat[] {
     return []; // start over
   }
 }
-function remember(chat: ChatRef | undefined): void {
-  if (!chat || !['channel', 'group', 'supergroup'].includes(chat.type ?? '')) return;
-  const entry = { id: String(chat.id), title: chat.title ?? chat.username ?? String(chat.id), type: chat.type! };
-  setSetting(SEEN_KEY, JSON.stringify([entry, ...stored().filter((c) => c.id !== entry.id)].slice(0, 5)));
+/** Keep a chat the bot saw (the most recent 8) */
+export function remember(chat: ChatRef | undefined): void {
+  if (!chat || !['channel', 'group', 'supergroup', 'private'].includes(chat.type ?? '')) return;
+  const title = chat.title ?? chat.first_name ?? (chat.username ? `@${chat.username}` : String(chat.id));
+  const entry = { id: String(chat.id), title, type: chat.type! };
+  setSetting(SEEN_KEY, JSON.stringify([entry, ...stored().filter((c) => c.id !== entry.id)].slice(0, 8)));
 }
-/** The chats seen, marking the one set in Impostazioni: the UI names it by its title, never by its id */
-export function seenChats(): TelegramChat[] {
+
+/** When Impostazioni last asked for the chats: meanwhile the bot reads its updates, to find new ones */
+let chatsWantedAt = 0;
+
+/**
+ * The chats seen, marking the channel set in Impostazioni and the chat for technical warnings: the UI names
+ * them by their title, never by their id
+ */
+export function seenChats(now = Date.now()): TelegramChat[] {
+  chatsWantedAt = now;
   const current = telegramChatId()?.trim();
-  return stored().map((c) => ({ ...c, current: c.id === current }));
+  const warnings = telegramWarnChatId();
+  return stored().map((c) => ({ ...c, current: c.id === current, warnings: c.id === warnings }));
 }
 
 /**
  * Read the bot's updates for as long as the server runs: button presses while some profile has alerts on,
- * and, while the channel isn't set yet, the channels the bot is added to
+ * and, while the channel isn't set yet or Impostazioni looks for chats, the chats the bot is added to or
+ * written in
  */
 async function pollButtons(): Promise<never> {
   let offset = 0;
   for (;;) {
-    if (!telegramToken() || (telegramChatId() && !listProfiles().some((p) => p.notify.telegram && telegramReady(p)))) {
+    const looking = !telegramChatId() || Date.now() - chatsWantedAt < 5 * 60_000;
+    if (!telegramToken() || (!looking && !listProfiles().some((p) => p.notify.telegram && telegramReady(p)))) {
       buttonsProblem = undefined;
       await sleep(60_000);
       continue;
@@ -287,8 +300,8 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
     const id = await sendTelegram(digestMessage(jobs, profile), undefined, chatOf(profile));
     for (const m of jobs) markNotified(m.jobId, profile.id, id);
     broadcast('jobs', { profileId: profile.id });
-  } else {
-    // Nothing new is said too: silence would look the same as a radar that stopped
+  } else if (!getSetting(profileKey('stoppedTold', profile.id))) {
+    // Nothing new is said too: silence would look the same as a radar that stopped (unless it did, and was told)
     await sendTelegram(quietDayMessage(jobsSince(new Date(Date.now() - 86_400_000).toISOString())), undefined, chatOf(profile));
   }
   setSetting(digestKey(profile.id), today);
