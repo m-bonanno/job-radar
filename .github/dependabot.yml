@@ -1,0 +1,40 @@
+# Dependency updates as pull requests in our commit format (the title check and semantic-release read
+# them): an app dependency's update is a fix and makes a release, tools and actions don't.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    commit-message:
+      prefix: fix
+      prefix-development: build
+      include: scope
+    groups:
+      app:
+        dependency-type: production
+      tools:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+    commit-message:
+      prefix: fix
+      include: scope
