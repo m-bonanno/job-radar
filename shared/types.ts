@@ -501,8 +501,10 @@ export interface Status {
    * when not in use
    */
   usage: {
-    brave: { used: number; max: number; week: number; weekly: number } | null;
-    adzuna: { used: number; max: number } | null;
+    /** resetAt: when this week's share starts again (the local midnight after the week's last day) */
+    brave: { used: number; max: number; week: number; weekly: number; resetAt: string } | null;
+    /** resetAt: the next local midnight, when the day's count starts again */
+    adzuna: { used: number; max: number; resetAt: string } | null;
   };
   /** What happened since local midnight and in the last 7 days, all profiles together */
   recent: { today: Recap; week: Recap };

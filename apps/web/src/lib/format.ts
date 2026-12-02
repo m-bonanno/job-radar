@@ -12,6 +12,23 @@ export function timeAgo(iso: string | null, now = Date.now()): string {
   return d === 1 ? 'ieri' : `${d} giorni fa`;
 }
 
+/** How long until a moment, in words: "3 giorni e 9 ore", "7 ore e 20 minuti", "20 minuti", "meno di un minuto" */
+export function timeUntil(iso: string, now = Date.now()): string {
+  const min = Math.max(0, Math.floor((Date.parse(iso) - now) / 60_000));
+  if (min < 1) return 'meno di un minuto';
+  const days = Math.floor(min / 1440);
+  const hours = Math.floor((min % 1440) / 60);
+  const minutes = min % 60;
+  const words = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  if (days > 0) return hours > 0 ? `${words(days, 'giorno', 'giorni')} e ${words(hours, 'ora', 'ore')}` : words(days, 'giorno', 'giorni');
+  if (hours > 0) return minutes > 0 ? `${words(hours, 'ora', 'ore')} e ${words(minutes, 'minuto', 'minuti')}` : words(hours, 'ora', 'ore');
+  return words(minutes, 'minuto', 'minuti');
+}
+
+/** The day a counter restarts at midnight: "lunedì 7" (local time of the browser) */
+export const restartDay = (iso: string): string =>
+  new Date(iso).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric' });
+
 /** "15:40" (local time) */
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 

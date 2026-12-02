@@ -5,7 +5,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
-import { clock, plural, timeAgo } from '../lib/format.ts';
+import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
 // What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits.
@@ -265,12 +265,13 @@ export function StatusView(props: {
               <h3>Limiti gratuiti</h3>
               {status.usage.brave && (
                 <Meter label="Brave Search, ricerche questa settimana" used={status.usage.brave.week} max={status.usage.brave.weekly}
-                  hint={`Servono per le informazioni sulle aziende. Questo mese: ${status.usage.brave.used} di ${status.usage.brave.max}, distribuite sulle settimane.`}
-                  over="Finite per questa settimana: fino a lunedì le aziende si cercano solo sul loro sito e su Wikipedia." />
+                  hint={`Ripartono ${restartDay(status.usage.brave.resetAt)} alle 0:00, tra ${timeUntil(status.usage.brave.resetAt)}. Servono per le informazioni sulle aziende. Questo mese: ${status.usage.brave.used} di ${status.usage.brave.max}, distribuite sulle settimane.`}
+                  over={`Finite per questa settimana: fino a ${restartDay(status.usage.brave.resetAt)} (tra ${timeUntil(status.usage.brave.resetAt)}) le aziende si cercano solo sul loro sito e su Wikipedia.`} />
               )}
               {status.usage.adzuna && (
                 <Meter label="Adzuna, ricerche oggi" used={status.usage.adzuna.used} max={status.usage.adzuna.max}
-                  hint="Ripartono da zero a mezzanotte." over="Finite per oggi: Adzuna riprende domani." />
+                  hint={`Ripartono da zero a mezzanotte, tra ${timeUntil(status.usage.adzuna.resetAt)}.`}
+                  over={`Finite per oggi: Adzuna riprende a mezzanotte, tra ${timeUntil(status.usage.adzuna.resetAt)}.`} />
               )}
             </div>
           )}
