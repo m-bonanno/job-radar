@@ -45,5 +45,6 @@ Keep the code generic: no names, places or preferences of a specific candidate i
 - Conventional Commits enforced by commitlint (husky `commit-msg` hook): types feat, fix, hotfix, refactor, test, chore, docs, style, perf, ci, build, release, revert; **subject all lower case**; header ≤ 100 chars. End messages with the Co-Authored-By line.
 - Avoid `!` / `BREAKING CHANGE` unless really intended: it bumps the major version.
 - Every push to `main` runs `.github/workflows/release.yml`: typecheck + build, then semantic-release tags `vX.Y.Z` and creates the GitHub release (feat → minor, fix → patch). `package.json` versions are not bumped; the app reads the latest git tag (`git fetch --tags` after a release, then restart).
+- Every issue and pull request has an assignee from the moment it is created or taken (`--assignee m-bonanno` for work done by Claude, agents included; `gh pr edit` fails on this repo, use `gh api -X POST repos/m-bonanno/job-radar/issues/<n>/assignees -f 'assignees[]=m-bonanno'`), and a pull request carries its issue's labels.
 - **Don't push yourself**: the owner runs `git push` (pushing to main publishes a release). Commit locally and ask.
 - Keep `conventional-changelog-conventionalcommits` on `^9` (v10 breaks semantic-release 25's notes).
