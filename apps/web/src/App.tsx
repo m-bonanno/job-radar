@@ -12,25 +12,20 @@ import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
+import { MainNav, ManageNav } from './components/SectionNav.tsx';
 import { revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
+import { hashOf, isManage, manageTarget, TAB_LABEL, tabFromHash, troubleOf, type ManageTab, type Tab } from './lib/nav.ts';
 import type { SectionId } from './lib/sections.ts';
 import { readShot } from './lib/shot.ts';
 
-type Tab = 'jobs' | 'profile' | 'settings' | 'status';
-const TABS: Tab[] = ['jobs', 'profile', 'settings', 'status'];
-
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
-
-/** The section in the address ("#profilo"), so a reload or a bookmark opens it */
-const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };
-const tabFromHash = (): Tab => TABS.find((t) => `#${HASH[t]}` === window.location.hash) ?? 'jobs';
 
 /** ?static=1: the screenshot view of the demo (lib/shot.ts) */
 const SHOT = readShot(window.location.search);
 
 export function App() {
-  const [tab, setTabState] = useState<Tab>(tabFromHash);
+  const [tab, setTabState] = useState<Tab>(() => tabFromHash(window.location.hash));
   const [creating, setCreating] = useState(false);
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
@@ -42,18 +37,28 @@ export function App() {
     if (t === tab) return true;
     if (!confirmLeave()) return false;
     setTabState(t);
-    window.history.replaceState(null, '', `#${HASH[t]}`);
+    window.history.replaceState(null, '', hashOf(t));
     return true;
+  };
+  // A tab of the header (or the strip under it): that page, never the new profile's form
+  const open = (t: Tab) => {
+    setTab(t);
+    setCreating(false);
   };
   // A link to a part of another tab: open it, then scroll to that section once it is on screen
   const go = (t: Tab, section?: SectionId) => {
     if (setTab(t) && section) revealSection(section);
   };
+  // The page of «Gestione» seen last (however it was reached), where the gear goes back to
+  const lastManage = useRef<ManageTab>(undefined);
+  useEffect(() => {
+    if (isManage(tab)) lastManage.current = tab;
+  }, [tab]);
   const setProfileId = (id: string) => {
     if (id !== profileId && confirmLeave()) switchProfile(id);
   };
   useEffect(() => {
-    const onHash = () => setTabState(tabFromHash());
+    const onHash = () => setTabState(tabFromHash(window.location.hash));
     const onUnload = (e: BeforeUnloadEvent) => {
       if (hasUnsaved()) e.preventDefault();
     };
@@ -91,15 +96,12 @@ export function App() {
   );
   // The same rule as «Stato»: the live queue first, then the last check of the status
   const aiDown = status !== undefined && aiState(activity?.queue.phase, status.llm.healthy) === 'down';
-  const problems = status?.problems.length ?? 0;
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'jobs', label: 'Annunci' },
-    { id: 'profile', label: 'Profilo' },
-    { id: 'settings', label: 'Impostazioni' },
-    { id: 'status', label: 'Stato' },
-  ];
+  // The red dot on «Gestione» and on its «Stato»
+  const trouble = troubleOf(aiDown, status?.problems.length ?? 0, SHOT.static);
+  // On one of its pages the gear keeps it, like any tab already open
+  const openManage = () => open(isManage(tab) ? tab : manageTarget(trouble, lastManage.current));
   // The browser tab's title names the section on screen (on load, on a click and on a change of address)
-  const tabLabel = tabs.find((t) => t.id === tab)!.label;
+  const tabLabel = TAB_LABEL[tab];
   useEffect(() => {
     document.title = pageTitle(tabLabel);
   }, [tabLabel]);
@@ -119,27 +121,13 @@ export function App() {
             profile && <span className="who">per {profile.name}</span>
           )}
         </div>
-        <nav className="nav" aria-label="Sezioni">
-          {tabs.map((t) => (
-            <button key={t.id} type="button" className="nav-item" aria-current={tab === t.id ? 'page' : undefined}
-              onClick={() => { setTab(t.id); setCreating(false); }}>
-              {t.label}
-              {t.id === 'status' && (aiDown || problems > 0) && !SHOT.static && (
-                <span className="dot bad" title={aiDown ? 'AI non raggiungibile' : 'Qualcosa non funziona: vedi Stato'}>
-                  <span className="sr-only">: {aiDown ? 'AI non raggiungibile' : 'qualcosa non funziona'}</span>
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
+        <MainNav tab={tab} trouble={trouble} onOpen={open} onManage={openManage} />
         <span className={`live ${live ? 'on' : ''}`} title={live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}>
           <span className="dot" aria-hidden="true" />
           <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
         </span>
        </div>
-       {!SHOT.static && (
-         <ActivityStrip activity={activity} live={live} onOpen={() => { setTab('status'); setCreating(false); }} />
-       )}
+       {!SHOT.static && <ActivityStrip activity={activity} live={live} onOpen={() => open('status')} />}
       </header>
 
       <div className="app">
@@ -162,6 +150,7 @@ export function App() {
 
       <TransitContext.Provider value={status?.transit.available ?? false}>
       <main>
+        {isManage(tab) && <ManageNav tab={tab} trouble={trouble} onOpen={open} />}
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (

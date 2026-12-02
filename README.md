@@ -60,8 +60,10 @@ channel is a mock (nothing was sent).</sub>
   (changeable in Impostazioni).
 - **Web page**: a live list with the new postings since your last visit on top, filters, saved postings,
   applications with reminders to follow up, cover letters written from the CV (formal or friendly, short or
-  detailed), postings added by hand (text or link). A strip under the header says what is running in the
-  background; «Stato» shows everything (sources, next searches, today and the last 7 days, the AI, free limits).
+  detailed), postings added by hand (text or link). The person looking for work has two tabs, Annunci and
+  Profilo; Impostazioni and Stato, for whoever installed Job Radar, sit behind the «Gestione» gear, which shows a
+  red dot when something stops working. A strip under the header says what is running in the background;
+  «Stato» shows everything (sources, next searches, today and the last 7 days, the AI, free limits).
   Light or dark theme in Impostazioni → Aspetto.
 - **Telegram**: one message per posting with buttons, or one summary a day; reminders for applications without an
   answer; a summary every Monday; a warning when something stops working. Something arrives every day (with a
