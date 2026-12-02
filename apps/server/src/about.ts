@@ -16,12 +16,20 @@ export { companyDomain };
 // posting's contact email or a link in it), its Italian Wikipedia page, and, with a Brave Search
 // key, a web search. Only the company name (and town) or the company's own site go out. The local
 // AI then sums it up in a sentence or two, used in the card and as evidence for the trust rating.
-// Brave's terms don't allow storing search results: they are used for the summary and then dropped.
+// Brave's terms don't allow storing search results: they are used for the summary and then dropped
+// (held in memory for a day when the AI couldn't sum them up, never in the database).
 // The scorer reads only what costs nothing (website, Wikipedia); the Brave search and the summary go to the
 // employers of the postings that fit.
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
+/** The employer looked up: its name, the town it is searched with, and the key its lookups are cached under */
+export interface Employer {
+  key: string;
+  name: string;
+  town: string;
+}
 
 // ---- the company's website ---------------------------------------------------------------
 
@@ -170,6 +178,51 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
   return found.filter((r) => mentionsPlace(`${r.title} ${r.snippet} ${r.url}`, town));
 }
 
+type Web = NonNullable<CompanyInfo['web']>;
+
+/** Brave's results: `at` is when Brave was asked; `held`, kept from a search whose summary failed */
+interface Results {
+  web: Web;
+  at: string;
+  held?: boolean;
+}
+
+/**
+ * Brave's results that the AI couldn't sum up, by employer key, for the next summary of that employer: in memory
+ * only (Brave's terms don't allow storing them), for a day at most, the oldest dropped first. After a restart the
+ * summary is made from the website and Wikipedia.
+ */
+const HELD_MS = 86_400_000;
+const HELD_MAX = 100;
+const held = new Map<string, { web: Web; at: string }>();
+
+const heldFresh = (h: { at: string }, now: number) => now - Date.parse(h.at) < HELD_MS;
+
+function hold(key: string, web: Web, at: string): void {
+  const now = Date.now();
+  held.delete(key);
+  for (const [k, h] of held) if (!heldFresh(h, now)) held.delete(k);
+  held.set(key, { web, at });
+  // A Map keeps the order of insertion: the first ones are the oldest
+  for (const k of held.keys()) {
+    if (held.size <= HELD_MAX) break;
+    held.delete(k);
+  }
+}
+
+/** Results held for this employer, taken out (a summary that fails again holds them again) */
+function takeHeld(key: string): Results | undefined {
+  const h = held.get(key);
+  held.delete(key);
+  return h && heldFresh(h, Date.now()) ? { ...h, held: true } : undefined;
+}
+
+/** Are Brave's results waiting in memory for this employer's summary? */
+export function hasHeldResults(key: string): boolean {
+  const h = held.get(key);
+  return !!h && heldFresh(h, Date.now());
+}
+
 const POSTING_WORDS = new RegExp([
   'offert[ae] di lavoro', 'annunc[io] di lavoro', 'lavora con noi', 'lavorare con noi', 'posizion[ei] apert[ae]', '\\bcandidat\\w*',
   '\\bcurriculum\\b', '\\bcareers?\\b', '\\bcarriere\\b', '\\bhiring\\b', '\\bassumiamo\\b', '\\bassunzion\\w*',
@@ -260,31 +313,38 @@ async function readFree(company: string, posting: string, previous: CompanyInfo 
 }
 
 /**
- * Brave's results `web` (undefined: not asked, or it failed) and the AI's summary of all that is known, into
- * `info`; `at` is when Brave was asked.
+ * Brave's results (undefined: not asked, it failed, or none held) and the AI's summary of all that is known, into
+ * `info`
  */
-async function sumUp(company: string, town: string, info: CompanyInfo, web: CompanyInfo['web'], at: string, context?: AboutContext): Promise<CompanyInfo> {
-  const before = { braveAt: info.braveAt, about: info.about };
-  // Asked (even with no results): this company won't be offered for another Brave search
-  if (web !== undefined) info.braveAt = at;
+async function sumUp(employer: Employer, info: CompanyInfo, results: Results | undefined, context?: AboutContext): Promise<CompanyInfo> {
+  // Asked (even with no results): this company won't be offered for another Brave search, whatever becomes of
+  // the summary (searched is searched). Held results were counted when they were asked for.
+  if (results && !results.held) info.braveAt = results.at;
   // Nothing new to sum up: the summary stays as it was, without asking the AI again (and without feeding the old
   // summary back to it, which would only repeat and drift)
-  if (web === undefined && info.summarized) return info;
-  info.web = web;
+  if (!results && info.summarized) return info;
+  const before = info.about;
+  info.web = results?.web;
   delete info.about;
   delete info.summarized;
-  await summarize(company, town, info, context);
-  // The AI didn't answer: what Brave found can't be kept, so the company isn't marked as searched (it is
-  // searched again later) and the summary it had stays
+  await summarize(employer.name, employer.town, info, context);
   if (info.summarized === false) {
-    if (before.braveAt) info.braveAt = before.braveAt;
-    else delete info.braveAt;
-    if (before.about) info.about = before.about;
+    // The AI didn't answer: the summary it had stays, and what Brave found waits in memory for the next attempt
+    if (before) info.about = before;
+    if (results?.web.length) hold(employer.key, results.web, results.at);
   }
   // Search results are not kept (Brave's terms): only the summary made from them
   delete info.web;
   return info;
 }
+
+/** Brave's answer, or else what it found earlier for a summary that failed */
+const resultsOf = (employer: Employer, web: Web | undefined, at: string): Results | undefined => {
+  if (web === undefined) return takeHeld(employer.key);
+  // Newer results replace held ones
+  held.delete(employer.key);
+  return { web, at };
+};
 
 /**
  * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Brave is asked when
@@ -292,15 +352,15 @@ async function sumUp(company: string, town: string, info: CompanyInfo, web: Comp
  * found (then it isn't cached and is tried again later).
  */
 export async function lookupCompanyInfo(
-  company: string, town: string, posting: string, previous?: CompanyInfo, forceBrave = false, context?: AboutContext,
+  employer: Employer, posting: string, previous?: CompanyInfo, forceBrave = false, context?: AboutContext,
 ): Promise<CompanyInfo> {
-  const { attempt, failures } = attempts(company);
-  const info = await readFree(company, posting, previous, attempt);
+  const { attempt, failures } = attempts(employer.name);
+  const info = await readFree(employer.name, posting, previous, attempt);
   // Brave again only after the interval chosen in Impostazioni (3 months unless set): meanwhile what it found
   // lives on in the previous summary
-  const web = forceBrave || braveDue(previous?.braveAt) ? await attempt(() => braveSearch(company, town)) : undefined;
+  const web = forceBrave || braveDue(previous?.braveAt) ? await attempt(() => braveSearch(employer.name, employer.town)) : undefined;
   if (failures.length && !info.site && !info.wiki && !web) throw failures[0];
-  return sumUp(company, town, info, web, info.checkedAt, context);
+  return sumUp(employer, info, resultsOf(employer, web, info.checkedAt), context);
 }
 
 /**
@@ -316,13 +376,14 @@ export async function freeLookup(company: string, posting: string, previous?: Co
 
 /**
  * For a posting that fits: what the scorer doesn't spend, added to what is cached. A Brave search when `brave`
- * (the caller checked its interval and budget) and the AI's summary when there is anything new to sum up.
+ * (the caller checked its interval and budget), else the results held from a search whose summary failed, and
+ * the AI's summary when there is anything new to sum up.
  */
-export async function completeInfo(company: string, town: string, cached: CompanyInfo, brave: boolean, context?: AboutContext): Promise<CompanyInfo> {
+export async function completeInfo(employer: Employer, cached: CompanyInfo, brave: boolean, context?: AboutContext): Promise<CompanyInfo> {
   const at = new Date().toISOString();
-  const { attempt } = attempts(company);
-  const web = brave ? await attempt(() => braveSearch(company, town)) : undefined;
-  return sumUp(company, town, { ...cached }, web, at, context);
+  const { attempt } = attempts(employer.name);
+  const web = brave ? await attempt(() => braveSearch(employer.name, employer.town)) : undefined;
+  return sumUp(employer, { ...cached }, resultsOf(employer, web, at), context);
 }
 
 /**

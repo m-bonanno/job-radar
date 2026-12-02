@@ -67,6 +67,29 @@ export function getCompanyInfo(key: string): CompanyInfo | undefined {
   return r ? (JSON.parse(r.info) as CompanyInfo) : undefined;
 }
 
+/**
+ * Lookups of other employers (other keys) searched on Brave that may be the same company: the same Wikipedia
+ * page, or one of these domains in their website's address or in the one they couldn't read. A rough cut by
+ * text: the caller checks each one.
+ */
+export function companyInfosLike(key: string, like: { domains: string[]; wiki?: string }): CompanyInfo[] {
+  const terms: string[] = [];
+  const args: string[] = [];
+  if (like.wiki) {
+    terms.push(`json_extract(info, '$.wiki.title') = ?`);
+    args.push(like.wiki);
+  }
+  for (const domain of like.domains) {
+    terms.push(`instr(json_extract(info, '$.site.url'), ?) > 0`, `json_extract(info, '$.siteTried.domain') = ?`);
+    args.push(domain, domain);
+  }
+  if (!terms.length) return [];
+  const rows = db.prepare(
+    `SELECT info FROM company_info WHERE key <> ? AND json_extract(info, '$.braveAt') IS NOT NULL AND (${terms.join(' OR ')})`,
+  ).all(key, ...args) as { info: string }[];
+  return rows.map((r) => JSON.parse(r.info) as CompanyInfo);
+}
+
 const REFRESH_SCOPE: Record<CompanyRefreshScope, string> = {
   saved: `m.user_state IN ('saved', 'applied')`,
   good: `m.status = 'scored' AND m.score >= ${SCORE_OK} AND m.user_state <> 'hidden'`,
