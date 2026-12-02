@@ -148,6 +148,8 @@ export interface CompanyInfo {
   checkedAt: string;
   /** Its own website, when the posting's contact email or a link names it */
   site?: { url: string; title?: string; description?: string; text?: string };
+  /** A website named by a posting that couldn't be read, and when: not tried again for a while */
+  siteTried?: { domain: string; at: string };
   /** Its Italian Wikipedia page */
   wiki?: { title: string; description?: string; extract: string; url: string };
   /** Web search results (Brave Search, only with the user's key; not kept) */
@@ -401,6 +403,19 @@ export interface SourceStatus {
   pausedUntil: string | null;
   /** When it searches next: its last search plus its interval, or the end of a pause; null when off or searching */
   nextRunAt: string | null;
+  health: SourceHealth;
+}
+
+/**
+ * How a source is doing, worked out once on the server. partial: its last run worked, but some searches
+ * failed; failing: its last run failed entirely.
+ */
+export interface SourceHealth {
+  state: 'off' | 'nokey' | 'searching' | 'paused' | 'partial' | 'failing' | 'ok';
+  /** A few words next to the dot ("Attiva", "In pausa") */
+  label: string;
+  /** What is going on and whether to do anything, in plain words; null when there is nothing to add */
+  note: string | null;
 }
 
 export type ScorerState = 'idle' | 'scoring' | 'llm-down';

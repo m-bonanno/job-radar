@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+// The database on a scratch folder, and no request ever leaves: fetch is replaced below
+process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
+process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
+const { askJson, LlmQueue, llmIdle, retryRequest, scoreJob, withLlm } = await import('../src/scorer.ts');
+import type { LlmRequest } from '../src/scorer.ts';
+import type { JobRow } from '../src/db.ts';
+import type { Profile } from '../src/types.ts';
+
+const realFetch = globalThis.fetch;
+after(() => {
+  globalThis.fetch = realFetch;
+});
+
+/** Fetch replaced by a fake LLM server: answers in order, each request waits for `gate` if given */
+function fakeLlm(answers: { content?: string; finish?: string }[], gate?: Promise<void>) {
+  const bodies: LlmRequest[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)) as LlmRequest);
+    const answer = answers[bodies.length - 1] ?? answers.at(-1)!;
+    if (gate) await gate;
+    return new Response(JSON.stringify({ choices: [{ finish_reason: answer.finish ?? 'stop', message: { content: answer.content ?? '{}' } }] }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+  return bodies;
+}
+
+const tick = () => new Promise((r) => setImmediate(r));
+
+describe('the queue in front of the LLM', () => {
+  it('serves the user first, then the scorer, then background work, each in order of arrival', async () => {
+    const queue = new LlmQueue(() => 1);
+    const order: string[] = [];
+    const first = await queue.acquire('background');
+    const waiting = (['background', 'scoring', 'user', 'scoring', 'user'] as const).map((p, i) =>
+      queue.acquire(p).then((release) => {
+        order.push(`${p}${i}`);
+        release();
+      }));
+    await tick();
+    assert.deepEqual(order, [], 'nobody starts while the slot is busy');
+    assert.equal(queue.idle, false);
+    first();
+    await Promise.all(waiting);
+    assert.deepEqual(order, ['user2', 'user4', 'scoring1', 'scoring3', 'background0']);
+    assert.equal(queue.idle, true);
+  });
+
+  it('sends as many at a time as the server has slots, and frees a slot only once', async () => {
+    const queue = new LlmQueue(() => 2);
+    const a = await queue.acquire('background');
+    const b = await queue.acquire('background');
+    let third = false;
+    const c = queue.acquire('user').then((release) => {
+      third = true;
+      return release;
+    });
+    await tick();
+    assert.equal(third, false);
+    a();
+    a(); // a second call frees nothing more
+    await tick();
+    assert.equal(third, true);
+    let fourth = false;
+    void queue.acquire('user').then(() => {
+      fourth = true;
+    });
+    await tick();
+    assert.equal(fourth, false, 'b and c still hold both slots');
+    b();
+    (await c)();
+  });
+
+  it('sends a request only when its turn comes, the most urgent first', async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    const bodies = fakeLlm([{ content: '{"n":1}' }], gate);
+    const schema = { type: 'object' };
+    const running = askJson('s', 'background 1', 'x', schema);
+    await tick();
+    const queued = [
+      askJson('s', 'background 2', 'x', schema),
+      withLlm({ priority: 'scoring' }, () => askJson('s', 'scoring', 'x', schema)),
+      withLlm({ priority: 'user' }, () => askJson('s', 'user', 'x', schema)),
+    ];
+    await tick();
+    // One at a time: the others wait in the app, not in the server (their timeout hasn't started)
+    assert.equal(bodies.length, 1);
+    assert.equal(llmIdle(), false);
+    open();
+    await Promise.all([running, ...queued]);
+    assert.deepEqual(bodies.map((b) => b.messages[1]!.content), ['background 1', 'user', 'scoring', 'background 2']);
+    assert.equal(llmIdle(), true);
+  });
+});
+
+describe('asking again after a bad answer', () => {
+  const base: LlmRequest = {
+    model: 'm', temperature: 0, seed: 7, max_tokens: 1600, messages: [{ role: 'user', content: 'x' }],
+    chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_schema', json_schema: { name: 'n', schema: {} } },
+  };
+
+  it('gives a cut-off answer more room, and a malformed one another seed and a little noise', () => {
+    assert.deepEqual(retryRequest(base, true), { ...base, max_tokens: 2400 });
+    assert.deepEqual(retryRequest(base, false), { ...base, seed: 8, temperature: 0.2 });
+    // The prompt never changes
+    assert.deepEqual(retryRequest(base, false).messages, base.messages);
+  });
+
+  it('does it in askJson too', async () => {
+    const bodies = fakeLlm([{ content: '{"a":', finish: 'length' }, { content: '{"a":1}' }]);
+    assert.deepEqual(await askJson('s', 'u', 'x', { type: 'object' }, 300), { a: 1 });
+    assert.equal(bodies[1]!.max_tokens, 450);
+    const again = fakeLlm([{ content: 'not json' }, { content: '{"a":2}' }]);
+    assert.deepEqual(await askJson('s', 'u', 'x', { type: 'object' }, 300), { a: 2 });
+    assert.equal(again[0]!.temperature, 0);
+    assert.equal(again[1]!.temperature, 0.2);
+  });
+
+  it('starts a later scoring attempt from another seed', async () => {
+    const job = {
+      id: 'j', source: 'freehire', source_id: 'j', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho (MI)',
+      description: 'Accoglienza e agenda', url: 'https://example.com/j', contract: null, salary: null, full_text: 1,
+    } as unknown as JobRow;
+    const profile = {
+      id: 'p', name: 'Alex', location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 10, allowedPlaces: ['Rho'] },
+      tracks: [{ id: 'office', label: 'Ufficio', priority: 1, queries: ['segretario'] }], hours: [], shiftsOk: false,
+      exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [], notify: { telegram: false, minScore: 75 },
+    } as unknown as Profile;
+    const answer = { content: JSON.stringify({ roles: ['Segretario/a'], reasons: [], redFlags: [], score: 70, track: 'office', trustNotes: [], trust: 80 }) };
+    const bodies = fakeLlm([answer]);
+    await withLlm({ priority: 'scoring', attempt: 0 }, () => scoreJob(job, profile, 'check', 'distance', 'CV'));
+    await withLlm({ priority: 'scoring', attempt: 2 }, () => scoreJob(job, profile, 'check', 'distance', 'CV'));
+    assert.deepEqual(bodies.map((b) => b.seed), [7, 9]);
+  });
+});

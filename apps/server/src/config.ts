@@ -85,6 +85,8 @@ export const config = {
     model: env('LLM_MODEL') ?? 'local',
     // Sent as "Authorization: Bearer …" (llama-server --api-key, LM Studio, a token-protected server)
     apiKey: env('LLM_API_KEY'),
+    // Requests sent to it at a time (its slots: llama-server -np); the others wait in the app, most urgent first
+    parallel: intEnv('LLM_PARALLEL', 1, 1, 16),
   },
   // OpenStreetMap services (positions of towns and workplaces, zones around a town). Off = no distances.
   osm: {

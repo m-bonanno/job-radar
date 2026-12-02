@@ -5,7 +5,7 @@ import { companiesToRefresh, getCompanyInfo, getJob, getMatch, matchesOfCompany,
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { getProfile } from './profiles.ts';
-import { llmHealthy } from './scorer.ts';
+import { llmHealthy, withLlm } from './scorer.ts';
 import { braveKey } from './settings.ts';
 import { localDay, weekInMonth } from './time.ts';
 
@@ -69,7 +69,8 @@ export async function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { o
   progress = { done: 0, total: todo.length };
   note = null;
   onProgress();
-  void (async () => {
+  // Background work for the AI, even though it was asked for from a page: the scorer and the pages go first
+  void withLlm({ priority: 'background' }, async () => {
     try {
       for (const c of todo) {
         if (!(await llmHealthy())) {
@@ -120,6 +121,6 @@ export async function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { o
       progress = null;
       onProgress();
     }
-  })();
+  });
   return todo.length;
 }

@@ -30,7 +30,11 @@ async function readSite(domain: string): Promise<CompanyInfo['site']> {
         headers: { 'User-Agent': USER_AGENT, Accept: 'text/html', 'Accept-Language': 'it' },
         timeoutMs: 15_000,
       });
-      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) continue;
+      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) {
+        // Not read: the connection is let go now, not when the body would time out
+        await res.body?.cancel().catch(() => undefined);
+        continue;
+      }
       const $ = cheerio.load(await readCapped(res, 1_000_000));
       const meta = (name: string) => $(`meta[name="${name}"], meta[property="${name}"]`).attr('content')?.trim();
       $('script, style, noscript, nav, header, footer, form, svg, iframe').remove();
@@ -194,7 +198,11 @@ export async function lookupCompanyInfo(company: string, town: string, posting: 
     }
   };
   const domain = companyDomain(company, posting);
-  if (domain) info.site = await attempt(() => readSite(domain));
+  if (domain) {
+    info.site = await attempt(() => readSite(domain));
+    // Not read: the next postings naming it don't try again until this lookup expires
+    if (!info.site) info.siteTried = { domain, at: info.checkedAt };
+  }
   // Brave again only after the interval chosen in Impostazioni (3 months unless set): meanwhile what it found
   // lives on in the previous summary
   const earlier: string[] = [];

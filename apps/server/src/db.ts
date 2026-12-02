@@ -495,20 +495,22 @@ export interface PendingMatch {
   query: string | null;
   /** The scorer's results only apply while the match is still at this generation */
   generation: number;
+  /** Failed scoring attempts so far (0 the first time) */
+  attempts: number;
 }
 
 /** Next match waiting for the LLM: newest postings first */
 export function nextPendingMatch(): PendingMatch | undefined {
   const row = db
     .prepare(
-      `SELECT m.profile_id, m.query, m.generation, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
+      `SELECT m.profile_id, m.query, m.generation, m.attempts AS match_attempts, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
        WHERE m.status = 'pending' AND (m.retry_after IS NULL OR m.retry_after < ?)
        ORDER BY j.first_seen_at DESC LIMIT 1`,
     )
-    .get(now()) as (JobRow & { profile_id: string; query: string | null; generation: number }) | undefined;
+    .get(now()) as (JobRow & { profile_id: string; query: string | null; generation: number; match_attempts: number }) | undefined;
   if (!row) return undefined;
-  const { profile_id, query, generation, ...job } = row;
-  return { job: job as JobRow, profileId: profile_id, query, generation };
+  const { profile_id, query, generation, match_attempts, ...job } = row;
+  return { job: job as JobRow, profileId: profile_id, query, generation, attempts: match_attempts };
 }
 
 export function pendingCount(): number {
@@ -1091,8 +1093,14 @@ export function setBusMinutes(jobId: string, profileId: string, minutes: number 
 
 // ---- source status ---------------------------------------------------------
 
-export function recordSourceRun(source: SourceId, found: number, fresh: number, error?: string): void {
+/**
+ * One search run of a source. `ok`: at least one of its searches answered (then last_ok_at moves on, even when
+ * others failed); `error`: what failed in the run, if anything. A run that worked with some errors is "partial":
+ * last_ok_at equals last_run_at and last_error is set.
+ */
+export function recordSourceRun(source: SourceId, run: { found: number; fresh: number; ok: boolean; error?: string }): void {
   const t = now();
+  const { found, fresh, ok, error } = run;
   db.prepare(
     `INSERT INTO source_status (source, last_run_at, last_ok_at, last_error, last_found, last_new, zero_runs)
      VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1102,9 +1110,9 @@ export function recordSourceRun(source: SourceId, found: number, fresh: number, 
        last_error  = excluded.last_error,
        last_found  = excluded.last_found,
        last_new    = excluded.last_new,
-       zero_runs   = CASE WHEN excluded.last_error IS NULL AND excluded.last_found = 0
+       zero_runs   = CASE WHEN excluded.last_ok_at IS NOT NULL AND excluded.last_found = 0
                           THEN source_status.zero_runs + 1 ELSE 0 END`,
-  ).run(source, t, error ? null : t, error ?? null, found, fresh, !error && found === 0 ? 1 : 0);
+  ).run(source, t, ok ? t : null, error ?? null, found, fresh, ok && found === 0 ? 1 : 0);
 }
 
 export interface SourceStatusRow {

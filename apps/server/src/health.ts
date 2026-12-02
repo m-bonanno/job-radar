@@ -1,6 +1,9 @@
 import { TRUST_MIN } from '../../../shared/rules.ts';
-import type { Profile } from '../../../shared/types.ts';
-import { followUpsDue, getSetting, lastNotifyError, pendingCount, setSetting, sourceStatuses, weekStats } from './db.ts';
+import { SOURCES } from '../../../shared/sources.ts';
+import type { Profile, SourceHealth } from '../../../shared/types.ts';
+import {
+  followUpsDue, getSetting, lastNotifyError, pendingCount, setSetting, sourceStatuses, weekStats, type SourceStatusRow,
+} from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { llmDownSince, sources } from './pipeline.ts';
@@ -8,6 +11,7 @@ import { followUpDays } from './applications.ts';
 import { listProfiles } from './profiles.ts';
 import { botCall, chatOf, esc, sendTelegram, telegramConfigured, telegramReady } from './telegram.ts';
 import { telegramChatId, telegramToken } from './settings.ts';
+import type { Source } from './types.ts';
 import { localDay, localHour, localTime, TIME_ZONE } from './time.ts';
 
 // Is the radar working? What stopped and since when, for the status page; a Telegram warning once a day
@@ -34,33 +38,88 @@ export interface Problem {
 
 let telegramProblem: string | undefined;
 
+/** "alle 14:30", "domani alle 9:00", "il 5 dicembre alle 9:00" (local time) */
+export function whenText(ms: number, now = Date.now()): string {
+  const day = localDay(new Date(ms));
+  if (day === localDay(new Date(now))) return `alle ${localTime(ms)}`;
+  if (day === localDay(new Date(now + 24 * HOUR))) return `domani alle ${localTime(ms)}`;
+  return `il ${new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', timeZone: TIME_ZONE })} alle ${localTime(ms)}`;
+}
+
+type SourceRun = Pick<SourceStatusRow, 'last_run_at' | 'last_ok_at' | 'last_error'>;
+
+/**
+ * How a source is doing, for the status page: off, without its key, searching, paused (it resumes by itself),
+ * partial (its last run worked but some searches failed), failing (its last run failed entirely) or ok.
+ */
+export function sourceHealth(
+  s: Pick<Source, 'id' | 'enabled' | 'pausedUntil' | 'pauseNote'>,
+  row: SourceRun | undefined,
+  at: { running: boolean; nextRunAt: string | null; now?: number },
+): SourceHealth {
+  const now = at.now ?? Date.now();
+  if (!s.enabled()) {
+    return SOURCES[s.id]?.needsKey ? { state: 'nokey', label: 'Manca la chiave', note: null } : { state: 'off', label: 'Spenta', note: null };
+  }
+  if (at.running) return { state: 'searching', label: 'Sta cercando…', note: null };
+  const lastOk = row?.last_ok_at ? ` Ultima ricerca riuscita ${ago(now - Date.parse(row.last_ok_at))} fa.` : '';
+  const paused = s.pausedUntil?.() ?? 0;
+  if (paused > now) {
+    return {
+      state: 'paused', label: 'In pausa',
+      note: s.pauseNote ?? `Il sito ha chiesto di rallentare: riprendo da solo ${whenText(paused, now)}. Non serve fare niente.${lastOk}`,
+    };
+  }
+  const error = row?.last_error;
+  if (!row || !error) return { state: 'ok', label: 'Attiva', note: null };
+  const retry = at.nextRunAt ? `: riprovo ${whenText(Date.parse(at.nextRunAt), now)}` : '';
+  if (row.last_ok_at !== null && row.last_ok_at === row.last_run_at) {
+    return { state: 'partial', label: 'Funziona in parte', note: `Alcune ricerche dell'ultimo giro non sono riuscite, le altre sì${retry}.` };
+  }
+  let note = `L'ultima ricerca non è riuscita${retry}.${lastOk}`;
+  if (/\b(401|403)\b/.test(error) && SOURCES[s.id]?.needsKey) note = 'La chiave non funziona: controllala in Impostazioni.';
+  else if (/timeout|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRE|fetch failed|aborted/i.test(error)) {
+    note = 'Il sito non ha risposto: controlla la connessione a internet.';
+  }
+  return { state: 'failing', label: 'Non funziona', note };
+}
+
+/**
+ * A source without a working search for a day (or three of its runs, for sources searched less often), or one
+ * that keeps finding no postings at all. A pause still running is never told on Telegram: it ends by itself.
+ */
+export function sourceProblem(
+  s: Pick<Source, 'id' | 'label' | 'enabled' | 'pollMinutes' | 'pausedUntil'>,
+  row: SourceStatusRow | undefined,
+  now = Date.now(),
+): Problem | undefined {
+  if (!s.enabled() || !row?.last_run_at) return undefined;
+  const lastOk = row.last_ok_at ? Date.parse(row.last_ok_at) : null;
+  const limit = Math.max(24 * HOUR, 3 * s.pollMinutes() * MIN);
+  const paused = s.pausedUntil?.() ?? 0;
+  if (lastOk === null ? row.last_error !== null : now - lastOk > limit) {
+    const since = lastOk === null ? 'nessuna ricerca riuscita finora' : `nessuna ricerca riuscita da ${ago(now - lastOk)}`;
+    const why = paused > now
+      ? s.id === 'jooble'
+        ? ': rifiuta le ricerche per troppe richieste, probabilmente la chiave ha finito la quota (una nuova si chiede su it.jooble.org/api/about)'
+        : `: il sito ha chiesto di rallentare, riprovo alle ${localTime(paused)}`
+      : row.last_error ? ` («${row.last_error.slice(0, 120)}»)` : '';
+    return { key: `source:${s.id}`, text: `${s.label}: ${since}${why}.`, telegram: paused <= now };
+  }
+  if (row.zero_runs * s.pollMinutes() * MIN >= 24 * HOUR && row.zero_runs >= 3) {
+    return {
+      key: `empty:${s.id}`,
+      text: `${s.label}: nessun annuncio nelle ultime ${row.zero_runs} ricerche, forse il sito è cambiato.`,
+      telegram: true,
+    };
+  }
+  return undefined;
+}
+
 /** What isn't working right now */
 export function currentProblems(now = Date.now()): Problem[] {
-  const problems: Problem[] = [];
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
-  for (const s of sources) {
-    const row = rows.get(s.id);
-    if (!s.enabled() || !row?.last_run_at) continue;
-    const lastOk = row.last_ok_at ? Date.parse(row.last_ok_at) : null;
-    // A day without a successful search, or at least three runs for sources searched less often
-    const limit = Math.max(24 * HOUR, 3 * s.pollMinutes() * MIN);
-    const paused = s.pausedUntil?.() ?? 0;
-    if (lastOk === null ? row.last_error !== null : now - lastOk > limit) {
-      const since = lastOk === null ? 'nessuna ricerca riuscita finora' : `nessuna ricerca riuscita da ${ago(now - lastOk)}`;
-      const why = paused
-        ? s.id === 'jooble'
-          ? ': rifiuta le ricerche per troppe richieste, probabilmente la chiave ha finito la quota (una nuova si chiede su it.jooble.org/api/about)'
-          : `: il sito ha chiesto di rallentare, riprovo alle ${localTime(paused)}`
-        : row.last_error ? ` («${row.last_error.slice(0, 120)}»)` : '';
-      problems.push({ key: `source:${s.id}`, text: `${s.label}: ${since}${why}.`, telegram: true });
-    } else if (row.zero_runs * s.pollMinutes() * MIN >= 24 * HOUR && row.zero_runs >= 3) {
-      problems.push({
-        key: `empty:${s.id}`,
-        text: `${s.label}: nessun annuncio nelle ultime ${row.zero_runs} ricerche, forse il sito è cambiato.`,
-        telegram: true,
-      });
-    }
-  }
+  const problems = sources.map((s) => sourceProblem(s, rows.get(s.id), now)).filter((p) => p !== undefined);
   const down = llmDownSince();
   if (down !== null && now - down > 30 * MIN) {
     const pending = pendingCount();

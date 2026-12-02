@@ -8,9 +8,9 @@ import {
   getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setFullText, setPostingAddress, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
-import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords } from './geo.ts';
+import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords, type MapPriority } from './geo.ts';
 import { log } from './log.ts';
-import { askJson, LlmTransientError } from './scorer.ts';
+import { askJson, LlmTransientError, withLlm } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, safeFetch } from './net.ts';
@@ -29,6 +29,10 @@ import type { Profile } from './types.ts';
 // Only workplace addresses, company names and the job's own URL go out; the home position never does.
 
 export interface ResolvedWorkplace extends Workplace, Coords {}
+
+/** Remote work has no workplace to find */
+const isRemote = (row: { title: string; location: string | null }) =>
+  REMOTE.test(normalize(row.location ?? '')) || REMOTE.test(normalize(row.title));
 
 /**
  * Pages never read automatically: LinkedIn (its terms forbid it, and its text is already in the DB),
@@ -101,7 +105,7 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
 }
 
 /** Geocode a workplace address: as written, then with the job's town; must be near the job's area */
-async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: 'user' | 'background' = 'background'): Promise<Coords | null> {
+async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: MapPriority = 'background'): Promise<Coords | null> {
   const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
   const queries = [address];
   if (town && !normalize(address).includes(normalize(town))) queries.push(`${address}, ${town}`);
@@ -119,19 +123,20 @@ export async function geocodeManual(address: string, location: string | null): P
 
 /**
  * The best known workplace of a match. With `lookups` false only what is already stored is used
- * (no network, no LLM). Null when not even the area can be placed.
+ * (no network, no LLM); 'user' when someone waits for it («Come arrivare»: the map at 1 request/s, the AI
+ * before the scorer), 'background' for the background loop. Null when not even the area can be placed.
  */
-export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, lookups: boolean): Promise<ResolvedWorkplace | null> {
+export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, lookups: false | MapPriority): Promise<ResolvedWorkplace | null> {
   if (row.work_lat !== null && row.work_lon !== null) {
     return { address: row.work_address, source: 'manual', approximate: false, lat: row.work_lat, lon: row.work_lon };
   }
   // Remote work: no workplace to look up
-  if (REMOTE.test(normalize(row.location ?? '')) || REMOTE.test(normalize(row.title))) return null;
+  if (isRemote(row)) return null;
   const agency = isStaffingAgency(row.company);
   if (row.company && !agency) {
     if (lookups) {
       const job = getJob(row.job_id);
-      const check = job ? await checkCompany(job, profile.location.searchWhere, true) : null;
+      const check = job ? await checkCompany(job, profile.location.searchWhere, true, lookups) : null;
       if (check?.osm?.found && check.osm.coords) {
         return { address: check.osm.address ?? null, source: 'company', approximate: false, ...check.osm.coords };
       }
@@ -142,8 +147,8 @@ export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, look
   const area = row.location ? await placeCoordsMaybe(row.location, profile, lookups) : null;
   if (row.posting_checked_at === null && lookups) {
     try {
-      const address = await postingAddress(row);
-      const coords = address ? await geocodeWork(address, row, area) : null;
+      const address = await withLlm({ priority: lookups }, () => postingAddress(row));
+      const coords = address ? await geocodeWork(address, row, area, lookups) : null;
       if (address && !coords) log(`[workplace] ${row.job_id}: "${address}" not found on the map`);
       setPostingAddress(row.job_id, coords ? address : null, coords);
       row = getWorkplaceRow(row.job_id, profile.id) ?? row;
@@ -164,8 +169,8 @@ export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, look
 }
 
 /** Centre of the job's town or district; without lookups only from the cache */
-async function placeCoordsMaybe(location: string, profile: Profile, lookups: boolean): Promise<Coords | null> {
-  if (lookups) return placeCoords(location, profile.location.vaguePlaces);
+async function placeCoordsMaybe(location: string, profile: Profile, lookups: false | MapPriority): Promise<Coords | null> {
+  if (lookups) return placeCoords(location, profile.location.vaguePlaces, lookups);
   const cached = getPlace(normalize(location));
   return cached?.found && cached.lat !== null && cached.lon !== null ? { lat: cached.lat, lon: cached.lon } : null;
 }
@@ -234,7 +239,19 @@ export function updateDistance(profile: Profile, row: WorkplaceRow, work: Resolv
 // ---- background: workplaces and bus minutes of the good matches ---------------------------
 
 const BACKGROUND_MIN_SCORE = 50;
+/** Looked up since the app started: not again until it restarts (a failed lookup leaves nothing stored) */
 const tried = new Set<string>();
+
+/**
+ * Is there anything left to look up for this workplace, as resolveWorkplace would? The posting's address once,
+ * and the employer on the map when it has a key and isn't a staffing agency. Never for remote work, nor when
+ * the user typed the address.
+ */
+export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at' | 'company_checked_at'>): boolean {
+  if (row.work_lat !== null || isRemote(row)) return false;
+  const companyPending = row.company !== null && !isStaffingAgency(row.company) && row.company_key !== null && row.company_checked_at === null;
+  return row.posting_checked_at === null || companyPending;
+}
 
 /**
  * One at a time, slowly (Nominatim allows 1 request/s, the LLM is shared with the scorer):
@@ -258,14 +275,12 @@ async function step(profiles: Profile[]): Promise<void> {
     for (const row of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE)) {
       const id = `${profile.id}|${row.job_id}`;
       const known = await resolveWorkplace(row, profile, false);
-      const needsLookup = row.work_lat === null && !tried.has(id)
-        && (row.posting_checked_at === null || (row.company !== null && row.company_checked_at === null));
-      if (!needsLookup) {
+      if (!needsLookup(row) || tried.has(id)) {
         if (known) updateBusMinutes(profile, row, known);
         continue;
       }
       tried.add(id);
-      const work = await resolveWorkplace(row, profile, true);
+      const work = await resolveWorkplace(row, profile, 'background');
       if (work) {
         const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
         updateDistance(profile, fresh, work);

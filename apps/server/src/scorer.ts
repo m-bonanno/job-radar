@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { ageRange, isExcerptText, JOB_ROLES, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN } from '../../../shared/rules.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
@@ -160,11 +161,12 @@ Description${excerpt ? ' (EXCERPT: the job site shows only the beginning of the 
 ${quoted(clip(job.description ?? '(no description, judge from the title only and be cautious)', 5000))}
 </posting>`;
 
-  const body = JSON.stringify({
+  const request: LlmRequest = {
     model: currentModel(),
-    // The same posting gets the same answer: no sampling noise around the thresholds
+    // The same posting gets the same answer: no sampling noise around the thresholds. A later attempt on the
+    // same match (the earlier ones failed) starts from another seed.
     temperature: 0,
-    seed: 7,
+    seed: 7 + (llmCall.getStore()?.attempt ?? 0),
     max_tokens: 1600,
     messages: [
       { role: 'system', content: system },
@@ -193,16 +195,10 @@ ${quoted(clip(job.description ?? '(no description, judge from the title only and
         },
       },
     },
-  });
+  };
 
   // A cut-off or malformed answer is retried once right away; a second one counts as a failed attempt
-  let parsed: Partial<Score>;
-  try {
-    parsed = await complete(body);
-  } catch (err) {
-    if (!(err instanceof BadAnswer)) throw err;
-    parsed = await complete(body);
-  }
+  const parsed = await ask<Partial<Score>>(request);
   return {
     score: Math.max(0, Math.min(100, Math.round(Number(parsed.score) || 0))),
     track: trackIds.includes(parsed.track ?? '') ? parsed.track! : 'other',
@@ -223,40 +219,157 @@ function pickRoles(roles: unknown): string[] {
   return (specific.length ? specific : listed).slice(0, 3);
 }
 
-class BadAnswer extends LlmTransientError {}
+// ---- one queue in front of the LLM server ------------------------------------------------------
+// llama-server answers LLM_PARALLEL requests at a time (one slot, -np 1, by default). Every caller (the scorer,
+// the facts, the workplace and company loops, summaries, letters, postings added by hand) waits here instead
+// of inside the server: the most urgent goes first, and a request's timeout runs from when it is sent.
 
-async function complete<T = Partial<Score>>(body: string): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...llmHeaders() },
-      signal: AbortSignal.timeout(180_000),
-      body,
+/** Who waits for the answer, most urgent first: someone on the page, the scorer, background work */
+export type LlmPriority = 'user' | 'scoring' | 'background';
+const RANK: Record<LlmPriority, number> = { user: 0, scoring: 1, background: 2 };
+
+interface LlmCall {
+  priority: LlmPriority;
+  /** Scoring attempts already failed on this match: a later one starts from another seed */
+  attempt?: number;
+}
+
+/** How the LLM requests made inside withLlm() are sent; outside any, they are background work */
+const llmCall = new AsyncLocalStorage<LlmCall>();
+
+/** Runs `fn` with its LLM requests sent as `call` says (the priority reaches askJson and scoreJob down the line) */
+export function withLlm<T>(call: LlmCall, fn: () => Promise<T>): Promise<T> {
+  return llmCall.run(call, fn);
+}
+
+/** Requests waiting for a free slot, by priority then in order of arrival */
+export class LlmQueue {
+  #slots: () => number;
+  #active = 0;
+  #order = 0;
+  #waiting: { rank: number; order: number; start: () => void }[] = [];
+
+  constructor(slots: () => number) {
+    this.#slots = slots;
+  }
+
+  /** Waits for a free slot; the returned function frees it (once) */
+  acquire(priority: LlmPriority): Promise<() => void> {
+    return new Promise((resolve) => {
+      this.#waiting.push({
+        rank: RANK[priority],
+        order: this.#order++,
+        start: () => {
+          let freed = false;
+          resolve(() => {
+            if (freed) return;
+            freed = true;
+            this.#active--;
+            this.#next();
+          });
+        },
+      });
+      this.#next();
     });
-  } catch (err) {
-    // Connection refused, reset, timeout
-    throw new LlmTransientError(`LLM non raggiungibile: ${err instanceof Error ? err.message : err}`);
-  }
-  if (res.status >= 500) throw new LlmTransientError(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
-  if (!res.ok) {
-    const text = clip(await res.text(), 200);
-    // Router mode: the chosen model isn't there (yet): wait for it instead of failing the job
-    if (res.status === 400 && /model .* not found/i.test(text)) throw new LlmTransientError(`modello AI non disponibile: ${text}`);
-    throw new Error(`LLM HTTP ${res.status}: ${text}`);
   }
 
-  const data = (await res.json().catch(() => undefined)) as
-    | { choices?: { finish_reason?: string; message?: { content?: string } }[] }
-    | undefined;
-  const choice = data?.choices?.[0];
-  if (choice?.finish_reason === 'length') throw new BadAnswer("risposta dell'LLM troncata");
+  /** Nothing sent and nothing waiting */
+  get idle(): boolean {
+    return this.#active === 0 && this.#waiting.length === 0;
+  }
+
+  #next(): void {
+    while (this.#active < Math.max(1, this.#slots()) && this.#waiting.length) {
+      this.#waiting.sort((a, b) => a.rank - b.rank || a.order - b.order);
+      this.#active++;
+      this.#waiting.shift()!.start();
+    }
+  }
+}
+
+const queue = new LlmQueue(() => config.llm.parallel);
+
+/** The LLM has nothing to do: background loops start their work only then */
+export const llmIdle = (): boolean => queue.idle;
+
+/** The body of a chat completion request */
+export interface LlmRequest {
+  model: string;
+  temperature: number;
+  seed?: number;
+  max_tokens: number;
+  messages: { role: 'system' | 'user'; content: string }[];
+  chat_template_kwargs: { enable_thinking: boolean };
+  response_format: { type: 'json_schema'; json_schema: { name: string; schema: object } };
+}
+
+class BadAnswer extends LlmTransientError {
+  /** The answer hit max_tokens (finish_reason "length"), rather than being malformed */
+  readonly truncated: boolean;
+  constructor(message: string, truncated: boolean) {
+    super(message);
+    this.truncated = truncated;
+  }
+}
+
+async function complete<T>(request: LlmRequest): Promise<T> {
+  const release = await queue.acquire(llmCall.getStore()?.priority ?? 'background');
   try {
-    const parsed = JSON.parse(choice?.message?.content ?? '') as unknown;
-    if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
-    return parsed as T;
-  } catch {
-    throw new BadAnswer("risposta dell'LLM non valida (JSON)");
+    let res: Response;
+    try {
+      res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...llmHeaders() },
+        // From now: the time spent waiting in the queue doesn't count
+        signal: AbortSignal.timeout(180_000),
+        body: JSON.stringify(request),
+      });
+    } catch (err) {
+      // Connection refused, reset, timeout
+      throw new LlmTransientError(`LLM non raggiungibile: ${err instanceof Error ? err.message : err}`);
+    }
+    if (res.status >= 500) throw new LlmTransientError(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
+    if (!res.ok) {
+      const text = clip(await res.text(), 200);
+      // Router mode: the chosen model isn't there (yet): wait for it instead of failing the job
+      if (res.status === 400 && /model .* not found/i.test(text)) throw new LlmTransientError(`modello AI non disponibile: ${text}`);
+      throw new Error(`LLM HTTP ${res.status}: ${text}`);
+    }
+
+    const data = (await res.json().catch(() => undefined)) as
+      | { choices?: { finish_reason?: string; message?: { content?: string } }[] }
+      | undefined;
+    const choice = data?.choices?.[0];
+    if (choice?.finish_reason === 'length') throw new BadAnswer("risposta dell'LLM troncata", true);
+    try {
+      const parsed = JSON.parse(choice?.message?.content ?? '') as unknown;
+      if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+      return parsed as T;
+    } catch {
+      throw new BadAnswer("risposta dell'LLM non valida (JSON)", false);
+    }
+  } finally {
+    release();
+  }
+}
+
+/**
+ * The request sent again after a bad answer: the same bytes would most likely fail the same way. Cut off: half
+ * again as much room to finish (the score's 1600 tokens become 2400). Malformed: the next seed and a little
+ * sampling noise. The prompt is never changed.
+ */
+export function retryRequest(request: LlmRequest, truncated: boolean): LlmRequest {
+  if (truncated) return { ...request, max_tokens: Math.round(request.max_tokens * 1.5) };
+  return { ...request, seed: (request.seed ?? 7) + 1, temperature: Math.max(request.temperature, 0.2) };
+}
+
+/** One answer; a cut-off or malformed one is asked again once, differently (retryRequest) */
+async function ask<T>(request: LlmRequest): Promise<T> {
+  try {
+    return await complete<T>(request);
+  } catch (err) {
+    if (!(err instanceof BadAnswer)) throw err;
+    return complete<T>(retryRequest(request, err.truncated));
   }
 }
 
@@ -265,7 +378,7 @@ async function complete<T = Partial<Score>>(body: string): Promise<T> {
  * the schema: enums can only pick listed values). Retried once on a cut-off or malformed answer.
  */
 export async function askJson<T>(system: string, user: string, name: string, schema: object, maxTokens = 300, temperature = 0): Promise<T> {
-  const body = JSON.stringify({
+  return ask<T>({
     model: currentModel(),
     temperature,
     max_tokens: maxTokens,
@@ -276,10 +389,4 @@ export async function askJson<T>(system: string, user: string, name: string, sch
     chat_template_kwargs: { enable_thinking: false },
     response_format: { type: 'json_schema', json_schema: { name, schema } },
   });
-  try {
-    return await complete<T>(body);
-  } catch (err) {
-    if (!(err instanceof BadAnswer)) throw err;
-    return complete<T>(body);
-  }
 }
