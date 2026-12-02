@@ -57,6 +57,8 @@ export interface Filters {
   maxKm: number;
   /** Only the jobs sent to Telegram */
   sentOnly?: boolean;
+  /** Jobs opened in this visit: still listed when a new score puts them under minScore or the trust filter */
+  keep?: Set<string>;
 }
 
 export interface Filtered {
@@ -83,8 +85,9 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
     if (q && !`${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase().includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
-    // A job sent to Telegram is always found here, even if a later rescore put it under the filters
-    if (m.notifiedAt) list.push(m);
+    // A job sent to Telegram is always found here, even if a later rescore put it under the filters. So is
+    // one opened in this visit: scored while its details are being read, it doesn't vanish with them
+    if (m.notifiedAt || f.keep?.has(m.jobId)) list.push(m);
     else if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
     else list.push(m);

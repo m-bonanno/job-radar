@@ -8,6 +8,7 @@ import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
 import { JobChips } from './JobChips.tsx';
+import { PostingText } from './PostingText.tsx';
 import { Reasons } from './Reasons.tsx';
 
 const hostOf = (url: string) => {
@@ -18,7 +19,10 @@ const hostOf = (url: string) => {
   }
 };
 
-/** Everything that is one click away: all reasons, the company check, the description, secondary actions */
+/**
+ * Everything that is one click away, in reading order: all the reasons, the facts, the posting's own
+ * text, who the employer is, how to get there, the application; then the secondary actions
+ */
 export function CardDetails(props: { id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void }) {
   const transit = useContext(TransitContext);
   const { id, m, profile, track, maps, onChange } = props;
@@ -42,6 +46,8 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
       alive = false;
     };
   }, [m.profileId, m.jobId, m.status]);
+  // A posting dropped by the filters has no «Candidatura» box: «Ho inviato la candidatura» stays down here
+  const sentHere = m.status === 'filtered' && m.userState === 'new';
 
   return (
     <div className="card-details" id={id}>
@@ -49,9 +55,17 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
         <Reasons name={profile.name} pros={m.reasons} cons={m.redFlags} />
       )}
 
-      {m.status === 'scored' && (m.company || m.trustNotes.length > 0) && (
-        <div className="company">
-          <h4>Azienda: {m.employer ?? 'non indicata'}</h4>
+      {/* The kind of job only means something when the profile looks for more than one */}
+      <JobChips m={m} track={m.status === 'scored' && profile.tracks.length > 1 ? track ?? 'Altro' : undefined} />
+
+      <PostingText text={description} excerpt={m.excerpt} />
+
+      {m.status === 'scored' && (m.company || m.trustNotes.length > 0 || m.trust !== null) && (
+        <section className="detail-box company" aria-label="Azienda">
+          <h4>
+            Azienda: {m.employer ?? 'non indicata'}
+            {m.trust !== null && <span className="detail-aside">{' · '}Affidabilità {m.trust}/100</span>}
+          </h4>
           {m.publisher && (
             <p className="muted">
               {m.employer
@@ -59,9 +73,9 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
                 : `L'annuncio non dice il nome dell'azienda${m.employerAbout ? ` (la descrive come «${m.employerAbout}»)` : ''}: lo pubblica ${m.publisher}, un'agenzia o un sito di annunci. Puoi chiedere il nome quando li contatti.`}
             </p>
           )}
-          {m.companyAbout && <p className="company-about">{m.companyAbout}</p>}
+          {m.companyAbout && <p>{m.companyAbout}</p>}
           {m.companyBraveAt && m.employer && (
-            <p className="muted small brave-line">
+            <p className="muted brave-line">
               <img className="brave-mark" src="/brave.svg" alt="" /> Cercata sul web con Brave Search il{' '}
               {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}
             </p>
@@ -88,57 +102,36 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
           {m.trustNotes.length > 0 && (
             <ul>{m.trustNotes.map((t, i) => <li key={i}>{t}</li>)}</ul>
           )}
-        </div>
+        </section>
       )}
-
-      <JobChips m={m} />
-      {m.pay && <p className="small muted">{m.pay.detail}</p>}
 
       {transit && usesTravel(profile, 'bus') && <Commute m={m} profile={profile} onChange={onChange} />}
 
-      {(m.status === 'scored' || m.trust !== null) && (
-        <p className="muted small">
-          {[m.status === 'scored' && `Ruolo: ${track ?? 'Altro'}`, m.trust !== null && `Affidabilità ${m.trust}/100`]
-            .filter(Boolean).join(' · ')}
-        </p>
+      {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
+
+      {(sentHere || m.status === 'scored' || maps) && (
+        <div className="card-actions">
+          {sentHere && (
+            <button type="button" className="btn" disabled={state.busy}
+              onClick={() => state.run(async () => onChange(await api.setState(m, 'applied')))}>
+              <Icon d={ICON.check} /> Ho inviato la candidatura
+            </button>
+          )}
+          {m.status === 'scored' && (
+            <button type="button" className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram"
+              onClick={() => send.run(async () => {
+                const r = await api.resend(m.profileId, { jobId: m.jobId });
+                return r.alreadyThere ? 'Già sul canale.' : 'Inviato.';
+              })}>
+              <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Invia sul canale'}
+            </button>
+          )}
+          {maps && (
+            <a className="btn" href={maps} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Mappa</a>
+          )}
+          <StatusText msg={send.msg ?? state.msg} />
+        </div>
       )}
-
-      {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} />}
-
-      {description === undefined
-        ? <p className="muted small">Caricamento descrizione…</p>
-        : description && (
-          <>
-            {m.excerpt && (
-              <p className="excerpt-note">
-                Il sito mostra solo l'inizio dell'annuncio: il testo completo, con tutti i requisiti, è sulla pagina originale.
-              </p>
-            )}
-            <div className="description">{description}</div>
-          </>
-        )}
-
-      <div className="card-actions">
-        {m.userState === 'new' && (
-          <button type="button" className="btn" disabled={state.busy}
-            onClick={() => state.run(async () => onChange(await api.setState(m, 'applied')))}>
-            <Icon d={ICON.check} /> Ho inviato la candidatura
-          </button>
-        )}
-        {m.status === 'scored' && (
-          <button type="button" className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram"
-            onClick={() => send.run(async () => {
-              const r = await api.resend(m.profileId, { jobId: m.jobId });
-              return r.alreadyThere ? 'Già sul canale.' : 'Inviato.';
-            })}>
-            <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Invia sul canale'}
-          </button>
-        )}
-        {maps && (
-          <a className="btn" href={maps} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Mappa</a>
-        )}
-        <StatusText msg={send.msg ?? state.msg} />
-      </div>
     </div>
   );
 }

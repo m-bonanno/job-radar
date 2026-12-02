@@ -5,6 +5,7 @@ import { CopyButton } from '../components/CopyButton.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useDirty } from '../lib/dirty.ts';
+import { isDirty, syncLetter } from '../lib/letter.ts';
 import { useAction } from '../hooks/useAction.ts';
 
 type Kind = 'email' | 'message';
@@ -49,10 +50,16 @@ const mailto = (to: string, subject: string, body: string) =>
 
 /**
  * "Candidatura": the contacts written in the posting, and a cover letter the local AI writes from the
- * CV (email with subject, or a short message), editable, saved with the job, one click to copy.
+ * CV (email with subject, or a short message), editable, saved with the job, one click to copy. Last,
+ * «Ho inviato la candidatura».
  */
-export function ApplyPanel(props: { m: Match; contacts: Contacts | undefined; letter: CoverLetter | null | undefined }) {
-  const { m, contacts } = props;
+export function ApplyPanel(props: {
+  m: Match;
+  contacts: Contacts | undefined;
+  letter: CoverLetter | null | undefined;
+  onChange: (m: Match) => void;
+}) {
+  const { m, contacts, onChange } = props;
   const [letter, setLetter] = useState<CoverLetter | null>(props.letter ?? null);
   const [draft, setDraft] = useState(props.letter ?? null);
   const [kind, setKind] = useState<Kind>('email');
@@ -63,13 +70,17 @@ export function ApplyPanel(props: { m: Match; contacts: Contacts | undefined; le
   };
   const write = useAction();
   const save = useAction(4000);
+  const sent = useAction(4000);
+  // The posting is loaded again when it gets scored: its letter replaces the one on screen only when
+  // nothing would be lost
   useEffect(() => {
-    setLetter(props.letter ?? null);
-    setDraft(props.letter ?? null);
+    const next = syncLetter({ letter, draft }, props.letter ?? null);
+    if (next.letter === letter) return;
+    setLetter(next.letter);
+    setDraft(next.draft);
   }, [props.letter]);
 
-  const dirty = draft && letter
-    && (draft.subject !== letter.subject || draft.email !== letter.email || draft.message !== letter.message);
+  const dirty = isDirty({ letter, draft });
   useDirty(`letter:${m.profileId}:${m.jobId}`, Boolean(dirty));
   const generate = () => write.run(async () => {
     const fresh = await api.writeLetter(m, style);
@@ -82,7 +93,7 @@ export function ApplyPanel(props: { m: Match; contacts: Contacts | undefined; le
   const body = draft ? (kind === 'email' ? draft.email : draft.message) : '';
 
   return (
-    <section className="apply" aria-label="Candidatura">
+    <section className="detail-box apply" aria-label="Candidatura">
       <h4>Candidatura</h4>
       {(emails.length > 0 || phones.length > 0) && (
         <ul className="contacts" aria-label="Contatti nell'annuncio">
@@ -171,6 +182,15 @@ export function ApplyPanel(props: { m: Match; contacts: Contacts | undefined; le
         </div>
       )}
       <StatusText msg={write.msg} />
+      {(m.userState === 'new' || m.userState === 'saved') && (
+        <div className="apply-sent">
+          <button type="button" className="btn" disabled={sent.busy}
+            onClick={() => sent.run(async () => onChange(await api.setState(m, 'applied')))}>
+            <Icon d={ICON.check} /> Ho inviato la candidatura
+          </button>
+          <StatusText msg={sent.msg} />
+        </div>
+      )}
     </section>
   );
 }

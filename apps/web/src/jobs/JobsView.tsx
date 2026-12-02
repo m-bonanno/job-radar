@@ -92,9 +92,14 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
   // A zone that isn't in the current view anymore no longer filters anything
   const place = places.some(([p]) => p === filters.place) ? filters.place : 'all';
   const active = { ...filters, place };
+  // Postings opened in this visit stay in the list when their new score is under the filters: what is
+  // being read or written in their details doesn't vanish (a new visit starts clean)
+  const [kept, setKept] = useState<Set<string>>(() => new Set());
+  useEffect(() => setKept(new Set()), [since]);
+  const keep = useCallback((jobId: string) => setKept((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
   const { list, fresh, hiddenByScore, hiddenFluff } = useMemo(
-    () => filterMatches(matches, { bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox' }),
-    [matches, current, query, since, filters, place, sentOnly],
+    () => filterMatches(matches, { bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', keep: kept }),
+    [matches, current, query, since, filters, place, sentOnly, kept],
   );
   // Anonymous postings of one publisher folded under its best one (inbox only), unless unfolded
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
@@ -184,7 +189,7 @@ export function JobsView(props: { profile: Profile; matches: Match[]; onChange: 
               <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
             )}
             {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
-            <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} />
+            <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} />
             {more && (
               <li className="folded">
                 <span>

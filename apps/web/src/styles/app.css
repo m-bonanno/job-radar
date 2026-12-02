@@ -144,7 +144,11 @@
 .score.working .score-bar span { width: 40%; background: var(--accent); animation: scan 1.1s ease-in-out infinite alternate; }
 @keyframes scan { from { transform: translateX(-70%); } to { transform: translateX(160%); } }
 
-.card-body { min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5); }
+/* A long link or word in a posting breaks instead of widening the card past a phone's screen */
+.card-body { min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
+.card-body > *, .card-details > *, .detail-box > * { min-width: 0; }
+/* Buttons keep their words whole ("Dettagliata", not "Dettaglia ta") */
+.card-body :is(button, .btn) { overflow-wrap: normal; }
 .card-head { display: flex; align-items: baseline; gap: var(--s3); }
 .card-title {
   flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.005em;
@@ -178,11 +182,10 @@
 .fact-line .tip { display: inline; }
 .fact-line .pay { color: var(--good); font-weight: var(--fw-semibold); }
 .fact-line .pay.is-estimate { color: var(--text); }
-/* Key facts in the details: a small labelled grid */
-.job-facts {
-  margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); width: fit-content; max-width: 100%;
-  padding: var(--s3); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-md);
-}
+/* Key facts in the details: a small labelled grid, the only filled box there */
+.job-facts { background: var(--panel-2); }
+.job-facts-grid { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); }
+.job-facts-note { color: var(--muted); }
 .job-fact { min-width: 0; }
 .job-fact dt { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--muted); }
 .job-fact dd { margin: 1px 0 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -236,28 +239,34 @@
 
 .card-details { display: grid; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--border); }
 .card-details p { margin: 0; }
-.company { padding: var(--s3); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--fs-sm); display: grid; gap: var(--s1); }
-.company h4 { font-size: var(--fs-sm); }
-.company ul { margin: var(--s1) 0 0; padding-left: 18px; color: var(--muted); }
-.description {
-  padding: var(--s3) var(--s4); max-width: 70ch;
-  background: var(--panel-2); border-radius: var(--radius-md);
-  white-space: pre-wrap; font-size: var(--fs-md); line-height: 1.6; color: var(--text);
+/* The boxes of the details (facts, posting text, company, commute, application): one frame, one heading */
+.detail-box {
+  display: grid; gap: var(--s2); padding: var(--s3) var(--s4);
+  border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-sm);
 }
-.excerpt-note { font-size: var(--fs-sm); color: var(--muted); }
+.detail-box > h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.detail-box > .link { justify-self: start; }
+/* A short note after a box's title: "· Affidabilità 72/100", "· circa 25 min" */
+.detail-aside { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+.company ul { margin: 0; padding-left: 18px; color: var(--muted); }
+/* The posting's own text: the size of the other boxes, long ones folded to their first lines */
+.description { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.6; }
+.description.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; overflow: hidden; }
 
 /* ---- come arrivare ---- */
 .bus-time { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .bus-time .icon { width: 13px; height: 13px; }
-.commute { border: 1px solid var(--border); border-radius: var(--radius-md); }
+/* The whole title row opens it: the padding is the button's */
+.detail-box.commute { padding: 0; gap: 0; }
 .commute-toggle {
   display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--control-h);
-  border: 0; background: none; padding: var(--s2) var(--s3); font-weight: var(--fw-semibold); text-align: left;
+  border: 0; border-radius: calc(var(--radius-md) - 1px); background: none; padding: var(--s3) var(--s4); text-align: left;
 }
 .commute-toggle .icon:last-child { margin-left: auto; width: 14px; height: 14px; color: var(--muted); transition: rotate 0.15s; }
+.commute-toggle[aria-expanded='true'] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .commute-toggle[aria-expanded='true'] .icon:last-child { rotate: 180deg; }
 .commute-toggle:hover { background: var(--panel-2); }
-.commute-panel { display: grid; gap: var(--s4); padding: var(--s3) var(--s3) var(--s4); border-top: 1px solid var(--border); }
+.commute-panel { display: grid; gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--border); }
 .commute-controls { display: grid; gap: var(--s3); }
 .field.compact { gap: 4px; }
 .field.compact select { max-width: 100%; justify-self: start; }
@@ -269,7 +278,7 @@
 .commute-trips.is-loading { opacity: 0.55; }
 .trip { display: grid; gap: var(--s3); }
 .trip-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
-.trip-head h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--text); }
+.trip-head h5 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); line-height: 1.25; color: var(--text); }
 .trip-choices button { font-variant-numeric: tabular-nums; }
 .trip-summary { margin: 0; font-size: var(--fs-sm); }
 .timeline-wrap { display: grid; gap: var(--s2); }
@@ -314,7 +323,6 @@
 .track { display: grid; gap: var(--s3); }
 .track + .track { padding-top: var(--s5); border-top: 1px solid var(--border); }
 .card-facts .via { color: var(--muted); }
-.company-about { margin: 0 0 var(--s1); }
 /* Tone and length of the cover letter */
 .letter-style { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s2) var(--s3); justify-items: start; }
 .rewrite summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); }
@@ -322,8 +330,8 @@
 /* Brave's logo next to a company searched with Brave Search */
 .brave-mark { width: 14px; height: 14px; vertical-align: -2px; }
 .with-mark { display: inline-flex; align-items: center; gap: 4px; }
-.brave-line { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s1); }
-.company-links { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0 0 var(--s1); font-size: var(--fs-sm); }
+.brave-line { display: flex; align-items: center; gap: 6px; }
+.company-links { display: flex; flex-wrap: wrap; gap: var(--s4); }
 .company-links a { display: inline-flex; align-items: center; gap: 4px; }
 .application {
   display: grid; gap: var(--s2); padding: var(--s3); border-radius: var(--radius-md);
@@ -461,12 +469,14 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   .score-num { font-size: 1.2rem; min-height: 0; }
   .card-body { padding: var(--s3) var(--s4) var(--s4); }
   .card-head { flex-direction: column; gap: 2px; }
-  .job-facts { gap: var(--s2) var(--s4); }
+  .job-facts-grid { gap: var(--s2) var(--s4); }
+  .detail-box { padding: var(--s3); }
+  .commute-toggle { padding: var(--s3); }
   .card-footer .spacer { display: none; }
   .tabs { gap: 0; margin: 0 calc(-1 * var(--s1)); }
   .tab { padding: 6px 10px; font-size: var(--fs-sm); }
   .section { padding: var(--s4); }
-  .commute-panel { padding: var(--s3) var(--s2) var(--s4); }
+  .commute-panel { padding: var(--s3) var(--s3) var(--s4); }
   .trip-head .btn { width: 100%; }
   .toolbar-row { flex-wrap: wrap; }
   .search { flex-basis: 100%; }
@@ -552,8 +562,12 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .place-km { color: var(--muted); font-size: var(--fs-xs); margin-left: 4px; }
 
 /* "Candidatura": contacts and the cover letter */
-.apply { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
-.apply h4 { font-size: var(--fs-md); }
+/* A form, not a few lines of text: more room between its parts */
+.apply { gap: var(--s3); }
+.apply-sent {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
+  padding-top: var(--s3); border-top: 1px solid var(--border);
+}
 .apply textarea { font-size: var(--fs-sm); line-height: 1.55; }
 .apply .segmented { margin-bottom: 0; justify-self: start; }
 .contacts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
@@ -580,6 +594,9 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .activity-text .short { display: inline; }
   .activity-bar { flex: 1 1 56px; width: auto; }
   .label-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Tone and length of the letter: each label above its choices, which then fit the box */
+  .letter-style { grid-template-columns: 1fr; gap: var(--s1); }
+  .letter-style > span:not(:first-child) { margin-top: var(--s2); }
 }
 
 /* "Annuncio nascosto · Annulla", at the bottom of the screen for a few seconds */
