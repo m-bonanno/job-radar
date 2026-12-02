@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activityLine, activityLines, etaText } from '../../../shared/activity.ts';
+import { activityLine, activityLines, aiState, etaText } from '../../../shared/activity.ts';
 import type { Activity, ActivityQueue } from '../../../shared/types.ts';
 
 const labels = { linkedin: 'LinkedIn', jooble: 'Jooble', freehire: 'freehire' };
@@ -32,8 +32,6 @@ describe('activity line', () => {
     assert.equal(search.text, 'Cerco nuovi annunci su LinkedIn…');
     assert.equal(search.pulse, true);
     assert.equal(line({ searching: ['jooble', 'freehire', 'linkedin'] })!.text, 'Cerco nuovi annunci su 3 siti…');
-    assert.equal(line({ waiting: [{ source: 'linkedin', count: 21, until: '2026-12-02T13:10:00.000Z' }] })!.text,
-      '21 annunci in attesa di LinkedIn: riprovo alle 13:10');
     assert.equal(line({ nextSearchAt: '2026-12-02T15:40:00.000Z' })!.text, 'Tutto aggiornato · prossima ricerca alle 15:40');
     assert.equal(line({ queue: queue({ phase: 'done', done: 380, total: 380 }) })!.text, 'Fatto: 380 annunci valutati');
   });
@@ -63,6 +61,53 @@ describe('activity line', () => {
   it('says when the page lost the server, and nothing before the first data', () => {
     assert.equal(line({}, false)!.tone, 'offline');
     assert.equal(activityLine(undefined, true, labels, clock), null);
+  });
+
+  it('reads as up to date in the strip while postings only wait for a source, and lists them in «Stato»', () => {
+    const waiting = {
+      waiting: [{ source: 'linkedin' as const, count: 8, until: '2026-12-02T13:14:00.000Z' }, { source: null, count: 1, until: '2026-12-02T13:20:00.000Z' }],
+      nextSearchAt: '2026-12-02T13:40:00.000Z',
+    };
+    const strip = line(waiting)!;
+    assert.equal(strip.text, 'Tutto aggiornato · prossima ricerca alle 13:40');
+    assert.equal(strip.tone, 'quiet');
+    assert.deepEqual(activityLines(activity(waiting), true, labels, clock).map((l) => [l.id, l.tone]), [['wait:linkedin', 'paused'], ['wait:ai', 'paused']]);
+    // Real work still comes first, waiting or not
+    assert.equal(line({ ...waiting, searching: ['jooble'] })!.text, 'Cerco nuovi annunci su Jooble…');
+    assert.equal(line({ ...waiting, queue: queue({ phase: 'done', done: 3, total: 3 }) })!.text, 'Fatto: 3 annunci valutati');
+  });
+
+  it('keeps each line\'s id while its text changes, and never repeats an id', () => {
+    const at = (done: number) => activityLines(activity({
+      queue: queue({ phase: 'working', done, total: 40, ready: 40 - done, etaMs: 60_000 * (40 - done) }), searching: ['jooble'],
+      companies: { done, total: 30 }, waiting: [{ source: 'linkedin', count: 8 + done, until: '2026-12-02T13:14:00.000Z' }],
+    }), true, labels, clock);
+    const before = at(5);
+    const after = at(6);
+    assert.notDeepEqual(before.map((l) => l.detail), after.map((l) => l.detail));
+    assert.deepEqual(before.map((l) => l.id), ['queue', 'companies', 'search', 'wait:linkedin']);
+    assert.deepEqual(after.map((l) => l.id), before.map((l) => l.id));
+    // The AI's line is the same row whether it works or stops answering
+    assert.equal(line({ queue: queue({ phase: 'llm-down', total: 40, ready: 35, done: 5 }) })!.id, 'queue');
+    assert.equal(line({ queue: queue({ phase: 'done', done: 40, total: 40 }) })!.id, 'done');
+    assert.equal(line({})!.id, 'idle');
+    assert.equal(line({}, false)!.id, 'offline');
+    const all = activityLines(activity({
+      queue: queue({ phase: 'done', done: 3, total: 3 }), searching: ['jooble', 'linkedin'], companies: { done: 1, total: 2 },
+      waiting: [{ source: 'linkedin', count: 2, until: '2026-12-02T13:14:00.000Z' }, { source: 'jooble', count: 1, until: '2026-12-02T13:15:00.000Z' },
+        { source: null, count: 1, until: '2026-12-02T13:16:00.000Z' }],
+    }), true, labels, clock);
+    assert.equal(new Set(all.map((l) => l.id)).size, all.length);
+  });
+});
+
+describe('aiState', () => {
+  it('follows the live queue first, then the last check of the status', () => {
+    assert.equal(aiState('llm-down', true), 'down');
+    assert.equal(aiState('working', false), 'down');
+    assert.equal(aiState(undefined, false), 'down');
+    assert.equal(aiState('working', true), 'working');
+    for (const phase of ['idle', 'waiting', 'done', undefined] as const) assert.equal(aiState(phase, true), 'ready');
   });
 });
 

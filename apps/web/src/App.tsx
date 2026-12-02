@@ -1,6 +1,7 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
+import { aiState } from '../../../shared/activity.ts';
 import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { TransitContext } from './lib/transit.ts';
@@ -83,7 +84,8 @@ export function App() {
     () => matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= SCORE_OK + 10).map((m) => ({ track: m.track, title: m.title })),
     [matches],
   );
-  const aiDown = status !== undefined && !status.llm.healthy;
+  // The same rule as «Stato»: the live queue first, then the last check of the status
+  const aiDown = status !== undefined && aiState(activity?.queue.phase, status.llm.healthy) === 'down';
   const problems = status?.problems.length ?? 0;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'jobs', label: 'Annunci' },
