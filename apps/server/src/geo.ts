@@ -5,6 +5,7 @@ import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
 import { throttle } from './sources/http.ts';
 import type { Profile } from './types.ts';
 import { log } from './log.ts';
+import { listProfiles, saveProfile } from './profiles.ts';
 
 // Positions from OpenStreetMap (Nominatim) and straight-line distances.
 // Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request/second, an identifying
@@ -184,5 +185,58 @@ export async function recomputeDistances(profile: Profile): Promise<void> {
     const again = recomputing.get(profile.id);
     recomputing.delete(profile.id);
     if (again) void recomputeDistances(again);
+  }
+}
+
+// ---- the profile's home ----------------------------------------------------
+
+const HOME_NOT_FOUND = 'Indirizzo non trovato: controlla via e numero civico';
+export const MAPS_DOWN = 'Servizio mappe non raggiungibile: riprovo più tardi';
+
+/**
+ * Give the profile's home its coordinates: the ones already known for the same address,
+ * else one lookup of the address (the only time it leaves this machine). Returns a warning
+ * for the UI when the address can't be placed.
+ */
+export async function locateHome(profile: Profile, before: Profile | undefined): Promise<string | undefined> {
+  const home = profile.home;
+  if (!home) return undefined;
+  delete home.lat;
+  delete home.lon;
+  delete home.found;
+  const known = before?.home;
+  if (known?.address === home.address && known.lat !== undefined && known.lon !== undefined) {
+    home.lat = known.lat;
+    home.lon = known.lon;
+    if (known.found) home.found = known.found;
+    return undefined;
+  }
+  try {
+    const place = await geocodeAddress(home.address);
+    if (!place) return HOME_NOT_FOUND;
+    home.lat = place.lat;
+    home.lon = place.lon;
+    home.found = place.found;
+    return undefined;
+  } catch (err) {
+    log('[geo] home:', err instanceof Error ? err.message : err);
+    return MAPS_DOWN;
+  }
+}
+
+/** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
+export async function initDistances(): Promise<void> {
+  for (const profile of listProfiles()) {
+    if (!profile.home) continue;
+    if (profile.home.lat === undefined) {
+      const warning = await locateHome(profile, undefined);
+      if (warning) {
+        log(`[geo] ${profile.id}: ${warning}`);
+        continue;
+      }
+      saveProfile(profile);
+      log(`[geo] ${profile.id}: home located`);
+    }
+    await recomputeDistances(profile);
   }
 }

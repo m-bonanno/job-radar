@@ -1,0 +1,121 @@
+import type { FastifyInstance } from 'fastify';
+import type { AreaPlaces } from '../../../../shared/types.ts';
+import { areaPlaces } from '../areas.ts';
+import { forgetInBackups } from '../backups.ts';
+import { deleteProfileData, getSetting, resetMatches, setSetting } from '../db.ts';
+import { broadcast } from '../events.ts';
+import { homeCoords, locateHome, recomputeDistances } from '../geo.ts';
+import { log } from '../log.ts';
+import { addManualJob } from '../manual.ts';
+import { notifyKey, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
+import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
+import { llmHealthy, withLlm } from '../scorer.ts';
+import type { Profile } from '../types.ts';
+
+/** Profiles: create, edit, delete, CVs, a posting added by hand, rescoring, zone suggestions */
+export function profileRoutes(app: FastifyInstance): void {
+  app.get('/api/profiles', async () => listProfiles());
+
+  // New profile from a name, a town and the jobs to look for; the rest is edited in the Profile tab
+  app.post<{ Body: unknown }>('/api/profiles', async (req, reply) => {
+    const profile = createProfile(req.body);
+    if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+    return profile;
+  });
+
+  // Delete a profile: its matches (scores, AI reasons, applications, notes, letters) at once, from the database
+  // and its copies; its file and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
+  app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    deleteProfile(profile);
+    deleteProfileData(profile.id);
+    const { cleaned, removed } = forgetInBackups(profile.id);
+    // Without its id (made from the person's name): the log outlives the profile
+    log(`[profiles] a profile was deleted: ${cleaned} database copies cleaned${removed ? `, ${removed} removed` : ''}`);
+    return { ok: true };
+  });
+
+  // CV upload (PDF as base64 in JSON: writes stay JSON-only, see access.ts), with how much text was read
+  app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/cv', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const updated = addCv(profile, req.body);
+    if (typeof updated === 'string') return reply.code(400).send({ error: updated });
+    const file = updated.cvFiles.at(-1)!;
+    const chars = await cvChars(file).catch(() => 0);
+    return { profile: updated, file, chars };
+  });
+
+  app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api/profiles/:id/cv/remove', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const updated = removeCv(profile, req.body?.file);
+    if (typeof updated === 'string') return reply.code(400).send({ error: updated });
+    return updated;
+  });
+
+  // Districts and nearby towns of the profile's town (OpenStreetMap, cached): zone suggestions
+  app.get<{ Querystring: { profile?: string } }>('/api/areas', async (req, reply): Promise<AreaPlaces | undefined> => {
+    const profile = getProfile(req.query.profile ?? '');
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    return areaPlaces(profile.location.searchWhere, profile.location.radiusKm, homeCoords(profile));
+  });
+
+  app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (req, reply) => {
+    const before = getProfile(req.params.id);
+    if (!before) return reply.code(404).send({ error: 'profilo non trovato' });
+    const profile = validateProfile(req.body, before.id);
+    if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+    // Coordinates never come from the client: kept for the same address, else looked up again
+    const homeWarning = await locateHome(profile, before);
+    saveProfile(profile);
+    const homeKey = (p: Profile) => JSON.stringify(p.home ?? null);
+    if (homeKey(before) !== homeKey(profile)) void recomputeDistances(profile);
+
+    // Alerts switched on: remember when, so only jobs found from now on are sent
+    if (profile.notify.telegram && (!before.notify.telegram || !getSetting(notifyKey(profile.id)))) {
+      setSetting(notifyKey(profile.id), new Date().toISOString());
+    }
+    // Re-run the rule filters on every job with the new settings
+    refilterMatches(profile);
+
+    // New searches (queries, search place or radius): poll the sources now instead of waiting.
+    // LinkedIn is skipped when it ran in the last 20 minutes or is paused.
+    const searchKey = (p: Profile) => JSON.stringify([
+      p.tracks.map((t) => t.queries), p.location.searchWhere, p.location.radiusKm,
+      p.location.allowRemote, p.location.remoteArea, p.travel?.remoteOnly,
+    ]);
+    const searchChanged = searchKey(before) !== searchKey(profile);
+    const enabled = sources.filter((s) => s.enabled());
+    const skipped = searchChanged ? enabled.map(triggerPoll).filter((s) => s !== undefined) : [];
+    const searchStarted = searchChanged && skipped.length < enabled.length;
+
+    broadcast('jobs', {});
+    return { ...profile, searchStarted, skipped, homeWarning };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const count = resetMatches(profile.id);
+    restartRound();
+    wakeScorer();
+    broadcast('jobs', {});
+    return { count };
+  });
+
+  // A posting added by hand: pasted text and/or a link (read once to check and complete it)
+  app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
+    try {
+      // Someone is waiting: the AI reads it before the scorer's queue
+      const result = await withLlm({ priority: 'user' }, () => addManualJob(profile, req.body));
+      return typeof result === 'string' ? reply.code(400).send({ error: result }) : result;
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+}

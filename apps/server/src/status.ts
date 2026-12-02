@@ -1,0 +1,69 @@
+import { networkInterfaces } from 'node:os';
+import { SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
+import type { Status } from '../../../shared/types.ts';
+import { braveUsage } from './about.ts';
+import { listensOnNetwork } from './access.ts';
+import { buttonsNote } from './bot.ts';
+import { config, VERSION } from './config.ts';
+import { backupInfo, pendingCount, recap, sourceStatuses } from './db.ts';
+import { currentProblems, sourceHealth } from './health.ts';
+import { currentModel, modelLabel } from './models.ts';
+import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
+import { llmHealthy } from './scorer.ts';
+import { braveKey, telegramToken } from './settings.ts';
+import { adzuna, adzunaUsage } from './sources/adzuna.ts';
+import { telegramConfigured } from './telegram.ts';
+import { localMidnight } from './time.ts';
+import { loadNetwork } from './transit/timetable.ts';
+
+/** Everything «Stato» shows: version, AI, queue, quotas, recent numbers, Telegram, sources, problems, backups */
+export async function currentStatus(): Promise<Status> {
+  const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
+  return {
+    version: VERSION,
+    llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
+    pending: pendingCount(),
+    usage: {
+      brave: braveKey() ? (({ used, monthly, week, weekly }) => ({ used, max: monthly, week, weekly }))(braveUsage()) : null,
+      adzuna: adzuna.enabled() ? adzunaUsage() : null,
+    },
+    recent: {
+      today: recap(localMidnight().toISOString(), SCORE_OK, TRUST_MIN),
+      week: recap(new Date(Date.now() - 7 * 86_400_000).toISOString(), SCORE_OK, TRUST_MIN),
+    },
+    telegram: { configured: telegramConfigured(), token: Boolean(telegramToken()), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
+    transit: { available: loadNetwork() !== null },
+    sources: sources.map((s) => {
+      const row = rows.get(s.id);
+      const next = nextRunAt(s, row?.last_run_at);
+      return {
+        id: s.id,
+        label: s.label,
+        enabled: s.enabled(),
+        running: isRunning(s.id),
+        pollMinutes: s.pollMinutes(),
+        lastRunAt: row?.last_run_at ?? null,
+        lastOkAt: row?.last_ok_at ?? null,
+        lastError: row?.last_error ?? null,
+        lastFound: row?.last_found ?? null,
+        lastNew: row?.last_new ?? null,
+        pausedUntil: s.pausedUntil?.() ? new Date(s.pausedUntil()).toISOString() : null,
+        nextRunAt: next,
+        health: sourceHealth(s, row, { running: isRunning(s.id), nextRunAt: next }),
+      };
+    }),
+    problems: currentProblems().map((p) => p.text),
+    backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),
+    lanUrls: lanUrls(),
+    activity: currentActivity(),
+  };
+}
+
+/** http://192.168.1.20:4317 and the like, when the UI listens on the network (HOST=0.0.0.0) */
+function lanUrls(): string[] {
+  if (!listensOnNetwork) return [];
+  const ips = Object.values(networkInterfaces()).flat()
+    .filter((a) => a && a.family === 'IPv4' && !a.internal && /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(a.address))
+    .map((a) => a!.address);
+  return [...new Set(ips)].map((ip) => `http://${ip}:${config.port}`);
+}

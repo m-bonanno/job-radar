@@ -22,6 +22,9 @@ const DEV = process.env.NODE_ENV !== 'production';
 
 export const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 
+/** HOST opens the UI to the other devices of the network (it then needs UI_PASSWORD) */
+export const listensOnNetwork = !isLoopback(config.host) && config.host !== 'localhost';
+
 /** Headers a reverse proxy adds: the request came from another device, through this machine */
 const PROXY_HEADERS = [
   'x-forwarded-for', 'forwarded', 'x-real-ip', 'tailscale-user-login', 'x-forwarded-host', 'x-forwarded-proto',

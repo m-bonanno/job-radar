@@ -1,0 +1,51 @@
+import { existsSync } from 'node:fs';
+import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { accessHook } from './access.ts';
+import { config } from './config.ts';
+import { matchRoutes } from './routes/matches.ts';
+import { profileRoutes } from './routes/profiles.ts';
+import { settingsRoutes } from './routes/settings.ts';
+import { statusRoutes } from './routes/status.ts';
+import { telegramRoutes } from './routes/telegram.ts';
+
+/**
+ * The web server: access checks, security headers, the API (routes/) and the built UI. It neither listens nor
+ * starts the background work (index.ts does both), so tests can call its routes with inject().
+ */
+export async function buildApp(): Promise<FastifyInstance> {
+  const app = Fastify({ logger: false });
+
+  // This machine gets in freely; any other device on the network needs the password (HTTP Basic auth, the
+  // browser shows its own login box). Host, Origin and body type checks against DNS rebinding and cross-site
+  // requests: see access.ts.
+  app.addHook('onRequest', accessHook);
+
+  // No other site may frame the UI (from this PC it needs no password: clickjacking), sniff types or get a referrer
+  app.addHook('onSend', async (_req, reply) => {
+    // The page shows text and links from postings: only this server's own scripts, styles, images and calls
+    reply.header('Content-Security-Policy', [
+      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+      "connect-src 'self'", "font-src 'self'", "manifest-src 'self'", "form-action 'self'",
+      "frame-ancestors 'none'", "base-uri 'self'", "object-src 'none'",
+    ].join('; '));
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+  });
+
+  profileRoutes(app);
+  matchRoutes(app);
+  settingsRoutes(app);
+  telegramRoutes(app);
+  statusRoutes(app);
+
+  // The web UI (production build)
+  if (existsSync(config.webDist)) {
+    await app.register(fastifyStatic, { root: config.webDist });
+    app.setNotFoundHandler((req, reply) =>
+      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html'),
+    );
+  }
+  return app;
+}

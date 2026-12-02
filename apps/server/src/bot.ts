@@ -1,8 +1,8 @@
-import { TRUST_MIN } from '../../../shared/rules.ts';
+import { RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
-  alertCandidates, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
+  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
   snoozeReminder,
 } from './db.ts';
 import { broadcast } from './events.ts';
@@ -13,7 +13,7 @@ import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken } from './settings.ts';
 import {
-  botCall, chatOf, digestMessage, jobKeyboard, jobMessage, sendTelegram, setKeyboard, telegramReady,
+  botCall, chatOf, digestMessage, jobKeyboard, jobMessage, messageExists, sendTelegram, setKeyboard, telegramReady,
   type ButtonAction, type Keyboard,
 } from './telegram.ts';
 import type { Profile } from './types.ts';
@@ -57,6 +57,64 @@ export async function sendJobAlert(m: Match, profile: Profile): Promise<void> {
   const keyboard = keyboardFor(m);
   const id = await sendTelegram(jobMessage(m, profile), keyboard, chatOf(profile));
   markNotified(m.jobId, profile.id, id, keyboard !== undefined);
+}
+
+// Sending jobs again (e.g. after the channel was cleaned up). The bot can't read the channel, so the best recent
+// jobs are resent whether or not they were sent before. One resend at a time: they run in the background and
+// would otherwise interleave.
+let resendRunning = false;
+
+/**
+ * Send one job (`jobId`), or the best ones of the last `days` days (at most `limit`), to the profile's channel
+ * again, skipping those whose message is still there. Answers at once with how many go out (sendTelegram spaces
+ * the messages a few seconds apart, in the background); 'busy' while another resend runs, 'not-found' for an
+ * unknown job.
+ */
+export async function resendJobs(
+  profile: Profile, req: { jobId?: string; days?: number; limit?: number },
+): Promise<{ count: number; alreadyThere: number } | 'busy' | 'not-found'> {
+  if (resendRunning) return 'busy';
+  resendRunning = true;
+  let toSend: Match[];
+  let alreadyThere = 0;
+  try {
+    const days = Math.min(Math.max(Number(req.days) || 3, 1), 14);
+    const limit = Math.min(Math.max(Number(req.limit) || RESEND_MAX, 1), RESEND_MAX);
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    const picked = req.jobId
+      ? [getMatch(req.jobId, profile.id)].filter((m) => m !== undefined)
+      // best one last, so it ends up at the bottom of the channel
+      : bestScored(profile.id, since, profile.notify.minScore, TRUST_MIN, limit).reverse();
+    if (req.jobId && picked.length === 0) {
+      resendRunning = false;
+      return 'not-found';
+    }
+
+    // Skip jobs whose message is still in the channel. Jobs sent before message ids were
+    // stored can't be checked and are sent again.
+    toSend = [];
+    for (const m of picked) {
+      if (m.telegramMessageId && (await messageExists(m.telegramMessageId, currentKeyboard(m), chatOf(profile))) !== false) alreadyThere++;
+      else toSend.push(m);
+    }
+  } catch (err) {
+    resendRunning = false;
+    throw err;
+  }
+
+  void (async () => {
+    for (const m of toSend) {
+      try {
+        await sendJobAlert(m, profile);
+        broadcast('match', getMatch(m.jobId, profile.id));
+      } catch (err) {
+        log('[telegram]', err instanceof Error ? err.message : err);
+      }
+    }
+  })().finally(() => {
+    resendRunning = false;
+  });
+  return { count: toSend.length, alreadyThere };
 }
 
 /** The job's state changed (in the UI or by a button): show it on its Telegram buttons */
