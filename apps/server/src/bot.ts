@@ -2,7 +2,7 @@ import { RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
-  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, setAppStage, setSetting, setUserState,
+  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, setAppStage, setSetting, setUserState,
   snoozeReminder,
 } from './db.ts';
 import { broadcast } from './events.ts';
@@ -23,8 +23,8 @@ import type { Profile } from './types.ts';
 // profiles that want one instead of a message per job, and the follow-up reminders of applications.
 // A button press only tells which button on which message: nothing else is read from Telegram.
 
-export const notifyKey = (profileId: string) => `notifyEnabledAt:${profileId}`;
-const digestKey = (profileId: string) => `digestSentOn:${profileId}`;
+export const notifyKey = (profileId: string) => profileKey('notifyEnabledAt', profileId);
+const digestKey = (profileId: string) => profileKey('digestSentOn', profileId);
 
 /** Would this match go to Telegram now (on its own or in the next summary)? */
 export function alertWanted(match: Match | undefined, profile: Profile): match is Match {

@@ -4,6 +4,7 @@ import { log } from '../log.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
+import { profileKeys } from './settings.ts';
 import type { JobRow } from './jobs.ts';
 
 // A job for a profile (a match): its turn in the AI's queue, the score, the user's state, the application,
@@ -300,9 +301,6 @@ export function resetMatches(profileId: string): number {
   return Number(r.changes);
 }
 
-/** Settings kept per profile, as "<name>:<profile id>" (alerts on since, daily and weekly summaries sent, quiet-day line) */
-const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay'];
-
 /**
  * Remove what a profile left in a database (this one or a copy): its matches, i.e. scores, the AI's reasons
  * citing the CV, applications, notes and letters, and its settings. The jobs stay for the other profiles.
@@ -310,7 +308,7 @@ const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay
 export function forgetProfile(target: DatabaseSync, profileId: string): void {
   target.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
   const setting = target.prepare('DELETE FROM settings WHERE key = ?');
-  for (const name of PROFILE_SETTINGS) setting.run(`${name}:${profileId}`);
+  for (const key of profileKeys(profileId)) setting.run(key);
 }
 
 /**

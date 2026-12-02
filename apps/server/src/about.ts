@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { CompanyInfo } from '../../../shared/types.ts';
 import { USER_AGENT } from './config.ts';
-import { getSetting, setSetting } from './db.ts';
+import { counterKey, getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
 import { mentionsPlace } from './text.ts';
 import { localDay, weekInMonth, weeklyShare } from './time.ts';
@@ -90,8 +90,8 @@ async function wikipedia(company: string): Promise<CompanyInfo['wiki']> {
 const BRAVE_MONTHLY = 900;
 let lastBraveAt = 0;
 /** The month's and the week's counters, in local time like the rest of the app (a week across two months is two) */
-const braveMonthKey = () => `braveSearches:${localDay(new Date()).slice(0, 7)}`;
-const braveWeekKey = () => `braveSearchesWeek:${weekInMonth(localDay(new Date())).start}`;
+const braveMonthKey = () => counterKey('braveMonth');
+const braveWeekKey = () => counterKey('braveWeek');
 /** The last Brave failure ("HTTP 401", "rete"), cleared by a search that works: a company refresh stops on it */
 let braveError: string | null = null;
 export const braveLastError = () => braveError;
