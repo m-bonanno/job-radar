@@ -1,0 +1,7 @@
+stop_id,stop_name,stop_lat,stop_lon,location_type
+ST,Stazione,45.7000,9.6700,1
+S1,Stazione,45.7000,9.6700,0
+S1b,Stazione,45.7002,9.6703,0
+S2,Piazza Roma,45.7050,9.6750,0
+S3,Via Roma,45.7100,9.6800,0
+S4,Via Roma,45.8000,9.8000,

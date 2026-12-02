@@ -103,8 +103,9 @@ con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-rada
   promemoria per sollecitare, lettere di presentazione scritte dal CV, annunci aggiunti a mano (testo o link).
 - **Telegram**: un messaggio per annuncio con i pulsanti, oppure un riepilogo al giorno; promemoria per le
   candidature senza risposta; un riepilogo ogni lunedì; un avviso se qualcosa smette di funzionare.
-- **Autobus** («Come arrivare»): percorso casa-lavoro con gli autobus urbani, dagli orari locali. Per ora solo
-  quelli di Perugia (vedi [Autobus](#autobus-come-arrivare)); nascosto se non ci sono orari.
+- **Autobus** («Come arrivare»): percorso casa-lavoro con gli autobus, dagli orari della tua città in formato
+  GTFS (quello che pubblica la maggior parte delle aziende di trasporto) o dai PDF di Perugia (vedi
+  [Autobus](#autobus-come-arrivare)); nascosto se non ci sono orari.
 
 ## Privacy: cosa esce dal computer
 
@@ -209,9 +210,16 @@ sources (Jooble API, freehire API, LinkedIn public pages if enabled, jobs added 
 
 ### Autobus ("Come arrivare")
 
-Each job's details can show how to get there from home by urban bus and back. The importer reads Perugia's
-Busitalia timetable PDFs; other cities need their own importer (a GTFS one would be the general solution,
-contributions welcome).
+Each job's details can show how to get there from home by bus and back.
+
+**Any city (GTFS).** Most transport companies publish their timetables as a GTFS feed (a zip of CSV files; the
+[Mobility Database](https://mobilitydatabase.org) lists them). Download it and run
+`npm run transit:import -- --gtfs <feed.zip>` (Docker: put it in `data/` and run
+`docker compose run --rm app npm run transit:import -- --gtfs data/<feed.zip>`). Stops come with their positions;
+the kinds of day the app asks about (school or holiday weekday, Saturday, Sunday) are matched to real dates of
+the feed. Check the feed's licence before using it.
+
+**Perugia (PDF).** Without a GTFS feed, the importer reads Busitalia's timetable PDFs:
 
 1. Put the timetable PDFs in `data/transit/` (`01_Urbano_PG_Inv.pdf`, `20261109-gimo-orari.pdf`) and run
    `npm run transit:import` (Docker: `docker compose run --rm app npm run transit:import`). It reads the tables from

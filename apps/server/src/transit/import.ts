@@ -1,5 +1,8 @@
 // Timetable import: `npm run transit:import` (from the repository root).
 //
+// Any city: `npm run transit:import -- --gtfs <feed.zip or folder>` reads a GTFS feed (the open format most
+// transport companies publish) instead of the PDFs below; stops come with their positions.
+//
 // Reads the urban (01_Urbano_PG_Inv.pdf) and night (20261109-gimo-orari.pdf) timetables in
 // data/transit/, writes data/transit/timetable.json (trips) and data/transit/stops.json (stop
 // positions), and prints a summary to check against the PDFs. Options:
@@ -8,10 +11,12 @@
 // The PDFs and everything derived from them stay in data/ (git-ignored).
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { bboxLines, fmt, parseTimetable, type Trip } from './parse.ts';
 import { locateStops, TRANSIT_DIR } from './stops.ts';
+import { gtfsNetwork, isFeed, readFeed } from './gtfs.ts';
+import { localDay } from '../time.ts';
 
 const SOURCES = [
   { pdf: '01_Urbano_PG_Inv.pdf', text: 'urbano.txt', label: 'Urbano Perugia, orario invernale 15/11/2026 - 8/6/2027' },
@@ -23,6 +28,28 @@ export const STOPS_FILE = resolve(TRANSIT_DIR, 'stops.json');
 const args = process.argv.slice(2);
 const show = args.includes('--show') ? args[args.indexOf('--show') + 1] : undefined;
 const log = (...a: unknown[]) => console.log(...a);
+
+const gtfs = args.includes('--gtfs') ? args[args.indexOf('--gtfs') + 1] : undefined;
+if (gtfs) {
+  const path = resolve(process.cwd(), gtfs);
+  if (!isFeed(path)) {
+    console.error(`${path}: serve un feed GTFS (uno zip, o una cartella con stop_times.txt)`);
+    process.exit(1);
+  }
+  const net = gtfsNetwork(readFeed(path), localDay(new Date()));
+  const lines = new Set(net.trips.map((t) => t.line));
+  log(`${net.sources[0]}: ${lines.size} linee, ${net.trips.length} corse, ${Object.keys(net.stops).length} fermate`);
+  const byDay = new Map<string, number>();
+  for (const t of net.trips) for (const d of t.days) byDay.set(d, (byDay.get(d) ?? 0) + 1);
+  log(`Corse per tipo di giorno: ${[...byDay].sort().map(([d, n]) => `${d} ${n}`).join(', ')}`);
+  mkdirSync(TRANSIT_DIR, { recursive: true });
+  writeFileSync(TIMETABLE_FILE, JSON.stringify({
+    generatedAt: new Date().toISOString(), sources: net.sources, validFrom: net.validFrom, validTo: net.validTo, trips: net.trips,
+  }));
+  writeFileSync(STOPS_FILE, JSON.stringify({ generatedAt: new Date().toISOString(), stops: net.stops, unresolved: [] }, null, 1));
+  log(`Scritti ${TIMETABLE_FILE} e ${STOPS_FILE}`);
+  process.exit(0);
+}
 
 const trips: Trip[] = [];
 let failed = false;

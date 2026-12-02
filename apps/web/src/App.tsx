@@ -191,6 +191,7 @@ export function App() {
         <footer className="app-footer">
           Job Radar v{status.version} · Dati delle mappe ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
+          {' · '}<a href="/licenses.txt" target="_blank" rel="noreferrer">Licenze</a>
           {status.sources.filter((s) => s.enabled && attributionOf(s.id)).map((s) => (
             <span key={s.id}> · <a href={attributionOf(s.id)!.url} target="_blank" rel="noreferrer">{attributionOf(s.id)!.text}</a></span>
           ))}

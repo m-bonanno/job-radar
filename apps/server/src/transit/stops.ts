@@ -25,7 +25,7 @@ const GEOCODE_CACHE = resolve(TRANSIT_DIR, 'stop-geocode-cache.json');
 const LLM_CACHE = resolve(TRANSIT_DIR, 'stop-llm-cache.json');
 export const OVERRIDES = resolve(TRANSIT_DIR, 'stop-overrides.json');
 
-export type StopSource = 'override' | 'osm' | 'llm' | 'nominatim' | 'interpolated';
+export type StopSource = 'override' | 'osm' | 'llm' | 'nominatim' | 'interpolated' | 'gtfs';
 
 export interface StopLocation {
   lat: number;
@@ -399,7 +399,7 @@ export async function locateStops(trips: Trip[], log: (...a: unknown[]) => void)
     if (loc) stops[name] = { ...loc, lat: Math.round(loc.lat * 1e6) / 1e6, lon: Math.round(loc.lon * 1e6) / 1e6 };
   }
   const unresolved = names.filter((n) => !located.has(n));
-  const bySource = { override: 0, osm: 0, llm: 0, nominatim: 0, interpolated: 0, unresolved: unresolved.length };
+  const bySource = { override: 0, osm: 0, llm: 0, nominatim: 0, interpolated: 0, gtfs: 0, unresolved: unresolved.length };
   for (const loc of Object.values(stops)) bySource[loc.source]++;
   return {
     file: { generatedAt: new Date().toISOString(), stops, unresolved },
