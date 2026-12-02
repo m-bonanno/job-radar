@@ -21,7 +21,7 @@ const STATE_KEY = 'linkedin:cooldown';
 const headers = { 'User-Agent': BROWSER_UA, 'Accept-Language': 'it-IT,it;q=0.9,en;q=0.8' };
 const wait = throttle(5000, 4000);
 
-// Current pause and the length of the last one (0 after a successful request)
+// Current pause and the length of the last one (0 after a successful search)
 const cooldown = ((): { until: number; lastMs: number } => {
   try {
     const saved = JSON.parse(getSetting(STATE_KEY) ?? '{}') as { until?: unknown; lastMs?: unknown };
@@ -101,7 +101,8 @@ export const linkedin: Source = {
     const $ = cheerio.load(html);
     const description = $('.show-more-less-html__markup').text().replace(/\s+\n/g, '\n').trim();
     if (!description && LOOKS_BLOCKED.test(html)) throw block('challenge page');
-    succeeded();
+    // No succeeded() here: posting pages often still open while searches are refused, and resetting
+    // the pause on them would keep retrying the search every 30 minutes instead of slowing down
     const criteria = $('.description__job-criteria-item')
       .map((_, el) => {
         const name = $(el).find('.description__job-criteria-subheader').text().trim();
