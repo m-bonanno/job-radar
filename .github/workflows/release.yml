@@ -118,5 +118,7 @@ jobs:
           docker build --build-arg APP_VERSION="$tag" -t "$image:$tag" -t "$image:latest" .
           # It must start and say its own version (the footer, the copies made before an update)
           scripts/smoke.sh "$image:$tag" "$tag"
-          docker push "$image:$tag"
-          docker push "$image:latest"
+          # ghcr.io sometimes drops an upload (EOF): three tries, 30 s apart
+          push() { for try in 1 2 3; do docker push "$1" && return 0; echo "Upload of $1 failed (try $try)"; sleep 30; done; return 1; }
+          push "$image:$tag"
+          push "$image:latest"
