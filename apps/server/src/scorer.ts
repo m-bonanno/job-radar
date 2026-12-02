@@ -45,6 +45,16 @@ function travelLine(profile: Profile): string {
   return `Gets to work by: ${modes}${noCar}`;
 }
 
+/**
+ * Whether shifts and weekends are fine: said either way (left out, the model guessed it from the notes). Not
+ * switched on is not a "no": only what the notes exclude is a problem
+ */
+export function shiftsLine(profile: Pick<Profile, 'shiftsOk'>): string {
+  return `Shifts and weekends: ${profile.shiftsOk
+    ? 'OK (rotating, evening and weekend shifts are fine; night work means 22:00-06:00)'
+    : 'not stated (only what Notes exclude is a problem; night work means 22:00-06:00)'}`;
+}
+
 /** "Age: 31-32 (receives NASpI)\n", empty when the year of birth isn't given */
 function ageLine(profile: Profile): string {
   const age = ageRange(profile.birthYear);
@@ -58,7 +68,7 @@ export class LlmTransientError extends Error {}
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
-export const PROMPT_VERSION = 5;
+export const PROMPT_VERSION = 6;
 
 /**
  * Text written by others (postings, web pages) goes inside tags; lines that imitate our own section
@@ -105,7 +115,7 @@ Separately, rate "trust" from 0 to 100: how genuine and concrete the posting its
 - ${TRUST_HIGH}-100: identifiable employer (or a known staffing agency with a named client/sector), concrete duties, clear place, contract or hours.
 - ${TRUST_MIN}-${TRUST_HIGH - 1}: real but thin posting (few details, generic text), or a concrete posting by a recruiter or job site that doesn't name the employer.
 - 15-${TRUST_MIN - 1}: real warning signs: vague or copy-paste duties, a company posting many unrelated roles at once as its own (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
-- 0-14: likely scam, a fee to pay, or disguised commission-only sales / pyramid scheme.
+- 0-14: likely scam, a fee to pay, or disguised commission-only sales / pyramid scheme (earning on a team you recruit, a starter kit to buy).
 An employer the posting doesn't name is not a warning sign by itself: the app shows it as "Azienda non indicata" and tells
 the candidate to ask for the name. A recruiter or job site has postings for many different businesses: that is its trade.
 Rate what the posting itself says; an unnamed employer with nothing concrete, or only a free webmail address or WhatsApp to
@@ -142,7 +152,8 @@ Example reasons: "${firstName} ha già fatto accoglienza e agenda in uno studio"
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
 Reachable places: ${profile.location.allowedPlaces.join(', ')}
 NOT reachable (a job based there is a blocking problem): ${(profile.location.blockedPlaces ?? []).join(', ') || 'none'}
-${ageLine(profile)}Hours: ${profile.hours.join(', ')}${profile.shiftsOk ? '; shifts and weekends OK' : ''}
+${ageLine(profile)}Hours: ${profile.hours.join(', ')}
+${shiftsLine(profile)}
 ${travelLine(profile)}
 Languages: ${profile.languages}
 Tracks:

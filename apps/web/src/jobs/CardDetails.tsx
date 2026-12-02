@@ -74,9 +74,11 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
             </p>
           )}
           {m.companyAbout && <p>{m.companyAbout}</p>}
+          {/* Where the summary comes from, as Brave's terms word their attribution («Powered by Brave» with the logo):
+              here only, next to the search, not on the card where it looked like a mark of quality */}
           {m.companyBraveAt && m.employer && (
             <p className="muted brave-line">
-              <img className="brave-mark" src="/brave.svg" alt="" /> Cercata sul web con Brave Search il{' '}
+              <img className="brave-mark" src="/brave.svg" alt="" /> Powered by Brave · cercata sul web il{' '}
               {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}
             </p>
           )}

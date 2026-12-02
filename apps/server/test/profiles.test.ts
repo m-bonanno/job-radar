@@ -41,6 +41,13 @@ describe('validateProfile', () => {
     assert.deepEqual(p.travel, { modes: ['car', 'bus'] });
   });
 
+  it('keeps the «Turni e weekend» switch, as a yes or a no only', () => {
+    const on = validateProfile({ ...example, shiftsOk: true }, 'x');
+    assert.ok(typeof on !== 'string');
+    assert.equal(on.shiftsOk, true);
+    assert.match(String(validateProfile({ ...example, shiftsOk: 'sì' }, 'x')), /shiftsOk/);
+  });
+
   it('rejects shifts that end before they start', () => {
     const bad = validateProfile({ ...example, commute: { fullTime: { start: '18:00', end: '09:00' } } }, 'x');
     assert.match(String(bad), /uscita/);

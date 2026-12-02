@@ -187,6 +187,17 @@ export function ProfileView(props: {
             <p className="hint">Es. «Ufficio» e «Negozi»: ogni tipo ha le sue ricerche, e nella lista puoi filtrare per tipo.</p>
           </div>
         )}
+        <div className="field">
+          <span>Turni e weekend</span>
+          <label className="check">
+            <input type="checkbox" checked={draft.shiftsOk} onChange={(e) => set('shiftsOk', e.target.checked)} />
+            Vanno bene turni a rotazione, sere, sabato e domenica
+          </label>
+          <small className="hint">
+            Se non lo spunti, l'AI conta come problema solo quello che escludi qui sotto (es. «niente domenica»). Il
+            lavoro notturno è dalle 22 alle 6.
+          </small>
+        </div>
         <label className="field">
           <span>Cosa ti interessa e cosa no</span>
           <small className="hint">Scrivilo con parole tue: l'AI ne tiene conto nel punteggio. Resta su questo computer.</small>

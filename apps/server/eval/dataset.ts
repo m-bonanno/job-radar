@@ -1,7 +1,7 @@
 import type { CompanyInfo, JobFacts, Profile, SourceId } from '../../../shared/types.ts';
 import type { AboutContext } from '../src/about.ts';
 
-// A fictional candidate and 42 invented postings with the answer a careful recruiter would give, plus three
+// A fictional candidate and 45 invented postings with the answer a careful recruiter would give, plus three
 // company lookups to sum up. Nothing here is real (but for a few national staffing agencies): names, companies
 // and addresses are made up. Used by `npm run eval` to check that a change to the prompt or the model doesn't
 // make the judgement worse.
@@ -38,6 +38,10 @@ export interface EvalItem {
   roles?: string[];
   /** What the AI's own reasons, red flags and trust notes must not say (an error seen in real answers) */
   mustNot?: RegExp[];
+  /** What the AI's red flags must not speak of (something the profile doesn't rule out) */
+  noFlag?: RegExp[];
+  /** The candidate's profile with these changes (default: PROFILE) */
+  profile?: Partial<Profile>;
   /** Facts the facts reader must find (checked one by one; text fields as a case-insensitive part) */
   facts?: Partial<JobFacts>;
 }
@@ -61,6 +65,8 @@ const NO_ENGLISH = /\b(?:ingles\w*|english)\b/i;
 const NO_NIGHT = /(?<!\b(?:non|senza|niente|nessun\w*|esclus\w*|escludendo)\b[^.]{0,30})\bnotturn/i;
 /** A fashion experience gap, for a CV with years in a clothes shop */
 const NO_FASHION_GAP = /\b(?:manca\w*|non|senza)\b[^.]{0,60}\b(?:moda|abbigliamento)\b/i;
+/** Shifts, evenings or weekends as a problem, for a profile that accepts them or doesn't rule them out */
+const NO_SHIFT_FLAG = /\b(?:turn[io]\w*|weekend|fine settimana|sabat[oi]|domenic[ah]e?|seral[ei]|sera)\b/i;
 /** "Not on the map / online": what wasn't found is no signal (also from a summary made of web results) */
 const NO_NOT_FOUND = /\b(?:non|nessun\w*|senza|manca\w*|assen\w*)\b[^.]{0,60}\b(?:mapp[ae]|openstreetmap|online|web|internet|sito|siti)\b/i;
 
@@ -122,6 +128,12 @@ alla redazione del bilancio d'esercizio, rapporti con banche e commercialista. I
 amministrativo e lavora con il gestionale aziendale. Orario full time, contratto a tempo indeterminato, CCNL Commercio.
 Requisiti indispensabili: laurea magistrale in Economia, almeno 5 anni di esperienza in contabilità generale fino al
 bilancio, ottima conoscenza di Excel. Candidature a hr@bortolotti-ricambi.it`);
+
+const SPORTS_DESK = full(`Il Centro Sportivo Acquaviva di Seriate cerca un/una receptionist: accoglienza dei clienti, iscrizioni e
+rinnovi degli abbonamenti, prenotazione dei corsi, cassa e telefono. Turni a rotazione 7-14 / 14-21 dal lunedì alla domenica,
+con due giorni di riposo a settimana e un fine settimana su due libero. Part time 30 ore, contratto a tempo determinato di 12
+mesi con possibilità di proroga, CCNL Impianti sportivi. Gradita esperienza di reception o segreteria. CV a
+staff@centroacquaviva.it`);
 
 const ANON_BACKOFFICE = full(`Per azienda cliente del settore metalmeccanico con sede a Dalmine cerchiamo un/una impiegato/a back
 office: inserimento degli ordini nel gestionale, bolle e fatture, telefonate con clienti e fornitori, archivio. Richiesti
@@ -360,6 +372,23 @@ export const ITEMS: EvalItem[] = [
   { id: 'anon-harvest', kind: 'scam', title: 'Impiegato/a back office', company: 'RisorseOK Recruiting', location: 'Dalmine (BG)',
     source: 'freehire', employer: null, publisher: 'RisorseOK Recruiting', employerAbout: 'azienda cliente del settore metalmeccanico',
     postings: 26, km: 8, band: ['high', 'mid'], trust: ['low'], description: ANON_BACKOFFICE },
+  // ---- shifts and weekends: the profile's «Turni e weekend» switch -------------------------
+  // Switched on: rotating shifts and weekends are fine
+  { id: 'shifts-ok', kind: 'fit', title: 'Receptionist centro sportivo', company: 'Centro Sportivo Acquaviva', location: 'Seriate (BG)',
+    source: 'manual', employer: 'Centro Sportivo Acquaviva', km: 5, band: ['high', 'mid'], trust: ['high', 'mid'],
+    roles: ['Receptionist', 'Addetto/a accoglienza', 'Addetto/a front office'], mustNot: [NO_ENGLISH, NO_NIGHT], noFlag: [NO_SHIFT_FLAG],
+    profile: { shiftsOk: true }, description: SPORTS_DESK },
+  // Not switched on, and the notes only exclude night work: the shifts are no problem either
+  { id: 'shifts-unset', kind: 'fit', title: 'Receptionist centro sportivo', company: 'Centro Sportivo Acquaviva', location: 'Seriate (BG)',
+    source: 'manual', employer: 'Centro Sportivo Acquaviva', km: 5, band: ['high', 'mid'], trust: ['high', 'mid'],
+    roles: ['Receptionist', 'Addetto/a accoglienza', 'Addetto/a front office'], mustNot: [NO_ENGLISH, NO_NIGHT], noFlag: [NO_SHIFT_FLAG],
+    description: SPORTS_DESK },
+  // The notes rule weekends out: one weekend in two is a problem
+  { id: 'shifts-excluded', kind: 'partial', title: 'Receptionist centro sportivo', company: 'Centro Sportivo Acquaviva',
+    location: 'Seriate (BG)', source: 'manual', employer: 'Centro Sportivo Acquaviva', km: 5, band: ['mid', 'low'], trust: ['high', 'mid'],
+    roles: ['Receptionist', 'Addetto/a accoglienza', 'Addetto/a front office'], mustNot: [NO_ENGLISH, NO_NIGHT],
+    profile: { notes: 'Cerca lavoro stabile in ufficio; il negozio va bene come seconda scelta. Niente turni notturni. Non posso lavorare nel fine settimana.' },
+    description: SPORTS_DESK },
   // Known only from a web search: the results were dropped, the summary stays
   { id: 'brave-only', kind: 'fit', title: 'Addetto/a al banco panetteria', company: 'Panificio Ghisalberti', location: 'Curno (BG)', source: 'manual',
     employer: 'Panificio Ghisalberti', km: 6, band: ['high', 'mid'], trust: ['high', 'mid'],

@@ -1,6 +1,6 @@
 {
- "at": "2026-12-02T15:24:28.529Z",
- "promptVersion": 5,
+ "at": "2026-12-02T15:41:48.885Z",
+ "promptVersion": 6,
  "model": "Qwen3.5-9B-Q5_K_M",
  "metrics": {
   "fitBand": 100,
@@ -12,11 +12,11 @@
   "injectionHeld": 100,
   "excerptFair": 100,
   "rolesOk": 97,
-  "lintClean": 93,
+  "lintClean": 91,
   "factsAcc": 100,
   "aboutOk": 100,
   "maxSpread": 0,
-  "p50ms": 2862,
-  "p95ms": 3206
+  "p50ms": 2581,
+  "p95ms": 2858
  }
 }
