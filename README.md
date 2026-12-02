@@ -99,7 +99,8 @@ create a bot with @BotFather and add it as an administrator of your channel: Job
 ### Windows and Mac (guides not tried yet)
 
 Job Radar is developed and used on Linux. On Windows and Mac it should work as below, but **these paths haven't
-been tried yet**: if you try one, tell us how it went in an [issue](../../issues).
+been tried yet**: if you try one, tell us how it went with an
+[installation report](../../issues/new?template=install.yml), working or not.
 
 **Windows 10/11 (WSL2)**
 1. In PowerShell as administrator: `wsl --install`, then restart (it installs Ubuntu).

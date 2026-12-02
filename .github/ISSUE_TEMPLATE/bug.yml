@@ -34,10 +34,15 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: system
+    attributes:
+      label: Computer
+      options: [Linux, Windows (WSL2), Mac]
+  - type: dropdown
     id: setup
     attributes:
       label: Setup
-      options: [Docker with NVIDIA, Docker with AMD/Intel (Vulkan), Docker without a graphics card, Without Docker]
+      options: [Docker with NVIDIA, Docker with AMD/Intel (Vulkan), Docker without a graphics card, Docker with Ollama outside it, Without Docker]
   - type: dropdown
     id: device
     attributes:
