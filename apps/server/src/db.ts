@@ -1,12 +1,17 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from 'node:sqlite';
 import { normalize } from './text.ts';
 import { log } from './log.ts';
 import { resolve } from 'node:path';
 import { config, VERSION } from './config.ts';
-import { COMPANY_WINDOW_DAYS, employerOf, isExcerptText, isPartTime, isStaffingAgency, ROLE_RENAMES, SCORE_OK } from '../../../shared/rules.ts';
+import {
+  COMPANY_WINDOW_DAYS, employerOf, inboxCutoff, isExcerptText, isPartTime, isStaffingAgency, placeName, ROLE_RENAMES, SCORE_OK,
+  searchText,
+} from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
-import type { AppStage, Application, CompanyInfo, CompanyRefreshScope, CoverLetter, JobFacts, Match, Recap } from '../../../shared/types.ts';
+import type {
+  AppStage, Application, ArchiveBucket, ArchivePage, CompanyInfo, CompanyRefreshScope, CoverLetter, JobFacts, ListSort, Match, Recap,
+} from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
@@ -263,6 +268,14 @@ const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
       // freehire's redirects count clicks by origin: the app's links are `src=api`, not freehire's own `web`
       db.exec(`UPDATE jobs SET url = replace(url, 'src=web', 'src=api')
                WHERE source = 'freehire' AND url LIKE 'https://freehire.me/api/v1/go/%src=web%'`);
+    },
+  },
+  {
+    version: 5,
+    name: 'alerts over the hourly cap kept until summarized',
+    up: () => {
+      // 1 = good enough for an alert but over the hourly cap: counted in the next "N more" message
+      addColumn('matches', 'notify_deferred', 'INTEGER NOT NULL DEFAULT 0');
     },
   },
 ];
@@ -756,9 +769,35 @@ export function setAppStage(jobId: string, profileId: string, stage: AppStage): 
 /** Sent to Telegram: in its own message with buttons, or in a daily summary (buttons false) */
 export function markNotified(jobId: string, profileId: string, messageId: number, buttons = false): void {
   db.prepare(
-    `UPDATE matches SET notified_at = ?, telegram_message_id = ?, telegram_buttons = ?, notify_error = NULL
+    `UPDATE matches SET notified_at = ?, telegram_message_id = ?, telegram_buttons = ?, notify_error = NULL, notify_deferred = 0
      WHERE job_id = ? AND profile_id = ?`,
   ).run(now(), messageId, buttons ? 1 : 0, jobId, profileId);
+}
+
+/** Good enough for an alert but over the hourly cap: counted in the next "N more" message instead */
+export function markNotifyDeferred(jobId: string, profileId: string): void {
+  db.prepare('UPDATE matches SET notify_deferred = 1, notify_error = NULL WHERE job_id = ? AND profile_id = ?').run(jobId, profileId);
+}
+
+/** Profiles with alerts over the cap that no "N more" message has counted yet */
+export function profilesWithDeferredAlerts(): string[] {
+  return (db.prepare('SELECT DISTINCT profile_id FROM matches WHERE notify_deferred = 1').all() as { profile_id: string }[])
+    .map((r) => r.profile_id);
+}
+
+/** Alerts put off by the cap and still worth a mention: not sent since, not saved, hidden or applied to */
+export function deferredAlerts(profileId: string): string[] {
+  return (db.prepare(
+    `SELECT job_id FROM matches WHERE profile_id = ? AND notify_deferred = 1 AND notified_at IS NULL AND user_state = 'new'`,
+  ).all(profileId) as { job_id: string }[]).map((r) => r.job_id);
+}
+
+/** These deferred alerts were counted in a message (or aren't wanted any more); the ones no longer worth a mention go too */
+export function clearDeferredAlerts(profileId: string, jobIds: string[]): void {
+  db.prepare(
+    `UPDATE matches SET notify_deferred = 0 WHERE profile_id = ? AND notify_deferred = 1
+       AND (job_id IN (SELECT value FROM json_each(?)) OR notified_at IS NOT NULL OR user_state <> 'new')`,
+  ).run(profileId, JSON.stringify(jobIds));
 }
 
 /** The row number of a match (what Telegram buttons carry) */
@@ -861,11 +900,19 @@ const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_00
 
 export type MatchView = Match;
 
-/**
- * Matches of a profile with the company address and how many postings it published recently: the saved,
- * applied and sent-to-Telegram ones always, then the newest up to `limit`.
- */
-export function listMatches(profileId: string, limit = 1000): MatchView[] {
+// The list rules of the web UI (shared/rules.ts) as SQL functions, so the archive is filtered, sorted and
+// paged here exactly as the UI filters the other lists
+const factsOf = (v: SQLOutputValue): JobFacts | null => (typeof v === 'string' ? (JSON.parse(v) as JobFacts) : null);
+const textOf = (v: SQLOutputValue): string | null => (typeof v === 'string' ? v : null);
+const employerIn = (company: SQLOutputValue, facts: SQLOutputValue) => employerOf({ company: textOf(company), facts: factsOf(facts) });
+db.function('jr_place', { deterministic: true }, (location) => placeName(textOf(location)));
+db.function('jr_search', { deterministic: true }, (title, company, location, facts) => searchText({
+  title: textOf(title) ?? '', company: textOf(company), location: textOf(location), ...employerIn(company, facts),
+}));
+db.function('jr_named', { deterministic: true }, (company, facts) => (employerIn(company, facts).employer ? 1 : 0));
+
+/** Matches with their job, company address and how many postings the company published recently */
+function selectViews(where: string, tail: string, params: SQLInputValue[]): MatchView[] {
   const rows = db.prepare(
     `WITH recent AS (
        SELECT company_norm, COUNT(*) AS n FROM jobs
@@ -878,10 +925,152 @@ export function listMatches(profileId: string, limit = 1000): MatchView[] {
      LEFT JOIN companies c ON c.key = j.company_key
      LEFT JOIN company_info ci ON ci.key = j.company_key
      LEFT JOIN recent r ON r.company_norm = j.company_norm
-     WHERE m.profile_id = ?
-     ORDER BY (m.user_state IN ('saved', 'applied') OR m.notified_at IS NOT NULL) DESC, j.first_seen_at DESC LIMIT ?`,
-  ).all(companySince(), profileId, limit) as Record<string, unknown>[];
+     WHERE ${where} ${tail}`,
+  ).all(companySince(), ...params) as Record<string, unknown>[];
   return rows.map((r) => toView(r));
+}
+
+/**
+ * The lists the UI holds whole: every saved job and application, and "Da vedere" (new, not filtered, first
+ * seen in the last INBOX_DAYS days, sent to Telegram or not). The archive is paged: listArchive().
+ */
+export function listMatches(profileId: string, at = Date.now()): MatchView[] {
+  return selectViews(
+    `m.profile_id = ? AND (m.user_state IN ('saved', 'applied')
+       OR (m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at >= ?))`,
+    'ORDER BY j.first_seen_at DESC',
+    [profileId, inboxCutoff(at)],
+  );
+}
+
+/** One archive list in SQL, as the UI's bucket() files a match */
+function archiveWhere(bucket: ArchiveBucket, at: number): [string, SQLInputValue[]] {
+  if (bucket === 'hidden') return [`m.user_state = 'hidden'`, []];
+  if (bucket === 'filtered') return [`m.user_state = 'new' AND m.status = 'filtered'`, []];
+  return [`m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at < ?`, [inboxCutoff(at)]];
+}
+
+/** Jobs in each archive list of a profile */
+export function archiveCounts(profileId: string, at = Date.now()): Record<ArchiveBucket, number> {
+  const r = db.prepare(
+    `SELECT COALESCE(SUM(m.user_state = 'hidden'), 0) AS hidden,
+            COALESCE(SUM(m.user_state = 'new' AND m.status = 'filtered'), 0) AS filtered,
+            COALESCE(SUM(m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at < ?), 0) AS old
+     FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
+  ).get(inboxCutoff(at), profileId) as Record<ArchiveBucket, number>;
+  return { hidden: r.hidden, old: r.old, filtered: r.filtered };
+}
+
+export interface ArchiveQuery {
+  bucket: ArchiveBucket;
+  sort: ListSort;
+  /** A track id, 'other', or 'all' / undefined for any */
+  track?: string;
+  /** A place as placeName() writes it, or 'all' / undefined for any */
+  place?: string;
+  /** Max distance from home in km, 0 = any (jobs with no known distance always pass) */
+  maxKm?: number;
+  /** Words to look for, as the search box does */
+  query?: string;
+  offset: number;
+  /** 0: only the counts */
+  limit: number;
+}
+
+// The UI's orders: "Più adatti prima" (scored by score, then waiting, then the rest; same score: the posting
+// that names its employer first) and "Più recenti prima" (posted, else found). The job id keeps pages stable.
+const ARCHIVE_ORDER: Record<ListSort, string> = {
+  score: `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) WHEN 'pending' THEN 500 ELSE 0 END DESC,
+          jr_named(j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`,
+  recent: 'COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id',
+};
+
+/** One page of an archive list with the UI's filters, how many jobs the list has, and its places */
+export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now()): ArchivePage {
+  const from = 'FROM matches m JOIN jobs j ON j.id = m.job_id';
+  const [bucketSql, bucketParams] = archiveWhere(q.bucket, at);
+  const base = `m.profile_id = ? AND ${bucketSql}`;
+  const baseParams: SQLInputValue[] = [profileId, ...bucketParams];
+  const where = [base];
+  const params = [...baseParams];
+  if (q.track && q.track !== 'all') {
+    where.push('m.track = ?');
+    params.push(q.track);
+  }
+  if (q.place && q.place !== 'all') {
+    where.push('jr_place(j.location) = ?');
+    params.push(q.place);
+  }
+  if (q.maxKm && q.maxKm > 0) {
+    where.push('(m.distance_km IS NULL OR m.distance_km <= ?)');
+    params.push(q.maxKm);
+  }
+  const text = q.query?.trim().toLowerCase();
+  if (text) {
+    where.push('instr(jr_search(j.title, j.company, j.location, j.facts), ?) > 0');
+    params.push(text);
+  }
+  const filtered = where.join(' AND ');
+  const total = (db.prepare(`SELECT COUNT(*) AS n ${from} WHERE ${filtered}`).get(...params) as { n: number }).n;
+  // The page's ids first (a narrow sort), then their whole rows
+  const ids = q.limit > 0
+    ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} ORDER BY ${ARCHIVE_ORDER[q.sort]} LIMIT ? OFFSET ?`)
+      .all(...params, q.limit, q.offset) as { job_id: string }[]).map((r) => r.job_id)
+    : [];
+  const views = new Map(ids.length
+    ? selectViews('m.profile_id = ? AND m.job_id IN (SELECT value FROM json_each(?))', '', [profileId, JSON.stringify(ids)])
+      .map((v) => [v.jobId, v])
+    : []);
+  const places = db.prepare(`SELECT jr_place(j.location) AS place, COUNT(*) AS n ${from} WHERE ${base} GROUP BY 1`)
+    .all(...baseParams) as { place: string; n: number }[];
+  return {
+    matches: ids.map((id) => views.get(id)).filter((v) => v !== undefined),
+    total,
+    counts: archiveCounts(profileId, at),
+    places: places.map((r): [string, number] => [r.place, r.n]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+  };
+}
+
+/** Places of every posting found for a profile, most frequent first (suggestions for the accepted zones) */
+export function seenPlaces(profileId: string): string[] {
+  return (db.prepare(
+    `SELECT jr_place(j.location) AS place, COUNT(*) AS n FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.profile_id = ? AND trim(COALESCE(j.location, '')) <> '' GROUP BY 1 ORDER BY n DESC, place`,
+  ).all(profileId) as { place: string }[]).map((r) => r.place);
+}
+
+/** How many postings each excluded word discarded (the filter's reason, filters.ts), by word in lower case */
+export function exclusionCounts(profileId: string): Record<string, number> {
+  const rows = db.prepare(
+    `SELECT filter_reason AS reason, COUNT(*) AS n FROM matches
+     WHERE profile_id = ? AND filter_reason LIKE 'Escluso: contiene "%' GROUP BY filter_reason`,
+  ).all(profileId) as { reason: string; n: number }[];
+  const counts: Record<string, number> = {};
+  for (const r of rows) {
+    const word = /^Escluso: contiene "(.+)"$/.exec(r.reason)?.[1]?.toLowerCase();
+    if (word) counts[word] = (counts[word] ?? 0) + r.n;
+  }
+  return counts;
+}
+
+/** Jobs that could still go out as alerts: scored from `minScore`, new, never sent, found since `since`; best first */
+export function alertCandidates(profileId: string, since: string, minScore: number): MatchView[] {
+  return selectViews(
+    `m.profile_id = ? AND m.status = 'scored' AND m.user_state = 'new' AND m.notified_at IS NULL
+       AND j.first_seen_at >= ? AND m.score >= ?`,
+    'ORDER BY m.score DESC, j.first_seen_at DESC',
+    [profileId, since, minScore],
+  );
+}
+
+/** The best scored jobs found since `since`, sent before or not (resending to a cleaned-up channel), not hidden */
+export function bestScored(profileId: string, since: string, minScore: number, trustMin: number, limit: number): MatchView[] {
+  return selectViews(
+    `m.profile_id = ? AND m.status = 'scored' AND m.user_state <> 'hidden' AND j.first_seen_at >= ?
+       AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`,
+    'ORDER BY m.score DESC, j.first_seen_at DESC LIMIT ?',
+    [profileId, since, minScore, trustMin, limit],
+  );
 }
 
 /** One match; with `withDescription` also the job's full description (the "Dettagli" panel) */

@@ -1,9 +1,10 @@
 import {
-  CHOSEN_BY_USER, clearNotifyError, companyPostings, createMatch, dailyBackup, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob,
-  getMatch, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
-  matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch, saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
+  CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
+  deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
+  pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
+  saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
 } from './db.ts';
-import { addSample, estimateMs, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
+import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
 import type { Activity } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
@@ -121,8 +122,9 @@ export function refilterMatches(profile: Profile): number {
 // ---- background activity (the strip under the header) ---------------------------------------
 
 let round: Round | null = null;
-/** How long the last postings took to evaluate (ms), for the time estimate */
-let samples: number[] = [];
+/** How long the last postings took to evaluate (ms), for the time estimate; kept across restarts */
+const SAMPLES_KEY = 'scorer:samples';
+let samples: number[] = parseSamples(getSetting(SAMPLES_KEY));
 
 /** When a source searches next: its last run plus its interval, or the end of a pause; null when off or searching */
 export function nextRunAt(source: Source, lastRunAt: string | null | undefined): string | null {
@@ -384,7 +386,10 @@ export async function runScorer(): Promise<never> {
     // Out of the queue (scored, filtered or given up): one more done in the round. Put aside: not yet.
     if (after && after.status !== 'pending') {
       if (round) round.done++;
-      if (after.status === 'scored') samples = addSample(samples, Date.now() - startedAt);
+      if (after.status === 'scored') {
+        samples = addSample(samples, Date.now() - startedAt);
+        setSetting(SAMPLES_KEY, JSON.stringify(samples));
+      }
     }
     broadcast('match', after);
     broadcast('status', { pending: pendingCount() });
@@ -422,11 +427,11 @@ async function backfillFacts(): Promise<boolean> {
 export { notifyKey } from './bot.ts';
 
 // At most ALERTS_PER_HOUR automatic alerts per hour; the ones over the cap are not sent one
-// by one but counted in a single "N more" message per hour (the channel shouldn't flood).
+// by one but marked in the database and counted in a single "N more" message per hour (the
+// channel shouldn't flood; a restart doesn't lose them).
 const ALERTS_PER_HOUR = 10;
 const HOUR = 3_600_000;
 const sentAt: number[] = [];
-const overflow = new Map<string, number>(); // profile id -> jobs over the cap not yet summarized
 let lastSummaryAt = 0;
 
 async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
@@ -438,8 +443,7 @@ async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
   if (profile.notify.digestHour !== undefined) return; // goes in the daily summary
   while (sentAt.length && Date.now() - sentAt[0]! > HOUR) sentAt.shift();
   if (sentAt.length >= ALERTS_PER_HOUR) {
-    overflow.set(profile.id, (overflow.get(profile.id) ?? 0) + 1);
-    clearNotifyError(jobId, profile.id);
+    markNotifyDeferred(jobId, profile.id);
     return;
   }
   try {
@@ -471,15 +475,17 @@ async function sweepAlerts(): Promise<void> {
     sweeping = false;
   }
   if (Date.now() - lastSummaryAt < HOUR) return;
-  for (const [profileId, n] of overflow) {
+  for (const profileId of profilesWithDeferredAlerts()) {
     const profile = getProfile(profileId);
-    if (!n || !profile?.notify.telegram || !telegramReady(profile)) {
-      overflow.delete(profileId);
+    // Only the ones still worth a mention (not sent since, not acted on), counted before sending
+    const jobIds = deferredAlerts(profileId);
+    if (!jobIds.length || !profile?.notify.telegram || !telegramReady(profile)) {
+      clearDeferredAlerts(profileId, jobIds);
       continue;
     }
     try {
-      await sendTelegram(`📬 Altri ${n} annunci adatti: aprili in Job Radar`, undefined, chatOf(profile));
-      overflow.delete(profileId);
+      await sendTelegram(`📬 Altri ${jobIds.length} annunci adatti: aprili in Job Radar`, undefined, chatOf(profile));
+      clearDeferredAlerts(profileId, jobIds);
       lastSummaryAt = Date.now();
     } catch (err) {
       log('[telegram]', err instanceof Error ? err.message : err, '(summary, will retry)');

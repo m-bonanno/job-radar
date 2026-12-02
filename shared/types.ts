@@ -236,6 +236,36 @@ export interface Match {
   excerpt: boolean;
 }
 
+// ---- Job lists ----------------------------------------------------------------------------------
+
+/**
+ * GET /api/matches: every saved job, application and job in "Da vedere" (new, not filtered, first seen in
+ * the last INBOX_DAYS days); the archive's lists are paged (GET /api/matches/archive)
+ */
+export interface MatchList {
+  matches: Match[];
+  /** Places of every posting found for the profile (archive included), most frequent first */
+  seenPlaces: string[];
+  /** How many postings each excluded word discarded (archive included), by word in lower case */
+  exclusions: Record<string, number>;
+}
+
+/** The archive's lists: hidden by the user, older than INBOX_DAYS days, discarded by the filters */
+export type ArchiveBucket = 'hidden' | 'old' | 'filtered';
+
+export type ListSort = 'score' | 'recent';
+
+/** One page of an archive list, with the same filters as the other lists */
+export interface ArchivePage {
+  matches: Match[];
+  /** Jobs in this list with these filters (all pages) */
+  total: number;
+  /** Jobs in each archive list, without filters */
+  counts: Record<ArchiveBucket, number>;
+  /** Places of the jobs in this list (without filters), most frequent first, for the zone filter */
+  places: [string, number][];
+}
+
 // ---- Pay and posting details ------------------------------------------------------------------
 
 export type PayPeriod = 'year' | 'month' | 'day' | 'hour';

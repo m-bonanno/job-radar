@@ -50,6 +50,16 @@ export function addSample(samples: number[], ms: number): number[] {
   return [...samples, ms].slice(-SAMPLES);
 }
 
+/** The durations saved before a restart (JSON in the settings); anything unreadable is dropped */
+export function parseSamples(json: string | undefined): number[] {
+  try {
+    const list: unknown = JSON.parse(json ?? '[]');
+    return Array.isArray(list) ? list.filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0).slice(-SAMPLES) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function queueView(round: Round | null, q: QueueCounts, llmDown: boolean, samples: number[]): ActivityQueue {
   if (!round) return { phase: 'idle', startedAt: null, done: 0, total: 0, ready: q.ready, etaMs: null };
   const total = round.done + q.ready + q.soon;

@@ -1,6 +1,6 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
-import type { AppStage, Application, Commute, JobFacts, Match, Shift, TransitDay } from './types.ts';
+import type { AppStage, Application, ArchiveBucket, Commute, JobFacts, Match, Shift, TransitDay } from './types.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -30,6 +30,26 @@ export const RESEND_MAX = 15;
 export const RESEND_SPACING_S = 3;
 /** Window for counting other postings by the same company */
 export const COMPANY_WINDOW_DAYS = 21;
+
+/** Days a job stays in "Da vedere" before moving to the archive (unless saved or acted on) */
+export const INBOX_DAYS = 21;
+/** Jobs first seen before this (ISO) are in the archive's "Più vecchi" list, not in "Da vedere" */
+export const inboxCutoff = (now: number): string => new Date(now - INBOX_DAYS * 86_400_000).toISOString();
+/** The archive's lists, paged by the server */
+export const ARCHIVE_BUCKETS: readonly ArchiveBucket[] = ['hidden', 'old', 'filtered'];
+
+/** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
+export function placeName(location: string | null): string {
+  const first = (location ?? '').split(/[,(]/)[0]!.trim();
+  return first || 'Non indicata';
+}
+
+/** What the search box of the job list looks in, lower case */
+export function searchText(m: {
+  title: string; company: string | null; employer: string | null; employerAbout: string | null; location: string | null;
+}): string {
+  return `${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase();
+}
 
 /**
  * Roles a posting can hire for: a closed list, so the LLM can only pick real ones (gender-neutral
