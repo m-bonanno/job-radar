@@ -1,16 +1,28 @@
-name: Idea / Proposta
-description: Una nuova funzione, una fonte di annunci, un miglioramento
+name: Idea
+description: A new feature, a job source, an improvement
 labels: [enhancement]
 body:
   - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is awkward, missing or a waste of time today, and for whom.
+    validations:
+      required: true
+  - type: textarea
     id: idea
     attributes:
-      label: Cosa vorresti
-      description: Il problema che risolverebbe e come lo immagini.
+      label: How you see it
+      description: The solution you propose; a sketch or a screenshot is welcome.
     validations:
       required: true
   - type: textarea
     id: source
     attributes:
-      label: Se è una fonte di annunci
-      description: Ha un'API ufficiale o un feed? È gratuita? Copre l'Italia? Link ai termini d'uso.
+      label: If it's a job source
+      description: Does it have an official API or a feed? Is it free? Does it cover Italy? Link to its terms (no sites that block robots).
+  - type: dropdown
+    id: help
+    attributes:
+      label: Do you want to work on it?
+      options: [No, Yes with a pull request, Yes but I need a hand]

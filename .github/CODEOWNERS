@@ -1,0 +1,14 @@
+# Every pull request asks the maintainer for a review. The paths below can run code on the computer that
+# holds the CV and the keys, or publish releases: read them with extra care.
+*                         @m-bonanno
+/.github/                 @m-bonanno
+/.husky/                  @m-bonanno
+/scripts/                 @m-bonanno
+/deploy/                  @m-bonanno
+/Dockerfile               @m-bonanno
+/docker-compose*.yml      @m-bonanno
+/package.json             @m-bonanno
+/package-lock.json        @m-bonanno
+/apps/*/package.json      @m-bonanno
+/apps/server/src/access.ts   @m-bonanno
+/apps/server/src/net.ts      @m-bonanno

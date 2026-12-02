@@ -1,40 +1,67 @@
 # Contributing
 
-Thanks for helping! Job Radar is a small project: issues and pull requests are welcome, in
-English or Italian.
+Thanks for helping! Job Radar is a small project. Everything in the repository is in English; only the
+user interface, Telegram messages and the AI's reasons are in Italian (the users are Italian).
 
-## Before you start
+## How we work: issue → pull request → release
 
-- Read [CLAUDE.md](CLAUDE.md): it has the project's conventions (layout, language, privacy rules,
-  commit format) and is short.
-- For anything bigger than a fix, open an issue first so we can agree on the approach.
+1. **Open an issue** from a template (Bug, Idea, Look or wording). Blank issues are off: the templates ask
+   what a fix needs, and remind you to leave personal data out.
+2. **Agree on it in the issue** before writing code for anything bigger than a small fix. The maintainer
+   labels it; say in the issue that you're taking it.
+3. **Work on a branch**, named after the issue: `12-strip-count`, never on `main`.
+4. **Open a pull request** that closes the issue (`Closes #12` in the description) and fill in the checklist
+   of the template. Its **title follows Conventional Commits** in lower case (`fix: the strip shows the right
+   count`): the pull request is merged as one commit with that title, and semantic-release reads it to make
+   the next version (`fix` → patch, `feat` → minor) and its release notes. CI checks the title.
+5. **Review.** CI runs the checks below; the maintainer reviews every pull request (CODEOWNERS) and merges
+   it. A merge to `main` publishes a release and its Docker image, so nobody pushes to `main` directly.
 
 ## Ground rules
 
-- **Privacy first.** Nothing personal may leave the user's computer: the CV goes only to the
-  local AI, the home position is never sent anywhere. Don't add telemetry or third-party calls
-  that carry user data.
-- **No scraping behind protections.** Sources must use an official API or public pages read
-  politely; never bypass bot checks, logins or rate limits.
-- **Generic code.** No names, places or preferences of a specific person in code, prompts or
-  defaults: they belong in the profile. Italian text is gender-neutral ("Segretario/a").
-- UI text and AI output are in Italian; code, comments and docs in English.
+- **Privacy first.** Nothing personal may leave the user's computer: the CV goes only to the local AI, the
+  home position is never sent anywhere. Don't add telemetry or third-party calls that carry user data; if a
+  new service is called, README «Privacy» must say what it receives.
+- **No real people's data in the repository**: no names, addresses, CVs or real postings' details in code,
+  tests, docs or screenshots. Use invented data and the demo (`npm run demo`), which runs on invented
+  postings.
+- **No scraping behind protections.** Sources use an official API or public pages read politely; never
+  bypass bot checks, logins or rate limits (see `apps/server/src/sources/README.md`).
+- **Generic code.** No candidate's names, places or preferences in code, prompts or defaults: they belong in
+  the profile. Italian UI text is gender-neutral ("Segretario/a").
+- Read [CLAUDE.md](CLAUDE.md) for the layout and the conventions; it is short.
+
+## Checks
+
+| Check | Where | What it does |
+|---|---|---|
+| Safety | pre-commit hook and CI | Refuses `private/`, `data/`, `.env`, databases, models, keys and tokens (`scripts/check-safety.mjs`); on your computer also the names, address, phone and email of the profiles in `private/profiles/` |
+| Commit message | commit-msg hook | Conventional Commits, lower-case subject, header ≤ 100 characters |
+| Pull request title | CI | The same rule (it becomes the release commit) |
+| Linked issue | CI | A warning when the description doesn't close an issue |
+| Sensitive files | CI | A warning on changes to workflows, hooks, scripts, Docker, dependencies and the access code: they can run code on users' computers or publish releases, so they get a line-by-line review |
+| Typecheck, tests, build | CI | `npm run typecheck`, `npm test`, the web build, shell scripts parse |
+| Docker | CI | The image builds and starts from empty folders |
+
+Dependencies are installed in CI with `--ignore-scripts`. A new dependency runs on every user's computer:
+avoid it when a few lines will do, and explain it in the pull request.
 
 ## Development
 
 ```bash
-npm install                 # also enables the commit-message hook
-npm run dev:server          # server on :4317 (needs an LLM server, see README)
+npm install                 # also enables the commit hooks
+npm run demo                # the app on invented data, at http://127.0.0.1:4320 (no keys, no AI needed)
+npm run dev:server          # the real server on :4317 (needs an LLM server, see README)
 npm run dev:web             # UI on :5173
 npm run typecheck && npm test
 ```
 
-The server runs TypeScript directly with Node 24 (type stripping): only erasable syntax (no
-enums, namespaces or parameter properties).
+- The server runs TypeScript directly with Node 24 (type stripping): only erasable syntax (no enums,
+  namespaces or parameter properties).
+- Changing the scoring prompt, `judge.ts`, `rater.ts` or `facts.ts`: run `npm run eval` (it needs the local
+  AI), bump `PROMPT_VERSION`, and say in the pull request how the metrics moved.
+- Keep server and web in sync through `shared/` (types, rules, labels); don't duplicate thresholds.
 
-## Commits and pull requests
+## Security
 
-- [Conventional Commits](https://www.conventionalcommits.org/) with a lower-case subject, header
-  ≤ 100 characters (`feat: …`, `fix: …`, `docs: …`); the hook checks it.
-- CI runs typecheck, tests, the web build and a Docker build on every pull request.
-- Releases are automatic: merging to `main` creates the next version from the commit types.
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).

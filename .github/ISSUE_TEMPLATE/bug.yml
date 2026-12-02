@@ -1,27 +1,63 @@
-name: Problema / Bug
-description: Qualcosa non funziona come dovrebbe
+name: Bug
+description: Something doesn't work as it should
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: "Thanks! Before writing: remove personal data (names, addresses, phone numbers, keys, CV details) from text, logs and images."
   - type: textarea
     id: what
     attributes:
-      label: Cosa succede
-      description: Cosa hai fatto, cosa ti aspettavi e cosa è successo invece.
+      label: What happens
+      description: What went wrong, in a few lines.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      description: The steps, one per line (where you click, what you type).
+      placeholder: "1. Open Stato\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Versione
-      description: In fondo alla pagina (es. v0.8.0).
+      label: Version
+      description: At the bottom of the page (e.g. v0.24.0).
+    validations:
+      required: true
   - type: dropdown
     id: setup
     attributes:
-      label: Installazione
-      options: [Docker con NVIDIA, Docker con AMD/Intel (Vulkan), Docker senza scheda video, Senza Docker]
+      label: Setup
+      options: [Docker with NVIDIA, Docker with AMD/Intel (Vulkan), Docker without a graphics card, Without Docker]
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where you see it
+      options: [Computer, Phone, Telegram, Everywhere]
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots
+      description: Drop images here (best from the demo, or with personal data covered).
   - type: textarea
     id: logs
     attributes:
-      label: Log
-      description: "Le righe utili di `docker compose logs app` (togli dati personali: nomi, indirizzi, chiavi)."
+      label: Logs
+      description: "The useful lines of `docker compose logs app`, without personal data."
       render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Personal data
+      options:
+        - label: I removed names, addresses, numbers, keys and CV details
+          required: true

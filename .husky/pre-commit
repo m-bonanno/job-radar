@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+[ "${HUSKY:-1}" = "0" ] && exit 0
+# No private data, profiles' names or keys in a commit (see scripts/check-safety.mjs)
+node scripts/check-safety.mjs --staged

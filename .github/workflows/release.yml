@@ -29,6 +29,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: No private data or keys in the repository
+        run: node scripts/check-safety.mjs --all
+      - name: Shell scripts parse
+        run: |
+          for f in scripts/*.sh deploy/llm-router.sh; do sh -n "$f"; done
+          bash -n deploy/install.sh
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test

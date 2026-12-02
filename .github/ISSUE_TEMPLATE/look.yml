@@ -1,0 +1,30 @@
+name: Look or wording
+description: Something that looks wrong, is hard to understand or doesn't match the rest
+labels: [ui]
+body:
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: The page or spot (e.g. "Annunci → a posting's Dettagli", "Stato", "Telegram message").
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong
+      description: What you see or read, and why it doesn't work (too big, hard to read, unclear…).
+    validations:
+      required: true
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshot
+      description: Drop the image here, with personal data covered. Say light or dark theme, computer or phone.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How you'd do it
+      description: Optional, words are fine.

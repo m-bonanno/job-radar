@@ -1,0 +1,18 @@
+<!-- Title: Conventional Commits, lower case, e.g. "fix: the strip shows the right count" (it becomes the
+     release note when the PR is merged). -->
+
+Closes #<!-- issue number -->
+
+## What changes
+
+<!-- In a few lines: what and why. Screenshots for anything visible (from the demo: npm run demo). -->
+
+## Checklist
+
+- [ ] It solves the linked issue, and nothing unrelated
+- [ ] `npm run typecheck` and `npm test` pass; new logic has a test
+- [ ] Scoring prompt, `judge.ts`, `rater.ts` or `facts.ts` changed: `npm run eval` run, `PROMPT_VERSION` bumped
+- [ ] No real personal data (names, addresses, CVs, real postings' details) in code, tests, docs or screenshots
+- [ ] No new outbound request carrying user data; if a new service is called, README «Privacy» says so
+- [ ] New dependencies: none, or explained below (they run on users' computers)
+- [ ] UI text in Italian and gender-neutral; code, comments and docs in English

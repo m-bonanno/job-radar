@@ -1,5 +1,6 @@
-blank_issues_enabled: true
+# Every issue starts from a template (they ask what a fix needs, and to leave personal data out)
+blank_issues_enabled: false
 contact_links:
-  - name: Segnalare un problema di sicurezza
+  - name: Report a security problem
     url: https://github.com/m-bonanno/job-radar/security/advisories/new
-    about: Per le vulnerabilità usa il modulo privato, non un'issue pubblica.
+    about: For vulnerabilities use the private form, not a public issue.

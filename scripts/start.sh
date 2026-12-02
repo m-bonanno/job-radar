@@ -35,7 +35,7 @@ if [ -z "${PROFILE:-}" ]; then
     PROFILE=llm
   else
     PROFILE=llm-cpu
-    say "Nessuna scheda NVIDIA utilizzabile da Docker: l'AI gira sul processore (più lenta; in Stato → Modello AI scegli «Leggero")."
+    say "Nessuna scheda NVIDIA utilizzabile da Docker: l'AI gira sul processore (più lenta; in Impostazioni → Modello AI scegli «Leggero»)."
     say "Con una scheda NVIDIA installa il NVIDIA Container Toolkit; con AMD o Intel usa PROFILE=llm-vulkan."
   fi
 fi
