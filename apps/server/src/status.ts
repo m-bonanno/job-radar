@@ -14,7 +14,7 @@ import { llmHealthy } from './scorer.ts';
 import { braveKey, telegramToken } from './settings.ts';
 import { adzuna, adzunaUsage } from './sources/adzuna.ts';
 import { telegramConfigured } from './telegram.ts';
-import { localMidnight } from './time.ts';
+import { dayStart, localDay, localMidnight, nextDay, weekResetAt } from './time.ts';
 import { loadNetwork } from './transit/timetable.ts';
 
 /** Everything «Stato» shows: version, AI, queue, quotas, recent numbers, Telegram, sources, problems, backups */
@@ -22,13 +22,17 @@ export async function currentStatus(): Promise<Status> {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const fits = fitsBySource(weekAgo, SCORE_OK, TRUST_MIN);
+  const today = localDay(new Date());
   return {
     version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
     pending: pendingCount(),
     usage: {
-      brave: braveKey() ? (({ used, monthly, week, weekly }) => ({ used, max: monthly, week, weekly }))(braveUsage()) : null,
-      adzuna: adzuna.enabled() ? adzunaUsage() : null,
+      // When each counter starts again, in local time: Brave's weekly share, Adzuna's day
+      brave: braveKey()
+        ? (({ used, monthly, week, weekly }) => ({ used, max: monthly, week, weekly, resetAt: weekResetAt(today).toISOString() }))(braveUsage())
+        : null,
+      adzuna: adzuna.enabled() ? { ...adzunaUsage(), resetAt: dayStart(nextDay(today)).toISOString() } : null,
     },
     recent: {
       today: recap(localMidnight().toISOString(), SCORE_OK, TRUST_MIN),

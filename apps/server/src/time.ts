@@ -64,6 +64,38 @@ export function weekInMonth(day: string): { start: string; days: number } {
   return { start: iso(start), days: Math.round((end - start) / 86_400_000) + 1 };
 }
 
+/** The day after a local day ("2026-12-31" → "2027-01-01") */
+export function nextDay(day: string): string {
+  const [y, m, d] = ymd(day);
+  return iso(Date.UTC(y, m - 1, d + 1));
+}
+
+/** How far TIME_ZONE's wall clock is ahead of UTC at a moment, in ms (+1 h in Italian winter, +2 h in summer) */
+function zoneOffset(ms: number): number {
+  const p = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => Number(p.find((x) => x.type === type)?.value);
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - ms;
+}
+
+/** The moment a local day begins: its midnight in TIME_ZONE, whatever the zone of this process */
+export function dayStart(day: string): Date {
+  const [y, m, d] = ymd(day);
+  const wall = Date.UTC(y, m - 1, d);
+  // Twice: the offset at the first guess can differ from the one at midnight on a daylight-saving day
+  const first = wall - zoneOffset(wall);
+  return new Date(wall - zoneOffset(first));
+}
+
+/** When a weekly share starts again: the midnight after the last day of the week of `day` (see weekInMonth) */
+export function weekResetAt(day: string): Date {
+  const week = weekInMonth(day);
+  const [y, m, d] = ymd(week.start);
+  return dayStart(iso(Date.UTC(y, m - 1, d + week.days)));
+}
+
 /**
  * This week's share of a monthly allowance: what was left of it when the week began, spread over the month's
  * days left, times the week's days (rounded up). A quiet week leaves more for the next ones.
