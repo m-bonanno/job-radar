@@ -58,6 +58,14 @@ const FACTS: Record<string, Facts> = {
   'scam-anon': facts({ employerAbout: 'importante azienda cliente', intermediary: true }),
 };
 
+// A mix for the quick filters: two postings write their street (placed here: the demo asks no map), one source
+// gives the pay in its own field; the others have only the town and a pay estimated from the CCNL
+const STREET: Record<string, { address: string; lat: number; lon: number }> = {
+  'fit-dental': { address: 'Via dei Mille, Bergamo', lat: 45.6935, lon: 9.6712 },
+  'fit-shop': { address: 'Via XX Settembre, Bergamo', lat: 45.6941, lon: 9.6676 },
+};
+const SALARY: Record<string, string> = { 'fit-cashier': '9,50 €/ora lordi' };
+
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 // The eval's variants of the same posting (injections, excerpts) would show as doubles: left out. Postings the
 // eval marks as pasted by hand come from a source here, like most real ones.
@@ -68,11 +76,13 @@ for (const item of shown) {
   const s = scores[item.id]!;
   const { row } = db.upsertJob({
     source: sourceOf(item), sourceId: item.id, title: item.title, company: item.company ?? undefined, location: item.location,
-    description: item.description, url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(3 + n * 5),
+    description: item.description, url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(3 + n * 5), salary: SALARY[item.id],
   });
   n++;
   db.createMatch(row.id, 'demo', item.title, null);
   if (FACTS[item.id]) db.saveFacts(row.id, FACTS[item.id]!, 3);
+  const street = STREET[item.id];
+  if (street) db.setPostingAddress(row.id, street.address, street);
   db.db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, trust = ?, reasons = ?, red_flags = ?, trust_notes = ?, roles = ?,
        track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,

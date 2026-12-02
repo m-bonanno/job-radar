@@ -1,4 +1,4 @@
-import type { Application, AppSettings, ArchiveBucket, ArchivePage, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TelegramChat, TransitDay, UserState } from '../../../shared/types.ts';
+import type { Application, AppSettings, ArchiveBucket, ArchivePage, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, QuickFilter, RouteResult, Status, TelegramChat, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -52,10 +52,11 @@ export const api = {
   matches: (profileId: string) => call<MatchList>(`/api/matches?profile=${enc(profileId)}`),
   /** One page of an archive list with the list's filters (limit 0: only how many there are) */
   archive: (profileId: string, q: {
-    bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; query: string; offset: number; limit: number;
+    bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; query: string;
+    quick: readonly QuickFilter[]; offset: number; limit: number;
   }) => call<ArchivePage>(`/api/matches/archive?${new URLSearchParams({
     profile: profileId, bucket: q.bucket, sort: q.sort, track: q.track, place: q.place, maxKm: String(q.maxKm), q: q.query,
-    offset: String(q.offset), limit: String(q.limit),
+    quick: q.quick.join(','), offset: String(q.offset), limit: String(q.limit),
   })}`),
   /** One match with the full description */
   match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM } from '../../../../shared/rules.ts';
+import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, QUICK_FILTERS } from '../../../../shared/rules.ts';
 import type { ArchiveBucket, ArchivePage, MatchList, RouteResult, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
@@ -48,7 +48,10 @@ export function matchRoutes(app: FastifyInstance): void {
   });
 
   app.get<{
-    Querystring: { profile?: string; bucket?: string; sort?: string; track?: string; place?: string; maxKm?: string; q?: string; offset?: string; limit?: string };
+    Querystring: {
+      profile?: string; bucket?: string; sort?: string; track?: string; place?: string; maxKm?: string; q?: string; quick?: string;
+      offset?: string; limit?: string;
+    };
   }>('/api/matches/archive', async (req, reply): Promise<ArchivePage | undefined> => {
     const q = req.query;
     const profile = getProfile(q.profile ?? '');
@@ -61,6 +64,8 @@ export function matchRoutes(app: FastifyInstance): void {
       place: q.place?.slice(0, 200),
       maxKm: whole(q.maxKm, 1000),
       query: q.q?.slice(0, 200),
+      // "address,pay": the quick filters on (unknown names are left out)
+      quick: QUICK_FILTERS.filter((k) => String(q.quick ?? '').split(',').includes(k)),
       offset: whole(q.offset, Number.MAX_SAFE_INTEGER),
       limit: whole(q.limit ?? '50', ARCHIVE_MAX),
     });

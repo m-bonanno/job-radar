@@ -60,6 +60,12 @@ describe('the API', () => {
     const page = r.json<ArchivePage>();
     assert.equal(page.total, 1);
     assert.equal(page.matches[0]?.filterReason, 'Escluso: contiene "provvigion"');
+    assert.deepEqual(page.quickCounts, { address: 0, employer: 1, pay: 0 });
+    // The quick filters on, by name (an unknown one is left out)
+    const quick = async (names: string) =>
+      (await call('GET', `/api/matches/archive?profile=${profile.id}&bucket=filtered&quick=${names}`)).json<ArchivePage>().total;
+    assert.equal(await quick('employer,boh'), 1);
+    assert.equal(await quick('employer,pay'), 0);
     assert.equal((await call('GET', `/api/matches/archive?profile=${profile.id}&bucket=boh`)).statusCode, 400);
     assert.equal((await call('GET', '/api/matches/archive?profile=nobody&bucket=old')).statusCode, 404);
   });

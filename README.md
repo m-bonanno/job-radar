@@ -59,7 +59,8 @@ channel is a mock (nothing was sent).</sub>
   spread over the weeks); Brave's logo on a card says the company was searched that way (the logo is a trademark of
   Brave Software). The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is
   asked again only after 3 months (changeable in Impostazioni).
-- **Web page**: a live list with the new postings since your last visit on top, filters, saved postings,
+- **Web page**: a live list with the new postings since your last visit on top, filters, one-tap filters for
+  the postings that give the workplace address, name the employer or write the pay, saved postings,
   applications with reminders to follow up, cover letters written from the CV (formal or friendly, short or
   detailed), postings added by hand (text or link). The person looking for work has two tabs, Annunci and
   Profilo; Impostazioni and Stato, for whoever installed Job Radar, sit behind the «Gestione» gear, which shows a

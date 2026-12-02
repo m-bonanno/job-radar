@@ -1,12 +1,13 @@
 import type { SQLInputValue } from 'node:sqlite';
-import { COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, isStaffingAgency } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, QUICK_FILTERS } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
 import type {
-  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match,
+  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
 import type { MatchStatus, SourceId, UserState } from '../types.ts';
 import { db } from './connection.ts';
+import { workplaceOf } from './functions.ts';
 
 // A match as the UI shows it (Match: the job, its employer, the score, the state, the workplace), and the lists
 // it is read in: "Da vedere", saved jobs and applications, the archive page by page, alerts
@@ -81,6 +82,8 @@ export interface ArchiveQuery {
   maxKm?: number;
   /** Words to look for, as the search box does */
   query?: string;
+  /** Quick filters on: only the jobs that pass all of them */
+  quick?: readonly QuickFilter[];
   offset: number;
   /** 0: only the counts */
   limit: number;
@@ -94,9 +97,16 @@ const ARCHIVE_ORDER: Record<ListSort, string> = {
   recent: 'COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id',
 };
 
+// The quick filters on the columns toView() works the same fields out of (functions.ts): 1 when a job passes
+const QUICK_SQL: Record<QuickFilter, string> = {
+  address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address)',
+  employer: 'jr_named(j.company, j.facts)',
+  pay: 'jr_pay_written(j.salary, j.facts)',
+};
+
 /** One page of an archive list with the UI's filters, how many jobs the list has, and its places */
 export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now()): ArchivePage {
-  const from = 'FROM matches m JOIN jobs j ON j.id = m.job_id';
+  const from = 'FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key';
   const [bucketSql, bucketParams] = archiveWhere(q.bucket, at);
   const base = `m.profile_id = ? AND ${bucketSql}`;
   const baseParams: SQLInputValue[] = [profileId, ...bucketParams];
@@ -119,8 +129,12 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
     where.push('instr(jr_search(j.title, j.company, j.location, j.facts), ?) > 0');
     params.push(text);
   }
+  for (const k of QUICK_FILTERS) if (q.quick?.includes(k)) where.push(`${QUICK_SQL[k]} = 1`);
   const filtered = where.join(' AND ');
-  const total = (db.prepare(`SELECT COUNT(*) AS n ${from} WHERE ${filtered}`).get(...params) as { n: number }).n;
+  // How many jobs the list has, and how many of them each quick filter keeps
+  const sums = QUICK_FILTERS.map((k) => `COALESCE(SUM(${QUICK_SQL[k]}), 0) AS ${k}`).join(', ');
+  const { n: total, ...quickCounts } = db.prepare(`SELECT COUNT(*) AS n, ${sums} ${from} WHERE ${filtered}`)
+    .get(...params) as { n: number } & Record<QuickFilter, number>;
   // The page's ids first (a narrow sort), then their whole rows
   const ids = q.limit > 0
     ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} ORDER BY ${ARCHIVE_ORDER[q.sort]} LIMIT ? OFFSET ?`)
@@ -135,6 +149,7 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
   return {
     matches: ids.map((id) => views.get(id)).filter((v) => v !== undefined),
     total,
+    quickCounts,
     counts: archiveCounts(profileId, at),
     places: places.map((r): [string, number] => [r.place, r.n]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
   };
@@ -269,14 +284,4 @@ function companyLinks(json: unknown): Pick<MatchView, 'companyAbout' | 'companyS
     companyAbout: info?.about ?? null, companySite: info?.site?.url ?? null, companyWiki: info?.wiki?.url ?? null,
     companyBraveAt: info?.braveAt ?? null,
   };
-}
-
-/** Best known workplace: typed by the user, the company on the map (not a staffing agency), the posting, else the area */
-function workplaceOf(r: Record<string, unknown>): Pick<MatchView, 'workAddress' | 'workSource'> {
-  if (r.work_lat !== null && r.work_lat !== undefined) return { workAddress: r.work_address as string, workSource: 'manual' };
-  if (r.company_found === 1 && r.company_lat !== null && !isStaffingAgency(r.company as string | null)) {
-    return { workAddress: r.company_address as string, workSource: 'company' };
-  }
-  if (r.posting_lat !== null && r.posting_lat !== undefined) return { workAddress: r.posting_address as string, workSource: 'posting' };
-  return { workAddress: null, workSource: 'area' };
 }

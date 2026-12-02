@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
-import { api, type Match, type Profile } from '../api.ts';
+import { api, type Match, type Profile, type QuickFilter } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  bucket, filterMatches, foldPublishers, placeOf, summarize, tabCounts, unfoldPending, type Bucket, type Filtered, type ListItem,
+  bucket, filterMatches, foldPublishers, placeOf, quickCounts, summarize, tabCounts, unfoldPending, type Bucket, type Filters,
+  type ListItem,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
@@ -45,6 +46,8 @@ export function JobsView(props: {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULTS);
   const [sentOnly, setSentOnly] = useState(false);
+  // «Con indirizzo», «Azienda indicata», «Stipendio scritto»: on in every list, like the filters
+  const [quick, setQuick] = useState<readonly QuickFilter[]>([]);
   const current: Bucket = view === 'archive' ? archive : view;
   // Jobs found since the last visit to this profile's list are shown first, marked as new. A tab left
   // open all day starts a new visit when it comes back into view after a while.
@@ -125,7 +128,9 @@ export function JobsView(props: {
   // The archive's lists can hold thousands of jobs: the server filters, sorts and sends them a page at a time
   const archived = useArchive(
     profile.id,
-    inArchive ? { bucket: archive, sort: filters.sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, query } : null,
+    inArchive
+      ? { bucket: archive, sort: filters.sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, query, quick }
+      : null,
     props.listVersion,
     props.onMatch,
   );
@@ -134,8 +139,8 @@ export function JobsView(props: {
   // The inbox count is what the list shows with the current filters (not the postings still in valutazione),
   // not every posting found
   const inboxShown = useMemo(
-    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', now }).list.length,
-    [matches, since, filters, now],
+    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', quick, now }).list.length,
+    [matches, since, filters, quick, now],
   );
   const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const counts = useMemo(() => tabCounts(matches, followUpDays, now), [matches, followUpDays, now]);
@@ -166,11 +171,17 @@ export function JobsView(props: {
   useEffect(() => onHold(kept), [kept, onHold]);
   useEffect(() => () => onHold(new Set()), [onHold]);
   const keep = useCallback((jobId: string) => setKept((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
-  const own = useMemo<Filtered | null>(
-    () => (inArchive ? null : filterMatches(matches, {
-      bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', keep: kept, now,
-    })),
-    [inArchive, matches, current, query, since, filters, place, sentOnly, kept, now],
+  const ownFilters = useMemo<Filters | null>(
+    () => (inArchive ? null : {
+      bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
+    }),
+    [inArchive, current, query, since, filters, place, sentOnly, quick, kept, now],
+  );
+  const own = useMemo(() => ownFilters && filterMatches(matches, ownFilters), [matches, ownFilters]);
+  // What each quick filter would leave in the list
+  const chipCounts = useMemo(
+    () => (ownFilters ? quickCounts(matches, ownFilters) : archived.quickCounts),
+    [matches, ownFilters, archived.quickCounts],
   );
   // The archive's jobs in the server's order, without the ones just moved to another list
   const archivedList = useMemo(() => archived.matches.filter((m) => bucket(m, now) === current), [archived.matches, current, now]);
@@ -220,10 +231,11 @@ export function JobsView(props: {
   // The archive's jobs not loaded yet: 50 more at a time
   const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
   const loading = inArchive ? archived.loading : !props.loaded;
-  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0;
+  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || quick.length > 0;
   const showAll = () => {
     setQuery('');
     setSentOnly(false);
+    setQuick([]);
     setFilters((f) => ({ ...f, track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 }));
   };
 
@@ -246,6 +258,7 @@ export function JobsView(props: {
         query={query} onQuery={setQuery}
         filters={active} defaults={DEFAULTS} onFilters={setFilters}
         profile={profile} places={places} inbox={current === 'inbox'}
+        quick={quick} quickCounts={chipCounts} onQuick={setQuick}
       >
         <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
       </JobsToolbar>

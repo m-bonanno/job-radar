@@ -1,5 +1,7 @@
-import { followUpDue, inboxCutoff, placeName, SCORE_GREAT, searchText, TRUST_MIN } from '../../../../shared/rules.ts';
-import type { ListSort, Match } from '../api.ts';
+import {
+  followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, SCORE_GREAT, searchText, TRUST_MIN,
+} from '../../../../shared/rules.ts';
+import type { ListSort, Match, QuickFilter } from '../api.ts';
 import { timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered' | 'old';
@@ -70,6 +72,8 @@ export interface Filters {
   maxKm: number;
   /** Only the jobs sent to Telegram */
   sentOnly?: boolean;
+  /** Quick filters on: only the jobs that pass all of them */
+  quick?: readonly QuickFilter[];
   /**
    * Jobs opened in this visit: still listed when a new score puts them under minScore or the trust filter, and
    * still in "Da vedere" when their INBOX_DAYS run out meanwhile
@@ -111,6 +115,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
     if (q && !searchText(m).includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
+    if (f.quick && !passesQuick(m, f.quick)) continue;
     // Not scored yet: after the list, folded (no score or trust to filter on). A posting opened in this visit
     // stays: scored while its details are being read, it doesn't vanish with them. One sent to Telegram is
     // always found with the search or «arrivati su Telegram», even if a later rescore put it under the filters
@@ -134,6 +139,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   pending.sort(byOrder);
   const fresh = list.filter(isNew).length;
   return { list, pending, fresh, hiddenByScore, hiddenFluff };
+}
+
+/** How many jobs of the list each quick filter keeps, with the ones already on (the archive's: listArchive) */
+export function quickCounts(matches: Match[], f: Filters): Record<QuickFilter, number> {
+  const list = filterMatches(matches, { ...f, quick: [] }).list;
+  const on = f.quick ?? [];
+  return Object.fromEntries(QUICK_FILTERS.map((k) => [k, list.filter((m) => passesQuick(m, [...on, k])).length])) as
+    Record<QuickFilter, number>;
 }
 
 /**

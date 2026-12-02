@@ -240,6 +240,9 @@ export interface PayInput {
   partTime?: boolean;
 }
 
+/** The pay the posting writes (read by the AI, else the source's salary field), null when it doesn't */
+export const writtenPay = (job: Pick<PayInput, 'salary' | 'facts'>): PayAmount | null => job.facts?.pay ?? parsePay(job.salary);
+
 /** What to show about pay for a job: the posting's figure, else a CCNL estimate, else null */
 export function payView(job: PayInput): PayView | null {
   const facts = job.facts;
@@ -249,7 +252,7 @@ export function payView(job: PayInput): PayView | null {
   const payments = stated?.payments ?? DEFAULT_PAYMENTS;
 
   const apprentice = facts?.contract === 'apprendistato';
-  const pay = facts?.pay ?? parsePay(job.salary);
+  const pay = writtenPay(job);
   if (pay) return withNet(postedPay(pay, payments, hours), payments, apprentice, pay.net === null && pay.period !== 'year');
 
   // Estimate: the CCNL named in the posting (its stated level, else the role's usual one there),

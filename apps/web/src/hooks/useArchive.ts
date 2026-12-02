@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type ArchiveBucket, type ArchivePage, type ListSort, type Match } from '../api.ts';
+import { api, type ArchiveBucket, type ArchivePage, type ListSort, type Match, type QuickFilter } from '../api.ts';
 import { keyOf, reuse } from '../lib/lists.ts';
 import { bucket } from '../lib/matches.ts';
 
@@ -13,6 +13,7 @@ export interface ArchiveFilters {
   place: string;
   maxKm: number;
   query: string;
+  quick: readonly QuickFilter[];
 }
 
 interface Pages extends ArchivePage {
@@ -93,7 +94,9 @@ export function useArchive(
         api.archive(profileId, { ...query, offset: 0, limit: 0 })
           .then((page) => {
             if (gen !== generation.current) return;
-            setPages((p) => p && p.key === key ? { ...p, total: page.total, counts: page.counts, places: page.places } : p);
+            setPages((p) => p && p.key === key
+              ? { ...p, total: page.total, quickCounts: page.quickCounts, counts: page.counts, places: page.places }
+              : p);
           })
           .catch(() => {
             // the next change or list asks again
@@ -133,6 +136,8 @@ export function useArchive(
     matches: current?.matches ?? [],
     /** Jobs in the list with these filters, all pages */
     total: current?.total ?? 0,
+    /** How many of them each quick filter keeps, once known */
+    quickCounts: current?.quickCounts,
     /** Jobs in each archive list, once known */
     counts: pages?.counts,
     places: known ?? [],
