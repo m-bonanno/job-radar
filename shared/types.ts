@@ -360,6 +360,16 @@ export interface AppSettings {
   freehire: { enabled: boolean };
 }
 
+/** GET /api/telegram/chats: a channel or group the bot was added to */
+export interface TelegramChat {
+  id: string;
+  /** Its title (or @username) as Telegram gave it */
+  title: string;
+  type: string;
+  /** It is the channel set in Impostazioni */
+  current: boolean;
+}
+
 /** PUT /api/settings: only the fields to change; '' clears the value set in the app */
 export interface SettingsUpdate {
   joobleKey?: string;

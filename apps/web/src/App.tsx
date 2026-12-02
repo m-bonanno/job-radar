@@ -12,6 +12,8 @@ import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
+import { revealSection } from './lib/reveal.ts';
+import type { SectionId } from './lib/sections.ts';
 
 type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 const TABS: Tab[] = ['jobs', 'profile', 'settings', 'status'];
@@ -30,11 +32,17 @@ export function App() {
     status, activity, loadStatus, live, loading, error, reload,
   } = useLiveData();
 
-  // Leaving unsaved edits asks first (sections, profiles, closing the page)
-  const setTab = (t: Tab) => {
-    if (t === tab || !confirmLeave()) return;
+  // Leaving unsaved edits asks first (sections, profiles, closing the page). False: the user stayed
+  const setTab = (t: Tab): boolean => {
+    if (t === tab) return true;
+    if (!confirmLeave()) return false;
     setTabState(t);
     window.history.replaceState(null, '', `#${HASH[t]}`);
+    return true;
+  };
+  // A link to a part of another tab: open it, then scroll to that section once it is on screen
+  const go = (t: Tab, section?: SectionId) => {
+    if (setTab(t) && section) revealSection(section);
   };
   const setProfileId = (id: string) => {
     if (id !== profileId && confirmLeave()) switchProfile(id);
@@ -161,7 +169,7 @@ export function App() {
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (
-          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} />
+          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             setProfileId(p.id);
@@ -172,13 +180,13 @@ export function App() {
         ) : tab === 'jobs' ? (
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
-            {!new URLSearchParams(window.location.search).has('static') && <GettingStarted profile={profile} status={status} go={setTab} />}
+            {!new URLSearchParams(window.location.search).has('static') && <GettingStarted profile={profile} status={status} go={go} />}
             <JobsView key={profile.id} profile={profile} matches={matches} onChange={patchMatch} />
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token ?? false}
-            telegramNote={status?.telegram.buttonsNote}
+            telegramNote={status?.telegram.buttonsNote} go={go}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               setTab('jobs');

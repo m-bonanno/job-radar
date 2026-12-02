@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_FOLLOW_UP_DAYS, RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
-import { api, type Profile } from '../api.ts';
+import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import type { Go } from '../lib/sections.ts';
 
 type Notify = Profile['notify'];
 
@@ -19,23 +20,32 @@ export function TelegramSettings(props: {
   note?: string;
   /** Unsaved changes: the resend would use the old threshold */
   dirty: boolean;
+  go: Go;
 }) {
-  const { profileId, notify, onChange, configured, hasToken, dirty } = props;
+  const { profileId, notify, onChange, configured, hasToken, dirty, go } = props;
   const followUp = notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const { busy, msg, run } = useAction();
   const [days, setDays] = useState(3);
   // Channels the bot was added to, to give this profile its own
-  const [chats, setChats] = useState<{ id: string; title: string }[]>([]);
+  const [chats, setChats] = useState<TelegramChat[]>([]);
   useEffect(() => {
     if (hasToken) api.telegramChats().then(setChats).catch(() => undefined);
   }, [hasToken]);
   const [typing, setTyping] = useState(false);
   const known = chats.some((c) => c.id === notify.chatId);
+  // The channel of Impostazioni is named as there, by its title, and listed once
+  const settingsChat = configured ? chats.find((c) => c.current) : undefined;
+  const others = chats.filter((c) => c !== settingsChat || c.id === notify.chatId);
   const ready = hasToken && (configured || Boolean(notify.chatId));
 
   return (
     <div className="stack">
-      {!hasToken && <p className="muted">Telegram non è collegato: il bot si imposta in Impostazioni → Telegram.</p>}
+      {!hasToken && (
+        <p className="muted">
+          Telegram non è collegato: il bot si imposta in{' '}
+          <button type="button" className="link" onClick={() => go('settings', 'telegram')}>Impostazioni → Telegram</button>.
+        </p>
+      )}
       {hasToken && (
         <label className="field">
           <span>Canale</span>
@@ -45,8 +55,10 @@ export function TelegramSettings(props: {
               setTyping(v === 'other');
               if (v !== 'other') onChange({ ...notify, chatId: v || undefined });
             }}>
-            <option value="">{configured ? 'Quello di Impostazioni' : 'Scegli un canale'}</option>
-            {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            <option value="">
+              {!configured ? 'Scegli un canale' : settingsChat ? `${settingsChat.title} (quello di Impostazioni)` : 'Quello di Impostazioni'}
+            </option>
+            {others.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             <option value="other">Un altro canale (scrivi l'ID)</option>
           </select>
           {(typing || (notify.chatId && !known)) && (

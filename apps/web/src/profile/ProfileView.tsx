@@ -14,6 +14,7 @@ import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
+import type { Go } from '../lib/sections.ts';
 import { DEFAULT_COMMUTE, RADIUS_MAX, RADIUS_MIN, RESEND_MAX, usesTravel } from '../../../../shared/rules.ts';
 
 /**
@@ -65,8 +66,9 @@ export function ProfileView(props: {
   onSaved: (p: Profile) => void;
   onNew: () => void;
   onDeleted: () => void;
+  go: Go;
 }) {
-  const { profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted } = props;
+  const { profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted, go } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -108,7 +110,7 @@ export function ProfileView(props: {
         <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
       </div>
 
-      <div className="section">
+      <div className="section" id="curriculum">
         <h2>Curriculum</h2>
         <p className="hint">L'AI legge il CV per capire quanto ogni annuncio è adatto. Resta solo su questo computer.</p>
         <CvFiles profile={profile} onChange={(p) => {
@@ -183,7 +185,7 @@ export function ProfileView(props: {
         )}
       </div>
 
-      <div className="section">
+      <div className="section" id="dove">
         <h2>Dove</h2>
         <label className="field">
           <span>Indirizzo di casa</span>
@@ -235,9 +237,10 @@ export function ProfileView(props: {
         </label>
       </div>
 
-      <div className="section">
+      <div className="section" id="avvisi">
         <h2>Avvisi e promemoria</h2>
         <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken} note={telegramNote} dirty={dirty}
+          go={go}
           onChange={(notify) => set('notify', notify)} />
       </div>
 
