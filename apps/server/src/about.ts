@@ -17,6 +17,8 @@ export { companyDomain };
 // key, a web search. Only the company name (and town) or the company's own site go out. The local
 // AI then sums it up in a sentence or two, used in the card and as evidence for the trust rating.
 // Brave's terms don't allow storing search results: they are used for the summary and then dropped.
+// The scorer reads only what costs nothing (website, Wikipedia); the Brave search and the summary go to the
+// employers of the postings that fit.
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
@@ -116,6 +118,9 @@ export function braveLeft(): number {
   return Math.max(0, Math.min(u.monthly - u.used, u.weekly - u.week));
 }
 
+/** A remote job's employer ("remoto"): no town to search with, nor to check the results against */
+const placeless = (town: string) => town === 'remoto' || !town.trim();
+
 function braveSearch(company: string, town: string): Promise<CompanyInfo['web']> {
   const run = braveChain.then(() => braveSearchNow(company, town));
   braveChain = run.catch(() => undefined);
@@ -129,7 +134,9 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
   await sleep(lastBraveAt + 1200 - Date.now());
   lastBraveAt = Date.now();
   const url = new URL('https://api.search.brave.com/res/v1/web/search');
-  url.search = new URLSearchParams({ q: `"${company}" ${town}`, country: 'IT', search_lang: 'it', count: '10' }).toString();
+  // A remote job: the name alone
+  const q = placeless(town) ? `"${company}"` : `"${company}" ${town}`;
+  url.search = new URLSearchParams({ q, country: 'IT', search_lang: 'it', count: '10' }).toString();
   let res: Response;
   try {
     res = await fetch(url, {
@@ -159,7 +166,7 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
     .slice(0, 5);
   // A local business: only results that name its town (a namesake elsewhere, like a big company abroad,
   // would end up in its "chi è"). Remote jobs have no town to check.
-  if (town === 'remoto' || !town.trim()) return found;
+  if (placeless(town)) return found;
   return found.filter((r) => mentionsPlace(`${r.title} ${r.snippet} ${r.url}`, town));
 }
 
@@ -215,17 +222,12 @@ export function describeInfo(info: CompanyInfo): string[] {
   return lines;
 }
 
-/**
- * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Brave is asked when
- * `forceBrave` or when its interval has passed since `previous`. Throws when a lookup failed and nothing was
- * found (then it isn't cached and is tried again later).
- */
-export async function lookupCompanyInfo(
-  company: string, town: string, posting: string, previous?: CompanyInfo, forceBrave = false, context?: AboutContext,
-): Promise<CompanyInfo> {
-  const info: CompanyInfo = { checkedAt: new Date().toISOString() };
+type Attempt = <T>(fn: () => Promise<T>) => Promise<T | undefined>;
+
+/** Lookups that may fail: a failure is logged and collected, and that lookup gives nothing */
+function attempts(company: string): { attempt: Attempt; failures: unknown[] } {
   const failures: unknown[] = [];
-  const attempt = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
+  const attempt: Attempt = async (fn) => {
     try {
       return await fn();
     } catch (err) {
@@ -234,50 +236,104 @@ export async function lookupCompanyInfo(
       return undefined;
     }
   };
+  return { attempt, failures };
+}
+
+/**
+ * What costs nothing: the company's own website (its domain read off the posting) and its Wikipedia page. The
+ * previous summary and Brave search carry over (what Brave found lives on in the summary); the summary counts as
+ * done only while the sources it was made from are the same.
+ */
+async function readFree(company: string, posting: string, previous: CompanyInfo | undefined, attempt: Attempt): Promise<CompanyInfo> {
+  const info: CompanyInfo = { checkedAt: new Date().toISOString() };
   const domain = companyDomain(company, posting);
   if (domain) {
     info.site = await attempt(() => readSite(domain));
     // Not read: the next postings naming it don't try again until this lookup expires
     if (!info.site) info.siteTried = { domain, at: info.checkedAt };
   }
-  // Brave again only after the interval chosen in Impostazioni (3 months unless set): meanwhile what it found
-  // lives on in the previous summary
-  const searched = forceBrave || braveDue(previous?.braveAt);
-  if (searched) {
-    info.web = await attempt(() => braveSearch(company, town));
-    // Asked (even with no results): this company won't be offered for another Brave search
-    if (info.web !== undefined) info.braveAt = info.checkedAt;
-  } else {
-    info.braveAt = previous!.braveAt;
-  }
   info.wiki = await attempt(() => wikipedia(company));
-  if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
-  if (!searched && previous?.summarized && sourcesKey(info) === sourcesKey(previous)) {
-    // Nothing new to sum up: the summary stays as it was, without asking the AI again (and without feeding
-    // the old summary back to it, which would only repeat and drift)
-    info.about = previous.about;
-    info.summarized = true;
-    return info;
-  }
+  if (previous?.braveAt) info.braveAt = previous.braveAt;
+  if (previous?.about) info.about = previous.about;
+  if (previous?.summarized && sourcesKey(info) === sourcesKey(previous)) info.summarized = true;
+  return info;
+}
+
+/**
+ * Brave's results `web` (undefined: not asked, or it failed) and the AI's summary of all that is known, into
+ * `info`; `at` is when Brave was asked.
+ */
+async function sumUp(company: string, town: string, info: CompanyInfo, web: CompanyInfo['web'], at: string, context?: AboutContext): Promise<CompanyInfo> {
+  const before = { braveAt: info.braveAt, about: info.about };
+  // Asked (even with no results): this company won't be offered for another Brave search
+  if (web !== undefined) info.braveAt = at;
+  // Nothing new to sum up: the summary stays as it was, without asking the AI again (and without feeding the old
+  // summary back to it, which would only repeat and drift)
+  if (web === undefined && info.summarized) return info;
+  info.web = web;
+  delete info.about;
+  delete info.summarized;
   await summarize(company, town, info, context);
   // The AI didn't answer: what Brave found can't be kept, so the company isn't marked as searched (it is
   // searched again later) and the summary it had stays
   if (info.summarized === false) {
-    if (previous?.braveAt) info.braveAt = previous.braveAt;
+    if (before.braveAt) info.braveAt = before.braveAt;
     else delete info.braveAt;
-    if (previous?.about) info.about = previous.about;
+    if (before.about) info.about = before.about;
   }
   // Search results are not kept (Brave's terms): only the summary made from them
   delete info.web;
   return info;
 }
 
-/** The company's website, read when a later posting names it and the cached lookup had none */
-export async function addSite(company: string, town: string, info: CompanyInfo, domain: string, context?: AboutContext): Promise<boolean> {
+/**
+ * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Brave is asked when
+ * `forceBrave` or when its interval has passed since `previous`. Throws when a lookup failed and nothing was
+ * found (then it isn't cached and is tried again later).
+ */
+export async function lookupCompanyInfo(
+  company: string, town: string, posting: string, previous?: CompanyInfo, forceBrave = false, context?: AboutContext,
+): Promise<CompanyInfo> {
+  const { attempt, failures } = attempts(company);
+  const info = await readFree(company, posting, previous, attempt);
+  // Brave again only after the interval chosen in Impostazioni (3 months unless set): meanwhile what it found
+  // lives on in the previous summary
+  const web = forceBrave || braveDue(previous?.braveAt) ? await attempt(() => braveSearch(company, town)) : undefined;
+  if (failures.length && !info.site && !info.wiki && !web) throw failures[0];
+  return sumUp(company, town, info, web, info.checkedAt, context);
+}
+
+/**
+ * The scorer's lookup: only what costs nothing (the website and Wikipedia), never a Brave search or the AI's
+ * summary: those go to the postings that fit (completeInfo). Throws when a lookup failed and nothing was found.
+ */
+export async function freeLookup(company: string, posting: string, previous?: CompanyInfo): Promise<CompanyInfo> {
+  const { attempt, failures } = attempts(company);
+  const info = await readFree(company, posting, previous, attempt);
+  if (failures.length && !info.site && !info.wiki) throw failures[0];
+  return info;
+}
+
+/**
+ * For a posting that fits: what the scorer doesn't spend, added to what is cached. A Brave search when `brave`
+ * (the caller checked its interval and budget) and the AI's summary when there is anything new to sum up.
+ */
+export async function completeInfo(company: string, town: string, cached: CompanyInfo, brave: boolean, context?: AboutContext): Promise<CompanyInfo> {
+  const at = new Date().toISOString();
+  const { attempt } = attempts(company);
+  const web = brave ? await attempt(() => braveSearch(company, town)) : undefined;
+  return sumUp(company, town, { ...cached }, web, at, context);
+}
+
+/**
+ * The company's website, read when a later posting names it and the cached lookup had none; summed up again with
+ * the rest for the next posting that fits
+ */
+export async function addSite(info: CompanyInfo, domain: string): Promise<boolean> {
   const site = await readSite(domain).catch(() => undefined);
   if (!site) return false;
   info.site = site;
-  await summarize(company, town, info, context);
+  delete info.summarized;
   return true;
 }
 

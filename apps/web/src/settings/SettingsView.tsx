@@ -399,12 +399,12 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
       <div className="section">
         <h2>Informazioni sulle aziende</h2>
         <p className="hint">
-          Per ogni azienda Job Radar cerca il suo sito (dall'email o dai link dell'annuncio) e la pagina di Wikipedia, e
-          l'AI scrive in una riga chi è. Esce solo il nome dell'azienda.
+          Per ogni azienda Job Radar cerca il suo sito (dall'email o dai link dell'annuncio) e la pagina di Wikipedia;
+          per gli annunci adatti l'AI scrive in una riga chi è. Esce solo il nome dell'azienda.
         </p>
         <SecretField label="Chiave Brave Search (facoltativa)"
           inputs={[{ label: 'Chiave Brave Search', placeholder: 'Incolla la chiave', source: settings.brave.source }]}
-          hint={<>Aggiunge una ricerca sul web, utile per le piccole aziende. Chiedila su{' '}
+          hint={<>Aggiunge una ricerca sul web per le aziende degli annunci adatti, utile per le piccole aziende. Chiedila su{' '}
             <a href="https://brave.com/search/api/" target="_blank" rel="noreferrer">brave.com/search/api</a>: ogni mese
             ci sono 5 $ di credito gratuito (circa 1000 ricerche, serve una carta). Job Radar ne usa al massimo 900 al mese,
             distribuite sulle settimane.</>}

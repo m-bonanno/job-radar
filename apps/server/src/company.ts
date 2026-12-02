@@ -1,7 +1,10 @@
 import { employerOf, isStaffingAgency, mayHideEmployer } from '../../../shared/rules.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { CompanyInfo, JobFacts } from '../../../shared/types.ts';
-import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize, type AboutContext } from './about.ts';
+import {
+  addSite, braveLeft, companyDomain, completeInfo, describeInfo, freeLookup, lookupCompanyInfo, type AboutContext,
+} from './about.ts';
+import { braveDue, braveKey } from './settings.ts';
 import {
   companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey, type JobRow,
 } from './db.ts';
@@ -92,39 +95,56 @@ export function siteTriedLately(info: CompanyInfo, domain: string, now = Date.no
 }
 
 /**
- * What public pages say about the company: cached CACHE_DAYS, completed when a posting names its website.
- * `refresh` false (someone is waiting for the answer): only what is cached.
+ * What public pages say about the company: cached CACHE_DAYS, completed when a posting names its website. Only
+ * what costs nothing (the website and Wikipedia): a Brave search and the AI's summary go to the postings that fit
+ * (completeCompany). `refresh` false (someone is waiting for the answer): only what is cached.
  */
-async function companyInfo(company: string, job: JobRow, where: string, key: string, refresh = true): Promise<CompanyInfo | null> {
+async function companyInfo(company: string, job: JobRow, key: string, refresh = true): Promise<CompanyInfo | null> {
   const cached = getCompanyInfo(key);
   if (!refresh) return cached ?? null;
   const posting = `${job.description ?? ''}\n${job.url}`;
-  const context = aboutContext(job);
   try {
     if (!cached || Date.now() - Date.parse(cached.checkedAt) > CACHE_DAYS * 86_400_000) {
-      const info = await lookupCompanyInfo(company, where, posting, cached, false, context);
+      const info = await freeLookup(company, posting, cached);
       saveCompanyInfo(key, info);
       return info;
     }
     const domain = cached.site ? undefined : companyDomain(company, posting);
     if (domain && !siteTriedLately(cached, domain)) {
-      if (await addSite(company, where, cached, domain, context)) {
-        delete cached.siteTried;
-        saveCompanyInfo(key, cached);
-        return cached;
-      }
+      if (await addSite(cached, domain)) delete cached.siteTried;
       // A site that can't be read is remembered, not asked again for every posting that names it
-      cached.siteTried = { domain, at: new Date().toISOString() };
+      else cached.siteTried = { domain, at: new Date().toISOString() };
       saveCompanyInfo(key, cached);
-    }
-    if (!cached.summarized && describeInfo(cached).length) {
-      await summarize(company, where, cached, context);
-      if (cached.summarized) saveCompanyInfo(key, cached);
     }
   } catch (err) {
     log('[company] info:', err instanceof Error ? err.message : err);
   }
   return cached ?? null;
+}
+
+/**
+ * For a posting that fits (scored from SCORE_OK, trust from TRUST_MIN), so the month's Brave searches go to the
+ * employers worth applying to: a Brave search when its interval has passed and this week's share has one left,
+ * and the AI's summary («chi è») when there is something new to sum up. Returns the check with what was found
+ * when it changes what the AI is told about the employer (the posting is then judged again), else null.
+ */
+export async function completeCompany(job: JobRow, defaultTown: string, check: CompanyCheck | null): Promise<CompanyCheck | null> {
+  if (!check?.name) return null;
+  const { employer, where, key } = employerKey(job, defaultTown);
+  // Nothing cached: the free lookup failed just now, and is tried again with the next posting
+  const cached = key ? getCompanyInfo(key) : undefined;
+  if (!employer || !key || !cached) return null;
+  const brave = !!braveKey() && braveLeft() > 0 && braveDue(cached.braveAt);
+  if (!brave && (cached.summarized || !describeInfo(cached).length)) return null;
+  try {
+    const info = await completeInfo(employer, where, cached, brave, aboutContext(job));
+    saveCompanyInfo(key, info);
+    const fuller = { ...check, info };
+    return describeCheck(fuller) === describeCheck(check) ? null : fuller;
+  } catch (err) {
+    log('[company] info:', err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /** What the posting says, for telling its employer from a namesake in the summary */
@@ -159,8 +179,9 @@ export async function refreshCompanyInfo(job: JobRow, defaultTown: string, key: 
 /**
  * What is known about the employer. The map is searched only with `osmLookups` (the background workplace
  * loop, for the jobs worth it, at Nominatim's slow pace; «Come arrivare» at `priority` 'user'); the scorer uses
- * what is already cached. Remote jobs have no workplace to find on the map. With 'user' priority someone is
- * waiting: who the employer is comes from the cache only (no website, Wikipedia or AI summary).
+ * what is already cached. Remote jobs have no workplace to find on the map. Who the employer is: its website and
+ * Wikipedia, never a Brave search or the AI's summary (completeCompany, for a posting that fits); with 'user'
+ * priority someone is waiting, so from the cache only.
  */
 export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false, priority: MapPriority = 'background'): Promise<CompanyCheck | null> {
   const { employer, publisher, employerAbout, remote, where } = employerKey(job, defaultTown);
@@ -206,7 +227,7 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
     publisher,
     employerAbout,
     isAgency: publisher !== null || isStaffingAgency(employer),
-    info: await companyInfo(employer, job, where, key, priority === 'background'),
+    info: await companyInfo(employer, job, key, priority === 'background'),
     osm: cached
       ? {
           found: cached.found === 1, name: cached.osm_name, type: cached.osm_type, address: cached.address,

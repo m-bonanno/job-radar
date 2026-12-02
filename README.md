@@ -52,12 +52,13 @@ channel is a mock (nothing was sent).</sub>
   postings from someone who isn't an authorised employment agency or a public body are marked «Sospetto» and never
   sent to Telegram (a job site's excerpt, which may have cut the employer's name, only «Da verificare»).
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay.
-- **Who the employer is**: its website (from the posting's email or links), its Wikipedia page and, with an optional
-  [Brave Search](https://brave.com/search/api/) key, a web search, summed up in one sentence. Companies found before
-  the key was set can be searched again from Impostazioni (at most 900 searches a month, spread over the weeks);
-  Brave's logo on a card says the company was searched that way (the logo is a trademark of Brave Software). The
-  summary is refreshed every 30 days from the website and Wikipedia; Brave is asked again only after 3 months
-  (changeable in Impostazioni).
+- **Who the employer is**: its website (from the posting's email or links) and its Wikipedia page; for the postings
+  that fit (score from 50, not «Sospetto») also, with an optional [Brave Search](https://brave.com/search/api/) key,
+  a web search, and all of it summed up in one sentence, so the searches go to employers worth applying to.
+  Companies found before the key was set can be searched again from Impostazioni (at most 900 searches a month,
+  spread over the weeks); Brave's logo on a card says the company was searched that way (the logo is a trademark of
+  Brave Software). The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is
+  asked again only after 3 months (changeable in Impostazioni).
 - **Web page**: a live list with the new postings since your last visit on top, filters, saved postings,
   applications with reminders to follow up, cover letters written from the CV (formal or friendly, short or
   detailed), postings added by hand (text or link). The person looking for work has two tabs, Annunci and
@@ -208,9 +209,9 @@ elsewhere, such as on a USB stick, are yours to delete.
 - **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
   the workplace's address. Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
   for the employers: a program would count fake ones).
-- **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town); Brave's
-  results are not kept, only the summary. The company's website, when the posting names it, is read once. A posting
-  added with a link is read from that link.
+- **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
+  the job is remote); Brave's results are not kept, only the summary. The company's website, when the posting names
+  it, is read once. A posting added with a link is read from that link.
 - **Hugging Face** receives only the AI model downloads.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With
   **Messaggi essenziali** (on by default for new profiles) only title, company, place, score and link are sent; full
