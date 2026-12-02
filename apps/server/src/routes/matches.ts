@@ -1,0 +1,207 @@
+import type { FastifyInstance } from 'fastify';
+import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM } from '../../../../shared/rules.ts';
+import type { ArchiveBucket, ArchivePage, MatchList, RouteResult, TransitDay } from '../../../../shared/types.ts';
+import { applicationUpdate } from '../applications.ts';
+import { syncButtons } from '../bot.ts';
+import {
+  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, saveLetter, seenPlaces, setApplication,
+  setManualWorkplace, setUserState,
+} from '../db.ts';
+import { broadcast } from '../events.ts';
+import { matchesCsv } from '../export.ts';
+import { MAPS_DOWN } from '../geo.ts';
+import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
+import { log } from '../log.ts';
+import { getProfile, listProfiles } from '../profiles.ts';
+import { llmHealthy, withLlm } from '../scorer.ts';
+import { loadNetwork } from '../transit/timetable.ts';
+import type { UserState } from '../types.ts';
+import { geocodeManual, itineraries, resolveWorkplace, updateBusMinutes, updateDistance } from '../workplace.ts';
+
+/** Most jobs one archive request returns (the UI asks 50 at a time, or the ones it shows again after a change) */
+const ARCHIVE_MAX = 2000;
+const whole = (v: string | undefined, max: number) => Math.min(Math.max(Math.floor(Number(v) || 0), 0), max);
+
+const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
+const TRANSIT_DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday', 'saturday', 'sunday'];
+
+/** The jobs of a profile: lists, the archive, one job, its state, application, letter, workplace and itinerary */
+export function matchRoutes(app: FastifyInstance): void {
+  // Saved jobs and applications as a CSV download (?states=saved,applied)
+  app.get<{ Querystring: { profile?: string; states?: string } }>('/api/export.csv', async (req, reply) => {
+    const profile = getProfile(req.query.profile ?? '');
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const states = (req.query.states ?? 'saved,applied').split(',')
+      .filter((s): s is UserState => s === 'saved' || s === 'applied');
+    const date = new Date().toISOString().slice(0, 10);
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="job-radar-${profile.id}-${date}.csv"`)
+      .send(matchesCsv(listMatches(profile.id), states.length ? states : ['saved', 'applied']));
+  });
+
+  // Saved jobs, applications and "Da vedere" whole; the archive page by page (below)
+  app.get<{ Querystring: { profile?: string } }>('/api/matches', async (req): Promise<MatchList> => {
+    const profileId = req.query.profile ?? listProfiles()[0]?.id;
+    if (!profileId) return { matches: [], seenPlaces: [], exclusions: {} };
+    return { matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId) };
+  });
+
+  app.get<{
+    Querystring: { profile?: string; bucket?: string; sort?: string; track?: string; place?: string; maxKm?: string; q?: string; offset?: string; limit?: string };
+  }>('/api/matches/archive', async (req, reply): Promise<ArchivePage | undefined> => {
+    const q = req.query;
+    const profile = getProfile(q.profile ?? '');
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!ARCHIVE_BUCKETS.includes(q.bucket as ArchiveBucket)) return reply.code(400).send({ error: 'elenco non valido' });
+    return listArchive(profile.id, {
+      bucket: q.bucket as ArchiveBucket,
+      sort: q.sort === 'recent' ? 'recent' : 'score',
+      track: q.track?.slice(0, 100),
+      place: q.place?.slice(0, 200),
+      maxKm: whole(q.maxKm, 1000),
+      query: q.q?.slice(0, 200),
+      offset: whole(q.offset, Number.MAX_SAFE_INTEGER),
+      limit: whole(q.limit ?? '50', ARCHIVE_MAX),
+    });
+  });
+
+  app.get<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId', async (req, reply) => {
+    const match = getMatch(req.params.jobId, req.params.profileId, true);
+    return match ?? reply.code(404).send({ error: 'non trovato' });
+  });
+
+  // Cover letter for one job: written by the local AI (can take a minute), then editable
+  app.post<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+    const { jobId, profileId } = req.params;
+    const profile = getProfile(profileId);
+    const job = getJob(jobId);
+    if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+    if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
+    try {
+      const letter = await withLlm({ priority: 'user' }, () => writeLetter(job, profile, letterStyle(req.body)));
+      saveLetter(jobId, profileId, letter);
+      return letter;
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.put<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+    const { jobId, profileId } = req.params;
+    if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+    const letter = editedLetter(req.body);
+    if (typeof letter === 'string') return reply.code(400).send({ error: letter });
+    saveLetter(jobId, profileId, letter);
+    return letter;
+  });
+
+  app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: unknown } | undefined }>(
+    '/api/matches/:profileId/:jobId',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const state = req.body?.userState;
+      if (typeof state !== 'string' || !USER_STATES.includes(state as UserState)) {
+        return reply.code(400).send({ error: 'stato non valido' });
+      }
+      if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
+      const match = getMatch(jobId, profileId);
+      broadcast('match', match);
+      void syncButtons(jobId, profileId);
+      return match;
+    },
+  );
+
+  // Follow-up of an application: the day it was sent, where it stands, notes
+  app.put<{ Params: { jobId: string; profileId: string }; Body: unknown }>(
+    '/api/matches/:profileId/:jobId/application',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const app = applicationUpdate(req.body);
+      if (typeof app === 'string') return reply.code(400).send({ error: app });
+      if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'candidatura non trovata' });
+      const match = getMatch(jobId, profileId);
+      broadcast('match', match);
+      return match;
+    },
+  );
+
+  // ---- "Come arrivare" -------------------------------------------------------
+
+  app.get<{ Querystring: { profile?: string; job?: string; day?: string; start?: string; end?: string } }>(
+    '/api/route',
+    async (req, reply): Promise<RouteResult | undefined> => {
+      const profile = getProfile(req.query.profile ?? '');
+      if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+      const row = req.query.job ? getWorkplaceRow(req.query.job, profile.id) : undefined;
+      if (!row) return reply.code(404).send({ error: 'annuncio non trovato' });
+      const day = (req.query.day ?? profile.commute?.day ?? DEFAULT_COMMUTE.day) as TransitDay;
+      if (!TRANSIT_DAYS.includes(day)) return reply.code(400).send({ error: 'giorno non valido' });
+      const shift = assumedShift(profile.commute, row.part_time === 1, day);
+      const start = parseHHMM(req.query.start ?? shift.start);
+      const end = parseHHMM(req.query.end ?? shift.end);
+      if (start === undefined || end === undefined) return reply.code(400).send({ error: 'orari nel formato HH:MM' });
+      if (end <= start) return reply.code(400).send({ error: "l'uscita deve essere dopo l'entrata" });
+      const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      const base = { day, start: hhmm(start), end: hhmm(end), outbound: [], back: [] };
+
+      if (!profile.home || profile.home.lat === undefined) {
+        return { ...base, workplace: null, outboundNote: "Manca l'indirizzo di casa: scrivilo nel Profilo, sezione Dove." };
+      }
+      // Someone is waiting: the map at its normal pace (not the background one), the AI before the scorer
+      const work = await resolveWorkplace(row, profile, 'user');
+      const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
+      if (!work) {
+        return { ...base, workplace: null, outboundNote: 'Non so dove si trova il posto di lavoro: scrivi l\'indirizzo qui sotto.' };
+      }
+      updateDistance(profile, fresh, work);
+      updateBusMinutes(profile, fresh, work);
+      const { lat, lon, ...rest } = work;
+      const workplace = { ...rest, lat, lon };
+      const net = loadNetwork();
+      const r = net ? itineraries(profile, work, day, start, end) : null;
+      if (!net || !r) {
+        return { ...base, workplace, outboundNote: 'Orari degli autobus non ancora importati (npm run transit:import).' };
+      }
+      return {
+        ...base, workplace, outbound: r.outbound, back: r.back, outboundNote: r.outboundNote, backNote: r.backNote,
+        timetable: net.sources.join(' · '),
+      };
+    },
+  );
+
+  app.put<{ Params: { jobId: string; profileId: string }; Body: { address?: unknown } | undefined }>(
+    '/api/matches/:profileId/:jobId/workplace',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const profile = getProfile(profileId);
+      const row = profile ? getWorkplaceRow(jobId, profileId) : undefined;
+      if (!profile || !row) return reply.code(404).send({ error: 'non trovato' });
+      const raw = req.body?.address;
+      if (raw !== undefined && typeof raw !== 'string') return reply.code(400).send({ error: 'indirizzo non valido' });
+      const address = (raw ?? '').trim().slice(0, 200);
+      if (!address) {
+        setManualWorkplace(jobId, profileId, null, null);
+      } else {
+        let coords;
+        try {
+          coords = await geocodeManual(address, row.location);
+        } catch (err) {
+          log('[workplace]', err instanceof Error ? err.message : err);
+          return reply.code(502).send({ error: MAPS_DOWN });
+        }
+        if (!coords) return reply.code(400).send({ error: 'Indirizzo non trovato: controlla via, numero civico e città' });
+        setManualWorkplace(jobId, profileId, address, coords);
+      }
+      const fresh = getWorkplaceRow(jobId, profileId)!;
+      const work = await resolveWorkplace(fresh, profile, false);
+      if (work) {
+        updateDistance(profile, fresh, work);
+        updateBusMinutes(profile, fresh, work);
+      }
+      const match = getMatch(jobId, profileId);
+      broadcast('match', match);
+      return match;
+    },
+  );
+}
