@@ -436,8 +436,8 @@ export interface SourceStatus {
   lastRunAt: string | null;
   lastOkAt: string | null;
   lastError: string | null;
-  lastFound: number | null;
-  lastNew: number | null;
+  /** Postings it brought in the last 7 days that fit (score from SCORE_OK, trust from TRUST_MIN) */
+  fitsWeek: number;
   /** Asked to slow down (rate limit, quota): paused until then, not broken */
   pausedUntil: string | null;
   /** When it searches next: its last search plus its interval, or the end of a pause; null when off or searching */

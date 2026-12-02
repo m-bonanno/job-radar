@@ -128,6 +128,30 @@ describe('database', () => {
     assert.equal(after.good - before.good, 1);
   });
 
+  it('counts, by source, the postings of the last 7 days that fit, each once', () => {
+    const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const before = db.fitsBySource(since, 50, 40);
+    const scored = (n: number, source: 'jooble' | 'linkedin', score: number, trust: number, profiles = ['f']) => {
+      const job = db.upsertJob(raw(n, { source, title: `Adatto ${n}`, company: `Adatto ${n}` })).row;
+      for (const p of profiles) {
+        db.createMatch(job.id, p, 'q', null);
+        db.db.prepare(`UPDATE matches SET status = 'scored', score = ?, trust = ?, scored_at = ? WHERE job_id = ? AND profile_id = ?`)
+          .run(score, trust, new Date().toISOString(), job.id, p);
+      }
+      return job;
+    };
+    scored(700, 'jooble', 80, 80, ['f', 'g']); // fits two profiles: still one posting
+    scored(701, 'jooble', 50, 40); // right at the thresholds
+    scored(702, 'jooble', 49, 90); // not a fit
+    scored(703, 'jooble', 90, 39); // looks suspicious
+    scored(704, 'linkedin', 70, 70);
+    const old = scored(705, 'linkedin', 90, 90);
+    db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(new Date(Date.now() - 8 * 86_400_000).toISOString(), old.id);
+    const after = db.fitsBySource(since, 50, 40);
+    const added = (s: 'jooble' | 'linkedin' | 'freehire') => (after[s] ?? 0) - (before[s] ?? 0);
+    assert.deepEqual([added('jooble'), added('linkedin'), added('freehire')], [2, 1, 0]);
+  });
+
   it('lists the companies of the chosen jobs never searched on Brave, one job each', () => {
     const mk = (n: number, key: string, score: number, state = 'new') => {
       const j = db.upsertJob(raw(n, { title: `Azienda ${n}`, company: `Azienda ${n}` })).row;

@@ -1,4 +1,4 @@
-import type { Recap } from '../../../../shared/types.ts';
+import type { Recap, SourceId } from '../../../../shared/types.ts';
 import { db } from './connection.ts';
 
 // Counts of what happened, for the health checks, «Stato» and the weekly summary
@@ -42,6 +42,19 @@ export function recap(since: string, minScore: number, trustMin: number): Recap 
                AND m.status = 'scored' AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`, since, minScore, trustMin),
     sent: one(`SELECT COUNT(*) AS n FROM matches WHERE notified_at >= ?`, since),
   };
+}
+
+/**
+ * Postings first seen since `since` that fit (scored from `minScore`, not suspicious) for at least one profile, by
+ * the source that brought them (a posting found again by another source counts for the first), for «Stato»
+ */
+export function fitsBySource(since: string, minScore: number, trustMin: number): Partial<Record<SourceId, number>> {
+  const rows = db.prepare(
+    `SELECT j.source AS source, COUNT(DISTINCT j.id) AS n FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE j.first_seen_at >= ? AND m.status = 'scored' AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)
+     GROUP BY j.source`,
+  ).all(since, minScore, trustMin) as { source: SourceId; n: number }[];
+  return Object.fromEntries(rows.map((r) => [r.source, r.n]));
 }
 
 export function weekStats(profileId: string, since: string, minScore: number, trustMin: number): WeekStats {
