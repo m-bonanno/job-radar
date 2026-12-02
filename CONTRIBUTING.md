@@ -14,6 +14,7 @@ user interface, Telegram messages and the AI's reasons are in Italian (the users
    | Idea | A new feature, a job source, an improvement |
    | Look or wording | Something that looks wrong or is hard to understand |
    | Task | Planned work (from a review, a decision or the plan): goal, work items, done when |
+   | Installation report | How installing went on your computer, working or not (Windows and Mac above all) |
 
 2. **Agree on it in the issue** before writing code for anything bigger than a small fix. The maintainer
    labels it (see below). **To take an issue, assign it to yourself**; an issue without an assignee is free.
