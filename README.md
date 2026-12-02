@@ -48,9 +48,11 @@ channel is a mock (nothing was sent).</sub>
 - **Filters**: accepted and excluded areas (nearby districts and towns suggested from OpenStreetMap), words to
   avoid, remote jobs abroad, duplicates across sources.
 - **Evaluation by the local AI** (llama.cpp): fit 0-100 in words, reasons, problems, roles, how genuine the posting
-  looks; pay, contract, hours, collective agreement (CCNL), experience and perks read from the text. Anonymous
-  postings from someone who isn't an authorised employment agency or a public body are marked «Sospetto» and never
-  sent to Telegram (a job site's excerpt, which may have cut the employer's name, only «Da verificare»).
+  looks; pay, contract, hours, collective agreement (CCNL), experience and perks read from the text. A posting that
+  doesn't name the employer, from someone who isn't an authorised employment agency or a public body, is marked
+  «Azienda non indicata»: it is listed and sent with a reminder to ask for the name before sending the CV.
+  «Sospetto» (hidden, never sent) is kept for real warning signs: a fee to pay, commission-only pay, text aimed at the
+  AI, or a publisher with 20 or more postings in three weeks that never say for whom.
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay.
 - **Who the employer is**: its website (from the posting's email or links) and its Wikipedia page; for the postings
   that fit (score from 50, not «Sospetto») also, with an optional [Brave Search](https://brave.com/search/api/) key,

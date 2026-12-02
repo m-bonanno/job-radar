@@ -36,6 +36,8 @@ describe('which scored jobs go to Telegram (alertWanted)', () => {
     // No trust rating yet (scored before it existed): not held back for it
     assert.equal(alertWanted(match({ trust: null }), profile()), true);
     assert.equal(alertWanted(match({ score: 75, trust: TRUST_MIN }), profile()), true);
+    // «Azienda non indicata»: sent, with the reminder to ask for the name (messages.ts)
+    assert.equal(alertWanted(match({ trust: 60, anonymous: true, employer: null, publisher: 'Selezioni Rapide' }), profile()), true);
   });
 
   it('keeps back a weak or suspicious score, and one not scored', () => {
@@ -115,8 +117,16 @@ describe('one match through the scorer (processMatch)', () => {
     assert.equal(row(m.job.id).status, 'scored');
     assert.equal(row(m.job.id).score, 82);
     assert.equal(getMatch(m.job.id, 'p')?.reasons[0], 'Ha già fatto accoglienza.');
+    assert.equal(getMatch(m.job.id, 'p')?.anonymous, false);
     assert.deepEqual(judged, [m.job.id]);
     assert.deepEqual(notified, [m.job.id]);
+  });
+
+  it('keeps the rules\' «Azienda non indicata» with the score', async () => {
+    const m = queued();
+    const { deps } = fakes({ judge: async () => ({ ...score, trust: 60, anonymous: true }) });
+    assert.equal(await processMatch(m, deps), 'done');
+    assert.equal(getMatch(m.job.id, 'p')?.anonymous, true);
   });
 
   it('drops a score computed while the profile changed (an older generation), and sends nothing', async () => {

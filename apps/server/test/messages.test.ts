@@ -9,7 +9,7 @@ const match = (m: Partial<Match>): Match => ({
   company: 'Rossi & Figli srl', location: 'Rho', url: 'https://example.com/1', postedAt: null, salary: null, contract: null,
   firstSeenAt: '2026-11-21T10:00:00Z', status: 'scored', filterReason: null, score: 82, track: 'main',
   reasons: ['Anna ha già gestito un centralino'], redFlags: [], error: null, userState: 'new', application: null,
-  notifiedAt: null, trust: 75, trustNotes: [], companyAddress: null, employer: 'Rossi & Figli srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null,
+  notifiedAt: null, trust: 75, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi & Figli srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null,
   retryAfter: null, roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null,
   workSource: 'area', busMinutes: null, busApprox: false, partTime: false, excerpt: false, ...m,
 });
@@ -69,6 +69,25 @@ function pay(estimated: boolean): NonNullable<Match['pay']> {
     ral: [25_000, 25_000], netMonthly: [1450, 1450], netDetail: null,
   };
 }
+
+describe('a posting that leaves the employer unnamed («Azienda non indicata»)', () => {
+  const unnamed = match({ employer: null, publisher: 'Selezioni Rapide', trust: 60, anonymous: true });
+  const ASK = /❓ Azienda non indicata: chiedi il nome dell'azienda prima di mandare il CV/;
+
+  it('reminds to ask for the name, in the full and in the brief version, instead of the trust line', () => {
+    const full = jobMessage(unnamed, profile());
+    assert.match(full, ASK);
+    assert.doesNotMatch(full, /Affidabilità annuncio/);
+    assert.match(jobMessage(unnamed, profile({ brief: true })), ASK);
+    assert.match(digestMessage([unnamed], profile()), ASK);
+  });
+
+  it('says nothing of it for a named employer or a suspicious posting (never sent anyway)', () => {
+    assert.doesNotMatch(jobMessage(match({}), profile({ brief: true })), ASK);
+    assert.match(jobMessage(match({}), profile()), /Affidabilità annuncio: alta \(75\/100\)/);
+    assert.doesNotMatch(jobMessage(match({ ...unnamed, trust: 30 }), profile()), ASK);
+  });
+});
 
 describe('digestMessage', () => {
   it('lists the best ten and counts the rest', () => {

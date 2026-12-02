@@ -268,6 +268,15 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       }
     },
   },
+  {
+    version: 8,
+    name: 'postings that leave the employer unnamed',
+    up: (db) => {
+      // 1: the rules found the employer left unnamed by a publisher that may not do so («Azienda non indicata»,
+      // judge.ts). Matches scored before stay 0 until they are scored again.
+      addColumn(db, 'matches', 'anonymous', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

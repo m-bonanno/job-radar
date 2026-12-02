@@ -150,19 +150,24 @@ export function quickCounts(matches: Match[], f: Filters): Record<QuickFilter, n
 }
 
 /**
- * Numbers for the summary line above the list: very good ones (not suspicious), scored in the last day
- * above the score filter (the ones still waiting for the AI have their own line), sent
+ * Numbers for the summary line above the list, counting only what the list shows (the score filter and, with
+ * `hideFluff`, the trust one, as filterMatches): very good ones (not suspicious), scored in the last day (the ones
+ * still waiting for the AI have their own line); and the ones sent, found with «arrivati su Telegram» whatever the filters
  */
-export function summarize(matches: Match[], minScore: number, now = Date.now()): { great: number; today: number; sent: number } {
+export function summarize(
+  matches: Match[], minScore: number, hideFluff: boolean, now = Date.now(),
+): { great: number; today: number; sent: number } {
   const dayAgo = new Date(now - 86_400_000).toISOString();
   let great = 0;
   let today = 0;
   let sent = 0;
   for (const m of matches) {
     if (bucket(m, now) !== 'inbox') continue;
-    if (isGreat(m)) great++;
-    if (m.firstSeenAt >= dayAgo && m.status !== 'pending' && (m.status !== 'scored' || (m.score ?? 0) >= minScore)) today++;
     if (m.notifiedAt) sent++;
+    if (m.status === 'pending') continue;
+    if (m.status === 'scored' && ((m.score ?? 0) < minScore || (hideFluff && m.trust !== null && m.trust < TRUST_MIN))) continue;
+    if (isGreat(m)) great++;
+    if (m.firstSeenAt >= dayAgo) today++;
   }
   return { great, today, sent };
 }

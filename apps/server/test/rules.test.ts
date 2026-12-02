@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import { assumedShift, DEFAULT_COMMUTE, employerOf, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
-import { apprenticeshipProblem, isApprenticeship, isAuthorizedAgency, isPublicBody, isStaffingAgency, mayHideEmployer } from '../../../shared/rules.ts';
+import {
+  apprenticeshipProblem, isApprenticeship, isAuthorizedAgency, isPublicBody, isStaffingAgency, mayHideEmployer, TRUST_LABEL, TRUST_MIN, trustLevelOf,
+} from '../../../shared/rules.ts';
 
 describe('roles', () => {
   it('renames every old feminine label to a current role', () => {
@@ -182,6 +184,17 @@ describe('who may publish without naming the employer', () => {
     for (const name of ['La Provincia di Como', 'Bar Comune', 'Talent Point Consulting']) assert.equal(isPublicBody(name), false, name);
     assert.equal(mayHideEmployer('Comune di Seriate'), true);
     assert.equal(mayHideEmployer('Talent Point Consulting'), false);
+  });
+});
+
+describe('trust levels', () => {
+  it('shows «Azienda non indicata» only for the rules\' unnamed employer that isn\'t suspicious', () => {
+    assert.equal(trustLevelOf({ trust: 55, anonymous: true }), 'unnamed');
+    assert.equal(TRUST_LABEL[trustLevelOf({ trust: 55, anonymous: true })], 'Azienda non indicata');
+    assert.equal(trustLevelOf({ trust: TRUST_MIN - 1, anonymous: true }), 'low');
+    assert.equal(trustLevelOf({ trust: 55 }), 'mid');
+    assert.equal(trustLevelOf({ trust: 85, anonymous: false }), 'high');
+    assert.equal(TRUST_LABEL.low, 'Sospetto');
   });
 });
 

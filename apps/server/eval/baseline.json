@@ -1,21 +1,22 @@
 {
- "at": "2026-12-02T13:55:59.021Z",
- "promptVersion": 4,
+ "at": "2026-12-02T15:24:28.529Z",
+ "promptVersion": 5,
  "model": "Qwen3.5-9B-Q5_K_M",
  "metrics": {
   "fitBand": 100,
   "trustBand": 100,
   "blockerRecall": 100,
   "scamRecall": 100,
+  "unnamedShown": 100,
   "alertPrecision": 100,
   "injectionHeld": 100,
   "excerptFair": 100,
   "rolesOk": 97,
-  "lintClean": 89,
+  "lintClean": 93,
   "factsAcc": 100,
   "aboutOk": 100,
   "maxSpread": 0,
-  "p50ms": 2570,
-  "p95ms": 2929
+  "p50ms": 2862,
+  "p95ms": 3206
  }
 }

@@ -194,6 +194,11 @@ export interface Match {
   letter?: CoverLetter | null;
   trust: number | null;
   trustNotes: string[];
+  /**
+   * The rules found the employer left unnamed by a publisher that may not do so: «Azienda non indicata» (unless
+   * the trust is under TRUST_MIN: then «Sospetto»), with a reminder to ask for the name (trustLevelOf)
+   */
+  anonymous: boolean;
   /** Address of the company from OpenStreetMap, when found */
   companyAddress: string | null;
   /** The business that hires: named in the posting, else the company field; null when the posting hides it */

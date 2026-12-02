@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { COMPANY_WINDOW_DAYS, HARVEST_POSTINGS, mapsSearchUrl, mayHideEmployer, usesTravel } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, mapsSearchUrl, usesTravel } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -48,9 +48,6 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
   }, [m.profileId, m.jobId, m.status]);
   // A posting dropped by the filters has no «Candidatura» box: «Ho inviato la candidatura» stays down here
   const sentHere = m.status === 'filtered' && m.userState === 'new';
-  // Many postings that never say for whom, by a publisher not allowed to leave the employer unnamed
-  const harvesting = !m.employer && m.publisher !== null && m.companyPostings >= HARVEST_POSTINGS
-    && !mayHideEmployer(m.publisher, description ?? '');
 
   return (
     <div className="card-details" id={id}>
@@ -99,17 +96,8 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
               <a href={mapsSearchUrl(m.companyAddress)} target="_blank" rel="noreferrer">{m.companyAddress}</a>
             </p>
           )}
-          {harvesting ? (
-            <ul className="card-reasons">
-              <li className="con">
-                <Icon d={ICON.alert} label="Attenzione" />
-                <span>
-                  {m.publisher} ha pubblicato {m.companyPostings} annunci in {weeks} settimane senza dire per chi: è il modo
-                  tipico di raccogliere CV.
-                </span>
-              </li>
-            </ul>
-          ) : m.companyPostings > 1 && (
+          {/* A publisher with many postings that never say for whom is «Sospetto»: the rules' note says so (judge.ts) */}
+          {m.companyPostings > 1 && (
             <p className="muted">{m.companyPostings} annunci di {m.publisher ?? m.company} nelle ultime {weeks} settimane</p>
           )}
           {m.trustNotes.length > 0 && (

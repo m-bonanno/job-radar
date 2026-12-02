@@ -1,4 +1,7 @@
-import { displayTitle, employerLabel, formatKm, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, trustLevel } from '../../../shared/rules.ts';
+import {
+  ASK_EMPLOYER, displayTitle, employerLabel, formatKm, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel,
+  trustLevelOf,
+} from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
@@ -85,6 +88,10 @@ const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0
 /** "💶 circa 25.000 € lordi l'anno (stima)": the pay, from the posting or the CCNL; '' when unknown */
 const payLine = (m: Match) => (m.pay ? `💶 ${esc(m.pay.label)}${m.pay.estimated ? ' (stima)' : ''}` : '');
 
+/** «Azienda non indicata»: the reminder to ask who hires (in every kind of message: it says nothing about the CV), else '' */
+const askEmployer = (m: Match) =>
+  (m.trust !== null && trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) === 'unnamed' ? `❓ ${TRUST_LABEL.unnamed}: ${ASK_EMPLOYER}` : '');
+
 /**
  * A job on the channel. The brief version (profile.notify.brief) leaves out what comes from the
  * CV and the preferences (the AI's reasons, the track) and where the person lives (distance, buses):
@@ -97,6 +104,7 @@ export function jobMessage(match: Match, profile: Profile): string {
       [companyLine(match), match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
       payLine(match),
       `⭐ ${scoreText(match.score)}`,
+      askEmployer(match),
       link(match.url, "📄 Apri l'annuncio"),
       credit(match.source),
     ].filter(Boolean).join('\n');
@@ -114,7 +122,8 @@ export function jobMessage(match: Match, profile: Profile): string {
     '',
     ...match.reasons.map((r) => `✅ ${esc(personalize(r, profile.name))}`),
     ...match.redFlags.map((r) => `⚠️ ${esc(personalize(r, profile.name))}`),
-    match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : '',
+    askEmployer(match)
+      || (match.trust !== null ? `🛡️ Affidabilità annuncio: ${TRUST_ADJECTIVE[trustLevel(match.trust)]} (${match.trust}/100)` : ''),
     '',
     [link(match.url, "📄 Apri l'annuncio"), mapsLink(match)].filter(Boolean).join('  ·  '),
     credit(match.source),
@@ -153,6 +162,7 @@ export function digestMessage(matches: Match[], profile: Profile): string {
       ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese${m.pay.estimated ? ' (stima)' : ''}` : '';
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push(`⭐ ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
+    if (askEmployer(m)) lines.push(askEmployer(m));
     lines.push('');
   });
   if (matches.length > shown.length) lines.push(`…e altri ${matches.length - shown.length} in Job Radar.`);

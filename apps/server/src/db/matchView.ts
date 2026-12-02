@@ -258,6 +258,7 @@ function toView(r: Record<string, unknown>): MatchView {
     notifiedAt: r.notified_at as string | null,
     trust: r.trust as number | null,
     trustNotes: parse(r.trust_notes),
+    anonymous: r.anonymous === 1,
     companyAddress: (r.company_address as string | null) ?? null,
     ...companyLinks(r.company_info),
     companyPostings: Number(r.company_postings ?? 0),

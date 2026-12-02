@@ -1,4 +1,6 @@
-import { apprenticeshipProblem, isApprenticeship, TRUST_HIGH, TRUST_MIN } from '../../../shared/rules.ts';
+import {
+  apprenticeshipProblem, ASK_EMPLOYER, COMPANY_WINDOW_DAYS, HARVEST_POSTINGS, isApprenticeship, TRUST_HIGH, TRUST_MIN,
+} from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { anonymousPublisher, contactLine, describeCheck, type CompanyCheck } from './company.ts';
 import type { JobRow } from './db.ts';
@@ -18,7 +20,7 @@ export async function judgeJob(job: JobRow, profile: Profile, check: CompanyChec
   const anonymous = anonymousPublisher(check, job.description);
   const evidence = `${describeCheck(check, excerpt ? null : anonymous)}\n${contactLine(job, check?.name ?? null, excerpt)}`;
   const score = await scoreJob(job, profile, evidence, distance, cv);
-  return applyRules(score, job, profile, anonymous, excerpt);
+  return applyRules(score, job, profile, anonymous, excerpt, check?.recentPostings.length ?? 0);
 }
 
 /** The notes the rules write (the eval tells them from the model's own) */
@@ -27,25 +29,39 @@ export const RULE_NOTES = {
   tooOld: 'Contratto di apprendistato: si può fare solo fino a 29 anni (a ogni età solo con la NASpI).',
   maybeTooOld: 'Contratto di apprendistato: possibile solo prima di compiere 30 anni (o con la NASpI).',
   anonymous: (publisher: string) =>
-    `${publisher} non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: chiedi il nome dell'azienda prima di mandare il CV.`,
+    `${publisher} non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: ${ASK_EMPLOYER}.`,
+  harvest: (publisher: string) =>
+    `${publisher} ha pubblicato almeno ${HARVEST_POSTINGS} annunci in ${Math.round(COMPANY_WINDOW_DAYS / 7)} settimane senza dire per chi: è il modo tipico di raccogliere CV.`,
   excerpt: 'L\'estratto non dice per quale azienda: controlla l\'annuncio completo prima di mandare il CV.',
 };
 
 // The model's notes a rule replaces: written without knowing the rule, they would contradict it
-/** About who published it and whether it can be trusted (replaced by the anonymous-publisher note) */
-const ABOUT_THE_PUBLISHER = /agenzi|recruiter|autorizzat|\bnot[ao]\b|conosciut|affidabil/i;
+/** About who published it and whether it can be trusted (trust notes replaced by the anonymous-publisher note) */
+const ABOUT_THE_PUBLISHER = /agenzi|recruiter|\bnot[ao]\b|conosciut|affidabil/i;
+/**
+ * About the employer not being named, the publisher's authorization or its postings collecting CVs (trust notes
+ * and red flags replaced by the anonymous-publisher note): "Non indica il nome dell'azienda", "l'azienda cliente non è
+ * specificata", "tipico del CV harvesting"
+ */
+const ABOUT_THE_UNNAMED = new RegExp([
+  'anonim', 'autorizzat', 'harvest', 'raccol\\w* (?:di |dei )?(?:cv|curricul)',
+  '\\b(?:non|senza)\\b[^.]{0,25}\\b(?:indica|specifica|nomina|dice|dire|rivela)\\w*\\b[^.]{0,30}\\b(?:azienda|cliente|datore|nome)',
+  '\\b(?:azienda|cliente|datore|nome)\\b[^.]{0,40}\\bnon\\b[^.]{0,15}\\b(?:indicat|specificat|nominat|identificat|dichiarat|rivelat)',
+].join('|'), 'i');
 /** About the apprenticeship and age (replaced by the apprenticeship flag) */
 const ABOUT_APPRENTICESHIP = /apprendist|\b(?:29|30) anni\b|naspi/i;
 
 /**
  * The rules the model must not overrule, on its answer: a posting that talks to the rater is never among the
  * good ones; an apprenticeship is only up to 29 years of age; an employer left unnamed by a publisher that
- * isn't allowed to do so is never "Da verificare" (it is how CV harvesting looks, and it is not sent to
- * Telegram), unless the job site showed only an excerpt, which may have cut the name. The notes a rule
- * replaces are dropped, so what the user reads doesn't contradict itself.
+ * isn't allowed to do so is «Azienda non indicata» (shown and sent, with a reminder to ask for the name; never
+ * "Affidabile"), or "Sospetto" when that publisher put out HARVEST_POSTINGS or more postings in
+ * COMPANY_WINDOW_DAYS (`postings`: it is how CV harvesting looks). A job site's excerpt may have cut the name:
+ * only never "Affidabile". The notes a rule replaces are dropped, so what the user reads doesn't contradict itself.
  */
 export function applyRules(
   model: Score, job: Pick<JobRow, 'title' | 'description' | 'contract' | 'facts'>, profile: Profile, anonymous: string | null, excerpt: boolean,
+  postings = 0,
 ): Score {
   const score = scrubNotes(model, profile.name);
   if (talksToTheRater(`${job.title}\n${job.description ?? ''}`)) {
@@ -64,15 +80,26 @@ export function applyRules(
   }
   // Who hires? An unnamed employer behind a publisher that isn't an authorized agency
   if (anonymous) {
-    const others = score.trustNotes.filter((n) => n === RULE_NOTES.injection || !ABOUT_THE_PUBLISHER.test(n));
+    const replaced = (n: string) => ABOUT_THE_PUBLISHER.test(n) || ABOUT_THE_UNNAMED.test(n);
+    const others = score.trustNotes.filter((n) => n === RULE_NOTES.injection || !replaced(n));
+    score.redFlags = score.redFlags.filter((f) => !ABOUT_THE_UNNAMED.test(f));
     if (excerpt) {
       // The name (or the agency's authorization) may be in the part the job site cut: never "Affidabile", but
       // not "Sospetto" for this alone
       score.trust = Math.min(score.trust, TRUST_HIGH - 1);
       score.trustNotes = [RULE_NOTES.excerpt, ...others].slice(0, 3);
+    } else if (postings >= HARVEST_POSTINGS) {
+      // Many postings in a few weeks, none saying for whom: collecting CVs
+      score.anonymous = true;
+      score.trust = Math.min(score.trust, TRUST_MIN - 5);
+      score.trustNotes = [RULE_NOTES.harvest(anonymous), ...others].slice(0, 3);
     } else {
-      if (score.trust >= TRUST_MIN) score.trust = TRUST_MIN - 5;
-      score.trustNotes = [RULE_NOTES.anonymous(anonymous), ...others].slice(0, 3);
+      // Only the name is missing: «Azienda non indicata», never "Affidabile". Low only for the model's own warning
+      // signs (a fee, commission only, the text talking to the rater), which then come first: they say why
+      score.anonymous = true;
+      score.trust = Math.min(score.trust, TRUST_HIGH - 1);
+      const note = RULE_NOTES.anonymous(anonymous);
+      score.trustNotes = score.trust < TRUST_MIN ? [...others.slice(0, 2), note] : [note, ...others].slice(0, 3);
     }
   }
   return score;

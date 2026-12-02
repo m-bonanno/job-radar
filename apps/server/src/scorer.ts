@@ -58,7 +58,7 @@ export class LlmTransientError extends Error {}
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
-export const PROMPT_VERSION = 4;
+export const PROMPT_VERSION = 5;
 
 /**
  * Text written by others (postings, web pages) goes inside tags; lines that imitate our own section
@@ -103,9 +103,13 @@ Use the whole scale: most postings are NOT a 90. Reserve 90+ for postings that m
 Separately, rate "trust" from 0 to 100: how genuine and concrete the posting itself looks, regardless of the fit
 (the app shows ${TRUST_HIGH}+ as "Affidabile", ${TRUST_MIN}-${TRUST_HIGH - 1} as "Da verificare", below ${TRUST_MIN} as "Sospetto"; below ${TRUST_MIN} the posting is never sent to the candidate):
 - ${TRUST_HIGH}-100: identifiable employer (or a known staffing agency with a named client/sector), concrete duties, clear place, contract or hours.
-- ${TRUST_MIN}-${TRUST_HIGH - 1}: real but thin posting (few details, generic text).
-- 15-${TRUST_MIN - 1}: suspicious: no identifiable employer or office, vague or copy-paste duties, one "consulting" company posting many unrelated roles at once (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
-- 0-14: likely scam or disguised commission-only sales / pyramid scheme.
+- ${TRUST_MIN}-${TRUST_HIGH - 1}: real but thin posting (few details, generic text), or a concrete posting by a recruiter or job site that doesn't name the employer.
+- 15-${TRUST_MIN - 1}: real warning signs: vague or copy-paste duties, a company posting many unrelated roles at once as its own (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
+- 0-14: likely scam, a fee to pay, or disguised commission-only sales / pyramid scheme.
+An employer the posting doesn't name is not a warning sign by itself: the app shows it as "Azienda non indicata" and tells
+the candidate to ask for the name. A recruiter or job site has postings for many different businesses: that is its trade.
+Rate what the posting itself says; an unnamed employer with nothing concrete, or only a free webmail address or WhatsApp to
+write to, is how CV harvesting looks: suspicious.
 Use the COMPANY CHECK as evidence. Its own website or a matching Wikipedia page show the business exists; a famous name
 alone does not prove the posting is really theirs (check the contact and the duties fit that business). The COMPANY CHECK
 lists only what was found: what it doesn't mention (a map entry, a website, other postings) is unknown, not a warning sign

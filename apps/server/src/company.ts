@@ -241,7 +241,8 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
 /**
  * The evidence about the employer, for the scorer. Only what was found: a business missing from the map or the
  * web, or with no other postings, says nothing (most small ones are), and a line saying so ends up in the AI's
- * notes anyway. `anonymous`: the publisher not authorized to leave the employer unnamed (anonymousPublisher).
+ * notes anyway. `anonymous`: the publisher not authorized to leave the employer unnamed (anonymousPublisher), told
+ * apart from the others only by the reminder: the rules decide what it means (judge.ts).
  */
 export function describeCheck(check: CompanyCheck | null, anonymous: string | null = null): string {
   if (!check) return 'Company name: not given in the posting.';
@@ -252,7 +253,10 @@ export function describeCheck(check: CompanyCheck | null, anonymous: string | nu
     lines.push(`Employer: not named in the posting${check.employerAbout ? `; it describes it as "${check.employerAbout}"` : ''}.`);
   }
   if (check.publisher && anonymous) {
-    lines.push(`Published by: ${check.publisher}, which does not name the employer and is not a known authorized staffing agency.`);
+    // What the law says about it is the rules' business (judge.ts): told here, the model called it a warning sign
+    lines.push(`Published by: ${check.publisher}, a recruiter or job site publishing for businesses it does not name `
+      + '(many postings for different businesses are expected from it). The candidate is told the employer is not named '
+      + 'and to ask for the name.');
   } else if (check.publisher) {
     lines.push(`Published by: ${check.publisher}, a recruiter, agency or job platform publishing for other businesses `
       + '(many postings for different businesses are expected from it).');

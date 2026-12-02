@@ -7,16 +7,30 @@ import { writtenPay } from './pay.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
-/** Trust below this: the posting looks vague, lead-gen or scam-like (hidden, never sent) */
+/** Trust below this: the posting shows real warning signs, it looks lead-gen or scam-like (hidden, never sent) */
 export const TRUST_MIN = 40;
 /** Trust from this up: the posting looks genuine */
 export const TRUST_HIGH = 70;
 
 export const trustLevel = (trust: number): Level => (trust >= TRUST_HIGH ? 'high' : trust >= TRUST_MIN ? 'mid' : 'low');
+
+/**
+ * The trust level a posting is shown with: by its trust, but «Azienda non indicata» ('unnamed') instead of «Da
+ * verificare» when the rules found the employer left unnamed by a publisher that may not do so (judge.ts). Only
+ * a name is missing there: it is shown and sent like the others, with a reminder to ask for the name. Below
+ * TRUST_MIN it is «Sospetto» whatever else.
+ */
+export type TrustLevel = Level | 'unnamed';
+export const trustLevelOf = (m: { trust: number; anonymous?: boolean }): TrustLevel =>
+  (m.anonymous && m.trust >= TRUST_MIN ? 'unnamed' : trustLevel(m.trust));
 /** Short label for a posting's trust level (UI) */
-export const TRUST_LABEL: Record<Level, string> = { high: 'Affidabile', mid: 'Da verificare', low: 'Sospetto' };
+export const TRUST_LABEL: Record<TrustLevel, string> = {
+  high: 'Affidabile', mid: 'Da verificare', unnamed: 'Azienda non indicata', low: 'Sospetto',
+};
 /** Adjective for "Affidabilità ..." (Telegram messages) */
 export const TRUST_ADJECTIVE: Record<Level, string> = { high: 'alta', mid: 'media', low: 'bassa' };
+/** What to do with a posting that doesn't say who hires (card and Telegram) */
+export const ASK_EMPLOYER = "chiedi il nome dell'azienda prima di mandare il CV";
 
 /** Score from this up: a great fit */
 export const SCORE_GREAT = 75;
@@ -207,7 +221,10 @@ export const isPublicBody = (name: string | null | undefined) => PUBLIC_BODY.tes
 export const mayHideEmployer = (publisher: string | null | undefined, text = '') =>
   isPublicBody(publisher) || isAuthorizedAgency(publisher, text);
 
-/** Postings in COMPANY_WINDOW_DAYS by a publisher that never names the employer: from here, it is collecting CVs */
+/**
+ * Postings in COMPANY_WINDOW_DAYS by a publisher that never names the employer: from here, it is collecting CVs
+ * («Sospetto», judge.ts)
+ */
 export const HARVEST_POSTINGS = 20;
 
 /**
