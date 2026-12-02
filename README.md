@@ -58,8 +58,9 @@ channel is a mock (nothing was sent).</sub>
   that fit (score from 50, not «Sospetto») also, with an optional [Brave Search](https://brave.com/search/api/) key,
   a web search, and all of it summed up in one sentence, so the searches go to employers worth applying to.
   Companies found before the key was set can be searched again from Impostazioni (at most 900 searches a month,
-  spread over the weeks); Brave's logo on a card says the company was searched that way (the logo is a trademark of
-  Brave Software). The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is
+  spread over the weeks); in a card's details, the «Azienda» box says when the company was searched that way, with
+  Brave's logo and «Powered by Brave», the attribution Brave's API terms describe (the logo is a trademark of Brave
+  Software). The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is
   asked again only after 3 months (changeable in Impostazioni).
 - **Web page**: a live list with the new postings since your last visit on top, filters, one-tap filters for
   the postings that give the workplace address, name the employer or write the pay, saved postings,

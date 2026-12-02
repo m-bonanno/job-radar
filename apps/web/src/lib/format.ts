@@ -18,6 +18,16 @@ export const clock = (iso: string) => new Date(iso).toLocaleTimeString('it-IT', 
 /** "1 annuncio" / "3 annunci" */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The text up to about `max` characters, cut at a word and ended with "…" when longer */
+export function clipWords(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  // One character more: a space right after the limit means the last word is whole
+  const head = t.slice(0, max + 1);
+  const cut = /\s/.test(head) ? head.replace(/\s+\S*$/, '') : head.slice(0, max);
+  return `${cut.replace(/[\s,;:.]+$/, '')}…`;
+}
+
 /**
  * The pay explanation written under the facts in the details, only when it says more than the figure:
  * the monthly payments (13 or 14) or the yearly conversion. "Indicata nell'annuncio: 26.000 € l'anno"

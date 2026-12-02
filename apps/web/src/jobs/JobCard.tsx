@@ -7,7 +7,7 @@ import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
-import { displayTitle, timeAgo } from '../lib/format.ts';
+import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
 import { cardClock, deferredUntil } from '../lib/matches.ts';
 import { CardActions } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
@@ -85,23 +85,19 @@ export const JobCard = memo(function JobCard(props: CardProps) {
       <Icon d={ICON.bus} /> {m.busApprox ? 'circa ' : ''}{m.busMinutes} min
     </Tip>
   );
-  // The employer was looked up on the web with Brave Search: its logo says so
-  const brave = m.companyBraveAt && m.employer ? (
-    <Tip tabbable={false} key="brave" text="Chi è l'azienda è stato cercato sul web con Brave Search: lo trovi in Dettagli.">
-      <img className="brave-mark" src="/brave.svg" alt="Cercata con Brave Search" />
-    </Tip>
-  ) : null;
+  // Who the employer is, in short, on its name (all of it, and where it comes from, in Dettagli → Azienda: Brave's
+  // mark too, with the date of the search)
+  const about = m.employer && m.companyAbout ? clipWords(m.companyAbout, 80) : null;
   // The employer, and who published the posting for it ("Negozio di abbigliamento · tramite Atlas")
   const company = m.publisher ? (
     <Tip tabbable={false} key="co" text={m.employer
-      ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`
+      ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.${about ? ` ${about}` : ''}`
       : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>
       {employerLabel(m)} <span className="via">· tramite {m.publisher}</span>
     </Tip>
-  ) : m.employer;
-  const companyFact = company && brave ? <span key="co-b" className="with-mark">{company} {brave}</span> : company;
+  ) : about ? <Tip tabbable={false} key="co" text={about}>{m.employer}</Tip> : m.employer;
   const facts = [
-    companyFact,
+    company,
     m.location && (maps
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),

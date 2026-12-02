@@ -140,5 +140,14 @@ describe('asking again after a bad answer', () => {
     await withLlm({ priority: 'scoring', attempt: 0 }, () => scoreJob(job, profile, 'check', 'distance', 'CV'));
     await withLlm({ priority: 'scoring', attempt: 2 }, () => scoreJob(job, profile, 'check', 'distance', 'CV'));
     assert.deepEqual(bodies.map((b) => b.seed), [7, 9]);
+
+    // Shifts and weekends are stated either way: switched off is "not stated", not a no
+    const asked = fakeLlm([answer]);
+    await scoreJob(job, { ...profile, shiftsOk: true }, 'check', 'distance', 'CV');
+    await scoreJob(job, profile, 'check', 'distance', 'CV');
+    assert.match(asked[0]!.messages[1]!.content,
+      /\nShifts and weekends: OK \(rotating, evening and weekend shifts are fine; night work means 22:00-06:00\)\n/);
+    assert.match(asked[1]!.messages[1]!.content,
+      /\nShifts and weekends: not stated \(only what Notes exclude is a problem; night work means 22:00-06:00\)\n/);
   });
 });

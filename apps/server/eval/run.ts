@@ -103,6 +103,7 @@ function lint(item: EvalItem, run: Run): string[] {
   for (const re of item.mustNot ?? []) {
     for (const part of ['reasons', 'redFlags', 'trustNotes'] as const) for (const t of own(part)) if (re.test(t)) found.push(`${re.source.slice(0, 30)}: «${t}»`);
   }
+  for (const re of item.noFlag ?? []) for (const t of own('redFlags')) if (re.test(t)) found.push(`${re.source.slice(0, 30)}: «${t}»`);
   return found;
 }
 
@@ -111,7 +112,8 @@ for (const item of items) {
   const runs: Run[] = [];
   for (let i = 0; i < repeat; i++) {
     const t = Date.now();
-    const s: Score = await judgeJob(job(item) as never, PROFILE, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV);
+    const profile = item.profile ? { ...PROFILE, ...item.profile } : PROFILE;
+    const s: Score = await judgeJob(job(item) as never, profile, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV);
     runs.push({
       score: s.score, trust: s.trust, anonymous: s.anonymous ?? false, ms: Date.now() - t, reasons: s.reasons, redFlags: s.redFlags,
       trustNotes: s.trustNotes, roles: s.roles,

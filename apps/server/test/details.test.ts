@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { payView } from '../../../shared/pay.ts';
 import type { CoverLetter, JobFacts } from '../../../shared/types.ts';
-import { payNote } from '../../web/src/lib/format.ts';
+import { clipWords, payNote } from '../../web/src/lib/format.ts';
 import { isDirty, syncLetter } from '../../web/src/lib/letter.ts';
 
 // The «Dettagli» panel of a card in the web UI: pure functions, tested here with the server's tests
@@ -32,6 +32,16 @@ describe('syncLetter', () => {
     assert.equal(syncLetter(state, null), state);
     assert.equal(syncLetter(state, letter()), state);
     assert.equal(syncLetter(state, { ...fresh }), state);
+  });
+});
+
+describe('clipWords', () => {
+  it('cuts a long text at a word, with an ellipsis, and leaves a short one alone', () => {
+    const about = 'Panificio artigianale di Curno, attivo dal 1985, con due punti vendita in provincia di Bergamo.';
+    assert.equal(clipWords(about, 80), 'Panificio artigianale di Curno, attivo dal 1985, con due punti vendita in…');
+    assert.ok(clipWords(about, 80).length <= 81);
+    assert.equal(clipWords('Studio dentistico a Bergamo.', 80), 'Studio dentistico a Bergamo.');
+    assert.equal(clipWords('Supercalifragilistichespiralidoso', 10), 'Supercalif…');
   });
 });
 
