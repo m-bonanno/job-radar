@@ -1346,8 +1346,10 @@ export function recap(since: string, minScore: number, trustMin: number): Recap 
   return {
     found: one(`SELECT COUNT(*) AS n FROM jobs WHERE first_seen_at >= ? AND duplicate_of IS NULL`, since),
     filtered: one(`SELECT COUNT(*) AS n FROM matches WHERE status = 'filtered' AND created_at >= ?`, since),
-    evaluated: one(`SELECT COUNT(*) AS n FROM matches WHERE status = 'scored' AND scored_at >= ?`, since),
-    // Found in the period (not re-evaluated in it: a rescore would count old postings again)
+    // Both found in the period, like «Annunci nuovi» (not re-evaluated in it: a rescore would count old postings
+    // again, and the evaluated could outnumber the new)
+    evaluated: one(`SELECT COUNT(*) AS n FROM matches m JOIN jobs j ON j.id = m.job_id WHERE j.first_seen_at >= ?
+                    AND m.status = 'scored'`, since),
     good: one(`SELECT COUNT(*) AS n FROM matches m JOIN jobs j ON j.id = m.job_id WHERE j.first_seen_at >= ?
                AND m.status = 'scored' AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`, since, minScore, trustMin),
     sent: one(`SELECT COUNT(*) AS n FROM matches WHERE notified_at >= ?`, since),

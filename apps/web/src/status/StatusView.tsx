@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { activityLines } from '../../../../shared/activity.ts';
+import { activityLines, aiState } from '../../../../shared/activity.ts';
 import { api, type Activity, type Profile, type Recap, type SourceHealth, type SourceStatus, type Status } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -35,11 +35,18 @@ const STATE_DOT: Record<SourceHealth['state'], string> = {
 /** The note's colour: amber for a pause or a partial run, red for a source that fails */
 const NOTE_TONE: Partial<Record<SourceHealth['state'], string>> = { paused: 'mid', partial: 'mid', failing: 'bad' };
 
+/** The AI's line and dot, the same rule as the strip's (the live queue first) */
+const AI_TEXT: Record<ReturnType<typeof aiState>, string> = {
+  down: 'Non risponde: riprovo da solo', working: 'Sta valutando gli annunci', ready: 'Pronta',
+};
+const AI_DOT: Record<ReturnType<typeof aiState>, string> = { down: 'bad', working: 'mid', ready: 'good' };
+
 function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll: () => void }) {
   const { state, label, note } = s.health;
-  const facts = state === 'off' ? 'Spenta: si accende in Impostazioni.'
+  // A source searching now says so in its label («Sta cercando…»): no second line
+  const facts = state === 'searching' ? null
+    : state === 'off' ? 'Spenta: si accende in Impostazioni.'
     : state === 'nokey' ? 'Manca la chiave: si mette in Impostazioni.'
-    : state === 'searching' ? 'Sta cercando nuovi annunci adesso.'
     : s.lastRunAt
       ? `Ultima ricerca ${timeAgo(s.lastRunAt)}${s.lastFound !== null ? `: ${s.lastFound === 1 ? '1 risultato' : `${s.lastFound} risultati`}, ${s.lastNew ?? 0} nuovi` : ''}`
         + `${s.nextRunAt ? ` · prossima ${when(s.nextRunAt)}` : ''} (${every(s.pollMinutes)})`
@@ -51,7 +58,7 @@ function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll
         <span className={`dot ${STATE_DOT[state]}`} aria-hidden="true" />
         <span className="small">{label}</span>
       </div>
-      <p className="muted small source-facts">{facts}</p>
+      {facts && <p className="muted small source-facts">{facts}</p>}
       {note && (
         <div className={`source-note ${NOTE_TONE[state] ?? ''} small`}>
           <p>{note}</p>
@@ -74,7 +81,7 @@ function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll
 const RECAP_ROWS: { key: keyof Recap; label: string }[] = [
   { key: 'found', label: 'Annunci nuovi' },
   { key: 'filtered', label: 'Scartati dalle regole (zona, parole da evitare)' },
-  { key: 'evaluated', label: "Valutati dall'AI" },
+  { key: 'evaluated', label: "Valutati dall'AI, tra quelli nuovi" },
   { key: 'good', label: 'Adatti o molto adatti, tra quelli nuovi' },
   { key: 'sent', label: 'Inviati su Telegram' },
 ];
@@ -121,12 +128,12 @@ export function StatusView(props: {
     return [head, skippedText(skipped)].filter(Boolean).join(' ');
   });
 
-  const now = activityLines(activity ?? status.activity, live, SOURCE_LABEL, clock);
+  const current = activity ?? status.activity;
+  const now = activityLines(current, live, SOURCE_LABEL, clock);
   const { today, week } = status.recent;
   const quietToday = today.found === 0 && today.evaluated === 0;
   const notify = profile?.notify;
-  const llmText = !status.llm.healthy ? 'Non risponde: riprovo da solo'
-    : status.llm.state === 'scoring' ? 'Sta lavorando' : 'Pronta, a riposo: la scheda video è libera';
+  const ai = aiState(current.queue.phase, status.llm.healthy);
 
   return (
     <section className="status" aria-labelledby="status-title">
@@ -139,7 +146,8 @@ export function StatusView(props: {
           <h3>Cosa non funziona</h3>
           <ul>{status.problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
-      ) : (
+      ) : ai !== 'down' && (
+        // The AI is a problem only after half an hour with postings waiting; until then its section says it
         <p className="all-good"><span className="dot good" aria-hidden="true" /> Tutto funziona: fonti, AI e avvisi rispondono.</p>
       )}
 
@@ -149,7 +157,7 @@ export function StatusView(props: {
             <h3>Adesso</h3>
             <ul className="now-list">
               {now.map((l) => (
-                <li key={l.detail} className={`now tone-${l.tone}`}>
+                <li key={l.id} className={`now tone-${l.tone}`}>
                   <span className={`dot${l.pulse ? ' pulse' : ''}`} aria-hidden="true" />
                   <span className="now-text">{l.detail}</span>
                   {l.percent !== null && (
@@ -195,7 +203,7 @@ export function StatusView(props: {
 
           <div className="section">
             <h3>AI</h3>
-            <p className="small"><span className={`dot ${status.llm.healthy ? 'good' : 'bad'}`} aria-hidden="true" /> {llmText}</p>
+            <p className="small"><span className={`dot ${AI_DOT[ai]}`} aria-hidden="true" /> {AI_TEXT[ai]}</p>
             {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}
             <p className="small muted">
               {status.llm.msPerPosting !== null

@@ -36,7 +36,8 @@
 .activity-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .activity-text .short { display: none; }
 .activity-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--header-track); }
-.tone-busy .activity-dot, .tone-paused .activity-dot { background: var(--amber); }
+/* Amber is work in progress; postings waiting on purpose keep the neutral track colour */
+.tone-busy .activity-dot { background: var(--amber); }
 .tone-quiet .activity-dot { background: var(--header-good); }
 .tone-bad .activity-dot { background: var(--header-bad); }
 .activity-dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
@@ -415,7 +416,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   .status-grid { grid-template-columns: 3fr 2fr; }
 }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.status .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; justify-self: start; font: inherit; }
+.status .link { justify-self: start; }
 .status .mid { color: var(--amber-text); }
 .status .bad { color: var(--bad); }
 
@@ -423,7 +424,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .now-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .now { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--s2); font-size: var(--fs-sm); }
 .now .dot { align-self: center; }
-.now.tone-busy .dot, .now.tone-paused .dot { background: var(--amber); }
+.now.tone-busy .dot { background: var(--amber); }
 .now.tone-quiet .dot { background: var(--good); }
 .now.tone-bad .dot { background: var(--bad); }
 .now .dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }

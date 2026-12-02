@@ -77,6 +77,23 @@ describe('database', () => {
     assert.deepEqual(mine.map((w) => [w.source, w.count]).sort(), [[null, 1], ['freehire', 2]].sort());
   });
 
+  it('counts the evaluated postings among the new ones, like the good ones: a rescore of old postings adds nothing', () => {
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const before = db.recap(since, 60, 50);
+    const fresh = db.upsertJob(raw(600, { title: 'Nuovo', company: 'Nuovo' })).row;
+    const old = db.upsertJob(raw(601, { title: 'Vecchio', company: 'Vecchio' })).row;
+    db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(new Date(Date.now() - 10 * 86_400_000).toISOString(), old.id);
+    for (const id of [fresh.id, old.id]) {
+      db.createMatch(id, 's', 'q', null);
+      db.db.prepare(`UPDATE matches SET status = 'scored', score = 80, scored_at = ? WHERE job_id = ? AND profile_id = 's'`)
+        .run(new Date().toISOString(), id);
+    }
+    const after = db.recap(since, 60, 50);
+    assert.equal(after.found - before.found, 1);
+    assert.equal(after.evaluated - before.evaluated, 1);
+    assert.equal(after.good - before.good, 1);
+  });
+
   it('lists the companies of the chosen jobs never searched on Brave, one job each', () => {
     const mk = (n: number, key: string, score: number, state = 'new') => {
       const j = db.upsertJob(raw(n, { title: `Azienda ${n}`, company: `Azienda ${n}` })).row;

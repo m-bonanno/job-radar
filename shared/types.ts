@@ -507,9 +507,9 @@ export interface Recap {
   found: number;
   /** Set aside by the rules (place, words to avoid) */
   filtered: number;
-  /** Evaluated by the AI */
+  /** Evaluated by the AI, among the postings found in the period */
   evaluated: number;
-  /** From "Adatto" up and not suspicious */
+  /** From "Adatto" up and not suspicious, among the postings found in the period */
   good: number;
   /** Sent on Telegram */
   sent: number;

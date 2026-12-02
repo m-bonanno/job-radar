@@ -1,12 +1,17 @@
-import type { Activity } from './types.ts';
+import type { Activity, ActivityQueue } from './types.ts';
 
-// The one line the strip under the header shows about the background work (no side effects: the web
-// app draws it, the server tests check it). Plain Italian: no "coda", "scoring" or "LLM".
+// The one line the strip under the header shows about the background work, and every line «Stato» shows (no
+// side effects: the web app draws them, the server tests check them). Plain Italian: no "coda", "scoring" or "LLM".
 
 /** The bar appears from this many postings in a round; fewer are a short line */
 export const BAR_FROM = 5;
 
 export interface ActivityLine {
+  /**
+   * What the line is about, the same while its text changes (a list key: «Stato» keeps the row and its bar
+   * instead of drawing them again for every posting evaluated)
+   */
+  id: 'offline' | 'queue' | 'companies' | 'search' | 'done' | 'idle' | `wait:${string}`;
   tone: 'busy' | 'bad' | 'paused' | 'quiet' | 'offline';
   text: string;
   /** For narrow screens */
@@ -40,15 +45,23 @@ function sitesText(ids: string[], labels: Record<string, string>): string {
   return `${names.length} siti`;
 }
 
+const line = (id: ActivityLine['id'], tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null,
+  pulse = false, detail = text): ActivityLine => ({ id, tone, text, short, percent, pulse, detail });
+
+/** Nothing in progress: when the next search is */
+function idleLine(a: Activity, clock: (iso: string) => string): ActivityLine {
+  const next = a.nextSearchAt ? clock(a.nextSearchAt) : null;
+  return line('idle', 'quiet', `Tutto aggiornato${next ? ` · prossima ricerca alle ${next}` : ''}`, 'Tutto aggiornato', null, false,
+    `Niente in corso.${next ? ` Prossima ricerca alle ${next}.` : ''}`);
+}
+
 /**
- * Everything happening, most important first: the strip shows the first line, «Stato» all of them. `clock` turns
- * an ISO time into "15:40". Empty before the first data arrives (nothing to say yet).
+ * Everything happening, most important first, for «Stato». `clock` turns an ISO time into "15:40". Empty
+ * before the first data arrives (nothing to say yet).
  */
 export function activityLines(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine[] {
   if (!a) return [];
-  const line = (tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null, pulse = false, detail = text): ActivityLine =>
-    ({ tone, text, short, percent, pulse, detail });
-  if (!connected) return [line('offline', 'Non connesso: riprovo da solo')];
+  if (!connected) return [line('offline', 'offline', 'Non connesso: riprovo da solo')];
 
   const lines: ActivityLine[] = [];
   const q = a.queue;
@@ -57,45 +70,55 @@ export function activityLines(a: Activity | undefined, connected: boolean, label
   const searching = a.searching.length ? sitesText(a.searching, labels) : '';
 
   if (q.phase === 'llm-down') {
-    lines.push(line('bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
+    lines.push(line('queue', 'bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
       "L'AI non risponde: riprovo da solo", percent));
   } else if (q.phase === 'working') {
     if (!bar) {
-      lines.push(line('busy', q.ready === 1 ? "L'AI sta valutando un annuncio…" : `L'AI sta valutando ${q.ready} annunci…`));
+      lines.push(line('queue', 'busy', q.ready === 1 ? "L'AI sta valutando un annuncio…" : `L'AI sta valutando ${q.ready} annunci…`));
     } else {
       const eta = q.etaMs !== null && q.ready >= 10 && q.done >= BAR_FROM ? ` · circa ${etaText(q.etaMs)}` : '';
-      lines.push(line('busy', `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}${searching ? ` · cerco su ${searching}` : ''}`,
+      lines.push(line('queue', 'busy', `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}${searching ? ` · cerco su ${searching}` : ''}`,
         `L'AI valuta: ${q.done} di ${q.total}`, percent, false, `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}`));
     }
   }
   if (a.companies) {
     const { done, total } = a.companies;
     const pct = total >= BAR_FROM ? Math.min(99, Math.floor((done / total) * 100)) : null;
-    lines.push(line('busy', `Cerco informazioni sulle aziende: ${done} di ${total}`, `Aziende: ${done} di ${total}`, pct));
+    lines.push(line('companies', 'busy', `Cerco informazioni sulle aziende: ${done} di ${total}`, `Aziende: ${done} di ${total}`, pct));
   }
   // While the AI works the strip already says "cerco su…"; «Stato» lists it on its own line
-  if (searching) lines.push(line('busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true));
+  if (searching) lines.push(line('search', 'busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true));
   if (q.phase === 'done' && q.done > 0) {
-    lines.push(line('quiet', `Fatto: ${q.done === 1 ? '1 annuncio valutato' : `${q.done} annunci valutati`}`, undefined, bar ? 100 : null));
+    lines.push(line('done', 'quiet', `Fatto: ${q.done === 1 ? '1 annuncio valutato' : `${q.done} annunci valutati`}`, undefined, bar ? 100 : null));
   }
+  // Postings waiting on purpose: one entry per source (null: the AI will try again)
   for (const w of a.waiting.filter((x) => x.count > 0)) {
     const at = clock(w.until);
     const name = w.source ? labels[w.source] ?? w.source : null;
     lines.push(name
-      ? line('paused', `${annunci(w.count)} in attesa di ${name}: riprovo alle ${at}`, `${annunci(w.count)} in attesa: alle ${at}`, null, false,
-        `${w.count === 1 ? `1 annuncio di ${name} aspetta` : `${w.count} annunci di ${name} aspettano`} la descrizione completa: riprovo alle ${at}.`)
-      : line('paused', `${annunci(w.count)} da riprovare con l'AI alle ${at}`, `${annunci(w.count)} da riprovare: alle ${at}`, null, false,
+      ? line(`wait:${w.source}`, 'paused', `${annunci(w.count)} in attesa di ${name}: riprovo alle ${at}`, `${annunci(w.count)} in attesa: alle ${at}`,
+        null, false, `${w.count === 1 ? `1 annuncio di ${name} aspetta` : `${w.count} annunci di ${name} aspettano`} la descrizione completa: riprovo alle ${at}.`)
+      : line('wait:ai', 'paused', `${annunci(w.count)} da riprovare con l'AI alle ${at}`, `${annunci(w.count)} da riprovare: alle ${at}`, null, false,
         `L'AI non è riuscita a valutare ${annunci(w.count)}: riprovo alle ${at}.`));
   }
-  if (!lines.length) {
-    const next = a.nextSearchAt ? clock(a.nextSearchAt) : null;
-    lines.push(line('quiet', `Tutto aggiornato${next ? ` · prossima ricerca alle ${next}` : ''}`, 'Tutto aggiornato', null, false,
-      `Niente in corso.${next ? ` Prossima ricerca alle ${next}.` : ''}`));
-  }
+  if (!lines.length) lines.push(idleLine(a, clock));
   return lines;
 }
 
-/** The strip's line: the most important thing happening (null before the first data) */
+/**
+ * The strip's line: the most important thing happening (null before the first data). Postings waiting on
+ * purpose are normal, not work: «Stato» lists them, the strip says all is up to date meanwhile.
+ */
 export function activityLine(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine | null {
-  return activityLines(a, connected, labels, clock)[0] ?? null;
+  if (!a) return null;
+  return activityLines(a, connected, labels, clock).find((l) => l.tone !== 'paused') ?? idleLine(a, clock);
+}
+
+/**
+ * The AI as «Stato» and its tab show it: not answering, evaluating postings or ready. `phase` is the live
+ * queue (pushed as it changes), `healthy` the last check of the status.
+ */
+export function aiState(phase: ActivityQueue['phase'] | undefined, healthy: boolean): 'down' | 'working' | 'ready' {
+  if (phase === 'llm-down' || !healthy) return 'down';
+  return phase === 'working' ? 'working' : 'ready';
 }

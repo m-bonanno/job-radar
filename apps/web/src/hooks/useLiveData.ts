@@ -37,6 +37,9 @@ export function useLiveData() {
   const touched = useRef(new Map<string, number>());
   // Postings opened in this visit (JobsView): kept in the list when the server files them in the archive
   const held = useRef<ReadonlySet<string>>(new Set());
+  // The AI queue's phase last known: when a pushed activity changes it (the AI starts, stops or stops
+  // answering) the status is asked again, so its AI section agrees with the strip
+  const phase = useRef<Activity['queue']['phase']>(undefined);
   // Lists kept elsewhere (the archive's pages) told of every change to a match of this profile
   const listeners = useRef(new Set<(m: Match) => void>());
   const tell = (m: Match) => {
@@ -74,6 +77,7 @@ export function useLiveData() {
       const s = await api.status();
       setStatus(s);
       takeActivity(s.activity);
+      phase.current ??= s.activity.queue.phase;
     } catch {
       // The live dot already shows the server as offline
     }
@@ -146,7 +150,12 @@ export function useLiveData() {
       if (data.profileId && data.profileId !== profileRef.current) return;
       debounce('jobs', 800, () => void loadMatches());
     });
-    es.addEventListener('activity', (e) => takeActivity(JSON.parse((e as MessageEvent).data) as Activity));
+    es.addEventListener('activity', (e) => {
+      const a = JSON.parse((e as MessageEvent).data) as Activity;
+      takeActivity(a);
+      if (phase.current !== undefined && a.queue.phase !== phase.current) debounce('status', 1000, () => void loadStatus());
+      phase.current = a.queue.phase;
+    });
     // Sent after every scored job: patch the queue size when given, otherwise refetch (it pings the LLM)
     es.addEventListener('status', (e) => {
       const data = JSON.parse((e as MessageEvent).data || '{}') as { pending?: number };
