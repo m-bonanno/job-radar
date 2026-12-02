@@ -18,6 +18,9 @@ import { editedLetter, writeLetter } from './letter.ts';
 import { addManualJob } from './manual.ts';
 import { appSettings, telegramToken, updateSettings } from './settings.ts';
 import { adzunaMinMinutes } from './sources/adzuna.ts';
+import { braveUsage } from './about.ts';
+import { companyRefreshPlan, startCompanyRefresh } from './companyRefresh.ts';
+import type { CompanyRefreshScope } from '../../../shared/types.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
@@ -110,7 +113,7 @@ app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api
 
 // Keys and switches set from the UI (never sent back: only whether they are set)
 /** The settings for the UI, with the shortest Adzuna interval its free limit allows */
-const settingsView = () => appSettings(Math.ceil(adzunaMinMinutes() / 60));
+const settingsView = () => appSettings(Math.ceil(adzunaMinMinutes() / 60), braveUsage());
 app.get('/api/settings', async () => settingsView());
 // Channels and groups the bot was added to (to pick the channel without typing its id)
 app.get('/api/telegram/chats', async () => seenChats());
@@ -123,6 +126,16 @@ app.put<{ Body: unknown }>('/api/settings', async (req, reply) => {
   broadcast('status', {});
   pushActivity();
   return settingsView();
+});
+
+// Companies found before the Brave Search key was set: look them up again on request
+app.get('/api/companies/refresh', async () => companyRefreshPlan());
+app.post<{ Body: { scope?: unknown } | undefined }>('/api/companies/refresh', async (req, reply) => {
+  const scope = req.body?.scope;
+  if (scope !== 'saved' && scope !== 'good' && scope !== 'all') return reply.code(400).send({ error: 'Scelta non valida' });
+  const started = startCompanyRefresh(scope as CompanyRefreshScope, pushActivity);
+  if (typeof started === 'string') return reply.code(409).send({ error: started });
+  return { started };
 });
 
 // AI models: catalog, download (in the background, progress in GET), choice, removal

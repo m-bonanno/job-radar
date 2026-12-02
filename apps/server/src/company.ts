@@ -108,12 +108,29 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
  * loop, for the jobs worth it, at Nominatim's slow pace); the scorer uses what is already cached. Remote
  * jobs have no workplace to find on the map.
  */
-export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false): Promise<CompanyCheck | null> {
+/** Who the employer is and where: the key its lookups are cached under */
+function employerKey(job: JobRow, defaultTown: string) {
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
   const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts });
-  if (!employer && !publisher) return null;
   const remote = REMOTE.test(normalize(job.location ?? '')) || REMOTE.test(normalize(job.title));
   const where = remote ? 'remoto' : town(job, defaultTown);
+  return { employer, publisher, employerAbout, remote, where, key: employer ? `${normalize(employer)}|${normalize(where)}` : null };
+}
+
+/**
+ * Look the employer of a job up again (website, Wikipedia, Brave Search with the user's key, the AI's summary),
+ * whatever the cache says. Throws when every source failed; false when the posting names no employer.
+ */
+export async function refreshCompanyInfo(job: JobRow, defaultTown: string): Promise<boolean> {
+  const { employer, where, key } = employerKey(job, defaultTown);
+  if (!employer || !key) return false;
+  saveCompanyInfo(key, await lookupCompanyInfo(employer, where, `${job.description ?? ''}\n${job.url}`));
+  return true;
+}
+
+export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false): Promise<CompanyCheck | null> {
+  const { employer, publisher, employerAbout, remote, where } = employerKey(job, defaultTown);
+  if (!employer && !publisher) return null;
   if (!employer) {
     // Published for a business it doesn't name: nothing to look up, and the publisher's address isn't the workplace
     setJobCompanyKey(job.id, null);

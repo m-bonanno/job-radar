@@ -144,8 +144,10 @@ export interface CompanyInfo {
   site?: { url: string; title?: string; description?: string; text?: string };
   /** Its Italian Wikipedia page */
   wiki?: { title: string; description?: string; extract: string; url: string };
-  /** Web search results (Brave Search, only with the user's key) */
+  /** Web search results (Brave Search, only with the user's key; not kept) */
   web?: { title: string; url: string; snippet: string }[];
+  /** When Brave Search was asked about it (even if it found nothing): absent, it was never searched */
+  braveAt?: string;
   /** One or two sentences by the local AI on who it is */
   about?: string;
   /** The AI has summed up the sources (false: try again when the AI is back) */
@@ -337,7 +339,8 @@ export type SettingSource = 'app' | 'env' | null;
 /** GET /api/settings: whether each key is set (never its value) */
 export interface AppSettings {
   jooble: { source: SettingSource };
-  brave: { source: SettingSource };
+  /** used / monthly: Brave searches made this month, and the most Job Radar makes */
+  brave: { source: SettingSource; used: number; monthly: number };
   /** everyHours: chosen interval between searches (null: as often as the free limit allows); minHours: that limit */
   adzuna: { appId: SettingSource; appKey: SettingSource; everyHours: number | null; minHours: number };
   telegram: { token: SettingSource; chatId: SettingSource };
@@ -440,6 +443,19 @@ export interface Activity {
   searching: SourceId[];
   /** Next scheduled search of an enabled source (ISO), null when none */
   nextSearchAt: string | null;
+  /** Companies being looked up again on request (Impostazioni), null when not running */
+  companies: { done: number; total: number } | null;
+}
+
+/** Which jobs' companies to look up again: saved or applied to, from "Adatto" up, or all the visible ones */
+export type CompanyRefreshScope = 'saved' | 'good' | 'all';
+
+export interface CompanyRefreshPlan {
+  /** Companies never searched on Brave, for each choice */
+  counts: Record<CompanyRefreshScope, number>;
+  /** Brave searches left this month */
+  left: number;
+  running: { done: number; total: number } | null;
 }
 
 // ---- "Come arrivare": bus itineraries -------------------------------------------------------

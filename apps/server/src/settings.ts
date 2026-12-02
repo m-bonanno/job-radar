@@ -46,11 +46,14 @@ export function freehireEnabled(): boolean {
 
 const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env' : null);
 
-/** `adzunaMinHours`: the shortest interval the free limit allows (computed by the source) */
-export function appSettings(adzunaMinHours: number): AppSettings {
+/**
+ * `adzunaMinHours`: the shortest interval Adzuna's free limit allows (computed by the source); `brave`: the
+ * searches made this month and the monthly cap (counted by about.ts)
+ */
+export function appSettings(adzunaMinHours: number, brave: { used: number; monthly: number }): AppSettings {
   return {
     jooble: { source: source(KEY.joobleKey, config.jooble.apiKey) },
-    brave: { source: source(KEY.braveKey, config.brave.apiKey) },
+    brave: { source: source(KEY.braveKey, config.brave.apiKey), ...brave },
     adzuna: {
       appId: source(KEY.adzunaAppId, config.adzuna.appId),
       appKey: source(KEY.adzunaAppKey, config.adzuna.appKey),

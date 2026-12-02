@@ -66,6 +66,11 @@ export function activityLine(a: Activity | undefined, connected: boolean, labels
     return line('busy', `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}${searching ? ` · cerco su ${searching}` : ''}`,
       `L'AI valuta: ${q.done} di ${q.total}`, percent);
   }
+  if (a.companies) {
+    const { done, total } = a.companies;
+    const pct = total >= BAR_FROM ? Math.min(99, Math.floor((done / total) * 100)) : null;
+    return line('busy', `Cerco informazioni sulle aziende: ${done} di ${total}`, `Aziende: ${done} di ${total}`, pct);
+  }
   if (searching) return line('busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true);
   if (q.phase === 'done' && q.done > 0) {
     return line('quiet', `Fatto: ${q.done === 1 ? '1 annuncio valutato' : `${q.done} annunci valutati`}`, undefined, bar ? 100 : null);

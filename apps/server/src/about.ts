@@ -83,12 +83,17 @@ async function wikipedia(company: string): Promise<CompanyInfo['wiki']> {
 /** Searches a month at most: Brave's monthly free credit covers about 1000 */
 const BRAVE_MONTHLY = 900;
 let lastBraveAt = 0;
+const braveMonthKey = () => `braveSearches:${new Date().toISOString().slice(0, 7)}`;
+
+/** Brave searches made this month, and the most Job Radar makes */
+export function braveUsage(): { used: number; monthly: number } {
+  return { used: Number(getSetting(braveMonthKey()) ?? 0), monthly: BRAVE_MONTHLY };
+}
 
 async function braveSearch(company: string, town: string): Promise<CompanyInfo['web']> {
   const key = braveKey();
   if (!key) return undefined;
-  const month = new Date().toISOString().slice(0, 7);
-  const usedKey = `braveSearches:${month}`;
+  const usedKey = braveMonthKey();
   const used = Number(getSetting(usedKey) ?? 0);
   if (used >= BRAVE_MONTHLY) return undefined;
   await sleep(lastBraveAt + 1200 - Date.now());
@@ -144,6 +149,8 @@ export async function lookupCompanyInfo(company: string, town: string, posting: 
   const domain = companyDomain(company, posting);
   if (domain) info.site = await attempt(() => readSite(domain));
   info.web = await attempt(() => braveSearch(company, town));
+  // Asked (even with no results): this company won't be offered for another Brave search
+  if (info.web !== undefined) info.braveAt = info.checkedAt;
   info.wiki = await attempt(() => wikipedia(company));
   if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
   await summarize(company, town, info);

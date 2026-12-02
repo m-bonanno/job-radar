@@ -8,7 +8,7 @@ const clock = (iso: string) => iso.slice(11, 16);
 const queue = (q: Partial<ActivityQueue>): ActivityQueue =>
   ({ phase: 'idle', startedAt: null, done: 0, total: 0, ready: 0, etaMs: null, ...q });
 const activity = (a: Partial<Activity>): Activity =>
-  ({ at: 0, queue: queue({}), waiting: [], searching: [], nextSearchAt: null, ...a });
+  ({ at: 0, queue: queue({}), waiting: [], searching: [], nextSearchAt: null, companies: null, ...a });
 const line = (a: Partial<Activity>, connected = true) => activityLine(activity(a), connected, labels, clock);
 
 describe('activity line', () => {
@@ -36,6 +36,13 @@ describe('activity line', () => {
       '21 annunci in attesa di LinkedIn: riprovo alle 13:10');
     assert.equal(line({ nextSearchAt: '2026-12-02T15:40:00.000Z' })!.text, 'Tutto aggiornato · prossima ricerca alle 15:40');
     assert.equal(line({ queue: queue({ phase: 'done', done: 380, total: 380 }) })!.text, 'Fatto: 380 annunci valutati');
+  });
+
+  it('shows the companies being looked up again, after the AI round', () => {
+    const l = line({ companies: { done: 3, total: 12 } })!;
+    assert.equal(l.text, 'Cerco informazioni sulle aziende: 3 di 12');
+    assert.equal(l.percent, 25);
+    assert.match(line({ companies: { done: 3, total: 12 }, queue: queue({ phase: 'working', done: 1, total: 20, ready: 19 }) })!.text, /^L'AI sta valutando/);
   });
 
   it('says when the page lost the server, and nothing before the first data', () => {

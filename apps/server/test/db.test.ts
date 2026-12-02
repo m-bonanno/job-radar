@@ -90,6 +90,27 @@ describe('database', () => {
     assert.deepEqual(mine.map((w) => [w.source, w.count]).sort(), [[null, 1], ['freehire', 2]].sort());
   });
 
+  it('lists the companies of the chosen jobs never searched on Brave, one job each', () => {
+    const mk = (n: number, key: string, score: number, state = 'new') => {
+      const j = db.upsertJob(raw(n, { title: `Azienda ${n}`, company: `Azienda ${n}` })).row;
+      db.createMatch(j.id, 'r', 'q', null);
+      db.db.prepare('UPDATE jobs SET company_key = ? WHERE id = ?').run(key, j.id);
+      db.db.prepare(`UPDATE matches SET status = 'scored', score = ?, user_state = ? WHERE job_id = ? AND profile_id = 'r'`).run(score, state, j.id);
+      return j.id;
+    };
+    const best = mk(500, 'alfa|rho', 80);
+    mk(501, 'alfa|rho', 40);
+    mk(502, 'beta|rho', 30, 'saved');
+    mk(503, 'gamma|rho', 90, 'hidden');
+    mk(504, 'delta|rho', 70);
+    db.saveCompanyInfo('delta|rho', { checkedAt: '2026-12-01T00:00:00Z', braveAt: '2026-12-01T00:00:00Z' });
+    const keys = (s: 'saved' | 'good' | 'all') => db.companiesToRefresh(s).filter((c) => c.key.endsWith('|rho')).map((c) => c.key);
+    assert.deepEqual(keys('good'), ['alfa|rho']);
+    assert.deepEqual(keys('saved'), ['beta|rho']);
+    assert.deepEqual(keys('all'), ['alfa|rho', 'beta|rho']);
+    assert.equal(db.companiesToRefresh('good').find((c) => c.key === 'alfa|rho')?.jobId, best);
+  });
+
   it('marks a short posting whole without scoring it again (only the formatting changed)', () => {
     const j = db.upsertJob(raw(320, { company: 'Blu', description: 'Cerchiamo un/a barista.' })).row;
     db.createMatch(j.id, 'p', 'q', null);

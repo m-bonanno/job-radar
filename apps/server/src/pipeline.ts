@@ -4,6 +4,7 @@ import {
   matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch, saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
 import { addSample, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
+import { companyRefreshProgress } from './companyRefresh.ts';
 import type { Activity } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance, jobDistance } from './geo.ts';
@@ -144,6 +145,7 @@ export function currentActivity(): Activity {
     waiting: q.waiting,
     searching: [...running],
     nextSearchAt: nextSearchAt(),
+    companies: companyRefreshProgress(),
   };
 }
 

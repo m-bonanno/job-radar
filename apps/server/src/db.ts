@@ -4,9 +4,9 @@ import { normalize } from './text.ts';
 import { log } from './log.ts';
 import { resolve } from 'node:path';
 import { config, VERSION } from './config.ts';
-import { COMPANY_WINDOW_DAYS, employerOf, isExcerptText, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, employerOf, isExcerptText, isPartTime, isStaffingAgency, ROLE_RENAMES, SCORE_OK } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
-import type { AppStage, Application, CompanyInfo, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
+import type { AppStage, Application, CompanyInfo, CompanyRefreshScope, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
@@ -970,6 +970,35 @@ function companyLinks(json: unknown): Pick<MatchView, 'companyAbout' | 'companyS
 export function getCompanyInfo(key: string): CompanyInfo | undefined {
   const r = db.prepare('SELECT info FROM company_info WHERE key = ?').get(key) as { info: string } | undefined;
   return r ? (JSON.parse(r.info) as CompanyInfo) : undefined;
+}
+
+const REFRESH_SCOPE: Record<CompanyRefreshScope, string> = {
+  saved: `m.user_state IN ('saved', 'applied')`,
+  good: `m.status = 'scored' AND m.score >= ${SCORE_OK} AND m.user_state <> 'hidden'`,
+  all: `m.status = 'scored' AND m.user_state <> 'hidden'`,
+};
+
+/**
+ * Companies of the chosen jobs never searched on Brave, best scored first, each with one of its jobs (the
+ * best scored) and that job's profile: what a new lookup needs
+ */
+export function companiesToRefresh(scope: CompanyRefreshScope): { key: string; jobId: string; profileId: string }[] {
+  return db.prepare(
+    `SELECT key, job_id AS jobId, profile_id AS profileId FROM (
+       SELECT j.company_key AS key, m.job_id, m.profile_id, m.score,
+              ROW_NUMBER() OVER (PARTITION BY j.company_key ORDER BY m.score DESC, m.job_id) AS rn
+       FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN company_info ci ON ci.key = j.company_key
+       WHERE j.company_key IS NOT NULL AND (ci.info IS NULL OR json_extract(ci.info, '$.braveAt') IS NULL)
+         AND ${REFRESH_SCOPE[scope]}
+     ) WHERE rn = 1 ORDER BY score DESC`,
+  ).all() as unknown as { key: string; jobId: string; profileId: string }[];
+}
+
+/** Every match whose job is from this company (to refresh their cards) */
+export function matchesOfCompany(key: string): { jobId: string; profileId: string }[] {
+  return db.prepare(
+    `SELECT m.job_id AS jobId, m.profile_id AS profileId FROM matches m JOIN jobs j ON j.id = m.job_id WHERE j.company_key = ?`,
+  ).all(key) as unknown as { jobId: string; profileId: string }[];
 }
 
 export function saveCompanyInfo(key: string, info: CompanyInfo): void {

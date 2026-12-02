@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, type AppSettings, type SettingSource, type SettingsUpdate } from '../api.ts';
+import { api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type SettingSource, type SettingsUpdate } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
@@ -84,6 +84,56 @@ function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; e
       </small>
       <StatusText msg={save.msg} />
     </label>
+  );
+}
+
+const SCOPES: { id: CompanyRefreshScope; label: string }[] = [
+  { id: 'saved', label: 'Annunci salvati e candidature' },
+  { id: 'good', label: 'Annunci adatti (punteggio da 50 in su)' },
+  { id: 'all', label: 'Tutti gli annunci da vedere' },
+];
+const aziende = (n: number) => (n === 1 ? '1 azienda' : `${n} aziende`);
+
+/**
+ * The companies found before the Brave Search key was set were never searched on the web: look them up
+ * again, for the chosen jobs, one Brave search each within the month's budget. Progress shows in the strip.
+ */
+function CompanyRefresh({ monthly }: { monthly: number }) {
+  const [plan, setPlan] = useState<CompanyRefreshPlan>();
+  const [scope, setScope] = useState<CompanyRefreshScope>('good');
+  const run = useAction(10_000);
+  const load = () => api.companyRefreshPlan().then(setPlan).catch(() => undefined);
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!plan) return null;
+  const n = Math.min(plan.counts[scope], plan.left);
+  return (
+    <div className="field">
+      <span>Cerca di nuovo le aziende già trovate</span>
+      <small className="hint">
+        Le aziende viste prima della chiave non sono state cercate sul web. Serve una ricerca Brave per azienda: questo
+        mese ne restano {plan.left} su {monthly}. Le schede degli annunci si aggiornano da sole.
+      </small>
+      {SCOPES.map((s) => (
+        <label key={s.id} className="check">
+          <input type="radio" name="company-scope" checked={scope === s.id} onChange={() => setScope(s.id)} />
+          {s.label} · {aziende(plan.counts[s.id])}
+        </label>
+      ))}
+      {plan.counts[scope] > plan.left && <small className="hint">Ne cerco {plan.left}: le ricerche rimaste questo mese.</small>}
+      <div>
+        <button type="button" className="btn primary" disabled={run.busy || n === 0 || plan.running !== null}
+          onClick={() => void run.run(async () => {
+            const { started } = await api.startCompanyRefresh(scope);
+            void load();
+            return `Avviata per ${aziende(started)}: l'avanzamento è nella barra in alto.`;
+          })}>
+          {plan.running ? `In corso: ${plan.running.done} di ${plan.running.total}` : n === 0 ? 'Niente da cercare' : `Cerca ${aziende(n)}`}
+        </button>
+      </div>
+      <StatusText msg={run.msg} />
+    </div>
   );
 }
 
@@ -176,6 +226,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }
             <a href="https://brave.com/search/api/" target="_blank" rel="noreferrer">brave.com/search/api</a>: ogni mese
             ci sono 5 $ di credito gratuito (circa 1000 ricerche, serve una carta). Job Radar ne usa al massimo 900 al mese.</>}
           onSave={(v) => update({ braveKey: v })} />
+        {settings.brave.source && <CompanyRefresh monthly={settings.brave.monthly} />}
       </div>
 
       <div className="section">

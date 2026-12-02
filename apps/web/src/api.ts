@@ -1,4 +1,4 @@
-import type { Application, AppSettings, AreaPlaces, CoverLetter, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { Application, AppSettings, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -64,6 +64,8 @@ export const api = {
     call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/workplace`, { method: 'PUT', body: JSON.stringify({ address }) }),
   status: () => call<Status>('/api/status'),
   poll: (source?: string) => call<PollResult>('/api/poll', post({ source })),
+  companyRefreshPlan: () => call<CompanyRefreshPlan>('/api/companies/refresh'),
+  startCompanyRefresh: (scope: CompanyRefreshScope) => call<{ started: number }>('/api/companies/refresh', post({ scope })),
   resend: (profileId: string, opts: { jobId?: string; days?: number; limit?: number } = {}) =>
     call<{ count: number; alreadyThere: number }>('/api/telegram/resend', post({ profileId, ...opts })),
   testTelegram: (profileId: string, jobId?: string) => call<{ ok: true }>('/api/telegram/test', post({ profileId, jobId })),

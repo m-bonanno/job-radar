@@ -13,7 +13,8 @@ describe('how often to search on Adzuna', () => {
     assert.equal(adzunaEveryHours(), null);
     assert.equal(updateSettings({ adzunaEveryHours: 12 }), undefined);
     assert.equal(adzunaEveryHours(), 12);
-    assert.deepEqual([appSettings(3).adzuna.everyHours, appSettings(3).adzuna.minHours], [12, 3]);
+    const s = appSettings(3, { used: 1, monthly: 900 });
+    assert.deepEqual([s.adzuna.everyHours, s.adzuna.minHours, s.brave.used], [12, 3, 1]);
     assert.match(updateSettings({ adzunaEveryHours: 48 }) ?? '', /da 1 a 24/);
     assert.match(updateSettings({ adzunaEveryHours: 2.5 }) ?? '', /da 1 a 24/);
     assert.equal(adzunaEveryHours(), 12);
