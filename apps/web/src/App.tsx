@@ -186,7 +186,7 @@ export function App() {
 
       {status && (
         <footer className="app-footer">
-          Job Radar v{status.version} · Dati delle mappe ©{' '}
+          Job Radar {/^\d/.test(status.version) ? `v${status.version}` : status.version} · Dati delle mappe ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
           {' · '}<a href="/licenses.txt" target="_blank" rel="noreferrer">Licenze</a>
           {status.sources.filter((s) => s.enabled && attributionOf(s.id)).map((s) => (

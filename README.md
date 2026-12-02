@@ -96,7 +96,10 @@ AI build that suits the graphics card and starts everything. Then open http://12
 create a bot with @BotFather and add it as an administrator of your channel: Job Radar finds the channel by itself
 (Impostazioni → Telegram).
 
-**Updating:** `./scripts/update.sh`. Before starting a new version, Job Radar makes a copy of its database.
+**Updating:** `./scripts/update.sh`. It moves to the latest release (never code that hasn't passed the release
+checks), starts it and waits until it answers; if the new version doesn't start, the previous one is started
+again. Before a new version first starts, Job Radar makes a copy of its database. Then the old versions' images
+are removed, as they take gigabytes.
 
 ### Windows and Mac (guides not tried yet)
 
@@ -147,10 +150,17 @@ certificate logs, so give the computer a name that says nothing about you.
 
 ## Backups and moving
 
-Job Radar copies its database every day into `data/backups/` (the last 7 copies) and before every update. To move it
-to another computer, or to keep a copy elsewhere, copy `data/`, `private/` and `.env`; the AI model is downloaded
-again. To go back to a copy: stop the app (`docker compose stop app`), replace `data/job-radar.db` with the one in
-`data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if they exist, start it again.
+Job Radar copies its database every day into `data/backups/` (the last 7 copies) and before a new version first
+starts (the last 3, named after both versions: `job-radar-v0.26.1-before-v0.27.0.db` is the database as 0.26.1 left
+it). The Stato page says when the last copy was made; when there has been none for two days, or the disk is almost
+full, Job Radar says so there and on Telegram. The copies are on the same disk: copy `data/backups/` to a USB
+stick from time to time.
+
+To move Job Radar to another computer, or to keep a copy elsewhere, copy `data/`, `private/` and `.env`; the AI
+model is downloaded again. To go back to a copy: stop the app (`docker compose stop app`), replace
+`data/job-radar.db` with the one in `data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if
+they exist, then `docker compose start app`. To go back to the version before an update as well, restore its copy
+and run `git checkout v0.26.1` (that version) and `./scripts/start.sh` instead.
 
 ## Privacy: what leaves your computer
 
@@ -211,8 +221,12 @@ with automated tests, a test set for the AI (`npm run eval`), CI checks and the 
 ## Docker details
 
 - `./scripts/start.sh` picks the AI variant (`llm` NVIDIA, `llm-vulkan` AMD/Intel, `llm-cpu`; `PROFILE=…` to force
-  one, `PROFILE=none` to use an LLM elsewhere via `LLM_BASE_URL`), creates `data/`, `private/`, `models/` owned by
-  you, writes `UID`, `GID` and a random `LLM_API_KEY` to `.env`, then runs `docker compose --profile … up -d --build`.
+  one, `PROFILE=none` to use an LLM elsewhere via `LLM_BASE_URL`) and remembers it in `.env` as `LLM_PROFILE`, so
+  restarts and updates keep it. It creates `data/`, `private/`, `models/` (or the folders set in `.env`) owned by
+  you, writes `UID`, `GID` and a random `LLM_API_KEY` to `.env`, then runs `docker compose --profile … up -d --build`
+  and waits until the app answers (the same check as the image's `HEALTHCHECK`), showing its log if it doesn't.
+  Before that it stops when run as root, when `HOST` opens the app to the network without `UI_PASSWORD`, when the
+  ports are taken by another program, or when the NVIDIA driver is older than the 570 series.
 - `data/`, `private/` and `.env` are mounted, never copied into the image. Models live in `models/` (or
   `LLM_MODELS_DIR`); downloads are pinned to a revision and checked by size and sha256.
 - The `llm` service runs a pinned llama.cpp build in router mode (`deploy/llm-router.sh`) as your user with no

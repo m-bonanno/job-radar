@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -107,5 +107,55 @@ describe('database', () => {
     assert.equal(up.full_text, 1);
     assert.equal(up.description, 'Cerchiamo un/a barista.');
     assert.equal(generation(), before);
+  });
+});
+
+describe('database copies', () => {
+  const dir = resolve(process.env.DATA_DIR!, 'backups');
+  const day = 86_400_000;
+  /** An old copy, dated `daysAgo` days back */
+  const put = (name: string, daysAgo: number) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, name), '');
+    const t = new Date(Date.now() - daysAgo * day);
+    utimesSync(resolve(dir, name), t, t);
+  };
+  const list = (pattern: RegExp) => readdirSync(dir).filter((f) => pattern.test(f)).sort();
+
+  it('keeps the three newest copies made before an upgrade, by date: v0.9 is older than v0.10', () => {
+    put('job-radar-before-v0.8.0.db', 9);
+    put('job-radar-v0.9.0-before-v0.10.0.db', 8);
+    put('job-radar-v0.10.0-before-v0.11.0.db', 7);
+    put('job-radar-before-schema-5.db', 6);
+    db.backupDb('job-radar-v0.11.0-before-v0.12.0.db');
+    assert.deepEqual(list(/before-/), [
+      'job-radar-before-schema-5.db', 'job-radar-v0.10.0-before-v0.11.0.db', 'job-radar-v0.11.0-before-v0.12.0.db',
+    ]);
+  });
+
+  it('keeps a week of daily copies, and says when the newest was made and how many there are', () => {
+    for (let n = 1; n <= 8; n++) put(`job-radar-2026-01-0${n}.db`, 20 - n);
+    assert.ok(db.dailyBackup('2026-02-01'));
+    assert.equal(db.dailyBackup('2026-02-01'), undefined);
+    assert.deepEqual(list(/^job-radar-\d/), [
+      'job-radar-2026-01-03.db', 'job-radar-2026-01-04.db', 'job-radar-2026-01-05.db', 'job-radar-2026-01-06.db',
+      'job-radar-2026-01-07.db', 'job-radar-2026-01-08.db', 'job-radar-2026-02-01.db',
+    ]);
+    const info = db.backupInfo();
+    assert.equal(info.count, 10);
+    assert.ok(Date.now() - Date.parse(info.lastAt!) < 60_000);
+    assert.equal(info.error, null);
+  });
+
+  it('remembers why a daily copy failed until one works again', { skip: process.getuid?.() === 0 }, () => {
+    chmodSync(dir, 0o500);
+    try {
+      assert.throws(() => db.dailyBackup('2026-02-02'));
+    } finally {
+      chmodSync(dir, 0o700);
+    }
+    assert.ok(db.backupInfo().error);
+    assert.ok(db.dailyBackup('2026-02-02'));
+    assert.equal(db.backupInfo().error, null);
   });
 });

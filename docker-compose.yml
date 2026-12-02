@@ -41,6 +41,16 @@ x-llm: &llm
   # model reloads on the next request. No built-in chat page, no slot monitor, no cross-site requests.
   command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -ngl, "99", -c, "8192", -np, "1", --jinja,
             --sleep-idle-seconds, "300", --no-webui, --no-slots, --cors-origins, "http://127.0.0.1:${PORT:-4317}", --no-cors-credentials]
+  # A quarter of the processor's priority (1024 is the default): when the AI runs on the processor, the
+  # app and the rest of the computer stay responsive
+  cpu_shares: 256
+  # The image's own check asks port 8080: this one follows LLM_PORT (/health needs no key)
+  healthcheck:
+    test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:${LLM_PORT:-8080}/health"]
+    interval: 1m
+    timeout: 5s
+    start_period: 1m
+    retries: 3
   restart: unless-stopped
 
 services:
@@ -57,9 +67,8 @@ services:
     env_file:
       - path: .env
         required: false
+    # No APP_VERSION here: the image has it (the build argument above, or the release tag of a ready-made image)
     environment:
-      # The container has no git: the version comes from the build argument
-      APP_VERSION: ${APP_VERSION:-dev}
       # Local time for the daily summary, reminders and "paused until…" (the image itself is in UTC)
       TZ: ${TZ:-Europe/Rome}
     volumes:
@@ -99,6 +108,12 @@ services:
     <<: *llm
     profiles: [llm-vulkan]
     image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan-b12888}
+    # An ordinary user, in the groups that may open the graphics card (scripts/start.sh writes their numbers in
+    # .env; 44 is "video" on Debian and Ubuntu)
+    user: ${UID:-1000}:${GID:-1000}
+    group_add:
+      - "${VIDEO_GID:-44}"
+      - "${RENDER_GID:-44}"
     devices:
       - /dev/dri:/dev/dri
 

@@ -12,7 +12,9 @@ answer within a week; fixes are released as a new version and credited if you wi
 ## Scope and design
 
 - The web UI listens on `127.0.0.1` by default. With `HOST=0.0.0.0` other devices on the network
-  must use `UI_PASSWORD` (HTTP Basic, with a lockout after repeated wrong passwords).
+  must use `UI_PASSWORD` (HTTP Basic, with a lockout after repeated wrong passwords); without one the app
+  doesn't start, and `scripts/start.sh` stops before starting anything. The script also refuses to run as
+  root, and the containers run as the user who installed Job Radar, without Linux capabilities.
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the
   names of this machine (DNS rebinding).
 - Only this computer's own browser skips the password: a request from loopback that asks for a loopback name

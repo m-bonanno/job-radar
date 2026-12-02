@@ -44,4 +44,7 @@ LABEL org.opencontainers.image.title="job-radar" \
 # TZ: the daily summary, reminders and times on screen are in Italian time unless set otherwise
 ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false TZ=Europe/Rome
 USER node
+# Docker marks the container unhealthy when the app stops answering (scripts/start.sh waits with the same check)
+HEALTHCHECK --interval=1m --timeout=15s --start-period=1m --retries=3 \
+  CMD ["node", "--disable-warning=ExperimentalWarning", "apps/server/src/healthcheck.ts"]
 CMD ["node", "--disable-warning=ExperimentalWarning", "apps/server/src/index.ts"]

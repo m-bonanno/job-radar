@@ -72,7 +72,7 @@ by priority: `priority: high` first.
 | Linked issue | CI | A warning when the description doesn't close an issue |
 | Sensitive files | CI | A warning on changes to workflows, hooks, scripts, Docker, dependencies and the access code: they can run code on users' computers or publish releases, so they get a line-by-line review |
 | Typecheck, tests, build | CI | `npm run typecheck`, `npm test`, the web build, shell scripts parse |
-| Docker | CI | The image builds and starts from empty folders |
+| Docker | CI | The Compose files are valid; the image builds and starts from empty folders and on the data the last release left (an update, with the copy made before it), answering with its own version (`scripts/smoke.sh`) |
 
 Dependencies are installed in CI with `--ignore-scripts`. A new dependency runs on every user's computer:
 avoid it when a few lines will do, and explain it in the pull request.

@@ -7,9 +7,9 @@ import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
-  bestScored, exclusionCounts, getMatch, getSetting, getWorkplaceRow, listArchive, listMatches, markNotified, pendingCount, recap,
-  resetMatches, seenPlaces, setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob,
-  saveLetter,
+  backupInfo, bestScored, exclusionCounts, getMatch, getSetting, getWorkplaceRow, listArchive, listMatches, markNotified, pendingCount,
+  recap, resetMatches, seenPlaces, setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData,
+  getJob, saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
@@ -47,7 +47,7 @@ const app = Fastify({ logger: false });
 
 const listensOnNetwork = !isLoopback(config.host) && config.host !== 'localhost';
 if (listensOnNetwork && !config.uiPassword) {
-  console.error(`HOST=${config.host} exposes the UI on the network: set UI_PASSWORD in .env`);
+  console.error(`HOST=${config.host} apre Job Radar agli altri dispositivi della rete: scrivi una password in UI_PASSWORD nel file .env, oppure rimetti HOST=127.0.0.1.`);
   process.exit(78); // EX_CONFIG: the systemd unit doesn't restart on it
 }
 
@@ -475,6 +475,7 @@ app.get('/api/status', async (): Promise<Status> => {
       };
     }),
     problems: currentProblems().map((p) => p.text),
+    backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),
     lanUrls: lanUrls(),
     activity: currentActivity(),
   };
