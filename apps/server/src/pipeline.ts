@@ -9,8 +9,8 @@ import { companyRefreshProgress } from './companyRefresh.ts';
 import type { Activity } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance, jobDistance } from './geo.ts';
-import { wantsRemote } from '../../../shared/rules.ts';
-import { checkCompany } from './company.ts';
+import { SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
+import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
 import { judgeJob } from './judge.ts';
 import { broadcast } from './events.ts';
 import { extractFacts, FACTS_VERSION } from './facts.ts';
@@ -385,17 +385,28 @@ const scorerDeps: MatchDeps = {
   getProfile,
   source: (id) => sources.find((s) => s.id === id),
   // Its LLM requests go before background work's; a later attempt on this match starts from another seed
-  judge: (job, profile, next) => withLlm({ priority: 'scoring', attempt: next.attempts }, async () => {
-    // Details first: they say who the employer is, which the company check looks up
-    if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
-    const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
-    const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
-    setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-    return judgeJob(getJob(job.id) ?? job, profile, check, describeDistance(distance));
-  }),
+  judge: (job, profile, next) => withLlm({ priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
   // The alert is sent in the background: a slow Telegram doesn't hold up the next job
   notify: (jobId, profile) => void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err)),
 };
+
+/**
+ * The AI's judgement of a job for a profile: its details, the company check, the distance, the model and the
+ * fixed rules. Scoring never spends a Brave search or the AI's summary of the employer: a posting that fits gets
+ * them afterwards, and is judged once more, before its score is saved, when they changed what the AI is told.
+ */
+export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> {
+  // Details first: they say who the employer is, which the company check looks up
+  if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
+  const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
+  const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
+  setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
+  const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance));
+  const score = await judge(check);
+  const fits = score.score >= SCORE_OK && score.trust >= TRUST_MIN;
+  const fuller = fits ? await completeCompany(getJob(job.id) ?? job, profile.location.searchWhere, check) : null;
+  return fuller ? judge(fuller) : score;
+}
 
 /**
  * One match out of the queue: the whole description from its source when only a snippet is stored, the rule
