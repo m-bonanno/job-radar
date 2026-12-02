@@ -183,6 +183,13 @@ export function ProfileView(props: {
             <p className="hint">Es. «Ufficio» e «Negozi»: ogni tipo ha le sue ricerche, e nella lista puoi filtrare per tipo.</p>
           </div>
         )}
+        <label className="field">
+          <span>Cosa ti interessa e cosa no</span>
+          <small className="hint">Scrivilo con parole tue: l'AI ne tiene conto nel punteggio. Resta su questo computer.</small>
+          <textarea rows={5} value={draft.notes} maxLength={4000}
+            placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
+            onChange={(e) => set('notes', e.target.value)} />
+        </label>
       </div>
 
       <div className="section" id="dove">
@@ -220,21 +227,13 @@ export function ProfileView(props: {
       </div>}
 
       <div className="section">
-        <h2>Da evitare</h2>
-        <h3>Parole da escludere</h3>
+        <h2>Parole da escludere</h2>
         <p className="hint">
           Gli annunci con queste parole finiscono in «Scartati dai filtri». Vale per titolo, azienda e testo, anche in
           frasi come «non serve partita IVA». Con * alla fine vale ogni finale: «provvigion*» scarta anche «provvigioni».
         </p>
         <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
           onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
-        <label className="field">
-          <span>Cosa ti interessa e cosa no</span>
-          <small className="hint">Scrivilo con parole tue: l'AI ne tiene conto nel punteggio. Resta su questo computer.</small>
-          <textarea rows={5} value={draft.notes} maxLength={4000}
-            placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
-            onChange={(e) => set('notes', e.target.value)} />
-        </label>
       </div>
 
       <div className="section" id="avvisi">

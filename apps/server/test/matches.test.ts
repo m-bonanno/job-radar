@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { bucket, cardClock, deferredUntil, filterMatches, foldPublishers, listedWhole, summarize, type Filters } from '../../web/src/lib/matches.ts';
+import {
+  bucket, cardClock, deferredUntil, filterMatches, foldPublishers, isGreat, listedWhole, summarize, tabCounts, unfoldPending,
+  type Filters,
+} from '../../web/src/lib/matches.ts';
 import { mergeList, upsert } from '../../web/src/lib/lists.ts';
 import type { Match } from '../../../shared/types.ts';
 
@@ -21,12 +24,14 @@ const filters = (f: Partial<Filters> = {}): Filters => ({
 });
 
 describe('filterMatches', () => {
-  it('keeps a job sent to Telegram visible even when a rescore put it under the filters', () => {
-    const sent = match({ jobId: 'sent', score: 40, trust: 30, notifiedAt: now });
+  it('filters a job sent to Telegram like any other, but finds it with the search or «arrivati su Telegram»', () => {
+    const sent = match({ jobId: 'sent', title: 'Segretario/a di studio', score: 40, trust: 30, notifiedAt: now });
     const low = match({ jobId: 'low', score: 40 });
     const r = filterMatches([sent, low], filters());
-    assert.deepEqual(r.list.map((m) => m.jobId), ['sent']);
-    assert.equal(r.hiddenByScore, 1);
+    assert.deepEqual(r.list, []);
+    assert.equal(r.hiddenByScore, 2);
+    assert.deepEqual(filterMatches([sent, low], filters({ sentOnly: true })).list.map((m) => m.jobId), ['sent']);
+    assert.deepEqual(filterMatches([sent, low], filters({ query: 'studio' })).list.map((m) => m.jobId), ['sent']);
   });
 
   it('lists only the jobs sent to Telegram on request', () => {
@@ -58,6 +63,88 @@ describe('filterMatches', () => {
   });
 });
 
+describe('what "Da vedere" shows first', () => {
+  const t = Date.parse('2026-12-02T10:00:00Z');
+  const at = (hours: number) => new Date(t - hours * 3_600_000).toISOString();
+  const since = at(5);
+  const ids = (list: Match[]) => list.map((m) => m.jobId);
+
+  it('folds the postings in valutazione out of the cards, the count and the new ones, after the list', () => {
+    const list = [
+      match({ jobId: 'waiting-new', status: 'pending', score: null, trust: null, firstSeenAt: at(1) }),
+      match({ jobId: 'deferred', status: 'pending', score: null, trust: null, firstSeenAt: at(2), retryAfter: at(-1) }),
+      match({ jobId: 'good-new', score: 70, firstSeenAt: at(2) }),
+      match({ jobId: 'great-old', score: 90, firstSeenAt: at(30) }),
+      match({ jobId: 'fair-old', score: 60, firstSeenAt: at(20) }),
+      match({ jobId: 'error', status: 'error', score: null, trust: null, firstSeenAt: at(25) }),
+    ];
+    const r = filterMatches(list, filters({ since, now: t }));
+    // New since the last visit first, then by score; postings that failed to score last
+    assert.deepEqual(ids(r.list), ['good-new', 'great-old', 'fair-old', 'error']);
+    assert.equal(r.fresh, 1);
+    assert.deepEqual(ids(r.pending), ['waiting-new', 'deferred']);
+    // By date the same: the newest posting in valutazione is still not on top
+    assert.deepEqual(ids(filterMatches(list, filters({ since, sort: 'recent', now: t })).list)[0], 'good-new');
+  });
+
+  it('keeps in view a posting in valutazione opened in this visit or added by hand, and folds the rest', () => {
+    const opened = match({ jobId: 'opened', status: 'pending', score: null, firstSeenAt: at(2) });
+    const other = match({ jobId: 'other', status: 'pending', score: null, firstSeenAt: at(1) });
+    const kept = new Set(['opened']);
+    const r = filterMatches([opened, other], filters({ keep: kept, now: t }));
+    assert.deepEqual(r.list, []);
+    assert.deepEqual(ids(r.pending), ['other', 'opened']);
+    assert.deepEqual(unfoldPending(r.pending, kept, false), { shown: [opened], folded: 1 });
+    assert.deepEqual(unfoldPending(r.pending, kept, true), { shown: r.pending, folded: 2 });
+    assert.deepEqual(unfoldPending(r.pending, new Set(), false), { shown: [], folded: 2 });
+    // Saved: in Salvati with the others, never folded
+    const saved = match({ jobId: 'saved', status: 'pending', score: null, userState: 'saved' });
+    assert.deepEqual(ids(filterMatches([saved], filters({ bucket: 'saved', now: t })).list), ['saved']);
+  });
+
+  it('never gives a suspicious posting the strong button, nor counts it as «molto adatto»', () => {
+    const great = match({ jobId: 'great', score: 90, trust: 75 });
+    const suspicious = match({ jobId: 'suspicious', score: 90, trust: 20 });
+    const unjudged = match({ jobId: 'unjudged', score: 90, trust: null });
+    assert.ok(isGreat(great));
+    assert.ok(!isGreat(suspicious));
+    assert.ok(isGreat(unjudged));
+    assert.ok(!isGreat(match({ status: 'pending', score: null })));
+    assert.equal(summarize([great, suspicious, unjudged], 50, t).great, 2);
+  });
+
+  it('counts as new in the last day only the postings already scored above the score filter', () => {
+    const list = [
+      match({ jobId: 'a', score: 80, firstSeenAt: at(2) }),
+      match({ jobId: 'b', score: 30, firstSeenAt: at(2) }),
+      match({ jobId: 'c', status: 'pending', score: null, firstSeenAt: at(1) }),
+      match({ jobId: 'd', score: 80, firstSeenAt: at(30) }),
+    ];
+    assert.equal(summarize(list, 50, t).today, 1);
+  });
+});
+
+describe('tabCounts', () => {
+  const t = Date.parse('2026-12-02T10:00:00Z');
+  const sent = (days: number, stage: 'sent' | 'reply' = 'sent') =>
+    ({ at: new Date(t - days * 86_400_000).toISOString(), stage, notes: '', remindedAt: null });
+
+  it('counts the saved jobs, the applications and the ones to follow up', () => {
+    const list = [
+      match({ jobId: 'n' }),
+      match({ jobId: 's1', userState: 'saved' }),
+      match({ jobId: 's2', userState: 'saved', status: 'pending', score: null }),
+      match({ jobId: 'a1', userState: 'applied', application: sent(2) }),
+      match({ jobId: 'a2', userState: 'applied', application: sent(9) }),
+      match({ jobId: 'a3', userState: 'applied', application: sent(12, 'reply') }),
+      match({ jobId: 'h', userState: 'hidden' }),
+    ];
+    assert.deepEqual(tabCounts(list, 7, t), { saved: 2, applied: 3, due: 1 });
+    // Follow-ups switched off in the profile
+    assert.equal(tabCounts(list, 0, t).due, 0);
+  });
+});
+
 describe('the lists over time', () => {
   const DAY = 86_400_000;
   const t = Date.parse('2026-12-02T10:00:00Z');
@@ -70,7 +157,7 @@ describe('the lists over time', () => {
     assert.deepEqual(filterMatches([m], filters({ now: t })).list.map((x) => x.jobId), ['aging']);
     assert.deepEqual(filterMatches([m], filters({ now: t + 2 * DAY })).list, []);
     assert.deepEqual(filterMatches([m], filters({ bucket: 'old', now: t + 2 * DAY })).list.map((x) => x.jobId), ['aging']);
-    assert.equal(summarize([m], 75, 50, t + 2 * DAY).great + summarize([m], 75, 50, t + 2 * DAY).sent, 0);
+    assert.equal(summarize([m], 50, t + 2 * DAY).great + summarize([m], 50, t + 2 * DAY).sent, 0);
   });
 
   it('keeps sent, saved and applied jobs in the lists held whole only while they belong there', () => {

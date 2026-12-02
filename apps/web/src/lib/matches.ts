@@ -1,4 +1,4 @@
-import { inboxCutoff, placeName, searchText, TRUST_MIN } from '../../../../shared/rules.ts';
+import { followUpDue, inboxCutoff, placeName, SCORE_GREAT, searchText, TRUST_MIN } from '../../../../shared/rules.ts';
 import type { ListSort, Match } from '../api.ts';
 import { timeAgo } from './format.ts';
 
@@ -26,6 +26,12 @@ export function listedWhole(m: Match, now = Date.now()): boolean {
 
 /** The date a card shows: when it was posted, else when it was found */
 export const dateOf = (m: Match) => m.postedAt ?? m.firstSeenAt;
+
+/** Not judged unreliable (no trust yet counts as trusted) */
+export const trusted = (m: Match): boolean => m.trust === null || m.trust >= TRUST_MIN;
+
+/** Scored "Molto adatto" and not suspicious: the only cards with the strong «Apri annuncio» */
+export const isGreat = (m: Match): boolean => m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT && trusted(m);
 
 /** Scored jobs by score first, then the ones still waiting, then errors */
 export function order(m: Match): number {
@@ -75,6 +81,11 @@ export interface Filters {
 
 export interface Filtered {
   list: Match[];
+  /**
+   * "Da vedere" only: the postings the AI hasn't scored yet, listed after the others and folded under one
+   * line (unfoldPending); they are not in `list`, `fresh` or the tab's count
+   */
+  pending: Match[];
   /** How many jobs at the top of the list are new since the last visit */
   fresh: number;
   /** Jobs that pass every other filter but score below minScore */
@@ -88,6 +99,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   const q = f.query.trim().toLowerCase();
   const inbox = f.bucket === 'inbox';
   const list: Match[] = [];
+  const pending: Match[] = [];
   let hiddenByScore = 0;
   let hiddenFluff = 0;
   const now = f.now ?? Date.now();
@@ -99,9 +111,12 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
     if (q && !searchText(m).includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
-    // A job sent to Telegram is always found here, even if a later rescore put it under the filters. So is
-    // one opened in this visit: scored while its details are being read, it doesn't vanish with them
-    if (m.notifiedAt || f.keep?.has(m.jobId)) list.push(m);
+    // Not scored yet: after the list, folded (no score or trust to filter on). A posting opened in this visit
+    // stays: scored while its details are being read, it doesn't vanish with them. One sent to Telegram is
+    // always found with the search or «arrivati su Telegram», even if a later rescore put it under the filters
+    // (otherwise the filters apply to it like to any other)
+    if (inbox && m.status === 'pending') pending.push(m);
+    else if (f.keep?.has(m.jobId) || (m.notifiedAt && (f.sentOnly || q))) list.push(m);
     else if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
     else list.push(m);
@@ -116,23 +131,51 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     : (a: Match, b: Match) => order(b) - order(a) || Number(Boolean(b.employer)) - Number(Boolean(a.employer))
       || b.firstSeenAt.localeCompare(a.firstSeenAt);
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
+  pending.sort(byOrder);
   const fresh = list.filter(isNew).length;
-  return { list, fresh, hiddenByScore, hiddenFluff };
+  return { list, pending, fresh, hiddenByScore, hiddenFluff };
 }
 
-/** Numbers for the summary line above the list: very good ones, new in the last day (above the score filter), sent */
-export function summarize(matches: Match[], greatFrom: number, minScore: number, now = Date.now()): { great: number; today: number; sent: number } {
+/**
+ * Numbers for the summary line above the list: very good ones (not suspicious), scored in the last day
+ * above the score filter (the ones still waiting for the AI have their own line), sent
+ */
+export function summarize(matches: Match[], minScore: number, now = Date.now()): { great: number; today: number; sent: number } {
   const dayAgo = new Date(now - 86_400_000).toISOString();
   let great = 0;
   let today = 0;
   let sent = 0;
   for (const m of matches) {
     if (bucket(m, now) !== 'inbox') continue;
-    if (m.status === 'scored' && (m.score ?? 0) >= greatFrom) great++;
-    if (m.firstSeenAt >= dayAgo && (m.status !== 'scored' || (m.score ?? 0) >= minScore)) today++;
+    if (isGreat(m)) great++;
+    if (m.firstSeenAt >= dayAgo && m.status !== 'pending' && (m.status !== 'scored' || (m.score ?? 0) >= minScore)) today++;
     if (m.notifiedAt) sent++;
   }
   return { great, today, sent };
+}
+
+/** The plain totals on the Salvati and Candidature tabs, and the applications waiting for a follow-up */
+export function tabCounts(matches: Match[], followUpDays: number, now = Date.now()): { saved: number; applied: number; due: number } {
+  let saved = 0;
+  let applied = 0;
+  let due = 0;
+  for (const m of matches) {
+    if (m.userState === 'saved') saved++;
+    else if (m.userState === 'applied') {
+      applied++;
+      if (followUpDue(m.application, followUpDays, now) !== null) due++;
+    }
+  }
+  return { saved, applied, due };
+}
+
+/**
+ * The postings in valutazione shown under their line: all of them once unfolded, else only the ones opened in
+ * this visit or just added by hand (`kept`); `folded` is how many the line stands for
+ */
+export function unfoldPending(pending: Match[], kept: ReadonlySet<string>, open: boolean): { shown: Match[]; folded: number } {
+  const shown = open ? pending : pending.filter((m) => kept.has(m.jobId));
+  return { shown, folded: open ? pending.length : pending.length - shown.length };
 }
 
 export interface ListItem {
