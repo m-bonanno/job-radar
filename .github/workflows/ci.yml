@@ -1,11 +1,11 @@
 name: CI
 
-# Pull requests and pushes to other branches: the same gates as a release (typecheck, tests, web
-# build) plus a Docker image build, so a broken Dockerfile shows up before it reaches main.
+# Pull requests: the same gates as a release (typecheck, tests, web build) plus a Docker image build,
+# so a broken Dockerfile shows up before it reaches main. Once per pull request (not again for the push
+# of its branch); editing the title or description re-runs only the title and scope check.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -16,6 +16,7 @@ permissions: {}
 jobs:
   check:
     name: Typecheck, test and build
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -81,6 +82,7 @@ jobs:
 
   docker:
     name: Docker image
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
