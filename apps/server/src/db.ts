@@ -862,10 +862,31 @@ export function resetMatches(profileId: string): number {
   return Number(r.changes);
 }
 
-/** Forget a deleted profile's matches and its alert switch (the jobs stay for the other profiles) */
+/** Settings kept per profile, as "<name>:<profile id>" (alerts on since, daily and weekly summaries sent) */
+const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly'];
+
+/**
+ * Remove what a profile left in a database (this one or a copy): its matches, i.e. scores, the AI's reasons
+ * citing the CV, applications, notes and letters, and its settings. The jobs stay for the other profiles.
+ */
+export function forgetProfile(target: DatabaseSync, profileId: string): void {
+  target.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
+  const setting = target.prepare('DELETE FROM settings WHERE key = ?');
+  for (const name of PROFILE_SETTINGS) setting.run(`${name}:${profileId}`);
+}
+
+/**
+ * Forget a deleted profile, then rewrite the database file: deleted rows stay in its free pages until
+ * overwritten, and in the WAL until a checkpoint
+ */
 export function deleteProfileData(profileId: string): void {
-  db.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
-  db.prepare('DELETE FROM settings WHERE key = ?').run(`notifyEnabledAt:${profileId}`);
+  forgetProfile(db, profileId);
+  try {
+    db.exec('VACUUM');
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  } catch (err) {
+    log('[db] vacuum after deleting a profile:', err instanceof Error ? err.message : err);
+  }
 }
 
 /** Every match of a profile with its job and status (used to re-run the rule filters) */

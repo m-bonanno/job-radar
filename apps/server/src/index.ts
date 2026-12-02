@@ -36,6 +36,7 @@ import { chatOf, jobMessage, messageExists, sendTelegram, telegramConfigured, te
 import { buttonsNote, currentKeyboard, seenChats, sendJobAlert, startBot, syncButtons } from './bot.ts';
 import type { Profile, UserState } from './types.ts';
 import { log } from './log.ts';
+import { forgetInBackups } from './backups.ts';
 import { currentProblems, sourceHealth, startHealth } from './health.ts';
 
 const app = Fastify({ logger: false });
@@ -90,12 +91,15 @@ app.get<{ Querystring: { profile?: string; states?: string } }>('/api/export.csv
     .send(matchesCsv(listMatches(profile.id), states.length ? states : ['saved', 'applied']));
 });
 
-// Delete a profile: its file, uploaded CVs and matches (jobs shared with other profiles stay)
+// Delete a profile: its matches (scores, AI reasons, applications, notes, letters) at once, from the database
+// and its copies; its file and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
 app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (req, reply) => {
   const profile = getProfile(req.params.id);
   if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-  deleteProfile(profile);
+  const kept = deleteProfile(profile);
   deleteProfileData(profile.id);
+  const { cleaned, removed } = forgetInBackups(profile.id);
+  log(`[profiles] ${profile.id} deleted: file and CVs in ${kept}, ${cleaned} database copies cleaned${removed ? `, ${removed} removed` : ''}`);
   return { ok: true };
 });
 

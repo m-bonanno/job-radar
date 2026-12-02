@@ -15,7 +15,8 @@ import { judgeJob } from './judge.ts';
 import { broadcast } from './events.ts';
 import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
-import { getProfile, listProfiles } from './profiles.ts';
+import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
+import { backupProfiles } from './backups.ts';
 import { LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
@@ -217,7 +218,10 @@ export function triggerPoll(source: Source): PollSkip | undefined {
   return undefined;
 }
 
-/** Daily maintenance: a backup of the database, clean-up of old jobs and lookups, another try for failed scores */
+/**
+ * Daily maintenance: a backup of the database and of the profiles, clean-up of old jobs, lookups and deleted
+ * profiles, another try for failed scores
+ */
 export function startPruning(): void {
   const daily = () => {
     try {
@@ -225,6 +229,15 @@ export function startPruning(): void {
       if (path) log(`[backup] ${path}`);
     } catch (err) {
       log('[backup]', err instanceof Error ? err.message : err);
+    }
+    // The profiles and their CVs are copied too; deleted ones are kept 30 days
+    try {
+      const copy = backupProfiles(localDay(new Date()));
+      if (copy) log(`[backup] ${copy}`);
+      const purged = purgeDeletedProfiles();
+      if (purged) log(`[profiles] ${purged} deleted more than ${KEEP_DELETED_DAYS} days ago removed for good`);
+    } catch (err) {
+      log('[backup] profiles:', err instanceof Error ? err.message : err);
     }
     try {
       const { jobs, companies, places } = pruneOld();

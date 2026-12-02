@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
@@ -141,11 +141,67 @@ export function removeCv(profile: Profile, file: unknown): Profile | string {
   return updated;
 }
 
-/** Delete a profile's file and the CVs uploaded for it (files it points to elsewhere in private/ stay) */
-export function deleteProfile(profile: Profile): void {
-  unlinkSync(resolve(config.profilesDir, `${profile.id}.json`));
-  rmSync(cvDir(profile.id), { recursive: true, force: true });
+// ---- deleted profiles ------------------------------------------------------------
+// A deleted profile's file and the CVs uploaded for it wait 30 days in private/.deleted/<id>-<time>/, laid
+// out as in private/ (profiles/<id>.json, cv/<id>/), to be put back by hand if it was deleted by mistake;
+// then they are deleted. Its matches leave the database at once (db.ts deleteProfileData, backups.ts).
+
+export const DELETED_DIR = resolve(config.privateDir, '.deleted');
+export const KEEP_DELETED_DAYS = 30;
+
+/** "2026-12-02T13-45-00-000Z": a time that can be part of a folder name */
+const stamp = (d: Date) => d.toISOString().replace(/[:.]/g, '-');
+
+/** When a folder in private/.deleted was made, from its name (null: not one of ours) */
+export function deletedAt(name: string): number | null {
+  const m = /-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(name);
+  return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`) : null;
+}
+
+/** Rename, or copy and remove when the two places are on different disks */
+function move(from: string, to: string): void {
+  try {
+    renameSync(from, to);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err;
+    cpSync(from, to, { recursive: true });
+    rmSync(from, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Delete a profile: its file and the CVs uploaded for it move to private/.deleted (files it points to
+ * elsewhere in private/ stay where they are). Returns the folder they went to.
+ */
+export function deleteProfile(profile: Profile, now = new Date()): string {
+  const dest = resolve(DELETED_DIR, `${profile.id}-${stamp(now)}`);
+  mkdirSync(resolve(dest, 'profiles'), { recursive: true, mode: 0o700 });
+  move(resolve(config.profilesDir, `${profile.id}.json`), resolve(dest, 'profiles', `${profile.id}.json`));
+  if (existsSync(cvDir(profile.id))) {
+    mkdirSync(resolve(dest, 'cv'), { recursive: true, mode: 0o700 });
+    move(cvDir(profile.id), resolve(dest, 'cv', profile.id));
+  }
   cvCache.delete(profile.id);
+  return dest;
+}
+
+/** Profiles deleted more than 30 days ago are gone for good (daily maintenance); returns how many */
+export function purgeDeletedProfiles(now = Date.now()): number {
+  let purged = 0;
+  let names: string[] = [];
+  try {
+    names = readdirSync(DELETED_DIR);
+  } catch {
+    return 0;
+  }
+  for (const name of names) {
+    const path = resolve(DELETED_DIR, name);
+    const at = deletedAt(name) ?? statSync(path).mtimeMs;
+    if (now - at < KEEP_DELETED_DAYS * 86_400_000) continue;
+    rmSync(path, { recursive: true, force: true });
+    purged++;
+  }
+  return purged;
 }
 
 // ---- validation --------------------------------------------------------------
