@@ -36,6 +36,8 @@ export function JobsView(props: {
   /** The postings opened in this visit: the live list keeps them while they are on screen */
   onHold: (jobIds: ReadonlySet<string>) => void;
   onChange: (m: Match) => void;
+  /** A posting opened from the start (the screenshot view's ?open=), kept in the list like one opened by hand */
+  open?: string | null;
 }) {
   const { profile, matches, onChange } = props;
   const [view, setView] = useState<View>('inbox');
@@ -157,8 +159,9 @@ export function JobsView(props: {
   // Postings opened in this visit stay in the list when their new score is under the filters, or when their
   // days in "Da vedere" run out meanwhile: what is being read or written in their details doesn't vanish (a
   // new visit starts clean). The live list holds on to them too, though the server files them in the archive.
-  const [kept, setKept] = useState<Set<string>>(() => new Set());
-  useEffect(() => setKept(new Set()), [since]);
+  const opened = useCallback(() => new Set<string>(props.open ? [props.open] : []), [props.open]);
+  const [kept, setKept] = useState(opened);
+  useEffect(() => setKept(opened()), [since, opened]);
   const { onHold } = props;
   useEffect(() => onHold(kept), [kept, onHold]);
   useEffect(() => () => onHold(new Set()), [onHold]);
@@ -209,7 +212,8 @@ export function JobsView(props: {
   const row = (m: Match, before: ReactNode, after: ReactNode) => (
     <Fragment key={m.jobId}>
       {before}
-      <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} now={now} />
+      <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} now={now}
+        startOpen={m.jobId === props.open} />
       {after}
     </Fragment>
   );

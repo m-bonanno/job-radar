@@ -31,6 +31,8 @@ interface CardProps {
   onOpen?: (jobId: string) => void;
   /** The list's clock, to the minute: "3 h fa" and the retry times follow it */
   now: number;
+  /** Details open from the start (the screenshot view's ?open=) */
+  startOpen?: boolean;
 }
 
 /** A tick of the clock redraws only the cards whose time text changes (every other prop compared as memo does) */
@@ -42,8 +44,8 @@ function sameCard(a: CardProps, b: CardProps): boolean {
 }
 
 export const JobCard = memo(function JobCard(props: CardProps) {
-  const { m, profile, onChange, onOpen, now } = props;
-  const [open, setOpen] = useState(false);
+  const { m, profile, onChange, onOpen, now, startOpen } = props;
+  const [open, setOpen] = useState(startOpen ?? false);
   const detailsId = useId();
   const track = profile.tracks.find((t) => t.id === m.track);
   const date = m.postedAt ?? m.firstSeenAt;
