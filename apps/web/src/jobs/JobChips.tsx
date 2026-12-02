@@ -81,7 +81,8 @@ export function JobFactLine(props: { m: Match }) {
           <span key={c.key}>
             {/* The dot sticks to the fact before it: a wrapped line never starts with one */}
             {i > 0 && <span className="sep" aria-hidden="true">{'\u00a0· '}</span>}
-            <span className={c.className}>
+            {/* One block each: a narrow screen wraps between facts, never inside "1.220–1.380 €/mese" */}
+            <span className={`fact ${c.className ?? ''}`}>
               {c.tip ? <Tip tabbable={false} title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}
             </span>
           </span>

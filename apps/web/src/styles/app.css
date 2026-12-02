@@ -173,6 +173,8 @@
 /* Key facts on the card: one line, pay first */
 .fact-line { margin: 0; font-size: var(--fs-sm); line-height: 1.7; }
 .fact-line .sep { color: var(--muted); }
+/* A fact wraps only as a whole (inside itself only when wider than the line) */
+.fact-line .fact { display: inline-block; }
 .fact-line .tip { display: inline; }
 .fact-line .pay { color: var(--good); font-weight: var(--fw-semibold); }
 .fact-line .pay.is-estimate { color: var(--text); }
