@@ -21,7 +21,9 @@ answer within a week; fixes are released as a new version and credited if you wi
   because it asks for another name. The lockout of proxied requests keys on the address the nearest proxy
   added, with a shared cap of 20 wrong passwords. There is no `trustProxy`.
 - Pages named by postings are fetched only from public addresses (IPv4 and every IPv6 form of a private one
-  are refused), on standard ports, with every redirect checked again.
+  are refused), on standard ports, with every redirect checked again. The address is checked on the answer
+  the connection actually uses, so a name that changes to a private address after the first check (DNS
+  rebinding) is refused too.
 - A strict Content-Security-Policy: the page loads only this server's scripts, styles, images and calls.
 - Contributions: CI refuses private folders, keys and tokens (`scripts/check-safety.mjs`, also a pre-commit
   hook that checks the local profiles' names and address); pull requests that touch workflows, dependencies,

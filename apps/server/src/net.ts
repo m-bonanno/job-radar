@@ -1,11 +1,17 @@
+import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
+import { type IncomingMessage, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { pipeline, Readable } from 'node:stream';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 // Fetching pages named by untrusted text (a posting's link or contact email, a link added by hand):
 // only public http(s) addresses on the standard ports, every redirect checked again, at most a few
 // MB read. A posting can't make the server call the home network, the router, the local AI server or
-// Job Radar itself. (The address is checked when resolved; a DNS answer that changes between the
-// check and the request is not covered, which would need a custom resolver in fetch.)
+// Job Radar itself. The address is checked again when the connection is opened, on the very answer
+// it connects to, so a name that resolves to a public address first and a private one a moment
+// later (DNS rebinding) is refused too.
 
 const MAX_REDIRECTS = 5;
 
@@ -56,19 +62,65 @@ export interface SafeFetchInit {
   timeoutMs?: number;
 }
 
+/** Resolves a name for a connection, refusing it when any answer is a private address */
+export const publicLookup: LookupFunction = (hostname, options, callback) => {
+  dnsLookup(hostname, { family: options.family, hints: options.hints, all: true, verbatim: true }, (err, answers) => {
+    const list = answers as unknown as LookupAddress[];
+    if (err) callback(err, '');
+    else if (!list.length || list.some((a) => isPrivateAddress(a.address))) {
+      callback(Object.assign(new BlockedUrlError('indirizzo della rete locale'), { code: 'EBLOCKED' }), '');
+    } else if (options.all) callback(null, list);
+    else callback(null, list[0].address, list[0].family);
+  });
+};
+
+/** One GET over node:http(s), connecting only to the addresses publicLookup allows */
+function get(url: URL, headers: Record<string, string> | undefined, signal: AbortSignal): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+    const req = send(url, {
+      headers: { 'Accept-Encoding': 'gzip, deflate, br', ...headers }, lookup: publicLookup, signal,
+    }, resolve);
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/** A web Response over a node:http answer: headers, status, the body decompressed, `url` = the address read */
+export function toResponse(msg: IncomingMessage, url: URL): Response {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(msg.headers)) {
+    for (const one of Array.isArray(value) ? value : value === undefined ? [] : [value]) headers.append(name, one);
+  }
+  const status = msg.statusCode && msg.statusCode >= 200 && msg.statusCode <= 599 ? msg.statusCode : 502;
+  const encoding = (headers.get('content-encoding') ?? '').trim().toLowerCase();
+  const decoder = encoding === 'gzip' || encoding === 'x-gzip' ? createGunzip()
+    : encoding === 'deflate' ? createInflate() : encoding === 'br' ? createBrotliDecompress() : undefined;
+  let body: Readable | null = msg;
+  if (decoder) {
+    body = pipeline(msg, decoder, () => {});
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+  }
+  if (status === 204 || status === 205 || status === 304) {
+    msg.resume();
+    body = null;
+  }
+  const res = new Response(body && (Readable.toWeb(body) as ReadableStream<Uint8Array>), { status, headers });
+  Object.defineProperty(res, 'url', { value: url.href });
+  return res;
+}
+
 /** GET a public page, following redirects only to public addresses; `res.url` is the final address */
 export async function safeFetch(raw: string, init: SafeFetchInit = {}): Promise<Response> {
   const signal = AbortSignal.timeout(init.timeoutMs ?? 15_000);
   let url = await checkPublicUrl(raw);
   for (let hop = 0; ; hop++) {
-    const res = await fetch(url, { headers: init.headers, redirect: 'manual', signal });
-    const location = res.headers.get('location');
-    if (res.status < 300 || res.status >= 400 || !location) {
-      // fetch with redirect: 'manual' keeps the requested URL: expose the final one
-      Object.defineProperty(res, 'url', { value: url.href });
-      return res;
-    }
-    await res.body?.cancel();
+    const msg = await get(url, init.headers, signal);
+    const location = msg.headers.location;
+    const status = msg.statusCode ?? 0;
+    if (status < 300 || status >= 400 || !location) return toResponse(msg, url);
+    msg.destroy();
     if (hop >= MAX_REDIRECTS) throw new BlockedUrlError('troppi reindirizzamenti');
     url = await checkPublicUrl(new URL(location, url).href);
   }
