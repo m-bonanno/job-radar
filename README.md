@@ -53,12 +53,14 @@ the program. The interface is in Italian: it is made for job seekers in Italy.
 
 ## Try it in two minutes
 
-The demo runs the real web page on invented data: no keys, no AI, no Docker. It needs [Node.js 24](https://nodejs.org).
+The demo runs the real web page on invented data: no keys, no AI, no Docker. It needs git and
+[Node.js 24](https://nodejs.org).
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
 cd job-radar
 npm install
+npm run build
 npm run demo
 ```
 
@@ -66,9 +68,11 @@ Then open http://127.0.0.1:4320.
 
 ## What you need
 
-- A computer with **Linux and Docker** that stays **on** (the radar works while the computer is on).
-- For the AI, a **graphics card with 8 GB** (NVIDIA, or AMD/Intel with Vulkan). Without one it still works, much more
-  slowly, with the «Leggero» model.
+- A computer with **Linux, git and Docker** that stays **on** (the radar works while the computer is on).
+- For the AI, a **graphics card with 8 GB** (NVIDIA, or AMD/Intel with Vulkan). With NVIDIA, Docker also needs the
+  [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html):
+  without it the AI runs on the processor (`./scripts/start.sh` says so). Without a graphics card it still works,
+  much more slowly, with the «Leggero» model.
 - About **15 GB of disk**: 7 GB for the programs, 7 GB for the AI model.
 - Optional: a free **Jooble key** ([it.jooble.org/api/about](https://it.jooble.org/api/about)) for more postings
   (freehire works without a key), and Telegram.
