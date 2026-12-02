@@ -1,9 +1,11 @@
 import { QUIET_DAY_HOUR, TRUST_MIN } from '../../../shared/rules.ts';
 import { SOURCES } from '../../../shared/sources.ts';
 import type { Profile, SourceHealth } from '../../../shared/types.ts';
+import { statfsSync } from 'node:fs';
+import { config } from './config.ts';
 import {
-  alertsSentSince, followUpsDue, getSetting, jobsSince, lastNotifyError, pendingCount, setSetting, sourceStatuses, weekStats,
-  type SourceStatusRow,
+  alertsSentSince, backupInfo, followUpsDue, getSetting, jobsSince, lastNotifyError, pendingCount, setSetting, sourceStatuses,
+  weekStats, type SourceStatusRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
@@ -118,6 +120,43 @@ export function sourceProblem(
   return undefined;
 }
 
+/** Below this, the database and its copies may stop being written */
+const DISK_LOW = 2e9;
+
+/**
+ * The database copies and the disk: no copy for two days (the daily one keeps failing, or the app wasn't
+ * running), or less than 2 GB free where the data is. Both are told on Telegram: nobody looks at data/backups.
+ */
+export function storageProblems(
+  backup: { lastAt: string | null; error: string | null }, freeBytes: number | null, now = Date.now(),
+): Problem[] {
+  const problems: Problem[] = [];
+  const last = backup.lastAt ? Date.parse(backup.lastAt) : null;
+  if (last !== null ? now - last > 48 * HOUR : backup.error !== null) {
+    const since = last !== null ? `Nessuna copia del database da ${ago(now - last)}` : 'Nessuna copia del database finora';
+    problems.push({ key: 'backup', text: `${since}${backup.error ? ` («${backup.error.slice(0, 120)}»)` : ''}.`, telegram: true });
+  }
+  if (freeBytes !== null && freeBytes < DISK_LOW) {
+    const gb = (freeBytes / 1e9).toLocaleString('it-IT', { maximumFractionDigits: 1 });
+    problems.push({
+      key: 'disk',
+      text: `Spazio su disco quasi finito: ${gb} GB liberi. Senza spazio Job Radar non salva più annunci né copie.`,
+      telegram: true,
+    });
+  }
+  return problems;
+}
+
+/** Free bytes on the disk that holds data/ (null: unknown) */
+function freeBytes(): number | null {
+  try {
+    const s = statfsSync(config.dataDir);
+    return s.bavail * s.bsize;
+  } catch {
+    return null;
+  }
+}
+
 /** What isn't working right now */
 export function currentProblems(now = Date.now()): Problem[] {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
@@ -131,6 +170,7 @@ export function currentProblems(now = Date.now()): Problem[] {
       telegram: true,
     });
   }
+  problems.push(...storageProblems(backupInfo(), freeBytes(), now));
   if (telegramToken()) {
     if (telegramProblem) problems.push({ key: 'telegram', text: telegramProblem, telegram: false });
     const failed = lastNotifyError();
@@ -175,7 +215,7 @@ const warningChats = (): string[] => (telegramConfigured() ? [telegramChatId()!]
 async function warn(): Promise<void> {
   const problems = currentProblems();
   const active = new Set(problems.map((p) => p.key));
-  for (const key of [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), 'llm']) {
+  for (const key of [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), 'llm', 'backup', 'disk']) {
     if (!active.has(key)) setSetting(`health:${key}`, '');
   }
   const chats = warningChats();

@@ -5,7 +5,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
-import { clock, timeAgo } from '../lib/format.ts';
+import { clock, plural, timeAgo } from '../lib/format.ts';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
 // What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits.
@@ -18,6 +18,16 @@ function when(iso: string): string {
   tomorrow.setDate(tomorrow.getDate() + 1);
   if (day(d) === day(new Date())) return `alle ${clock(iso)}`;
   if (day(d) === day(tomorrow)) return `domani alle ${clock(iso)}`;
+  return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
+}
+
+/** "oggi alle 0:01", "ieri alle 0:01", "il 5 dicembre alle 0:01" */
+function past(iso: string): string {
+  const d = new Date(iso);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === new Date().toDateString()) return `oggi alle ${clock(iso)}`;
+  if (d.toDateString() === yesterday.toDateString()) return `ieri alle ${clock(iso)}`;
   return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
 }
 
@@ -228,6 +238,16 @@ export function StatusView(props: {
               </p>
             ))}
             {status.telegram.buttonsNote && <p className="small mid">{status.telegram.buttonsNote}</p>}
+          </div>
+
+          <div className="section">
+            <h3>Copie di sicurezza</h3>
+            <p className="small">
+              {status.backup.lastAt
+                ? `Ultima copia: ${past(status.backup.lastAt)} · ${plural(status.backup.count, 'copia', 'copie')} in data/backups`
+                : 'Ancora nessuna copia: la prima si fa poco dopo l\'avvio.'}
+            </p>
+            <p className="small muted">Ogni tanto copiale su una chiavetta: se il disco si rompe, restano quelle.</p>
           </div>
 
           {(status.usage.brave || status.usage.adzuna) && (

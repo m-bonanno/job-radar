@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from 'node:sqlite';
 import { normalize } from './text.ts';
 import { log } from './log.ts';
@@ -22,15 +22,24 @@ export const db = new DatabaseSync(DB_PATH, { timeout: 5000 });
 
 // ---- backups -----------------------------------------------------------------
 // A consistent copy (VACUUM INTO, so the WAL is included) in data/backups: one a day, kept for a
-// week, and one before the first start of a new version, kept for the last three versions.
+// week, and one before the first start of a new version or a schema change, kept for the last three.
 
 const BACKUP_DIR = resolve(config.dataDir, 'backups');
 const KEEP_DAILY = 7;
 const KEEP_UPGRADE = 3;
+const DAILY = /^job-radar-\d{4}-\d{2}-\d{2}\.db$/;
+// "job-radar-v0.26.1-before-v0.27.0.db", "job-radar-before-schema-5.db", the older "job-radar-before-v0.20.0.db"
+const UPGRADE = /^job-radar-.*before-.+\.db$/;
 
+/**
+ * Keep the newest `keep` copies whose names match: by time, as names don't sort by version ("v0.9.0" after
+ * "v0.10.0"). The copy just made is always the newest (the old file is removed before VACUUM INTO).
+ */
 function prune(pattern: RegExp, keep: number): void {
-  const files = readdirSync(BACKUP_DIR).filter((f) => pattern.test(f)).sort();
-  for (const f of files.slice(0, -keep)) rmSync(resolve(BACKUP_DIR, f), { force: true });
+  const files = readdirSync(BACKUP_DIR).filter((f) => pattern.test(f))
+    .map((f) => ({ f, t: statSync(resolve(BACKUP_DIR, f)).mtimeMs }))
+    .sort((a, b) => a.t - b.t || a.f.localeCompare(b.f, undefined, { numeric: true }));
+  for (const { f } of files.slice(0, -keep)) rmSync(resolve(BACKUP_DIR, f), { force: true });
 }
 
 /** Copy the database to data/backups/<name>; returns the path */
@@ -40,19 +49,59 @@ export function backupDb(name: string): string {
   rmSync(path, { force: true });
   db.exec(`VACUUM INTO '${path.replace(/'/g, "''")}'`);
   chmodSync(path, 0o600);
-  prune(/^job-radar-\d{4}-\d{2}-\d{2}\.db$/, KEEP_DAILY);
-  prune(/^job-radar-before-.*\.db$/, KEEP_UPGRADE);
+  prune(DAILY, KEEP_DAILY);
+  prune(UPGRADE, KEEP_UPGRADE);
   return path;
 }
 
-/** Today's backup, once a day (from the daily maintenance) */
+/** Today's backup, once a day (from the daily maintenance); a failure is kept for the status page */
 export function dailyBackup(day: string): string | undefined {
   const name = `job-radar-${day}.db`;
   if (existsSync(resolve(BACKUP_DIR, name))) return undefined;
-  return backupDb(name);
+  try {
+    const path = backupDb(name);
+    setSetting('backup:lastError', '');
+    return path;
+  } catch (err) {
+    setSetting('backup:lastError', err instanceof Error ? err.message : String(err));
+    throw err;
+  }
 }
 
-// First start of a new version: copy the database before its migrations run
+/** The newest copy in data/backups (daily or before an upgrade), how many there are, the last daily failure */
+export function backupInfo(): { lastAt: string | null; count: number; error: string | null } {
+  let times: number[] = [];
+  try {
+    times = readdirSync(BACKUP_DIR).filter((f) => DAILY.test(f) || UPGRADE.test(f))
+      .map((f) => statSync(resolve(BACKUP_DIR, f)).mtimeMs);
+  } catch {
+    // no copies yet
+  }
+  return {
+    lastAt: times.length ? new Date(Math.max(...times)).toISOString() : null,
+    count: times.length,
+    error: getSetting('backup:lastError') || null,
+  };
+}
+
+/** A version that names a release ("0.27.0"; not "dev" builds or the "latest" image) */
+const isRelease = (v: string | undefined): v is string => v !== undefined && /^\d/.test(v);
+const safeName = (v: string) => v.replace(/[^\w.+-]+/g, '_');
+
+/** The copy before an upgrade: a failure is logged, it never stops the start */
+function upgradeCopy(name: string): boolean {
+  try {
+    backupDb(name);
+    return true;
+  } catch (err) {
+    console.error('[backup] before upgrade:', err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+// First start of a new version: copy the database before its migrations run, named after both versions
+// ("job-radar-v0.26.1-before-v0.27.0.db": the database as 0.26.1 left it)
+let upgradeCopied = false;
 {
   let last: string | undefined;
   try {
@@ -61,11 +110,9 @@ export function dailyBackup(day: string): string | undefined {
     // no settings table yet: a new database
   }
   if (existed && last !== VERSION) {
-    try {
-      backupDb(`job-radar-before-v${VERSION}.db`);
-    } catch (err) {
-      console.error('[backup] before upgrade:', err instanceof Error ? err.message : err);
-    }
+    const from = isRelease(last) ? `v${safeName(last)}-` : '';
+    const to = isRelease(VERSION) ? `v${safeName(VERSION)}` : safeName(VERSION);
+    upgradeCopied = upgradeCopy(`job-radar-${from}before-${to}.db`);
   }
 }
 
@@ -290,6 +337,8 @@ function migrate(): void {
   if (schemaVersion() < 1) db.exec('PRAGMA user_version = 1');
   for (const m of MIGRATIONS) {
     if (m.version <= schemaVersion()) continue;
+    // The schema changes under the same version name (a development build): copied first all the same
+    if (existed && !upgradeCopied) upgradeCopied = upgradeCopy(`job-radar-before-schema-${SCHEMA_VERSION}.db`);
     db.exec('BEGIN');
     try {
       m.up();

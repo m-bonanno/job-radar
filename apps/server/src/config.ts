@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, chmodSync, constants, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '../../..');
@@ -19,10 +19,13 @@ function intEnv(key: string, fallback: number, min: number, max: number): number
   return Math.min(max, Math.max(min, Number.isFinite(n) && env(key) !== undefined ? n : fallback));
 }
 
-/** Version = APP_VERSION (set in Docker images, which have no git), else the latest release tag, else package.json */
+/**
+ * Version = APP_VERSION (baked into Docker images, which have no git), else the latest release tag, else "dev".
+ * "dev" (built without a version) and "latest" (an image tag) don't say which release this is.
+ */
 export const VERSION = (() => {
   const fromEnv = env('APP_VERSION');
-  if (fromEnv && fromEnv !== 'dev') return fromEnv.replace(/^v/, '');
+  if (fromEnv && fromEnv !== 'dev' && fromEnv !== 'latest') return fromEnv.replace(/^v/, '');
   try {
     const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], {
       cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'],
@@ -31,7 +34,7 @@ export const VERSION = (() => {
   } catch {
     // not a git checkout
   }
-  return (JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+  return 'dev';
 })();
 
 export const config = {

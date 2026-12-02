@@ -10,13 +10,24 @@ stamp() { stat -c %Y /models/.rescan 2>/dev/null || echo 0; }
 # LLAMA_API_KEY (from LLM_API_KEY in .env): set = every request must carry it; empty = no key at all
 [ -n "$LLAMA_API_KEY" ] || unset LLAMA_API_KEY
 
+# This script is the container's first process: a stop (docker stop, a restart, the computer shutting down)
+# reaches it, not the server. Pass it on and wait, or Docker waits 10 s and then kills the server.
+pid=
+stop() {
+  [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null && wait "$pid"
+  exit 0
+}
+trap stop TERM INT
+
 while true; do
   last=$(stamp)
   /app/llama-server --models-dir /models --models-max 1 "$@" &
   pid=$!
   rescan=0
   while kill -0 "$pid" 2>/dev/null; do
-    sleep 5
+    # In the background, so a stop is handled at once (a shell runs traps only between commands)
+    sleep 5 &
+    wait $!
     if [ "$(stamp)" != "$last" ]; then
       rescan=1
       echo "llm-router: model folder changed, restarting the server"

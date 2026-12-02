@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const db = await import('../src/db.ts');
-const { sourceHealth, sourceProblem } = await import('../src/health.ts');
+const { sourceHealth, sourceProblem, storageProblems } = await import('../src/health.ts');
 const { untilNextRun } = await import('../src/pipeline.ts');
 
 const HOUR = 3_600_000;
@@ -92,5 +92,32 @@ describe('source timers', () => {
     assert.ok(wait > 2 * HOUR && wait <= 2 * HOUR + 10_000, `waits ${wait} ms`);
     // A pause shorter than the interval doesn't shorten it
     assert.equal(untilNextRun(source(now + 60_000), new Date(now).toISOString(), now), HOUR);
+  });
+});
+
+describe('database copies and disk space on the status page and Telegram', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  const hoursAgo = (h: number) => new Date(now - h * HOUR).toISOString();
+  const keys = (...args: Parameters<typeof storageProblems>) => storageProblems(...args).map((p) => p.key);
+
+  it('says nothing while the copies are recent and the disk has room', () => {
+    assert.deepEqual(keys({ lastAt: hoursAgo(20), error: null }, 50e9, now), []);
+    // A new install before its first copy
+    assert.deepEqual(keys({ lastAt: null, error: null }, 50e9, now), []);
+  });
+
+  it('warns after two days without a copy, with the reason when the daily one failed', () => {
+    const [p] = storageProblems({ lastAt: hoursAgo(72), error: 'disk I/O error' }, 50e9, now);
+    assert.equal(p.key, 'backup');
+    assert.equal(p.telegram, true);
+    assert.equal(p.text, 'Nessuna copia del database da 3 giorni («disk I/O error»).');
+    assert.deepEqual(keys({ lastAt: null, error: 'unable to open database file' }, 50e9, now), ['backup']);
+  });
+
+  it('warns when less than 2 GB are free', () => {
+    const [p] = storageProblems({ lastAt: hoursAgo(1), error: null }, 1.43e9, now);
+    assert.equal(p.key, 'disk');
+    assert.match(p.text, /^Spazio su disco quasi finito: 1,4 GB liberi\./);
+    assert.deepEqual(keys({ lastAt: hoursAgo(1), error: null }, null, now), []);
   });
 });

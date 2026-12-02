@@ -491,6 +491,8 @@ export interface Status {
   sources: SourceStatus[];
   /** What isn't working right now (Italian sentences); empty when all is well */
   problems: string[];
+  /** Copies of the database in data/backups: when the newest was made (null: none yet) and how many there are */
+  backup: { lastAt: string | null; count: number };
   /** Addresses to open Job Radar from a phone on the same network (empty: only from this computer) */
   lanUrls: string[];
   /** What is happening in the background (the strip under the header) */
