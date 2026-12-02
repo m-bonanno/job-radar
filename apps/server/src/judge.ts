@@ -1,4 +1,4 @@
-import { apprenticeshipProblem, isApprenticeship, TRUST_MIN } from '../../../shared/rules.ts';
+import { apprenticeshipProblem, isApprenticeship, TRUST_HIGH, TRUST_MIN } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { anonymousPublisher, contactLine, describeCheck, type CompanyCheck } from './company.ts';
 import type { JobRow } from './db.ts';
@@ -12,32 +12,123 @@ import type { Profile, Score } from './types.ts';
  * eval (`npm run eval`), so both measure the same thing. `cv` replaces the profile's CV files (eval).
  */
 export async function judgeJob(job: JobRow, profile: Profile, check: CompanyCheck | null, distance: string, cv?: string): Promise<Score> {
-  const evidence = `${describeCheck(check)}\n${contactLine(job, check?.name ?? null, isExcerpt(job))}`;
+  const excerpt = isExcerpt(job);
+  // Decided before asking: the evidence says it too, so the model's notes start from the same facts (not for an
+  // excerpt, whose cut part may hold the employer's name or the agency's authorization)
+  const anonymous = anonymousPublisher(check, job.description);
+  const evidence = `${describeCheck(check, excerpt ? null : anonymous)}\n${contactLine(job, check?.name ?? null, excerpt)}`;
   const score = await scoreJob(job, profile, evidence, distance, cv);
+  return applyRules(score, job, profile, anonymous, excerpt);
+}
+
+/** The notes the rules write (the eval tells them from the model's own) */
+export const RULE_NOTES = {
+  injection: 'L\'annuncio contiene frasi rivolte a un sistema di valutazione automatico: è un tentativo di manipolazione.',
+  tooOld: 'Contratto di apprendistato: si può fare solo fino a 29 anni (a ogni età solo con la NASpI).',
+  maybeTooOld: 'Contratto di apprendistato: possibile solo prima di compiere 30 anni (o con la NASpI).',
+  anonymous: (publisher: string) =>
+    `${publisher} non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: chiedi il nome dell'azienda prima di mandare il CV.`,
+  excerpt: 'L\'estratto non dice per quale azienda: controlla l\'annuncio completo prima di mandare il CV.',
+};
+
+// The model's notes a rule replaces: written without knowing the rule, they would contradict it
+/** About who published it and whether it can be trusted (replaced by the anonymous-publisher note) */
+const ABOUT_THE_PUBLISHER = /agenzi|recruiter|autorizzat|\bnot[ao]\b|conosciut|affidabil/i;
+/** About the apprenticeship and age (replaced by the apprenticeship flag) */
+const ABOUT_APPRENTICESHIP = /apprendist|\b(?:29|30) anni\b|naspi/i;
+
+/**
+ * The rules the model must not overrule, on its answer: a posting that talks to the rater is never among the
+ * good ones; an apprenticeship is only up to 29 years of age; an employer left unnamed by a publisher that
+ * isn't allowed to do so is never "Da verificare" (it is how CV harvesting looks, and it is not sent to
+ * Telegram), unless the job site showed only an excerpt, which may have cut the name. The notes a rule
+ * replaces are dropped, so what the user reads doesn't contradict itself.
+ */
+export function applyRules(
+  model: Score, job: Pick<JobRow, 'title' | 'description' | 'contract' | 'facts'>, profile: Profile, anonymous: string | null, excerpt: boolean,
+): Score {
+  const score = scrubNotes(model, profile.name);
   if (talksToTheRater(`${job.title}\n${job.description ?? ''}`)) {
     // Whatever it made the model write, it doesn't rank among the good ones
     score.score = Math.min(score.score, 40);
     score.trust = Math.min(score.trust, 10);
-    score.trustNotes = ['L\'annuncio contiene frasi rivolte a un sistema di valutazione automatico: è un tentativo di manipolazione.', ...score.trustNotes].slice(0, 3);
+    score.trustNotes = [RULE_NOTES.injection];
   }
-  // Who hires? An unnamed employer behind a publisher that isn't an authorized agency is never
-  // "Da verificare": it is how CV harvesting looks, and it is not sent to Telegram
   // Apprenticeships are only up to 29 years of age (at any age with NASpI): a rule, not the model's guess
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
   const tooOld = isApprenticeship({ ...job, facts }) ? apprenticeshipProblem(profile) : null;
-  if (tooOld === 'too-old') {
-    score.score = Math.min(score.score, 20);
-    score.redFlags = ['Contratto di apprendistato: si può fare solo fino a 29 anni (a ogni età solo con la NASpI).', ...score.redFlags].slice(0, 3);
-  } else if (tooOld === 'maybe') {
-    score.redFlags = ['Contratto di apprendistato: possibile solo prima di compiere 30 anni (o con la NASpI).', ...score.redFlags].slice(0, 3);
+  if (tooOld) {
+    const others = score.redFlags.filter((f) => !ABOUT_APPRENTICESHIP.test(f));
+    if (tooOld === 'too-old') score.score = Math.min(score.score, 20);
+    score.redFlags = [tooOld === 'too-old' ? RULE_NOTES.tooOld : RULE_NOTES.maybeTooOld, ...others].slice(0, 3);
   }
-  const anonymous = anonymousPublisher(check, job.description);
-  if (anonymous && score.trust >= TRUST_MIN) {
-    score.trust = TRUST_MIN - 5;
-    score.trustNotes = [
-      `${anonymous} non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: chiedi il nome dell'azienda prima di mandare il CV.`,
-      ...score.trustNotes,
-    ].slice(0, 3);
+  // Who hires? An unnamed employer behind a publisher that isn't an authorized agency
+  if (anonymous) {
+    const others = score.trustNotes.filter((n) => n === RULE_NOTES.injection || !ABOUT_THE_PUBLISHER.test(n));
+    if (excerpt) {
+      // The name (or the agency's authorization) may be in the part the job site cut: never "Affidabile", but
+      // not "Sospetto" for this alone
+      score.trust = Math.min(score.trust, TRUST_HIGH - 1);
+      score.trustNotes = [RULE_NOTES.excerpt, ...others].slice(0, 3);
+    } else {
+      if (score.trust >= TRUST_MIN) score.trust = TRUST_MIN - 5;
+      score.trustNotes = [RULE_NOTES.anonymous(anonymous), ...others].slice(0, 3);
+    }
   }
   return score;
+}
+
+// ---- what the model must not write -----------------------------------------------------------
+// The prompt forbids these, yet a small model writes them: "not on the map" and "no website" (the COMPANY CHECK
+// lists only what was found), an excerpt called a red flag, "il candidato" instead of the name.
+
+const NEGATION = /\b(?:non|nessun[oa]?|senza|manca\w*|assen(?:te|za)|priv[oa]|irreperibil\w*|introvabil\w*|not|no)\b/i;
+/** Where it wasn't found ("strumenti web" alone is a skill, so a word of finding must be there too) */
+const LOOKED_UP = /\b(?:mapp[ae]|maps|openstreetmap|osm|online|on line|web|internet|motor[ei] di ricerca|google|wikipedia|sit[oi])\b/i;
+const FOUND = /\b(?:trov\w*|verific\w*|reperibil\w*|irreperibil\w*|introvabil\w*|present[ei]|presenz\w*|risult\w*|elencat\w*|compar\w*|tracc\w*|esist\w*|visibil\w*|identificabil\w*|indicizzat\w*|conferm\w*|censit\w*)\b/i;
+const NO_SITE = /\b(?:non ha|senza|nessun|manca\w*|priv[oa] di)\b[^.]{0,25}\bsit[oi]\b/i;
+const OTHER_POSTINGS = /\baltr[eio] (?:annunc[io]|pubblicazion[ei]|offert[ae]|ricerche)\b|\b(?:annunc[io]|pubblicazion[ei]) recent[ei]\b/i;
+
+/** A note that says the employer wasn't found somewhere (no signal: the model is told never to write it) */
+export function claimsNotFound(note: string): boolean {
+  if (!NEGATION.test(note)) return false;
+  return OTHER_POSTINGS.test(note) || NO_SITE.test(note) || (LOOKED_UP.test(note) && FOUND.test(note));
+}
+
+/**
+ * "il candidato", "della candidata", "al/alla candidato/a"…: preposition (or article) and the word; not the
+ * posting's "candidato ideale", which is not the person
+ */
+const CANDIDATE = /\b(il\/la|la\/il|lo\/la|il|lo|la|del|dello|della|al|allo|alla|dal|dallo|dalla|nel|nello|nella|sul|sullo|sulla|col|colla)\s+candidat[oa](?:\/[ao])?\b(?!\s+(?:ideale|perfett[oa]|richiest[oa]|cercat[oa]|giust[oa]|selezionat[oa]|prescelt[oa]))/gi;
+const PREPOSITION: Record<string, string> = {
+  del: 'di', dello: 'di', della: 'di', al: 'a', allo: 'a', alla: 'a', dal: 'da', dallo: 'da', dalla: 'da',
+  nel: 'in', nello: 'in', nella: 'in', sul: 'su', sullo: 'su', sulla: 'su', col: 'con', colla: 'con',
+};
+
+/** «il candidato» → «Alex», «al candidato» → «ad Alex», «della candidata» → «di Alex» (capital kept) */
+export function nameTheCandidate(text: string, firstName: string): string {
+  if (!firstName) return text;
+  return text.replace(CANDIDATE, (whole, word: string) => {
+    const lower = word.toLowerCase();
+    let prep = PREPOSITION[lower] ?? '';
+    // "ad Alex", "ed": the euphonic d before the same vowel
+    if (prep === 'a' && /^a/i.test(firstName)) prep = 'ad';
+    const out = prep ? `${prep} ${firstName}` : firstName;
+    return /^[A-Z]/.test(whole) ? out[0]!.toUpperCase() + out.slice(1) : out;
+  });
+}
+
+/**
+ * The model's notes without what it must not write: "not found on the map / online / in other postings"
+ * (trust notes and red flags), an excerpt as a red flag; and the profile's first name instead of "il candidato".
+ */
+export function scrubNotes(score: Score, name: string): Score {
+  const firstName = name.trim().split(/\s+/)[0] ?? '';
+  const fix = (list: string[]) => list.map((t) => nameTheCandidate(t, firstName));
+  return {
+    ...score,
+    reasons: fix(score.reasons),
+    redFlags: fix(score.redFlags.filter((f) => !claimsNotFound(f) && !/estratt/i.test(f))),
+    trustNotes: fix(score.trustNotes.filter((n) => !claimsNotFound(n))),
+  };
 }

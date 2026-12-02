@@ -1,7 +1,7 @@
-import { employerOf, isAuthorizedAgency, isStaffingAgency } from '../../../shared/rules.ts';
+import { employerOf, isStaffingAgency, mayHideEmployer } from '../../../shared/rules.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { CompanyInfo, JobFacts } from '../../../shared/types.ts';
-import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize } from './about.ts';
+import { addSite, companyDomain, describeInfo, lookupCompanyInfo, summarize, type AboutContext } from './about.ts';
 import {
   companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey, type JobRow,
 } from './db.ts';
@@ -99,15 +99,16 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
   const cached = getCompanyInfo(key);
   if (!refresh) return cached ?? null;
   const posting = `${job.description ?? ''}\n${job.url}`;
+  const context = aboutContext(job);
   try {
     if (!cached || Date.now() - Date.parse(cached.checkedAt) > CACHE_DAYS * 86_400_000) {
-      const info = await lookupCompanyInfo(company, where, posting, cached);
+      const info = await lookupCompanyInfo(company, where, posting, cached, false, context);
       saveCompanyInfo(key, info);
       return info;
     }
     const domain = cached.site ? undefined : companyDomain(company, posting);
     if (domain && !siteTriedLately(cached, domain)) {
-      if (await addSite(company, where, cached, domain)) {
+      if (await addSite(company, where, cached, domain, context)) {
         delete cached.siteTried;
         saveCompanyInfo(key, cached);
         return cached;
@@ -117,13 +118,19 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
       saveCompanyInfo(key, cached);
     }
     if (!cached.summarized && describeInfo(cached).length) {
-      await summarize(company, where, cached);
+      await summarize(company, where, cached, context);
       if (cached.summarized) saveCompanyInfo(key, cached);
     }
   } catch (err) {
     log('[company] info:', err instanceof Error ? err.message : err);
   }
   return cached ?? null;
+}
+
+/** What the posting says, for telling its employer from a namesake in the summary */
+function aboutContext(job: JobRow): AboutContext {
+  const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
+  return { title: job.title, employerAbout: facts?.employerAbout ?? null };
 }
 
 /** Who the employer is and where: the key its lookups are cached under */
@@ -144,7 +151,7 @@ export async function refreshCompanyInfo(job: JobRow, defaultTown: string, key: 
   const { employer, where } = employerKey(job, defaultTown);
   if (!employer) return null;
   const previous = getCompanyInfo(key);
-  const info = await lookupCompanyInfo(employer, where, `${job.description ?? ''}\n${job.url}`, previous, true);
+  const info = await lookupCompanyInfo(employer, where, `${job.description ?? ''}\n${job.url}`, previous, true, aboutContext(job));
   saveCompanyInfo(key, info);
   return { before: previous?.about, after: info.about };
 }
@@ -210,7 +217,12 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
   };
 }
 
-export function describeCheck(check: CompanyCheck | null): string {
+/**
+ * The evidence about the employer, for the scorer. Only what was found: a business missing from the map or the
+ * web, or with no other postings, says nothing (most small ones are), and a line saying so ends up in the AI's
+ * notes anyway. `anonymous`: the publisher not authorized to leave the employer unnamed (anonymousPublisher).
+ */
+export function describeCheck(check: CompanyCheck | null, anonymous: string | null = null): string {
   if (!check) return 'Company name: not given in the posting.';
   const lines: string[] = [];
   if (check.name) {
@@ -218,21 +230,23 @@ export function describeCheck(check: CompanyCheck | null): string {
   } else {
     lines.push(`Employer: not named in the posting${check.employerAbout ? `; it describes it as "${check.employerAbout}"` : ''}.`);
   }
-  if (check.publisher) {
+  if (check.publisher && anonymous) {
+    lines.push(`Published by: ${check.publisher}, which does not name the employer and is not a known authorized staffing agency.`);
+  } else if (check.publisher) {
     lines.push(`Published by: ${check.publisher}, a recruiter, agency or job platform publishing for other businesses `
       + '(many postings for different businesses are expected from it).');
   }
-  // Nothing is looked up about an employer without a name; not searched yet = nothing to say
-  if (check.name && !check.osm) lines.push('OpenStreetMap: not checked.');
-  else if (check.name && check.osm?.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
-  else if (check.name) lines.push('OpenStreetMap: not listed (no signal either way: most small businesses are missing).');
+  if (check.name && check.osm?.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
   const info = check.info ? describeInfo(check.info) : [];
   if (info.length) lines.push(...info);
-  else if (check.info) lines.push('Website, Wikipedia, web search: nothing found (no signal either way for a small business).');
+  // Brave's results are not kept (its terms), only the summary made from them
+  else if (check.info?.about) lines.push(`Web search${check.info.braveAt ? ` on ${check.info.braveAt.slice(0, 10)}` : ''}: results found, summed up below.`);
   if (check.info?.about) lines.push(`Summary: ${check.info.about}`);
   const n = check.recentPostings.length;
-  lines.push(`Postings by ${check.publisher ?? 'this company'} seen in the last 3 weeks: ${n}`);
-  if (n > 1) lines.push(...check.recentPostings.slice(0, 10).map((p) => `  - ${p.title}${p.location ? ` (${p.location})` : ''}`));
+  if (n > 1) {
+    lines.push(`Postings by ${check.publisher ?? 'this company'} seen in the last 3 weeks: ${n}`);
+    lines.push(...check.recentPostings.slice(0, 10).map((p) => `  - ${p.title}${p.location ? ` (${p.location})` : ''}`));
+  }
   return lines.join('\n');
 }
 
@@ -257,10 +271,11 @@ export function contactLine(job: Pick<JobRow, 'description' | 'url'>, employer: 
 }
 
 /**
- * The posting doesn't name the employer and whoever published it is not an authorized staffing agency:
- * in Italy only those may publish for clients they don't name (d.lgs. 276/2003, art. 9). Returns the publisher.
+ * The posting doesn't name the employer and whoever published it is neither an authorized staffing agency nor
+ * a public body: in Italy only those may publish for clients they don't name (d.lgs. 276/2003, art. 9 and 6).
+ * Returns the publisher.
  */
 export function anonymousPublisher(check: CompanyCheck | null, description: string | null): string | null {
   if (!check || check.name || !check.publisher) return null;
-  return isAuthorizedAgency(check.publisher, description ?? '') ? null : check.publisher;
+  return mayHideEmployer(check.publisher, description ?? '') ? null : check.publisher;
 }

@@ -32,7 +32,8 @@ the program. The interface is in Italian: it is made for job seekers in Italy.
   avoid, remote jobs abroad, duplicates across sources.
 - **Evaluation by the local AI** (llama.cpp): fit 0-100 in words, reasons, problems, roles, how genuine the posting
   looks; pay, contract, hours, collective agreement (CCNL), experience and perks read from the text. Anonymous
-  postings from someone who isn't an authorised employment agency are marked «Sospetto» and never sent to Telegram.
+  postings from someone who isn't an authorised employment agency or a public body are marked «Sospetto» and never
+  sent to Telegram (a job site's excerpt, which may have cut the employer's name, only «Da verificare»).
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay.
 - **Who the employer is**: its website (from the posting's email or links), its Wikipedia page and, with an optional
   [Brave Search](https://brave.com/search/api/) key, a web search, summed up in one sentence. Companies found before
@@ -315,8 +316,10 @@ The systemd units in `deploy/` are no longer maintained.
 - `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`). `npm run demo` opens the app with
   invented data on :4320 (no sources, Telegram or maps); `scripts/screenshots.sh` takes the README images from it.
 - `npm run typecheck` (both workspaces) and `npm test` (Node's test runner) before committing.
-- `npm run eval` scores 30 invented postings with the real prompt and model and compares the results with
-  `apps/server/eval/baseline.json`: run it before changing the scoring prompt, the rules or the model.
+- `npm run eval` scores 37 invented postings with the real prompt and model (fit, trust, roles, and what the
+  reasons must never say), reads the facts of some and sums up three company lookups, then compares the results
+  with `apps/server/eval/baseline.json` (a full run below it exits with 1): run it before changing the scoring
+  prompt, the rules, the facts reader, the company summary or the model.
 - Work goes issue → branch → pull request; pull request titles and commits follow
   [Conventional Commits](https://www.conventionalcommits.org/) (lower-case subject, header ≤ 100 characters).
   Merging to `main` runs the checks, then semantic-release creates the next `vX.Y.Z` tag and GitHub release and

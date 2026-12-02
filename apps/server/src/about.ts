@@ -152,13 +152,33 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
   const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
   const text = (html: string) => cheerio.load(`<p>${html}</p>`).text();
   const found = results
-    // Job sites only repeat the postings (and their guesses about who posted them): not about the company
-    .filter((r) => !isNotCompanySite(new URL(r.url).hostname))
-    .slice(0, 5).map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }));
+    .map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }))
+    // Job sites and job pages only repeat the postings (and their guesses about who posted them), and they always
+    // name the town, so they would pass the check below where a homepage often doesn't: not about the company
+    .filter((r) => !isNotCompanySite(new URL(r.url).hostname) && !looksLikePosting(r))
+    .slice(0, 5);
   // A local business: only results that name its town (a namesake elsewhere, like a big company abroad,
   // would end up in its "chi è"). Remote jobs have no town to check.
   if (town === 'remoto' || !town.trim()) return found;
   return found.filter((r) => mentionsPlace(`${r.title} ${r.snippet} ${r.url}`, town));
+}
+
+const POSTING_WORDS = new RegExp([
+  'offert[ae] di lavoro', 'annunc[io] di lavoro', 'lavora con noi', 'lavorare con noi', 'posizion[ei] apert[ae]', '\\bcandidat\\w*',
+  '\\bcurriculum\\b', '\\bcareers?\\b', '\\bcarriere\\b', '\\bhiring\\b', '\\bassumiamo\\b', '\\bassunzion\\w*',
+  '\\b(?:ri)?cerca(?:no|mo)?\\s+(?:personale|addett|commess|impiegat|segretari|operai|camerier|barist|figur[ae]\\b)',
+].join('|'), 'i');
+const POSTING_PATH = /\/(?:jobs?|careers?|carriere|lavoro|lavora-con-noi|lavora_con_noi|offerte(?:-di-lavoro)?|annunci|posizioni(?:-aperte)?|candidature)(?:[/?#._-]|$)/i;
+
+/** A search result about a job (a posting, a careers page) rather than about the company */
+export function looksLikePosting(r: { title: string; url: string; snippet: string }): boolean {
+  let path = '';
+  try {
+    path = new URL(r.url).pathname;
+  } catch {
+    // not a URL: judged on the words
+  }
+  return POSTING_PATH.test(path) || POSTING_WORDS.test(`${r.title} ${r.snippet}`);
 }
 
 // ---- together ------------------------------------------------------------------------------
@@ -166,7 +186,22 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
 const ABOUT_SYSTEM = `You read what public pages say about one employer named in a job posting: its website, its
 Italian Wikipedia page, web search results. In "about" write in Italian one or two short sentences (max ~40 words) on
 who it is: what it does, its sector, how big, where. Only what the sources say about THIS company (same name, same
-place); if they are about something else or say nothing useful, write "". Never invent. Reply with JSON only.`;
+place); if they are about something else or say nothing useful, write "". If they describe a business that cannot be
+the one hiring in the POSTING line (another trade, another place), it is a namesake: write "". Ignore job postings,
+careers pages and job sites among the sources, and never mention open positions, hiring or candidates: say who the
+company is, not who it looks for. Never invent. Reply with JSON only.`;
+
+/** What the posting says, for telling the employer from a namesake: its title and how it describes the business */
+export interface AboutContext {
+  title: string;
+  employerAbout?: string | null;
+}
+
+/** The parts of what was found that the summary is made from (a site's text changes too often to count) */
+const sourcesKey = (info: CompanyInfo) => JSON.stringify([
+  info.site && [info.site.url, info.site.title, info.site.description],
+  info.wiki && [info.wiki.title, info.wiki.description, info.wiki.extract],
+]);
 
 /** Sources as text, for the summary and for the scorer's COMPANY CHECK */
 export function describeInfo(info: CompanyInfo): string[] {
@@ -185,7 +220,9 @@ export function describeInfo(info: CompanyInfo): string[] {
  * `forceBrave` or when its interval has passed since `previous`. Throws when a lookup failed and nothing was
  * found (then it isn't cached and is tried again later).
  */
-export async function lookupCompanyInfo(company: string, town: string, posting: string, previous?: CompanyInfo, forceBrave = false): Promise<CompanyInfo> {
+export async function lookupCompanyInfo(
+  company: string, town: string, posting: string, previous?: CompanyInfo, forceBrave = false, context?: AboutContext,
+): Promise<CompanyInfo> {
   const info: CompanyInfo = { checkedAt: new Date().toISOString() };
   const failures: unknown[] = [];
   const attempt = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -205,18 +242,24 @@ export async function lookupCompanyInfo(company: string, town: string, posting: 
   }
   // Brave again only after the interval chosen in Impostazioni (3 months unless set): meanwhile what it found
   // lives on in the previous summary
-  const earlier: string[] = [];
-  if (forceBrave || braveDue(previous?.braveAt)) {
+  const searched = forceBrave || braveDue(previous?.braveAt);
+  if (searched) {
     info.web = await attempt(() => braveSearch(company, town));
     // Asked (even with no results): this company won't be offered for another Brave search
     if (info.web !== undefined) info.braveAt = info.checkedAt;
   } else {
     info.braveAt = previous!.braveAt;
-    if (previous?.about) earlier.push(`Earlier summary, partly from a web search on ${previous.braveAt!.slice(0, 10)}: ${previous.about}`);
   }
   info.wiki = await attempt(() => wikipedia(company));
   if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
-  await summarize(company, town, info, earlier);
+  if (!searched && previous?.summarized && sourcesKey(info) === sourcesKey(previous)) {
+    // Nothing new to sum up: the summary stays as it was, without asking the AI again (and without feeding
+    // the old summary back to it, which would only repeat and drift)
+    info.about = previous.about;
+    info.summarized = true;
+    return info;
+  }
+  await summarize(company, town, info, context);
   // The AI didn't answer: what Brave found can't be kept, so the company isn't marked as searched (it is
   // searched again later) and the summary it had stays
   if (info.summarized === false) {
@@ -230,22 +273,25 @@ export async function lookupCompanyInfo(company: string, town: string, posting: 
 }
 
 /** The company's website, read when a later posting names it and the cached lookup had none */
-export async function addSite(company: string, town: string, info: CompanyInfo, domain: string): Promise<boolean> {
+export async function addSite(company: string, town: string, info: CompanyInfo, domain: string, context?: AboutContext): Promise<boolean> {
   const site = await readSite(domain).catch(() => undefined);
   if (!site) return false;
   info.site = site;
-  await summarize(company, town, info);
+  await summarize(company, town, info, context);
   return true;
 }
 
 /** The AI's one or two sentences, when there is something to sum up (left out if the AI is unavailable) */
-export async function summarize(company: string, town: string, info: CompanyInfo, extra: string[] = []): Promise<void> {
-  const sources = [...describeInfo(info), ...extra];
+export async function summarize(company: string, town: string, info: CompanyInfo, context?: AboutContext): Promise<void> {
+  const sources = describeInfo(info);
   if (!sources.length) return;
   // The text of its own site says the most about a small business (only here: the scorer gets the summary)
   if (info.site?.text) sources.push(`Text of its website: ${info.site.text}`);
+  const posting = context
+    ? `\nPOSTING: "${context.title}"${context.employerAbout ? `, describing the employer as "${context.employerAbout}"` : ''}`
+    : '';
   try {
-    const out = await askJson<{ about: string }>(ABOUT_SYSTEM, `EMPLOYER: ${company} (${town})\n\n${sources.join('\n\n')}`, 'company_about', {
+    const out = await askJson<{ about: string }>(ABOUT_SYSTEM, `EMPLOYER: ${company} (${town})${posting}\n\n${sources.join('\n\n')}`, 'company_about', {
       type: 'object', properties: { about: { type: 'string', maxLength: 320 } }, required: ['about'],
     }, 200);
     info.about = out.about.trim() || undefined;
