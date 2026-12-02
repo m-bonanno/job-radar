@@ -354,6 +354,8 @@ export interface JobRow {
   facts_at: string | null;
   facts_v: number;
   full_text?: number;
+  /** The employer's lookups key ("name|town"), set by the company check; null without a named employer */
+  company_key?: string | null;
 }
 
 /**

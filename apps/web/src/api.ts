@@ -1,4 +1,4 @@
-import type { Application, AppSettings, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
+import type { Application, AppSettings, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, LetterStyle, Match, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, RouteResult, Status, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -45,7 +45,7 @@ export const api = {
   addJob: (profileId: string, body: { text: string; url: string }) =>
     call<{ match: Match; notes: string[] }>(`/api/profiles/${enc(profileId)}/jobs`, post(body)),
   /** Has the local AI write a cover letter for this job (can take a minute) */
-  writeLetter: (m: Match) => call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, { method: 'POST' }),
+  writeLetter: (m: Match, style: LetterStyle) => call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, post(style)),
   saveLetter: (m: Match, letter: Pick<CoverLetter, 'subject' | 'email' | 'message'>) =>
     call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, { method: 'PUT', body: JSON.stringify(letter) }),
   matches: (profileId: string) => call<Match[]>(`/api/matches?profile=${enc(profileId)}`),

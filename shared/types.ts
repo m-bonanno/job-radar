@@ -112,6 +112,12 @@ export interface Contacts {
 }
 
 /** A cover letter for one job, written by the local AI from the CV and the posting, editable */
+/** How the cover letter sounds and how long it is (chosen next to «Scrivi la lettera») */
+export interface LetterStyle {
+  tone: 'formal' | 'warm';
+  length: 'short' | 'normal' | 'detailed';
+}
+
 export interface CoverLetter {
   subject: string;
   /** For an email */

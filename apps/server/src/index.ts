@@ -14,7 +14,7 @@ import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
 import { applicationUpdate } from './applications.ts';
 import { matchesCsv } from './export.ts';
-import { editedLetter, writeLetter } from './letter.ts';
+import { editedLetter, letterStyle, writeLetter } from './letter.ts';
 import { addManualJob } from './manual.ts';
 import { appSettings, braveKey, telegramToken, updateSettings } from './settings.ts';
 import { adzuna, adzunaMinMinutes, adzunaUsage } from './sources/adzuna.ts';
@@ -272,14 +272,14 @@ app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/jobs', { 
 });
 
 // Cover letter for one job: written by the local AI (can take a minute), then editable
-app.post<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+app.post<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
   const { jobId, profileId } = req.params;
   const profile = getProfile(profileId);
   const job = getJob(jobId);
   if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
   if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
   try {
-    const letter = await writeLetter(job, profile);
+    const letter = await writeLetter(job, profile, letterStyle(req.body));
     saveLetter(jobId, profileId, letter);
     return letter;
   } catch (err) {
