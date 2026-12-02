@@ -4,13 +4,15 @@ import type { ServerResponse } from 'node:http';
 
 const clients = new Set<ServerResponse>();
 
-export function addClient(res: ServerResponse): void {
+/** A new listener; `hello` is sent to it first (what the page needs before any change happens) */
+export function addClient(res: ServerResponse, hello?: { type: string; data: unknown }): void {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
   });
   res.write(': connected\n\n');
+  if (hello) res.write(`event: ${hello.type}\ndata: ${JSON.stringify(hello.data)}\n\n`);
   clients.add(res);
   const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
   res.on('close', () => {

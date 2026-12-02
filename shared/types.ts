@@ -405,6 +405,38 @@ export interface Status {
   problems: string[];
   /** Addresses to open Job Radar from a phone on the same network (empty: only from this computer) */
   lanUrls: string[];
+  /** What is happening in the background (the strip under the header) */
+  activity: Activity;
+}
+
+/**
+ * The AI's current round of postings to evaluate: it starts when work appears and ends when nothing
+ * ready is left. Postings deliberately waiting (a source asked to slow down) are counted apart, so the
+ * round can reach 100%.
+ */
+export interface ActivityQueue {
+  phase: 'idle' | 'working' | 'llm-down' | 'waiting' | 'done';
+  /** Changes when a new round starts (ISO), null without a round */
+  startedAt: string | null;
+  /** Evaluated in this round, and the round's size (evaluated + ready + coming back within minutes) */
+  done: number;
+  total: number;
+  /** Ready to be evaluated now */
+  ready: number;
+  /** Estimated time to evaluate the ready ones (ms), null when unknown */
+  etaMs: number | null;
+}
+
+export interface Activity {
+  /** When the server computed this (ms): the newest one wins */
+  at: number;
+  queue: ActivityQueue;
+  /** Postings waiting on purpose, soonest first: for a source (null: the AI will try again) */
+  waiting: { source: SourceId | null; count: number; until: string }[];
+  /** Sources searching right now */
+  searching: SourceId[];
+  /** Next scheduled search of an enabled source (ISO), null when none */
+  nextSearchAt: string | null;
 }
 
 // ---- "Come arrivare": bus itineraries -------------------------------------------------------

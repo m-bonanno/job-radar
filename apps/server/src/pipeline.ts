@@ -1,8 +1,10 @@
 import {
   CHOSEN_BY_USER, clearNotifyError, companyPostings, createMatch, dailyBackup, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob,
   getMatch, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
-  recordSourceRun, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
+  queueSnapshot, recordSourceRun, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
+import { addSample, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
+import type { Activity } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance, jobDistance } from './geo.ts';
 import { wantsRemote } from '../../../shared/rules.ts';
@@ -36,6 +38,7 @@ export async function pollSource(source: Source): Promise<void> {
   if (!source.enabled() || running.has(source.id)) return;
   running.add(source.id);
   broadcast('status', {});
+  pushActivity();
   let found = 0;
   let fresh = 0;
   const seen = new Map<string, Awaited<ReturnType<Source['search']>>>();
@@ -90,6 +93,58 @@ export async function pollSource(source: Source): Promise<void> {
     broadcast('status', {});
     wakeScorer();
   }
+}
+
+// ---- background activity (the strip under the header) ---------------------------------------
+
+let round: Round | null = null;
+/** How long the last postings took to evaluate (ms), for the time estimate */
+let samples: number[] = [];
+
+/** Next scheduled search of an enabled source: its last run plus its interval */
+function nextSearchAt(): string | null {
+  const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
+  let next = Infinity;
+  for (const s of sources) {
+    if (!s.enabled() || running.has(s.id)) continue;
+    const last = rows.get(s.id)?.last_run_at;
+    next = Math.min(next, last ? Date.parse(last) + s.pollMinutes() * 60_000 : Date.now());
+  }
+  return Number.isFinite(next) ? new Date(Math.max(next, Date.now())).toISOString() : null;
+}
+
+export function currentActivity(): Activity {
+  const q = queueSnapshot(SOON_MS);
+  round = reconcile(round, q, Date.now());
+  return {
+    at: Date.now(),
+    queue: queueView(round, q, scorerState === 'llm-down', samples),
+    waiting: q.waiting,
+    searching: [...running],
+    nextSearchAt: nextSearchAt(),
+  };
+}
+
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+let lastPush = 0;
+/** Sends the activity to the open pages, at most once a second */
+export function pushActivity(): void {
+  if (pushTimer) return;
+  pushTimer = setTimeout(() => {
+    pushTimer = undefined;
+    lastPush = Date.now();
+    try {
+      broadcast('activity', currentActivity());
+    } catch (err) {
+      log('[activity]', err instanceof Error ? err.message : err);
+    }
+  }, Math.max(0, lastPush + 1000 - Date.now()));
+}
+
+/** A new round from zero (after "Rivaluta tutto": the user expects the count to start again) */
+export function restartRound(): void {
+  round = null;
+  pushActivity();
 }
 
 /**
@@ -161,6 +216,7 @@ export function startPolling(): void {
 let wake: (() => void) | undefined;
 export function wakeScorer(): void {
   wake?.();
+  pushActivity();
 }
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -194,6 +250,7 @@ export async function runScorer(): Promise<never> {
   // Failed alerts are retried on their own timer: a slow Telegram never holds up the scoring
   setInterval(() => void sweepAlerts().catch((err) => log('[telegram]', err)), 5 * 60_000);
   for (;;) {
+    pushActivity();
     const next = nextPendingMatch();
     if (!next) {
       scorerState = 'idle';
@@ -213,6 +270,7 @@ export async function runScorer(): Promise<never> {
     scorerState = 'scoring';
     downSince = null;
     const { job, profileId } = next;
+    const startedAt = Date.now();
     try {
       const profile = getProfile(profileId);
       if (!profile) throw new Error(`profilo ${profileId} non trovato`);
@@ -267,7 +325,13 @@ export async function runScorer(): Promise<never> {
       if (attempts !== undefined && attempts < LLM_MAX_ATTEMPTS) log(`[scorer] ${job.id}: ${message} (attempt ${attempts}, retrying in 5 min)`);
       else saveError(next, message);
     }
-    broadcast('match', getMatch(job.id, profileId));
+    const after = getMatch(job.id, profileId);
+    // Out of the queue (scored, filtered or given up): one more done in the round. Put aside: not yet.
+    if (after && after.status !== 'pending') {
+      if (round) round.done++;
+      if (after.status === 'scored') samples = addSample(samples, Date.now() - startedAt);
+    }
+    broadcast('match', after);
     broadcast('status', { pending: pendingCount() });
   }
 }

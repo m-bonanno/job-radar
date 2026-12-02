@@ -11,6 +11,7 @@ import { NewProfile } from './profile/NewProfile.tsx';
 import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
+import { ActivityStrip } from './components/ActivityStrip.tsx';
 
 type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 const TABS: Tab[] = ['jobs', 'profile', 'settings', 'status'];
@@ -26,7 +27,7 @@ export function App() {
   const [creating, setCreating] = useState(false);
   const {
     profiles, profileId, setProfileId: switchProfile, matches, patchMatch, patchProfile,
-    status, loadStatus, live, loading, error, reload,
+    status, activity, loadStatus, live, loading, error, reload,
   } = useLiveData();
 
   // Leaving unsaved edits asks first (sections, profiles, closing the page)
@@ -133,6 +134,9 @@ export function App() {
           <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
         </span>
        </div>
+       {!new URLSearchParams(window.location.search).has('static') && (
+         <ActivityStrip activity={activity} live={live} onOpen={() => { setTab('status'); setCreating(false); }} />
+       )}
       </header>
 
       <div className="app">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Match, type Profile, type Status } from '../api.ts';
+import { api, type Activity, type Match, type Profile, type Status } from '../api.ts';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const keyOf = (m: Match) => `${m.profileId}|${m.jobId}`;
@@ -28,6 +28,8 @@ export function useLiveData() {
   const [profileId, setProfileIdState] = useState<string>();
   const [matches, setMatches] = useState<Match[]>([]);
   const [status, setStatus] = useState<Status>();
+  // Background work: pushed by the server as it changes, also part of the status (the newest one wins)
+  const [activity, setActivity] = useState<Activity>();
   const [live, setLive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -58,13 +60,19 @@ export function useLiveData() {
     }
   }, [fetchMatches]);
 
+  const takeActivity = useCallback((a: Activity | undefined) => {
+    if (a) setActivity((prev) => (!prev || a.at >= prev.at ? a : prev));
+  }, []);
+
   const loadStatus = useCallback(async () => {
     try {
-      setStatus(await api.status());
+      const s = await api.status();
+      setStatus(s);
+      takeActivity(s.activity);
     } catch {
       // The live dot already shows the server as offline
     }
-  }, []);
+  }, [takeActivity]);
 
   /** Profiles, then the matches of the selected (or first) profile, then the status */
   const load = useCallback(async () => {
@@ -136,6 +144,7 @@ export function useLiveData() {
       if (data.profileId && data.profileId !== profileRef.current) return;
       debounce('jobs', 800, () => void loadMatches());
     });
+    es.addEventListener('activity', (e) => takeActivity(JSON.parse((e as MessageEvent).data) as Activity));
     // Sent after every scored job: patch the queue size when given, otherwise refetch (it pings the LLM)
     es.addEventListener('status', (e) => {
       const data = JSON.parse((e as MessageEvent).data || '{}') as { pending?: number };
@@ -151,7 +160,7 @@ export function useLiveData() {
       es.close();
       for (const t of timers.values()) window.clearTimeout(t);
     };
-  }, [load, loadMatches, loadStatus]);
+  }, [load, loadMatches, loadStatus, takeActivity]);
 
   /** Replace one match in the list (after a user action) */
   const patchMatch = useCallback((m: Match) => {
@@ -165,6 +174,6 @@ export function useLiveData() {
 
   return {
     profiles, profileId, setProfileId, matches, patchMatch, patchProfile,
-    status, loadStatus, live, loading, error, reload: load,
+    status, activity, loadStatus, live, loading, error, reload: load,
   };
 }

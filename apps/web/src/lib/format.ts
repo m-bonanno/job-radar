@@ -10,6 +10,9 @@ export function timeAgo(iso: string | null): string {
   return d === 1 ? 'ieri' : `${d} giorni fa`;
 }
 
+/** "15:40" (local time) */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
 /** "1 annuncio" / "3 annunci" */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 

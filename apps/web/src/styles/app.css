@@ -23,7 +23,29 @@
 .nav-item[aria-current='page'] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--amber); }
 .live { display: inline-flex; padding: 6px; }
 .live .dot { background: rgb(255 255 255 / 0.3); }
-.live.on .dot { background: #5fc591; }
+.live.on .dot { background: var(--header-good); }
+
+/* Activity strip under the header: one line, always the same height */
+.activity { border-top: 1px solid rgb(255 255 255 / 0.08); min-height: 36px; }
+.activity-inner {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: 880px; height: 36px; margin: 0 auto;
+  padding: 0 var(--s5); background: none; border: 0; border-radius: 0; color: var(--header-muted);
+  font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+}
+.activity-inner:hover { color: var(--header-text); }
+.activity-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.activity-text .short { display: none; }
+.activity-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--header-track); }
+.tone-busy .activity-dot, .tone-paused .activity-dot { background: var(--amber); }
+.tone-quiet .activity-dot { background: var(--header-good); }
+.tone-bad .activity-dot { background: var(--header-bad); }
+.activity-dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
+@keyframes activity-pulse { 50% { opacity: 0.25; } }
+.activity-bar { flex: none; width: 160px; height: 6px; border-radius: 3px; background: var(--header-track); overflow: hidden; }
+.activity-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--amber); transition: width 0.4s linear; }
+.tone-bad .activity-bar > span, .tone-offline .activity-bar > span { background: var(--header-muted); }
+.activity-pct { flex: none; width: 4ch; text-align: right; color: var(--header-text); font-variant-numeric: tabular-nums; }
+.activity-chevron { flex: none; margin-left: auto; font-size: var(--fs-md); line-height: 1; }
 
 .banner {
   display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap;
@@ -392,6 +414,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   .app { padding: 0 var(--s4) 80px; }
   .topbar { position: static; }
   .topbar-inner { flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s4) 0; }
+  .activity-inner { padding: 0 var(--s4); }
   .brand .logo { width: 28px; height: 28px; }
   .nav { order: 3; width: calc(100% + 2 * var(--s4)); margin: 0 calc(-1 * var(--s4)); overflow-x: auto; scrollbar-width: none; }
   .nav-item { flex: 1; justify-content: center; min-height: 44px; padding: 3px 8px 0; font-size: var(--fs-sm); }
@@ -515,6 +538,10 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 
 /* A button's words that fold into its icon on a phone */
 @media (max-width: 520px) {
+  .activity-text { flex: 0 1 auto; }
+  .activity-text .long { display: none; }
+  .activity-text .short { display: inline; }
+  .activity-bar { flex: 1 1 56px; width: auto; }
   .label-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 

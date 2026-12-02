@@ -29,6 +29,10 @@
   --header-bg: #0e2433;
   --header-text: #ffffff;
   --header-muted: #c6d2db;
+  /* On the header, dark in both themes: the activity strip */
+  --header-good: #5fc591;
+  --header-bad: #f08a80;
+  --header-track: rgb(255 255 255 / 0.18);
 
   --good: #1f6b45;
   --good-soft: #e4f1ea;

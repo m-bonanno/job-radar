@@ -76,6 +76,20 @@ describe('database', () => {
     assert.equal(generation(), before + 1);
   });
 
+  it('splits the queue into ready postings and ones waiting for a source or for the AI', () => {
+    const ids = [400, 401, 402, 403].map((n) => db.upsertJob(raw(n, { title: `Coda ${n}`, company: `Coda ${n}` })).row.id);
+    for (const id of ids) db.createMatch(id, 'q', 'q', null);
+    const set = db.db.prepare(`UPDATE matches SET retry_after = ?, attempts = ? WHERE job_id = ? AND profile_id = 'q'`);
+    set.run(new Date(Date.now() + 5 * 60_000).toISOString(), 0, ids[1]!); // source pause, back soon
+    set.run(new Date(Date.now() + 3 * 3_600_000).toISOString(), 0, ids[2]!); // source pause, back later
+    set.run(new Date(Date.now() + 5 * 60_000).toISOString(), 1, ids[3]!); // the AI failed once
+    const before = db.queueSnapshot(15 * 60_000);
+    const mine = before.waiting.filter((w) => w.count > 0);
+    assert.ok(before.ready >= 1);
+    assert.equal(before.soon, 2);
+    assert.deepEqual(mine.map((w) => [w.source, w.count]).sort(), [[null, 1], ['freehire', 2]].sort());
+  });
+
   it('marks a short posting whole without scoring it again (only the formatting changed)', () => {
     const j = db.upsertJob(raw(320, { company: 'Blu', description: 'Cerchiamo un/a barista.' })).row;
     db.createMatch(j.id, 'p', 'q', null);

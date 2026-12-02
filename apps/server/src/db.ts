@@ -511,6 +511,33 @@ export function pendingCount(): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM matches WHERE status = 'pending'`).get() as { n: number }).n;
 }
 
+export interface QueueSnapshot {
+  /** Ready to be evaluated now */
+  ready: number;
+  /** Waiting, but coming back within `soonMs` */
+  soon: number;
+  /** Waiting, by source (null: the AI failed and will try again), soonest first */
+  waiting: { source: SourceId | null; count: number; until: string }[];
+}
+
+/** The AI's queue split into what is ready and what waits on purpose (for the progress bar) */
+export function queueSnapshot(soonMs: number): QueueSnapshot {
+  const at = now();
+  const ready = (db.prepare(
+    `SELECT COUNT(*) AS n FROM matches WHERE status = 'pending' AND (retry_after IS NULL OR retry_after < ?)`,
+  ).get(at) as { n: number }).n;
+  const soon = (db.prepare(
+    `SELECT COUNT(*) AS n FROM matches WHERE status = 'pending' AND retry_after >= ? AND retry_after <= ?`,
+  ).get(at, new Date(Date.now() + soonMs).toISOString()) as { n: number }).n;
+  const waiting = (db.prepare(
+    `SELECT CASE WHEN m.attempts > 0 THEN NULL ELSE j.source END AS source, COUNT(*) AS count, MIN(m.retry_after) AS until
+     FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.status = 'pending' AND m.retry_after >= ?
+     GROUP BY 1 ORDER BY until`,
+  ).all(at) as unknown as { source: SourceId | null; count: number; until: string }[]);
+  return { ready, soon, waiting };
+}
+
 // The scorer's writes only apply to a match still pending at the generation it picked up:
 // if the profile was saved or a rescore started meanwhile, the stale result is dropped.
 // Each returns false when the result was dropped.

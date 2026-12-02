@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState } from 'react';
+import { activityLine, type ActivityLine } from '../../../../shared/activity.ts';
+import type { Activity } from '../api.ts';
+import { SOURCE_LABEL } from '../lib/constants.ts';
+import { clock } from '../lib/format.ts';
+
+/** Screen readers hear a change of phase, not every posting: at most one sentence every 30 seconds */
+const ANNOUNCE_GAP_MS = 30_000;
+
+function announcement(prev: Activity['queue']['phase'] | undefined, a: Activity): string | null {
+  const q = a.queue;
+  if (q.phase === prev) return null;
+  if (q.phase === 'llm-down') return "L'AI non risponde: riprovo da solo.";
+  if (q.phase === 'working' && prev === 'llm-down') return "L'AI è tornata a funzionare.";
+  if (q.phase === 'working' && q.total >= 5) return `L'AI ha iniziato a valutare ${q.total} annunci.`;
+  if (q.phase === 'done' && q.done >= 5) return `L'AI ha finito: ${q.done} annunci valutati.`;
+  return null;
+}
+
+/**
+ * The strip under the header: what Job Radar is doing in the background, in one line, with a bar while
+ * the AI works through a round of postings. Always the same height (the page never moves); a click opens «Stato».
+ */
+export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity; live: boolean; onOpen: () => void }) {
+  // "Non connesso" only after the page was connected once (not while it is still opening)
+  const seen = useRef(false);
+  if (activity) seen.current = true;
+  const line: ActivityLine | null = activityLine(activity, live || !seen.current, SOURCE_LABEL, clock);
+
+  // The percentage never goes back within a round (new postings arriving would make it dip)
+  const held = useRef<{ round: string | null; max: number }>({ round: null, max: 0 });
+  let percent = line?.percent ?? null;
+  if (percent !== null) {
+    const round = activity?.queue.startedAt ?? null;
+    if (held.current.round === round) percent = Math.max(percent, held.current.max);
+    held.current = { round, max: percent };
+  }
+
+  const [said, setSaid] = useState('');
+  const last = useRef<{ phase?: Activity['queue']['phase']; at: number }>({ at: 0 });
+  useEffect(() => {
+    if (!activity) return;
+    const text = announcement(last.current.phase, activity);
+    const now = Date.now();
+    if (text && now - last.current.at >= ANNOUNCE_GAP_MS) {
+      setSaid(text);
+      last.current.at = now;
+    }
+    last.current.phase = activity.queue.phase;
+  }, [activity]);
+
+  return (
+    <div className="activity">
+      {line && (
+        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={onOpen} aria-label={`${line.text}, apri Stato`}>
+          <span className={`activity-dot${line.pulse ? ' pulse' : ''}`} aria-hidden="true" />
+          <span className="activity-text" aria-hidden="true">
+            <span className="long">{line.text}</span>
+            <span className="short">{line.short}</span>
+          </span>
+          {percent !== null && (
+            <>
+              <span className="activity-bar" aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
+              <span className="activity-pct" aria-hidden="true">{percent}%</span>
+            </>
+          )}
+          <span className="activity-chevron" aria-hidden="true">›</span>
+        </button>
+      )}
+      <span className="sr-only" role="status">{said}</span>
+    </div>
+  );
+}

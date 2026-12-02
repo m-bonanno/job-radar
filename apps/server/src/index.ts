@@ -23,7 +23,7 @@ import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import { geocodeAddress, homeCoords, recomputeDistances } from './geo.ts';
 import {
-  isRunning, notifyKey, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
+  currentActivity, isRunning, notifyKey, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
@@ -232,6 +232,7 @@ app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, re
   const profile = getProfile(req.params.id);
   if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
   const count = resetMatches(profile.id);
+  restartRound();
   wakeScorer();
   broadcast('jobs', {});
   return { count };
@@ -420,6 +421,7 @@ app.get('/api/status', async (): Promise<Status> => {
     })),
     problems: currentProblems().map((p) => p.text),
     lanUrls: lanUrls(),
+    activity: currentActivity(),
   };
 });
 
@@ -519,7 +521,7 @@ app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: num
 
 app.get('/api/events', (req, reply) => {
   reply.hijack();
-  addClient(reply.raw);
+  addClient(reply.raw, { type: 'activity', data: currentActivity() });
 });
 
 // ---- web UI (production build) ---------------------------------------------
