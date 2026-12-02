@@ -1,6 +1,7 @@
 import { CONTRACT_LABEL, levelName, normalizeLevel, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
+import { payNote } from '../lib/format.ts';
 
 interface Fact {
   key: string;
@@ -92,26 +93,34 @@ export function JobFactLine(props: { m: Match }) {
   );
 }
 
-/** All the facts as a small labelled grid, in the details */
-export function JobChips(props: { m: Match }) {
-  const facts = factsOf(props.m);
+/** All the facts as a small labelled grid, in the details, with the kind of job when given */
+export function JobChips(props: { m: Match; track?: string }) {
+  const { m, track } = props;
+  const facts = factsOf(m);
+  if (track) facts.push({ key: 'track', label: 'Tipo di lavoro', value: track });
+  const note = payNote(m.pay);
   if (!facts.length) return null;
   return (
-    <dl className="job-facts" aria-label="Dettagli dell'annuncio">
-      {facts.map((c) => {
-        const value = (
-          <>
-            <span className="job-fact-value">{c.value}</span>
-            {c.tag && <span className="fact-tag">{c.tag}</span>}
-          </>
-        );
-        return (
-          <div key={c.key} className={`job-fact ${c.className ?? ''}`}>
-            <dt>{c.label}</dt>
-            <dd>{c.tip ? <Tip title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}</dd>
-          </div>
-        );
-      })}
-    </dl>
+    <div className="detail-box job-facts">
+      <dl className="job-facts-grid" aria-label="Dettagli dell'annuncio">
+        {facts.map((c) => {
+          const value = (
+            <>
+              <span className="job-fact-value">{c.value}</span>
+              {c.tag && <span className="fact-tag">{c.tag}</span>}
+            </>
+          );
+          // The pay's explanation is written out below: no tooltip saying it again
+          const tip = c.key === 'pay' && note ? undefined : c.tip;
+          return (
+            <div key={c.key} className={`job-fact ${c.className ?? ''}`}>
+              <dt>{c.label}</dt>
+              <dd>{tip ? <Tip title={tip.title} text={tip.text} className="underlined">{value}</Tip> : value}</dd>
+            </div>
+          );
+        })}
+      </dl>
+      {note && <p className="job-facts-note">{note}</p>}
+    </div>
   );
 }

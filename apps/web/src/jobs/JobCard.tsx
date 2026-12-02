@@ -23,8 +23,8 @@ function siteOf(url: string): string | undefined {
   }
 }
 
-export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void; isNew?: boolean }) {
-  const { m, profile, onChange } = props;
+export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile; onChange: (m: Match) => void; isNew?: boolean; onOpen?: (jobId: string) => void }) {
+  const { m, profile, onChange, onOpen } = props;
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const track = profile.tracks.find((t) => t.id === m.track);
@@ -160,7 +160,10 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
             </Tip>
           )}
           <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId}
-            onClick={() => setOpen((o) => !o)}>
+            onClick={() => {
+              if (!open) onOpen?.(m.jobId);
+              setOpen(!open);
+            }}>
             Dettagli <Icon d={ICON.chevron} />
           </button>
         </div>

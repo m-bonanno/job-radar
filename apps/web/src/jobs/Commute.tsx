@@ -36,14 +36,16 @@ export function Commute(props: { m: Match; profile: Profile; onChange: (m: Match
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="commute">
-      <button type="button" className="commute-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-        <Icon d={ICON.bus} /> Come arrivare
-        {m.busMinutes !== null && <span className="muted"> · circa {m.busMinutes} min</span>}
-        <Icon d={ICON.chevron} />
-      </button>
+    <section className="detail-box commute">
+      <h4>
+        <button type="button" className="commute-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+          <Icon d={ICON.bus} /> Come arrivare
+          {m.busMinutes !== null && <span className="detail-aside">· circa {m.busMinutes} min</span>}
+          <Icon d={ICON.chevron} />
+        </button>
+      </h4>
       {open && <CommutePanel id={id} m={m} profile={profile} onChange={onChange} />}
-    </div>
+    </section>
   );
 }
 
@@ -203,7 +205,7 @@ function TripSection(props: { title: string; list: Itinerary[]; note?: string; m
   return (
     <section className="trip" aria-label={title}>
       <div className="trip-head">
-        <h4>{title}</h4>
+        <h5>{title}</h5>
         <span className="spacer" />
         {maps && (
           <a className="btn" href={maps} target="_blank" rel="noreferrer" title="Apri il percorso con i mezzi pubblici in Google Maps">

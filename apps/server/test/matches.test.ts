@@ -44,6 +44,17 @@ describe('filterMatches', () => {
     assert.equal(r.list.length, 0);
     assert.equal(r.hiddenFluff, 1);
   });
+
+  it('keeps a posting opened in this visit when its new score or trust is under the filters', () => {
+    const opened = match({ jobId: 'opened', score: 30, trust: 20 });
+    const other = match({ jobId: 'other', score: 30 });
+    const r = filterMatches([opened, other], filters({ keep: new Set(['opened']) }));
+    assert.deepEqual(r.list.map((m) => m.jobId), ['opened']);
+    assert.equal(r.hiddenByScore, 1);
+    // Only the score and trust filters: another tab or the search still leave it out
+    assert.equal(filterMatches([opened], filters({ keep: new Set(['opened']), query: 'magazziniere' })).list.length, 0);
+    assert.equal(filterMatches([match({ jobId: 'opened', userState: 'hidden' })], filters({ keep: new Set(['opened']) })).list.length, 0);
+  });
 });
 
 describe('foldPublishers', () => {
