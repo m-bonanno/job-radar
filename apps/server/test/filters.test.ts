@@ -62,3 +62,32 @@ describe('filterJob', () => {
     assert.equal(filterJob(job({ location: null }), profile), null);
   });
 });
+
+describe('remote postings abroad', () => {
+  const remote = (location: string, p: Profile = profile) => filterJob(job({ location }), p);
+
+  it('rejects a remote job in another country for someone in Italy', () => {
+    assert.equal(remote("Da remoto · Knoxville, Tennessee, Stati Uniti d'America"), "Da remoto ma all'estero: Stati Uniti");
+    assert.equal(remote('Da remoto · London, UK'), "Da remoto ma all'estero: Regno Unito");
+    assert.equal(remote('Da remoto · fr'), "Da remoto ma all'estero: Francia");
+  });
+
+  it('keeps remote jobs in Italy, without a country, or in a whole region', () => {
+    assert.equal(remote('Da remoto · Italy'), null);
+    assert.equal(remote('Da remoto'), null);
+    assert.equal(remote('Da remoto · Europe (remote)'), null);
+    assert.equal(remote('Da remoto · Piazza di Spagna, Roma, Italia'), null);
+  });
+
+  it('follows the remote area chosen in the profile', () => {
+    const eu = { ...profile, location: { ...profile.location, remoteArea: 'eu' as const } };
+    assert.equal(remote('Da remoto · Berlin, Germany', eu), null);
+    assert.equal(remote('Da remoto · Austin, Texas, United States', eu), 'Da remoto fuori dalla zona scelta: Stati Uniti');
+    const world = { ...profile, location: { ...profile.location, remoteArea: 'world' as const } };
+    assert.equal(remote('Da remoto · Bangalore, India', world), null);
+  });
+
+  it('does not touch a job in an accepted place that names a foreign street', () => {
+    assert.equal(remote('Bologna, Via Francia'), null);
+  });
+});

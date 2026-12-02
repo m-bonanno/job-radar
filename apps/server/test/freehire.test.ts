@@ -57,7 +57,7 @@ describe('freehireCities', () => {
 
 describe('remote searches', () => {
   it('maps the remote area to freehire geography', () => {
-    assert.deepEqual(freehireRemoteGeo('it'), [['countries', 'it']]);
+    assert.deepEqual(freehireRemoteGeo('it'), [['countries', 'it'], ['countries_only', 'true']]);
     assert.deepEqual(freehireRemoteGeo('americas'), [['regions', 'north_america'], ['regions', 'latam']]);
     assert.deepEqual(freehireRemoteGeo('world'), []);
   });

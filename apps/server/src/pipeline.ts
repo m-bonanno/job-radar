@@ -1,7 +1,7 @@
 import {
   CHOSEN_BY_USER, clearNotifyError, companyPostings, createMatch, dailyBackup, publishesForOthers, deferAttempt, deferMatch, failedAlerts, getJob,
   getMatch, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
-  queueSnapshot, recordSourceRun, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
+  matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch, saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
 import { addSample, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import type { Activity } from '../../../shared/types.ts';
@@ -93,6 +93,28 @@ export async function pollSource(source: Source): Promise<void> {
     broadcast('status', {});
     wakeScorer();
   }
+}
+
+/**
+ * The rule filters again on every job of a profile (after its settings or the rules changed): newly rejected
+ * jobs move to "filtered", jobs that now pass go back to the AI. Jobs added by hand, saved or applied to are
+ * left alone. Returns how many went back to the AI.
+ */
+export function refilterMatches(profile: Profile): number {
+  let requeued = 0;
+  for (const job of matchesForRefilter(profile.id)) {
+    if (job.source === 'manual' || job.query === CHOSEN_BY_USER) continue;
+    if (job.user_state === 'saved' || job.user_state === 'applied') continue;
+    const reason = filterJob(job, profile);
+    if (reason) {
+      if (job.status !== 'filtered') saveFilter(job.id, profile.id, reason);
+    } else if (job.status === 'filtered') {
+      requeueMatch(job.id, profile.id);
+      requeued++;
+    }
+  }
+  if (requeued) wakeScorer();
+  return requeued;
 }
 
 // ---- background activity (the strip under the header) ---------------------------------------
@@ -283,10 +305,15 @@ export async function runScorer(): Promise<never> {
       const profile = getProfile(profileId);
       if (!profile) throw new Error(`profilo ${profileId} non trovato`);
 
+      // The rule filters never apply to a job the user added by hand: they chose it
+      const chosen = job.source === 'manual' || next.query === CHOSEN_BY_USER;
+      // What the rules can tell already (place, remote abroad, words in the title): such a job doesn't
+      // wait for its description
+      const early = chosen ? null : filterJob(job, profile);
       const source = sources.find((s) => s.id === job.source);
       const detailsWanted = (job.description ?? '').length < 300
         && (job.details_tried_at === null || (job.details_failures > 0 && job.details_failures < DETAILS_MAX_FAILURES));
-      if (source?.details && detailsWanted) {
+      if (!early && source?.details && detailsWanted) {
         try {
           const full = await source.details(job.source_id);
           recordDetailsAttempt(job.id, true);
@@ -308,9 +335,8 @@ export async function runScorer(): Promise<never> {
           }
         }
       }
-      // The full description can contain excluded keywords the snippet didn't show (not for a job the
-      // user added by hand: they chose it)
-      const reason = job.source === 'manual' || next.query === CHOSEN_BY_USER ? null : filterJob(job, profile);
+      // The full description can contain excluded keywords the snippet didn't show
+      const reason = early ?? (chosen ? null : filterJob(job, profile));
       if (reason) {
         saveScorerFilter(next, reason);
       } else {

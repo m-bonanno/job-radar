@@ -824,10 +824,10 @@ export function deleteProfileData(profileId: string): void {
 }
 
 /** Every match of a profile with its job and status (used to re-run the rule filters) */
-export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus; query: string | null })[] {
+export function matchesForRefilter(profileId: string): (JobRow & { status: MatchStatus; query: string | null; user_state: UserState })[] {
   return db.prepare(
-    `SELECT j.*, m.status, m.query FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
-  ).all(profileId) as unknown as (JobRow & { status: MatchStatus; query: string | null })[];
+    `SELECT j.*, m.status, m.query, m.user_state FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
+  ).all(profileId) as unknown as (JobRow & { status: MatchStatus; query: string | null; user_state: UserState })[];
 }
 
 /** What a match added by hand is queued for: the rule filters don't apply to a job the user chose */

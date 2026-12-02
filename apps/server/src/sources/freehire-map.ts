@@ -75,9 +75,12 @@ export function freehireToRaw(j: FreehireJob): RawJob | undefined {
   };
 }
 
-/** freehire geography for a remote area (geography values join into one OR-group) */
+/**
+ * freehire geography for a remote area (geography values join into one OR-group). For Italy alone it also
+ * leaves out "worldwide" postings open to a hundred countries (Italy among them): rarely a real option.
+ */
 export function freehireRemoteGeo(area: RemoteArea = 'it'): [string, string][] {
-  if (area === 'it') return [['countries', 'it']];
+  if (area === 'it') return [['countries', 'it'], ['countries_only', 'true']];
   if (area === 'eu') return [['regions', 'eu']];
   if (area === 'americas') return [['regions', 'north_america'], ['regions', 'latam']];
   return [];

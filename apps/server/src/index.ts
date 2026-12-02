@@ -7,8 +7,8 @@ import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
-  CHOSEN_BY_USER, getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, matchesForRefilter, pendingCount, requeueMatch, resetMatches,
-  saveFilter, setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
+  getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, pendingCount, resetMatches,
+  setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
 import { areaPlaces } from './areas.ts';
@@ -21,10 +21,9 @@ import { adzunaMinMinutes } from './sources/adzuna.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
-import { filterJob } from './filters.ts';
 import { geocodeAddress, homeCoords, recomputeDistances } from './geo.ts';
 import {
-  currentActivity, isRunning, notifyKey, pushActivity, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
+  currentActivity, isRunning, notifyKey, pushActivity, refilterMatches, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
@@ -203,19 +202,8 @@ app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (r
   if (profile.notify.telegram && (!before.notify.telegram || !getSetting(notifyKey(profile.id)))) {
     setSetting(notifyKey(profile.id), new Date().toISOString());
   }
-  // Re-run the rule filters on every job with the new settings: newly rejected jobs
-  // move to "filtered", jobs that now pass go back to the LLM queue
-  let requeued = 0;
-  for (const job of matchesForRefilter(profile.id)) {
-    if (job.source === 'manual' || job.query === CHOSEN_BY_USER) continue; // added by hand: never filtered
-    const reason = filterJob(job, profile);
-    if (reason) saveFilter(job.id, profile.id, reason);
-    else if (job.status === 'filtered') {
-      requeueMatch(job.id, profile.id);
-      requeued++;
-    }
-  }
-  if (requeued) wakeScorer();
+  // Re-run the rule filters on every job with the new settings
+  refilterMatches(profile);
 
   // New searches (queries, search place or radius): poll the sources now instead of waiting.
   // LinkedIn is skipped when it ran in the last 20 minutes or is paused.
@@ -545,6 +533,8 @@ startPruning();
 startBot();
 startHealth();
 startWorkplaces(listProfiles, () => scorerState === 'scoring');
+// The rules may have changed with this version: apply them to the jobs already found
+for (const profile of listProfiles()) refilterMatches(profile);
 void runScorer();
 void initDistances();
 
