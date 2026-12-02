@@ -101,7 +101,7 @@ export function ProfileView(props: {
   });
 
   return (
-    <section className="profile" aria-label="Profilo">
+    <section className="page" aria-label="Profilo">
       <div className="profile-top">
         <label className="field profile-name">
           <span>Nome</span>

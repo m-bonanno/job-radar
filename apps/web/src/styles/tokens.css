@@ -2,51 +2,59 @@
  * Design tokens, "Petrolio e ambra": a dark petrol header and primary actions, amber for
  * highlights and counts, warm neutral paper. Text uses --text or --muted (both pass 4.5:1 on
  * --panel and --bg); --faint is only for icons and borders.
+ *
+ * Each colour is written once, as light-dark(light, dark): the pair follows color-scheme, which is the
+ * system's unless Impostazioni → Aspetto chooses one (data-theme on <html>, below). For browsers older than
+ * light-dark() (Safari before 17.5) the build's CSS minifier, Lightning CSS, writes the pairs out as variables.
  */
 :root {
-  --bg: #f5f4f0;
-  --panel: #ffffff;
-  --panel-2: #faf9f6;
-  --text: #14212b;
-  --muted: #46535d;
-  --faint: #a8a59c;
-  --border: #e3e0d8;
-  --border-strong: #cfcbc1;
-  /* Edges of inputs, selects and buttons: 3:1 on the panel (WCAG 1.4.11), unlike the dividers above */
-  --control-border: #8a857a;
+  color-scheme: light dark;
 
-  /* Primary: petrol */
-  --accent: #0e2433;
-  --accent-hover: #1c3d55;
-  --accent-soft: #e6ecf0;
-  --on-accent: #ffffff;
+  --bg: light-dark(#f5f4f0, #0b151d);
+  --panel: light-dark(#ffffff, #111e28);
+  --panel-2: light-dark(#faf9f6, #152532);
+  --text: light-dark(#14212b, #e8edf1);
+  --muted: light-dark(#46535d, #a9b6c0);
+  --faint: light-dark(#a8a59c, #5a6873);
+  --border: light-dark(#e3e0d8, #22323f);
+  --border-strong: light-dark(#cfcbc1, #2f4352);
+  /* Edges of inputs, selects and buttons: 3:1 on the panel (WCAG 1.4.11), unlike the dividers above */
+  --control-border: light-dark(#8a857a, #5b6f7e);
+
+  /* Primary: petrol. In the dark a light petrol blue (petrol would vanish); amber stays for highlights
+     only, so a button never looks like an "Adatto" score */
+  --accent: light-dark(#0e2433, #8fd0ea);
+  --accent-hover: light-dark(#1c3d55, #b0def0);
+  --accent-soft: light-dark(#e6ecf0, #15303d);
+  --on-accent: light-dark(#ffffff, #0b151d);
   /* Highlight: amber (fills only, with dark text on it) */
   --amber: #f2a93b;
-  --amber-soft: #fce9cc;
+  --amber-soft: light-dark(#fce9cc, #3a2b12);
   --on-amber: #1b1206;
-  --amber-text: #7a3a00;
+  --amber-text: light-dark(#7a3a00, #f6c27a);
 
-  --header-bg: #0e2433;
+  --header-bg: light-dark(#0e2433, #07111a);
   --header-text: #ffffff;
-  --header-muted: #c6d2db;
+  --header-muted: light-dark(#c6d2db, #a9b6c0);
   /* On the header, dark in both themes: the activity strip */
   --header-good: #5fc591;
   --header-bad: #f08a80;
   --header-track: rgb(255 255 255 / 0.18);
 
-  --good: #1f6b45;
-  --good-soft: #e4f1ea;
-  --mid: #9a4a00;
-  --bad: #b3261e;
-  --bad-soft: #fbeae9;
-  --on-bad: #ffffff;
+  --good: light-dark(#1f6b45, #5fc591);
+  --good-soft: light-dark(#e4f1ea, #143326);
+  --mid: light-dark(#9a4a00, #f0a85a);
+  --bad: light-dark(#b3261e, #f08a80);
+  --bad-soft: light-dark(#fbeae9, #3a1b1a);
+  --on-bad: light-dark(#ffffff, #1b0806);
 
-  --tip-bg: #0e2433;
-  --tip-text: #eef2f5;
-  --tip-title: #f2a93b;
+  --tip-bg: light-dark(#0e2433, #e8edf1);
+  --tip-text: light-dark(#eef2f5, #14212b);
+  --tip-title: light-dark(#f2a93b, #7a3a00);
 
-  --shadow: 0 1px 2px rgb(14 36 51 / 0.05);
-  --shadow-pop: 0 10px 30px rgb(14 36 51 / 0.18);
+  /* light-dark() takes colours only: the pair goes inside the shadow */
+  --shadow: 0 1px 2px light-dark(rgb(14 36 51 / 0.05), rgb(0 0 0 / 0.35));
+  --shadow-pop: 0 10px 30px light-dark(rgb(14 36 51 / 0.18), rgb(0 0 0 / 0.5));
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -77,95 +85,16 @@
   --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  color-scheme: light;
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
 }
 
-/* Dark: from the system unless Impostazioni → Aspetto says otherwise (data-theme on <html>) */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0b151d;
-    --panel: #111e28;
-    --panel-2: #152532;
-    --text: #e8edf1;
-    --muted: #a9b6c0;
-    --faint: #5a6873;
-    --border: #22323f;
-    --border-strong: #2f4352;
-    --control-border: #5b6f7e;
+/* Chosen in Impostazioni → Aspetto: one side of every pair above, whatever the system says */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 
-    /* In the dark the primary action is a light petrol blue (petrol would vanish); amber stays for highlights
-       only, so a button never looks like an "Adatto" score */
-    --accent: #8fd0ea;
-    --accent-hover: #b0def0;
-    --accent-soft: #15303d;
-    --on-accent: #0b151d;
-    --amber: #f2a93b;
-    --amber-soft: #3a2b12;
-    --on-amber: #1b1206;
-    --amber-text: #f6c27a;
-
-    --header-bg: #07111a;
-    --header-text: #ffffff;
-    --header-muted: #a9b6c0;
-
-    --good: #5fc591;
-    --good-soft: #143326;
-    --mid: #f0a85a;
-    --bad: #f08a80;
-    --bad-soft: #3a1b1a;
-    --on-bad: #1b0806;
-
-    --tip-bg: #e8edf1;
-    --tip-text: #14212b;
-    --tip-title: #7a3a00;
-
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-    --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.5);
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme='dark'] {
-  --bg: #0b151d;
-  --panel: #111e28;
-  --panel-2: #152532;
-  --text: #e8edf1;
-  --muted: #a9b6c0;
-  --faint: #5a6873;
-  --border: #22323f;
-  --border-strong: #2f4352;
-  --control-border: #5b6f7e;
-
-  /* In the dark the primary action is a light petrol blue (petrol would vanish); amber stays for highlights
-     only, so a button never looks like an "Adatto" score */
-  --accent: #8fd0ea;
-  --accent-hover: #b0def0;
-  --accent-soft: #15303d;
-  --on-accent: #0b151d;
-  --amber: #f2a93b;
-  --amber-soft: #3a2b12;
-  --on-amber: #1b1206;
-  --amber-text: #f6c27a;
-
-  --header-bg: #07111a;
-  --header-text: #ffffff;
-  --header-muted: #a9b6c0;
-
-  --good: #5fc591;
-  --good-soft: #143326;
-  --mid: #f0a85a;
-  --bad: #f08a80;
-  --bad-soft: #3a1b1a;
-  --on-bad: #1b0806;
-
-  --tip-bg: #e8edf1;
-  --tip-text: #14212b;
-  --tip-title: #7a3a00;
-
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-  --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.5);
-  color-scheme: dark;
+/* Phones: taller controls for fingers */
+@media (max-width: 760px) {
+  :root { --control-h: 40px; }
 }
