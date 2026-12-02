@@ -341,8 +341,11 @@ export type SettingSource = 'app' | 'env' | null;
 /** GET /api/settings: whether each key is set (never its value) */
 export interface AppSettings {
   jooble: { source: SettingSource };
-  /** used / monthly: Brave searches made this month, and the most Job Radar makes */
-  brave: { source: SettingSource; used: number; monthly: number };
+  /**
+   * used / monthly: Brave searches made this month, and the most Job Radar makes; refreshMonths: after how
+   * many months a company is searched on Brave again (0: never)
+   */
+  brave: { source: SettingSource; used: number; monthly: number; refreshMonths: number };
   /** everyHours: chosen interval between searches (null: as often as the free limit allows); minHours: that limit */
   adzuna: { appId: SettingSource; appKey: SettingSource; everyHours: number | null; minHours: number };
   telegram: { token: SettingSource; chatId: SettingSource };
@@ -358,6 +361,8 @@ export interface SettingsUpdate {
   adzunaAppKey?: string;
   /** Hours between Adzuna searches, 1–24 (null: as often as the free limit allows) */
   adzunaEveryHours?: number | null;
+  /** Months before a company is searched on Brave again: 1, 3, 6, 12, or 0 for never */
+  braveRefreshMonths?: number;
   telegramToken?: string;
   telegramChatId?: string;
   linkedinEnabled?: boolean;
@@ -377,6 +382,8 @@ export interface SourceStatus {
   lastNew: number | null;
   /** Asked to slow down (rate limit, quota): paused until then, not broken */
   pausedUntil: string | null;
+  /** When it searches next: its last search plus its interval, or the end of a pause; null when off or searching */
+  nextRunAt: string | null;
 }
 
 export type ScorerState = 'idle' | 'scoring' | 'llm-down';
@@ -396,8 +403,13 @@ export interface PollResult {
 /** GET /api/status */
 export interface Status {
   version: string;
-  llm: { healthy: boolean; state: ScorerState };
+  /** model: the model's name (catalog label or file); msPerPosting: median time per posting, null before 3 */
+  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null };
   pending: number;
+  /** Limited free services: used and maximum (Brave this month, Adzuna today); null when not in use */
+  usage: { brave: { used: number; max: number } | null; adzuna: { used: number; max: number } | null };
+  /** What happened since local midnight and in the last 7 days, all profiles together */
+  recent: { today: Recap; week: Recap };
   telegram: {
     /** A bot and the channel in Impostazioni */
     configured: boolean;
@@ -422,6 +434,19 @@ export interface Status {
  * ready is left. Postings deliberately waiting (a source asked to slow down) are counted apart, so the
  * round can reach 100%.
  */
+export interface Recap {
+  /** New postings (not duplicates) */
+  found: number;
+  /** Set aside by the rules (place, words to avoid) */
+  filtered: number;
+  /** Evaluated by the AI */
+  evaluated: number;
+  /** From "Adatto" up and not suspicious */
+  good: number;
+  /** Sent on Telegram */
+  sent: number;
+}
+
 export interface ActivityQueue {
   phase: 'idle' | 'working' | 'llm-down' | 'waiting' | 'done';
   /** Changes when a new round starts (ISO), null without a round */
@@ -458,6 +483,8 @@ export interface CompanyRefreshPlan {
   /** Brave searches left this month */
   left: number;
   running: { done: number; total: number } | null;
+  /** Why the last run stopped early (Italian), null when it ended normally */
+  note: string | null;
 }
 
 // ---- "Come arrivare": bus itineraries -------------------------------------------------------

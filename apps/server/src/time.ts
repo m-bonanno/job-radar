@@ -24,3 +24,10 @@ export const localTime = (ms: number | Date): string =>
 /** "01/12/2026", in local time */
 export const localDate = (ms: number | Date | string): string =>
   new Date(ms).toLocaleDateString('it-IT', { timeZone: TIME_ZONE });
+
+/** Midnight of today (local time of this process, set by TZ) */
+export function localMidnight(now = new Date()): Date {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}

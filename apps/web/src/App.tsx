@@ -68,7 +68,6 @@ export function App() {
   }, [live]);
 
   const profile = profiles?.find((p) => p.id === profileId);
-  const sent = useMemo(() => matches.filter((m) => m.notifiedAt).length, [matches]);
   // Places of the postings found so far, most frequent first: suggestions for the accepted zones
   const seenPlaces = useMemo(() => {
     const count = new Map<string, number>();
@@ -186,7 +185,8 @@ export function App() {
               void reload();
             }} />
         ) : (
-          <StatusView status={status} sent={sent} onRefresh={loadStatus} />
+          <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profiles?.length ?? 0}
+            onRefresh={loadStatus} go={(t) => setTab(t)} />
         )}
       </main>
       </TransitContext.Provider>

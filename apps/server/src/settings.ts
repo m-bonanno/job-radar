@@ -16,6 +16,7 @@ const KEY = {
   linkedinEnabled: 'option:linkedin.enabled',
   freehireEnabled: 'option:freehire.enabled',
   adzunaEveryHours: 'option:adzuna.everyHours',
+  braveRefreshMonths: 'option:brave.refreshMonths',
 } as const;
 
 const fromApp = (key: string) => getSetting(key)?.trim() || undefined;
@@ -31,6 +32,21 @@ export function adzunaEveryHours(): number | null {
   const h = Number(fromApp(KEY.adzunaEveryHours));
   return Number.isInteger(h) && h >= 1 && h <= 24 ? h : null;
 }
+/** After how many months a company is searched on Brave again (0: never); 3 unless chosen */
+export const BRAVE_REFRESH_CHOICES = [1, 3, 6, 12, 0];
+export function braveRefreshMonths(): number {
+  const v = fromApp(KEY.braveRefreshMonths);
+  const m = Number(v);
+  return v !== undefined && BRAVE_REFRESH_CHOICES.includes(m) ? m : 3;
+}
+
+/** Whether a company last searched on Brave at `braveAt` is due for another search */
+export function braveDue(braveAt: string | undefined, now = Date.now()): boolean {
+  if (!braveAt) return true;
+  const months = braveRefreshMonths();
+  return months > 0 && now - Date.parse(braveAt) > months * 30 * 86_400_000;
+}
+
 export const telegramToken = () => fromApp(KEY.telegramToken) ?? config.telegram.token;
 export const telegramChatId = () => fromApp(KEY.telegramChatId) ?? config.telegram.chatId;
 export function linkedinEnabled(): boolean {
@@ -53,7 +69,7 @@ const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env
 export function appSettings(adzunaMinHours: number, brave: { used: number; monthly: number }): AppSettings {
   return {
     jooble: { source: source(KEY.joobleKey, config.jooble.apiKey) },
-    brave: { source: source(KEY.braveKey, config.brave.apiKey), ...brave },
+    brave: { source: source(KEY.braveKey, config.brave.apiKey), ...brave, refreshMonths: braveRefreshMonths() },
     adzuna: {
       appId: source(KEY.adzunaAppId, config.adzuna.appId),
       appKey: source(KEY.adzunaAppKey, config.adzuna.appKey),
@@ -103,6 +119,10 @@ export function updateSettings(body: unknown): string | undefined {
   if (chat !== undefined) setSetting(KEY.telegramChatId, chat);
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));
   if (typeof b.freehireEnabled === 'boolean') setSetting(KEY.freehireEnabled, String(b.freehireEnabled));
+  if (b.braveRefreshMonths !== undefined) {
+    if (!BRAVE_REFRESH_CHOICES.includes(b.braveRefreshMonths)) return 'Dopo quanto ricercare su Brave: 1, 3, 6 o 12 mesi, oppure mai';
+    setSetting(KEY.braveRefreshMonths, String(b.braveRefreshMonths));
+  }
   if (b.adzunaEveryHours === null) setSetting(KEY.adzunaEveryHours, '');
   else if (b.adzunaEveryHours !== undefined) {
     const h = b.adzunaEveryHours;

@@ -4,9 +4,10 @@ import { USER_AGENT } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
 import { mentionsPlace } from './text.ts';
+import { localDay } from './time.ts';
 import { readCapped, safeFetch } from './net.ts';
 import { askJson } from './scorer.ts';
-import { braveKey } from './settings.ts';
+import { braveDue, braveKey } from './settings.ts';
 import { companyDomain, isNotCompanySite, titleMatches } from './site.ts';
 
 export { companyDomain };
@@ -84,29 +85,51 @@ async function wikipedia(company: string): Promise<CompanyInfo['wiki']> {
 /** Searches a month at most: Brave's monthly free credit covers about 1000 */
 const BRAVE_MONTHLY = 900;
 let lastBraveAt = 0;
-const braveMonthKey = () => `braveSearches:${new Date().toISOString().slice(0, 7)}`;
+/** The month's counter, in local time like the rest of the app */
+const braveMonthKey = () => `braveSearches:${localDay(new Date()).slice(0, 7)}`;
+/** The last Brave failure ("HTTP 401", "rete"), cleared by a search that works: a company refresh stops on it */
+let braveError: string | null = null;
+export const braveLastError = () => braveError;
+/** One search at a time, 1.2 s apart: the scorer, the workplace loop and a company refresh may all ask */
+let braveChain: Promise<unknown> = Promise.resolve();
 
 /** Brave searches made this month, and the most Job Radar makes */
 export function braveUsage(): { used: number; monthly: number } {
   return { used: Number(getSetting(braveMonthKey()) ?? 0), monthly: BRAVE_MONTHLY };
 }
 
-async function braveSearch(company: string, town: string): Promise<CompanyInfo['web']> {
+function braveSearch(company: string, town: string): Promise<CompanyInfo['web']> {
+  const run = braveChain.then(() => braveSearchNow(company, town));
+  braveChain = run.catch(() => undefined);
+  return run;
+}
+
+async function braveSearchNow(company: string, town: string): Promise<CompanyInfo['web']> {
   const key = braveKey();
   if (!key) return undefined;
   const usedKey = braveMonthKey();
-  const used = Number(getSetting(usedKey) ?? 0);
-  if (used >= BRAVE_MONTHLY) return undefined;
+  if (Number(getSetting(usedKey) ?? 0) >= BRAVE_MONTHLY) return undefined;
   await sleep(lastBraveAt + 1200 - Date.now());
   lastBraveAt = Date.now();
-  setSetting(usedKey, String(used + 1));
   const url = new URL('https://api.search.brave.com/res/v1/web/search');
   url.search = new URLSearchParams({ q: `"${company}" ${town}`, country: 'IT', search_lang: 'it', count: '10' }).toString();
-  const res = await fetch(url, {
-    headers: { 'X-Subscription-Token': key, Accept: 'application/json', 'User-Agent': USER_AGENT },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`Brave Search HTTP ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: { 'X-Subscription-Token': key, Accept: 'application/json', 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    braveError = 'rete';
+    throw err;
+  }
+  if (!res.ok) {
+    braveError = `HTTP ${res.status}`;
+    throw new Error(`Brave Search HTTP ${res.status}`);
+  }
+  braveError = null;
+  // Counted once Brave answered: a refused key or a network failure doesn't use up the month's searches
+  setSetting(usedKey, String(Number(getSetting(usedKey) ?? 0) + 1));
   const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
   const text = (html: string) => cheerio.load(`<p>${html}</p>`).text();
   const found = results
@@ -139,10 +162,11 @@ export function describeInfo(info: CompanyInfo): string[] {
 }
 
 /**
- * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Throws when
- * a lookup failed and nothing was found (then it isn't cached and is tried again later).
+ * Look the company up (website, Wikipedia, web search) and have the local AI sum it up. Brave is asked when
+ * `forceBrave` or when its interval has passed since `previous`. Throws when a lookup failed and nothing was
+ * found (then it isn't cached and is tried again later).
  */
-export async function lookupCompanyInfo(company: string, town: string, posting: string): Promise<CompanyInfo> {
+export async function lookupCompanyInfo(company: string, town: string, posting: string, previous?: CompanyInfo, forceBrave = false): Promise<CompanyInfo> {
   const info: CompanyInfo = { checkedAt: new Date().toISOString() };
   const failures: unknown[] = [];
   const attempt = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -156,12 +180,27 @@ export async function lookupCompanyInfo(company: string, town: string, posting: 
   };
   const domain = companyDomain(company, posting);
   if (domain) info.site = await attempt(() => readSite(domain));
-  info.web = await attempt(() => braveSearch(company, town));
-  // Asked (even with no results): this company won't be offered for another Brave search
-  if (info.web !== undefined) info.braveAt = info.checkedAt;
+  // Brave again only after the interval chosen in Impostazioni (3 months unless set): meanwhile what it found
+  // lives on in the previous summary
+  const earlier: string[] = [];
+  if (forceBrave || braveDue(previous?.braveAt)) {
+    info.web = await attempt(() => braveSearch(company, town));
+    // Asked (even with no results): this company won't be offered for another Brave search
+    if (info.web !== undefined) info.braveAt = info.checkedAt;
+  } else {
+    info.braveAt = previous!.braveAt;
+    if (previous?.about) earlier.push(`Earlier summary, partly from a web search on ${previous.braveAt!.slice(0, 10)}: ${previous.about}`);
+  }
   info.wiki = await attempt(() => wikipedia(company));
   if (failures.length && !info.site && !info.wiki && !info.web) throw failures[0];
-  await summarize(company, town, info);
+  await summarize(company, town, info, earlier);
+  // The AI didn't answer: what Brave found can't be kept, so the company isn't marked as searched (it is
+  // searched again later) and the summary it had stays
+  if (info.summarized === false) {
+    if (previous?.braveAt) info.braveAt = previous.braveAt;
+    else delete info.braveAt;
+    if (previous?.about) info.about = previous.about;
+  }
   // Search results are not kept (Brave's terms): only the summary made from them
   delete info.web;
   return info;
@@ -177,8 +216,8 @@ export async function addSite(company: string, town: string, info: CompanyInfo, 
 }
 
 /** The AI's one or two sentences, when there is something to sum up (left out if the AI is unavailable) */
-export async function summarize(company: string, town: string, info: CompanyInfo): Promise<void> {
-  const sources = describeInfo(info);
+export async function summarize(company: string, town: string, info: CompanyInfo, extra: string[] = []): Promise<void> {
+  const sources = [...describeInfo(info), ...extra];
   if (!sources.length) return;
   // The text of its own site says the most about a small business (only here: the scorer gets the summary)
   if (info.site?.text) sources.push(`Text of its website: ${info.site.text}`);
@@ -189,6 +228,7 @@ export async function summarize(company: string, town: string, info: CompanyInfo
     info.about = out.about.trim() || undefined;
     info.summarized = true;
   } catch (err) {
+    info.summarized = false;
     log('[about] summary:', err instanceof Error ? err.message : err);
   }
 }

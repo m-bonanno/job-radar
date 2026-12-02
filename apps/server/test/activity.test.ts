@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activityLine, etaText } from '../../../shared/activity.ts';
+import { activityLine, activityLines, etaText } from '../../../shared/activity.ts';
 import type { Activity, ActivityQueue } from '../../../shared/types.ts';
 
 const labels = { linkedin: 'LinkedIn', jooble: 'Jooble', freehire: 'freehire' };
@@ -43,6 +43,21 @@ describe('activity line', () => {
     assert.equal(l.text, 'Cerco informazioni sulle aziende: 3 di 12');
     assert.equal(l.percent, 25);
     assert.match(line({ companies: { done: 3, total: 12 }, queue: queue({ phase: 'working', done: 1, total: 20, ready: 19 }) })!.text, /^L'AI sta valutando/);
+  });
+
+  it('lists everything at once for «Stato», most important first', () => {
+    const all = activityLines(activity({
+      queue: queue({ phase: 'working', done: 2, total: 20, ready: 18 }), searching: ['jooble'],
+      waiting: [{ source: 'linkedin', count: 8, until: '2026-12-02T13:14:00.000Z' }, { source: null, count: 1, until: '2026-12-02T12:45:00.000Z' }],
+    }), true, labels, clock);
+    assert.deepEqual(all.map((l) => l.detail), [
+      "L'AI sta valutando gli annunci: 2 di 20",
+      'Cerco nuovi annunci su Jooble…',
+      '8 annunci di LinkedIn aspettano la descrizione completa: riprovo alle 13:14.',
+      "L'AI non è riuscita a valutare 1 annuncio: riprovo alle 12:45.",
+    ]);
+    assert.equal(activityLines(activity({ nextSearchAt: '2026-12-02T12:56:00.000Z' }), true, labels, clock)[0]!.detail,
+      'Niente in corso. Prossima ricerca alle 12:56.');
   });
 
   it('says when the page lost the server, and nothing before the first data', () => {

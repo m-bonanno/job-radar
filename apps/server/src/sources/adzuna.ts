@@ -37,6 +37,9 @@ const wait = throttle(3000);
 const countKey = () => `adzuna:calls:${localDay(new Date())}`;
 const callsToday = () => Number(getSetting(countKey()) ?? 0);
 
+/** Calls made today and the daily maximum */
+export const adzunaUsage = () => ({ used: callsToday(), max: DAILY_BUDGET });
+
 /** Tomorrow at midnight (local time): when the daily budget starts again */
 function tomorrow(): number {
   const d = new Date();

@@ -27,13 +27,16 @@ export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity;
   if (activity) seen.current = true;
   const line: ActivityLine | null = activityLine(activity, live || !seen.current, SOURCE_LABEL, clock);
 
-  // The percentage never goes back within a round (new postings arriving would make it dip)
+  // The percentage never goes back while the AI works through a round (new postings would make it dip); a
+  // "Fatto" 100% isn't held, so work coming back in the same round shows its real progress
   const held = useRef<{ round: string | null; max: number }>({ round: null, max: 0 });
   let percent = line?.percent ?? null;
-  if (percent !== null) {
-    const round = activity?.queue.startedAt ?? null;
+  if (percent !== null && activity?.queue.phase === 'working') {
+    const round = activity.queue.startedAt;
     if (held.current.round === round) percent = Math.max(percent, held.current.max);
     held.current = { round, max: percent };
+  } else if (activity?.queue.phase !== 'working') {
+    held.current = { round: null, max: 0 };
   }
 
   const [said, setSaid] = useState('');

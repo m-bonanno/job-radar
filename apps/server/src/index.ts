@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import Fastify from 'fastify';
-import { assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AreaPlaces, Match, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
 import { config, VERSION } from './config.ts';
 import {
-  getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, pendingCount, resetMatches,
+  getMatch, getSetting, getWorkplaceRow, listMatches, markNotified, pendingCount, recap, resetMatches,
   setApplication, setManualWorkplace, setSetting, setUserState, sourceStatuses, deleteProfileData, getJob, saveLetter,
 } from './db.ts';
 import { loadNetwork } from './transit/timetable.ts';
@@ -16,17 +16,18 @@ import { applicationUpdate } from './applications.ts';
 import { matchesCsv } from './export.ts';
 import { editedLetter, writeLetter } from './letter.ts';
 import { addManualJob } from './manual.ts';
-import { appSettings, telegramToken, updateSettings } from './settings.ts';
-import { adzunaMinMinutes } from './sources/adzuna.ts';
+import { appSettings, braveKey, telegramToken, updateSettings } from './settings.ts';
+import { adzuna, adzunaMinMinutes, adzunaUsage } from './sources/adzuna.ts';
 import { braveUsage } from './about.ts';
 import { companyRefreshPlan, startCompanyRefresh } from './companyRefresh.ts';
 import type { CompanyRefreshScope } from '../../../shared/types.ts';
-import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
+import { cancelDownload, currentModel, modelLabel, modelsState, removeModel, selectModel, startDownload } from './models.ts';
+import { localMidnight } from './time.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
 import { geocodeAddress, homeCoords, recomputeDistances } from './geo.ts';
 import {
-  currentActivity, isRunning, notifyKey, pushActivity, refilterMatches, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
+  currentActivity, isRunning, msPerPosting, nextRunAt, notifyKey, pushActivity, refilterMatches, reschedule, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
@@ -123,6 +124,8 @@ app.put<{ Body: unknown }>('/api/settings', async (req, reply) => {
   if (error) return reply.code(400).send({ error });
   // A source just switched on (new key, LinkedIn enabled): search now instead of within the hour
   for (const s of sources) if (s.enabled() && !before.get(s.id)) triggerPoll(s);
+  // Adzuna's interval changed: its next search follows the new one (shorter or longer)
+  if (req.body && typeof req.body === 'object' && 'adzunaEveryHours' in req.body) reschedule('adzuna');
   broadcast('status', {});
   pushActivity();
   return settingsView();
@@ -133,7 +136,7 @@ app.get('/api/companies/refresh', async () => companyRefreshPlan());
 app.post<{ Body: { scope?: unknown } | undefined }>('/api/companies/refresh', async (req, reply) => {
   const scope = req.body?.scope;
   if (scope !== 'saved' && scope !== 'good' && scope !== 'all') return reply.code(400).send({ error: 'Scelta non valida' });
-  const started = startCompanyRefresh(scope as CompanyRefreshScope, { onProgress: pushActivity, onRequeued: wakeScorer });
+  const started = await startCompanyRefresh(scope as CompanyRefreshScope, { onProgress: pushActivity, onRequeued: wakeScorer });
   if (typeof started === 'string') return reply.code(409).send({ error: started });
   return { started };
 });
@@ -407,8 +410,16 @@ app.get('/api/status', async (): Promise<Status> => {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
   return {
     version: VERSION,
-    llm: { healthy: await llmHealthy(), state: scorerState },
+    llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
     pending: pendingCount(),
+    usage: {
+      brave: braveKey() ? (({ used, monthly }) => ({ used, max: monthly }))(braveUsage()) : null,
+      adzuna: adzuna.enabled() ? adzunaUsage() : null,
+    },
+    recent: {
+      today: recap(localMidnight().toISOString(), SCORE_OK, TRUST_MIN),
+      week: recap(new Date(Date.now() - 7 * 86_400_000).toISOString(), SCORE_OK, TRUST_MIN),
+    },
     telegram: { configured: telegramConfigured(), token: Boolean(telegramToken()), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
     transit: { available: loadNetwork() !== null },
     sources: sources.map((s) => ({
@@ -423,6 +434,7 @@ app.get('/api/status', async (): Promise<Status> => {
       lastFound: rows.get(s.id)?.last_found ?? null,
       lastNew: rows.get(s.id)?.last_new ?? null,
       pausedUntil: s.pausedUntil?.() ? new Date(s.pausedUntil()).toISOString() : null,
+      nextRunAt: nextRunAt(s, rows.get(s.id)?.last_run_at),
     })),
     problems: currentProblems().map((p) => p.text),
     lanUrls: lanUrls(),

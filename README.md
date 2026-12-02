@@ -101,8 +101,11 @@ con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-rada
   [Brave Search](https://brave.com/search/api/) facoltativa, una ricerca sul web, riassunti in una frase. Le
   aziende trovate prima della chiave si possono cercare di nuovo da Impostazioni (al massimo 900 ricerche al mese);
   il logo di Brave sulla scheda dice che l'azienda è stata cercata così (il logo è un marchio di Brave Software).
+  Il «chi è» si aggiorna ogni 30 giorni da sito e Wikipedia; Brave solo dopo 3 mesi (si cambia in Impostazioni).
 - **Pagina web**: lista in tempo reale con i nuovi dall'ultima visita in cima, filtri, salvati, candidature con
   promemoria per sollecitare, lettere di presentazione scritte dal CV, annunci aggiunti a mano (testo o link).
+  Una barra sotto l'intestazione dice cosa sta facendo in sottofondo; «Stato» mostra tutto (fonti, prossime
+  ricerche, oggi e 7 giorni, AI, limiti gratuiti). Tema chiaro o scuro in Impostazioni → Aspetto.
 - **Telegram**: un messaggio per annuncio con i pulsanti, oppure un riepilogo al giorno; promemoria per le
   candidature senza risposta; un riepilogo ogni lunedì; un avviso se qualcosa smette di funzionare.
 - **Autobus** («Come arrivare»): percorso casa-lavoro con gli autobus, dagli orari della tua città in formato

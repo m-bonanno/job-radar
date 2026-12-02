@@ -71,6 +71,9 @@ function installed(): string[] {
  * installed one (the recommended first, then in catalog order). A server with a single model (-m)
  * ignores the name.
  */
+/** The model's name for people: its catalog label, else the file name */
+export const modelLabel = (id: string): string => CATALOG.find((c) => c.id === id)?.label ?? id;
+
 export function currentModel(): string {
   const chosen = getSetting(SETTING);
   const list = installed();

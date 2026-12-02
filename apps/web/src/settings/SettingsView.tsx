@@ -3,6 +3,8 @@ import { api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScop
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
+import { readTheme, saveTheme, type Theme } from '../lib/theme.ts';
+import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
 
 const SOURCE_TEXT: Record<Exclude<SettingSource, null>, string> = {
   app: 'impostata qui',
@@ -47,6 +49,30 @@ function SecretField(props: {
         )}
       </form>
       <StatusText msg={save.msg} />
+    </div>
+  );
+}
+
+const THEMES: SegmentedOption<Theme>[] = [
+  { id: 'auto', label: 'Automatico' },
+  { id: 'light', label: 'Chiaro' },
+  { id: 'dark', label: 'Scuro' },
+];
+
+/** Light or dark for this device (kept in the browser); automatic follows the phone or computer */
+function ThemeChoice() {
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  return (
+    <div className="section">
+      <h2>Aspetto</h2>
+      <div className="field">
+        <span>Tema</span>
+        <Segmented label="Tema" options={THEMES} value={theme} onChange={(t) => {
+          setTheme(t);
+          saveTheme(t);
+        }} />
+        <small className="hint">Vale solo per questo dispositivo. «Automatico» segue il telefono o il computer.</small>
+      </div>
     </div>
   );
 }
@@ -106,6 +132,13 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
   useEffect(() => {
     void load();
   }, []);
+  // While it runs: follow it until it ends (the button comes back, the counts go down)
+  const running = plan?.running !== null && plan?.running !== undefined;
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => void load(), 3000);
+    return () => window.clearInterval(t);
+  }, [running]);
   if (!plan) return null;
   const n = Math.min(plan.counts[scope], plan.left);
   return (
@@ -133,6 +166,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
         </button>
       </div>
       <StatusText msg={run.msg} />
+      {!plan.running && plan.note && <p className="small status-text bad">{plan.note}</p>}
     </div>
   );
 }
@@ -226,6 +260,23 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }
             <a href="https://brave.com/search/api/" target="_blank" rel="noreferrer">brave.com/search/api</a>: ogni mese
             ci sono 5 $ di credito gratuito (circa 1000 ricerche, serve una carta). Job Radar ne usa al massimo 900 al mese.</>}
           onSave={(v) => update({ braveKey: v })} />
+        {settings.brave.source && (
+          <label className="field">
+            <span>Cerca di nuovo un'azienda su Brave dopo</span>
+            <select className="fit" value={settings.brave.refreshMonths}
+              onChange={(e) => void update({ braveRefreshMonths: Number(e.target.value) })}>
+              <option value={1}>1 mese</option>
+              <option value={3}>3 mesi (consigliato)</option>
+              <option value={6}>6 mesi</option>
+              <option value={12}>1 anno</option>
+              <option value={0}>Mai</option>
+            </select>
+            <small className="hint">
+              Ogni 30 giorni il «chi è» si aggiorna dal sito dell'azienda e da Wikipedia, gratis; Brave solo dopo questo
+              tempo. Intanto quello che ha trovato resta nel riassunto.
+            </small>
+          </label>
+        )}
         {settings.brave.source && <CompanyRefresh monthly={settings.brave.monthly} />}
       </div>
 
@@ -265,6 +316,8 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }
         <h2>Modello AI</h2>
         <ModelSettings />
       </div>
+
+      <ThemeChoice />
     </section>
   );
 }

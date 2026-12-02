@@ -87,7 +87,7 @@ async function companyInfo(company: string, job: JobRow, where: string, key: str
   const posting = `${job.description ?? ''}\n${job.url}`;
   try {
     if (!cached || Date.now() - Date.parse(cached.checkedAt) > CACHE_DAYS * 86_400_000) {
-      const info = await lookupCompanyInfo(company, where, posting);
+      const info = await lookupCompanyInfo(company, where, posting, cached);
       saveCompanyInfo(key, info);
       return info;
     }
@@ -118,14 +118,17 @@ function employerKey(job: JobRow, defaultTown: string) {
 }
 
 /**
- * Look the employer of a job up again (website, Wikipedia, Brave Search with the user's key, the AI's summary),
- * whatever the cache says. Throws when every source failed; false when the posting names no employer.
+ * Look the employer of a job up again on request (website, Wikipedia, Brave Search, the AI's summary), saved
+ * under `key` (the one its jobs carry). Returns the "chi è" before and after; null when the posting names no
+ * employer. Throws when every source failed.
  */
-export async function refreshCompanyInfo(job: JobRow, defaultTown: string): Promise<boolean> {
-  const { employer, where, key } = employerKey(job, defaultTown);
-  if (!employer || !key) return false;
-  saveCompanyInfo(key, await lookupCompanyInfo(employer, where, `${job.description ?? ''}\n${job.url}`));
-  return true;
+export async function refreshCompanyInfo(job: JobRow, defaultTown: string, key: string): Promise<{ before?: string; after?: string } | null> {
+  const { employer, where } = employerKey(job, defaultTown);
+  if (!employer) return null;
+  const previous = getCompanyInfo(key);
+  const info = await lookupCompanyInfo(employer, where, `${job.description ?? ''}\n${job.url}`, previous, true);
+  saveCompanyInfo(key, info);
+  return { before: previous?.about, after: info.about };
 }
 
 export async function checkCompany(job: JobRow, defaultTown: string, osmLookups = false): Promise<CompanyCheck | null> {

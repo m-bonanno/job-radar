@@ -15,6 +15,8 @@ export interface ActivityLine {
   percent: number | null;
   /** A pulsing dot: searching, no measurable progress */
   pulse: boolean;
+  /** The longer wording for «Stato» */
+  detail: string;
 }
 
 const annunci = (n: number) => (n === 1 ? '1 annuncio' : `${n} annunci`);
@@ -39,49 +41,61 @@ function sitesText(ids: string[], labels: Record<string, string>): string {
 }
 
 /**
- * The line for the activity. `clock` turns an ISO time into "15:40". Null before the first data
- * arrives (nothing to say yet).
+ * Everything happening, most important first: the strip shows the first line, «Stato» all of them. `clock` turns
+ * an ISO time into "15:40". Empty before the first data arrives (nothing to say yet).
  */
-export function activityLine(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine | null {
-  if (!a) return null;
-  const line = (tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null, pulse = false): ActivityLine =>
-    ({ tone, text, short, percent, pulse });
-  if (!connected) return line('offline', 'Non connesso: riprovo da solo');
+export function activityLines(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine[] {
+  if (!a) return [];
+  const line = (tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null, pulse = false, detail = text): ActivityLine =>
+    ({ tone, text, short, percent, pulse, detail });
+  if (!connected) return [line('offline', 'Non connesso: riprovo da solo')];
 
+  const lines: ActivityLine[] = [];
   const q = a.queue;
   const bar = q.total >= BAR_FROM;
   const percent = !bar ? null : q.done >= q.total ? 100 : Math.min(99, Math.floor((q.done / q.total) * 100));
   const searching = a.searching.length ? sitesText(a.searching, labels) : '';
 
   if (q.phase === 'llm-down') {
-    return line('bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
-      "L'AI non risponde: riprovo da solo", percent);
-  }
-  if (q.phase === 'working') {
+    lines.push(line('bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
+      "L'AI non risponde: riprovo da solo", percent));
+  } else if (q.phase === 'working') {
     if (!bar) {
-      const text = q.ready === 1 ? "L'AI sta valutando un annuncio…" : `L'AI sta valutando ${q.ready} annunci…`;
-      return line('busy', text);
+      lines.push(line('busy', q.ready === 1 ? "L'AI sta valutando un annuncio…" : `L'AI sta valutando ${q.ready} annunci…`));
+    } else {
+      const eta = q.etaMs !== null && q.ready >= 10 && q.done >= BAR_FROM ? ` · circa ${etaText(q.etaMs)}` : '';
+      lines.push(line('busy', `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}${searching ? ` · cerco su ${searching}` : ''}`,
+        `L'AI valuta: ${q.done} di ${q.total}`, percent, false, `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}`));
     }
-    const eta = q.etaMs !== null && q.ready >= 10 && q.done >= BAR_FROM ? ` · circa ${etaText(q.etaMs)}` : '';
-    return line('busy', `L'AI sta valutando gli annunci: ${q.done} di ${q.total}${eta}${searching ? ` · cerco su ${searching}` : ''}`,
-      `L'AI valuta: ${q.done} di ${q.total}`, percent);
   }
   if (a.companies) {
     const { done, total } = a.companies;
     const pct = total >= BAR_FROM ? Math.min(99, Math.floor((done / total) * 100)) : null;
-    return line('busy', `Cerco informazioni sulle aziende: ${done} di ${total}`, `Aziende: ${done} di ${total}`, pct);
+    lines.push(line('busy', `Cerco informazioni sulle aziende: ${done} di ${total}`, `Aziende: ${done} di ${total}`, pct));
   }
-  if (searching) return line('busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true);
+  // While the AI works the strip already says "cerco su…"; «Stato» lists it on its own line
+  if (searching) lines.push(line('busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true));
   if (q.phase === 'done' && q.done > 0) {
-    return line('quiet', `Fatto: ${q.done === 1 ? '1 annuncio valutato' : `${q.done} annunci valutati`}`, undefined, bar ? 100 : null);
+    lines.push(line('quiet', `Fatto: ${q.done === 1 ? '1 annuncio valutato' : `${q.done} annunci valutati`}`, undefined, bar ? 100 : null));
   }
-  const waiting = a.waiting.filter((w) => w.count > 0);
-  if (waiting.length) {
-    const count = waiting.reduce((n, w) => n + w.count, 0);
-    const sources = [...new Set(waiting.map((w) => w.source))];
-    const from = sources.length === 1 && sources[0] ? ` di ${labels[sources[0]] ?? sources[0]}` : '';
-    return line('paused', `${annunci(count)} in attesa${from}: riprovo alle ${clock(waiting[0]!.until)}`,
-      `${annunci(count)} in attesa: alle ${clock(waiting[0]!.until)}`);
+  for (const w of a.waiting.filter((x) => x.count > 0)) {
+    const at = clock(w.until);
+    const name = w.source ? labels[w.source] ?? w.source : null;
+    lines.push(name
+      ? line('paused', `${annunci(w.count)} in attesa di ${name}: riprovo alle ${at}`, `${annunci(w.count)} in attesa: alle ${at}`, null, false,
+        `${w.count === 1 ? `1 annuncio di ${name} aspetta` : `${w.count} annunci di ${name} aspettano`} la descrizione completa: riprovo alle ${at}.`)
+      : line('paused', `${annunci(w.count)} da riprovare con l'AI alle ${at}`, `${annunci(w.count)} da riprovare: alle ${at}`, null, false,
+        `L'AI non è riuscita a valutare ${annunci(w.count)}: riprovo alle ${at}.`));
   }
-  return line('quiet', `Tutto aggiornato${a.nextSearchAt ? ` · prossima ricerca alle ${clock(a.nextSearchAt)}` : ''}`, 'Tutto aggiornato');
+  if (!lines.length) {
+    const next = a.nextSearchAt ? clock(a.nextSearchAt) : null;
+    lines.push(line('quiet', `Tutto aggiornato${next ? ` · prossima ricerca alle ${next}` : ''}`, 'Tutto aggiornato', null, false,
+      `Niente in corso.${next ? ` Prossima ricerca alle ${next}.` : ''}`));
+  }
+  return lines;
+}
+
+/** The strip's line: the most important thing happening (null before the first data) */
+export function activityLine(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine | null {
+  return activityLines(a, connected, labels, clock)[0] ?? null;
 }

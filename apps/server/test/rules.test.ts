@@ -119,6 +119,10 @@ describe('employerOf', () => {
     assert.deepEqual(employerOf({ company: 'Impiegando.com', facts: facts({ employer: 'Studio professionale specializzato in servizi contabili' }) }),
       { employer: null, publisher: 'Impiegando.com', employerAbout: 'Studio professionale specializzato in servizi contabili' });
   });
+  it('keeps the company when its own posting describes itself where the name should be', () => {
+    assert.deepEqual(employerOf({ company: 'Rossi Srl', facts: facts({ employer: 'azienda attiva nel settore della logistica', intermediary: false }) }),
+      { employer: 'Rossi Srl', publisher: null, employerAbout: null });
+  });
   it('has no employer when an intermediary does not name it', () => {
     assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ intermediary: true, employerAbout: 'negozio di abbigliamento' }) }),
       { employer: null, publisher: 'Atlas', employerAbout: 'negozio di abbigliamento' });

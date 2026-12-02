@@ -3,7 +3,7 @@ import {
   getMatch, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts, pendingCount, pruneOld, recordDetailsAttempt,
   matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch, saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, sourceStatuses, upsertJob,
 } from './db.ts';
-import { addSample, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
+import { addSample, estimateMs, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
 import type { Activity } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
@@ -124,17 +124,22 @@ let round: Round | null = null;
 /** How long the last postings took to evaluate (ms), for the time estimate */
 let samples: number[] = [];
 
-/** Next scheduled search of an enabled source: its last run plus its interval */
+/** When a source searches next: its last run plus its interval, or the end of a pause; null when off or searching */
+export function nextRunAt(source: Source, lastRunAt: string | null | undefined): string | null {
+  if (!source.enabled() || running.has(source.id)) return null;
+  const due = lastRunAt ? Date.parse(lastRunAt) + source.pollMinutes() * 60_000 : Date.now();
+  return new Date(Math.max(due, source.pausedUntil?.() ?? 0, Date.now())).toISOString();
+}
+
+/** Next scheduled search of any enabled source */
 function nextSearchAt(): string | null {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
-  let next = Infinity;
-  for (const s of sources) {
-    if (!s.enabled() || running.has(s.id)) continue;
-    const last = rows.get(s.id)?.last_run_at;
-    next = Math.min(next, last ? Date.parse(last) + s.pollMinutes() * 60_000 : Date.now());
-  }
-  return Number.isFinite(next) ? new Date(Math.max(next, Date.now())).toISOString() : null;
+  const times = sources.map((s) => nextRunAt(s, rows.get(s.id)?.last_run_at)).filter((t) => t !== null).sort();
+  return times[0] ?? null;
 }
+
+/** Median time the AI takes per posting lately, null before 3 */
+export const msPerPosting = () => estimateMs(samples, 1);
 
 export function currentActivity(): Activity {
   const q = queueSnapshot(SOON_MS);
@@ -221,25 +226,39 @@ export function startPruning(): void {
   setInterval(daily, 3_600_000);
 }
 
+/** Each source's pending timer, so a changed interval can set it again */
+const timers = new Map<SourceId, ReturnType<typeof setTimeout>>();
+const loops = new Map<SourceId, () => void>();
+
+/** The interval of a source changed (Adzuna's slider): its next search follows it now, not after the old one */
+export function reschedule(id: SourceId): void {
+  const loop = loops.get(id);
+  if (!loop || running.has(id)) return;
+  clearTimeout(timers.get(id));
+  timers.set(id, setTimeout(loop, 1000));
+}
+
 export function startPolling(): void {
   sources.forEach((source, i) => {
+    const later = (ms: number) => timers.set(source.id, setTimeout(loop, ms));
     const loop = async () => {
       // The interval may have grown since this timer was set (Adzuna's slider), or a search by hand ran
       // meanwhile: wait for the rest instead of searching now
       const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
       const rest = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
       if (rest > 60_000) {
-        setTimeout(loop, rest);
+        later(rest);
         return;
       }
       await pollSource(source).catch((err) => log(`[${source.id}]`, err));
-      setTimeout(loop, source.pollMinutes() * 60_000);
+      later(source.pollMinutes() * 60_000);
     };
+    loops.set(source.id, () => void loop());
     // Resume the schedule from the last run (restarts don't trigger an extra poll),
     // and stagger the sources so they don't all start at once
     const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
     const due = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
-    setTimeout(loop, Math.max(due, 0) + 2000 + i * 15_000);
+    later(Math.max(due, 0) + 2000 + i * 15_000);
   });
 }
 

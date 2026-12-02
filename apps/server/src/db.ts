@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { config, VERSION } from './config.ts';
 import { COMPANY_WINDOW_DAYS, employerOf, isExcerptText, isPartTime, isStaffingAgency, ROLE_RENAMES, SCORE_OK } from '../../../shared/rules.ts';
 import { payView } from '../../../shared/pay.ts';
-import type { AppStage, Application, CompanyInfo, CompanyRefreshScope, CoverLetter, JobFacts, Match } from '../../../shared/types.ts';
+import type { AppStage, Application, CompanyInfo, CompanyRefreshScope, CoverLetter, JobFacts, Match, Recap } from '../../../shared/types.ts';
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { MatchStatus, RawJob, Score, SourceId, UserState } from './types.ts';
 
@@ -1137,6 +1137,20 @@ export interface WeekStats {
   waiting: number;
   /** Interviews or offers (all) */
   interviews: number;
+}
+
+/** What happened since `since` (ISO), all profiles together, for «Stato» */
+export function recap(since: string, minScore: number, trustMin: number): Recap {
+  const one = (sql: string, ...params: (string | number)[]) => (db.prepare(sql).get(...params) as { n: number }).n;
+  return {
+    found: one(`SELECT COUNT(*) AS n FROM jobs WHERE first_seen_at >= ? AND duplicate_of IS NULL`, since),
+    filtered: one(`SELECT COUNT(*) AS n FROM matches WHERE status = 'filtered' AND created_at >= ?`, since),
+    evaluated: one(`SELECT COUNT(*) AS n FROM matches WHERE status = 'scored' AND scored_at >= ?`, since),
+    // Found in the period (not re-evaluated in it: a rescore would count old postings again)
+    good: one(`SELECT COUNT(*) AS n FROM matches m JOIN jobs j ON j.id = m.job_id WHERE j.first_seen_at >= ?
+               AND m.status = 'scored' AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`, since, minScore, trustMin),
+    sent: one(`SELECT COUNT(*) AS n FROM matches WHERE notified_at >= ?`, since),
+  };
 }
 
 export function weekStats(profileId: string, since: string, minScore: number, trustMin: number): WeekStats {

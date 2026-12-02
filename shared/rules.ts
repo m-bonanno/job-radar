@@ -150,6 +150,8 @@ export function employerOf(job: { company: string | null; facts: JobFacts | null
   const same = named !== null && company !== null && (plain(company).includes(plain(named)) || plain(named).includes(plain(company)));
   // A description where the name should be: the employer is not named, only described
   const described = named !== null && !same && looksLikeDescription(named);
+  // ...unless the posting is the employer's own (no intermediary): then it is the company that published it
+  if (described && job.facts?.intermediary === false && company) return { employer: company, publisher: null, employerAbout: null };
   if (named && !described) {
     return { employer: same ? company : named, publisher: same ? null : company, employerAbout: null };
   }

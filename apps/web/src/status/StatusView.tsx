@@ -1,15 +1,141 @@
+import { useEffect, useState } from 'react';
+import { activityLines } from '../../../../shared/activity.ts';
 import { SOURCES } from '../../../../shared/sources.ts';
-import { api, type Status } from '../api.ts';
+import { api, type Activity, type Profile, type Recap, type SourceStatus, type Status } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
-import { timeAgo } from '../lib/format.ts';
+import { clock, timeAgo } from '../lib/format.ts';
 
-const LLM_STATE = { idle: 'in attesa', scoring: 'sta valutando', 'llm-down': 'non raggiungibile' };
+// «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
+// What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits.
 
-export function StatusView({ status, sent, onRefresh }: { status?: Status; sent: number; onRefresh: () => void }) {
+/** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
+function when(iso: string): string {
+  const d = new Date(iso);
+  const day = (x: Date) => x.toDateString();
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (day(d) === day(new Date())) return `alle ${clock(iso)}`;
+  if (day(d) === day(tomorrow)) return `domani alle ${clock(iso)}`;
+  return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
+}
+
+/** "ogni ora", "ogni 4 ore", "una volta al giorno", "ogni 30 min" */
+function every(minutes: number): string {
+  if (minutes >= 24 * 60) return 'una volta al giorno';
+  if (minutes >= 120) return `ogni ${Math.round(minutes / 60)} ore`;
+  if (minutes >= 60) return 'ogni ora';
+  return `ogni ${minutes} min`;
+}
+
+type SourceState = 'off' | 'nokey' | 'running' | 'paused' | 'bad' | 'good';
+
+function sourceState(s: SourceStatus): SourceState {
+  if (!s.enabled) return SOURCES[s.id]?.needsKey ? 'nokey' : 'off';
+  if (s.running) return 'running';
+  if (s.pausedUntil !== null && Date.parse(s.pausedUntil) > Date.now()) return 'paused';
+  return s.lastError ? 'bad' : 'good';
+}
+
+const STATE_LABEL: Record<SourceState, string> = {
+  off: 'Spenta', nokey: 'Manca la chiave', running: 'Sta cercando…', paused: 'In pausa', bad: 'Non funziona', good: 'Attiva',
+};
+const STATE_DOT: Record<SourceState, string> = { off: '', nokey: '', running: 'mid', paused: 'mid', bad: 'bad', good: 'good' };
+
+/** A source's last error in plain words (the raw text stays under «Dettagli tecnici») */
+function errorText(s: SourceStatus): string {
+  const e = s.lastError ?? '';
+  if (/\b(401|403)\b/.test(e) && SOURCES[s.id]?.needsKey) return 'La chiave non funziona: controllala in Impostazioni.';
+  if (/timeout|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRE|fetch failed|aborted/i.test(e)) {
+    return 'Il sito non ha risposto: controlla la connessione a internet.';
+  }
+  return `L'ultima ricerca non è riuscita${s.nextRunAt ? `: riprovo ${when(s.nextRunAt)}` : ''}.`;
+}
+
+function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll: () => void }) {
+  const state = sourceState(s);
+  const facts = state === 'off' ? 'Spenta: si accende in Impostazioni.'
+    : state === 'nokey' ? 'Manca la chiave: si mette in Impostazioni.'
+    : state === 'running' ? 'Sta cercando nuovi annunci adesso.'
+    : s.lastRunAt
+      ? `Ultima ricerca ${timeAgo(s.lastRunAt)}${s.lastFound !== null ? `: ${s.lastFound === 1 ? '1 risultato' : `${s.lastFound} risultati`}, ${s.lastNew ?? 0} nuovi` : ''}`
+        + `${s.nextRunAt ? ` · prossima ${when(s.nextRunAt)}` : ''} (${every(s.pollMinutes)})`
+      : `Non ha ancora cercato${s.nextRunAt ? `: parte ${when(s.nextRunAt)}` : ''}.`;
+  return (
+    <li className="source">
+      <div className="source-main">
+        <b>{s.label}</b>
+        <span className={`dot ${STATE_DOT[state]}`} aria-hidden="true" />
+        <span className="small">{STATE_LABEL[state]}</span>
+      </div>
+      <p className="muted small source-facts">{facts}</p>
+      {state === 'paused' && (
+        <p className="source-note mid small">
+          {s.id === 'adzuna'
+            ? 'Finite le ricerche gratuite di oggi: riprendo domani.'
+            : `Il sito ha chiesto di rallentare: riprendo da solo ${when(s.pausedUntil!)}. Non serve fare niente.`}
+          {s.lastOkAt && s.id !== 'adzuna' && <> Ultima ricerca riuscita {timeAgo(s.lastOkAt)}.</>}
+        </p>
+      )}
+      {state === 'bad' && (
+        <div className="source-note bad small">
+          <p>{errorText(s)}</p>
+          <details>
+            <summary>Dettagli tecnici</summary>
+            <code>{s.lastError}</code>
+          </details>
+        </div>
+      )}
+      <button type="button" className="btn ghost icon-only" disabled={busy || !s.enabled || s.running}
+        aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={onPoll}>
+        <Icon d={ICON.refresh} />
+      </button>
+    </li>
+  );
+}
+
+const RECAP_ROWS: { key: keyof Recap; label: string }[] = [
+  { key: 'found', label: 'Annunci nuovi' },
+  { key: 'filtered', label: 'Scartati dalle regole (zona, parole da evitare)' },
+  { key: 'evaluated', label: "Valutati dall'AI" },
+  { key: 'good', label: 'Adatti o molto adatti, tra quelli nuovi' },
+  { key: 'sent', label: 'Inviati su Telegram' },
+];
+
+function Meter({ label, used, max, hint, over }: { label: string; used: number; max: number; hint: string; over: string }) {
+  const share = max > 0 ? used / max : 0;
+  return (
+    <div className="meter-row">
+      <p className="small"><b>{label}:</b> {used} di {max}</p>
+      <span className={`meter${share >= 0.8 ? ' warn' : ''}`} aria-hidden="true"><span style={{ width: `${Math.min(100, share * 100)}%` }} /></span>
+      <p className={`small ${used >= max ? 'mid' : 'muted'}`}>{used >= max ? over : hint}</p>
+    </div>
+  );
+}
+
+export function StatusView(props: {
+  status?: Status;
+  activity?: Activity;
+  live: boolean;
+  profile?: Profile;
+  profilesCount: number;
+  onRefresh: () => void;
+  go: (tab: 'settings' | 'profile') => void;
+}) {
+  const { status, activity, live, profile, profilesCount, onRefresh, go } = props;
   const { busy, msg, run } = useAction();
+  // While the page is open: the counters every minute, the "3 min fa" every half minute
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const data = window.setInterval(onRefresh, 60_000);
+    const time = window.setInterval(() => tick((n) => n + 1), 30_000);
+    return () => {
+      window.clearInterval(data);
+      window.clearInterval(time);
+    };
+  }, [onRefresh]);
   if (!status) return <p className="empty">Caricamento…</p>;
 
   const poll = (source?: string) => run(async () => {
@@ -20,15 +146,18 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
     return [head, skippedText(skipped)].filter(Boolean).join(' ');
   });
 
+  const now = activityLines(activity ?? status.activity, live, SOURCE_LABEL, clock);
+  const { today, week } = status.recent;
+  const quietToday = today.found === 0 && today.evaluated === 0;
+  const notify = profile?.notify;
+  const llmText = !status.llm.healthy ? 'Non risponde: riprovo da solo'
+    : status.llm.state === 'scoring' ? 'Sta lavorando' : 'Pronta, a riposo: la scheda video è libera';
+
   return (
     <section className="status" aria-labelledby="status-title">
       <div className="status-head">
         <h2 id="status-title">Stato</h2>
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void poll()}>
-          <Icon d={ICON.refresh} /> Cerca ora su tutte le fonti
-        </button>
       </div>
-      <StatusText msg={msg} />
 
       {status.problems.length > 0 ? (
         <div className="problems" role="alert">
@@ -39,72 +168,109 @@ export function StatusView({ status, sent, onRefresh }: { status?: Status; sent:
         <p className="all-good"><span className="dot good" aria-hidden="true" /> Tutto funziona: fonti, AI e avvisi rispondono.</p>
       )}
 
-      <dl className="facts-grid">
-        <div>
-          <dt>AI</dt>
-          <dd title="llama-server">
-            <span className={`dot ${status.llm.healthy ? 'good' : 'bad'}`} aria-hidden="true" />
-            {status.llm.healthy ? 'AI pronta' : 'AI non raggiungibile'}
-            <small>{LLM_STATE[status.llm.state]}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>In coda</dt>
-          <dd>{status.pending} {status.pending === 1 ? 'annuncio' : 'annunci'} da valutare</dd>
-        </div>
-        <div>
-          <dt>Telegram</dt>
-          <dd>
-            <span className={`dot ${status.telegram.configured ? 'good' : 'bad'}`} aria-hidden="true" />
-            {status.telegram.configured ? 'Collegato' : 'Non collegato'}
-            {!status.telegram.configured && <small>Token e canale in Impostazioni</small>}
-          </dd>
-        </div>
-        <div>
-          <dt>Inviati su Telegram</dt>
-          <dd>{sent}</dd>
-        </div>
-        <div>
-          <dt>Versione</dt>
-          <dd>v{status.version}</dd>
-        </div>
-      </dl>
+      <div className="status-grid">
+        <div className="status-col">
+          <div className="section">
+            <h3>Adesso</h3>
+            <ul className="now-list">
+              {now.map((l) => (
+                <li key={l.detail} className={`now tone-${l.tone}`}>
+                  <span className={`dot${l.pulse ? ' pulse' : ''}`} aria-hidden="true" />
+                  <span className="now-text">{l.detail}</span>
+                  {l.percent !== null && (
+                    <span className="meter now-bar" aria-hidden="true"><span style={{ width: `${l.percent}%` }} /></span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
 
-      <h3>Fonti</h3>
-      <ul className="sources">
-        {status.sources.map((s) => {
-          // Asked to slow down: a normal pause, not a breakdown
-          const paused = s.pausedUntil !== null && Date.parse(s.pausedUntil) > Date.now();
-          const state = !s.enabled ? 'off' : s.running ? 'running' : paused ? 'paused' : s.lastError ? 'bad' : 'good';
-          return (
-            <li key={s.id} className="source">
-              <div className="source-main">
-                <b>{s.label}</b>
-                <span className={`dot ${state === 'good' ? 'good' : state === 'bad' ? 'bad' : state === 'paused' ? 'mid' : ''}`} aria-hidden="true" />
-                <span className="muted small">
-                  {!s.enabled ? (SOURCES[s.id]?.needsKey ? 'manca la chiave (Impostazioni)' : 'spenta (Impostazioni)')
-                    : s.running ? 'ricerca in corso…'
-                    : [
-                        s.lastRunAt ? `ultima ricerca ${timeAgo(s.lastRunAt)}` : 'mai cercato',
-                        s.lastOkAt && s.lastOkAt !== s.lastRunAt ? `ultima riuscita ${timeAgo(s.lastOkAt)}` : '',
-                        s.lastFound !== null ? `${s.lastFound} trovati` : '',
-                        s.lastNew !== null ? `${s.lastNew} nuovi` : '',
-                        `ogni ${s.pollMinutes >= 120 ? `${Math.round(s.pollMinutes / 60)} ore` : `${s.pollMinutes} min`}`,
-                      ].filter(Boolean).join(' · ')}
-                </span>
-              </div>
-              {s.enabled && !s.running && s.lastError && (
-                <p className={`source-error ${paused ? 'muted' : 'bad'}`} title={s.lastError}>{s.lastError}</p>
-              )}
-              <button type="button" className="btn ghost icon-only" disabled={busy || !s.enabled || s.running}
-                aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={() => void poll(s.id)}>
-                <Icon d={ICON.refresh} />
+          <div className="section">
+            <div className="section-head">
+              <h3>Fonti</h3>
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => void poll()}>
+                <Icon d={ICON.refresh} /> Cerca ora
               </button>
-            </li>
-          );
-        })}
-      </ul>
+            </div>
+            <StatusText msg={msg} />
+            <ul className="sources">
+              {status.sources.map((s) => <SourceRow key={s.id} s={s} busy={busy} onPoll={() => void poll(s.id)} />)}
+            </ul>
+          </div>
+        </div>
 
+        <div className="status-col">
+          <div className="section">
+            <h3>Oggi e ultimi 7 giorni</h3>
+            <table className="recap">
+              <thead><tr><th scope="col"><span className="sr-only">Cosa</span></th><th scope="col">Oggi</th><th scope="col">7 giorni</th></tr></thead>
+              <tbody>
+                {RECAP_ROWS.map((r) => (
+                  <tr key={r.key}><th scope="row">{r.label}</th><td>{today[r.key]}</td><td>{week[r.key]}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            {quietToday && (
+              <p className="muted small">
+                Ancora niente oggi{status.activity.nextSearchAt ? `: la prossima ricerca è ${when(status.activity.nextSearchAt)}` : ''}.
+              </p>
+            )}
+            {profilesCount > 1 && <p className="muted small">Tutti i profili insieme.</p>}
+          </div>
+
+          <div className="section">
+            <h3>AI</h3>
+            <p className="small"><span className={`dot ${status.llm.healthy ? 'good' : 'bad'}`} aria-hidden="true" /> {llmText}</p>
+            {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}
+            <p className="small muted">
+              {status.llm.msPerPosting !== null
+                ? `Circa ${Math.max(1, Math.round(status.llm.msPerPosting / 1000))} secondi per annuncio.`
+                : 'La velocità si vede dopo i primi annunci.'}
+            </p>
+            <button type="button" className="link small" onClick={() => go('settings')}>Cambia modello in Impostazioni</button>
+          </div>
+
+          <div className="section">
+            <h3>Telegram</h3>
+            <p className="small">
+              <span className={`dot ${status.telegram.configured ? 'good' : ''}`} aria-hidden="true" />{' '}
+              {status.telegram.configured ? 'Collegato' : 'Non collegato: token e canale si mettono in Impostazioni.'}
+            </p>
+            {profile && notify && (notify.telegram ? (
+              <>
+                <p className="small">
+                  {notify.digestHour !== undefined
+                    ? `Un riepilogo al giorno alle ${notify.digestHour}`
+                    : `Un messaggio per ogni annuncio da ${notify.minScore} in su`}
+                  {notify.brief ? ' · messaggi essenziali' : ''}
+                </p>
+                <p className="small muted">Ogni lunedì alle {notify.digestHour ?? 9} arriva il riepilogo della settimana.</p>
+              </>
+            ) : (
+              <p className="small muted">
+                Avvisi spenti per {profile.name}:{' '}
+                <button type="button" className="link" onClick={() => go('profile')}>si accendono nel Profilo</button>.
+              </p>
+            ))}
+            {status.telegram.buttonsNote && <p className="small mid">{status.telegram.buttonsNote}</p>}
+          </div>
+
+          {(status.usage.brave || status.usage.adzuna) && (
+            <div className="section">
+              <h3>Limiti gratuiti</h3>
+              {status.usage.brave && (
+                <Meter label="Brave Search, ricerche questo mese" used={status.usage.brave.used} max={status.usage.brave.max}
+                  hint="Servono per le informazioni sulle aziende. Ripartono da zero il primo del mese."
+                  over="Finite per questo mese: fino al primo le aziende si cercano solo sul loro sito e su Wikipedia." />
+              )}
+              {status.usage.adzuna && (
+                <Meter label="Adzuna, ricerche oggi" used={status.usage.adzuna.used} max={status.usage.adzuna.max}
+                  hint="Ripartono da zero a mezzanotte." over="Finite per oggi: Adzuna riprende domani." />
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
