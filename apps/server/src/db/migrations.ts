@@ -253,15 +253,16 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
         [/^Non da remoto: (.*)$/s, 'not-remote'],
         [/^Fuori zona: (.*)$/s, 'out-of-area'],
       ];
-      const reasons = db.prepare('SELECT DISTINCT filter_reason AS reason FROM matches WHERE filter_reason IS NOT NULL').all() as {
-        reason: string;
+      // One pass over the rows (a reason per town would make one table scan each)
+      const rows = db.prepare('SELECT rowid AS id, filter_reason AS reason FROM matches WHERE filter_reason IS NOT NULL').all() as {
+        id: number; reason: string;
       }[];
-      const set = db.prepare('UPDATE matches SET filter_kind = ?, filter_value = ? WHERE filter_reason = ?');
-      for (const { reason } of reasons) {
+      const set = db.prepare('UPDATE matches SET filter_kind = ?, filter_value = ? WHERE rowid = ?');
+      for (const { id, reason } of rows) {
         for (const [re, kind] of rules) {
           const m = re.exec(reason);
           if (!m) continue;
-          set.run(kind, m[1]!, reason);
+          set.run(kind, m[1]!, id);
           break;
         }
       }
