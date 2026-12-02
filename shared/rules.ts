@@ -125,8 +125,18 @@ export function isPartTime(job: { contract?: string | null; title?: string | nul
   return PART_TIME.test(d) && !FULL_TIME.test(d);
 }
 
-// Staffing agencies and aggregators: real companies, but the employer is someone else
-const AGENCIES = /(?:^| )(?:adecco|randstad|gi group|manpower|umana|openjobmetis|synergie|etjca|temporary|orienta|lavoropiu|during|e work|ework|start people|staff spa|maw|tempor|impiegando|jobtech|kelly)(?: |$)/;
+// Staffing agencies and aggregators: real companies, but the employer is someone else. The names are national
+// agencies of the ministry's Albo informatico delle Agenzie per il lavoro (only names that can't be another
+// business: "Quanta" and "Ali" only with their legal form); any company calling itself "agenzia per il lavoro"
+// or "ApL" (not as its first word, "APL Logistics" is a carrier) is one too.
+const AGENCIES = new RegExp(`(?:^| )(?:${[
+  'adecco', 'randstad', 'gi group', 'gigroup', 'manpower', 'experis', 'umana', 'openjobmetis', 'openjob', 'synergie', 'etjca',
+  'temporary', 'orienta', 'lavoropiu', 'lavoro piu', 'during', 'e work', 'ework', 'start people', 'staff s ?p ?a', 'maw',
+  'men at work', 'tempor', 'kelly', 'axl', 'ali s ?p ?a', 'articolo ?1', 'eurointerim', 'generazione vincente', 'humangest',
+  'iziwork', 'injob', 'job ?italia', 'lavorint', 'oasi lavoro', 'quanta s ?p ?a', 'quanta risorse umane', 'trenkwalder',
+  'tempi moderni', 'hays', 'page personnel', 'michael page', 'spring professional', 'hunters group', 'agenzia per il lavoro',
+  'impiegando', 'jobtech',
+].join('|')})(?: |$)|. apl(?: |$)`);
 
 /** A staffing agency: its address is not where the work is */
 export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
@@ -143,6 +153,26 @@ const AUTHORIZATION = /\baut(?:\.|orizzazione)?\s*(?:min(?:\.|isteriale|istero)?
 export function isAuthorizedAgency(company: string | null | undefined, text = ''): boolean {
   return (isStaffingAgency(company) && !AGGREGATORS.test(plain(company))) || AUTHORIZATION.test(text);
 }
+
+// Public bodies and public employment services: their postings (a concorso, a job centre's offer for a
+// business it doesn't name) are not CV harvesting. Only at the start of the name: "La Provincia di Como"
+// is a newspaper, "Bar Comune" a bar.
+const PUBLIC_BODY = new RegExp(`^(?:${[
+  'comune', 'unione dei comuni', 'regione', 'provincia', 'citta metropolitana', 'ministero', 'dipartimento', 'asl', 'asst',
+  'ats', 'ausl', 'usl', 'ulss', 'azienda (?:ospedaliera|sanitaria|socio ?sanitaria|ulss|usl)', 'universita', 'politecnico',
+  'inpa', 'centr[oi] per l impiego', 'cpi', 'istituto comprensivo', 'camera di commercio', 'inps', 'inail',
+  'agenzia delle entrate',
+].join('|')})(?: |$)`);
+
+/** A public administration or a public job centre ("Comune di …", "ASST …", "inPA", "Centro per l'impiego") */
+export const isPublicBody = (name: string | null | undefined) => PUBLIC_BODY.test(plain(name));
+
+/** May this publisher leave the employer unnamed? Authorized agencies and public bodies may (d.lgs. 276/2003, art. 6, 9) */
+export const mayHideEmployer = (publisher: string | null | undefined, text = '') =>
+  isPublicBody(publisher) || isAuthorizedAgency(publisher, text);
+
+/** Postings in COMPANY_WINDOW_DAYS by a publisher that never names the employer: from here, it is collecting CVs */
+export const HARVEST_POSTINGS = 20;
 
 /**
  * Who hires and who published: the employer named in the posting's text wins over the company field

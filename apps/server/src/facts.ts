@@ -13,7 +13,9 @@ when the posting doesn't say something, use null (or an empty list).
   net true for "netto/netti", false for "lordo/lordi/RAL", null when not said.
 - ccnl: the collective agreement named in the posting, short, e.g. "Commercio", "Studi professionali", "Metalmeccanico", "Turismo".
 - level: the CCNL level as written, short: "4° livello" → "4", "3° super" → "3S", "D1" → "D1", "quadro" → "Q".
-- contract: the contract type stated.
+- contract: the contract type stated, one of ${CONTRACT_KINDS.join(', ')} ("a tempo indeterminato" → indeterminato,
+  "a tempo determinato", "6 mesi", "stagionale" → determinato, "tirocinio" → stage); apprendistato only when the posting
+  says "apprendistato".
 - weeklyHours: hours per week when stated (e.g. "part-time 24 ore" → 24).
 - workMode: sede (on site), ibrido (hybrid) or remoto (fully remote), only when stated.
 - experienceYears: minimum years of experience asked ("esperienza di almeno 2 anni" → 2, "anche senza esperienza" → 0).
@@ -30,8 +32,11 @@ when the posting doesn't say something, use null (or an empty list).
   businesses also suggest it); false when Company itself hires; null when unclear.
 Reply with JSON only.`;
 
-/** Facts read with an older prompt are read again (2-3: employer, intermediary) */
-export const FACTS_VERSION = 3;
+/**
+ * Facts read with an older prompt are read again (2-3: employer, intermediary; 4: the contract, which the grammar
+ * turned from "a tempo indeterminato" into the only value starting with "a", "apprendistato")
+ */
+export const FACTS_VERSION = 4;
 
 const nullable = (schema: object) => ({ anyOf: [schema, { type: 'null' }] });
 
@@ -80,7 +85,7 @@ ${clip(job.description ?? '', 5000)}
 ${others.length ? `\nOTHER POSTINGS of ${job.company} in the last weeks:\n${others.slice(0, 8).map((t) => `- ${t}`).join('\n')}` : ''}
 ${forOthers ? `\nNOTE: ${job.company} publishes many postings for different businesses and never names itself in them: it is a recruiter or job site, not the employer (intermediary: true). Describe the employer from the first sentence.` : ''}`;
   const raw = await askJson<Partial<JobFacts>>(SYSTEM, user, 'job_facts', SCHEMA, 500);
-  const facts = cleanFacts(raw, `${job.title}\n${job.description ?? ''}`, job.company);
+  const facts = cleanFacts(raw, `${job.title}\n${job.contract ?? ''}\n${job.description ?? ''}`, job.company);
   if (forOthers && !facts.employer) facts.intermediary = true;
   return facts;
 }
@@ -101,16 +106,32 @@ const BENEFIT_EVIDENCE: Record<(typeof BENEFITS)[number], RegExp> = {
   'Smart working': /smart[\s-]*working|lavoro agile|da remoto|ibrid/i,
 };
 
+/**
+ * Words that must appear in the posting for a contract type to count: the grammar forces one of the listed values
+ * once the model starts writing, so "a tempo indeterminato" came out as "apprendistato" (and an apprenticeship is
+ * blocking from 30 years of age)
+ */
+const CONTRACT_EVIDENCE: Record<(typeof CONTRACT_KINDS)[number], RegExp> = {
+  indeterminato: /indeterminat|\bstabile\b|assunzione diretta/i,
+  determinato: /\bdeterminat|\d+\s*mesi|stagional|sostituzione|maternit|a termine|\btd\b/i,
+  apprendistato: /apprendist/i,
+  stage: /\bstage\b|tirocin|internship/i,
+  somministrazione: /somministr|interinal|tramite agenzia/i,
+  collaborazione: /collaborazion|co\.?co\.?|occasional/i,
+  'partita-iva': /partita\s*iva|p\.?\s?iva|freelance|libero professionist/i,
+};
+
 /** The grammar shapes the answer; checked again in case the server ignored it */
 export function cleanFacts(raw: Partial<JobFacts>, text: string, company?: string | null): JobFacts {
   const int = (v: unknown, min: number, max: number) =>
     typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
   const pick = <T extends string>(v: unknown, list: readonly T[]) => (list.includes(v as T) ? (v as T) : null);
+  const contract = pick(raw.contract, CONTRACT_KINDS);
   return {
     pay: cleanPay(raw.pay),
     ccnl: typeof raw.ccnl === 'string' && !/^(n\/?a|none|null|-*)$/i.test(raw.ccnl.trim()) ? raw.ccnl.trim().slice(0, 40) : null,
     level: normalizeLevel(raw.level),
-    contract: pick(raw.contract, CONTRACT_KINDS),
+    contract: contract && CONTRACT_EVIDENCE[contract].test(text) ? contract : null,
     weeklyHours: int(raw.weeklyHours, 1, 48),
     workMode: pick(raw.workMode, WORK_MODES),
     experienceYears: int(raw.experienceYears, 0, 20),

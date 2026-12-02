@@ -58,7 +58,7 @@ export class LlmTransientError extends Error {}
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
-export const PROMPT_VERSION = 3;
+export const PROMPT_VERSION = 4;
 
 /**
  * Text written by others (postings, web pages) goes inside tags; lines that imitate our own section
@@ -89,9 +89,11 @@ Score from 0 to 100 (the app shows ${SCORE_GREAT}+ as "Molto adatto", ${SCORE_OK
 - 0-${SCORE_OK - 1}: poor fit, or a blocking requirement (required degree/licence/skill the candidate lacks, fluent English required, wrong area, excluded job type).
 Write "reasons" and "redFlags" first, then give the score that follows from them.
 Prefer the candidate's priority-1 track: an equally good fit in a lower-priority track scores about 5-10 points less.
-Be strict about hard requirements stated in the posting. Do not invent facts that are not in the posting.
+Be strict about hard requirements stated in the posting. Do not invent facts that are not in the posting: a language,
+a sector experience or a schedule the posting doesn't ask for is not a gap. Night work means 22:00-06:00: rotating,
+evening or weekend shifts are not night shifts.
 Hard rules (score 20 or less):
-- "Mobilità volontaria", "mobilità esterna" and similar public-sector transfers are only open to people already employed by a public administration. Public competitions ("concorso pubblico", "bando") that require a degree the candidate doesn't have also fail.
+- "Mobilità volontaria", "mobilità esterna" and similar public-sector transfers are only open to people already employed by a public administration. Public competitions ("concorso pubblico", "bando") that require a degree the candidate doesn't have also fail; otherwise a concorso is open to anyone with its stated requirements (it adds an exam): judge it like any posting.
 - Postings reserved to "categorie protette" (L. 68/99) or to people registered in special lists, unless the candidate profile says they qualify.
 - A required degree, professional register, licence or specific certification the CV doesn't show.
 - A senior, managerial or specialist role (engineer, HR manager, accountant with a degree, developer) far above the candidate's experience.
@@ -105,8 +107,9 @@ Separately, rate "trust" from 0 to 100: how genuine and concrete the posting its
 - 15-${TRUST_MIN - 1}: suspicious: no identifiable employer or office, vague or copy-paste duties, one "consulting" company posting many unrelated roles at once (typical CV harvesting or sales lead generation), pay or growth promises too good, "no experience needed" for everything.
 - 0-14: likely scam or disguised commission-only sales / pyramid scheme.
 Use the COMPANY CHECK as evidence. Its own website or a matching Wikipedia page show the business exists; a famous name
-alone does not prove the posting is really theirs (check the contact and the duties fit that business). A company NOT found
-on the map or online means nothing (most small businesses are missing): never mention that in "trustNotes" or "redFlags".
+alone does not prove the posting is really theirs (check the contact and the duties fit that business). The COMPANY CHECK
+lists only what was found: what it doesn't mention (a map entry, a website, other postings) is unknown, not a warning sign
+(most small businesses are missing): never mention its absence in "trustNotes" or "redFlags".
 The contact line matters: an email at the employer's own domain is a good sign; only a free webmail address, only a
 WhatsApp or mobile number, or a request to pay or to send documents before an interview are warning signs.
 When the description is marked as an EXCERPT, the job site cut it: missing details are unknown, never a sign of a vague
@@ -119,11 +122,12 @@ Reachability: judge it only from the distance line and the places listed for the
 say the job is reachable by bus, train or on foot.
 
 Separately, list in "roles" the 1 to 3 roles the posting actually hires for, chosen from the allowed list, most specific first.
+Allowed roles (copy exactly): ${JOB_ROLES.join('; ')}. A role named in the title wins over a generic one.
 Judge them from the duties described in the posting, not from the candidate's wishes and not from the search that found it. Examples:
 "Segretario/a" answers phones and keeps the agenda; "Addetto/a back office" handles orders, documents and data behind the scenes;
 "Impiegato/a amministrativo/a" does invoices and admin paperwork; "Commesso/a" / "Addetto/a vendite" serve customers in a shop;
 any manager, head or coordinator role (HR manager, store manager) is "Responsabile / manager"; engineers, developers,
-nurses and other qualified specialists are "Tecnica / specialista". Use "Altro" only when no listed role fits, and never together with another role.
+nurses and other qualified specialists are "Tecnico/a / specialista". Use "Altro" only when no listed role fits, and never together with another role.
 
 Write "reasons", "redFlags" and "trustNotes" in Italian, each item one short sentence (max ~25 words), never repeating a sentence.
 Refer to the candidate as "${firstName}" or impersonally, never as "la candidata" or "il candidato".

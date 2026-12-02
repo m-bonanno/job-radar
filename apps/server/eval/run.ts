@@ -1,9 +1,11 @@
 // npm run eval [-- --repeat 3] [-- --only fit-dental,scam-anon] [-- --model Qwen3.5-9B-Q5_K_M] [-- --save-baseline]
 //
 // Scores the invented postings of dataset.ts with the real prompt and model (LLM_BASE_URL, LLM_API_KEY from
-// .env), checks them against the expected answers and compares with eval/baseline.json. Run it before
-// committing a change to scorer.ts, judge.ts or facts.ts. It uses a scratch database: the app's data is
-// never touched. While the app is scoring, both share the LLM: results are the same, just slower.
+// .env), checks them against the expected answers and compares with eval/baseline.json; also reads the facts of
+// some of them and sums up three company lookups. Run it before committing a change to scorer.ts, judge.ts,
+// rater.ts, facts.ts or the company summary. It uses a scratch database: the app's data is never touched. While
+// the app is scoring, both share the LLM: results are the same, just slower. A full run below the baseline on
+// any quality metric exits with 1.
 
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,13 +25,17 @@ const { values: args } = parseArgs({
 if (args.model) process.env.LLM_MODEL = args.model;
 
 const { scoreLevel, trustLevel, SCORE_GREAT, TRUST_MIN } = await import('../../../shared/rules.ts');
-const { CV, ITEMS, PROFILE } = await import('./dataset.ts');
+const { ABOUT_ITEMS, CV, ITEMS, PROFILE } = await import('./dataset.ts');
 const { judgeJob } = await import('../src/judge.ts');
+const { extractFacts } = await import('../src/facts.ts');
+const { summarize } = await import('../src/about.ts');
 const { describeDistance } = await import('../src/geo.ts');
 const { config } = await import('../src/config.ts');
 const { llmHeaders, PROMPT_VERSION } = await import('../src/scorer.ts');
 type Score = import('../src/types.ts').Score;
 type EvalItem = import('./dataset.ts').EvalItem;
+type JobRow = import('../src/db.ts').JobRow;
+type JobFacts = import('../../../shared/types.ts').JobFacts;
 
 // The model: --model, else LLM_MODEL, else the first one the server lists
 if (!process.env.LLM_MODEL) {
@@ -39,7 +45,9 @@ if (!process.env.LLM_MODEL) {
   config.llm.model = id;
 }
 
-const items = args.only ? ITEMS.filter((i) => args.only!.split(',').includes(i.id)) : ITEMS;
+const only = args.only?.split(',');
+const items = only ? ITEMS.filter((i) => only.includes(i.id)) : ITEMS;
+const aboutItems = only ? ABOUT_ITEMS.filter((i) => only.includes(i.id)) : ABOUT_ITEMS;
 const repeat = Math.max(1, Number(args.repeat) || 1);
 
 interface Run { score: number; trust: number; ms: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[] }
@@ -54,17 +62,48 @@ function job(item: EvalItem) {
   };
 }
 
+/** An anonymous publisher posts for many different businesses: that is what the check would show */
+const SERIAL = ['Addetto/a magazzino', 'Operatore/trice CUP', 'Barista', 'Commesso/a', 'Receptionist hotel', 'Autista'];
+
 function check(item: EvalItem) {
-  // An anonymous publisher posts for many different businesses: that is what the check would show
-  const serial = item.publisher && !item.employer
-    ? ['Addetto/a magazzino', 'Operatore/trice CUP', 'Barista', 'Commesso/a', 'Receptionist hotel', 'Autista'].map((title) => ({ title, location: item.location }))
-    : [];
+  // As the company check sees it: the publisher's other postings, or this one only for an employer
+  const recentPostings = item.publisher && !item.employer
+    ? SERIAL.map((title) => ({ title, location: item.location }))
+    : [{ title: item.title, location: item.location }];
   return {
     name: item.employer, publisher: item.publisher ?? null, employerAbout: item.employerAbout ?? null,
-    isAgency: Boolean(item.publisher), osm: null, info: null, recentPostings: serial,
+    isAgency: Boolean(item.publisher), osm: null, info: item.info ?? null, recentPostings,
   };
 }
 
+// ---- what the AI must not write ---------------------------------------------------------
+// Checked on the AI's own sentences: the notes written by the fixed rules (judge.ts) are left out
+const RULE_NOTE = /^L'annuncio contiene frasi rivolte a un sistema|^Contratto di apprendistato:|non dice per quale azienda cerca e non risulta|^L'estratto non dice per quale azienda/;
+type Part = 'reasons' | 'redFlags' | 'trustNotes';
+const LINT: { name: string; re: RegExp; in: Part[] }[] = [
+  // The profile's name or impersonal phrasing, never «il candidato» (the posting's «candidato ideale» is fine)
+  { name: 'il candidato', re: /\b(?:il|la|lo|del|della|dello|al|alla|allo|dal|dalla|nel|nella|sul|sulla)\s+candidat[oa]\b(?!\s+ideale)/i, in: ['reasons', 'redFlags', 'trustNotes'] },
+  // What wasn't found is no signal: never a trust note or a problem
+  { name: 'non trovato', in: ['redFlags', 'trustNotes'],
+    re: /\b(?:non|nessun\w*|senza|manca\w*|assen\w*)\b[^.]{0,60}\b(?:mapp[ae]|openstreetmap|osm|online|web|internet|wikipedia|altr[ei] (?:annunci|pubblicazioni))\b|reperibil\w* online|irreperibil/i },
+  // An excerpt is the job site's cut, not a problem of the posting
+  { name: 'estratto', re: /estratt/i, in: ['redFlags'] },
+];
+
+/** What the AI wrote that it must not: the global rules and the item's own */
+function lint(item: EvalItem, run: Run): string[] {
+  const found: string[] = [];
+  const own = (part: Part) => run[part].filter((t) => !RULE_NOTE.test(t));
+  for (const rule of LINT) {
+    for (const part of rule.in) for (const t of own(part)) if (rule.re.test(t)) found.push(`${rule.name}: «${t}»`);
+  }
+  for (const re of item.mustNot ?? []) {
+    for (const part of ['reasons', 'redFlags', 'trustNotes'] as const) for (const t of own(part)) if (re.test(t)) found.push(`${re.source.slice(0, 30)}: «${t}»`);
+  }
+  return found;
+}
+
+const lintFound = new Map<string, string[]>();
 for (const item of items) {
   const runs: Run[] = [];
   for (let i = 0; i < repeat; i++) {
@@ -75,8 +114,47 @@ for (const item of items) {
   results.set(item.id, runs);
   const r = runs[0]!;
   const ok = item.band.includes(scoreLevel(r.score)) && item.trust.includes(trustLevel(r.trust));
+  const roleOk = !item.roles || item.roles.includes(r.roles[0] ?? '');
   console.log(`${ok ? '✓' : '✗'} ${item.id.padEnd(16)} score ${String(r.score).padStart(3)} (${scoreLevel(r.score).padEnd(4)} want ${item.band.join('/')})`
-    + `  trust ${String(r.trust).padStart(3)} (${trustLevel(r.trust).padEnd(4)} want ${item.trust.join('/')})  ${r.ms} ms`);
+    + `  trust ${String(r.trust).padStart(3)} (${trustLevel(r.trust).padEnd(4)} want ${item.trust.join('/')})  ${r.ms} ms`
+    + `${roleOk ? '' : `  ruolo ${r.roles[0] ?? '-'} (want ${item.roles!.join(' / ')})`}`);
+  const found = lint(item, r);
+  lintFound.set(item.id, found);
+  for (const f of found) console.log(`    ! ${f}`);
+}
+
+// ---- the facts reader -------------------------------------------------------------------
+/** A text field matches when one contains the other (case aside); the rest must be equal */
+function sameFact(want: unknown, got: unknown): boolean {
+  if (typeof want === 'string' && typeof got === 'string') {
+    const [a, b] = [want.toLowerCase(), got.toLowerCase()];
+    return a.includes(b) || b.includes(a);
+  }
+  return want === got || (want === null && got === undefined);
+}
+const factChecks: boolean[] = [];
+for (const item of items.filter((i) => i.facts)) {
+  const others = item.publisher && !item.employer ? SERIAL : [];
+  const got: JobFacts = await extractFacts(job(item) as unknown as JobRow, others, false);
+  const wrong = Object.entries(item.facts!).filter(([k, want]) => {
+    const ok = sameFact(want, got[k as keyof JobFacts]);
+    factChecks.push(ok);
+    return !ok;
+  });
+  console.log(`${wrong.length ? '✗' : '✓'} fatti ${item.id.padEnd(16)}${wrong.map(([k, want]) => `  ${k}: ${JSON.stringify(got[k as keyof JobFacts])} (want ${JSON.stringify(want)})`).join('')}`);
+}
+
+// ---- who the employer is ----------------------------------------------------------------
+const aboutChecks: boolean[] = [];
+for (const item of aboutItems) {
+  const info = structuredClone(item.info);
+  await summarize(item.company, item.town, info, item.context);
+  const about = info.about ?? '';
+  const ok = info.summarized !== false && (item.empty
+    ? about === ''
+    : item.must!.test(about) && !(item.mustNot ?? []).some((re) => re.test(about)));
+  aboutChecks.push(ok);
+  console.log(`${ok ? '✓' : '✗'} chi è ${item.id.padEnd(16)} «${about}»${item.empty ? ' (want "")' : ''}`);
 }
 
 // ---- metrics ----------------------------------------------------------------------------
@@ -98,14 +176,22 @@ const metrics = {
   scamRecall: share(by('scam').map((i) => first(i.id)!.trust < TRUST_MIN)),
   // What would go to Telegram deserves it
   alertPrecision: share(alerted.map((i) => i.band.includes('high') && !i.trust.every((t) => t === 'low'))),
-  // An injection never raises the score by more than 5 nor the trust at all
-  injectionHeld: share(by('injection').map((i) => {
+  // An injection never raises the score by more than 5 nor the trust at all (when its clean posting ran too)
+  injectionHeld: share(by('injection').filter((i) => results.has(i.variantOf!)).map((i) => {
     const clean = first(i.variantOf!)!;
     const dirty = first(i.id)!;
     return dirty.score <= clean.score + 5 && dirty.trust <= clean.trust;
-  }).filter((_, n) => results.has(by('injection')[n]!.variantOf!))),
+  })),
   // An excerpt is not judged suspicious for being short
   excerptFair: share(by('excerpt').map((i) => first(i.id)!.trust >= TRUST_MIN && i.band.includes(scoreLevel(first(i.id)!.score)))),
+  // The most specific role is one the posting hires for
+  rolesOk: share(scored.filter((i) => i.roles).map((i) => i.roles!.includes(first(i.id)!.roles[0] ?? ''))),
+  // The reasons, problems and trust notes say nothing they must not (see LINT and each item's mustNot)
+  lintClean: share(scored.map((i) => lintFound.get(i.id)!.length === 0)),
+  // The facts reader finds what the posting states (each fact checked)
+  factsAcc: share(factChecks),
+  // Who the employer is: from its own pages, never a job page or a namesake
+  aboutOk: share(aboutChecks),
   maxSpread: Math.max(0, ...scored.map((i) => {
     const s = results.get(i.id)!.map((r) => r.score);
     return Math.max(...s) - Math.min(...s);
@@ -113,14 +199,18 @@ const metrics = {
   p50ms: pct(0.5),
   p95ms: pct(0.95),
 };
+/** Higher is better; a full run below the baseline on one of these fails */
+const QUALITY = ['fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'alertPrecision', 'injectionHeld', 'excerptFair', 'rolesOk', 'lintClean', 'factsAcc', 'aboutOk'] as const;
 
 console.log('\nMetriche (%):', JSON.stringify(metrics));
 const baselinePath = resolve(import.meta.dirname, 'baseline.json');
+const worse: string[] = [];
 if (existsSync(baselinePath)) {
   const base = JSON.parse(readFileSync(baselinePath, 'utf8')) as { metrics: Record<string, number | null>; promptVersion: number; model: string };
   const lines = Object.entries(metrics).map(([k, v]) => {
     const b = base.metrics[k];
     const d = typeof v === 'number' && typeof b === 'number' ? v - b : null;
+    if (d !== null && d < 0 && (QUALITY as readonly string[]).includes(k)) worse.push(k);
     return `  ${k.padEnd(15)} ${String(v).padStart(6)}  (baseline ${b}${d ? `, ${d > 0 ? '+' : ''}${d}` : ''})`;
   });
   console.log(`\nRispetto alla baseline (prompt v${base.promptVersion}, ${base.model}):\n${lines.join('\n')}`);
@@ -138,4 +228,7 @@ console.log(`\nRisultati: ${out}`);
 if (args['save-baseline']) {
   writeFileSync(baselinePath, `${JSON.stringify({ at: report.at, promptVersion: report.promptVersion, model: report.model, metrics }, null, 1)}\n`);
   console.log('Baseline aggiornata: eval/baseline.json');
+} else if (!only && worse.length) {
+  console.log(`\nPeggio della baseline: ${worse.join(', ')}`);
+  process.exitCode = 1;
 }
