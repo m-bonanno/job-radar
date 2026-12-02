@@ -167,7 +167,7 @@ Docker, ideally a GPU with 8 GB, `./scripts/start.sh`.
 |---|---|---|
 | Jooble | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
 | freehire | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn are skipped |
-| Adzuna | Official API | Optional, free keys for personal job search (`developer.adzuna.com`). Searched within its free limits (80 calls a day); its postings carry the link to Adzuna its terms ask for |
+| Adzuna | Official API | Optional, free keys for personal job search (`developer.adzuna.com`). Searched within its free limits (80 calls a day); a slider in Impostazioni makes it search less often, down to once a day; its postings carry the link to Adzuna its terms ask for |
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
 | Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
 

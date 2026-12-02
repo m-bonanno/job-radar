@@ -200,6 +200,14 @@ export function startPruning(): void {
 export function startPolling(): void {
   sources.forEach((source, i) => {
     const loop = async () => {
+      // The interval may have grown since this timer was set (Adzuna's slider), or a search by hand ran
+      // meanwhile: wait for the rest instead of searching now
+      const last = sourceStatuses().find((r) => r.source === source.id)?.last_run_at;
+      const rest = last ? Date.parse(last) + source.pollMinutes() * 60_000 - Date.now() : 0;
+      if (rest > 60_000) {
+        setTimeout(loop, rest);
+        return;
+      }
       await pollSource(source).catch((err) => log(`[${source.id}]`, err));
       setTimeout(loop, source.pollMinutes() * 60_000);
     };

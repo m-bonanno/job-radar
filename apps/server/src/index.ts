@@ -17,13 +17,14 @@ import { matchesCsv } from './export.ts';
 import { editedLetter, writeLetter } from './letter.ts';
 import { addManualJob } from './manual.ts';
 import { appSettings, telegramToken, updateSettings } from './settings.ts';
+import { adzunaMinMinutes } from './sources/adzuna.ts';
 import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from './models.ts';
 import { geocodeManual, itineraries, resolveWorkplace, startWorkplaces, updateBusMinutes, updateDistance } from './workplace.ts';
 import { addClient, broadcast } from './events.ts';
 import { filterJob } from './filters.ts';
 import { geocodeAddress, homeCoords, recomputeDistances } from './geo.ts';
 import {
-  currentActivity, isRunning, notifyKey, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
+  currentActivity, isRunning, notifyKey, pushActivity, restartRound, runScorer, scorerState, sources, startPolling, startPruning, triggerPoll, wakeScorer,
 } from './pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from './profiles.ts';
 import { llmHealthy } from './scorer.ts';
@@ -109,7 +110,9 @@ app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api
 });
 
 // Keys and switches set from the UI (never sent back: only whether they are set)
-app.get('/api/settings', async () => appSettings());
+/** The settings for the UI, with the shortest Adzuna interval its free limit allows */
+const settingsView = () => appSettings(Math.ceil(adzunaMinMinutes() / 60));
+app.get('/api/settings', async () => settingsView());
 // Channels and groups the bot was added to (to pick the channel without typing its id)
 app.get('/api/telegram/chats', async () => seenChats());
 app.put<{ Body: unknown }>('/api/settings', async (req, reply) => {
@@ -119,7 +122,8 @@ app.put<{ Body: unknown }>('/api/settings', async (req, reply) => {
   // A source just switched on (new key, LinkedIn enabled): search now instead of within the hour
   for (const s of sources) if (s.enabled() && !before.get(s.id)) triggerPoll(s);
   broadcast('status', {});
-  return appSettings();
+  pushActivity();
+  return settingsView();
 });
 
 // AI models: catalog, download (in the background, progress in GET), choice, removal

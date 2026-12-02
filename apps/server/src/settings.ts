@@ -15,6 +15,7 @@ const KEY = {
   telegramChatId: 'secret:telegram.chatId',
   linkedinEnabled: 'option:linkedin.enabled',
   freehireEnabled: 'option:freehire.enabled',
+  adzunaEveryHours: 'option:adzuna.everyHours',
 } as const;
 
 const fromApp = (key: string) => getSetting(key)?.trim() || undefined;
@@ -25,6 +26,11 @@ export const adzunaKeys = () => ({
   appId: fromApp(KEY.adzunaAppId) ?? config.adzuna.appId,
   appKey: fromApp(KEY.adzunaAppKey) ?? config.adzuna.appKey,
 });
+/** Hours between Adzuna searches chosen in the app (null: as often as its free limit allows) */
+export function adzunaEveryHours(): number | null {
+  const h = Number(fromApp(KEY.adzunaEveryHours));
+  return Number.isInteger(h) && h >= 1 && h <= 24 ? h : null;
+}
 export const telegramToken = () => fromApp(KEY.telegramToken) ?? config.telegram.token;
 export const telegramChatId = () => fromApp(KEY.telegramChatId) ?? config.telegram.chatId;
 export function linkedinEnabled(): boolean {
@@ -40,13 +46,16 @@ export function freehireEnabled(): boolean {
 
 const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env' : null);
 
-export function appSettings(): AppSettings {
+/** `adzunaMinHours`: the shortest interval the free limit allows (computed by the source) */
+export function appSettings(adzunaMinHours: number): AppSettings {
   return {
     jooble: { source: source(KEY.joobleKey, config.jooble.apiKey) },
     brave: { source: source(KEY.braveKey, config.brave.apiKey) },
     adzuna: {
       appId: source(KEY.adzunaAppId, config.adzuna.appId),
       appKey: source(KEY.adzunaAppKey, config.adzuna.appKey),
+      everyHours: adzunaEveryHours(),
+      minHours: adzunaMinHours,
     },
     telegram: {
       token: source(KEY.telegramToken, config.telegram.token),
@@ -91,5 +100,11 @@ export function updateSettings(body: unknown): string | undefined {
   if (chat !== undefined) setSetting(KEY.telegramChatId, chat);
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));
   if (typeof b.freehireEnabled === 'boolean') setSetting(KEY.freehireEnabled, String(b.freehireEnabled));
+  if (b.adzunaEveryHours === null) setSetting(KEY.adzunaEveryHours, '');
+  else if (b.adzunaEveryHours !== undefined) {
+    const h = b.adzunaEveryHours;
+    if (!Number.isInteger(h) || h < 1 || h > 24) return 'Ogni quante ore cercare su Adzuna: da 1 a 24';
+    setSetting(KEY.adzunaEveryHours, String(h));
+  }
   return undefined;
 }

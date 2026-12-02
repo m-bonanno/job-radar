@@ -1,7 +1,7 @@
 import { config } from '../config.ts';
 import { getSetting, setSetting } from '../db.ts';
 import { listProfiles } from '../profiles.ts';
-import { adzunaKeys } from '../settings.ts';
+import { adzunaEveryHours, adzunaKeys } from '../settings.ts';
 import { localDay } from '../time.ts';
 import type { RawJob, Source } from '../types.ts';
 import { fetchJson, SourcePausedError, stripHtml, throttle } from './http.ts';
@@ -74,14 +74,18 @@ export function mapAdzunaJob(j: AdzunaJob): RawJob {
   };
 }
 
+/** The shortest interval that keeps all the searches within the daily budget */
+export function adzunaMinMinutes(): number {
+  const queries = listProfiles().reduce((n, p) => n + p.tracks.reduce((m, t) => m + t.queries.length, 0), 0);
+  return Math.max(config.pollMinutes, Math.ceil((queries * 24 * 60) / DAILY_BUDGET));
+}
+
 export const adzuna: Source = {
   id: 'adzuna',
   label: 'Adzuna',
   enabled: () => Boolean(adzunaKeys().appId && adzunaKeys().appKey),
-  pollMinutes: () => {
-    const queries = listProfiles().reduce((n, p) => n + p.tracks.reduce((m, t) => m + t.queries.length, 0), 0);
-    return Math.max(config.pollMinutes, Math.ceil((queries * 24 * 60) / DAILY_BUDGET));
-  },
+  // As often as the free limit allows, or less often if chosen in Impostazioni
+  pollMinutes: () => Math.max(adzunaMinMinutes(), (adzunaEveryHours() ?? 0) * 60),
   pausedUntil: () => (callsToday() >= DAILY_BUDGET ? tomorrow() : 0),
 
   async search(query, profile) {

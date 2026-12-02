@@ -338,7 +338,8 @@ export type SettingSource = 'app' | 'env' | null;
 export interface AppSettings {
   jooble: { source: SettingSource };
   brave: { source: SettingSource };
-  adzuna: { appId: SettingSource; appKey: SettingSource };
+  /** everyHours: chosen interval between searches (null: as often as the free limit allows); minHours: that limit */
+  adzuna: { appId: SettingSource; appKey: SettingSource; everyHours: number | null; minHours: number };
   telegram: { token: SettingSource; chatId: SettingSource };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
   freehire: { enabled: boolean };
@@ -350,6 +351,8 @@ export interface SettingsUpdate {
   braveKey?: string;
   adzunaAppId?: string;
   adzunaAppKey?: string;
+  /** Hours between Adzuna searches, 1–24 (null: as often as the free limit allows) */
+  adzunaEveryHours?: number | null;
   telegramToken?: string;
   telegramChatId?: string;
   linkedinEnabled?: boolean;

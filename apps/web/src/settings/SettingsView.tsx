@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type AppSettings, type SettingSource, type SettingsUpdate } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -51,6 +51,42 @@ function SecretField(props: {
   );
 }
 
+/** "ogni ora", "ogni 6 ore", "una volta al giorno" */
+const everyText = (h: number) => (h >= 24 ? 'una volta al giorno' : h === 1 ? 'ogni ora' : `ogni ${h} ore`);
+
+/**
+ * How often to search on Adzuna: from the shortest interval its free limit allows (computed from the
+ * number of searches) to once a day. At the minimum nothing is stored, so it follows the searches.
+ */
+function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; everyHours: number | null; onSave: (h: number | null) => Promise<void> }) {
+  const min = Math.min(minHours, 24);
+  const [hours, setHours] = useState(Math.max(min, everyHours ?? min));
+  const save = useAction(4000);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const change = (h: number) => {
+    setHours(h);
+    // Saved once the slider stops moving
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save.run(async () => {
+      await onSave(h <= min ? null : h);
+      return 'Salvato.';
+    }), 700);
+  };
+  return (
+    <label className="field">
+      <span>Adzuna: cerca <b>{everyText(hours)}</b>{hours <= min && min < 24 ? ' (il più spesso possibile)' : ''}</span>
+      <input type="range" min={min} max={24} step={1} value={hours} disabled={min >= 24}
+        onChange={(e) => change(Number(e.target.value))} />
+      <small className="hint">
+        Il minimo lo calcola Job Radar dal numero di ricerche, per restare nel limite gratuito di Adzuna (2500 chiamate al
+        mese). Puoi scegliere di cercare meno spesso.
+      </small>
+      <StatusText msg={save.msg} />
+    </label>
+  );
+}
+
 /** Keys and switches: job sources, Telegram, the AI model */
 export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }) {
   const { lanUrls, onChanged } = props;
@@ -85,6 +121,10 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void }
         <SecretField label="Adzuna: App Key" source={settings.adzuna.appKey} placeholder="Incolla l'App Key"
           hint="Adzuna chiede di mostrare un link al suo sito vicino ai suoi annunci: Job Radar lo fa da solo."
           onSave={(v) => update({ adzunaAppKey: v })} />
+        {settings.adzuna.appId && settings.adzuna.appKey && (
+          <AdzunaFrequency minHours={settings.adzuna.minHours} everyHours={settings.adzuna.everyHours}
+            onSave={(h) => update({ adzunaEveryHours: h })} />
+        )}
         <div className="field">
           <span>freehire</span>
           <small className="hint">
