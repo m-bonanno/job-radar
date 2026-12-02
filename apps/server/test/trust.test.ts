@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
 // The database on a scratch folder, and no request ever leaves: fetch is replaced where needed
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
@@ -11,6 +11,7 @@ const { applyRules, claimsNotFound, judgeJob, nameTheCandidate, RULE_NOTES, scru
 const { anonymousPublisher, describeCheck } = await import('../src/company.ts');
 const { looksLikePosting, lookupCompanyInfo } = await import('../src/about.ts');
 const { cleanFacts } = await import('../src/facts.ts');
+const { updateSettings } = await import('../src/settings.ts');
 import type { CompanyCheck } from '../src/company.ts';
 import type { JobRow } from '../src/db.ts';
 import type { Profile, Score } from '../src/types.ts';
@@ -200,5 +201,51 @@ describe('who the employer is (about.ts)', () => {
     assert.equal(info.about, 'Panificio di Rho.');
     assert.equal(info.braveAt, previous.braveAt);
     assert.ok(asked.every((u) => u.includes('wikipedia.org')), asked.join(' '));
+  });
+
+  // Brave's terms: its results make the summary, and are never stored
+  describe('with a Brave Search key', () => {
+    const result = { title: 'Panificio Rossi – Forno a Rho', url: 'https://panificiorossi.example/', description: 'Pane e focacce a Rho dal 1985' };
+    /** Brave finds the bakery, Wikipedia nothing; the AI answers with `llm` */
+    const stub = (llm: () => Response) => {
+      const prompts: string[] = [];
+      globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+        const u = String(url);
+        if (u.startsWith('https://api.search.brave.com/')) return new Response(JSON.stringify({ web: { results: [result] } }), { status: 200 });
+        if (u.includes('wikipedia.org')) return new Response(JSON.stringify({ query: { search: [] } }), { status: 200 });
+        if (u.endsWith('/chat/completions')) {
+          prompts.push(String(init?.body));
+          return llm();
+        }
+        throw new Error(`unexpected request: ${u}`);
+      }) as typeof fetch;
+      return prompts;
+    };
+    const summary = (about: string) => () => new Response(JSON.stringify({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ about }) } }],
+    }), { status: 200 });
+
+    before(() => assert.equal(updateSettings({ braveKey: 'B'.repeat(30) }), undefined));
+
+    it('sums the results up and keeps only the summary', async () => {
+      const prompts = stub(summary('Forno artigianale di Rho, aperto dal 1985.'));
+      const info = await lookupCompanyInfo('Panificio Rossi', 'Rho', 'Presentarsi in negozio', undefined, false, { title: 'Banconista' });
+      assert.match(prompts[0] ?? '', /Pane e focacce a Rho dal 1985/);
+      assert.equal(info.about, 'Forno artigianale di Rho, aperto dal 1985.');
+      assert.equal(info.braveAt, info.checkedAt);
+      assert.equal('web' in info, false);
+      assert.doesNotMatch(JSON.stringify(info), /panificiorossi\.example|focacce/);
+    });
+
+    it('keeps neither the results nor the search when the AI could not sum them up', async () => {
+      stub(() => new Response('loading model', { status: 503 }));
+      const previous = { checkedAt: '2026-01-01T00:00:00Z', about: 'Panificio di Rho.', summarized: true };
+      const info = await lookupCompanyInfo('Panificio Rossi', 'Rho', 'Presentarsi in negozio', previous, true, { title: 'Banconista' });
+      assert.equal('web' in info, false);
+      // Not marked as searched: Brave is asked again later, and the old summary stays meanwhile
+      assert.equal(info.braveAt, undefined);
+      assert.equal(info.about, 'Panificio di Rho.');
+      assert.equal(info.summarized, false);
+    });
   });
 });
