@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -16,8 +17,16 @@ export interface ToolbarFilters {
 
 const MAX_KM = [5, 10, 15, 20, 30];
 
+export interface Tab {
+  id: View;
+  label: string;
+  count?: number;
+  /** The count is of things to do (applications to follow up): amber, and said in full to screen readers */
+  due?: string;
+}
+
 export function JobsToolbar(props: {
-  tabs: { id: View; label: string; count?: number }[];
+  tabs: Tab[];
   view: View;
   onView: (v: View) => void;
   query: string;
@@ -29,6 +38,8 @@ export function JobsToolbar(props: {
   places: [string, number][];
   /** The inbox has the score and trust filters too */
   inbox: boolean;
+  /** At the end of the search row («Aggiungi») */
+  children?: ReactNode;
 }) {
   const { filters: f, defaults: d, onFilters } = props;
   const set = (patch: Partial<ToolbarFilters>) => onFilters({ ...f, ...patch });
@@ -39,14 +50,21 @@ export function JobsToolbar(props: {
     props.inbox && f.minScore !== d.minScore,
     props.inbox && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
+  const sortSelect = (
+    <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+      <option value="score">Più adatti prima</option>
+      <option value="recent">Più recenti prima</option>
+    </select>
+  );
 
   return (
     <div className="toolbar">
       <nav className="tabs" aria-label="Elenchi">
         {props.tabs.map((t) => (
-          <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}>
+          <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}
+            aria-label={t.due && t.count ? `${t.label}, ${t.due}` : undefined}>
             {t.label}
-            {t.count ? <span className="count">{t.count}</span> : null}
+            {t.count ? <span className={`count${t.due ? ' due' : ''}`} title={t.due}>{t.count}</span> : null}
           </button>
         ))}
       </nav>
@@ -58,20 +76,22 @@ export function JobsToolbar(props: {
             value={props.query} onChange={(e) => props.onQuery(e.target.value)} />
         </label>
 
+        {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row */}
         <label className="sort">
           <span className="sr-only">Ordina</span>
-          <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
-            <option value="score">Più adatti prima</option>
-            <option value="recent">Più recenti prima</option>
-          </select>
+          {sortSelect}
         </label>
 
         <Popover className="filters" buttonLabel={changed ? `Filtri, ${changed} attivi` : 'Filtri'}
           button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="badge">{changed}</span>}</>}>
+          <label className="field sort-field">
+            <span>Ordina</span>
+            {sortSelect}
+          </label>
           <label className="field">
-            <span>Ruolo</span>
+            <span>Tipo di lavoro</span>
             <select value={f.track} onChange={(e) => set({ track: e.target.value })}>
-              <option value="all">Tutti i ruoli</option>
+              <option value="all">Tutti i tipi</option>
               {props.profile.tracks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               <option value="other">Altro</option>
             </select>
@@ -108,6 +128,7 @@ export function JobsToolbar(props: {
             Ripristina filtri
           </button>
         </Popover>
+        {props.children}
       </div>
     </div>
   );

@@ -3,26 +3,28 @@ import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { useAction } from '../hooks/useAction.ts';
 
+/** The button in the list's toolbar that opens the form: «Aggiungi un annuncio», «Aggiungi» on a phone */
+export function AddJobButton(props: { open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="btn add-job-toggle" aria-expanded={props.open} aria-label="Aggiungi un annuncio"
+      onClick={props.onToggle}>
+      <Icon d={ICON.plus} /> <span>Aggiungi<span className="add-job-more"> un annuncio</span></span>
+    </button>
+  );
+}
+
 /**
  * "Aggiungi un annuncio": a posting found anywhere (Subito, Indeed, a Facebook group, a newspaper),
  * pasted as text and/or a link. The server reads the link's page once to check and complete it,
  * then the AI scores it like the others.
  */
-export function AddJob(props: { profile: Profile }) {
+export function AddJob(props: { profile: Profile; onClose: () => void; onAdded: (jobId: string) => void }) {
   const { profile } = props;
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState<string[]>([]);
   const add = useAction();
 
-  if (!open) {
-    return (
-      <button type="button" className="btn" onClick={() => setOpen(true)}>
-        <Icon d={ICON.plus} /> Aggiungi un annuncio
-      </button>
-    );
-  }
   return (
     <form className="add-job" aria-label="Aggiungi un annuncio" onSubmit={(e) => {
       e.preventDefault();
@@ -32,7 +34,11 @@ export function AddJob(props: { profile: Profile }) {
         setNotes(r.notes);
         setText('');
         setUrl('');
-        return `Aggiunto: «${r.match.title}». L'AI lo sta valutando: lo trovi tra gli annunci.`;
+        // Kept in the list while it waits for the AI (not folded with the other postings in valutazione)
+        props.onAdded(r.match.jobId);
+        return r.match.status === 'pending'
+          ? `Aggiunto: «${r.match.title}». L'AI lo sta valutando: lo trovi tra gli annunci.`
+          : `Aggiunto: «${r.match.title}». Lo trovi tra gli annunci.`;
       });
     }}>
       <h3>Aggiungi un annuncio trovato altrove</h3>
@@ -53,7 +59,7 @@ export function AddJob(props: { profile: Profile }) {
         <button type="submit" className="btn primary" disabled={add.busy || (!text.trim() && !url.trim())}>
           {add.busy ? 'Leggo l\'annuncio…' : 'Aggiungi'}
         </button>
-        <button type="button" className="btn ghost" onClick={() => { setOpen(false); setNotes([]); }}>Chiudi</button>
+        <button type="button" className="btn ghost" onClick={props.onClose}>Chiudi</button>
       </div>
       {add.msg && <p className={`status-text ${add.msg.ok ? '' : 'bad'}`}>{add.msg.text}</p>}
       {notes.length > 0 && <ul className="add-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}

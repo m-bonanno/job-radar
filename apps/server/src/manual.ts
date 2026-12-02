@@ -115,10 +115,15 @@ export async function addManualJob(profile: Profile, body: unknown): Promise<Man
     salary: out.salary?.trim() || page?.salary,
     contract: out.contract?.trim() || page?.contract,
   };
-  const { row } = upsertJob(raw);
-  // Already found by a source (same title and company): that job is the one to score
+  const { row, twinUpdated } = upsertJob(raw);
+  // Already found by a source (same title and company): that job is the one to score, with this text when
+  // the source gave only an excerpt
   const job = row.duplicate_of ? getJob(row.duplicate_of) ?? row : row;
-  if (job.id !== row.id) notes.push('Lo avevamo già trovato da un\'altra fonte: lo trovi nella lista.');
+  if (job.id !== row.id) {
+    notes.push(twinUpdated
+      ? 'Lo avevamo già trovato da un\'altra fonte, ma solo in parte: ora ha il testo completo e l\'AI lo valuta di nuovo.'
+      : 'Lo avevamo già trovato da un\'altra fonte: lo trovi nella lista.');
+  }
   createMatch(job.id, profile.id, CHOSEN_BY_USER, null);
   // The user chose this job: the rule filters that discarded the source's copy don't apply
   if (getMatch(job.id, profile.id)?.status === 'filtered') {

@@ -1,15 +1,17 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { SCORE_GREAT, SCORE_LABEL } from '../../../../shared/rules.ts';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
-import { bucket, filterMatches, foldPublishers, placeOf, summarize, type Bucket, type Filtered, type ListItem } from '../lib/matches.ts';
+import {
+  bucket, filterMatches, foldPublishers, placeOf, summarize, tabCounts, unfoldPending, type Bucket, type Filtered, type ListItem,
+} from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
-import { AddJob } from './AddJob.tsx';
-import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
+import { AddJob, AddJobButton } from './AddJob.tsx';
+import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
@@ -101,12 +103,15 @@ export function JobsView(props: {
     props.onMatch,
   );
 
-  const summary = useMemo(() => summarize(matches, SCORE_GREAT, filters.minScore, now), [matches, filters.minScore, now]);
-  // The inbox count is what the list shows with the current filters, not every posting found
+  const summary = useMemo(() => summarize(matches, filters.minScore, now), [matches, filters.minScore, now]);
+  // The inbox count is what the list shows with the current filters (not the postings still in valutazione),
+  // not every posting found
   const inboxShown = useMemo(
     () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', now }).list.length,
     [matches, since, filters, now],
   );
+  const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
+  const counts = useMemo(() => tabCounts(matches, followUpDays, now), [matches, followUpDays, now]);
 
   // Places that appear in the current list, for the zone filter (the archive's come with its pages)
   const ownPlaces = useMemo(() => {
@@ -141,7 +146,13 @@ export function JobsView(props: {
   );
   // The archive's jobs in the server's order, without the ones just moved to another list
   const archivedList = useMemo(() => archived.matches.filter((m) => bucket(m, now) === current), [archived.matches, current, now]);
-  const { list, fresh, hiddenByScore, hiddenFluff } = own ?? { list: archivedList, fresh: 0, hiddenByScore: 0, hiddenFluff: 0 };
+  const { list, pending, fresh, hiddenByScore, hiddenFluff } = own ?? { list: archivedList, pending: [], fresh: 0, hiddenByScore: 0, hiddenFluff: 0 };
+  // The postings still in valutazione, folded under one line at the end of "Da vedere" unless shown (the ones
+  // opened in this visit, or just added by hand, stay in view)
+  const [showPending, setShowPending] = useState(false);
+  const waiting = useMemo(() => unfoldPending(pending, kept, showPending), [pending, kept, showPending]);
+  // «Aggiungi un annuncio»: the form below the toolbar; the job added stays in the list while it is scored
+  const [adding, setAdding] = useState(false);
   // Anonymous postings of one publisher folded under its best one (inbox only), unless unfolded
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const items = useMemo<ListItem[]>(
@@ -149,6 +160,14 @@ export function JobsView(props: {
     [list, current, unfolded],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
+  // A card with what goes before and after it (the same slots for every card)
+  const row = (m: Match, before: ReactNode, after: ReactNode) => (
+    <Fragment key={m.jobId}>
+      {before}
+      <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} now={now} />
+      {after}
+    </Fragment>
+  );
   // The archive's jobs not loaded yet: 50 more at a time
   const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
   const loading = inArchive ? archived.loading : !props.loaded;
@@ -159,10 +178,14 @@ export function JobsView(props: {
     setFilters((f) => ({ ...f, track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 }));
   };
 
-  const tabs: { id: View; label: string; count?: number }[] = [
+  // Applications to follow up are counted instead of all of them, in amber: something to do
+  const tabs: Tab[] = [
     { id: 'inbox', label: 'Da vedere', count: props.loaded ? inboxShown : undefined },
-    { id: 'saved', label: 'Salvati' },
-    { id: 'applied', label: 'Candidature' },
+    { id: 'saved', label: 'Salvati', count: props.loaded ? counts.saved : undefined },
+    {
+      id: 'applied', label: 'Candidature', count: props.loaded ? counts.due || counts.applied : undefined,
+      due: counts.due ? `${counts.due} da sollecitare` : undefined,
+    },
     { id: 'archive', label: 'Archivio' },
   ];
 
@@ -173,9 +196,11 @@ export function JobsView(props: {
         query={query} onQuery={setQuery}
         filters={active} defaults={DEFAULTS} onFilters={setFilters}
         profile={profile} places={places} inbox={current === 'inbox'}
-      />
+      >
+        <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} />
+      </JobsToolbar>
 
-      <div className="add-job-row"><AddJob profile={profile} /></div>
+      {adding && <div className="add-job-row"><AddJob profile={profile} onClose={() => setAdding(false)} onAdded={keep} /></div>}
 
       {view === 'inbox' && (summary.great > 0 || summary.today > 0 || summary.sent > 0) && (
         <p className="summary">
@@ -218,7 +243,7 @@ export function JobsView(props: {
       )}
       {loading ? (
         <p className="empty" role="status">Caricamento annunci…</p>
-      ) : list.length === 0 && !(inArchive && archived.failed) && (narrowed || hiddenByScore + hiddenFluff > 0 ? (
+      ) : list.length === 0 && pending.length === 0 && !(inArchive && archived.failed) && (narrowed || hiddenByScore + hiddenFluff > 0 ? (
         <div className="empty">
           <p>
             Nessun annuncio con questi filtri ·{' '}
@@ -232,27 +257,38 @@ export function JobsView(props: {
         </div>
       ))}
 
+      {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione keeps
+          its open details */}
       <ul className="cards">
-        {!loading && items.map(({ m, more }, i) => (
-          <Fragment key={m.jobId}>
-            {fresh > 0 && i === 0 && (
-              <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
-            )}
-            {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
-            <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} now={now} />
-            {more && (
-              <li className="folded">
-                <span>
-                  {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
-                  {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
-                </span>
-                <button type="button" className="btn ghost" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
-                  Mostra
-                </button>
-              </li>
-            )}
-          </Fragment>
-        ))}
+        {!loading && [
+          ...items.map(({ m, more }, i) => row(m, (
+            <>
+              {fresh > 0 && i === 0 && (
+                <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
+              )}
+              {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
+            </>
+          ), more && (
+            <li className="folded">
+              <span>
+                {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
+                {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
+              </span>
+              <button type="button" className="btn ghost" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
+                Mostra
+              </button>
+            </li>
+          ))),
+          waiting.folded > 0 && (
+            <li key="pending-fold" className="folded pending-fold">
+              <span>{plural(waiting.folded, 'annuncio nuovo', 'annunci nuovi')} in valutazione</span>
+              <button type="button" className="btn ghost" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
+                {showPending ? 'Nascondi' : 'Mostra'}
+              </button>
+            </li>
+          ),
+          ...waiting.shown.map((m) => row(m, null, null)),
+        ]}
       </ul>
 
       {!loading && remaining > 0 && (

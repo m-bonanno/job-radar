@@ -63,6 +63,40 @@ describe('database', () => {
     assert.equal(generation(), before + 1);
   });
 
+  it("gives a duplicate's whole text to its twin that has only an excerpt, and has the twin scored again", () => {
+    const snippet = 'Studio medico cerca un/a segretario/a per accoglienza e agenda. '.repeat(4).trim();
+    const whole = `${snippet}\n${'Mansioni: telefono, posta, archivio e fatture. '.repeat(8)}Sede: Via Roma 1, Rho.`;
+    const twin = db.upsertJob(raw(330, { source: 'jooble', company: 'Studio Bianchi', title: 'Segretario/a di studio', description: snippet })).row;
+    db.createMatch(twin.id, 'p', 'q', null);
+    db.db.prepare(`UPDATE matches SET status = 'scored', score = 70 WHERE job_id = ?`).run(twin.id);
+    db.db.prepare(`UPDATE jobs SET facts = '{}' WHERE id = ?`).run(twin.id);
+    const pasted = db.upsertJob({ ...raw(331, { company: 'Studio Bianchi', title: 'Segretario/a di studio', description: whole }), source: 'manual' });
+    assert.equal(pasted.row.duplicate_of, twin.id);
+    assert.equal(pasted.twinUpdated, true);
+    const after = db.getJob(twin.id)!;
+    assert.equal(after.description, whole);
+    assert.equal(after.full_text, 1);
+    assert.equal(after.facts, null);
+    assert.equal((db.db.prepare('SELECT status FROM matches WHERE job_id = ?').get(twin.id) as { status: string }).status, 'pending');
+  });
+
+  it("leaves the twin's text alone when it is whole already, or the duplicate's is not much longer", () => {
+    const text = 'Negozio in centro cerca un/a addetto/a vendite part-time, anche senza esperienza. '.repeat(5).trim();
+    const short = db.upsertJob(raw(340, { source: 'jooble', company: 'Moda Rho', title: 'Addetto/a vendite', description: text })).row;
+    const r = db.upsertJob(raw(341, { company: 'Moda Rho', title: 'Addetto/a vendite', description: `${text} Contratto a termine.`, fullText: true }));
+    assert.equal(r.row.duplicate_of, short.id);
+    assert.equal(r.twinUpdated, false);
+    assert.equal(db.getJob(short.id)!.description, text);
+    const whole = db.upsertJob(raw(342, { company: 'Bar Sole', title: 'Barista', description: 'Bar cerca barista.', fullText: true })).row;
+    const longer = db.upsertJob(raw(343, { company: 'Bar Sole', title: 'Barista', description: text.repeat(2), fullText: true }));
+    assert.equal(longer.row.duplicate_of, whole.id);
+    assert.equal(longer.twinUpdated, false);
+    // A source's excerpt never replaces anything
+    const excerpt = db.upsertJob(raw(344, { source: 'jooble', company: 'Bar Luna', title: 'Barista', description: 'Bar cerca barista.' })).row;
+    assert.equal(db.upsertJob(raw(345, { source: 'jooble', company: 'Bar Luna', title: 'Barista', description: text })).twinUpdated, false);
+    assert.equal(db.getJob(excerpt.id)!.description, 'Bar cerca barista.');
+  });
+
   it('splits the queue into ready postings and ones waiting for a source or for the AI', () => {
     const ids = [400, 401, 402, 403].map((n) => db.upsertJob(raw(n, { title: `Coda ${n}`, company: `Coda ${n}` })).row.id);
     for (const id of ids) db.createMatch(id, 'q', 'q', null);

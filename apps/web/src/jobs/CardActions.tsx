@@ -1,15 +1,15 @@
-import { SCORE_GREAT } from '../../../../shared/rules.ts';
 import { api, type Match, type UserState } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { isGreat } from '../lib/matches.ts';
 
 /** The actions always visible on a card: open, save, not interested (or restore); applied once saved */
 export function CardActions({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
   const { busy, msg, run } = useAction(4000);
   const setState = (s: UserState) => run(async () => onChange(await api.setState(m, s)));
-  // One strong button per screen, not on every card: only the very good matches get it
-  const great = m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT;
+  // One strong button per screen, not on every card: only the very good matches get it, never a suspicious one
+  const great = isGreat(m);
 
   return (
     <div className="card-actions">
@@ -26,6 +26,7 @@ export function CardActions({ m, onChange }: { m: Match; onChange: (m: Match) =>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('hidden')}
             title="Non lo vedrai più tra gli annunci da vedere (lo trovi nell'archivio)">
             <Icon d={ICON.hide} /> <span className="label-wide">Non mi interessa</span>
+            <span className="label-short" aria-hidden="true">Nascondi</span>
           </button>
         </>
       ) : m.userState === 'saved' ? (

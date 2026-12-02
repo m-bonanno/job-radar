@@ -357,6 +357,8 @@ const now = () => new Date().toISOString();
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 const DEDUP_DAYS = 30;
+/** Characters a duplicate's whole text must add to its twin's excerpt to replace it (not just formatting) */
+const TWIN_TEXT_GAIN = 200;
 const KEEP_DAYS = 90;
 
 export { normalize };
@@ -423,8 +425,9 @@ export interface JobRow {
 /**
  * Insert a job if unseen. Returns the stored row and whether it was new. A job stored with only an
  * excerpt gets the whole text when the source now sends it (read again by the AI once, like a page read).
+ * `twinUpdated`: the job is a duplicate whose whole text replaced its twin's excerpt (the twin is scored again).
  */
-export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
+export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdated?: boolean } {
   const id = `${job.source}:${job.sourceId}`;
   // A link from a source is kept only as a web address (never javascript:, data: or file:)
   if (!/^https?:\/\//i.test(job.url)) job = { ...job, url: '' };
@@ -447,8 +450,19 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
   // Older twins don't count: a job reposted months later is a new opening.
   const key = dedupKey(job);
   const twin = db
-    .prepare('SELECT id FROM jobs WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1')
-    .get(key, daysAgo(DEDUP_DAYS)) as { id: string } | undefined;
+    .prepare(`SELECT id, full_text, length(trim(coalesce(description, ''))) AS len FROM jobs
+              WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
+    .get(key, daysAgo(DEDUP_DAYS)) as { id: string; full_text: number; len: number } | undefined;
+  // The duplicate brings the whole text (a source that gives it, or a posting pasted by hand) and the twin
+  // has only an excerpt (Jooble's snippet of the same Indeed or Subito posting): the twin, the one listed
+  // and scored, takes the text and is judged again
+  const text = job.description?.trim() ?? '';
+  const twinUpdated = Boolean(twin && (job.fullText || job.source === 'manual') && twin.full_text !== 1
+    && text.length >= Number(twin.len) + TWIN_TEXT_GAIN);
+  if (twin && twinUpdated) {
+    const profiles = setFullText(twin.id, text);
+    log(`[jobs] ${twin.id}: whole text from its twin ${id} (${text.length} characters), scored again for ${profiles.length} profile(s)`);
+  }
 
   db.prepare(
     `INSERT INTO jobs (id, source, source_id, title, company, company_norm, location, description, url,
@@ -461,7 +475,7 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
   );
   db.prepare('UPDATE jobs SET part_time = ?, full_text = ? WHERE id = ?')
     .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0, id);
-  return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true };
+  return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true, twinUpdated };
 }
 
 export function getJob(id: string): JobRow | undefined {
