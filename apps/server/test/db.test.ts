@@ -75,4 +75,15 @@ describe('database', () => {
     db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true }));
     assert.equal(generation(), before + 1);
   });
+
+  it('marks a short posting whole without scoring it again (only the formatting changed)', () => {
+    const j = db.upsertJob(raw(320, { company: 'Blu', description: 'Cerchiamo un/a barista.' })).row;
+    db.createMatch(j.id, 'p', 'q', null);
+    const generation = () => (db.db.prepare('SELECT generation FROM matches WHERE job_id = ?').get(j.id) as { generation: number }).generation;
+    const before = generation();
+    const up = db.upsertJob(raw(320, { company: 'Blu', description: 'Cerchiamo un/a barista.\n', fullText: true })).row;
+    assert.equal(up.full_text, 1);
+    assert.equal(up.description, 'Cerchiamo un/a barista.');
+    assert.equal(generation(), before);
+  });
 });

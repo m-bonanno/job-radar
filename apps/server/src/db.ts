@@ -364,13 +364,17 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
   const id = `${job.source}:${job.sourceId}`;
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) {
+    if (!job.fullText || existing.full_text === 1) return { row: existing, isNew: false };
     const text = job.description?.trim() ?? '';
-    if (job.fullText && existing.full_text !== 1 && text.length > (existing.description ?? '').trim().length) {
+    const stored = (existing.description ?? '').trim().length;
+    if (isExcerptText(existing.source, stored) && text.length > stored) {
       const profiles = setFullText(id, text);
       log(`[jobs] ${id}: whole text from ${job.source} (${text.length} characters), scored again for ${profiles.length} profile(s)`);
-      return { row: getJob(id)!, isNew: false };
+    } else {
+      // Short enough to have been whole already (only the formatting differs): nothing to judge again
+      db.prepare('UPDATE jobs SET full_text = 1 WHERE id = ?').run(id);
     }
-    return { row: existing, isNew: false };
+    return { row: getJob(id)!, isNew: false };
   }
 
   // Same title and company seen recently (on another source, or reposted): a duplicate.
