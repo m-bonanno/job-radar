@@ -17,6 +17,16 @@ updates:
         dependency-type: production
       tools:
         dependency-type: development
+    ignore:
+      # Node's types follow the Node version the app runs on (24), not the newest one
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # Release tooling: conventional-changelog-conventionalcommits 10 breaks semantic-release 25's notes;
+      # move the two together, by hand, after trying a release
+      - dependency-name: conventional-changelog-conventionalcommits
+        update-types: [version-update:semver-major]
+      - dependency-name: semantic-release
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -38,3 +48,7 @@ updates:
     commit-message:
       prefix: fix
       include: scope
+    ignore:
+      # The image runs Node 24 (type stripping, node:sqlite): a new major is moved to by hand
+      - dependency-name: node
+        update-types: [version-update:semver-major]
