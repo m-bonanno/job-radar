@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -43,6 +43,7 @@ export function JobsToolbar(props: {
 }) {
   const { filters: f, defaults: d, onFilters } = props;
   const set = (patch: Partial<ToolbarFilters>) => onFilters({ ...f, ...patch });
+  const id = useId();
   const changed = [
     f.track !== d.track,
     f.place !== d.place,
@@ -103,18 +104,19 @@ export function JobsToolbar(props: {
               {props.places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
             </select>
           </label>
-          <label className="field">
-            <span>Distanza massima</span>
-            <select value={f.maxKm} onChange={(e) => set({ maxKm: Number(e.target.value) })}>
+          <div className="field">
+            <label htmlFor={`${id}-km`}>Distanza massima</label>
+            <select id={`${id}-km`} value={f.maxKm} aria-describedby={`${id}-km-hint`} onChange={(e) => set({ maxKm: Number(e.target.value) })}>
               <option value={0}>Tutte</option>
               {MAX_KM.map((km) => <option key={km} value={km}>Entro {km} km</option>)}
             </select>
-            <small className="hint">In linea d'aria da casa. Gli annunci senza distanza restano visibili.</small>
-          </label>
+            <small className="hint" id={`${id}-km-hint`}>In linea d'aria da casa. Gli annunci senza distanza restano visibili.</small>
+          </div>
           {props.inbox && (
             <>
               <label className="field">
-                <span>Punteggio minimo: <b>{f.minScore}</b></span>
+                {/* The number is the slider's own value: in the name it would change at every step */}
+                <span>Punteggio minimo: <b aria-hidden="true">{f.minScore}</b></span>
                 <input type="range" min={0} max={100} step={5} value={f.minScore}
                   onChange={(e) => set({ minScore: Number(e.target.value) })} />
               </label>

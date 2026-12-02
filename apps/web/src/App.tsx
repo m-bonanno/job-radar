@@ -13,6 +13,7 @@ import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { revealSection } from './lib/reveal.ts';
+import { pageTitle } from './lib/a11y.ts';
 import type { SectionId } from './lib/sections.ts';
 
 type Tab = 'jobs' | 'profile' | 'settings' | 'status';
@@ -93,6 +94,11 @@ export function App() {
     { id: 'settings', label: 'Impostazioni' },
     { id: 'status', label: 'Stato' },
   ];
+  // The browser tab's title names the section on screen (on load, on a click and on a change of address)
+  const tabLabel = tabs.find((t) => t.id === tab)!.label;
+  useEffect(() => {
+    document.title = pageTitle(tabLabel);
+  }, [tabLabel]);
 
   return (
     <>

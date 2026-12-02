@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type SettingSource, type SettingsUpdate, type TelegramChat,
 } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { readTheme, saveTheme, type Theme } from '../lib/theme.ts';
 import type { Go } from '../lib/sections.ts';
@@ -47,9 +48,12 @@ function SecretField(props: {
   const [values, setValues] = useState(empty);
   const [open, setOpen] = useState(false);
   const save = useAction(6000);
+  const hintId = useId();
   const set = inputs.every((i) => i.source);
   const missing = inputs.filter((i) => !i.source);
   const pair = inputs.length > 1;
+  // Saved or cancelled, the inputs give way to one line: the focus goes to its «Cambia»
+  const change = useReturnFocus(!(set && !open));
 
   const submit = (next: (string | undefined)[], done: string) => void save.run(async () => {
     await onSave(next);
@@ -66,7 +70,7 @@ function SecretField(props: {
           {value && <b>{value}</b>}
           <span className="home-status ok">{setWord} {whereText(inputs.map((i) => i.source))}</span>
           <span aria-hidden="true">·</span>
-          <button type="button" className="link" aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</button>
+          <button type="button" className="link" ref={change} aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</button>
         </p>
         <StatusText msg={save.msg} />
       </div>
@@ -77,6 +81,7 @@ function SecretField(props: {
     const el = (
       <input key={input.label} type="password" autoComplete="off" value={values[i]} autoFocus={open && i === 0}
         placeholder={input.source ? 'Sostituisci…' : input.placeholder} aria-label={pair ? undefined : input.label}
+        aria-describedby={hintId}
         onChange={(e) => {
           const v = e.target.value;
           setValues((vs) => vs.map((old, j) => (j === i ? v : old)));
@@ -102,7 +107,7 @@ function SecretField(props: {
   return (
     <div className="field">
       <span>{label}</span>
-      <small className="hint">{hint}</small>
+      <small className="hint" id={hintId}>{hint}</small>
       {missing.length > 0 && missing.length < inputs.length && (
         <small className="home-status bad">Manca: {missing.map((i) => i.label).join(' e ')}</small>
       )}
@@ -154,6 +159,7 @@ function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; e
   const min = Math.min(minHours, 24);
   const [hours, setHours] = useState(Math.max(min, everyHours ?? min));
   const save = useAction(4000);
+  const id = useId();
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const change = (h: number) => {
@@ -165,17 +171,19 @@ function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; e
       return 'Salvato.';
     }), 700);
   };
+  const value = `${everyText(hours)}${hours <= min && min < 24 ? ' (il più spesso possibile)' : ''}`;
+  // The label names the slider; the value it shows is the slider's own (aria-valuetext), so the name stays the same
   return (
-    <label className="field">
-      <span>Adzuna: cerca <b>{everyText(hours)}</b>{hours <= min && min < 24 ? ' (il più spesso possibile)' : ''}</span>
-      <input type="range" min={min} max={24} step={1} value={hours} disabled={min >= 24}
-        onChange={(e) => change(Number(e.target.value))} />
-      <small className="hint">
+    <div className="field">
+      <label htmlFor={id}>Adzuna: cerca <b aria-hidden="true">{value}</b></label>
+      <input id={id} type="range" min={min} max={24} step={1} value={hours} disabled={min >= 24}
+        aria-valuetext={value} aria-describedby={`${id}-hint`} onChange={(e) => change(Number(e.target.value))} />
+      <small className="hint" id={`${id}-hint`}>
         Il minimo lo calcola Job Radar dal numero di ricerche, per restare nel limite gratuito di Adzuna (2500 chiamate al
         mese). Puoi scegliere di cercare meno spesso.
       </small>
       <StatusText msg={save.msg} />
-    </label>
+    </div>
   );
 }
 
@@ -194,6 +202,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
   const [plan, setPlan] = useState<CompanyRefreshPlan>();
   const [scope, setScope] = useState<CompanyRefreshScope>('good');
   const run = useAction(10_000);
+  const hintId = useId();
   const load = () => api.companyRefreshPlan().then(setPlan).catch(() => undefined);
   useEffect(() => {
     void load();
@@ -208,9 +217,9 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
   if (!plan) return null;
   const n = Math.min(plan.counts[scope], plan.left);
   return (
-    <div className="field">
-      <span>Cerca di nuovo le aziende già trovate</span>
-      <small className="hint">
+    <fieldset className="field" aria-describedby={hintId}>
+      <legend>Cerca di nuovo le aziende già trovate</legend>
+      <small className="hint" id={hintId}>
         Le aziende viste prima della chiave non sono state cercate sul web. Serve una ricerca Brave per azienda: le{' '}
         {monthly} del mese sono distribuite sulle settimane, e questa settimana ne restano {plan.left}. Poi l'AI
         rivaluta i loro annunci con quello che ha trovato.
@@ -234,7 +243,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
       </div>
       <StatusText msg={run.msg} />
       {!plan.running && plan.note && <p className="small status-text bad">{plan.note}</p>}
-    </div>
+    </fieldset>
   );
 }
 
@@ -268,6 +277,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
   const freehire = useAction(6000);
   const linkedin = useAction(6000);
   const braveMonths = useAction(6000);
+  const braveId = useId();
   const { chats, reload: reloadChats } = useTelegramChats(Boolean(settings?.telegram.token));
 
   useEffect(() => {
@@ -400,9 +410,10 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
             distribuite sulle settimane.</>}
           onSave={([key]) => update({ braveKey: key })} />
         {settings.brave.source && (
-          <label className="field">
-            <span>Cerca di nuovo un'azienda su Brave dopo</span>
-            <select className="fit" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
+          <div className="field">
+            <label htmlFor={braveId}>Cerca di nuovo un'azienda su Brave dopo</label>
+            <select id={braveId} className="fit" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
+              aria-describedby={`${braveId}-hint`}
               onChange={(e) => {
                 const months = Number(e.target.value);
                 void braveMonths.run(async () => {
@@ -416,12 +427,12 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
               <option value={12}>1 anno</option>
               <option value={0}>Mai</option>
             </select>
-            <small className="hint">
+            <small className="hint" id={`${braveId}-hint`}>
               Ogni 30 giorni il «chi è» si aggiorna dal sito dell'azienda e da Wikipedia, gratis; Brave solo dopo questo
               tempo. Intanto quello che ha trovato resta nel riassunto.
             </small>
             <StatusText msg={braveMonths.msg} />
-          </label>
+          </div>
         )}
         {settings.brave.source && <CompanyRefresh monthly={settings.brave.monthly} />}
       </div>

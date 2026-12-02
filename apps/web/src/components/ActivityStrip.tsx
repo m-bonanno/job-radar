@@ -55,11 +55,14 @@ export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity;
   return (
     <div className="activity">
       {line && (
-        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={onOpen} aria-label={`${line.text}, apri Stato`}>
+        // Named by the words on screen (the long or the short line, the other one is hidden), so a voice
+        // command that says what it sees reaches it
+        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={onOpen}>
           <span className={`activity-dot${line.pulse ? ' pulse' : ''}`} aria-hidden="true" />
-          <span className="activity-text" aria-hidden="true">
+          <span className="activity-text">
             <span className="long">{line.text}</span>
             <span className="short">{line.short}</span>
+            <span className="sr-only">, apri Stato</span>
           </span>
           {percent !== null && (
             <>

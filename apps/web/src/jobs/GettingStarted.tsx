@@ -69,7 +69,7 @@ export function GettingStarted(props: { profile: Profile; status: Status | undef
           <li key={s.id} className={s.done ? 'done' : ''}>
             <span className="gs-mark" aria-hidden="true">{s.done ? '✓' : ''}</span>
             <div>
-              {s.done ? <span>{s.text}</span> : (
+              {s.done ? <span><span className="sr-only">Fatto: </span>{s.text}</span> : (
                 <button type="button" className="link" onClick={() => go(s.tab, s.section)}>{s.text}</button>
               )}
               {view.required && s.optional && <span className="muted small"> (facoltativo)</span>}

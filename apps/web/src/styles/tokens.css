@@ -16,6 +16,8 @@
   --text: light-dark(#14212b, #e8edf1);
   --muted: light-dark(#46535d, #a9b6c0);
   --faint: light-dark(#a8a59c, #5a6873);
+  /* Placeholders in inputs: 4.5:1 on --panel (the inputs' background), yet lighter than what is typed */
+  --placeholder: light-dark(#6b7176, #8494a0);
   --border: light-dark(#e3e0d8, #22323f);
   --border-strong: light-dark(#cfcbc1, #2f4352);
   /* Edges of inputs, selects and buttons: 3:1 on the panel (WCAG 1.4.11), unlike the dividers above */
