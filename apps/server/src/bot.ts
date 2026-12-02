@@ -8,6 +8,7 @@ import {
 import { broadcast } from './events.ts';
 import { buttonRef } from './refs.ts';
 import { log } from './log.ts';
+import { quietDayMessage } from './messages.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken } from './settings.ts';
@@ -230,7 +231,7 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
     broadcast('jobs', { profileId: profile.id });
   } else {
     // Nothing new is said too: silence would look the same as a radar that stopped
-    await sendTelegram(`📭 Oggi nessun annuncio nuovo sopra la soglia. Il radar funziona: ${jobsSince(new Date(Date.now() - 86_400_000).toISOString())} annunci letti nelle ultime 24 ore.`, undefined, chatOf(profile));
+    await sendTelegram(quietDayMessage(jobsSince(new Date(Date.now() - 86_400_000).toISOString())), undefined, chatOf(profile));
   }
   setSetting(digestKey(profile.id), today);
   return jobs.length > 0;

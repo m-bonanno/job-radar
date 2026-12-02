@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_FOLLOW_UP_DAYS, RESEND_MAX, RESEND_SPACING_S } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -93,9 +93,12 @@ export function TelegramSettings(props: {
               <option value={-1}>Subito, un messaggio per annuncio</option>
               {DIGEST_HOURS.map((h) => <option key={h} value={h}>Un riepilogo al giorno, alle {h}:00</option>)}
             </select>
-            {notify.digestHour !== undefined && (
-              <small className="hint">Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima.</small>
-            )}
+            <small className="hint">
+              {notify.digestHour !== undefined
+                ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
+                : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`}
+              {' '}{SILENCE_HINT}
+            </small>
           </label>
           <label className="check">
             <input type="checkbox" checked={notify.brief ?? false}

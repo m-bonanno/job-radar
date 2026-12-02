@@ -21,6 +21,15 @@ export const localHour = (d: Date): number => parts(d).hour;
 export const localTime = (ms: number | Date): string =>
   new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
 
+/** "oggi alle 09:05", "ieri alle 18:30", "lunedì 30 novembre alle 18:30": a moment up to `now`, in local time */
+export function localWhen(ms: number, now: number = Date.now()): string {
+  const day = localDay(new Date(ms));
+  const at = `alle ${localTime(ms)}`;
+  if (day === localDay(new Date(now))) return `oggi ${at}`;
+  if (day === localDay(new Date(now - 86_400_000))) return `ieri ${at}`;
+  return `${new Date(ms).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TIME_ZONE })} ${at}`;
+}
+
 /** "01/12/2026", in local time */
 export const localDate = (ms: number | Date | string): string =>
   new Date(ms).toLocaleDateString('it-IT', { timeZone: TIME_ZONE });

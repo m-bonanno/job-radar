@@ -1325,6 +1325,11 @@ export function jobsSince(since: string): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE first_seen_at >= ?').get(since) as { n: number }).n;
 }
 
+/** Jobs sent on Telegram to a profile since `since` */
+export function alertsSentSince(profileId: string, since: string): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND notified_at >= ?').get(profileId, since) as { n: number }).n;
+}
+
 export interface WeekStats {
   /** Postings found for the profile since `since` */
   seen: number;

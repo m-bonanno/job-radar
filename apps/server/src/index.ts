@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import Fastify from 'fastify';
-import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
+import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, RESEND_MAX, SCORE_OK, SILENCE_HINT, TRUST_MIN } from '../../../shared/rules.ts';
 import type { ArchiveBucket, ArchivePage, AreaPlaces, Match, MatchList, PollResult, RouteResult, Status, TransitDay } from '../../../shared/types.ts';
 import fastifyStatic from '@fastify/static';
 import { accessHook, isLoopback } from './access.ts';
@@ -503,7 +503,7 @@ app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', 
     await sendTelegram(
       match
         ? jobMessage(match, profile)
-        : `👋 Job Radar collegato. Qui arriveranno i nuovi annunci adatti a ${profile.name} (punteggio ≥ ${profile.notify.minScore}).`,
+        : `👋 Job Radar collegato. Qui arriveranno i nuovi annunci adatti a ${profile.name} (punteggio ≥ ${profile.notify.minScore}).\n${SILENCE_HINT}`,
       undefined,
       chatOf(profile),
     );
