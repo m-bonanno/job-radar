@@ -20,7 +20,9 @@
   padding: 3px 14px 0; color: var(--header-muted); font-weight: var(--fw-medium);
 }
 .nav-item:hover { color: var(--header-text); background: rgb(255 255 255 / 0.06); }
-.nav-item[aria-current='page'] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--amber); }
+/* 'page' on Annunci and Profilo, 'true' on «Gestione» while one of its pages is open */
+.nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--amber); }
+.nav-item .icon { width: 18px; height: 18px; }
 .live { display: inline-flex; padding: 6px; }
 .live .dot { background: rgb(255 255 255 / 0.3); }
 .live.on .dot { background: var(--header-good); }
@@ -71,7 +73,7 @@
   padding: 0 14px; min-height: 42px; color: var(--muted); font-weight: var(--fw-medium);
 }
 .tab:hover { color: var(--text); }
-.tab[aria-pressed='true'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
+.tab[aria-pressed='true'], .tab[aria-current='page'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
 .tab .count {
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); min-width: 20px; text-align: center;
   border-radius: var(--radius-sm); padding: 0 6px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
@@ -79,6 +81,8 @@
 .tab[aria-pressed='true'] .count { color: var(--text); }
 /* Something to do (applications to follow up): amber; plain totals stay neutral */
 .tab .count.due { background: var(--amber); color: var(--on-amber); border-color: transparent; }
+/* The sub-tabs of «Gestione» (Impostazioni, Stato), above its pages */
+.manage-tabs { margin-top: var(--s5); }
 
 .toolbar-row { display: flex; gap: var(--s2); align-items: center; }
 .search { position: relative; flex: 1; display: flex; }
@@ -700,6 +704,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .activity-text .long { display: none; }
   .activity-text .short { display: inline; }
   .activity-bar { flex: 1 1 56px; width: auto; }
+  /* «Gestione» is its gear alone: Annunci and Profilo share the rest of the row */
+  .nav-item.manage { flex: none; padding: 3px var(--s5) 0; }
   .label-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .label-short { display: inline; }
   /* Tone and length of the letter: each label above its choices, which then fit the box */
