@@ -1,5 +1,10 @@
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
+/* The pinned header (desktop) and the bar of unsaved changes never cover what the keyboard moves to */
+@media (min-width: 761px) {
+  html { scroll-padding-top: 108px; }
+}
+html:has(.savebar) { scroll-padding-bottom: 80px; }
 body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 a { color: inherit; }
@@ -14,6 +19,7 @@ button, select, input, textarea {
   padding: 6px 10px;
 }
 select, input:not([type='checkbox'], [type='range']) { min-height: var(--control-h); }
+::placeholder { color: var(--placeholder); opacity: 1; }
 /* Own chevron instead of the browser's, with room on the right */
 select {
   appearance: none;

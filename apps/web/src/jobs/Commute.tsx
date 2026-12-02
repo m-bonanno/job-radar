@@ -4,6 +4,7 @@ import { api, type BusLeg, type Itinerary, type Match, type Profile, type RouteR
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { hhmm, prettyStop, WORKPLACE_SOURCE } from '../lib/transit.ts';
 
 interface Preset {
@@ -159,6 +160,8 @@ function WorkplaceLine(props: { m: Match; workplace: Workplace | null | undefine
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.workSource === 'manual' ? m.workAddress ?? '' : '');
   const save = useAction(5000);
+  // Saved, removed or cancelled: the focus goes back to the link that opened the field
+  const opener = useReturnFocus(editing);
   const submit = (address: string) => save.run(async () => {
     onChange(await api.setWorkplace(m, address));
     setEditing(false);
@@ -187,7 +190,7 @@ function WorkplaceLine(props: { m: Match; workplace: Workplace | null | undefine
           <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Annulla</button>
         </form>
       ) : (
-        <button type="button" className="link" onClick={() => setEditing(true)}>
+        <button type="button" className="link" ref={opener} onClick={() => setEditing(true)}>
           {m.workSource === 'manual' ? 'Modifica indirizzo' : "Scrivi l'indirizzo giusto"}
         </button>
       )}

@@ -4,6 +4,7 @@ import { api, type AppStage, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { plural } from '../lib/format.ts';
 
 /** "2026-12-01" for a date input, in local time */
@@ -22,6 +23,8 @@ export function ApplicationRow(props: { m: Match; followUpDays: number; onChange
   const [notes, setNotes] = useState(app?.notes ?? '');
   const [editing, setEditing] = useState(false);
   const save = useAction(3000);
+  // Saved or cancelled: the focus goes back to «modifica» / «Aggiungi una nota»
+  const opener = useReturnFocus(editing);
   if (!app) return null;
 
   const update = (patch: { at?: string; stage?: AppStage; notes?: string }, done?: string) => save.run(async () => {
@@ -76,10 +79,10 @@ export function ApplicationRow(props: { m: Match; followUpDays: number; onChange
       ) : app.notes ? (
         <p className="application-notes">
           {app.notes}{' '}
-          <button type="button" className="link" onClick={() => setEditing(true)}>modifica</button>
+          <button type="button" className="link" ref={opener} onClick={() => setEditing(true)}>modifica</button>
         </p>
       ) : (
-        <button type="button" className="link small" onClick={() => setEditing(true)}>
+        <button type="button" className="link small" ref={opener} onClick={() => setEditing(true)}>
           <Icon d={ICON.pencil} /> Aggiungi una nota
         </button>
       )}

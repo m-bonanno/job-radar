@@ -59,8 +59,9 @@ export function ModelSettings() {
                 </div>
                 <p className="muted small">{m.description} {gb(m.sizeGb)}.</p>
                 {thisDl && !thisDl.error && (
-                  <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100}
-                    aria-valuenow={Math.round((thisDl.received / thisDl.total) * 100)}>
+                  <div className="progress" role="progressbar" aria-label={`Download di ${m.label}`} aria-valuemin={0} aria-valuemax={100}
+                    aria-valuenow={Math.round((thisDl.received / thisDl.total) * 100)}
+                    aria-valuetext={`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`}>
                     <span style={{ width: `${Math.min(100, (thisDl.received / thisDl.total) * 100)}%` }} />
                     <small>{gb(thisDl.received / 1e9)} di {gb(thisDl.total / 1e9)}</small>
                   </div>

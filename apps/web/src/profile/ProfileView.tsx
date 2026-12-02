@@ -3,6 +3,7 @@ import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { skippedText } from '../lib/constants.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { AreaPicker } from './AreaPicker.tsx';
@@ -76,6 +77,9 @@ export function ProfileView(props: {
   const saving = useAction(6000);
   const rescore = useAction();
   const [confirmRescore, setConfirmRescore] = useState(false);
+  // A confirmation takes its button's place: once answered, the focus goes back to that button
+  const rescoreButton = useReturnFocus(confirmRescore);
+  const deleteButton = useReturnFocus(confirmDelete);
   const [homeWarning, setHomeWarning] = useState<string>();
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
@@ -257,12 +261,12 @@ export function ProfileView(props: {
                   setConfirmRescore(false);
                   return `${count} annunci rimessi in coda per la valutazione.`;
                 })}>Sì, rivaluta</button>
-                <button type="button" className="btn" onClick={() => setConfirmRescore(false)}>Annulla</button>
+                <button type="button" className="btn" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</button>
               </div>
             ) : (
               <div>
                 <button type="button" className="btn" disabled={dirty} title={dirty ? 'Salva prima le modifiche' : undefined}
-                  onClick={() => setConfirmRescore(true)}>Rivaluta tutti gli annunci</button>
+                  ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta tutti gli annunci</button>
               </div>
             )}
             <StatusText msg={rescore.msg} />
@@ -280,10 +284,10 @@ export function ProfileView(props: {
                   await api.deleteProfile(profile.id);
                   onDeleted();
                 })}>Sì, elimina {profile.name}</button>
-                <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>Annulla</button>
+                <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</button>
               </div>
             ) : (
-              <div><button type="button" className="btn" onClick={() => setConfirmDelete(true)}>Elimina il profilo</button></div>
+              <div><button type="button" className="btn" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</button></div>
             )}
             <StatusText msg={remove.msg} />
           </div>

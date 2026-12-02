@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
@@ -13,6 +13,8 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
+import { focusLost, nextInList } from '../lib/a11y.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
 type ArchiveView = 'hidden' | 'old' | 'filtered';
@@ -66,31 +68,54 @@ export function JobsView(props: {
     };
   }, [profile.id]);
 
+  // «Aggiungi un annuncio»: the form below the toolbar; the job added stays in the list while it is scored
+  const [adding, setAdding] = useState(false);
+  // Closed: the focus goes back to its button
+  const addButton = useReturnFocus(adding);
+
+  // The keyboard focus in the list. A card that leaves it (hidden, saved, changed on Telegram) takes the focus
+  // with it, often after its disabled button already dropped it and before the action answers (the live
+  // update comes first): the control that had it and its card are noted here, and the effect after the list
+  // moves a lost focus on
+  const section = useRef<HTMLElement>(null);
+  const focused = useRef<{ el: HTMLElement; jobId: string } | null>(null);
+  const restored = useRef<string | null>(null);
+  const order = useRef<string[]>([]);
+  const noteFocus = (e: FocusEvent<HTMLElement>) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('[data-job]');
+    focused.current = card ? { el: e.target as HTMLElement, jobId: card.dataset.job! } : null;
+    restored.current = null;
+  };
+  const noteBlur = (e: FocusEvent<HTMLElement>) => {
+    const el = e.target as HTMLElement;
+    const to = e.relatedTarget;
+    if (to && e.currentTarget.contains(to as Node)) return; // noteFocus sees where
+    // Gone out of the list, or to nothing with the control still there and usable (a click outside): the
+    // user's choice, not to be undone later. A control being removed or disabled keeps the note
+    window.setTimeout(() => {
+      if (focused.current?.el === el && (to || (el.isConnected && !el.matches(':disabled')))) focused.current = null;
+    });
+  };
+
   // "Non mi interessa" can be taken back for a few seconds
   const [undo, setUndo] = useState<Match | null>(null);
   const change = useCallback((m: Match) => {
-    // A card that leaves the list takes the keyboard focus with it: move it to the next card
-    const card = document.querySelector(`[data-job="${CSS.escape(m.jobId)}"]`);
-    const leaving = card?.contains(document.activeElement) ? card : null;
-    const next = leaving && [...document.querySelectorAll<HTMLElement>('[data-job]')]
-      .find((el) => el !== leaving && (leaving.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
     onChange(m);
     setUndo(m.userState === 'hidden' ? m : null);
-    if (leaving) {
-      requestAnimationFrame(() => {
-        if (document.contains(leaving)) return; // still in the list (e.g. saved while looking at Salvati)
-        next?.querySelector<HTMLElement>('.card-title a, .card-actions .btn')?.focus();
-      });
-    }
   }, [onChange]);
+  // The toast waits while the pointer or the focus is on it
+  const [pausedFor, setPausedFor] = useState<string | null>(null);
+  const paused = undo !== null && pausedFor === undo.jobId;
   useEffect(() => {
-    if (!undo) return;
+    if (!undo || paused) return;
     const t = setTimeout(() => setUndo(null), 7000);
     return () => clearTimeout(t);
-  }, [undo]);
+  }, [undo, paused]);
   const restore = async () => {
     if (!undo) return;
     setUndo(null);
+    // «Annulla» leaves with the toast: the focus goes to the posting once it is back in the list
+    restored.current = undo.jobId;
     onChange(await api.setState(undo, 'new'));
   };
 
@@ -151,8 +176,6 @@ export function JobsView(props: {
   // opened in this visit, or just added by hand, stay in view)
   const [showPending, setShowPending] = useState(false);
   const waiting = useMemo(() => unfoldPending(pending, kept, showPending), [pending, kept, showPending]);
-  // «Aggiungi un annuncio»: the form below the toolbar; the job added stays in the list while it is scored
-  const [adding, setAdding] = useState(false);
   // Anonymous postings of one publisher folded under its best one (inbox only), unless unfolded
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const items = useMemo<ListItem[]>(
@@ -160,6 +183,28 @@ export function JobsView(props: {
     [list, current, unfolded],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
+  // After every drawing, with the cards' order of the one before: a lost focus goes to a posting brought back
+  // with «Annulla»; when the focused card left, to the next card still there (scored or in valutazione, past
+  // the line of the folded ones), else the one before, else the list's tab
+  useEffect(() => {
+    const cards = [...(section.current?.querySelectorAll<HTMLElement>('[data-job]') ?? [])];
+    const ids = cards.map((c) => c.dataset.job!);
+    const before = order.current;
+    order.current = ids;
+    if (!focusLost(document.activeElement, document.body)) return;
+    const target = (id: string | null | undefined) =>
+      (id ? cards[ids.indexOf(id)]?.querySelector<HTMLElement>('.card-title a, .card-actions .btn') : null) ?? null;
+    const back = target(restored.current);
+    if (back) {
+      restored.current = null;
+      back.focus();
+      return;
+    }
+    const f = focused.current;
+    if (!f || ids.includes(f.jobId) || !before.includes(f.jobId)) return;
+    focused.current = null;
+    (target(nextInList(before, ids, f.jobId)) ?? section.current?.querySelector<HTMLElement>('.tabs .tab[aria-pressed="true"]'))?.focus();
+  });
   // A card with what goes before and after it (the same slots for every card)
   const row = (m: Match, before: ReactNode, after: ReactNode) => (
     <Fragment key={m.jobId}>
@@ -190,14 +235,15 @@ export function JobsView(props: {
   ];
 
   return (
-    <section className="jobs" aria-label="Annunci">
+    <section className="jobs" aria-label="Annunci" ref={section} onFocus={noteFocus} onBlur={noteBlur}>
+      <h2 className="sr-only">Annunci: {tabs.find((t) => t.id === view)?.label}</h2>
       <JobsToolbar
         tabs={tabs} view={view} onView={setView}
         query={query} onQuery={setQuery}
         filters={active} defaults={DEFAULTS} onFilters={setFilters}
         profile={profile} places={places} inbox={current === 'inbox'}
       >
-        <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} />
+        <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
       </JobsToolbar>
 
       {adding && <div className="add-job-row"><AddJob profile={profile} onClose={() => setAdding(false)} onAdded={keep} /></div>}
@@ -299,9 +345,12 @@ export function JobsView(props: {
         </p>
       )}
 
+      {/* Always in the page, so screen readers read what is put in it (the toast itself comes and goes) */}
+      <p className="sr-only" role="status">{undo ? hiddenText(undo) : ''}</p>
       {undo && (
-        <div className="toast" role="status">
-          <span>«{undo.title.slice(0, 60)}» nascosto: lo trovi nell'archivio.</span>
+        <div className="toast" onMouseEnter={() => setPausedFor(undo.jobId)} onMouseLeave={() => setPausedFor(null)}
+          onFocus={() => setPausedFor(undo.jobId)} onBlur={() => setPausedFor(null)}>
+          <span aria-hidden="true">{hiddenText(undo)}</span>
           <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
         </div>
       )}
@@ -337,6 +386,9 @@ function ApplicationsSummary({ matches }: { matches: Match[] }) {
   ].filter(Boolean);
   return <p className="summary"><b>{plural(total, 'candidatura', 'candidature')}</b>{parts.length > 0 && ` · ${parts.join(' · ')}`}</p>;
 }
+
+/** The toast after «Non mi interessa» */
+const hiddenText = (m: Match) => `«${m.title.slice(0, 60)}» nascosto: lo trovi nell'archivio.`;
 
 /** " (12)" after an archive list's name, once its count is known and not zero */
 const counted = (n: number | undefined) => (n ? ` (${n})` : '');

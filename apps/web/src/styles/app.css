@@ -62,6 +62,8 @@
 
 /* ---- jobs toolbar ---- */
 .toolbar { display: grid; gap: var(--s3); margin: var(--s5) 0 var(--s3); }
+/* The tab rows scroll sideways on a phone, which would cut a ring drawn outside the tab: inside instead */
+.tabs .tab:focus-visible, .nav .nav-item:focus-visible { outline-offset: -4px; }
 .tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .tab {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -97,7 +99,10 @@
 }
 
 .field { display: grid; gap: 6px; }
-.field > span { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.field > span, .field > label:not(.check), .field > legend { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+/* A group of choices (radio buttons) laid out like the other fields */
+fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .field .narrow { width: 96px; }
 .field select.fit { justify-self: start; max-width: 100%; }
 .check { display: flex; align-items: center; gap: var(--s2); font-weight: var(--fw-medium); }
@@ -158,6 +163,10 @@
 .score-trust { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--bad); line-height: 1.3; }
 .score.working .score-bar span { width: 40%; background: var(--accent); animation: scan 1.1s ease-in-out infinite alternate; }
 @keyframes scan { from { transform: translateX(-70%); } to { transform: translateX(160%); } }
+/* Standing still, a short bar would read as a low score: a faint full one instead */
+@media (prefers-reduced-motion: reduce) {
+  .score.working .score-bar span { width: 100%; opacity: 0.35; }
+}
 
 /* A long link or word in a posting breaks instead of widening the card past a phone's screen */
 .card-body { min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
@@ -169,10 +178,12 @@
   flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.005em;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+/* The clamp would cut the focus ring: the whole title while its link has the keyboard focus */
+.card-title:has(a:focus-visible) { display: block; overflow: visible; }
 .card-title a { text-decoration: none; }
 .card-title a:hover { text-decoration: underline; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
-.card-meta .sent { display: inline-flex; color: var(--faint); }
+.card-meta .sent { display: inline-flex; color: var(--muted); }
 .card-meta .icon { width: 13px; height: 13px; }
 .role-tags { list-style: none; margin: calc(-1 * var(--s1)) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1); }
 .role-tag {
@@ -219,7 +230,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 
 /* Tooltip (components/Tip): readable, on hover, keyboard focus and tap */
 .tip { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: help; border-radius: 3px; }
-.tip.underlined { border-bottom: 1px dotted var(--faint); }
+/* The underline is the only sign of an explanation: 3:1 like other non-text cues (--faint is too light) */
+.tip.underlined { border-bottom: 1px dotted var(--muted); }
 .tip:focus { outline: none; }
 .tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tip-bubble {
@@ -232,9 +244,13 @@ a.source-tag .icon { width: 12px; height: 12px; }
   display: none; max-width: min(340px, calc(100vw - 32px));
 }
 .tip-bubble.end { left: auto; right: 0; }
+/* Over the gap under the word: the pointer can move onto the bubble without closing it */
+.tip-bubble::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 .tip-bubble strong { display: block; margin-bottom: 2px; color: var(--tip-title); font-weight: var(--fw-semibold); }
 .tip:hover .tip-bubble, .tip:focus .tip-bubble { display: block; animation: tip-in 0.12s ease-out; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(-4px); } }
+/* Escape hides it until the pointer or the focus leaves (components/Tip) */
+.tip[data-dismissed] .tip-bubble { display: none; }
 /* Inside a line of text the tooltip flows with it (a flex box would split "· tramite …" into a column) */
 .card-facts .tip { display: inline; }
 
@@ -331,8 +347,9 @@ a.source-tag .icon { width: 12px; height: 12px; }
   display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
-/* Sections other places link to (go(tab, section)): not hidden under the sticky header */
-.section[id] { scroll-margin-top: calc(96px + var(--s4)); }
+/* Sections other places link to (go(tab, section)): a little room above them, on top of html's
+   scroll-padding for the sticky header (base.css) */
+.section[id] { scroll-margin-top: var(--s1); }
 .section h2 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
@@ -667,6 +684,12 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .chip-x { width: 40px; height: 40px; }
   /* No sticky header on phones */
   .section[id] { scroll-margin-top: var(--s4); }
+  /* Tooltips at the bottom of the screen, as wide as it: whole wherever the word is */
+  .tip-bubble, .tip-bubble.end {
+    position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px));
+    width: auto; max-width: none;
+  }
+  .tip-bubble::before { display: none; }
 }
 
 .label-short { display: none; }
