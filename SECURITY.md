@@ -15,10 +15,14 @@ answer within a week; fixes are released as a new version and credited if you wi
   must use `UI_PASSWORD` (HTTP Basic, with a lockout after repeated wrong passwords).
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the
   names of this machine (DNS rebinding).
-- A reverse proxy on the same machine (e.g. `tailscale serve` for HTTPS) is recognised by its forwarding
-  headers (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `Tailscale-User-Login`): those requests need the
-  password too. A proxy that adds none of them would look local, so don't use one of those. There is no
-  `trustProxy`.
+- Only this computer's own browser skips the password: a request from loopback that asks for a loopback name
+  (127.0.0.1, localhost) without proxy headers. A forwarder on the same machine (`tailscale serve`, nginx,
+  socat, an SSH tunnel) needs the password whether or not it adds `X-Forwarded-For`, `Forwarded`, `Via`…,
+  because it asks for another name. The lockout of proxied requests keys on the address the nearest proxy
+  added, with a shared cap of 20 wrong passwords. There is no `trustProxy`.
+- Pages named by postings are fetched only from public addresses (IPv4 and every IPv6 form of a private one
+  are refused), on standard ports, with every redirect checked again.
+- A strict Content-Security-Policy: the page loads only this server's scripts, styles, images and calls.
 - Contributions: CI refuses private folders, keys and tokens (`scripts/check-safety.mjs`, also a pre-commit
   hook that checks the local profiles' names and address); pull requests that touch workflows, dependencies,
   Docker or the access code are flagged for a careful review.
