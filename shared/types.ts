@@ -266,11 +266,19 @@ export type ArchiveBucket = 'hidden' | 'old' | 'filtered';
 
 export type ListSort = 'score' | 'recent';
 
+/**
+ * The quick filters above every list (QUICK_FILTER_TEST in rules.ts): the postings that say where the job is,
+ * who the employer is, what it pays
+ */
+export type QuickFilter = 'address' | 'employer' | 'pay';
+
 /** One page of an archive list, with the same filters as the other lists */
 export interface ArchivePage {
   matches: Match[];
   /** Jobs in this list with these filters (all pages) */
   total: number;
+  /** Jobs of `total` each quick filter keeps (with the quick filters already on) */
+  quickCounts: Record<QuickFilter, number>;
   /** Jobs in each archive list, without filters */
   counts: Record<ArchiveBucket, number>;
   /** Places of the jobs in this list (without filters), most frequent first, for the zone filter */

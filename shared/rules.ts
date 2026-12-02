@@ -1,8 +1,9 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, Match, Shift, TransitDay,
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, Match, QuickFilter, Shift, TransitDay,
 } from './types.ts';
+import { writtenPay } from './pay.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -56,6 +57,35 @@ export function searchText(m: {
 }): string {
   return `${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase();
 }
+
+// ---- the quick filters ------------------------------------------------------------------------
+// One definition for the lists the web UI filters and the archive the server pages: db/functions.ts works out
+// these fields from the columns as the match view does, and asks the same questions in SQL
+
+/** The workplace's address is known (typed by the user, found on the map, written in the posting), not just the town */
+export const hasAddress = (m: Pick<Match, 'workAddress' | 'workSource'>) => m.workAddress !== null && m.workSource !== 'area';
+/** The posting names the employer (employerOf): not one by a recruiter that keeps it anonymous */
+export const namesEmployer = (m: Pick<Match, 'employer'>) => m.employer !== null;
+/** The posting writes the pay (Match.pay is then not estimated from the CCNL) */
+export const writesPay = (m: Pick<Match, 'salary' | 'facts'>) => writtenPay(m) !== null;
+
+/** The quick filters, in the order of their buttons above the list */
+export const QUICK_FILTERS: readonly QuickFilter[] = ['address', 'employer', 'pay'];
+export const QUICK_FILTER_TEST: Record<QuickFilter, (m: Match) => boolean> = {
+  address: hasAddress, employer: namesEmployer, pay: writesPay,
+};
+export const QUICK_FILTER_LABEL: Record<QuickFilter, string> = {
+  address: 'Con indirizzo', employer: 'Azienda indicata', pay: 'Stipendio scritto',
+};
+/** What each one keeps, in a sentence (the button's tooltip) */
+export const QUICK_FILTER_HINT: Record<QuickFilter, string> = {
+  address: "Solo gli annunci con l'indirizzo del posto di lavoro (scritto da te, trovato sulla mappa o nell'annuncio), non solo il paese",
+  employer: "Solo gli annunci che dicono il nome dell'azienda che assume",
+  pay: 'Solo gli annunci che scrivono lo stipendio, non quelli con la stima dal contratto nazionale',
+};
+
+/** Passes every quick filter that is on */
+export const passesQuick = (m: Match, on: readonly QuickFilter[]) => on.every((k) => QUICK_FILTER_TEST[k](m));
 
 /**
  * Roles a posting can hire for: a closed list, so the LLM can only pick real ones (gender-neutral

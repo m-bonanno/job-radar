@@ -89,6 +89,25 @@
 .search .icon { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--faint); }
 .search input { flex: 1; padding-left: 34px; min-width: 0; }
 
+/* «Con indirizzo», «Azienda indicata», «Stipendio scritto»: on/off pills under the search row, with how many
+   postings each keeps. On: a tick and the soft petrol fill, not the colour alone */
+.quick-filters { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.quick-filter {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
+  min-height: 36px; padding: 4px 8px 4px 12px; border-radius: var(--radius-pill);
+  border: 1px solid var(--control-border); background: var(--panel); color: var(--muted);
+  font-size: var(--fs-sm); font-weight: var(--fw-medium);
+}
+.quick-filter:hover { color: var(--text); background: var(--panel-2); }
+.quick-filter[aria-pressed='true'] { color: var(--text); background: var(--accent-soft); border-color: var(--accent); font-weight: var(--fw-semibold); }
+/* The tick is not read out (the button says it is on); older browsers that don't know '/ alt' still draw it */
+.quick-filter[aria-pressed='true']::before { content: '✓'; content: '✓' / ''; color: var(--accent); font-weight: var(--fw-bold); }
+.quick-filter .count {
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); min-width: 20px; text-align: center;
+  border-radius: var(--radius-pill); padding: 0 6px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+}
+.quick-filter[aria-pressed='true'] .count { background: var(--panel); color: var(--text); border-color: transparent; }
+
 .popover { position: relative; }
 .popover-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; width: min(320px, calc(100vw - 32px));
@@ -685,8 +704,15 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .toolbar-row { position: relative; }
   .toolbar-row .popover { position: static; }
   .toolbar-row .sort { display: none; }
-  .toolbar { grid-template-columns: minmax(0, 1fr); }
+  .toolbar { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
   .search { min-width: 0; }
+  /* The quick filters: one row from edge to edge that scrolls sideways, with room for the focus ring, 8px
+     under the search row (and the toolbar 8px nearer the top): the first card stays high on the screen */
+  .quick-filters {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin: -8px calc(-1 * var(--s4)) -4px; padding: 4px var(--s4); scroll-padding-inline: var(--s4);
+  }
+  .quick-filter { min-height: 40px; }
   .popover-panel .sort-field { display: grid; }
   .add-job-more { display: none; }
   /* Fingers: segmented controls, zones, word chips and their × */

@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from 'react';
 import { TRUST_MIN } from '../../../../shared/rules.ts';
-import type { Profile } from '../api.ts';
+import type { Profile, QuickFilter } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
 import type { Sort } from '../lib/matches.ts';
 import type { View } from './JobsView.tsx';
+import { QuickFilters } from './QuickFilters.tsx';
 
 export interface ToolbarFilters {
   sort: Sort;
@@ -38,6 +39,10 @@ export function JobsToolbar(props: {
   places: [string, number][];
   /** The inbox has the score and trust filters too */
   inbox: boolean;
+  /** The quick filters on, how many jobs of the list each keeps (once known), and a change to them */
+  quick: readonly QuickFilter[];
+  quickCounts: Record<QuickFilter, number> | undefined;
+  onQuick: (on: QuickFilter[]) => void;
   /** At the end of the search row («Aggiungi») */
   children?: ReactNode;
 }) {
@@ -132,6 +137,9 @@ export function JobsToolbar(props: {
         </Popover>
         {props.children}
       </div>
+
+      {/* Not inside Filtri: always in view */}
+      <QuickFilters on={props.quick} counts={props.quickCounts} onChange={props.onQuick} />
     </div>
   );
 }
