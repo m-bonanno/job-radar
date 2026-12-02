@@ -56,6 +56,11 @@ export function forgetInBackups(profileId: string): { cleaned: number; removed: 
       rmSync(resolve(path, 'cv', profileId), { recursive: true, force: true });
       continue;
     }
+    // A profile copy left halfway (the app stopped while writing it)
+    if (name === 'profiles.tmp') {
+      rmSync(path, { recursive: true, force: true });
+      continue;
+    }
     if (!name.endsWith('.db')) continue;
     const { atimeMs, mtimeMs } = statSync(path);
     try {

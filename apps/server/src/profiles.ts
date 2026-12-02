@@ -146,14 +146,14 @@ export function removeCv(profile: Profile, file: unknown): Profile | string {
 // out as in private/ (profiles/<id>.json, cv/<id>/), to be put back by hand if it was deleted by mistake;
 // then they are deleted. Its matches leave the database at once (db.ts deleteProfileData, backups.ts).
 
-export const DELETED_DIR = resolve(config.privateDir, '.deleted');
+const DELETED_DIR = resolve(config.privateDir, '.deleted');
 export const KEEP_DELETED_DAYS = 30;
 
 /** "2026-12-02T13-45-00-000Z": a time that can be part of a folder name */
 const stamp = (d: Date) => d.toISOString().replace(/[:.]/g, '-');
 
 /** When a folder in private/.deleted was made, from its name (null: not one of ours) */
-export function deletedAt(name: string): number | null {
+function deletedAt(name: string): number | null {
   const m = /-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(name);
   return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`) : null;
 }

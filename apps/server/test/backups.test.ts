@@ -81,8 +81,11 @@ describe('deleting a profile', () => {
 
   it('removes it from every copy in data/backups, keeping the others and the copies\' dates', () => {
     assert.ok(has(copyPath, 'Nota riservata di anna'));
+    // A profile copy the app was writing when it stopped
+    mkdirSync(resolve(backups, 'profiles.tmp', 'profiles'), { recursive: true });
     assert.deepEqual(forgetInBackups('anna'), { cleaned: 1, removed: 0 });
     assert.equal(has(copyPath, 'Nota riservata di anna'), false);
+    assert.equal(existsSync(resolve(backups, 'profiles.tmp')), false);
     const copy = new DatabaseSync(copyPath, { readOnly: true });
     const rows = copy.prepare('SELECT profile_id FROM matches').all() as { profile_id: string }[];
     assert.deepEqual(rows.map((r) => r.profile_id), ['bruno']);

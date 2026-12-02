@@ -96,10 +96,11 @@ app.get<{ Querystring: { profile?: string; states?: string } }>('/api/export.csv
 app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (req, reply) => {
   const profile = getProfile(req.params.id);
   if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-  const kept = deleteProfile(profile);
+  deleteProfile(profile);
   deleteProfileData(profile.id);
   const { cleaned, removed } = forgetInBackups(profile.id);
-  log(`[profiles] ${profile.id} deleted: file and CVs in ${kept}, ${cleaned} database copies cleaned${removed ? `, ${removed} removed` : ''}`);
+  // Without its id (made from the person's name): the log outlives the profile
+  log(`[profiles] a profile was deleted: ${cleaned} database copies cleaned${removed ? `, ${removed} removed` : ''}`);
   return { ok: true };
 });
 
