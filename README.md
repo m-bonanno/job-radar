@@ -120,7 +120,8 @@ con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-rada
   le spegne.
 - **Le fonti** (Jooble, freehire, Adzuna e LinkedIn se accesi) ricevono le ricerche: lavori e paesi.
 - **Le pagine degli annunci**: per gli annunci con punteggio da 50 in su la pagina originale viene letta una volta,
-  dichiarando chi siamo, per trovare l'indirizzo del posto di lavoro. Mai le pagine di Jooble e di LinkedIn.
+  dichiarando chi siamo, per trovare l'indirizzo del posto di lavoro. Mai le pagine di Jooble e di LinkedIn, né i link
+  di freehire e Adzuna (contano i click per le aziende: un robot ne conterebbe di finti).
 - **Wikipedia** e, con la chiave, **Brave Search** ricevono i nomi delle aziende (Brave anche il paese
   dell'annuncio); i risultati di Brave non vengono conservati, solo il riassunto. Il sito dell'azienda, quando
   l'annuncio lo nomina, viene letto una volta. Un annuncio aggiunto con un link viene letto da quel link.
@@ -165,7 +166,7 @@ Docker, ideally a GPU with 8 GB, `./scripts/start.sh`.
 | Source | Method | Notes |
 |---|---|---|
 | Jooble | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
-| freehire | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Postings it takes from LinkedIn are skipped |
+| freehire | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn are skipped |
 | Adzuna | Official API | Optional, free keys for personal job search (`developer.adzuna.com`). Searched within its free limits (80 calls a day); its postings carry the link to Adzuna its terms ask for |
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
 | Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |

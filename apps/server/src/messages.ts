@@ -2,13 +2,15 @@ import { displayTitle, employerLabel, formatKm, jobMapsUrl, personalize, SCORE_L
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
+import { freehireLink } from './sources/freehire-map.ts';
 
 // What Job Radar writes on Telegram (HTML) and the buttons under a job. No sending here (telegram.ts).
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** A link, only for http(s) URLs; anything else is shown as plain text */
+/** A link, only for http(s) URLs; anything else is shown as plain text. Click counters learn it came from Telegram. */
 export function link(url: string, label: string): string {
+  url = freehireLink(url, 'telegram');
   try {
     const { protocol } = new URL(url);
     if (protocol === 'http:' || protocol === 'https:') return `<a href="${esc(url)}">${label}</a>`;

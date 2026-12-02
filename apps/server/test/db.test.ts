@@ -54,4 +54,25 @@ describe('database', () => {
     db.snoozeReminder(j.id, 'p', -1);
     assert.deepEqual(db.followUpsDue('p', future), [j.id]);
   });
+
+  it('marks a posting that arrives whole', () => {
+    assert.equal(db.upsertJob(raw(300, { company: 'Gialli', description: 'Testo intero', fullText: true })).row.full_text, 1);
+    assert.equal(db.upsertJob(raw(301, { company: 'Gialli', description: 'Anteprima' })).row.full_text, 0);
+  });
+
+  it('replaces a stored excerpt with the whole text once, and has it scored again', () => {
+    const excerpt = 'Ricerchiamo un/a segretario/a per il nostro ufficio. '.repeat(18).trim();
+    const j = db.upsertJob(raw(310, { company: 'Neri', description: excerpt })).row;
+    db.createMatch(j.id, 'p', 'q', null);
+    const generation = () => (db.db.prepare('SELECT generation FROM matches WHERE job_id = ?').get(j.id) as { generation: number }).generation;
+    const before = generation();
+    const whole = `${excerpt}\nSede di lavoro: Via Roma 1, Rho.`;
+    const up = db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true })).row;
+    assert.equal(up.full_text, 1);
+    assert.equal(up.description, whole);
+    assert.equal(generation(), before + 1);
+    // Seen again: nothing changes, no second scoring
+    db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true }));
+    assert.equal(generation(), before + 1);
+  });
 });

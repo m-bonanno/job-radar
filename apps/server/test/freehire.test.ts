@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { asRemote, freehireCities, freehireRemoteGeo, freehireToRaw, type FreehireJob } from '../src/sources/freehire-map.ts';
+import { asRemote, freehireCities, freehireLink, freehireRemoteGeo, freehireToRaw, type FreehireJob } from '../src/sources/freehire-map.ts';
+import { link } from '../src/messages.ts';
 import type { Profile } from '../../../shared/types.ts';
 
 const job = (j: Partial<FreehireJob>): FreehireJob => ({
@@ -19,13 +20,31 @@ describe('freehireToRaw', () => {
     assert.equal(r?.title, 'Segretario/a di direzione');
     assert.equal(r?.location, 'Milano, IT');
     assert.equal(r?.contract, 'Part-time');
-    assert.equal(r?.url, 'https://freehire.me/api/v1/go/segretario-a-di-direzione-abc123?src=web');
+    // freehire counts the click as coming from an API user, not from its own site
+    assert.equal(r?.url, 'https://freehire.me/api/v1/go/segretario-a-di-direzione-abc123?src=api');
     assert.match(r!.description!, /^Ricerchiamo un\/a segretario\/a\.\nSede: Milano$/);
+    assert.equal(r?.fullText, true);
   });
 
-  it('drops postings freehire took from LinkedIn, and ones without a link', () => {
+  it('keeps the plain text of the agent search as it is', () => {
+    const text = 'Cerchiamo un/a impiegato/a.\n\n\n\nRequisiti:\n- diploma <3 anni di esperienza>  \n- Excel';
+    const r = freehireToRaw(job({ description: text }));
+    assert.equal(r?.description, 'Cerchiamo un/a impiegato/a.\n\nRequisiti:\n- diploma <3 anni di esperienza>\n- Excel');
+    assert.equal(freehireToRaw(job({ description: '' }))?.fullText, false);
+  });
+
+  it('drops postings freehire took from LinkedIn; without a redirect it links the posting on freehire', () => {
     assert.equal(freehireToRaw(job({ source: 'linkedin' })), undefined);
-    assert.equal(freehireToRaw(job({ url: '', apply_url: '' })), undefined);
+    assert.equal(freehireToRaw(job({ url: '', apply_url: '' }))?.url, 'https://freehire.me/jobs/segretario-a-di-direzione-abc123');
+  });
+});
+
+describe('freehire links', () => {
+  it('say where the click comes from, and leave other links alone', () => {
+    const go = 'https://freehire.me/api/v1/go/abc?src=api';
+    assert.equal(freehireLink(go, 'telegram'), 'https://freehire.me/api/v1/go/abc?src=telegram');
+    assert.equal(freehireLink('https://example.com/job?src=web', 'telegram'), 'https://example.com/job?src=web');
+    assert.match(link(go, 'Apri'), /href="https:\/\/freehire\.me\/api\/v1\/go\/abc\?src=telegram"/);
   });
 });
 

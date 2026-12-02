@@ -9,7 +9,9 @@ import { fetchText, HttpError, throttle } from './http.ts';
 // which is what a Job Radar install is. It aggregates company career pages (Teamtailor, Workday,
 // inRecruiting…) and also LinkedIn: those are excluded here, LinkedIn being an opt-in source of its own.
 
-const SEARCH = 'https://freehire.me/api/v1/jobs/search';
+// The agent search: same filters as /jobs/search, but each posting has its whole description instead of
+// the ~1000-character preview, so the AI reads the full text and no posting page needs to be opened
+const SEARCH = 'https://freehire.me/api/v1/agent/jobs/search';
 const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
 /** Postings first seen by freehire in the last days (polled hourly: a week covers restarts and pauses) */
 const OPEN_WITHIN_DAYS = 7;
@@ -44,6 +46,7 @@ function baseParams(query: string): URLSearchParams {
     open_within_days: String(OPEN_WITHIN_DAYS),
     sort: 'posted_at',
     limit: '100',
+    description_format: 'text',
   });
 }
 

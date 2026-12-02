@@ -21,7 +21,7 @@ Keep the code generic: no names, places or preferences of a specific candidate i
 
 - `private/` (CVs, `profiles/*.json` incl. the home address and coordinates) and `data/` (SQLite DB, timetable PDFs and derived data) are git-ignored.
 - `.env` holds secrets (Telegram token, Jooble key, UI password): never print their values.
-- The CV text goes only to the local LLM. The home address is looked up once on OpenStreetMap when it is set; after that only its coordinates are kept, locally, and distances and routing are computed here. Company names, workplace addresses, town and bus-stop names may go to OpenStreetMap (background lookups at most one every 15 s); company names (and the job's town) to Wikipedia and, with the user's key, Brave Search (results not stored, only the summary); the company's own site and the original posting page (never Jooble's or LinkedIn's) are read once, with the project User-Agent, through `safeFetch`. Telegram receives the alerts (brief mode, the default for new profiles: no AI reasons). Keep README's «Privacy» section in sync with any new outbound request.
+- The CV text goes only to the local LLM. The home address is looked up once on OpenStreetMap when it is set; after that only its coordinates are kept, locally, and distances and routing are computed here. Company names, workplace addresses, town and bus-stop names may go to OpenStreetMap (background lookups at most one every 15 s); company names (and the job's town) to Wikipedia and, with the user's key, Brave Search (results not stored, only the summary); the company's own site and the original posting page (never Jooble's or LinkedIn's, nor freehire's or Adzuna's click-counting links) are read once, with the project User-Agent, through `safeFetch`. Telegram receives the alerts (brief mode, the default for new profiles: no AI reasons). Keep README's «Privacy» section in sync with any new outbound request.
 
 ## Running
 
@@ -35,7 +35,7 @@ Keep the code generic: no names, places or preferences of a specific candidate i
 - Indeed is deliberately not used (bot check: we never bypass bot protection).
 - LinkedIn: off by default (`LINKEDIN_ENABLED=true` in `.env` turns it on; the owner's install has it on). Public logged-out pages only, low frequency, backs off on 429/999/403/authwall.
 - Jooble: Italian key, host `it.jooble.org`; searches spaced 3-4 s apart (it answers 429 to bursts).
-- freehire.me: public API, no key, on by default; keyless use is allowed for personal, self-run tools. Skip its LinkedIn-sourced postings. Identify with the project User-Agent.
+- freehire.me: public API, no key, on by default; keyless use is allowed for personal, self-run tools. Skip its LinkedIn-sourced postings. Identify with the project User-Agent. `/agent/jobs/search` gives the whole description (`/jobs/search` only a preview). Its `apply_url` is a click-counting redirect: `src=api` in the app, `src=telegram` in messages, never fetched by the app (nor Adzuna's links).
 - Adzuna: official API, optional (keys in Impostazioni or `.env`), at most 80 calls a day (the free plan allows 2500 a month); its terms ask for the link to Adzuna wherever its postings appear (`SOURCES` in `shared/sources.ts` drives it). New sources: `apps/server/src/sources/README.md`.
 - Subito, Bakeca and Indeed actively block automated clients (403, bot checks): never crawl them.
 

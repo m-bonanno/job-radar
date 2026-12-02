@@ -32,20 +32,46 @@ export function freehireCities(profile: Profile): string[] {
   return names.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase())).slice(0, MAX_CITIES);
 }
 
+/** Where a freehire link is handed out: its redirect counts the click under this name */
+export type FreehireSurface = 'api' | 'telegram';
+
+const GO_LINK = /^https:\/\/freehire\.me\/api\/v1\/go\//;
+
+/**
+ * freehire's apply links are redirects that count the click and say where it came from (`src`): the
+ * app's own page is `api`, a Telegram message `telegram`. Other links are returned unchanged.
+ */
+export function freehireLink(url: string, surface: FreehireSurface): string {
+  if (!GO_LINK.test(url)) return url;
+  const u = new URL(url);
+  u.searchParams.set('src', surface);
+  return u.toString();
+}
+
+/** The agent search sends plain text (description_format=text); HTML only if the format was not applied */
+function descriptionText(d: string | null | undefined): string | undefined {
+  if (!d?.trim()) return undefined;
+  if (/<\/?(p|br|li|ul|div|b|strong|h\d)\b[^>]*>/i.test(d)) return stripHtml(d);
+  return d.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function freehireToRaw(j: FreehireJob): RawJob | undefined {
   if (!j.public_slug || !j.title || j.source === 'linkedin') return undefined;
-  const link = j.url || j.apply_url;
-  if (!link) return undefined;
+  // The employer's page (paid plans only), else freehire's redirect to it, else the posting on freehire
+  const link = j.url || (j.apply_url ? freehireLink(j.apply_url, 'api') : `https://freehire.me/jobs/${encodeURIComponent(j.public_slug)}`);
+  const description = descriptionText(j.description);
   return {
     source: 'freehire',
     sourceId: j.public_slug,
     title: j.title.trim(),
     company: j.company?.trim() || undefined,
     location: j.location?.replace(/\s+/g, ' ').trim() || undefined,
-    description: stripHtml(j.description ?? undefined),
+    description,
     url: link,
     postedAt: j.posted_at ?? j.created_at ?? undefined,
     contract: EMPLOYMENT[j.enrichment?.employment_type ?? ''],
+    // The agent search serves the whole description, not the search preview
+    fullText: description !== undefined,
   };
 }
 

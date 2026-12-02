@@ -14,6 +14,8 @@ export interface RawJob {
   postedAt?: string;
   salary?: string;
   contract?: string;
+  /** The description is the whole posting, not a preview (the source said so) */
+  fullText?: boolean;
 }
 
 export interface Source {

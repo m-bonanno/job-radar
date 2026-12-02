@@ -15,7 +15,9 @@ source needs no change in the UI.
      `SourcePausedError` when the source says to slow down (429) so the pause is shown and respected.
 3. **Respect the source**: official APIs first; identify with `USER_AGENT` from `config.ts`; never bypass a
    bot check or a login; if the terms ask for an attribution, add it to `SOURCES` (cards, footer and Telegram
-   show it).
+   show it). Ask for the whole description when the API offers it (set `fullText` on the `RawJob`): the AI
+   judges an excerpt worse. If the posting links are click-counting redirects, add their host to `NOT_READ` in
+   `workplace.ts` so the app never opens them by itself.
 4. **Test the mapping** with a fixture in `test/fixtures/` (invented postings in the documented shape) and a test
    like `test/adzuna.test.ts`.
 5. **Document it**: README («Sources» table, «Privacy» if something new leaves the computer), `.env.example`

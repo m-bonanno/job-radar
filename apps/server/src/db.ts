@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { normalize } from './text.ts';
+import { log } from './log.ts';
 import { resolve } from 'node:path';
 import { config, VERSION } from './config.ts';
 import { COMPANY_WINDOW_DAYS, employerOf, isExcerptText, isPartTime, isStaffingAgency, ROLE_RENAMES } from '../../../shared/rules.ts';
@@ -255,6 +256,15 @@ const MIGRATIONS: { version: number; name: string; up: () => void }[] = [
       addColumn('jobs', 'full_text', 'INTEGER NOT NULL DEFAULT 0');
     },
   },
+  {
+    version: 4,
+    name: 'freehire links say they come from the app',
+    up: () => {
+      // freehire's redirects count clicks by origin: the app's links are `src=api`, not freehire's own `web`
+      db.exec(`UPDATE jobs SET url = replace(url, 'src=web', 'src=api')
+               WHERE source = 'freehire' AND url LIKE 'https://freehire.me/api/v1/go/%src=web%'`);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 1;
@@ -346,11 +356,22 @@ export interface JobRow {
   full_text?: number;
 }
 
-/** Insert a job if unseen. Returns the stored row and whether it was new. */
+/**
+ * Insert a job if unseen. Returns the stored row and whether it was new. A job stored with only an
+ * excerpt gets the whole text when the source now sends it (read again by the AI once, like a page read).
+ */
 export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
   const id = `${job.source}:${job.sourceId}`;
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
-  if (existing) return { row: existing, isNew: false };
+  if (existing) {
+    const text = job.description?.trim() ?? '';
+    if (job.fullText && existing.full_text !== 1 && text.length > (existing.description ?? '').trim().length) {
+      const profiles = setFullText(id, text);
+      log(`[jobs] ${id}: whole text from ${job.source} (${text.length} characters), scored again for ${profiles.length} profile(s)`);
+      return { row: getJob(id)!, isNew: false };
+    }
+    return { row: existing, isNew: false };
+  }
 
   // Same title and company seen recently (on another source, or reposted): a duplicate.
   // Older twins don't count: a job reposted months later is a new opening.
@@ -368,7 +389,8 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean } {
     job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
     job.contract ?? null, key, twin?.id ?? null, now(),
   );
-  db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, id);
+  db.prepare('UPDATE jobs SET part_time = ?, full_text = ? WHERE id = ?')
+    .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0, id);
   return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true };
 }
 
