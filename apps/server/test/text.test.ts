@@ -24,9 +24,9 @@ describe('mayHaveStreet', () => {
 
 describe('mentionsPlace', () => {
   it('finds the town as a whole word, whatever the case and accents', () => {
-    assert.equal(mentionsPlace('Con Way Perugia - Servizi logistici', 'Perugia'), true);
-    assert.equal(mentionsPlace('Con-way Inc., Ann Arbor, Michigan', 'Perugia'), false);
-    assert.equal(mentionsPlace('Il dialetto perugino', 'Perugia'), false);
+    assert.equal(mentionsPlace('Rossi Logistica Bergamo - Servizi logistici', 'Bergamo'), true);
+    assert.equal(mentionsPlace('Rossi Logistics Inc., Ann Arbor, Michigan', 'Bergamo'), false);
+    assert.equal(mentionsPlace('Il dialetto bergamasco', 'Bergamo'), false);
     assert.equal(mentionsPlace('Sede a Città di Castello', 'Citta di Castello'), true);
   });
 });
