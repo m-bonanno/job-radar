@@ -199,6 +199,8 @@ export interface Match {
   /** The employer's own website and Wikipedia page, when found */
   companySite: string | null;
   companyWiki: string | null;
+  /** When Brave Search was asked about the employer (its logo on the card), null when never */
+  companyBraveAt: string | null;
   /** Postings by the same company in the last COMPANY_WINDOW_DAYS days */
   companyPostings: number;
   telegramMessageId: number | null;

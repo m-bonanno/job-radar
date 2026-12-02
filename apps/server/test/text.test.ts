@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mayHaveStreet, normalize } from '../src/text.ts';
+import { mayHaveStreet, mentionsPlace, normalize } from '../src/text.ts';
 
 describe('mayHaveStreet', () => {
   const may = (s: string) => mayHaveStreet(normalize(s));
@@ -19,5 +19,14 @@ describe('mayHaveStreet', () => {
 
   it('still finds an address next to those phrases', () => {
     assert.equal(may('Inviare il CV via email. Lavoro in Via Garibaldi 3'), true);
+  });
+});
+
+describe('mentionsPlace', () => {
+  it('finds the town as a whole word, whatever the case and accents', () => {
+    assert.equal(mentionsPlace('Con Way Perugia - Servizi logistici', 'Perugia'), true);
+    assert.equal(mentionsPlace('Con-way Inc., Ann Arbor, Michigan', 'Perugia'), false);
+    assert.equal(mentionsPlace('Il dialetto perugino', 'Perugia'), false);
+    assert.equal(mentionsPlace('Sede a Città di Castello', 'Citta di Castello'), true);
   });
 });

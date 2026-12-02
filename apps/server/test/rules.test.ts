@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, employerOf, isPartTime, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, employerOf, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import { apprenticeshipProblem, isApprenticeship } from '../../../shared/rules.ts';
@@ -94,6 +94,16 @@ describe('travel', () => {
   });
 });
 
+describe('looksLikeDescription', () => {
+  it('tells a description from a name', () => {
+    assert.equal(looksLikeDescription('Azienda attiva nel settore delle forniture energetiche'), true);
+    assert.equal(looksLikeDescription('agenzia di pubbliche relazioni e comunicazione'), true);
+    assert.equal(looksLikeDescription('Studio Legale Bianchi e Associati'), false);
+    assert.equal(looksLikeDescription('la bottega del pane srl'), false);
+    assert.equal(looksLikeDescription('Bar Centrale'), false);
+  });
+});
+
 describe('employerOf', () => {
   const facts = (f: Partial<JobFacts>): JobFacts => ({
     pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
@@ -104,6 +114,10 @@ describe('employerOf', () => {
   it('names the employer written in the text, with the site that published it', () => {
     assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ employer: 'Biba', intermediary: true }) }),
       { employer: 'Biba', publisher: 'Atlas', employerAbout: null });
+  });
+  it('reads a description written as the name as an employer not named', () => {
+    assert.deepEqual(employerOf({ company: 'Impiegando.com', facts: facts({ employer: 'Studio professionale specializzato in servizi contabili' }) }),
+      { employer: null, publisher: 'Impiegando.com', employerAbout: 'Studio professionale specializzato in servizi contabili' });
   });
   it('has no employer when an intermediary does not name it', () => {
     assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ intermediary: true, employerAbout: 'negozio di abbigliamento' }) }),

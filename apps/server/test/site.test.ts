@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { companyDomain, titleMatches } from '../src/site.ts';
+import { companyDomain, isNotCompanySite, titleMatches } from '../src/site.ts';
 
 describe('companyDomain', () => {
   it('takes the domain of the contact email when it matches the company', () => {
@@ -30,5 +30,15 @@ describe('titleMatches', () => {
     assert.ok(!titleMatches('Gi Group', 'Gilberto Gil'));
     assert.ok(!titleMatches('Atlas', 'Atlas Copco'));
     assert.ok(!titleMatches('Bar', 'Bar')); // too short to be sure
+  });
+});
+
+describe('isNotCompanySite', () => {
+  it('knows job sites and mail providers, not company sites', () => {
+    assert.equal(isNotCompanySite('www.recruit.net'), true);
+    assert.equal(isNotCompanySite('it.jobsora.com'), true);
+    assert.equal(isNotCompanySite('www.simplyhired.it'), true);
+    assert.equal(isNotCompanySite('www.barilla.com'), false);
+    assert.equal(isNotCompanySite('www.pargroup.it'), false);
   });
 });

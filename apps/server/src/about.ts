@@ -3,10 +3,11 @@ import type { CompanyInfo } from '../../../shared/types.ts';
 import { USER_AGENT } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
+import { mentionsPlace } from './text.ts';
 import { readCapped, safeFetch } from './net.ts';
 import { askJson } from './scorer.ts';
 import { braveKey } from './settings.ts';
-import { companyDomain, titleMatches } from './site.ts';
+import { companyDomain, isNotCompanySite, titleMatches } from './site.ts';
 
 export { companyDomain };
 
@@ -100,7 +101,7 @@ async function braveSearch(company: string, town: string): Promise<CompanyInfo['
   lastBraveAt = Date.now();
   setSetting(usedKey, String(used + 1));
   const url = new URL('https://api.search.brave.com/res/v1/web/search');
-  url.search = new URLSearchParams({ q: `"${company}" ${town}`, country: 'IT', search_lang: 'it', count: '5' }).toString();
+  url.search = new URLSearchParams({ q: `"${company}" ${town}`, country: 'IT', search_lang: 'it', count: '10' }).toString();
   const res = await fetch(url, {
     headers: { 'X-Subscription-Token': key, Accept: 'application/json', 'User-Agent': USER_AGENT },
     signal: AbortSignal.timeout(15_000),
@@ -108,7 +109,14 @@ async function braveSearch(company: string, town: string): Promise<CompanyInfo['
   if (!res.ok) throw new Error(`Brave Search HTTP ${res.status}`);
   const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
   const text = (html: string) => cheerio.load(`<p>${html}</p>`).text();
-  return results.slice(0, 5).map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }));
+  const found = results
+    // Job sites only repeat the postings (and their guesses about who posted them): not about the company
+    .filter((r) => !isNotCompanySite(new URL(r.url).hostname))
+    .slice(0, 5).map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }));
+  // A local business: only results that name its town (a namesake elsewhere, like a big company abroad,
+  // would end up in its "chi è"). Remote jobs have no town to check.
+  if (town === 'remoto' || !town.trim()) return found;
+  return found.filter((r) => mentionsPlace(`${r.title} ${r.snippet} ${r.url}`, town));
 }
 
 // ---- together ------------------------------------------------------------------------------

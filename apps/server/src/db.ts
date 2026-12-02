@@ -962,9 +962,12 @@ function toView(r: Record<string, unknown>): MatchView {
   return view;
 }
 
-function companyLinks(json: unknown): Pick<MatchView, 'companyAbout' | 'companySite' | 'companyWiki'> {
+function companyLinks(json: unknown): Pick<MatchView, 'companyAbout' | 'companySite' | 'companyWiki' | 'companyBraveAt'> {
   const info = typeof json === 'string' ? (JSON.parse(json) as CompanyInfo) : undefined;
-  return { companyAbout: info?.about ?? null, companySite: info?.site?.url ?? null, companyWiki: info?.wiki?.url ?? null };
+  return {
+    companyAbout: info?.about ?? null, companySite: info?.site?.url ?? null, companyWiki: info?.wiki?.url ?? null,
+    companyBraveAt: info?.braveAt ?? null,
+  };
 }
 
 export function getCompanyInfo(key: string): CompanyInfo | undefined {

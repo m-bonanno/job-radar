@@ -4,7 +4,10 @@ import { normalize } from './text.ts';
 // The employer's own website as named in a posting (no network here: about.ts reads it)
 
 /** Mail providers, certified mail and job sites: their domain says nothing about the company */
-const NOT_A_COMPANY_SITE = /(^|\.)(gmail|googlemail|libero|hotmail|outlook|live|yahoo|icloud|me|virgilio|tiscali|alice|tin|fastwebnet|email|inwind|aruba|arubapec|pec|legalmail|postecert|poste|linkedin|facebook|instagram|indeed|jooble|freehire|infojobs|subito|bakeca|google|bit|forms|wa|whatsapp|teamtailor|workday|myworkdayjobs|inrecruiting|lever|greenhouse|smartrecruiters|recruitee|personio|bamboohr|zohorecruit|jobs|lavoro|monster|glassdoor|kijiji|trovit|helplavoro|ilmiolavoro|cliclavoro)\.[a-z.]+$/i;
+const NOT_A_COMPANY_SITE = /(^|\.)(gmail|googlemail|libero|hotmail|outlook|live|yahoo|icloud|me|virgilio|tiscali|alice|tin|fastwebnet|email|inwind|aruba|arubapec|pec|legalmail|postecert|poste|linkedin|facebook|instagram|indeed|jooble|freehire|infojobs|subito|bakeca|google|bit|forms|wa|whatsapp|teamtailor|workday|myworkdayjobs|inrecruiting|lever|greenhouse|smartrecruiters|recruitee|personio|bamboohr|zohorecruit|jobs|lavoro|monster|glassdoor|kijiji|trovit|helplavoro|ilmiolavoro|cliclavoro|simplyhired|recruit|jobeka|jobsora|careerjet|talent|jobrapido|adzuna|jobted|jobleads|jobbydoo|whatjobs|jobisjob|bebee|offertelavoro|infolavoro|lavorare)\.[a-z.]+$/i;
+
+/** A mail provider or a job site: what it says is about postings or people, not about a company */
+export const isNotCompanySite = (host: string) => NOT_A_COMPANY_SITE.test(host);
 
 /** Words many company names share: a domain with one of them says nothing */
 const GENERIC = new Set([

@@ -62,6 +62,12 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       <Icon d={ICON.bus} /> {m.busApprox ? 'circa ' : ''}{m.busMinutes} min
     </Tip>
   );
+  // The employer was looked up on the web with Brave Search: its logo says so
+  const brave = m.companyBraveAt && m.employer ? (
+    <Tip tabbable={false} key="brave" text="Chi è l'azienda è stato cercato sul web con Brave Search: lo trovi in Dettagli.">
+      <img className="brave-mark" src="/brave.svg" alt="Cercata con Brave Search" />
+    </Tip>
+  ) : null;
   // The employer, and who published the posting for it ("Negozio di abbigliamento · tramite Atlas")
   const company = m.publisher ? (
     <Tip tabbable={false} key="co" text={m.employer
@@ -70,8 +76,9 @@ export const JobCard = memo(function JobCard(props: { m: Match; profile: Profile
       {employerLabel(m)} <span className="via">· tramite {m.publisher}</span>
     </Tip>
   ) : m.employer;
+  const companyFact = company && brave ? <span key="co-b" className="with-mark">{company} {brave}</span> : company;
   const facts = [
-    company,
+    companyFact,
     m.location && (maps
       ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
       : m.location),

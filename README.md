@@ -99,7 +99,8 @@ con quella in `data/backups/`, cancella `data/job-radar.db-wal` e `data/job-rada
 - **Stipendio**: come scritto, o stimato dai minimi del CCNL (segnato «stima»), anche netto in busta.
 - **Chi è l'azienda**: il suo sito (dall'email o dai link dell'annuncio), la pagina Wikipedia e, con una chiave
   [Brave Search](https://brave.com/search/api/) facoltativa, una ricerca sul web, riassunti in una frase. Le
-  aziende trovate prima della chiave si possono cercare di nuovo da Impostazioni (al massimo 900 ricerche al mese).
+  aziende trovate prima della chiave si possono cercare di nuovo da Impostazioni (al massimo 900 ricerche al mese);
+  il logo di Brave sulla scheda dice che l'azienda è stata cercata così (il logo è un marchio di Brave Software).
 - **Pagina web**: lista in tempo reale con i nuovi dall'ultima visita in cima, filtri, salvati, candidature con
   promemoria per sollecitare, lettere di presentazione scritte dal CV, annunci aggiunti a mano (testo o link).
 - **Telegram**: un messaggio per annuncio con i pulsanti, oppure un riepilogo al giorno; promemoria per le

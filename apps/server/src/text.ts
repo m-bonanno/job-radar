@@ -17,3 +17,9 @@ const NOT_STREET = / via (e ?mail|mail|telefono|telefonica|whatsapp|chat|web|sms
 
 /** Whether a normalized text may contain a street address (else there is no address to look for) */
 export const mayHaveStreet = (normalized: string): boolean => STREET.test(` ${normalized} `.replace(NOT_STREET, ' '));
+
+/** Whether a text names a place, as a whole word ("Perugia" in "Con Way Perugia - servizi", not in "perugiano") */
+export function mentionsPlace(text: string, place: string): boolean {
+  const p = normalize(place);
+  return p !== '' && ` ${normalize(text)} `.includes(` ${p} `);
+}

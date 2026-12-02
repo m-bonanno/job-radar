@@ -60,6 +60,12 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
             </p>
           )}
           {m.companyAbout && <p className="company-about">{m.companyAbout}</p>}
+          {m.companyBraveAt && m.employer && (
+            <p className="muted small brave-line">
+              <img className="brave-mark" src="/brave.svg" alt="" /> Cercata sul web con Brave Search il{' '}
+              {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}
+            </p>
+          )}
           {(m.companySite || m.companyWiki) && (
             <p className="company-links">
               {m.companySite && (

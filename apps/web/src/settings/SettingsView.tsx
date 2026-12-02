@@ -113,7 +113,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
       <span>Cerca di nuovo le aziende già trovate</span>
       <small className="hint">
         Le aziende viste prima della chiave non sono state cercate sul web. Serve una ricerca Brave per azienda: questo
-        mese ne restano {plan.left} su {monthly}. Le schede degli annunci si aggiornano da sole.
+        mese ne restano {plan.left} su {monthly}. Poi l'AI rivaluta i loro annunci con quello che ha trovato.
       </small>
       {SCOPES.map((s) => (
         <label key={s.id} className="check">

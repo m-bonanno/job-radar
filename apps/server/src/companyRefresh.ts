@@ -1,7 +1,7 @@
 import type { CompanyRefreshPlan, CompanyRefreshScope } from '../../../shared/types.ts';
 import { braveUsage } from './about.ts';
 import { refreshCompanyInfo } from './company.ts';
-import { companiesToRefresh, getJob, getMatch, matchesOfCompany } from './db.ts';
+import { companiesToRefresh, getJob, getMatch, matchesOfCompany, requeueMatch } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { getProfile } from './profiles.ts';
@@ -29,9 +29,11 @@ export function companyRefreshPlan(): CompanyRefreshPlan {
 
 /**
  * Starts looking up the companies of the chosen jobs (at most the searches left this month). Returns how many,
- * or why it can't start (Italian). `onProgress` is called after each company (the activity strip).
+ * or why it can't start (Italian). `onProgress` is called after each company (the activity strip), `onRequeued`
+ * when jobs went back to the AI.
  */
-export function startCompanyRefresh(scope: CompanyRefreshScope, onProgress: () => void): number | string {
+export function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { onProgress: () => void; onRequeued: () => void }): number | string {
+  const { onProgress, onRequeued } = hooks;
   if (!braveKey()) return 'Serve la chiave Brave Search';
   if (progress) return 'La ricerca sulle aziende è già in corso';
   const budget = left();
@@ -50,11 +52,19 @@ export function startCompanyRefresh(scope: CompanyRefreshScope, onProgress: () =
         } catch (err) {
           log('[companies]', c.key, err instanceof Error ? err.message : err);
         }
-        // The cards of this company show the new "chi è" line
+        // Its jobs are judged again with what was found (the AI's notes said "not found online" before);
+        // the cards show the new "chi è" line meanwhile
+        let requeued = 0;
         for (const m of matchesOfCompany(c.key)) {
           const match = getMatch(m.jobId, m.profileId);
-          if (match) broadcast('match', match);
+          if (match?.status === 'scored') {
+            requeueMatch(m.jobId, m.profileId);
+            requeued++;
+          }
+          const now = getMatch(m.jobId, m.profileId);
+          if (now) broadcast('match', now);
         }
+        if (requeued) onRequeued();
         progress = { done: progress!.done + 1, total: progress!.total };
         onProgress();
         // The month's searches ran out meanwhile (the scorer uses them too)

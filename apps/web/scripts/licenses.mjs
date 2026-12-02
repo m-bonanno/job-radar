@@ -27,6 +27,10 @@ const out = [
   ...[...seen].sort(([a], [b]) => a.localeCompare(b)).flatMap(([name, p]) => [
     `${'='.repeat(78)}\n${name} ${p.version} (${p.license})\n${'='.repeat(78)}`, p.text, '',
   ]),
+  `${'='.repeat(78)}\nbrave.svg\n${'='.repeat(78)}`,
+  'The Brave logo is a trademark of Brave Software, Inc. It is not covered by the MIT licence: it is shown only',
+  'next to a company looked up with Brave Search, to say so.',
+  '',
 ];
 writeFileSync(resolve(web, 'dist/licenses.txt'), `${out.join('\n')}\n`);
 console.log(`dist/licenses.txt: ${seen.size} libraries`);

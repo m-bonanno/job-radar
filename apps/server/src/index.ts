@@ -133,7 +133,7 @@ app.get('/api/companies/refresh', async () => companyRefreshPlan());
 app.post<{ Body: { scope?: unknown } | undefined }>('/api/companies/refresh', async (req, reply) => {
   const scope = req.body?.scope;
   if (scope !== 'saved' && scope !== 'good' && scope !== 'all') return reply.code(400).send({ error: 'Scelta non valida' });
-  const started = startCompanyRefresh(scope as CompanyRefreshScope, pushActivity);
+  const started = startCompanyRefresh(scope as CompanyRefreshScope, { onProgress: pushActivity, onRequeued: wakeScorer });
   if (typeof started === 'string') return reply.code(409).send({ error: started });
   return { started };
 });

@@ -129,6 +129,16 @@ export function isAuthorizedAgency(company: string | null | undefined, text = ''
  * (often a staffing agency or the site that published it); a posting by an intermediary that doesn't
  * name the employer has none, only what the text says about it.
  */
+/**
+ * An "employer name" that is really a description ("Azienda attiva nel settore delle forniture", "agenzia di
+ * pubbliche relazioni…"): four words or more, none after the first capitalized, no legal form (names have them).
+ */
+export function looksLikeDescription(name: string): boolean {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 4 || words.slice(1).some((w) => /^[A-Z0-9]/.test(w))) return false;
+  return !/\b(s\.?r\.?l|s\.?p\.?a|s\.?n\.?c|s\.?a\.?s)\b/i.test(name);
+}
+
 export function employerOf(job: { company: string | null; facts: JobFacts | null }): {
   employer: string | null;
   publisher: string | null;
@@ -137,12 +147,14 @@ export function employerOf(job: { company: string | null; facts: JobFacts | null
   const company = job.company?.trim() || null;
   const named = job.facts?.employer?.trim() || null;
   const about = job.facts?.employerAbout?.trim() || null;
-  if (named) {
-    const same = company !== null && (plain(company).includes(plain(named)) || plain(named).includes(plain(company)));
+  const same = named !== null && company !== null && (plain(company).includes(plain(named)) || plain(named).includes(plain(company)));
+  // A description where the name should be: the employer is not named, only described
+  const described = named !== null && !same && looksLikeDescription(named);
+  if (named && !described) {
     return { employer: same ? company : named, publisher: same ? null : company, employerAbout: null };
   }
-  if (job.facts?.intermediary || isStaffingAgency(company)) {
-    return { employer: null, publisher: company, employerAbout: about };
+  if (described || job.facts?.intermediary || isStaffingAgency(company)) {
+    return { employer: null, publisher: company, employerAbout: about ?? (described ? named : null) };
   }
   return { employer: company, publisher: null, employerAbout: null };
 }
