@@ -47,11 +47,10 @@ elif [ "$status" != 0 ]; then
   fail "Job Radar è tornato alla versione $previous. Se manca qualcosa, la copia del database fatta prima dell'aggiornamento è in data/backups. Segnala il problema su https://github.com/m-bonanno/job-radar/issues"
 fi
 
-# Job Radar's images not in use (older versions), build cache older than a week, llama.cpp builds no longer
-# named in docker-compose.yml (each is several GB)
+# Job Radar's images not in use (older versions) and llama.cpp builds no longer named in docker-compose.yml
+# (each is several GB). Docker's build cache is left alone: it is shared with any other project on this computer.
 say "Pulizia delle versioni vecchie…"
 docker image prune --all --force --filter "label=org.opencontainers.image.title=job-radar" >/dev/null 2>&1 || true
-docker builder prune --force --filter until=168h >/dev/null 2>&1 || true
 keep=$(docker compose --profile llm --profile llm-vulkan --profile llm-cpu config --images 2>/dev/null || true)
 if [ -n "$keep" ]; then
   for image in $(docker image ls --format '{{.Repository}}:{{.Tag}}' ghcr.io/ggml-org/llama.cpp); do
