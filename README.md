@@ -153,25 +153,26 @@ the Mac's GPU.
 ## From a phone
 
 The simplest way is **Telegram**: the postings arrive there, with buttons. To open the web page from a phone too,
-on the same Wi-Fi, put `HOST=0.0.0.0` and a password in `UI_PASSWORD` in the `.env` file, then run
-`./scripts/start.sh`. The address to open is shown in Impostazioni → Dal telefono. The home network sees that
-traffic in clear text: to use it away from home, or for more safety, use a VPN like [Tailscale](https://tailscale.com)
-or WireGuard instead of opening ports on the router.
-
-**As an app on the phone** (guide not tried yet). From the browser's menu you can always add Job Radar to the home
-screen: it opens in the browser. To install it as an app, full screen, Chrome wants HTTPS, which a home network
-address doesn't have. The simplest way is Tailscale, free for personal use:
+the recommended way is [Tailscale](https://tailscale.com), free for personal use: the phone reaches Job Radar over
+HTTPS, away from home too, only your devices can reach it, and it can be installed as an app (guide not tried yet):
 
 1. Install Tailscale on the computer and on the phone, with the same account.
 2. On the computer: `sudo tailscale serve --bg 4317`. The first time it asks you to turn on HTTPS for your
    Tailscale network (follow the link); then it prints an address like `https://computer-name.your-tailnet.ts.net`.
-3. In the `.env` file: `ALLOWED_HOSTS=computer-name.your-tailnet.ts.net` and a password in `UI_PASSWORD`, then
-   `./scripts/start.sh`.
+3. In the `.env` file: `ALLOWED_HOSTS=computer-name.your-tailnet.ts.net`, a password in `UI_PASSWORD`, and remove
+   `HOST=0.0.0.0` (or write `HOST=127.0.0.1`): with Tailscale serve the phone goes through HTTPS, so Job Radar
+   doesn't need to listen on the network. Then `./scripts/start.sh`.
 4. On the phone open that address, enter the password and choose «Install app» from Chrome's menu.
 
-It works away from home too, and only your devices connected to Tailscale can reach it; everyone coming through it
-still needs the password. HTTPS certificates are public: the computer's Tailscale name appears in public
-certificate logs, so give the computer a name that says nothing about you.
+Everyone coming through Tailscale still needs the password. HTTPS certificates are public: the computer's
+Tailscale name appears in public certificate logs, so give the computer a name that says nothing about you.
+
+**On the same Wi-Fi, without Tailscale**: put `HOST=0.0.0.0` and a password in `UI_PASSWORD` in the `.env` file,
+then run `./scripts/start.sh`. The address to open is shown in Impostazioni → Dal telefono (VPN tunnels and Docker
+bridges are left out). It is plain HTTP: whoever is on the same Wi-Fi can read the password and the postings, and
+Impostazioni says so. `HOST=0.0.0.0` also listens on the computer's other networks, VPNs included (they still need
+the password). From the browser's menu you can add it to the home screen; it opens in the browser, since installing
+it as an app needs HTTPS. Never open ports on the router.
 
 ## Backups and moving
 
@@ -216,6 +217,9 @@ elsewhere, such as on a USB stick, are yours to delete.
 - **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
   the job is remote); Brave's results are not kept, only the summary. The company's website, when the posting names
   it, is read once. A posting added with a link is read from that link.
+- **The web page on a phone** (optional): with `HOST=0.0.0.0` it travels over the Wi-Fi as plain HTTP, password
+  and postings included; through Tailscale serve it is encrypted and reaches only your devices (see
+  [From a phone](#from-a-phone)).
 - **Hugging Face** receives only the AI model downloads.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With
   **Messaggi essenziali** (on by default for new profiles) only title, company, place, pay (from the posting or

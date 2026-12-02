@@ -25,6 +25,24 @@ export const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || 
 /** HOST opens the UI to the other devices of the network (it then needs UI_PASSWORD) */
 export const listensOnNetwork = !isLoopback(config.host) && config.host !== 'localhost';
 
+/** VPN tunnels (tun, tap, wg, Tailscale, NordLynx, macOS utun…): their addresses are not the home network's */
+const VPN_INTERFACE = /^(tun|tap|wg|utun|ppp|ipsec|zt|tailscale|nordlynx|proton)|vpn|wireguard|mullvad|zerotier/i;
+/** Container and virtual machine bridges (Docker, libvirt, VirtualBox, VMware): only this computer reaches them */
+const BRIDGE_INTERFACE = /^(docker|br-|veth|virbr|vboxnet|vmnet|lxcbr|cni|podman)/;
+
+/**
+ * The addresses a phone on the same Wi-Fi opens Job Radar at («Dal telefono»): private IPv4 addresses of the
+ * network cards, never a VPN tunnel's (it reaches another network) nor a virtual bridge's
+ */
+export function lanAddresses(interfaces: Record<string, { address: string; family: string; internal: boolean }[] | undefined>): string[] {
+  const ips = Object.entries(interfaces)
+    .filter(([name]) => !VPN_INTERFACE.test(name) && !BRIDGE_INTERFACE.test(name))
+    .flatMap(([, list]) => list ?? [])
+    .filter((a) => a.family === 'IPv4' && !a.internal && /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(a.address))
+    .map((a) => a.address);
+  return [...new Set(ips)];
+}
+
 /** Headers a reverse proxy adds: the request came from another device, through this machine */
 const PROXY_HEADERS = [
   'x-forwarded-for', 'forwarded', 'x-real-ip', 'tailscale-user-login', 'x-forwarded-host', 'x-forwarded-proto',

@@ -619,6 +619,12 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 }
 .notice p { margin: 0; }
 
+/* A risk worth knowing before going on (Dal telefono: the Wi-Fi sees the traffic) */
+.caution {
+  margin: 0; font-size: var(--fs-sm); color: var(--amber-text); background: var(--amber-soft);
+  padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
+}
+
 /* Status: what isn't working, or that all is well */
 .problems {
   padding: var(--s3) var(--s4); border-radius: var(--radius-lg); background: var(--bad-soft); color: var(--text);

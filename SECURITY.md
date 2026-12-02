@@ -15,6 +15,10 @@ answer within a week; fixes are released as a new version and credited if you wi
   must use `UI_PASSWORD` (HTTP Basic, with a lockout after repeated wrong passwords); without one the app
   doesn't start, and `scripts/start.sh` stops before starting anything. The script also refuses to run as
   root, and the containers run as the user who installed Job Radar, without Linux capabilities.
+- `HOST=0.0.0.0` serves plain HTTP on every network of the computer, VPN tunnels included: on the Wi-Fi the
+  password and the pages can be read by others there, and Impostazioni → Dal telefono says so (its addresses
+  leave out VPN tunnels and container bridges). The recommended way from a phone is `tailscale serve` (HTTPS,
+  only your own devices) with `HOST=127.0.0.1`. Never forward a router port to Job Radar.
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the
   names of this machine (DNS rebinding).
 - Only this computer's own browser skips the password: a request from loopback that asks for a loopback name

@@ -6,7 +6,7 @@ import Fastify from 'fastify';
 process.env.PORT = '4317';
 process.env.UI_PASSWORD = 'prova-segreta';
 process.env.ALLOWED_HOSTS = 'pc.tail1234.ts.net';
-const { accessHook } = await import('../src/access.ts');
+const { accessHook, lanAddresses } = await import('../src/access.ts');
 
 const app = Fastify();
 app.addHook('onRequest', accessHook);
@@ -115,5 +115,30 @@ describe('access', () => {
       headers: { host: '127.0.0.1:4317', origin: 'http://127.0.0.1:4317', 'content-type': 'application/json' }, ...local,
     });
     assert.equal(json.statusCode, 200);
+  });
+});
+
+describe('the addresses for a phone on the same Wi-Fi', () => {
+  const card = (address: string, internal = false) => ({ address, family: 'IPv4', internal });
+  const v6 = { address: 'fe80::1', family: 'IPv6', internal: false };
+
+  it('are the network cards\' private addresses, never a VPN tunnel nor a container bridge', () => {
+    assert.deepEqual(lanAddresses({
+      lo: [card('127.0.0.1', true)],
+      enp3s0: [card('192.168.1.20'), v6],
+      wlp2s0: [card('192.168.1.20'), card('10.0.0.7')],
+      tun0: [card('10.8.0.2')],
+      wg0: [card('10.66.0.3')],
+      'wg0-mullvad': [card('10.64.1.9')],
+      tailscale0: [card('100.101.102.103')],
+      nordlynx: [card('10.5.0.2')],
+      utun3: [card('10.7.0.1')],
+      docker0: [card('172.17.0.1')],
+      'br-3f2a9c1d7e6b': [card('172.18.0.1')],
+      virbr0: [card('192.168.122.1')],
+      'OpenVPN TAP-Windows6': [card('10.9.0.4')],
+      Ethernet: [card('172.20.10.5')],
+      eth1: [card('8.8.4.4')],
+    }), ['192.168.1.20', '10.0.0.7', '172.20.10.5']);
   });
 });

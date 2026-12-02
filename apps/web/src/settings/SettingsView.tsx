@@ -455,15 +455,21 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
       <div className="section">
         <h2>Dal telefono</h2>
         {lanUrls.length ? (
-          <p className="hint">
-            Con il telefono collegato allo stesso Wi-Fi di questo computer, apri{' '}
-            {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta in
-            UI_PASSWORD (il nome utente non conta). Puoi aggiungerlo alla schermata Home dal menu del browser.
-          </p>
+          <>
+            <p className="hint">
+              Con il telefono collegato allo stesso Wi-Fi di questo computer, apri{' '}
+              {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta in
+              UI_PASSWORD (il nome utente non conta). Puoi aggiungerlo alla schermata Home dal menu del browser.
+            </p>
+            <p className="caution">
+              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, come spiega il README («Dal telefono»).
+            </p>
+          </>
         ) : (
           <p className="hint">
-            Ora Job Radar si apre solo da questo computer. Per aprirlo anche dal telefono sulla stessa rete serve
-            HOST=0.0.0.0 e una password in UI_PASSWORD nel file .env: lo spiega il README, «Dal telefono».
+            Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
+            dispositivi lo raggiungono. In alternativa, sullo stesso Wi-Fi, serve HOST=0.0.0.0 e una password in
+            UI_PASSWORD nel file .env. Lo spiega il README, «Dal telefono».
           </p>
         )}
       </div>
