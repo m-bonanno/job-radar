@@ -3,7 +3,7 @@ import { SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
 import { SOURCES } from '../../../shared/sources.ts';
 import type { Status } from '../../../shared/types.ts';
 import { braveUsage } from './about.ts';
-import { listensOnNetwork } from './access.ts';
+import { lanAddresses, listensOnNetwork } from './access.ts';
 import { buttonsNote } from './bot.ts';
 import { config, VERSION } from './config.ts';
 import { backupInfo, pendingCount, recap, sourceStatuses } from './db.ts';
@@ -63,8 +63,5 @@ export async function currentStatus(): Promise<Status> {
 /** http://192.168.1.20:4317 and the like, when the UI listens on the network (HOST=0.0.0.0) */
 function lanUrls(): string[] {
   if (!listensOnNetwork) return [];
-  const ips = Object.values(networkInterfaces()).flat()
-    .filter((a) => a && a.family === 'IPv4' && !a.internal && /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\./.test(a.address))
-    .map((a) => a!.address);
-  return [...new Set(ips)].map((ip) => `http://${ip}:${config.port}`);
+  return lanAddresses(networkInterfaces()).map((ip) => `http://${ip}:${config.port}`);
 }
