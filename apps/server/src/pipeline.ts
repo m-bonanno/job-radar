@@ -25,8 +25,8 @@ import { adzuna } from './sources/adzuna.ts';
 import { chatOf, sendTelegram, telegramReady } from './telegram.ts';
 import { alertWanted, sendJobAlert } from './bot.ts';
 import { SourcePausedError } from './sources/http.ts';
-import type { JobRow } from './db.ts';
-import type { PollSkip, Profile, Source, SourceId } from './types.ts';
+import type { JobRow, PendingMatch } from './db.ts';
+import type { PollSkip, Profile, Score, Source, SourceId } from './types.ts';
 import { log } from './log.ts';
 
 export const sources: Source[] = [jooble, freehire, adzuna, linkedin];
@@ -353,68 +353,8 @@ export async function runScorer(): Promise<never> {
     downSince = null;
     const { job, profileId } = next;
     const startedAt = Date.now();
-    try {
-      const profile = getProfile(profileId);
-      if (!profile) throw new Error(`profilo ${profileId} non trovato`);
-
-      // The rule filters never apply to a job the user added by hand: they chose it
-      const chosen = job.source === 'manual' || next.query === CHOSEN_BY_USER;
-      // What the rules can tell already (place, remote abroad, words in the title): such a job doesn't
-      // wait for its description
-      const early = chosen ? null : filterJob(job, profile);
-      const source = sources.find((s) => s.id === job.source);
-      const detailsWanted = (job.description ?? '').length < 300
-        && (job.details_tried_at === null || (job.details_failures > 0 && job.details_failures < DETAILS_MAX_FAILURES));
-      // A source turned off isn't asked for anything: its jobs are judged on what is stored
-      if (!early && source?.details && source.enabled() && detailsWanted) {
-        try {
-          const full = await source.details(job.source_id);
-          recordDetailsAttempt(job.id, true);
-          if (full) {
-            job.description = full;
-            setJobDescription(job.id, full);
-          }
-        } catch (err) {
-          // Paused or rate limited: try this job again later instead of judging it on the title alone
-          if (err instanceof SourcePausedError) {
-            deferMatch(next, spreadAfter(err.until));
-            continue;
-          }
-          // Other failures: one more try later, then judge it on the title
-          if (recordDetailsAttempt(job.id, false) < DETAILS_MAX_FAILURES) {
-            log(`[${job.source}] details for ${job.id} failed: ${err instanceof Error ? err.message : err}`);
-            deferMatch(next, 30 * 60_000);
-            continue;
-          }
-        }
-      }
-      // The full description can contain excluded keywords the snippet didn't show
-      const reason = early ?? (chosen ? null : filterJob(job, profile));
-      if (reason) {
-        saveScorerFilter(next, reason);
-      } else {
-        // Its LLM requests go before background work's; a later attempt on this match starts from another seed
-        const score = await withLlm({ priority: 'scoring', attempt: next.attempts }, async () => {
-          // Details first: they say who the employer is, which the company check looks up
-          if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
-          const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
-          const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
-          setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-          return judgeJob(getJob(job.id) ?? job, profile, check, describeDistance(distance));
-        });
-        // Dropped when the profile was saved or a rescore started while scoring. The alert is sent in the
-        // background: a slow Telegram doesn't hold up the next job.
-        if (saveScore(next, score, PROMPT_VERSION)) void maybeNotify(job.id, profile).catch((err) => log('[telegram]', err));
-        else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      // LLM restarting, reloading the model or answering badly: try again in 5 minutes,
-      // and only give up after LLM_MAX_ATTEMPTS
-      const attempts = err instanceof LlmTransientError ? deferAttempt(next, 5 * 60_000) : undefined;
-      if (attempts !== undefined && attempts < LLM_MAX_ATTEMPTS) log(`[scorer] ${job.id}: ${message} (attempt ${attempts}, retrying in 5 min)`);
-      else saveError(next, message);
-    }
+    // Put back to wait for its source: nothing to count or show yet
+    if ((await processMatch(next, scorerDeps)) === 'deferred') continue;
     const after = getMatch(job.id, profileId);
     // Out of the queue (scored, filtered or given up): one more done in the round. Put aside: not yet.
     if (after && after.status !== 'pending') {
@@ -427,6 +367,96 @@ export async function runScorer(): Promise<never> {
     broadcast('match', after);
     broadcast('status', { pending: pendingCount() });
   }
+}
+
+/** What the scorer's step needs from outside the database: passed in, so tests can use fakes */
+export interface MatchDeps {
+  getProfile(id: string): Profile | undefined;
+  /** The source a job came from (asked for the whole description when only a snippet is stored) */
+  source(id: SourceId): Source | undefined;
+  /** The AI's judgement of the job for the profile: details, company check, distance, the model, the fixed rules */
+  judge(job: JobRow, profile: Profile, next: PendingMatch): Promise<Score>;
+  /** A score was saved: the alert, if wanted, goes out in the background */
+  notify(jobId: string, profile: Profile): void;
+}
+
+const scorerDeps: MatchDeps = {
+  getProfile,
+  source: (id) => sources.find((s) => s.id === id),
+  // Its LLM requests go before background work's; a later attempt on this match starts from another seed
+  judge: (job, profile, next) => withLlm({ priority: 'scoring', attempt: next.attempts }, async () => {
+    // Details first: they say who the employer is, which the company check looks up
+    if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
+    const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
+    const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
+    setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
+    return judgeJob(getJob(job.id) ?? job, profile, check, describeDistance(distance));
+  }),
+  // The alert is sent in the background: a slow Telegram doesn't hold up the next job
+  notify: (jobId, profile) => void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err)),
+};
+
+/**
+ * One match out of the queue: the whole description from its source when only a snippet is stored, the rule
+ * filters, then the AI. 'deferred': put back to wait (its source is paused, or reading the description failed
+ * once). 'done': scored, filtered, given up, or back in a few minutes after an AI hiccup (up to LLM_MAX_ATTEMPTS).
+ */
+export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise<'done' | 'deferred'> {
+  const { job, profileId } = next;
+  try {
+    const profile = deps.getProfile(profileId);
+    if (!profile) throw new Error(`profilo ${profileId} non trovato`);
+
+    // The rule filters never apply to a job the user added by hand: they chose it
+    const chosen = job.source === 'manual' || next.query === CHOSEN_BY_USER;
+    // What the rules can tell already (place, remote abroad, words in the title): such a job doesn't
+    // wait for its description
+    const early = chosen ? null : filterJob(job, profile);
+    const source = deps.source(job.source);
+    const detailsWanted = (job.description ?? '').length < 300
+      && (job.details_tried_at === null || (job.details_failures > 0 && job.details_failures < DETAILS_MAX_FAILURES));
+    // A source turned off isn't asked for anything: its jobs are judged on what is stored
+    if (!early && source?.details && source.enabled() && detailsWanted) {
+      try {
+        const full = await source.details(job.source_id);
+        recordDetailsAttempt(job.id, true);
+        if (full) {
+          job.description = full;
+          setJobDescription(job.id, full);
+        }
+      } catch (err) {
+        // Paused or rate limited: try this job again later instead of judging it on the title alone
+        if (err instanceof SourcePausedError) {
+          deferMatch(next, spreadAfter(err.until));
+          return 'deferred';
+        }
+        // Other failures: one more try later, then judge it on the title
+        if (recordDetailsAttempt(job.id, false) < DETAILS_MAX_FAILURES) {
+          log(`[${job.source}] details for ${job.id} failed: ${err instanceof Error ? err.message : err}`);
+          deferMatch(next, 30 * 60_000);
+          return 'deferred';
+        }
+      }
+    }
+    // The full description can contain excluded keywords the snippet didn't show
+    const reason = early ?? (chosen ? null : filterJob(job, profile));
+    if (reason) {
+      saveScorerFilter(next, reason);
+    } else {
+      const score = await deps.judge(job, profile, next);
+      // Dropped when the profile was saved or a rescore started while scoring
+      if (saveScore(next, score, PROMPT_VERSION)) deps.notify(job.id, profile);
+      else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // LLM restarting, reloading the model or answering badly: try again in 5 minutes,
+    // and only give up after LLM_MAX_ATTEMPTS
+    const attempts = err instanceof LlmTransientError ? deferAttempt(next, 5 * 60_000) : undefined;
+    if (attempts !== undefined && attempts < LLM_MAX_ATTEMPTS) log(`[scorer] ${job.id}: ${message} (attempt ${attempts}, retrying in 5 min)`);
+    else saveError(next, message);
+  }
+  return 'done';
 }
 
 /** Read and store a job's details (pay, CCNL…). A failure doesn't stop the scoring: LLM hiccups are tried again later. */
