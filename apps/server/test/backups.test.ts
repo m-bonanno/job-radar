@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+
+// Scratch data and private folders (DATA_DIR, PRIVATE_DIR): never the real ones
+const dataDir = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
+const privateDir = mkdtempSync(resolve(tmpdir(), 'job-radar-test-private-'));
+process.env.DATA_DIR = dataDir;
+process.env.PRIVATE_DIR = privateDir;
+
+// Two invented profiles from the example, each with an uploaded CV
+const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+for (const [id, name] of [['anna', 'Anna'], ['bruno', 'Bruno']]) {
+  mkdirSync(resolve(privateDir, 'profiles'), { recursive: true });
+  mkdirSync(resolve(privateDir, 'cv', id), { recursive: true });
+  writeFileSync(resolve(privateDir, 'cv', id, 'cv.pdf'), `%PDF-1.4 CV di ${name}`);
+  writeFileSync(resolve(privateDir, 'profiles', `${id}.json`), JSON.stringify({ ...example, id, name, cvFiles: [`cv/${id}/cv.pdf`] }));
+}
+
+const db = await import('../src/db.ts');
+const profiles = await import('../src/profiles.ts');
+const { backupProfiles, forgetInBackups } = await import('../src/backups.ts');
+
+const backups = resolve(dataDir, 'backups');
+const DAY = 86_400_000;
+const has = (path: string, text: string) => readFileSync(path).includes(Buffer.from(text));
+
+describe('profile copies', () => {
+  it('copies the profiles and their CVs once a day, laid out as in private/, readable by this user only', () => {
+    const copy = backupProfiles('2026-12-01');
+    assert.equal(copy, resolve(backups, 'profiles-2026-12-01'));
+    assert.equal(statSync(copy).mode & 0o777, 0o700);
+    assert.deepEqual(readdirSync(resolve(copy, 'profiles')).sort(), ['anna.json', 'bruno.json']);
+    assert.ok(has(resolve(copy, 'cv', 'anna', 'cv.pdf'), 'CV di Anna'));
+    assert.equal(backupProfiles('2026-12-01'), undefined);
+  });
+
+  it('keeps the last 7 days', () => {
+    for (let d = 2; d <= 9; d++) backupProfiles(`2026-12-0${d}`);
+    const copies = readdirSync(backups).filter((f) => f.startsWith('profiles-')).sort();
+    assert.deepEqual(copies, ['03', '04', '05', '06', '07', '08', '09'].map((d) => `profiles-2026-12-${d}`));
+  });
+});
+
+describe('deleting a profile', () => {
+  const job = db.upsertJob({
+    source: 'freehire', sourceId: 'del-1', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho (MI)', url: 'https://example.com/del-1',
+  }).row;
+  for (const id of ['anna', 'bruno']) {
+    db.createMatch(job.id, id, 'segretario/a', null);
+    db.db.prepare('UPDATE matches SET app_notes = ? WHERE job_id = ? AND profile_id = ?').run(`Nota riservata di ${id}`, job.id, id);
+    db.setSetting(`notifyEnabledAt:${id}`, '2026-12-01T00:00:00Z');
+  }
+  const copyPath = db.backupDb('job-radar-2026-12-09.db');
+  const copyTime = statSync(copyPath).mtimeMs;
+
+  it('moves its file and uploaded CVs to private/.deleted, the other profile stays', () => {
+    const kept = profiles.deleteProfile(profiles.getProfile('anna')!, new Date('2026-12-09T10:00:00Z'));
+    assert.equal(kept, resolve(privateDir, '.deleted', 'anna-2026-12-09T10-00-00-000Z'));
+    assert.ok(existsSync(resolve(kept, 'profiles', 'anna.json')));
+    assert.ok(has(resolve(kept, 'cv', 'anna', 'cv.pdf'), 'CV di Anna'));
+    assert.equal(existsSync(resolve(privateDir, 'cv', 'anna')), false);
+    assert.deepEqual(profiles.listProfiles().map((p) => p.id), ['bruno']);
+  });
+
+  it('removes its matches and settings, and rewrites the database so the text is gone from the file', () => {
+    const files = ['job-radar.db', 'job-radar.db-wal'].map((f) => resolve(dataDir, f)).filter((p) => existsSync(p));
+    assert.ok(files.some((p) => has(p, 'Nota riservata di anna')));
+    db.deleteProfileData('anna');
+    assert.equal(db.getMatch(job.id, 'anna'), undefined);
+    assert.ok(db.getMatch(job.id, 'bruno'));
+    assert.equal(db.getSetting('notifyEnabledAt:anna'), undefined);
+    for (const f of ['job-radar.db', 'job-radar.db-wal']) {
+      const path = resolve(dataDir, f);
+      if (existsSync(path)) assert.equal(has(path, 'Nota riservata di anna'), false, f);
+    }
+  });
+
+  it('removes it from every copy in data/backups, keeping the others and the copies\' dates', () => {
+    assert.ok(has(copyPath, 'Nota riservata di anna'));
+    // A profile copy the app was writing when it stopped
+    mkdirSync(resolve(backups, 'profiles.tmp', 'profiles'), { recursive: true });
+    assert.deepEqual(forgetInBackups('anna'), { cleaned: 1, removed: 0 });
+    assert.equal(has(copyPath, 'Nota riservata di anna'), false);
+    assert.equal(existsSync(resolve(backups, 'profiles.tmp')), false);
+    const copy = new DatabaseSync(copyPath, { readOnly: true });
+    const rows = copy.prepare('SELECT profile_id FROM matches').all() as { profile_id: string }[];
+    assert.deepEqual(rows.map((r) => r.profile_id), ['bruno']);
+    assert.equal(copy.prepare(`SELECT COUNT(*) AS n FROM settings WHERE key LIKE '%:anna'`).get()?.n, 0);
+    copy.close();
+    assert.ok(Math.abs(statSync(copyPath).mtimeMs - copyTime) < 1);
+    for (const day of ['03', '09']) {
+      const dir = resolve(backups, `profiles-2026-12-${day}`);
+      assert.deepEqual(readdirSync(resolve(dir, 'profiles')), ['bruno.json']);
+      assert.deepEqual(readdirSync(resolve(dir, 'cv')), ['bruno']);
+    }
+  });
+
+  it('deletes a database copy that can\'t be cleaned', () => {
+    const broken = resolve(backups, 'job-radar-2026-12-08.db');
+    writeFileSync(broken, 'not a database');
+    assert.deepEqual(forgetInBackups('anna'), { cleaned: 1, removed: 1 });
+    assert.equal(existsSync(broken), false);
+  });
+
+  it('keeps a deleted profile 30 days, then removes it for good', () => {
+    const at = Date.parse('2026-12-09T10:00:00Z');
+    assert.equal(profiles.purgeDeletedProfiles(at + 29 * DAY), 0);
+    assert.ok(existsSync(resolve(privateDir, '.deleted', 'anna-2026-12-09T10-00-00-000Z')));
+    assert.equal(profiles.purgeDeletedProfiles(at + 30 * DAY), 1);
+    assert.deepEqual(readdirSync(resolve(privateDir, '.deleted')), []);
+  });
+});

@@ -162,6 +162,16 @@ model is downloaded again. To go back to a copy: stop the app (`docker compose s
 they exist, then `docker compose start app`. To go back to the version before an update as well, restore its copy
 and run `git checkout v0.26.1` (that version) and `./scripts/start.sh` instead.
 
+The profiles and their CVs are copied every day too, into `data/backups/profiles-YYYY-MM-DD/` (the last 7 days),
+laid out as in `private/`: to restore a profile, copy its `profiles/<id>.json` and its CVs back into `private/`.
+
+**Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, applications,
+notes and letters at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
+other profiles stay) and, with its file and CVs, from the profile copies. Its file and the CVs uploaded for it wait
+30 days in `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/`: its
+matches don't come back), then they are deleted. To delete them at once, delete that folder. Copies you made
+elsewhere, such as on a USB stick, are yours to delete.
+
 ## Privacy: what leaves your computer
 
 - **The CV** goes only to the local AI. `private/` (profiles, CVs, home address) and `data/` (database) stay on the
@@ -193,8 +203,10 @@ channel until you delete them.
 
 Job Radar is a **personal tool for job seekers**: it is not for selecting candidates, and must not be used for that.
 If you install it for someone else, do it with their consent and show them what their profile contains; they can
-ask at any time to delete it (Profilo → Avanzate → Elimina il profilo). Whoever uses it for work (agencies, career
-advisers, job centres) handles other people's data and must comply with the GDPR as data controller.
+ask at any time to delete it (Profilo → Avanzate → Elimina il profilo). Its matches go at once, from the backups
+too; its file and CVs wait 30 days in `private/.deleted/` unless you delete that folder (see
+[Backups and moving](#backups-and-moving)). Whoever uses it for work (agencies, career advisers, job centres)
+handles other people's data and must comply with the GDPR as data controller.
 
 The software is provided as is, without warranty (see [LICENSE](LICENSE)). Whoever turns a source on is responsible
 for respecting its terms of use: in particular, LinkedIn's terms don't allow reading its pages automatically.

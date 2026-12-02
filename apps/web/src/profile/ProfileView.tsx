@@ -270,7 +270,11 @@ export function ProfileView(props: {
           </div>
           <div className="field">
             <span>Elimina il profilo</span>
-            <small className="hint">Cancella il profilo, i CV caricati qui e le sue valutazioni. Non si può annullare.</small>
+            <small className="hint">
+              Valutazioni, candidature, note e lettere di questo profilo si cancellano subito, anche dalle copie di
+              sicurezza. Il profilo e i CV caricati qui restano 30 giorni nella cartella private/.deleted, per
+              recuperarli in caso di errore, poi si cancellano da soli.
+            </small>
             {confirmDelete ? (
               <div className="add-row">
                 <button type="button" className="btn danger" disabled={remove.busy} onClick={() => remove.run(async () => {
