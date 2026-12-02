@@ -78,6 +78,20 @@ telefono, sulla stessa rete Wi-Fi, scrivi nel file `.env` `HOST=0.0.0.0` e una p
 in chiaro: per usarlo fuori casa, o per più sicurezza, usa una VPN come [Tailscale](https://tailscale.com) o
 WireGuard invece di aprire porte sul router.
 
+**Come app sul telefono** (guida non ancora provata). Dal menu del browser puoi sempre aggiungere Job Radar alla
+schermata Home: si apre nel browser. Per installarlo come app, a schermo intero, Chrome vuole HTTPS, che un
+indirizzo della rete di casa non ha. Il modo più semplice è Tailscale, gratuito per uso personale:
+
+1. Installa Tailscale sul computer e sul telefono, con lo stesso account.
+2. Sul computer: `sudo tailscale serve --bg 4317`. La prima volta chiede di attivare HTTPS per la tua rete
+   Tailscale (segui il link); poi stampa un indirizzo come `https://nome-pc.tuo-tailnet.ts.net`.
+3. Nel file `.env`: `ALLOWED_HOSTS=nome-pc.tuo-tailnet.ts.net` e una password in `UI_PASSWORD`, poi
+   `./scripts/start.sh`.
+4. Dal telefono apri quell'indirizzo, scrivi la password e dal menu di Chrome scegli «Installa app».
+
+Funziona anche fuori casa e lo vedono solo i tuoi dispositivi collegati a Tailscale. Chi passa da lì deve comunque
+scrivere la password.
+
 ## Backup e trasloco
 
 Job Radar copia il database ogni giorno in `data/backups/` (le ultime 7 copie) e prima di ogni aggiornamento. Per
@@ -187,7 +201,9 @@ Docker, ideally a GPU with 8 GB, `./scripts/start.sh`.
 - The `llm` service runs a pinned llama.cpp build in router mode (`deploy/llm-router.sh`) as your user with no
   capabilities, behind `LLM_API_KEY` and without CORS for other sites, so a web page can't use it.
 - Host networking: the app sees your browser as `127.0.0.1` (no password from this computer). With
-  `HOST=0.0.0.0`, other devices need `UI_PASSWORD`.
+  `HOST=0.0.0.0`, other devices need `UI_PASSWORD`. A reverse proxy on this computer (e.g. `tailscale serve
+  --bg 4317` for HTTPS, which makes the web app installable on a phone) is recognised by its forwarding headers:
+  those requests need `UI_PASSWORD` too; add the proxy's name to `ALLOWED_HOSTS`.
 - Ready-made images: `ghcr.io/m-bonanno/job-radar` (see `docker-compose.image.yml`).
 - Logs: `docker compose logs -f app` (rotated, 3 × 10 MB). Times are in `TZ` (default Europe/Rome).
 - Another OpenAI-compatible server (Ollama, LM Studio): `PROFILE=none`, `LLM_BASE_URL`, `LLM_MODEL` and, if it

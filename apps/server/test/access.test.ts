@@ -5,7 +5,7 @@ import Fastify from 'fastify';
 // The access rules on a scratch app (these settings win over the .env of this computer)
 process.env.PORT = '4317';
 process.env.UI_PASSWORD = 'prova-segreta';
-process.env.ALLOWED_HOSTS = '';
+process.env.ALLOWED_HOSTS = 'pc.tail1234.ts.net';
 const { accessHook } = await import('../src/access.ts');
 
 const app = Fastify();
@@ -34,6 +34,26 @@ describe('access', () => {
     assert.equal(none.statusCode, 401);
     const ok = await app.inject({ method: 'GET', url: '/api/x', headers: { host: '127.0.0.1:4317', authorization: basic('prova-segreta') }, ...lan });
     assert.equal(ok.statusCode, 200);
+  });
+
+  it('asks for the password through a proxy on this computer (HTTPS with Tailscale)', async () => {
+    const headers = { host: 'pc.tail1234.ts.net', 'x-forwarded-for': '100.64.0.7' };
+    const none = await app.inject({ method: 'GET', url: '/api/x', headers, ...local });
+    assert.equal(none.statusCode, 401);
+    const ok = await app.inject({ method: 'GET', url: '/api/x', headers: { ...headers, authorization: basic('prova-segreta') }, ...local });
+    assert.equal(ok.statusCode, 200);
+    // The name given in ALLOWED_HOSTS works with and without the port, others still don't
+    const direct = await app.inject({ method: 'GET', url: '/api/x', headers: { host: 'pc.tail1234.ts.net:4317' }, ...local });
+    assert.equal(direct.statusCode, 200);
+    const other = await app.inject({ method: 'GET', url: '/api/x', headers: { host: 'evil.example' }, ...local });
+    assert.equal(other.statusCode, 421);
+  });
+
+  it('gives the app icons and manifest without the password (a phone installs with them), nothing else', async () => {
+    const icon = await app.inject({ method: 'GET', url: '/icon-192.png', headers: { host: '127.0.0.1:4317' }, ...lan });
+    assert.notEqual(icon.statusCode, 401);
+    const api = await app.inject({ method: 'GET', url: '/api/x?x=/icon-192.png', headers: { host: '127.0.0.1:4317' }, ...lan });
+    assert.equal(api.statusCode, 401);
   });
 
   it('locks out a device after five wrong passwords', async () => {
