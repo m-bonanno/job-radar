@@ -1,6 +1,6 @@
 import {
   ASK_EMPLOYER, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel,
-  showDistance, trustLevelOf,
+  showDistance, STARS, trustLevelOf,
 } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
@@ -30,27 +30,33 @@ export interface Keyboard {
 }
 
 /**
- * What a button press does: save, hide, applied, back to the list, nothing (just a reminder); and on a
- * follow-up reminder: they answered, interview, it went nowhere, remind me later
+ * What a button press does: save, hide, applied, back to the list, nothing (just a reminder); the stars of «Ti
+ * piace?» ('1' to '5'); and on a follow-up reminder: they answered, interview, it went nowhere, remind me later
  */
-export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l';
+export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l' | `${(typeof STARS)[number]}`;
+
+/** The «Ti piace?» row: five stars, as many full as the rating has (pressing the one given takes it back) */
+function starRow(b: (text: string, action: ButtonAction) => Keyboard['inline_keyboard'][number][number], stars: number | null) {
+  return STARS.map((n) => b(stars !== null && n <= stars ? '⭐' : '☆', `${n}`));
+}
 
 /**
- * The buttons under a job, for where it stands now. Each one carries the match's row number and a
- * short check of its ids ("jr:s:123:ab12cd"), within Telegram's 64 bytes.
+ * The buttons under a job, for where it stands now, and the stars it was given. Each one carries the match's row
+ * number and a short check of its ids ("jr:s:123:ab12cd"), within Telegram's 64 bytes.
  */
-export function jobKeyboard(ref: string, state: UserState): Keyboard {
+export function jobKeyboard(ref: string, state: UserState, stars: number | null = null): Keyboard {
   const b = (text: string, action: ButtonAction) => ({ text, callback_data: `jr:${action}:${ref}` });
   const applied = b('✉️ Ho inviato la candidatura', 'a');
+  const rate = starRow(b, stars);
   switch (state) {
     case 'saved':
-      return { inline_keyboard: [[b('✅ Salvato (togli)', 'n'), b('🙈 Non mi interessa', 'h')], [applied]] };
+      return { inline_keyboard: [[b('✅ Salvato (togli)', 'n'), b('🙈 Non mi interessa', 'h')], [applied], rate] };
     case 'applied':
-      return { inline_keyboard: [[b('✅ Candidatura inviata', 'i')]] };
+      return { inline_keyboard: [[b('✅ Candidatura inviata', 'i')], rate] };
     case 'hidden':
-      return { inline_keyboard: [[b('🙈 Nascosto (ripristina)', 'n')]] };
+      return { inline_keyboard: [[b('🙈 Nascosto (ripristina)', 'n')], rate] };
     default:
-      return { inline_keyboard: [[b('💾 Salva', 's'), b('🙈 Non mi interessa', 'h')], [applied]] };
+      return { inline_keyboard: [[b('💾 Salva', 's'), b('🙈 Non mi interessa', 'h')], [applied], rate] };
   }
 }
 

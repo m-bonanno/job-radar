@@ -102,7 +102,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
 | `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
-| `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept |
+| `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept, how often the scores agree with the stars |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
 | `db/companies.ts`, `db/places.ts`, `db/workplace.ts` | Employers, places, workplaces and bus times |
@@ -130,7 +130,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
 | `letter.ts` | Cover letters |
 | `applications.ts` | Applications and their follow-up reminders |
-| `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons; buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
+| `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons (the stars included); buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
 | `models.ts` | AI models downloaded from the app |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |

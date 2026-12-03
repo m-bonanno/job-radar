@@ -316,7 +316,7 @@ The stars a profile gave a posting («Ti piace?») and why, and the postings it 
 | `roles` | TEXT, not null, default '[]' | Copy: JSON list of its roles |
 | `pay` | TEXT | Copy: the pay as the card showed it |
 | `distance_km` | REAL | Copy: the distance from home |
-| `score` | INTEGER | Copy: the AI's score when it was rated |
+| `score` | INTEGER | Copy: the AI's score when it was rated («Quanto il radar ti capisce» compares it with the stars) |
 
 Indexes: `ratings_rated_at` (profile_id, rated_at).
 

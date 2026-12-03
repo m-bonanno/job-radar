@@ -5,7 +5,19 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useDirty } from '../lib/dirty.ts';
-import { fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
+import { agreementView, fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
+
+/** «Quanto il radar ti capisce»: whether the scores agree with the stars, and whether that got better */
+export function AgreementBox({ view }: { view: ReturnType<typeof agreementView> }) {
+  return (
+    <div className="taste-agreement">
+      <h3>Quanto il radar ti capisce</h3>
+      {view.share && <p className="agreement-share">{view.share}</p>}
+      <p className="hint">{view.text}</p>
+      {view.before && <p className="hint">{view.before}</p>}
+    </div>
+  );
+}
 
 const LISTS: { key: keyof TasteSummary; title: string; hint: string }[] = [
   { key: 'likes', title: 'Ti piace', hint: 'es. Lavoro d’ufficio vicino a casa' },
@@ -139,6 +151,8 @@ export function TasteSection({ profileId, every, onEvery, version }: {
         </>
       )}
       <StatusText msg={save.msg ?? reset.msg} />
+
+      {taste && taste.agreement.rated > 0 && <AgreementBox view={agreementView(taste.agreement)} />}
 
       <label className="field">
         <span>Riadatta i punteggi ogni N voti</span>

@@ -4,7 +4,7 @@ import {
 import type { JobFacts, Match, Taste, TasteSummary } from '../../../shared/types.ts';
 import {
   clearTasteMoves, ensureTaste, getJob, getMatch, markRescored, markRescoreDue, matchesToRetaste, newRatingCount, ownTaste,
-  ratingCount, ratingsForLearning, resetTaste, saveEditedTaste, saveLearnedTaste, saveTasteMove, similarRatings,
+  ratingAgreement, ratingCount, ratingsForLearning, resetTaste, saveEditedTaste, saveLearnedTaste, saveTasteMove, similarRatings,
   syncHiddenRating, tasteRow, tasteSummary, tasteVersion, type JobRow, type RatingInput, type RetasteRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
@@ -88,6 +88,7 @@ export function tasteView(profileId: string): Taste {
     newSince: newRatingCount(profileId),
     learning: learning.has(profileId),
     rescoredAt: row?.rescored_at ?? null,
+    agreement: ratingAgreement(profileId),
   };
 }
 
