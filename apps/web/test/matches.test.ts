@@ -96,11 +96,39 @@ describe('the order of a list', () => {
     assert.deepEqual(ids(filterMatches(list, filters({ sort: 'score', now: t })).list), ['posted-old', 'posted-new', 'found']);
   });
 
+  it('sorts by yearly pay, written or estimated alike, the jobs with none last and the better fit first among equals', () => {
+    const pay = (ral: [number, number] | null) => ({ label: '', detail: '', estimated: false, ral, netMonthly: null, netDetail: null });
+    const list = [
+      match({ jobId: 'none-good', score: 95, pay: null }),
+      match({ jobId: 'low', score: 90, pay: pay([20_000, 22_000]) }), // the middle is 21.000, as two others
+      match({ jobId: 'high', score: 60, pay: pay([30_000, 36_000]) }),
+      match({ jobId: 'estimate', score: 70, pay: { ...pay([24_000, 24_000]), estimated: true } }),
+      // Net pay can't be turned into a gross figure: it counts as no pay
+      match({ jobId: 'net', score: 80, pay: pay(null) }),
+      match({ jobId: 'same-low-score', score: 50, pay: pay([21_000, 21_000]) }),
+      match({ jobId: 'same-high-score', score: 85, pay: pay([20_500, 21_500]) }),
+    ];
+    assert.deepEqual(filterMatches(list, filters({ sort: 'pay', now: t })).list.map((m) => m.jobId),
+      ['high', 'estimate', 'low', 'same-high-score', 'same-low-score', 'none-good', 'net']);
+  });
+
+  it('sorts by distance from home, the jobs with none (remote or place unknown) last, the better fit first among equals', () => {
+    const list = [
+      match({ jobId: 'remote', score: 99, distanceKm: null }),
+      match({ jobId: 'far', score: 90, distanceKm: 18 }),
+      match({ jobId: 'near-low', score: 55, distanceKm: 2.5 }),
+      match({ jobId: 'near-high', score: 75, distanceKm: 2.5 }),
+      match({ jobId: 'home', score: 60, distanceKm: 0 }),
+    ];
+    assert.deepEqual(filterMatches(list, filters({ sort: 'near', now: t })).list.map((m) => m.jobId),
+      ['home', 'near-high', 'near-low', 'far', 'remote']);
+  });
+
   it('lists the applications by the day they were sent, the latest first, whatever the sort', () => {
     const applied = (jobId: string, score: number, at: string) =>
       match({ jobId, score, userState: 'applied', application: { at, stage: 'sent', notes: '', remindedAt: null } });
     const list = [applied('early', 95, '2026-11-20T10:00:00.000Z'), applied('late', 55, '2026-11-28T10:00:00.000Z')];
-    for (const sort of ['score', 'recent'] as const) {
+    for (const sort of ['score', 'recent', 'pay', 'near'] as const) {
       assert.deepEqual(ids(filterMatches(list, filters({ bucket: 'applied', sort, now: t })).list), ['late', 'early']);
     }
   });

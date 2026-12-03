@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { TRUST_MIN } from '../../../../shared/rules.ts';
+import { SORT_LABEL, SORTS, TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Profile, QuickFilter } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
@@ -58,8 +58,7 @@ export function JobsToolbar(props: {
   ].filter(Boolean).length;
   const sortSelect = (
     <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
-      <option value="score">Più adatti prima</option>
-      <option value="recent">Più recenti prima</option>
+      {SORTS.map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
     </select>
   );
 

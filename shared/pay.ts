@@ -240,6 +240,13 @@ export interface PayInput {
   partTime?: boolean;
 }
 
+/**
+ * One number to sort jobs by pay: the middle of the yearly gross range the card shows (written or estimated from
+ * the CCNL, so the order is the one the figures on the cards suggest); null when there is no yearly figure
+ * (no pay, or net pay that can't be turned into a gross one)
+ */
+export const payRank = (pay: Pick<PayView, 'ral'> | null): number | null => (pay?.ral ? (pay.ral[0] + pay.ral[1]) / 2 : null);
+
 /** The pay the posting writes (read by the AI, else the source's salary field), null when it doesn't */
 export const writtenPay = (job: Pick<PayInput, 'salary' | 'facts'>): PayAmount | null => job.facts?.pay ?? parsePay(job.salary);
 

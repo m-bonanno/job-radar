@@ -1,6 +1,7 @@
 import {
   followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, SCORE_GREAT, searchText, TRUST_MIN,
 } from '../../../../shared/rules.ts';
+import { payRank } from '../../../../shared/pay.ts';
 import type { ListSort, Match, QuickFilter } from '../api.ts';
 import { timeAgo } from './format.ts';
 
@@ -57,6 +58,15 @@ export const cardClock = (m: Match, now: number): string =>
 export const placeOf = (m: Match): string => placeName(m.location);
 
 export type Sort = ListSort;
+
+/**
+ * Compares two numbers that may be missing, the missing ones last: `dir` 1 puts the smaller first (a distance),
+ * -1 the larger first (a pay); 0 when both are alike or both missing, so the next rule decides
+ */
+function lastIfNull(a: number | null, b: number | null, dir: 1 | -1): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  return (a - b) * dir;
+}
 
 export interface Filters {
   bucket: Bucket;
@@ -127,14 +137,21 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     else list.push(m);
   }
   const isNew = (m: Match) => inbox && f.since !== null && m.firstSeenAt > f.since;
+  // Same score: the posting that names its employer first
+  const byScore = (a: Match, b: Match) => order(b) - order(a) || Number(Boolean(b.employer)) - Number(Boolean(a.employer))
+    || b.firstSeenAt.localeCompare(a.firstSeenAt);
   const sentAt = (m: Match) => m.application?.at ?? m.firstSeenAt;
   const byOrder = f.bucket === 'applied'
     ? (a: Match, b: Match) => sentAt(b).localeCompare(sentAt(a))
     : f.sort === 'recent'
     ? (a: Match, b: Match) => dateOf(b).localeCompare(dateOf(a))
-    // Same score: the posting that names its employer first
-    : (a: Match, b: Match) => order(b) - order(a) || Number(Boolean(b.employer)) - Number(Boolean(a.employer))
-      || b.firstSeenAt.localeCompare(a.firstSeenAt);
+    : f.sort === 'pay'
+    // No yearly figure: after every job that has one; then the better fit
+    ? (a: Match, b: Match) => lastIfNull(payRank(a.pay), payRank(b.pay), -1) || byScore(a, b)
+    : f.sort === 'near'
+    // No distance (remote, or the place isn't known): after every job that has one; then the better fit
+    ? (a: Match, b: Match) => lastIfNull(a.distanceKm, b.distanceKm, 1) || byScore(a, b)
+    : byScore;
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
   pending.sort(byOrder);
   const fresh = list.filter(isNew).length;

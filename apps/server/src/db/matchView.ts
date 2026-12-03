@@ -91,11 +91,16 @@ export interface ArchiveQuery {
 }
 
 // The UI's orders: "Più adatti prima" (scored by score, then waiting, then the rest; same score: the posting
-// that names its employer first) and "Più recenti prima" (posted, else found). The job id keeps pages stable.
+// that names its employer first), "Più recenti prima" (posted, else found), "Stipendio più alto prima" and
+// "Più vicini prima" (the ones with no figure last; then as "Più adatti"). The job id keeps pages stable.
+const BY_SCORE = `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) WHEN 'pending' THEN 500 ELSE 0 END DESC,
+          jr_named(j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`;
+const PAY_RANK = 'jr_pay_rank(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time)';
 const ARCHIVE_ORDER: Record<ListSort, string> = {
-  score: `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) WHEN 'pending' THEN 500 ELSE 0 END DESC,
-          jr_named(j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`,
+  score: BY_SCORE,
   recent: 'COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id',
+  pay: `${PAY_RANK} IS NULL, ${PAY_RANK} DESC, ${BY_SCORE}`,
+  near: `m.distance_km IS NULL, m.distance_km ASC, ${BY_SCORE}`,
 };
 
 // The quick filters on the columns toView() works the same fields out of (functions.ts): 1 when a job passes

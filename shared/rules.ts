@@ -1,7 +1,7 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, Match, QuickFilter, Shift, TransitDay,
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, ListSort, Match, QuickFilter, Shift, TransitDay,
 } from './types.ts';
 import { ALBO_AGENCIES } from './agencies.ts';
 import { writtenPay } from './pay.ts';
@@ -83,6 +83,15 @@ export const hasAddress = (m: Pick<Match, 'workAddress' | 'workSource'>) => m.wo
 export const namesEmployer = (m: Pick<Match, 'employer'>) => m.employer !== null;
 /** The posting writes the pay (Match.pay is then not estimated from the CCNL) */
 export const writesPay = (m: Pick<Match, 'salary' | 'facts'>) => writtenPay(m) !== null;
+
+/** The orders of the lists, as the sort menu words them (the first is the default) */
+export const SORT_LABEL: Record<ListSort, string> = {
+  score: 'Più adatti prima',
+  recent: 'Più recenti prima',
+  pay: 'Stipendio più alto prima',
+  near: 'Più vicini prima',
+};
+export const SORTS = Object.keys(SORT_LABEL) as ListSort[];
 
 /** The quick filters, in the order of their buttons above the list */
 export const QUICK_FILTERS: readonly QuickFilter[] = ['address', 'employer', 'pay'];
