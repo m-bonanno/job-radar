@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../src/lib/format.ts';
+import { homeDistanceText } from '../../../shared/rules.ts';
 
 // Times and counts in words on the cards and in Stato (lib/format.ts); clipWords and payNote: details.test.ts
 
@@ -57,5 +58,13 @@ describe('counts and clock times', () => {
   it('writes the local time with two digits', { skip: !inRome && 'local time' }, () => {
     assert.equal(clock('2026-12-03T14:40:00.000Z'), '15:40');
     assert.equal(clock('2026-07-03T07:05:00.000Z'), '09:05');
+  });
+});
+
+describe('the distance from home on a card', () => {
+  it('says it is a straight line, and «circa» when the workplace is only the town\'s or the district\'s centre', () => {
+    assert.equal(homeDistanceText(3.24, true), "3,2 km in linea d'aria");
+    assert.equal(homeDistanceText(6.7, false), "circa 6,7 km in linea d'aria");
+    assert.equal(homeDistanceText(23.4, false), "circa 23 km in linea d'aria");
   });
 });

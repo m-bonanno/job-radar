@@ -1,5 +1,5 @@
 import {
-  ASK_EMPLOYER, displayTitle, employerLabel, formatKm, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel,
+  ASK_EMPLOYER, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel,
   showDistance, trustLevelOf,
 } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
@@ -118,7 +118,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     `🆕 <b>${esc(displayTitle(match.title))}</b>`,
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     companyLine(match),
-    match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${match.distancePrecise ? '' : 'circa '}${formatKm(match.distanceKm!)} da casa` : ''}`
+    match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match.distancePrecise)} da casa` : ''}`
       + travelText(match) : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
