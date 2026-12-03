@@ -62,12 +62,19 @@ export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow 
   return db.prepare(`${WORKPLACE_SELECT} WHERE m.job_id = ? AND m.profile_id = ?`).get(jobId, profileId) as WorkplaceRow | undefined;
 }
 
-/** Scored matches worth an itinerary (score from `minScore`), best first */
-export function workplaceCandidates(profileId: string, minScore: number): WorkplaceRow[] {
+/**
+ * Scored matches worth an itinerary (score from `minScore`), best first. Below that score, only those whose
+ * precise distance may be wrong (on the card and in «Più vicini prima»): placed at a company position from a
+ * lookup older than `lookupVersion` (it may have guessed one shop of a chain), or with a precise distance that
+ * no stored position backs any more (the company, looked up again, has several sites)
+ */
+export function workplaceCandidates(profileId: string, minScore: number, lookupVersion: number): WorkplaceRow[] {
   return db.prepare(
-    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.score >= ? AND m.user_state != 'hidden'
+    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state != 'hidden'
+       AND (m.score >= ? OR (c.found = 1 AND c.lat IS NOT NULL AND c.lookup_v < ?)
+         OR (m.distance_precise = 1 AND m.work_lat IS NULL AND j.posting_lat IS NULL AND b.lat IS NULL AND c.lat IS NULL))
      ORDER BY m.score DESC, j.first_seen_at DESC`,
-  ).all(profileId, minScore) as unknown as WorkplaceRow[];
+  ).all(profileId, minScore, lookupVersion) as unknown as WorkplaceRow[];
 }
 
 /** The district or village of the area the posting names (null: none), for the workplace and the lists */

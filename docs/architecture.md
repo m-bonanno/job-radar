@@ -50,7 +50,8 @@ sources (Jooble, freehire, Adzuna and LinkedIn APIs or pages, jobs added by hand
    not «Sospetto») goes to Telegram: alone (at most 10 an hour, the rest counted in one message) or in the daily
    summary. A failed alert is retried.
 9. **Workplace** (`workplace.ts`). In the background, scored matches from 50 get their workplace placed and their
-   bus time computed ([Transit](transit.md)).
+   bus time computed ([Transit](transit.md)). Below 50, only those whose precise distance may be wrong: placed by
+   an older company lookup, or measured to a position no longer stored.
 
 Every step sends live events, so open pages update at once ([API → Live events](api.md#live-events)).
 
