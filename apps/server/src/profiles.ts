@@ -391,6 +391,7 @@ export function validateProfile(body: unknown, id: string): Profile | string {
     if (c) profile.commute = c;
     const t = travel(body.travel);
     if (t) profile.travel = t;
+    if (body.relearnEvery != null) profile.relearnEvery = int(body.relearnEvery, 'relearnEvery', LIMITS.relearnEvery);
     return profile;
   } catch (err) {
     if (err instanceof Invalid) return `Profilo non valido: ${err.message}`;

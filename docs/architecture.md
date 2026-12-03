@@ -70,13 +70,15 @@ then:
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
+| What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings, the inbox scored again with it at most once a day |
 
 At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
 
 ### The AI's queue
 
 Every request to the LLM waits in one queue in the app (`scorer.ts`): what a page waits for (a letter, a posting
-added by hand, «Come arrivare») first, then the scoring, then background work. `LLM_PARALLEL` (default 1) is how
+added by hand, «Come arrivare») first, then the scoring of new postings, then background work (the summary of the
+ratings, postings scored again with it). `LLM_PARALLEL` (default 1) is how
 many go at once: the server's slots (`-np`). The AI's progress for the bar is counted in rounds (`progress.ts`).
 
 ## Module map
@@ -99,15 +101,17 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
+| `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
 | `db/companies.ts`, `db/places.ts`, `db/workplace.ts` | Employers, places, workplaces and bus times |
 | `db/sources.ts`, `db/stats.ts` | Source runs; counts for health, Stato and the weekly summary |
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
-| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue |
-| `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) |
+| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue, the taste question (`scoreTaste`) |
+| `judge.ts` | Evidence + LLM + what the ratings taught + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) |
 | `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
+| `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI, picks what the taste question reads, the inbox scored again |
 | `facts.ts` | Pay, CCNL, contract, hours, perks read from the posting |
 | `filters.ts` | The profile's rule filters |
 | `company.ts` | Company check: OpenStreetMap, its other postings, the branch near a named place |
@@ -145,12 +149,12 @@ invented data.
 | `api.ts` | `api('METHOD /path', …)`: every call by its key in `ApiRoutes` |
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
 | `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus` |
-| `jobs/` | Annunci: list, toolbar, quick filters, cards, details, «Come arrivare», applications, letters, adding a posting |
-| `profile/` | Profilo: CVs, tracks, zones, travel and hours, words to exclude, Telegram |
+| `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», applications, letters, adding a posting |
+| `profile/` | Profilo: CVs, tracks, what the ratings taught, zones, travel and hours, words to exclude, Telegram |
 | `settings/` | Impostazioni |
 | `status/` | Stato and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, onboarding, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, onboarding, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
@@ -162,7 +166,7 @@ stubs the browser global it needs, and `tsx-loader.ts` renders a component to HT
 |---|---|
 | `types.ts` | Every type both apps use (no imports) |
 | `api.ts` | `ApiRoutes` (every JSON call), `ServerEvents` (the live events), `onServerEvent` ([API](api.md)) |
-| `rules.ts` | Thresholds, labels, list helpers, quick filters, sorts, `filterText` for the filters' reasons |
+| `rules.ts` | Thresholds, labels, list helpers, quick filters, sorts, `filterText` for the filters' reasons, the stars' and reasons' labels |
 | `agencies.ts` | Generated by `npm run albo:update`: the Albo snapshot `isAuthorizedAgency` reads |
 | `pay.ts` | Pay as written, or estimated from the CCNL minimums |
 | `sources.ts` | Sources as people see them: names, the attribution their terms ask for |

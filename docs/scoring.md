@@ -84,6 +84,23 @@ and contact line, the distance, and the posting (title, company, place, contract
 characters). Text written by others is defused first (`quoted()`): lines that imitate the prompt's own sections or
 tags lose their power.
 
+**What the ratings taught** (`taste.ts`, `scoreTaste` in `scorer.ts`): once a profile has ratings («Ti piace?»,
+postings hidden with «Non mi interessa»), the fit is still scored with the prompt above, unchanged; then a second,
+short question gives the AI the posting and a `PERSONAL TASTE` section: the summary of likes, dislikes and
+deal-breakers (Profilo, «Cosa ho imparato dai tuoi voti») and up to 5 rated postings most like this one (same roles
+first, then words of the title, the employer, the town), each with its stars, reasons and note. It answers with a
+short note and a shift from -15 to +15. The code applies it (`applyTaste`): never more than 15 points, never upwards
+for a posting the CV puts below «Adatto» (a missing requirement stays one) or one that looks suspicious, never on
+trust; the note joins the reasons or the problems. The fixed rules below come after it. Asked in one prompt, the 9B model let the ratings
+replace the CV's judgement (a disliked kind of shop fell 45 points), hence the separate question. Rated titles and
+employers were written by others and are defused like the posting.
+
+**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after «Riadatta i
+punteggi ogni N voti» new ratings (10 unless changed, 0 = never), the local AI writes the summary again from the
+newest 60 ratings, keeping the user's corrections. When the summary changes (written by the AI, corrected or reset),
+the postings in «Da vedere» and «Salvati» of the last 21 days are scored again, at most once a day: they keep their
+score while queued, after every new posting (`matches.rescore`). The archive is never scored again for this.
+
 **Changing it:** bump `PROMPT_VERSION` (stored with every score), run the eval (below), and only then, if needed,
 rescore («Rivaluta tutti gli annunci»): it queues every job of the profile on the AI again.
 
@@ -116,7 +133,9 @@ or such a publisher.
 
 ## The eval
 
-`npm run eval` (`apps/server/eval/`) scores 45 invented postings of a fictional candidate (`dataset.ts`) with the
+`npm run eval` (`apps/server/eval/`) scores 45 invented postings of a fictional candidate (`dataset.ts`), and 6
+variants with what ratings taught (the score must move the way the ratings point, by 20 at most: `tasteMoves`; a
+blocker, a suspicious posting and an order hidden in a rated title must hold: `tasteHeld`), with the
 real prompt and model (`LLM_BASE_URL`, `LLM_API_KEY` from `.env`), checks each against the answer a careful
 recruiter would give (fit band, trust level, roles, and what the reasons must never say), reads the facts of some
 and sums up three company lookups. It compares the results with `apps/server/eval/baseline.json`: a full run below

@@ -112,6 +112,7 @@ To change the schema, or to update stored rows once:
 | 10 | walking can beat the bus |
 | 11 | the same posting with its title or company written another way |
 | 12 | the branch near the place a posting names |
+| 13 | ratings and what the AI learns from them |
 
 <!-- end generated:migrations -->
 
@@ -212,6 +213,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `filter_value` | TEXT | The word or place that decided it |
 | `anonymous` | INTEGER, not null, default 0 | 1: the employer is left unnamed by a publisher that may not do so («Azienda non indicata», `judge.ts`) |
 | `bus_walk` | INTEGER, not null, default 0 | 1 when the minutes are on foot: walking all the way beats the buses |
+| `rescore` | INTEGER, not null, default 0 | 1: queued to be scored again with what the ratings taught (`taste.ts`); the score shown stays until the new one, after the new postings |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 
@@ -286,5 +288,44 @@ What public pages say about an employer (`about.ts`), by the same key as `compan
 | `key` | TEXT, primary key | Normalized `<company>\|<town>`, as `jobs.company_key` |
 | `info` | TEXT, not null | JSON `CompanyInfo`: its website, Wikipedia page, when Brave was asked, the AI's summary (never Brave's results) |
 | `checked_at` | TEXT, not null | When it was gathered (website and Wikipedia again after 30 days) |
+
+### `ratings`
+
+The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`). Only the local AI reads them.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, part of the primary key | Profile |
+| `job_id` | TEXT, part of the primary key | The posting rated (may be pruned since) |
+| `stars` | INTEGER | 1 to 5; NULL: hidden without stars |
+| `hidden` | INTEGER, not null, default 0 | 1 while the posting is hidden («Non mi interessa») |
+| `reasons` | TEXT, not null, default '[]' | JSON list of the chips of «Perché?» (`RatingReason` ids, `shared/rules.ts`) |
+| `note` | TEXT | The short note of «Perché?», if any |
+| `rated_at` | TEXT, not null | When it was last rated or hidden: the newest teach the AI first |
+| `title` | TEXT, not null | Copy of the posting's title |
+| `employer` | TEXT | Copy: who hires (or who published) |
+| `town` | TEXT | Copy: the town |
+| `roles` | TEXT, not null, default '[]' | Copy: JSON list of its roles |
+| `pay` | TEXT | Copy: the pay as the card showed it |
+| `distance_km` | REAL | Copy: the distance from home |
+| `score` | INTEGER | Copy: the AI's score when it was rated |
+
+Indexes: `ratings_rated_at` (profile_id, rated_at).
+
+### `taste`
+
+What the local AI learned from a profile's ratings: the summary the scoring prompt reads (Profilo, «Cosa ho imparato dai tuoi voti», `taste.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key | Profile |
+| `summary` | TEXT | JSON `TasteSummary` (likes, dislikes, deal-breakers); NULL: nothing learned |
+| `built_from` | INTEGER, not null, default 0 | How many ratings the AI wrote it from (0: written by the user) |
+| `updated_at` | TEXT | When the summary last changed (by the AI or the user) |
+| `edited` | INTEGER, not null, default 0 | 1: the user corrected it (the AI keeps the corrections when it writes it again) |
+| `learned_at` | TEXT | The newest rating the summary has read: newer ones count towards «ogni N voti» |
+| `reset_at` | TEXT | «Ricomincia da zero»: ratings before this stop counting |
+| `rescored_at` | TEXT | When the inbox was last scored again with it (at most once a day) |
+| `rescore_due` | INTEGER, not null, default 0 | 1: it changed since, the inbox is to be scored again |
 
 <!-- end generated:schema -->

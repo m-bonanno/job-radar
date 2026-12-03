@@ -8,6 +8,7 @@ import { extractContacts } from '../../../../shared/contacts.ts';
 import type { MatchStatus, SourceId, UserState } from '../types.ts';
 import { db } from './connection.ts';
 import { workplaceOf } from './functions.ts';
+import { ratingOfRow } from './ratings.ts';
 
 // A match as the UI shows it (Match: the job, its employer, the score, the state, the workplace), and the lists
 // it is read in: "Da vedere", saved jobs and applications, the archive page by page, alerts
@@ -18,6 +19,9 @@ const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, 
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
   b.address AS branch_address, b.found AS branch_found, b.lat AS branch_lat`;
+// The profile's rating of the job («Ti piace?»), from the ratings table joined as rt
+const RATING_COLS = 'rt.stars AS rating_stars, rt.reasons AS rating_reasons, rt.note AS rating_note, rt.rated_at AS rating_at';
+const RATING_JOIN = 'LEFT JOIN ratings rt ON rt.profile_id = m.profile_id AND rt.job_id = m.job_id';
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
@@ -30,12 +34,13 @@ function selectViews(where: string, tail: string, params: SQLInputValue[]): Matc
        WHERE company_norm IS NOT NULL AND duplicate_of IS NULL AND first_seen_at >= ?
        GROUP BY company_norm
      )
-     SELECT m.*, ${JOB_COLS}, ${COMPANY_COLS}, r.n AS company_postings
+     SELECT m.*, ${JOB_COLS}, ${COMPANY_COLS}, ${RATING_COLS}, r.n AS company_postings
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
      LEFT JOIN companies c ON c.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key
      LEFT JOIN company_info ci ON ci.key = j.company_key
      LEFT JOIN recent r ON r.company_norm = j.company_norm
+     ${RATING_JOIN}
      WHERE ${where} ${tail}`,
   ).all(companySince(), ...params) as Record<string, unknown>[];
   return rows.map((r) => toView(r));
@@ -206,13 +211,14 @@ export function bestScored(profileId: string, since: string, minScore: number, t
 /** One match; with `withDescription` also the job's full description (the "Dettagli" panel) */
 export function getMatch(jobId: string, profileId: string, withDescription = false): MatchView | undefined {
   const row = db.prepare(
-    `SELECT m.*, ${JOB_COLS}, j.description, ${COMPANY_COLS},
+    `SELECT m.*, ${JOB_COLS}, j.description, ${COMPANY_COLS}, ${RATING_COLS},
             (SELECT COUNT(*) FROM jobs o WHERE o.company_norm = j.company_norm AND o.duplicate_of IS NULL
                AND o.first_seen_at >= ?) AS company_postings
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
      LEFT JOIN companies c ON c.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key
      LEFT JOIN company_info ci ON ci.key = j.company_key
+     ${RATING_JOIN}
      WHERE m.job_id = ? AND m.profile_id = ?`,
   ).get(companySince(), jobId, profileId) as Record<string, unknown> | undefined;
   if (!row) return undefined;
@@ -282,6 +288,7 @@ function toView(r: Record<string, unknown>): MatchView {
     busWalk: r.bus_walk === 1,
     partTime: r.part_time === 1,
     excerpt: r.full_text !== 1 && isExcerptText(r.source as string, Number(r.description_len ?? 0)),
+    rating: ratingOfRow(r),
   };
   view.pay = payView({ ...view, facts, roles });
   return view;

@@ -3,7 +3,7 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
-import { deleteProfileData, getSetting, resetMatches, setSetting } from '../db.ts';
+import { deleteProfileData, getSetting, resetMatches, resetTaste, saveEditedTaste, setSetting } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { homeCoords, locateHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
@@ -12,6 +12,7 @@ import { addManualJob } from '../manual.ts';
 import { notifyKey, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
 import { llmHealthy, withLlm } from '../scorer.ts';
+import { rescoreIfDue, tasteInput, tasteView } from '../taste.ts';
 import type { Profile } from '../types.ts';
 
 /** Profiles: create, edit, delete, CVs, a posting added by hand, rescoring, zone suggestions */
@@ -97,6 +98,34 @@ export function profileRoutes(app: FastifyInstance): void {
 
     broadcast('jobs', {});
     return { ...profile, searchStarted, skipped, homeWarning };
+  });
+
+  // «Cosa ho imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. A
+  // change is followed by the scores in «Da vedere» and «Salvati» (at most once a day: taste.ts)
+  app.get<ServerRoute<'GET /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    return tasteView(profile.id);
+  });
+
+  app.put<ServerRoute<'PUT /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const summary = tasteInput(req.body);
+    if (typeof summary === 'string') return reply.code(400).send({ error: summary });
+    saveEditedTaste(profile.id, summary);
+    rescoreIfDue(profile.id);
+    broadcast('taste', { profileId: profile.id });
+    return tasteView(profile.id);
+  });
+
+  app.delete<ServerRoute<'DELETE /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    resetTaste(profile.id);
+    rescoreIfDue(profile.id);
+    broadcast('taste', { profileId: profile.id });
+    return tasteView(profile.id);
   });
 
   app.post<ServerRoute<'POST /api/profiles/:id/rescore'>>('/api/profiles/:id/rescore', async (req, reply) => {

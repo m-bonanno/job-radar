@@ -7,6 +7,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { skippedText } from '../lib/constants.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { AreaPicker } from './AreaPicker.tsx';
+import { TasteSection } from './TasteSection.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
@@ -68,8 +69,13 @@ export function ProfileView(props: {
   onNew: () => void;
   onDeleted: () => void;
   go: Go;
+  /** Bumped when the profile's ratings or what the AI learned from them change */
+  tasteVersion: number;
 }) {
-  const { profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted, go } = props;
+  const {
+    profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted, go,
+    tasteVersion,
+  } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -206,6 +212,8 @@ export function ProfileView(props: {
             onChange={(e) => set('notes', e.target.value)} />
         </label>
       </div>
+
+      <TasteSection profileId={profile.id} every={draft.relearnEvery} onEvery={(n) => set('relearnEvery', n)} version={tasteVersion} />
 
       <div className="section" id="dove">
         <h2>Dove</h2>

@@ -3,7 +3,8 @@ import {
   hidesEmployers, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
-  saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
+  saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, stillQueued,
+  upsertJob,
 } from './db.ts';
 import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
@@ -19,6 +20,7 @@ import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
+import { tasteFor } from './taste.ts';
 import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
@@ -399,7 +401,7 @@ export async function runScorer(): Promise<never> {
     if ((await processMatch(next, scorerDeps)) === 'deferred') continue;
     const after = getMatch(job.id, profileId);
     // Out of the queue (scored, filtered or given up): one more done in the round. Put aside: not yet.
-    if (after && after.status !== 'pending') {
+    if (after && !stillQueued(job.id, profileId)) {
       if (round) round.done++;
       if (after.status === 'scored') {
         samples = addSample(samples, Date.now() - startedAt);
@@ -425,16 +427,19 @@ export interface MatchDeps {
 const scorerDeps: MatchDeps = {
   getProfile,
   source: (id) => sources.find((s) => s.id === id),
-  // Its LLM requests go before background work's; a later attempt on this match starts from another seed
-  judge: (job, profile, next) => withLlm({ priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
+  // Its LLM requests go before background work's (a posting scored again for what was learned goes with it); a
+  // later attempt on this match starts from another seed
+  judge: (job, profile, next) =>
+    withLlm({ priority: next.rescore ? 'background' : 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
   // The alert is sent in the background: a slow Telegram doesn't hold up the next job
   notify: (jobId, profile) => void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err)),
 };
 
 /**
- * The AI's judgement of a job for a profile: its details, the company check, the distance, the model and the
- * fixed rules. Scoring never spends a Brave search or the AI's summary of the employer: a posting that fits gets
- * them afterwards, and is judged once more, before its score is saved, when they changed what the AI is told.
+ * The AI's judgement of a job for a profile: its details, the company check, the distance, what the profile's
+ * ratings taught, the model and the fixed rules. Scoring never spends a Brave search or the AI's summary of the
+ * employer: a posting that fits gets them afterwards, and is judged once more, before its score is saved, when they
+ * changed what the AI is told.
  */
 export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> {
   // Details first: they say who the employer is, which the company check looks up
@@ -443,7 +448,8 @@ export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> 
   // The workplace the card shows (the company with one site, the shop near the place the posting names, …)
   const distance = await storedDistance(job, profile);
   setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-  const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance));
+  const taste = tasteFor(profile.id, getJob(job.id) ?? job);
+  const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance), undefined, taste);
   const score = await judge(check);
   const fits = score.score >= SCORE_OK && score.trust >= TRUST_MIN;
   const fuller = fits ? await completeCompany(getJob(job.id) ?? job, profile.location.searchWhere, check) : null;

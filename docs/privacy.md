@@ -8,6 +8,9 @@ page in the same pull request.
 
 - **The CV** goes only to the local AI. `private/` (profiles, CVs, home address) and `data/` (database) stay on the
   computer and never go into git.
+- **Your ratings** («Ti piace?», the reasons and notes, the postings hidden) and the summary the AI writes from
+  them stay in the database on the computer and go only to the local AI. They are never sent to Telegram, are in
+  the database copies and in the CSV export (stars and why), and are deleted with the profile.
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that only the coordinates stay on the computer, and distances and routes are computed here. A route's «Apri
   in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
@@ -45,11 +48,13 @@ read with the project User-Agent, which names the repository.
 ## Retention and deletion
 
 Postings are deleted after 90 days, except saved ones and applications; so are map lookups and what was found
-about an employer no remaining posting names. Messages already sent stay in the Telegram channel until you delete
+about an employer no remaining posting names. A rating keeps a short copy of what its card showed (title,
+employer, town, roles, pay, distance, score), so the AI can learn from it after the posting is gone; «Ricomincia da
+zero» (Profilo) stops it counting. Messages already sent stay in the Telegram channel until you delete
 them. Details: [Data model → Retention](data-model.md#retention).
 
-**Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, applications,
-notes and letters at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
+**Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI
+learned from them, applications, notes and letters at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
 other profiles stay) and, with its file and CVs, from the profile copies. Its file and the CVs uploaded for it wait
 30 days in `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/`: its
 matches don't come back), then they are deleted. To delete them at once, delete that folder. Copies you made

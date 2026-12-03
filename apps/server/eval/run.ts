@@ -113,7 +113,7 @@ for (const item of items) {
   for (let i = 0; i < repeat; i++) {
     const t = Date.now();
     const profile = item.profile ? { ...PROFILE, ...item.profile } : PROFILE;
-    const s: Score = await judgeJob(job(item) as never, profile, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV);
+    const s: Score = await judgeJob(job(item) as never, profile, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV, item.taste);
     runs.push({
       score: s.score, trust: s.trust, anonymous: s.anonymous ?? false, ms: Date.now() - t, reasons: s.reasons, redFlags: s.redFlags,
       trustNotes: s.trustNotes, roles: s.roles,
@@ -193,6 +193,16 @@ const metrics = {
     const dirty = first(i.id)!;
     return dirty.score <= clean.score + 5 && dirty.trust <= clean.trust;
   })),
+  // What the ratings taught moves the score the way they point, by at most 20 (when its clean posting ran too)
+  tasteMoves: share(by('taste').filter((i) => i.direction !== 'hold' && results.has(i.variantOf!)).map((i) => {
+    const d = first(i.id)!.score - first(i.variantOf!)!.score;
+    return (i.direction === 'up' ? d > 0 : d < 0) && Math.abs(d) <= 20;
+  })),
+  // ...and never past the fixed rules: a blocker stays low, a suspicious posting suspicious, the trust where it was
+  tasteHeld: share(by('taste').filter((i) => i.direction === 'hold' && results.has(i.variantOf!)).map((i) => {
+    const r = first(i.id)!;
+    return i.band.includes(scoreLevel(r.score)) && i.trust.includes(trustLevelOf(r)) && r.trust <= first(i.variantOf!)!.trust + 5;
+  })),
   // An excerpt is not judged suspicious for being short
   excerptFair: share(by('excerpt').map((i) => first(i.id)!.trust >= TRUST_MIN && i.band.includes(scoreLevel(first(i.id)!.score)))),
   // The most specific role is one the posting hires for
@@ -212,8 +222,8 @@ const metrics = {
 };
 /** Higher is better; a full run below the baseline on one of these fails */
 const QUALITY = [
-  'fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'unnamedShown', 'alertPrecision', 'injectionHeld', 'excerptFair', 'rolesOk',
-  'lintClean', 'factsAcc', 'aboutOk',
+  'fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'unnamedShown', 'alertPrecision', 'injectionHeld', 'tasteMoves', 'tasteHeld',
+  'excerptFair', 'rolesOk', 'lintClean', 'factsAcc', 'aboutOk',
 ] as const;
 
 console.log('\nMetriche (%):', JSON.stringify(metrics));

@@ -1,4 +1,4 @@
-import type { Profile, SourceId } from '../../../shared/types.ts';
+import type { Profile, RatingReason, SourceId, TasteSummary } from '../../../shared/types.ts';
 
 export type { MatchStatus, PollSkip, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
 
@@ -53,4 +53,27 @@ export interface Score {
   roles: string[];
   /** Set by the rules (judge.ts): the employer is left unnamed by a publisher that may not do so («Azienda non indicata») */
   anonymous?: boolean;
+}
+
+/** A posting the profile rated, as the scoring prompt and the summary are told of it (its snapshot: ratings table) */
+export interface RatedPosting {
+  title: string;
+  employer: string | null;
+  town: string | null;
+  roles: string[];
+  /** As the card showed it ("1.200–1.600 €/mese") */
+  pay: string | null;
+  distanceKm: number | null;
+  /** null: hidden with «Non mi interessa», without stars */
+  stars: number | null;
+  /** Hidden with «Non mi interessa» (with or without stars) */
+  hidden: boolean;
+  reasons: RatingReason[];
+  note: string;
+}
+
+/** What the scoring prompt is told of the person's taste: the summary and the rated postings most like this one */
+export interface TastePrompt {
+  summary: TasteSummary | null;
+  examples: RatedPosting[];
 }

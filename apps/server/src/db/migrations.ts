@@ -352,6 +352,49 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       addColumn(db, 'jobs', 'branch_key', 'TEXT');
     },
   },
+  {
+    version: 13,
+    name: 'ratings and what the AI learns from them',
+    up: (db) => {
+      // «Ti piace?»: a profile's rating of a posting, with what the posting was at that moment (it outlives the job,
+      // which the daily clean-up removes: no foreign key). A posting hidden with «Non mi interessa» has a row too.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS ratings (
+          profile_id  TEXT NOT NULL,
+          job_id      TEXT NOT NULL,
+          stars       INTEGER,
+          hidden      INTEGER NOT NULL DEFAULT 0,
+          reasons     TEXT NOT NULL DEFAULT '[]',
+          note        TEXT,
+          rated_at    TEXT NOT NULL,
+          title       TEXT NOT NULL,
+          employer    TEXT,
+          town        TEXT,
+          roles       TEXT NOT NULL DEFAULT '[]',
+          pay         TEXT,
+          distance_km REAL,
+          score       INTEGER,
+          PRIMARY KEY (profile_id, job_id)
+        );
+        CREATE INDEX IF NOT EXISTS ratings_rated_at ON ratings (profile_id, rated_at);
+
+        -- «Cosa ho imparato dai tuoi voti»: one row per profile
+        CREATE TABLE IF NOT EXISTS taste (
+          profile_id  TEXT PRIMARY KEY,
+          summary     TEXT,
+          built_from  INTEGER NOT NULL DEFAULT 0,
+          updated_at  TEXT,
+          edited      INTEGER NOT NULL DEFAULT 0,
+          learned_at  TEXT,
+          reset_at    TEXT,
+          rescored_at TEXT,
+          rescore_due INTEGER NOT NULL DEFAULT 0
+        );
+      `);
+      // 1: scored again because what was learned changed: it keeps its score until then, after every new posting
+      addColumn(db, 'matches', 'rescore', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

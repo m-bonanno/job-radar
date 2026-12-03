@@ -14,6 +14,7 @@ import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobFactLine } from './JobChips.tsx';
+import { RateRow } from './RateRow.tsx';
 import { Reasons } from './Reasons.tsx';
 
 /** "www.subito.it" -> "subito.it", for the source of a job added by hand */
@@ -182,6 +183,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </p>
         )}
         {m.status === 'error' && <p className="card-note bad">Valutazione non riuscita: {m.error}</p>}
+
+        <RateRow m={m} onChange={onChange} />
 
         <div className="card-footer">
           <CardActions m={m} onChange={onChange} />

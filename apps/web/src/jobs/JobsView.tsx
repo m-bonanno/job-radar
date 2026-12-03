@@ -11,6 +11,7 @@ import {
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
+import { HideWhy } from './RateRow.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
@@ -372,6 +373,7 @@ export function JobsView(props: {
           onFocus={() => setPausedFor(undo.jobId)} onBlur={() => setPausedFor(null)}>
           <span aria-hidden="true">{hiddenText(undo)}</span>
           <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
+          <HideWhy m={undo} onChange={change} />
         </div>
       )}
 

@@ -9,6 +9,7 @@ import { broadcast } from './events.ts';
 import { buttonRef } from './refs.ts';
 import { log } from './log.ts';
 import { quietDayMessage } from './messages.ts';
+import { userStateChanged } from './taste.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
@@ -177,7 +178,11 @@ async function onButton(q: CallbackQuery): Promise<void> {
   }
   const state = ACTION_STATE[action];
   const stage = ACTION_STAGE[action];
-  if (state) setUserState(at.jobId, at.profileId, state);
+  if (state) {
+    setUserState(at.jobId, at.profileId, state);
+    // Hidden from Telegram: a weak low rating too
+    userStateChanged(getMatch(at.jobId, at.profileId));
+  }
   if (stage) setAppStage(at.jobId, at.profileId, stage);
   if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
   if (state || stage) broadcast('match', getMatch(at.jobId, at.profileId));

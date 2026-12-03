@@ -5,15 +5,18 @@ import type { JobFacts } from '../../../shared/types.ts';
 import { anonymousPublisher, contactLine, describeCheck, type CompanyCheck } from './company.ts';
 import type { JobRow } from './db.ts';
 import { talksToTheRater } from './rater.ts';
-import { isExcerpt, scoreJob } from './scorer.ts';
-import type { Profile, Score } from './types.ts';
+import { isExcerpt, scoreJob, scoreTaste } from './scorer.ts';
+import type { Profile, Score, TastePrompt } from './types.ts';
 
 /**
- * The whole judgement of one posting for one profile: the evidence (company check, contact, distance)
- * goes to the LLM, then the rules the LLM must not overrule are applied. Used by the scorer and by the
- * eval (`npm run eval`), so both measure the same thing. `cv` replaces the profile's CV files (eval).
+ * The whole judgement of one posting for one profile: the evidence (company check, contact, distance) goes to the
+ * LLM, then what the profile's ratings taught (`taste`) moves the fit a little (scoreTaste), then the rules the LLM
+ * must not overrule are applied. Used by the scorer and by the eval (`npm run eval`), so both measure
+ * the same thing. `cv` replaces the profile's CV files (eval).
  */
-export async function judgeJob(job: JobRow, profile: Profile, check: CompanyCheck | null, distance: string, cv?: string): Promise<Score> {
+export async function judgeJob(
+  job: JobRow, profile: Profile, check: CompanyCheck | null, distance: string, cv?: string, taste?: TastePrompt,
+): Promise<Score> {
   const excerpt = isExcerpt(job);
   // Decided before asking: the evidence says it too, so the model's notes start from the same facts (not for an
   // excerpt, whose cut part may hold the employer's name or the agency's authorization, unless it's harvesting)
@@ -22,7 +25,8 @@ export async function judgeJob(job: JobRow, profile: Profile, check: CompanyChec
   const hides = check?.hidesEmployers ?? false;
   const unnamed = excerpt && !harvesting(excerpt, postings, hides) ? null : anonymous;
   const evidence = `${describeCheck(check, unnamed)}\n${contactLine(job, check?.name ?? null, excerpt)}`;
-  const score = await scoreJob(job, profile, evidence, distance, cv);
+  const fit = await scoreJob(job, profile, evidence, distance, cv);
+  const score = await scoreTaste(job, profile, distance, fit, taste);
   return applyRules(score, job, profile, anonymous, excerpt, postings, hides);
 }
 

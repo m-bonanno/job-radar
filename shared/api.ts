@@ -1,7 +1,7 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, PollResult, PollSkip, Profile, RouteResult,
-  SettingsUpdate, SourceId, Status, TelegramChat, TransitDay, UserState,
+  CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, PollResult, PollSkip, Profile, RatingReason, RouteResult,
+  SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserState,
 } from './types.ts';
 
 // ---- The JSON API ---------------------------------------------------------------------------------------------
@@ -32,6 +32,12 @@ export interface ApiRoutes {
   'POST /api/profiles/:id/jobs': { body: { text: string; url: string }; reply: { match: Match; notes: string[] } };
   /** Districts and nearby towns of the profile's town */
   'GET /api/areas': { query: { profile: string }; reply: AreaPlaces };
+  /** «Cosa ho imparato dai tuoi voti» */
+  'GET /api/profiles/:id/taste': { reply: Taste };
+  /** The summary as the user corrected it (every list empty: nothing learned) */
+  'PUT /api/profiles/:id/taste': { body: TasteSummary; reply: Taste };
+  /** «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) */
+  'DELETE /api/profiles/:id/taste': { reply: Taste };
 
   // Jobs (routes/matches.ts)
   /** No profile: the first one */
@@ -51,6 +57,10 @@ export interface ApiRoutes {
   /** One job with the full description */
   'GET /api/matches/:profileId/:jobId': { reply: Match };
   'PATCH /api/matches/:profileId/:jobId': { body: { userState: UserState }; reply: Match };
+  /** «Ti piace?»: 1 to 5 stars and why (stars null: only why a hidden posting was hidden) */
+  'PUT /api/matches/:profileId/:jobId/rating': { body: { stars: number | null; reasons: RatingReason[]; note: string }; reply: Match };
+  /** The stars taken back (a hidden posting still counts as a weak low rating) */
+  'DELETE /api/matches/:profileId/:jobId/rating': { reply: Match };
   /** Written by the local AI (can take a minute) */
   'POST /api/matches/:profileId/:jobId/letter': { body: LetterStyle; reply: CoverLetter };
   'PUT /api/matches/:profileId/:jobId/letter': { body: Pick<CoverLetter, 'subject' | 'email' | 'message'>; reply: CoverLetter };
@@ -146,6 +156,8 @@ export interface ServerEvents {
   activity: Activity;
   /** Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again */
   status: { pending?: number };
+  /** A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again */
+  taste: { profileId: string };
 }
 
 export type ServerEvent = keyof ServerEvents;
