@@ -14,6 +14,7 @@ export function statusRoutes(app: FastifyInstance): void {
     return { started: targets.filter((t) => !skipped.some((s) => s.id === t.id)).map((t) => t.id), skipped };
   });
 
+  // The live updates (Server-Sent Events, events.ts): the events and their data are ServerEvents in shared/api.ts
   app.get('/api/events', (req, reply) => {
     reply.hijack();
     addClient(reply.raw, { type: 'activity', data: currentActivity() });
