@@ -7,6 +7,12 @@ export const ROOT = resolve(import.meta.dirname, '../../..');
 // Files written by the app (database, backups, profiles, CVs) are readable by this user only
 process.umask(0o077);
 
+// A test file run on its own (`node --test file.ts`) without test/setup.ts would open the real database, profiles and
+// keys: refused before anything is read
+if (process.env.NODE_TEST_CONTEXT && process.env.NODE_ENV !== 'test') {
+  throw new Error('Test run without test/setup.ts: use npm test, or node --import ./test/setup.ts --test <file>');
+}
+
 const envFile = resolve(ROOT, '.env');
 // Tests (NODE_ENV=test, set by test/setup.ts) never read the real keys
 if (process.env.NODE_ENV !== 'test' && existsSync(envFile)) process.loadEnvFile(envFile);
