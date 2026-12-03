@@ -7,7 +7,7 @@ import {
 } from './about.ts';
 import { braveDue, braveKey } from './settings.ts';
 import {
-  companyInfosLike, companyPostings, getCompany, getCompanyInfo, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey,
+  companyInfosLike, companyPostings, getCompany, getCompanyInfo, hidesEmployers, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey,
   type JobRow,
 } from './db.ts';
 import {
@@ -36,6 +36,9 @@ export interface CompanyCheck {
   osm: { found: boolean; name?: string | null; type?: string | null; address?: string | null; coords?: Coords | null } | null;
   info: CompanyInfo | null;
   recentPostings: { title: string; location: string | null }[];
+  /** The publisher left the employer unnamed in a whole posting of its own too (hidesEmployers): the rules then
+   * judge its excerpts like its whole postings (judge.ts) */
+  hidesEmployers?: boolean;
 }
 
 function town(job: JobRow, fallback: string): string {
@@ -273,6 +276,7 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
     setJobCompanyKey(job.id, null);
     return {
       name: null, publisher, employerAbout, isAgency: true, osm: null, info: null, recentPostings: companyPostings(publisher!),
+      hidesEmployers: hidesEmployers(publisher!),
     };
   }
   const key = `${normalize(employer)}|${normalize(where)}`;

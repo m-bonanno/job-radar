@@ -23,3 +23,23 @@ export function mentionsPlace(text: string, place: string): boolean {
   const p = normalize(place);
   return p !== '' && ` ${normalize(text)} `.includes(` ${p} `);
 }
+
+/** The town a location starts with ("Rho" of "Rho (MI)", "Rho, Lombardia", "Rho · Ibrido"), normalized */
+export const townOf = (location: string | null | undefined): string => normalize((location ?? '').split(/[,(·]/)[0] ?? '');
+
+/**
+ * Opening words compared by textKey: a Jooble snippet (about 270 characters) holds 31-45; fewer would take a
+ * publisher's standard opening and the title for the posting ("This position is listed on behalf of a partner…")
+ */
+const TEXT_KEY_WORDS = 30;
+
+/**
+ * A posting's title, town and the opening words of its text, normalized: the same posting published under another
+ * name (a job board's copy of it, a company page's) has the same key; a chain's posting for another town hasn't.
+ * Null when the text is too short to tell.
+ */
+export function textKey(title: string, location: string | null | undefined, description: string | null | undefined): string | null {
+  const words = normalize(description ?? '').split(' ').filter(Boolean);
+  if (words.length < TEXT_KEY_WORDS) return null;
+  return `${normalize(title)}|${townOf(location)}|${words.slice(0, TEXT_KEY_WORDS).join(' ')}`;
+}

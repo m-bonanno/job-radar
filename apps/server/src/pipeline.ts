@@ -1,5 +1,6 @@
 import {
-  anonymousMatches, CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
+  CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
+  hidesEmployers, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
   saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
@@ -9,15 +10,15 @@ import { companyRefreshProgress } from './companyRefresh.ts';
 import type { Activity, JobFacts } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance, jobDistance } from './geo.ts';
-import { employerOf, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, employerOf, HARVEST_POSTINGS, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
-import { judgeJob } from './judge.ts';
+import { harvesting, judgeJob } from './judge.ts';
 import { broadcast } from './events.ts';
 import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
-import { LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
+import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
@@ -126,20 +127,39 @@ export function refilterMatches(profile: Profile): number {
 }
 
 /**
- * «Azienda non indicata» judged before its publisher could leave the employer unnamed (a new snapshot of the Albo
- * informatico, a name added to the agency list): scored again, so its note and its trust cap go. At startup.
+ * Postings the rules about unnamed employers judge differently now, scored again once (at startup):
+ * - «Azienda non indicata» or «Sospetto» for it, but the publisher may leave the employer unnamed now (a new
+ *   snapshot of the Albo informatico, a name added to the agency list): the note and the trust cap go;
+ * - «Azienda non indicata» on what is known now to be an excerpt (Adzuna's text, cut at 500 characters);
+ * - not «Sospetto», but the publisher is collecting CVs now (harvesting: the postings it put out since, and for an
+ *   excerpt its whole postings leaving the employer unnamed too).
  */
-export function requeueAuthorized(profile: Profile): number {
+export function requeueUnnamed(profile: Profile): number {
   let requeued = 0;
-  for (const job of anonymousMatches(profile.id)) {
+  const since = new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
+  const postings = new Map<string, number>();
+  const hides = new Map<string, boolean>();
+  for (const job of unnamedRuleMatches(profile.id, HARVEST_POSTINGS, since, TRUST_MIN)) {
     const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
     const { employer, publisher } = employerOf({ company: job.company, facts });
-    if (employer || !publisher || !mayHideEmployer(publisher, job.description ?? '')) continue;
+    if (employer || !publisher) continue;
+    const excerpt = isExcerpt(job);
+    let again: boolean;
+    if (mayHideEmployer(publisher, job.description ?? '')) {
+      again = job.anonymous === 1;
+    } else {
+      if (!postings.has(publisher)) postings.set(publisher, companyPostings(publisher).length);
+      if (!hides.has(publisher)) hides.set(publisher, hidesEmployers(publisher));
+      again = harvesting(excerpt, postings.get(publisher)!, hides.get(publisher)!)
+        ? (job.trust ?? 0) >= TRUST_MIN
+        : excerpt && job.anonymous === 1;
+    }
+    if (!again) continue;
     requeueMatch(job.id, profile.id);
     requeued++;
   }
   if (requeued) {
-    log(`[scorer] ${requeued} postings of ${profile.id} scored again: their publisher may leave the employer unnamed`);
+    log(`[scorer] ${requeued} postings of ${profile.id} scored again: the rules about unnamed employers judge them differently now`);
     wakeScorer();
   }
   return requeued;

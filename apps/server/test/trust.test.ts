@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 // The database on a scratch folder, and no request ever leaves: fetch is replaced where needed
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { applyRules, claimsNotFound, judgeJob, nameTheCandidate, RULE_NOTES, scrubNotes } = await import('../src/judge.ts');
+const { applyRules, claimsNotFound, harvesting, judgeJob, nameTheCandidate, RULE_NOTES, scrubNotes } = await import('../src/judge.ts');
 const { anonymousPublisher, describeCheck } = await import('../src/company.ts');
 const { looksLikePosting, lookupCompanyInfo } = await import('../src/about.ts');
 const { cleanFacts } = await import('../src/facts.ts');
@@ -116,6 +116,21 @@ describe('the fixed rules after the model (applyRules)', () => {
     assert.equal(applyRules(answer({ trust: 20 }), job(), profile, 'Selezioni Orobiche', true).trust, 20);
   });
 
+  it('makes «Sospetto» the excerpts of a harvesting publisher that leaves the employer out of its whole postings too', () => {
+    const s = applyRules(answer({ trust: 85, trustNotes: ['Agenzia sconosciuta.', 'Mansioni concrete.'] }), job(), profile, 'Selezioni Orobiche',
+      true, HARVEST_POSTINGS, true);
+    assert.equal(s.trust, TRUST_MIN - 5);
+    assert.equal(s.anonymous, true);
+    assert.deepEqual(s.trustNotes, [RULE_NOTES.harvest('Selezioni Orobiche'), 'Mansioni concrete.']);
+    // Fewer postings: the excerpt's cap only (the part cut off may name this one's employer)
+    assert.equal(applyRules(answer({ trust: 85 }), job(), profile, 'Selezioni Orobiche', true, HARVEST_POSTINGS - 1, true).trust, 69);
+    // Whole postings count by themselves; excerpts only with the publisher's whole postings behind them
+    assert.equal(harvesting(false, HARVEST_POSTINGS, false), true);
+    assert.equal(harvesting(true, HARVEST_POSTINGS, false), false);
+    assert.equal(harvesting(true, HARVEST_POSTINGS, true), true);
+    assert.equal(harvesting(true, HARVEST_POSTINGS - 1, true), false);
+  });
+
   it('replaces the model\'s apprenticeship flags with the rule', () => {
     const s = applyRules(answer({
       redFlags: ['Il contratto di apprendistato è vietato per chi ha 30 anni.', 'Alex non riceve la NASpI.', 'Contratto di 6 mesi.'],
@@ -219,6 +234,19 @@ describe('judgeJob', () => {
     const harvest = await judgeJob(job({ company: 'Talent Point' }), profile,
       check({ name: null, publisher: 'Talent Point', isAgency: true, recentPostings: many }), 'Distance: unknown.', 'CV');
     assert.equal(trustLevelOf(harvest), 'low');
+    // An excerpt: the model isn't told about the unnamed employer (the cut part may name it), and it is only capped…
+    const excerpt = job({ company: 'Talent Point', source: 'jooble', full_text: 0, description: 'Per azienda cliente cerchiamo un/a barista…' });
+    bodies.length = 0;
+    const cut = await judgeJob(excerpt, profile, check({ name: null, publisher: 'Talent Point', isAgency: true, recentPostings: many }),
+      'Distance: unknown.', 'CV');
+    assert.doesNotMatch(bodies[0]!.messages[1]!.content, /The candidate is told the employer is not named/);
+    assert.equal(trustLevelOf(cut), 'mid');
+    // …unless the publisher's whole postings leave the employer out too
+    bodies.length = 0;
+    const hidden = await judgeJob(excerpt, profile,
+      check({ name: null, publisher: 'Talent Point', isAgency: true, recentPostings: many, hidesEmployers: true }), 'Distance: unknown.', 'CV');
+    assert.match(bodies[0]!.messages[1]!.content, /The candidate is told the employer is not named/);
+    assert.equal(trustLevelOf(hidden), 'low');
   });
 });
 

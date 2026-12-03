@@ -340,11 +340,20 @@ export function matchesForRefilter(profileId: string): (JobRow & { status: Match
   ).all(profileId) as unknown as (JobRow & { status: MatchStatus; query: string | null; user_state: UserState })[];
 }
 
-/** A profile's scored matches whose employer was left unnamed by a publisher not allowed to (`anonymous`), with their job */
-export function anonymousMatches(profileId: string): JobRow[] {
+/**
+ * A profile's scored matches the rules about unnamed employers may judge differently now (requeueUnnamed), with
+ * their job: the ones those rules judged (`anonymous`), and the others with trust `trustMin` or more by a publisher
+ * of `postings` or more postings since `since` (CV harvesting, judge.ts)
+ */
+export function unnamedRuleMatches(
+  profileId: string, postings: number, since: string, trustMin: number,
+): (JobRow & { anonymous: number; trust: number | null })[] {
   return db.prepare(
-    `SELECT j.* FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ? AND m.anonymous = 1 AND m.status = 'scored'`,
-  ).all(profileId) as unknown as JobRow[];
+    `SELECT j.*, m.anonymous, m.trust FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.profile_id = ? AND m.status = 'scored' AND (m.anonymous = 1 OR (m.trust >= ? AND j.company_norm IN (
+       SELECT company_norm FROM jobs WHERE company_norm IS NOT NULL AND duplicate_of IS NULL AND first_seen_at >= ?
+       GROUP BY company_norm HAVING COUNT(*) >= ?)))`,
+  ).all(profileId, trustMin, since, postings) as unknown as (JobRow & { anonymous: number; trust: number | null })[];
 }
 
 /** What a match added by hand is queued for: the rule filters don't apply to a job the user chose */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, employerOf, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -232,5 +232,21 @@ describe('apprenticeship and age', () => {
     assert.equal(apprenticeshipProblem({ birthYear: 1996 }, now), 'maybe');
     assert.equal(apprenticeshipProblem({ birthYear: 2000 }, now), null);
     assert.equal(apprenticeshipProblem({}, now), null);
+  });
+});
+
+describe('isExcerptText', () => {
+  it('knows each source\'s cut: Jooble always, freehire\'s preview near 1000 characters, Adzuna at 500', () => {
+    assert.equal(isExcerptText('jooble', 1500), true);
+    assert.equal(isExcerptText('freehire', 990), true);
+    assert.equal(isExcerptText('freehire', 700), false);
+    // Adzuna's API cuts the description at 500 characters, ending with «…»
+    assert.equal(isExcerptText('adzuna', 500), true);
+    assert.equal(isExcerptText('adzuna', 499), true);
+    assert.equal(isExcerptText('adzuna', 380), false);
+    // Elsewhere only a very short text; never a posting added by hand
+    assert.equal(isExcerptText('linkedin', 250), true);
+    assert.equal(isExcerptText('linkedin', 2000), false);
+    assert.equal(isExcerptText('manual', 100), false);
   });
 });

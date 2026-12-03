@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isPartTime, ROLE_RENAMES } from '../../../../shared/rules.ts';
-import { normalize } from '../text.ts';
+import { normalize, textKey } from '../text.ts';
 
 // The schema as numbered steps: a database is at the step in its PRAGMA user_version, and each start runs the
 // steps after it once, in order, each inside a transaction (an existing database is copied first:
@@ -275,6 +275,24 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       // 1: the rules found the employer left unnamed by a publisher that may not do so («Azienda non indicata»,
       // judge.ts). Matches scored before stay 0 until they are scored again.
       addColumn(db, 'matches', 'anonymous', 'INTEGER NOT NULL DEFAULT 0');
+    },
+  },
+  {
+    version: 9,
+    name: 'the same posting under another name',
+    up: (db) => {
+      // The title, town and opening words of the text (textKey): a posting seen under another name is a duplicate of
+      // the first one (jobs.ts). Filled for the jobs stored so far, so the next copy finds them.
+      addColumn(db, 'jobs', 'text_key', 'TEXT');
+      db.exec('CREATE INDEX IF NOT EXISTS jobs_text_key ON jobs (text_key)');
+      const rows = db.prepare('SELECT id, title, location, description FROM jobs').all() as {
+        id: string; title: string; location: string | null; description: string | null;
+      }[];
+      const set = db.prepare('UPDATE jobs SET text_key = ? WHERE id = ?');
+      for (const r of rows) {
+        const key = textKey(r.title, r.location, r.description);
+        if (key) set.run(key, r.id);
+      }
     },
   },
 ];
