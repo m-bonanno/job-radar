@@ -58,7 +58,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const level = m.trust !== null ? trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) : null;
   const preferred = track?.priority === 1 && m.status === 'scored';
   const deferred = deferredUntil(m, now)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  // Distance only where it means something (not "Milano" for someone living in Milano)
+  // Distance only where it means something (not the centre of Milano for someone living near it)
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
     <Tip tabbable={false} key="km" text={`In linea d'aria da casa, ${m.distancePrecise ? "fino alla sede dell'azienda" : "fino al centro del paese: l'annuncio non dice dove di preciso"}.`}>

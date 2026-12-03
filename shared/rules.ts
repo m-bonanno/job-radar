@@ -373,8 +373,15 @@ const plainPlace = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, 
 export const jobTown = (location: string | null | undefined) => plainPlace((location ?? '').split(/[,(]/)[0] ?? '');
 
 /**
+ * From this far, the centre of the candidate's own town is a trip of its own (a home in an outlying village of a
+ * large municipality): a job given only as that town is shown with the distance and the bus to its centre
+ */
+export const OWN_TOWN_FAR_KM = 3;
+
+/**
  * Whether a job's distance means something. To the town centre only (no address known) it is shown
- * for other towns, but not for the candidate's own: a job "in Milano" could be anywhere in it.
+ * for other towns, and for the candidate's own when home is OWN_TOWN_FAR_KM or more from its centre:
+ * nearer, a job "in Milano" could be anywhere around home.
  */
 export function showDistance(
   m: Pick<Match, 'distanceKm' | 'distancePrecise' | 'location'>,
@@ -385,7 +392,7 @@ export function showDistance(
   const town = jobTown(m.location);
   if (!town) return false;
   const own = [profile.location.searchWhere, ...(profile.home?.address ?? '').split(/[,\d]+/)].map(plainPlace).filter(Boolean);
-  return !own.includes(town);
+  return !own.includes(town) || m.distanceKm >= OWN_TOWN_FAR_KM;
 }
 
 /**

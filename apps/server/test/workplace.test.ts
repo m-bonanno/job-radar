@@ -3,11 +3,13 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import type { Profile } from '../src/types.ts';
 
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { needsLookup } = await import('../src/workplace.ts');
+const { needsLookup, updateBusMinutes } = await import('../src/workplace.ts');
+const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
 
 const row = (r: Partial<Parameters<typeof needsLookup>[0]> = {}) => ({
@@ -43,5 +45,31 @@ describe("the employer's website", () => {
     assert.equal(siteTriedLately(info, 'rossi-srl.it', now), false);
     assert.equal(siteTriedLately(info, 'rossi.it', Date.parse('2027-01-30T10:00:00Z')), false);
     assert.equal(siteTriedLately({ checkedAt: info.checkedAt }, 'rossi.it', now), false);
+  });
+});
+
+describe('the bus time to the centre of the home\'s own town', () => {
+  // Invented coordinates: home, and the town centre about 1 km or 6.7 km away
+  const home = { lat: 45.53, lon: 9.04 };
+  const profile = { id: 'p', location: { searchWhere: 'Rho' }, home: { address: 'Via Roma 1, Rho', ...home } } as unknown as Profile;
+  const centre = (km: number) => ({ address: null, source: 'area' as const, approximate: true, lat: home.lat + km / 111.2, lon: home.lon });
+  const withBus = (id: string) => {
+    const { row } = db.upsertJob({ source: 'freehire', sourceId: id, title: `Segretario/a ${id}`, company: 'Rossi srl', location: 'Rho (MI)', url: `https://example.com/${id}` });
+    db.createMatch(row.id, 'p', 'q', null);
+    db.setBusMinutes(row.id, 'p', 30, 'old');
+    return db.getWorkplaceRow(row.id, 'p')!;
+  };
+  const minutes = (jobId: string) => db.getWorkplaceRow(jobId, 'p')!.bus_minutes;
+
+  it('is dropped for a home near that centre: the job could be anywhere around it', () => {
+    const row = withBus('bus-near');
+    updateBusMinutes(profile, row, centre(1));
+    assert.equal(minutes(row.job_id), null);
+  });
+  it('is kept for a home far from it, where the trip to the centre is the commute', () => {
+    const row = withBus('bus-far');
+    // (no timetables here: nothing is worked out again, and nothing is dropped)
+    updateBusMinutes(profile, row, centre(6.7));
+    assert.equal(minutes(row.job_id), 30);
   });
 });
