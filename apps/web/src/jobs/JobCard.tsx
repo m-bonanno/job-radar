@@ -1,7 +1,7 @@
 import { attributionOf } from '../../../../shared/sources.ts';
 import { memo, useId, useState } from 'react';
 import {
-  ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, formatKm, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTravel,
+  ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, homeDistanceText, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTravel,
 } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -75,8 +75,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // Distance only where it means something (not the centre of Milano for someone living near it)
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
-    <Tip tabbable={false} key="km" text={`In linea d'aria da casa, ${distanceTo(m)}.`}>
-      {m.distancePrecise ? '' : 'circa '}{formatKm(km)}
+    <Tip tabbable={false} key="km" text={`In linea d'aria da casa ${distanceTo(m)}: la strada da fare è più lunga.`}>
+      {homeDistanceText(km, m.distancePrecise)}
     </Tip>
   );
   // Rough times by car or bike, worked out here from the distance (the home position isn't sent anywhere)

@@ -198,6 +198,14 @@ export function homeMoveText(meters: number | null): string | null {
   return `Il punto si è spostato di ${meters < 1000 ? `${Math.round(meters / 10) * 10} m` : formatKm(Math.round(meters / 100) / 10)}.`;
 }
 
+/**
+ * The distance from home as people read it, on the card and in Telegram: a straight line, not the trip, and «circa»
+ * when the workplace is only the town's or the district's centre. The AI gets its own line (describeDistance).
+ */
+export function homeDistanceText(km: number, precise: boolean): string {
+  return `${precise ? '' : 'circa '}${formatKm(km)} in linea d'aria`;
+}
+
 /** Google Maps search (no API key needed) */
 export function mapsSearchUrl(query: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;

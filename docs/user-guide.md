@@ -102,6 +102,8 @@ The trip from home to work by bus, from your city's timetables in GTFS format (w
 publish) or from Perugia's PDF timetables ([Transit](transit.md)); hidden when there are no timetables. Pick the
 day and the working hours; the defaults are the profile's usual hours (Profilo → Spostamenti).
 
+- The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
+  and walking minutes follow the real route.
 - A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and
   for your own when home is 3 km or more from its centre (an outlying village).
 - When walking all the way (up to 2 km) beats the buses, it is the recommended way and the card says «🚶 13 min a
