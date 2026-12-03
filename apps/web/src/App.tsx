@@ -168,7 +168,7 @@ export function App({ person = null, onPerson, onSignOut }: {
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (
-          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} me={person} profiles={profiles} />
+          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} me={person} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             setProfileId(p.id);

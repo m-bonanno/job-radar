@@ -74,9 +74,19 @@ export function removePerson(id: string): boolean {
 
 // ---- whose each profile is ---------------------------------------------------------------------------
 
-/** The person a profile is theirs, null when nobody's (made before sign-in, or its person was removed) */
-export function ownerOf(profileId: string): string | null {
-  return (db.prepare('SELECT user_id FROM profiles WHERE id = ?').get(profileId) as { user_id: string | null } | undefined)?.user_id ?? null;
+/**
+ * Whose a profile is: a person's id, null when nobody's (made before sign-in, or its person was removed), undefined
+ * when there is no such profile
+ */
+export function ownerOf(profileId: string): string | null | undefined {
+  const row = db.prepare('SELECT user_id FROM profiles WHERE id = ?').get(profileId) as { user_id: string | null } | undefined;
+  return row ? row.user_id : undefined;
+}
+
+/** The profiles a signed-in person sees: their own, and nobody's too for an admin */
+export function visibleProfileIds(person: Person): Set<string> {
+  const rows = db.prepare('SELECT id FROM profiles WHERE user_id = ? OR (user_id IS NULL AND ?)').all(person.id, person.role === 'admin' ? 1 : 0) as { id: string }[];
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Give a profile to a person (null: to nobody); false when the profile or the person doesn't exist */

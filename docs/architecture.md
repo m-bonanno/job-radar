@@ -92,12 +92,13 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `routes/` | The API by area: `profiles.ts`, `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
+| `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
 | `config.ts` | `.env` and defaults; the version (from `APP_VERSION` or the latest git tag) |
 | `pipeline.ts` | Polling, the scorer loop, alerts, daily maintenance, the activity strip |
 | `progress.ts` | The AI's rounds, for the progress bar (pure) |
 | `status.ts` | What «Stato» shows |
 | `health.ts` | Problems for Stato, Telegram warnings, the off period, weekly summary |
-| `events.ts` | Server-Sent Events: `broadcast()` to every open page |
+| `events.ts` | Server-Sent Events: `broadcast()` to every open page that may know (each person only about their own profiles) |
 | `db.ts` | Re-exports `db/` |
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |

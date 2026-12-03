@@ -10,7 +10,7 @@ import {
   addPerson, adoptOrphanProfiles, endSessionsOf, nameTaken, people, peopleCount, peopleWithProfiles, person, pinHashOf, removePerson,
   setOwner, updatePerson,
 } from '../db.ts';
-import { getProfile } from '../profiles.ts';
+import { getProfile, listProfiles } from '../profiles.ts';
 
 /** Wrong PINs for one person, from any address, before they wait (the per-address block comes first) */
 const PIN_MAX_FAILURES = 10;
@@ -129,7 +129,10 @@ export function authRoutes(app: FastifyInstance): void {
 
   // ---- «Persone» (admins only: access.ts) --------------------------------------------------------------
 
-  app.get<ServerRoute<'GET /api/users'>>('/api/users', async (_req, reply) => offUnlessHousehold(reply) ?? peopleWithProfiles());
+  // Every profile's name, also the ones the admin doesn't see (tenancy.ts), to say whose it is
+  app.get<ServerRoute<'GET /api/users'>>('/api/users', async (_req, reply) => offUnlessHousehold(reply) ?? {
+    people: peopleWithProfiles(), profiles: listProfiles().map((p) => ({ id: p.id, name: p.name })),
+  });
 
   app.post<ServerRoute<'POST /api/users'>>('/api/users', async (req, reply) => {
     const off = offUnlessHousehold(reply);

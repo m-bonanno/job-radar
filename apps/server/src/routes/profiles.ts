@@ -13,11 +13,13 @@ import { notifyKey, refilterMatches, restartRound, sources, triggerPoll, wakeSco
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
 import { llmHealthy, withLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
+import { visibleProfiles } from '../tenancy.ts';
 import type { Profile } from '../types.ts';
 
 /** Profiles: create, edit, delete, CVs, a posting added by hand, rescoring, zone suggestions */
 export function profileRoutes(app: FastifyInstance): void {
-  app.get<ServerRoute<'GET /api/profiles'>>('/api/profiles', async () => listProfiles());
+  // Signed in (AUTH_MODE=household): only the person's own (tenancy.ts)
+  app.get<ServerRoute<'GET /api/profiles'>>('/api/profiles', async (req) => visibleProfiles(req.person, listProfiles()));
 
   // New profile from a name, a town and the jobs to look for; the rest is edited in the Profile tab
   app.post<ServerRoute<'POST /api/profiles'>>('/api/profiles', async (req, reply) => {

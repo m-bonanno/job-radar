@@ -39,7 +39,9 @@ page in the same pull request.
   [Install → From a phone](install.md#from-a-phone)).
 - **Signing in at home** (`AUTH_MODE=household`) sends nothing outside: the names, the PINs' hashes and the
   sessions' hashes stay in the database. The household's password and the PIN go from the browser to this computer
-  only when signing in (over the Wi-Fi as plain HTTP with `HOST=0.0.0.0`, like the rest of the page).
+  only when signing in (over the Wi-Fi as plain HTTP with `HOST=0.0.0.0`, like the rest of the page). Inside the
+  home, each person sees only their own profiles: whoever manages Job Radar sees the others' profiles by name only,
+  in «Persone», not their postings, CV or ratings.
 - **Hugging Face** receives only the AI model downloads.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.

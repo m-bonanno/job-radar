@@ -29,7 +29,11 @@ answer within a week; fixes are released as a new version and credited if you wi
   last use and end on «Esci», on a PIN change (the person's other devices), when an admin takes a PIN away and
   when the person is removed. Wrong passwords and PINs count towards the same per-address lockout, and wrong PINs
   from other devices also per person (10, from any address; this computer keeps its own count, so it can't be
-  locked out from elsewhere). Members can't reach Impostazioni, the AI models, searching the sources, or «Persone». PINs of 4-8
+  locked out from elsewhere). Members can't reach Impostazioni, the AI models, searching the sources, or
+  «Persone». Each person reaches only their own profiles (admins also the ones that are nobody's): every route
+  that names a profile, in its path, query or body, answers 404 for someone else's (`tenancy.ts`, one check for
+  the whole app, and a test that calls every route as another person); lists and live events are filtered the
+  same way, and a live stream closes when its session ends. PINs of 4-8
   digits are short on purpose: they tell people apart inside a home, behind the household's password, and are
   not meant to stop someone who already knows it from trying them slowly.
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the

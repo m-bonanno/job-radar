@@ -25,7 +25,12 @@ not a public API and may change in any release. The tables below are **generated
   `AUTH_MODE=household` there is no Basic auth: every route but the sign-in screen's needs the session cookie
   (401 with `signIn: true` without it), the household's password goes in the sign-in body from other devices, and
   settings, models, the employers' refresh, `POST /api/poll`, `/api/users` and a profile's owner answer 403 to
-  members (`adminOnly` in `access.ts`).
+  members (`adminOnly` in `access.ts`). Each person reaches only their own profiles (admins also nobody's): a route
+  that names a profile (`/api/profiles/:id…`, `:profileId`, `?profile=`, a body's `profileId`) answers 404 for
+  someone else's, as for one that doesn't exist (`profileHook` in `tenancy.ts`); `GET /api/profiles` lists only
+  theirs, `GET /api/status` leaves Stato's technical parts empty for members, and `/api/events` sends each page only
+  the events about its person's profiles. A new route that names a profile some other way must check it itself:
+  `test/tenancy.test.ts` lists every route and fails on one it doesn't know.
 - **Side effects.** `POST /api/poll` searches the sources now, `POST /api/telegram/test` and `/resend` write to a
   real Telegram channel, and `POST /api/profiles/:id/rescore` queues every job of a profile on the AI again. Don't
   call them just to try something.
@@ -116,7 +121,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/auth/first-user` | — | `name: string; pin?: string` | `AuthState` | The first person, an admin, from this computer only: the profiles that exist become theirs |
 | `POST /api/auth/sign-out` | — | — | `AuthState` | — |
 | `PUT /api/auth/pin` | — | `current?: string; pin: string \| null` | `Person` | One's own PIN set, changed or removed (null), the current one first; the person's other devices sign in again |
-| `GET /api/users` | — | — | `PersonDetail[]` | «Persone» (admins only): everyone, with the profiles that are theirs |
+| `GET /api/users` | — | — | `Household` | «Persone» (admins only): everyone with the profiles that are theirs, and every profile's name |
 | `POST /api/users` | — | `name: string; role: UserRole` | `PersonDetail` | — |
 | `PUT /api/users/:id` | — | `name?: string; role?: UserRole; clearPin?: boolean` | `PersonDetail` | clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one |
 | `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's (the last admin can't be removed) |
@@ -144,7 +149,10 @@ Every path outside `/api/` serves the built web UI (`apps/web/dist`), falling ba
 `GET /api/events` is a Server-Sent Events stream: the page opens one `EventSource` for its whole life
 (`apps/web/src/hooks/useLiveData.ts`) and listens with `onServerEvent()`; the server sends with `broadcast()`
 (`apps/server/src/events.ts`). Each event's name and data are `ServerEvents` in `shared/api.ts`. A new connection
-first gets an `activity` event, so the strip under the header is right before anything changes.
+first gets an `activity` event, so the strip under the header is right before anything changes. With
+`AUTH_MODE=household` an event about a profile (`match`, `jobs` with an id, `taste`, `profile`) goes only to the
+pages of the people who see that profile, checked at each event; `activity` and `status` go to everyone (they
+carry no names), and the stream closes once its session has ended.
 
 <!-- generated:api-events (npm run docs: edit ServerEvents in shared/api.ts) -->
 

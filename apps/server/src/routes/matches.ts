@@ -16,6 +16,7 @@ import { log } from '../log.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
 import { llmHealthy, withLlm } from '../scorer.ts';
 import { ratingInput, ratingsChanged, userStateChanged } from '../taste.ts';
+import { visibleProfiles } from '../tenancy.ts';
 import { loadNetwork } from '../transit/timetable.ts';
 import type { UserState } from '../types.ts';
 import { geocodeManual, itineraries, resolveWorkplace, updateBusMinutes, updateDistance } from '../workplace.ts';
@@ -44,7 +45,7 @@ export function matchRoutes(app: FastifyInstance): void {
 
   // Saved jobs, applications and "Da vedere" whole; the archive page by page (below)
   app.get<ServerRoute<'GET /api/matches'>>('/api/matches', async (req) => {
-    const profileId = req.query.profile ?? listProfiles()[0]?.id;
+    const profileId = req.query.profile ?? visibleProfiles(req.person, listProfiles())[0]?.id;
     if (!profileId) return { matches: [], seenPlaces: [], exclusions: {} };
     return { matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId) };
   });

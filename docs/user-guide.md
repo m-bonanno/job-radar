@@ -34,12 +34,16 @@ enters straight away, as before.
   was last used.
 - **The name at the top right** opens «Il tuo PIN» (set, change or remove it: the person's other devices then sign
   in again) and «Esci».
-- **Who can do what.** «Amministra» sees everything, «Gestione» included. «Usa Job Radar» sees Annunci and Profilo:
-  no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what is running).
+- **Each person sees only their own profiles**: their postings, CVs, ratings, applications and letters, and the
+  live updates about them. A new profile is whoever made it. A profile that is nobody's (its person was removed)
+  is seen by whoever manages Job Radar.
+- **Who can do what.** «Amministra» also has «Gestione» (Impostazioni and Stato). «Usa Job Radar» has Annunci and
+  Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what
+  is running).
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
   forgot theirs (their devices sign in again; they can choose a new one in «Il tuo PIN»), «Rimuovi» someone (their
-  profiles stay, nobody's), and «Di chi è ogni profilo». A new profile is whoever made it. Two people can't have the
-  same name.
+  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only. Two people can't
+  have the same name.
 - **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
   removed, they sign in again elsewhere once they have one. From another device an admin can't remove their PIN.
 
