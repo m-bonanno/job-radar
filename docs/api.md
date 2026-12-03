@@ -1,0 +1,131 @@
+# API
+
+The web UI talks to the server over a small JSON API on the same address as the page
+(`http://127.0.0.1:4317/api/…`), plus one Server-Sent Events stream for live updates. Nothing else uses it: it is
+not a public API and may change in any release. The tables below are **generated** from
+[`shared/api.ts`](../shared/api.ts) and [`apps/server/src/routes/`](../apps/server/src/routes) by `npm run docs`;
+`npm test` fails when they fall behind.
+
+## How it fits together
+
+- **One list of routes.** `ApiRoutes` in `shared/api.ts` keys every JSON call by `"METHOD /path"` (`:name` parts
+  are path parameters) with its query string, its body and its reply. The server types each handler with
+  `ServerRoute<'METHOD /path'>` (`apps/server/src/routes/*.ts`) and the web calls it by the same key
+  (`api('METHOD /path', …)` in `apps/web/src/api.ts`), so a change on one side fails the typecheck on the other.
+- **Types.** The reply and body types (`Profile`, `Match`, `Status`…) are in [`shared/types.ts`](../shared/types.ts).
+- **Errors.** A failed call answers `ApiError` (`{ "error": "…" }`, in Italian for the UI) with a 4xx or 5xx code;
+  an unknown `/api/…` path answers 404.
+- **Validation.** The query string arrives as strings and the body unchecked: each route checks them itself.
+- **Bodies.** Writes take JSON only, up to Fastify's default 1 MB; a CV upload (base64 PDF) and a posting added by
+  hand (256 KB) set their own limits.
+- **Access** ([`access.ts`](../apps/server/src/access.ts), [SECURITY.md](../SECURITY.md)): the `Host` header must
+  be a name this computer answers to (against DNS rebinding); writes need a JSON body and, when the browser sends
+  an `Origin`, this app's own; this computer's browser opening a loopback name needs no password, every other
+  client uses HTTP Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords.
+- **Side effects.** `POST /api/poll` searches the sources now, `POST /api/telegram/test` and `/resend` write to a
+  real Telegram channel, and `POST /api/profiles/:id/rescore` queues every job of a profile on the AI again. Don't
+  call them just to try something.
+
+### Adding or changing a route
+
+1. Add or change its entry in `ApiRoutes` (`shared/api.ts`), with a JSDoc line when the name doesn't say it all.
+2. Register it in the matching `apps/server/src/routes/*.ts` with `app.<method><ServerRoute<'…'>>('…', …)`, checking
+   the query and body.
+3. Call it from the web with `api('…', …)`.
+4. Add a test (`apps/server/test/routes.test.ts`, `web-api.test.ts`), then `npm run docs`.
+
+## JSON routes
+
+<!-- generated:api-routes (npm run docs: edit ApiRoutes in shared/api.ts, not these tables) -->
+
+### Profiles (routes/profiles.ts)
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/profiles` | — | — | `Profile[]` | — |
+| `POST /api/profiles` | — | `name: string; town: string; queries: string[]` | `Profile` | A new profile from the few things asked when creating it |
+| `PUT /api/profiles/:id` | — | `Profile` | `Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string }` | searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why |
+| `DELETE /api/profiles/:id` | — | — | `{ ok: true }` | — |
+| `POST /api/profiles/:id/cv` | — | `fileName: string; data: string` | `{ profile: Profile; file: string; chars: number }` | A PDF CV as base64; chars: how many characters of text were read from it |
+| `POST /api/profiles/:id/cv/remove` | — | `file: string` | `Profile` | — |
+| `POST /api/profiles/:id/rescore` | — | — | `{ count: number }` | Every job of the profile scored again: how many |
+| `POST /api/profiles/:id/jobs` | — | `text: string; url: string` | `{ match: Match; notes: string[] }` | A posting added by hand (text and/or link): its card and what was checked |
+| `GET /api/areas` | `profile: string` | — | `AreaPlaces` | Districts and nearby towns of the profile's town |
+
+### Jobs (routes/matches.ts)
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/matches` | `profile?: string` | — | `MatchList` | No profile: the first one |
+| `GET /api/matches/archive` | `profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; q: string; quick: string; offset: number; limit: number` | — | `ArchivePage` | One page of an archive list (limit 0: only the counts). `q`: Words to look for. `quick`: The quick filters on, comma-separated |
+| `GET /api/matches/:profileId/:jobId` | — | — | `Match` | One job with the full description |
+| `PATCH /api/matches/:profileId/:jobId` | — | `userState: UserState` | `Match` | — |
+| `POST /api/matches/:profileId/:jobId/letter` | — | `LetterStyle` | `CoverLetter` | Written by the local AI (can take a minute) |
+| `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
+| `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |
+| `PUT /api/matches/:profileId/:jobId/workplace` | — | `address: string` | `Match` | The workplace's address typed by the user ('' removes it) |
+| `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute |
+
+### Impostazioni (routes/settings.ts)
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/settings` | — | — | `AppSettings` | — |
+| `PUT /api/settings` | — | `SettingsUpdate` | `AppSettings` | — |
+| `GET /api/companies/refresh` | — | — | `CompanyRefreshPlan` | — |
+| `POST /api/companies/refresh` | — | `scope: CompanyRefreshScope` | `{ started: number }` | started: how many companies are searched again |
+| `GET /api/models` | — | — | `ModelsState` | — |
+| `POST /api/models/download` | — | `id: string` | `ModelsState` | — |
+| `POST /api/models/cancel` | — | — | `ModelsState` | — |
+| `POST /api/models/select` | — | `id: string` | `ModelsState` | — |
+| `POST /api/models/remove` | — | `id: string` | `ModelsState` | — |
+
+### Telegram (routes/telegram.ts)
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/telegram/chats` | — | — | `TelegramChat[]` | — |
+| `POST /api/telegram/test` | — | `profileId: string; jobId?: string` | `{ ok: true }` | A test message, or one job's alert |
+| `POST /api/telegram/resend` | — | `profileId: string; jobId?: string; days?: number; limit?: number` | `{ count: number; alreadyThere: number }` | One job, or the best ones of the last `days` days, sent again: how many go out, how many were still there |
+
+### «Stato» (routes/status.ts)
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/status` | — | — | `Status` | — |
+| `POST /api/poll` | — | `source?: SourceId` | `PollResult` | A search started by hand: one source, or every one that is on |
+
+<!-- end generated:api-routes -->
+
+## Other routes
+
+Registered by the server but not JSON calls, so not in `ApiRoutes`. `GET /api/export.csv?profile=<id>&states=saved,applied`
+answers a CSV file (semicolons and a UTF-8 BOM, for Excel in Italian; its query is `ExportQuery` in `shared/api.ts`).
+Every path outside `/api/` serves the built web UI (`apps/web/dist`), falling back to `index.html`.
+
+<!-- generated:api-other-routes (npm run docs: from apps/server/src/routes/*.ts) -->
+
+| Route | File | Notes |
+|---|---|---|
+| `GET /api/export.csv` | [`routes/matches.ts`](../apps/server/src/routes/matches.ts) | Saved jobs and applications as a CSV download (?states=saved,applied) |
+| `GET /api/events` | [`routes/status.ts`](../apps/server/src/routes/status.ts) | The live updates (Server-Sent Events, events.ts): the events and their data are ServerEvents in shared/api.ts |
+
+<!-- end generated:api-other-routes -->
+
+## Live events
+
+`GET /api/events` is a Server-Sent Events stream: the page opens one `EventSource` for its whole life
+(`apps/web/src/hooks/useLiveData.ts`) and listens with `onServerEvent()`; the server sends with `broadcast()`
+(`apps/server/src/events.ts`). Each event's name and data are `ServerEvents` in `shared/api.ts`. A new connection
+first gets an `activity` event, so the strip under the header is right before anything changes.
+
+<!-- generated:api-events (npm run docs: edit ServerEvents in shared/api.ts) -->
+
+| Event | Data | When |
+|---|---|---|
+| `match` | `Match \| null` | One job of a profile changed (null: it is gone) |
+| `jobs` | `{ profileId?: string }` | New or changed jobs: the list is loaded again, for this profile only, or for any without an id |
+| `activity` | `Activity` | The background work, for the strip under the header; also the first message on a new connection |
+| `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
+
+<!-- end generated:api-events -->

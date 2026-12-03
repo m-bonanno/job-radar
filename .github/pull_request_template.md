@@ -13,6 +13,7 @@ Closes #<!-- issue number -->
 - [ ] `npm run typecheck` and `npm test` pass; new logic has a test
 - [ ] Scoring prompt, `judge.ts`, `rater.ts` or `facts.ts` changed: `npm run eval` run, `PROMPT_VERSION` bumped
 - [ ] No real personal data (names, addresses, CVs, real postings' details) in code, tests, docs or screenshots
-- [ ] No new outbound request carrying user data; if a new service is called, README «Privacy» says so
+- [ ] No new outbound request carrying user data; if a new service is called, `docs/privacy.md` says so
 - [ ] New dependencies: none, or explained below (they run on users' computers)
+- [ ] The docs page of what changed is updated (`docs/`); routes or migrations changed: `npm run docs` run
 - [ ] UI text in Italian and gender-neutral; code, comments and docs in English

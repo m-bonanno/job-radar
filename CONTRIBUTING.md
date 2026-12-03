@@ -52,7 +52,7 @@ by priority: `priority: high` first.
 
 - **Privacy first.** Nothing personal may leave the user's computer: the CV goes only to the local AI, the
   home position is never sent anywhere. Don't add telemetry or third-party calls that carry user data; if a
-  new service is called, README «Privacy» must say what it receives.
+  new service is called, [docs/privacy.md](docs/privacy.md) must say what it receives.
 - **No real people's data in the repository**: no names, addresses, CVs or real postings' details in code,
   tests, docs or screenshots. Use invented data and the demo (`npm run demo`), which runs on invented
   postings.
@@ -60,7 +60,8 @@ by priority: `priority: high` first.
   bypass bot checks, logins or rate limits (see `apps/server/src/sources/README.md`).
 - **Generic code.** No candidate's names, places or preferences in code, prompts or defaults: they belong in
   the profile. Italian UI text is gender-neutral ("Segretario/a").
-- Read [CLAUDE.md](CLAUDE.md) for the layout and the conventions; it is short.
+- Read [CLAUDE.md](CLAUDE.md) for the conventions (it is short) and [docs/](docs/README.md) for how it works:
+  the [module map](docs/architecture.md), the [data model](docs/data-model.md), the [API](docs/api.md).
 
 ## Checks
 
@@ -82,10 +83,14 @@ avoid it when a few lines will do, and explain it in the pull request.
 ```bash
 npm install                 # also enables the commit hooks
 npm run demo                # the app on invented data, at http://127.0.0.1:4320 (no keys, no AI needed)
-npm run dev:server          # the real server on :4317 (needs an LLM server, see README)
+npm run dev:server          # the real server on :4317 (needs an LLM server, see docs/install.md)
 npm run dev:web             # UI on :5173
-npm run typecheck && npm test   # both workspaces
+npm run typecheck && npm test   # both workspaces (and the docs)
+npm run docs                # after changing a route or a migration: docs/api.md, docs/data-model.md
 ```
+
+More in the development guide, [docs/contributing.md](docs/contributing.md): tests, the eval, and which docs page a
+change updates.
 
 - The server runs TypeScript directly with Node 24 (type stripping): only erasable syntax (no enums,
   namespaces or parameter properties).

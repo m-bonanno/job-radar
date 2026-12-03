@@ -1,0 +1,170 @@
+# Install and run
+
+Job Radar runs on a computer of yours that stays on, with Docker Compose: one container for the app and one for
+the local AI. This page is for whoever installs it; the person looking for work only needs the web page and
+Telegram ([User guide](user-guide.md)).
+
+## What you need
+
+- A computer with **Linux, git and Docker** that stays **on** (the radar works while the computer is on).
+- For the AI, a **graphics card with 8 GB** (NVIDIA, or AMD/Intel with Vulkan). With NVIDIA, Docker also needs the
+  [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html):
+  without it the AI runs on the processor (`./scripts/start.sh` says so). Without a graphics card it still works,
+  much more slowly, with the «Leggero» model.
+- About **15 GB of disk**: 7 GB for the programs, 7 GB for the AI model.
+- Optional: a free **Jooble key** ([it.jooble.org/api/about](https://it.jooble.org/api/about)) for more postings
+  (freehire works without a key), and Telegram.
+
+**What it costs:** nothing but the electricity of a computer left on. When it has nothing to do, the AI frees the
+graphics card.
+
+## Install
+
+```bash
+git clone https://github.com/m-bonanno/job-radar.git
+cd job-radar
+./scripts/start.sh
+```
+
+The script checks Docker, prepares the folders and the `.env` file (with a random key for the local AI), picks the
+AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and follow the
+**Per iniziare** list: create the profile, download the AI model, enter the Jooble key, upload the CV.
+
+**Telegram:** create a bot with @BotFather and add it as an administrator of your channel: Job Radar finds the
+channel by itself (Impostazioni → Telegram). If you install it for someone else, press «Avvia» in your own private
+chat with the bot and choose it in «Avvisi tecnici a»: the technical warnings come to you, not to their channel.
+
+### What `start.sh` does
+
+- It picks the AI variant (`llm` NVIDIA, `llm-vulkan` AMD/Intel, `llm-cpu`; `PROFILE=…` forces one, `PROFILE=none`
+  uses an LLM elsewhere via `LLM_BASE_URL`) and remembers it in `.env` as `LLM_PROFILE`, so restarts and updates
+  keep it.
+- It creates `data/`, `private/`, `models/` (or the folders set in `.env`) owned by you, writes `UID`, `GID` and a
+  random `LLM_API_KEY` to `.env`, then runs `docker compose --profile … up -d --build` and waits until the app
+  answers (the same check as the image's `HEALTHCHECK`), showing its log if it doesn't.
+- Before that it stops when run as root, when `HOST` opens the app to the network without `UI_PASSWORD`, when the
+  ports are taken by another program, or when the NVIDIA driver is older than the 570 series.
+
+### Docker details
+
+- `data/`, `private/` and `.env` are mounted, never copied into the image. Models live in `models/` (or
+  `LLM_MODELS_DIR`); downloads are pinned to a revision and checked by size and sha256.
+- The `llm` service runs a pinned llama.cpp build in router mode (`deploy/llm-router.sh`) as your user with no
+  capabilities, behind `LLM_API_KEY` and without CORS for other sites, so a web page can't use it. It unloads the
+  model after 5 idle minutes.
+- Host networking: the app sees your browser as `127.0.0.1`, and only the browser on this computer opening
+  `127.0.0.1` or `localhost` skips the password. With `HOST=0.0.0.0`, other devices need `UI_PASSWORD`. A forwarder
+  on this computer (e.g. `tailscale serve --bg 4317` for HTTPS, which makes the web app installable on a phone)
+  needs `UI_PASSWORD` too; add its name to `ALLOWED_HOSTS`. See [SECURITY.md](../SECURITY.md).
+- Ready-made images: `ghcr.io/m-bonanno/job-radar` (see `docker-compose.image.yml`).
+- Logs: `docker compose logs -f app` (rotated, 3 × 10 MB). Times are in `TZ` (default Europe/Rome).
+- Another OpenAI-compatible server (Ollama, LM Studio): `PROFILE=none`, `LLM_BASE_URL`, `LLM_MODEL` and, if it
+  wants a token, `LLM_API_KEY`.
+- The systemd units in `deploy/` are no longer maintained. Never run them next to Docker (same ports).
+
+## Updating
+
+`./scripts/update.sh` moves to the latest release (never code that hasn't passed the release checks), starts it and
+waits until it answers; if the new version doesn't start, the previous one is started again. Before a new version
+first starts, Job Radar makes a copy of its database. Then the old versions' images are removed, as they take
+gigabytes.
+
+## Windows and Mac (guides not tried yet)
+
+Job Radar is developed and used on Linux. On Windows and Mac it should work as below, but **these paths haven't
+been tried yet**: if you try one, tell us how it went with an
+[installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
+
+**Windows 10/11 (WSL2)**
+
+1. In PowerShell as administrator: `wsl --install`, then restart (it installs Ubuntu).
+2. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) (4.34 or newer) with the
+   WSL2 engine; in Settings → Resources → WSL integration turn Ubuntu on, in Settings → Resources → Network turn on
+   «Enable host networking».
+3. With an NVIDIA card the up-to-date NVIDIA driver for Windows is enough: Docker Desktop passes it to containers.
+4. In the Ubuntu terminal, in your Linux home (not under `/mnt/c`): `git clone …`, `cd job-radar`,
+   `./scripts/start.sh`. Then open http://127.0.0.1:4317 in the Windows browser; if it asks for a password, set
+   `UI_PASSWORD` in the `.env` file.
+
+**Mac (Apple Silicon)**
+
+Docker on a Mac can't use the graphics card: run the AI outside Docker with [Ollama](https://ollama.com), which uses
+the Mac's GPU.
+
+1. Install Ollama and download a 9B Qwen3.5 model (the exact name is on ollama.com, e.g. `qwen3.5:9b`).
+2. Install Docker Desktop (4.34+) and turn on «Enable host networking».
+3. In the `.env` file: `LLM_BASE_URL=http://host.docker.internal:11434/v1` and `LLM_MODEL=` with the model's name.
+4. `PROFILE=none ./scripts/start.sh` (only the app, without the AI container).
+
+## Without Docker
+
+1. Node 24 and `poppler-utils` (`pdftotext`); `npm install`.
+2. `cp .env.example .env` and fill in the keys (and an `LLM_API_KEY` of your choice).
+3. A local LLM server, e.g. llama.cpp:
+   `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.
+4. `npm run build` (web UI), then `npm start` and open http://127.0.0.1:4317.
+
+## From a phone
+
+The simplest way is **Telegram**: the postings arrive there, with buttons. To open the web page from a phone too,
+the recommended way is [Tailscale](https://tailscale.com), free for personal use: the phone reaches Job Radar over
+HTTPS, away from home too, only your devices can reach it, and it can be installed as an app (guide not tried yet):
+
+1. Install Tailscale on the computer and on the phone, with the same account.
+2. On the computer: `sudo tailscale serve --bg 4317`. The first time it asks you to turn on HTTPS for your
+   Tailscale network (follow the link); then it prints an address like `https://computer-name.your-tailnet.ts.net`.
+3. In the `.env` file: `ALLOWED_HOSTS=computer-name.your-tailnet.ts.net`, a password in `UI_PASSWORD`, and remove
+   `HOST=0.0.0.0` (or write `HOST=127.0.0.1`): with Tailscale serve the phone goes through HTTPS, so Job Radar
+   doesn't need to listen on the network. Then `./scripts/start.sh`.
+4. On the phone open that address, enter the password and choose «Install app» from Chrome's menu.
+
+Everyone coming through Tailscale still needs the password. HTTPS certificates are public: the computer's
+Tailscale name appears in public certificate logs, so give the computer a name that says nothing about you.
+
+**On the same Wi-Fi, without Tailscale**: put `HOST=0.0.0.0` and a password in `UI_PASSWORD` in the `.env` file,
+then run `./scripts/start.sh`. The address to open is shown in Impostazioni → Dal telefono (VPN tunnels and Docker
+bridges are left out). It is plain HTTP: whoever is on the same Wi-Fi can read the password and the postings, and
+Impostazioni says so. `HOST=0.0.0.0` also listens on the computer's other networks, VPNs included (they still need
+the password). From the browser's menu you can add it to the home screen; it opens in the browser, since installing
+it as an app needs HTTPS. Never open ports on the router.
+
+## The `.env` file
+
+`./scripts/start.sh` creates it from [`.env.example`](../.env.example), which explains every line. Keys can also be
+set in Impostazioni: a value set in the app wins over `.env`, and clearing it in the app falls back to `.env`.
+
+| Variable | What |
+|---|---|
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | The bot and the channel for the alerts (also in Impostazioni → Telegram) |
+| `JOOBLE_API_KEY`, `JOOBLE_HOST` | Jooble's free key and its country host (`it.jooble.org`) |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna's free keys (optional; on when both are set) |
+| `BRAVE_API_KEY` | Brave Search, to look employers up on the web (optional) |
+| `LINKEDIN_ENABLED`, `FREEHIRE_ENABLED` | Sources switched on or off (LinkedIn off, freehire on by default; Impostazioni wins) |
+| `POLL_MINUTES`, `JOOBLE_POLL_MINUTES`, `LINKEDIN_POLL_MINUTES` | How often the sources are searched ([Sources](sources.md)) |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address, model name (for servers other than llama.cpp), key, requests at a time |
+| `LLM_PROFILE`, `LLM_MODELS_DIR` | Which AI container `start.sh` starts, and where models are kept |
+| `HOST`, `PORT`, `UI_PASSWORD`, `ALLOWED_HOSTS` | Where the web page listens, the password for other devices, extra names (Tailscale) |
+| `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
+| `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
+| `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |
+
+## Backups and moving
+
+Job Radar copies its database every day into `data/backups/` (the last 7 copies) and before a new version first
+starts (the last 3, named after both versions: `job-radar-v0.26.1-before-v0.27.0.db` is the database as 0.26.1 left
+it). The Stato page says when the last copy was made; when there has been none for two days, or the disk is almost
+full, Job Radar says so there and in the «Avvisi tecnici a» chat. The copies are on the same disk: copy
+`data/backups/` to a USB stick from time to time.
+
+The profiles and their CVs are copied every day too, into `data/backups/profiles-YYYY-MM-DD/` (the last 7 days),
+laid out as in `private/`: to restore a profile, copy its `profiles/<id>.json` and its CVs back into `private/`.
+
+**Moving** Job Radar to another computer, or keeping a copy elsewhere: copy `data/`, `private/` and `.env`; the AI
+model is downloaded again.
+
+**Going back to a copy:** stop the app (`docker compose stop app`), replace `data/job-radar.db` with the one in
+`data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if they exist, then
+`docker compose start app`. To go back to the version before an update as well, restore its copy and run
+`git checkout v0.26.1` (that version) and `./scripts/start.sh` instead.
+
+Deleting a profile also removes it from the backups: see [Privacy → Retention and deletion](privacy.md#retention-and-deletion).

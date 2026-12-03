@@ -20,5 +20,5 @@ Telegram messages read: a new source needs no change in the UI.
    `workplace.ts` so the app never opens them by itself.
 4. **Test the mapping** with a fixture in `test/fixtures/` (invented postings in the documented shape) and a test
    like `test/adzuna.test.ts`.
-5. **Document it**: README («Sources» table, «Privacy» if something new leaves the computer), `.env.example`
-   for its keys, CLAUDE.md («Sources etiquette»).
+5. **Document it**: `docs/sources.md` (the table and how it is read), `docs/privacy.md` (what it receives),
+   `.env.example` for its keys, CLAUDE.md («Sources etiquette»).

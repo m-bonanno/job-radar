@@ -4,7 +4,7 @@
 #   docker compose --profile llm up -d    # the app and the local AI on an NVIDIA GPU (llm-vulkan: AMD/Intel, llm-cpu: no GPU)
 #
 # Personal data stays on this machine, outside the image: ./data (database, timetables),
-# ./private (CVs, profiles) and .env (keys). See README, "Docker".
+# ./private (CVs, profiles) and .env (keys). See docs/install.md, "Docker details".
 #
 # Host networking on purpose: the app then sees the browser on this PC as 127.0.0.1, so it needs
 # no password from here and still asks for UI_PASSWORD from other devices (with HOST=0.0.0.0).

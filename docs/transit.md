@@ -1,0 +1,72 @@
+# Transit: «Come arrivare»
+
+Each job's details can show how to get there from home by bus and back, computed on this computer: the home's
+position never leaves it. What the user sees is in the [User guide](user-guide.md#come-arrivare-the-trip-to-work);
+this page is how it works. Code: [`apps/server/src/transit/`](../apps/server/src/transit) and
+[`workplace.ts`](../apps/server/src/workplace.ts).
+
+## Timetables
+
+Without timetables «Come arrivare» is hidden; distances still work. The timetables are imported by hand, once, into
+`data/transit/` (`timetable.json` with the trips, `stops.json` with the stops' positions); the app loads them and
+loads them again when the files change (`transit/timetable.ts`).
+
+**Any city (GTFS).** Most transport companies publish their timetables as a GTFS feed (a zip of CSV files; the
+[Mobility Database](https://mobilitydatabase.org) lists them). Download it and run
+`npm run transit:import -- --gtfs <feed.zip>` (Docker: put it in `data/` and run
+`docker compose run --rm app npm run transit:import -- --gtfs data/<feed.zip>`). Stops come with their positions;
+the kinds of day the app asks about (school or holiday weekday, Saturday, Sunday) are matched to real dates of the
+feed: a trip runs on that kind of day when its service runs on that date (`transit/gtfs.ts`). Check the feed's
+licence before using it.
+
+**Perugia (PDF).** Without a GTFS feed, the importer reads Busitalia's timetable PDFs:
+
+1. Put the timetable PDFs in `data/transit/` (`01_Urbano_PG_Inv.pdf`, `20261109-gimo-orari.pdf`) and run
+   `npm run transit:import` (Docker: `docker compose run --rm app npm run transit:import`). It reads the tables from
+   the PDFs' word positions (`pdftotext -bbox`, `transit/parse.ts`) and prints a summary to check against the PDFs
+   (`--show <line>` prints every trip of a line, `--no-stops` keeps the stop positions as they are).
+2. It places every stop (`transit/stops.ts`), checking each choice against the bus times, in this order:
+   `data/transit/stop-overrides.json` (`{ "STOP NAME": [lat, lon] }`, written by hand: always wins); an
+   OpenStreetMap bus stop with a matching name (abbreviations expanded, `transit/names.ts`; two far-apart stops with
+   the same name are told apart by the neighbouring stops of the same trips); the local LLM choosing among OSM bus
+   stops with similar names; Nominatim on the spelled-out name; else a point between the neighbouring stops.
+   Only stop names and the area's bus stops are sent out.
+
+The PDFs and everything derived from them stay in `data/` (git-ignored).
+
+## Routing
+
+The server routes with a round-based Connection Scan over the trips of the chosen day (`transit/router.ts`):
+
+- up to 2 changes (round *k* allows *k* buses);
+- walking up to 1.2 km to and from stops and 400 m between stops to change (straight line × 1.3, at 4.5 km/h);
+- every boarding leaves 2 minutes to be at the stop;
+- "arrive by" runs the same scan backwards in time;
+- the times shown are read again from the trips themselves, so they are exactly the timetable's;
+- walking all the way (up to 2 km) is offered too, and recommended when it beats the buses: near home, a bus trip
+  may otherwise go through the centre and back.
+
+The day and the working hours default to the profile's (`commute`: weekdays and weekend, full and part time). In
+the background, scored matches from 50 get their door-to-door minutes with those hours (`matches.bus_minutes`,
+`bus_walk`), shown on the card. «Più vicini prima» sorts by distance.
+
+## Where the work is
+
+`resolveWorkplace` (`workplace.ts`) takes the most reliable place it can find:
+
+1. **manual**: an address the user typed on the job;
+2. **company**: the company on OpenStreetMap, when it has one place in the town (not a chain's branches, and not
+   staffing agencies: their office isn't the workplace);
+3. **posting**: an address written in the posting (its text, and the original page unless it is LinkedIn), picked
+   by the LLM but kept only when it appears word for word in the text;
+4. **branch**: the employer's shop on OpenStreetMap nearest the district or village of the area the posting names
+   (within 2.5 km), for a chain or a business the map doesn't place in the town;
+5. **area**: the centre of that district or village, else the centre of the job's town (approximate: «circa»).
+
+A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and for
+the home's own town when home is 3 km or more from its centre (an outlying village). Original pages are read once, saying who we are, and
+never from LinkedIn, Jooble, freehire or Adzuna (`NOT_READ`). Only workplace addresses, company names, place names
+and the job's own URL go out; the home position never does ([Privacy](privacy.md)).
+
+The workplace loop (`startWorkplaces`) looks up one match every 20 s when the AI is not busy; background map
+lookups go at most one every 15 s (`geo.ts`).

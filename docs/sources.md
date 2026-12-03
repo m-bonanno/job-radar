@@ -1,0 +1,62 @@
+# Sources
+
+Where the postings come from, how each source is read, and the rules for adding one. The code is in
+[`apps/server/src/sources/`](../apps/server/src/sources); what people see about a source (its name, the attribution
+its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
+
+| Source | Method | Notes |
+|---|---|---|
+| [freehire](https://freehire.me) | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn are skipped |
+| [Jooble](https://jooble.org/api/about) | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
+| [Adzuna](https://developer.adzuna.com) | Official API | Optional, free keys for personal job search. Searched within its free limits (80 calls a day); a slider in Impostazioni makes it search less often, down to once a day; its postings carry the link to Adzuna its terms ask for |
+| LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
+| Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
+
+A posting from any site can still be **added by hand** (Annunci → «Aggiungi un annuncio»): the link the user gives
+is read once (`sources/page.ts` reads a schema.org `JobPosting` when the page has one, else its main text); a site
+that refuses automated reads (403) is not worked around and the pasted text is used.
+
+## How each source is read
+
+- **freehire.me** (`freehire.ts`, `freehire-map.ts`). Public API ([openapi.yaml](https://freehire.me/openapi.yaml)),
+  300 requests a minute per IP, identified with the project User-Agent. `/agent/jobs/search` gives the whole
+  description (`/jobs/search` only a ~1000-character preview), so the AI reads the full text and no posting page
+  needs to be opened. Its `apply_url` is a click-counting redirect: `src=api` in the app, `src=telegram` in
+  messages, and never fetched by the app. It also aggregates LinkedIn: those postings are skipped (LinkedIn is an
+  opt-in source of its own). Searched hourly (`POLL_MINUTES`), for the profile's search place and accepted places.
+- **Jooble** (`jooble.ts`). Official API with an Italian key on `it.jooble.org`. Searches are spaced 3-4 s apart: it
+  answers 429 to bursts and when the free key's (undocumented) quota is used up. Then: one retry after 30 s, then a
+  pause of 2 hours that doubles on each new refusal up to 12; the pause survives restarts and resets after a
+  successful search. Every 4 hours (`JOOBLE_POLL_MINUTES`), each search covering the last 3 days.
+- **Adzuna** (`adzuna.ts`). Official API, optional: keys in Impostazioni or `.env`. Free limits: 25 calls a minute,
+  250 a day, 2500 a month. The monthly one is the tightest (about 80 a day): the interval stretches with the number
+  of search words to stay within it, and a day's calls are counted in the database (they survive restarts). Its
+  terms ask for a visible link to Adzuna wherever its postings appear: `SOURCES` drives it on cards, the footer and
+  Telegram. Its links are click-counting too, never opened by the app.
+- **LinkedIn** (`linkedin.ts`). Off by default: `LINKEDIN_ENABLED=true` in `.env` turns it on, and the switch in
+  Impostazioni overrides it. Public, logged-out pages only, at most hourly (`LINKEDIN_POLL_MINUTES`). When LinkedIn
+  pushes back (429, 999, 403, a redirect to the login wall or a challenge page) it stops for 30 minutes, doubling on
+  repeated blocks up to 4 hours; the pause survives restarts (the `linkedin:cooldown` setting). The full description
+  is fetched for postings that only have a snippet; its pages are never read for a workplace address.
+- **Subito, Bakeca, Indeed** actively block automated clients (403, bot checks): never crawled.
+
+A search for the same words, place and radius is sent once per run even when two profiles share it. «Stato» shows
+each source's last run, its next search, and how many fitting postings it brought in the last 7 days; a source
+that finds nothing several runs in a row is reported (its format may have changed).
+
+## Etiquette
+
+- Official APIs first; public pages only when there is no API, read slowly.
+- Identify with the project User-Agent (`USER_AGENT` in `config.ts`, with the repository's address).
+- Never bypass a bot check, a login or a rate limit. Back off when asked (`SourcePausedError`), and keep the pause
+  across restarts.
+- Respect the free limits and the terms: attribution where it is asked for, no fetching of click-counting links
+  (that would count fake clicks for the employers).
+- Don't trigger source polls just to test (`POST /api/poll`): LinkedIn rate-limits quickly, and Jooble answers bursts
+  with a pause of hours.
+
+## Adding a source
+
+Follow [`apps/server/src/sources/README.md`](../apps/server/src/sources/README.md): the `Source` interface, the
+pure mapping function and its fixture test, the `SOURCES` entry, keys in `settings.ts` and `.env.example`. Then
+document it here, in [Privacy](privacy.md) (what it receives), and in CLAUDE.md («Sources etiquette»).

@@ -462,14 +462,14 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
               UI_PASSWORD (il nome utente non conta). Puoi aggiungerlo alla schermata Home dal menu del browser.
             </p>
             <p className="caution">
-              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, come spiega il README («Dal telefono»).
+              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, come spiega la guida d'installazione (docs/install.md, «From a phone»).
             </p>
           </>
         ) : (
           <p className="hint">
             Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
             dispositivi lo raggiungono. In alternativa, sullo stesso Wi-Fi, serve HOST=0.0.0.0 e una password in
-            UI_PASSWORD nel file .env. Lo spiega il README, «Dal telefono».
+            UI_PASSWORD nel file .env. Lo spiega la guida d'installazione: docs/install.md, «From a phone».
           </p>
         )}
       </div>
