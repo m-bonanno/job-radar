@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AreaPlaces } from '../../../../shared/types.ts';
+import { CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
 import { deleteProfileData, getSetting, resetMatches, setSetting } from '../db.ts';
@@ -36,8 +37,10 @@ export function profileRoutes(app: FastifyInstance): void {
     return { ok: true };
   });
 
-  // CV upload (PDF as base64 in JSON: writes stay JSON-only, see access.ts), with how much text was read
-  app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/cv', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
+  // CV upload (PDF as base64 in JSON: writes stay JSON-only, see access.ts), with how much text was read. The body
+  // holds the largest CV allowed (base64: 4 bytes for 3) and room for its name.
+  const cvBodyLimit = Math.ceil((CV_MAX_BYTES * 4) / 3) + 1024 * 1024;
+  app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/cv', { bodyLimit: cvBodyLimit }, async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     const updated = addCv(profile, req.body);

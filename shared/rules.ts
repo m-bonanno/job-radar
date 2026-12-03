@@ -442,9 +442,72 @@ export function isExcerptText(source: string, length: number): boolean {
   return length > 0 && length < 300;
 }
 
-/** Search radius around the profile's town, km (the UI field and the server check use the same limits) */
-export const RADIUS_MIN = 5;
-export const RADIUS_MAX = 80;
+// ---- the profile's limits ------------------------------------------------------------------------
+
+/**
+ * What a profile may hold: the server's check (profiles.ts) and the profile forms read these, so a form never
+ * lets through what a save refuses. A number alone is a text's length in characters (counted after trimming);
+ * `{ items, length }` is a list (how many entries, and each one's length); `{ min, max }` is a whole number.
+ * Profile files are checked with these when read: lowering one makes a file that holds more unreadable.
+ */
+export const PROFILE_LIMITS = {
+  /** Name of the person looking for work */
+  name: 80,
+  /** Town where to search (location.searchWhere); a new profile also accepts it as its first zone, so ≤ places.length */
+  town: 100,
+  /** The area in words (location.label, "Bergamo e dintorni") */
+  areaLabel: 200,
+  /** Search radius around the town, km */
+  radiusKm: { min: 5, max: 80 },
+  /** Accepted zones and excluded zones (location.allowedPlaces, location.blockedPlaces), each list */
+  places: { items: 200, length: 100 },
+  /** Place names too vague to place a posting (location.vaguePlaces, set in the file only) */
+  vaguePlaces: { items: 50, length: 100 },
+  /** Kinds of job (tracks): at least one, at most this many */
+  tracks: 10,
+  /** A kind of job's id (lower-case letters, digits and hyphens) */
+  trackId: 40,
+  /** A kind of job's name, "Ufficio" */
+  trackLabel: 120,
+  /** A kind of job's priority: 1 is the preferred one */
+  priority: { min: 1, max: 10 },
+  /** The searches of one kind of job (tracks[].queries) */
+  queries: { items: 30, length: 100 },
+  /** Kinds of hours accepted ("full-time", "part-time") */
+  hours: { items: 10, length: 40 },
+  /** Words that discard a posting (exclude.keywords) */
+  excludeWords: { items: 200, length: 100 },
+  /** Languages spoken, in words */
+  languages: 300,
+  /** «Cosa ti interessa e cosa no», read by the AI */
+  notes: 4000,
+  /** Home address as typed */
+  homeAddress: 200,
+  /** The place found on the map for it (home.found, set by the server: cut to this, never refused) */
+  homeFound: 300,
+  /** Year of birth: from `min` to the current year minus `minAge` (maxBirthYear) */
+  birthYear: { min: 1940, minAge: 14 },
+  /** CV files on a profile */
+  cvFiles: 10,
+  /** A CV's path inside private/ */
+  cvPath: 300,
+  /** An uploaded CV's size, MB (CV_MAX_BYTES) */
+  cvMb: 5,
+  /** Score from which a posting goes to Telegram (the form's slider offers a narrower range) */
+  minScore: { min: 0, max: 100 },
+  /** Hour of the daily summary on Telegram */
+  digestHour: { min: 0, max: 23 },
+  /** Days before suggesting a follow-up (0: never) */
+  followUpDays: { min: 0, max: 60 },
+} as const;
+
+/** The latest year of birth a profile accepts */
+export const maxBirthYear = (now = new Date()) => now.getFullYear() - PROFILE_LIMITS.birthYear.minAge;
+/** An uploaded CV's size limit, bytes */
+export const CV_MAX_BYTES = PROFILE_LIMITS.cvMb * 1024 * 1024;
+/** Search radius around the profile's town, km (PROFILE_LIMITS.radiusKm, under its earlier names) */
+export const RADIUS_MIN = PROFILE_LIMITS.radiusKm.min;
+export const RADIUS_MAX = PROFILE_LIMITS.radiusKm.max;
 
 // Short Italian words that are not acronyms
 const SMALL_WORDS = new Set([

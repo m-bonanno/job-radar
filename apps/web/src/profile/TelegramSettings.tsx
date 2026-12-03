@@ -80,6 +80,7 @@ export function TelegramSettings(props: {
         <>
           <label className="field">
             <span>Invia solo annunci con punteggio da <b>{notify.minScore}</b></span>
+            {/* Narrower than PROFILE_LIMITS.minScore on purpose: below 40 nearly every posting goes, above 95 nearly none */}
             <input type="range" min={40} max={95} step={5} value={notify.minScore}
               onChange={(e) => onChange({ ...notify, minScore: Number(e.target.value) })} />
             <small className="hint">Solo gli annunci trovati dopo l'attivazione, mai quelli vecchi.</small>

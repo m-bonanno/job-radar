@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
 import { TermsPicker } from './TermsPicker.tsx';
 
@@ -7,6 +8,7 @@ type Loc = Profile['location'];
 const has = (list: string[], p: string) => list.some((x) => x.toLowerCase() === p.toLowerCase());
 const without = (list: string[], p: string) => list.filter((x) => x.toLowerCase() !== p.toLowerCase());
 const MAX_SEEN = 24;
+const PLACES = PROFILE_LIMITS.places;
 const km = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`;
 
 /**
@@ -41,14 +43,17 @@ export function AreaPicker(props: {
   }, [profileId, savedArea, homeAt]);
 
   const osmNames = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].map((p) => p.name);
-  const seen = seenPlaces.filter((p) => !has(allowed, p) && !has(blocked, p) && !has(osmNames, p)).slice(0, MAX_SEEN);
+  const seen = seenPlaces.filter((p) => p.length <= PLACES.length && !has(allowed, p) && !has(blocked, p) && !has(osmNames, p))
+    .slice(0, MAX_SEEN);
   const others = allowed.filter((p) => !has(osmNames, p));
+  // A zone can be accepted while the list has room (the zones of the map count too)
+  const canAdd = (p: string) => allowed.length < PLACES.items && p.length <= PLACES.length;
   // Completions: every name already known (OpenStreetMap and postings), spelled as they are
   const knownPlaces = [...new Set([...osmNames, ...seenPlaces])];
 
   const toggle = (p: string) => {
     if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p) });
-    else onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
+    else if (canAdd(p)) onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
   };
   const setOthers = (list: string[]) => {
     const kept = allowed.filter((p) => has(osmNames, p));
@@ -73,7 +78,7 @@ export function AreaPicker(props: {
         {/* Excluded places are listed only under "Zone da escludere" */}
         {visible(places).map((p) => (
           <button key={p.name} type="button" className="place" aria-pressed={has(allowed, p.name)}
-            aria-label={`${p.name}, ${km(p.km)} ${from}`} onClick={() => toggle(p.name)}>
+            disabled={!has(allowed, p.name) && !canAdd(p.name)} aria-label={`${p.name}, ${km(p.km)} ${from}`} onClick={() => toggle(p.name)}>
             {p.name} <span className="place-km" aria-hidden="true">{km(p.km)}</span>
           </button>
         ))}
@@ -101,7 +106,8 @@ export function AreaPicker(props: {
           <h4>Trovate negli annunci</h4>
           <div className="chips">
             {seen.map((p) => (
-              <button key={p} type="button" className="place" aria-label={`Accetta ${p}`} onClick={() => toggle(p)}>+ {p}</button>
+              <button key={p} type="button" className="place" aria-label={`Accetta ${p}`} disabled={!canAdd(p)}
+                onClick={() => toggle(p)}>+ {p}</button>
             ))}
           </div>
         </div>
@@ -109,13 +115,13 @@ export function AreaPicker(props: {
       <div className="zone-group">
         <h4>Altre zone accettate</h4>
         <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Scrivi un paese o un quartiere…"
-          options={knownPlaces} />
+          options={knownPlaces} limit={PLACES} elsewhere={allowed.length - others.length} />
       </div>
       <div className="zone-group">
         <h4>Zone da escludere</h4>
         <p className="hint">Scartate anche quando l'annuncio dice solo "{location.searchWhere}" ma la descrizione le nomina.</p>
         <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
-          placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} />
+          placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} limit={PLACES} />
       </div>
     </div>
   );
