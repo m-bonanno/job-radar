@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   employerOf, hasAddress, isStaffingAgency, namesEmployer, placeName, searchText, writesPay,
 } from '../../../../shared/rules.ts';
+import { payRank, payView } from '../../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../../shared/types.ts';
 
 // The list rules of the web UI (shared/rules.ts) as SQL functions, so the archive is filtered, sorted and
@@ -39,4 +40,10 @@ export function registerFunctions(db: DatabaseSync): void {
   })) ? 1 : 0));
   db.function('jr_pay_written', { deterministic: true }, (salary, facts) =>
     (writesPay({ salary: textOf(salary), facts: factsOf(facts) }) ? 1 : 0));
+  // The number «Stipendio più alto prima» sorts by: what the card's pay chip works out (payRank), NULL without one
+  db.function('jr_pay_rank', { deterministic: true }, (salary, facts, roles, title, contract, partTime) =>
+    payRank(payView({
+      salary: textOf(salary), facts: factsOf(facts), roles: typeof roles === 'string' ? (JSON.parse(roles) as string[]) : [],
+      title: textOf(title) ?? undefined, contract: textOf(contract), partTime: partTime === 1,
+    })));
 }

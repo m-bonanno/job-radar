@@ -271,7 +271,7 @@ export interface MatchList {
 /** The archive's lists: hidden by the user, older than INBOX_DAYS days, discarded by the filters */
 export type ArchiveBucket = 'hidden' | 'old' | 'filtered';
 
-export type ListSort = 'score' | 'recent';
+export type ListSort = 'score' | 'recent' | 'pay' | 'near';
 
 /**
  * The quick filters above every list (QUICK_FILTER_TEST in rules.ts): the postings that say where the job is,

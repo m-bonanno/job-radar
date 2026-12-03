@@ -111,11 +111,14 @@
 .popover { position: relative; }
 .popover-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; width: min(320px, calc(100vw - 32px));
-  display: grid; gap: var(--s4); padding: var(--s4);
+  /* One column that may shrink to the panel: an implicit `auto` column is as wide as the widest select or hint
+     (the longest option, the hint's longest line), which pushed the fields out of the box */
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s4);
   background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
 }
 .popover-panel .link { justify-self: start; }
+.popover-panel select, .popover-panel input[type='range'] { width: 100%; min-width: 0; }
 .badge {
   font-size: var(--fs-xs); font-weight: var(--fw-bold); min-width: 18px; padding: 0 5px;
   border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent);

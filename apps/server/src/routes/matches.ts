@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, QUICK_FILTERS } from '../../../../shared/rules.ts';
+import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, QUICK_FILTERS, SORTS } from '../../../../shared/rules.ts';
 import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
 import type { ArchiveBucket, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
@@ -55,7 +55,7 @@ export function matchRoutes(app: FastifyInstance): void {
     if (!ARCHIVE_BUCKETS.includes(q.bucket as ArchiveBucket)) return reply.code(400).send({ error: 'elenco non valido' });
     return listArchive(profile.id, {
       bucket: q.bucket as ArchiveBucket,
-      sort: q.sort === 'recent' ? 'recent' : 'score',
+      sort: SORTS.find((s) => s === q.sort) ?? 'score',
       track: q.track?.slice(0, 100),
       place: q.place?.slice(0, 200),
       maxKm: whole(q.maxKm, 1000),
