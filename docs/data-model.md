@@ -76,6 +76,7 @@ The daily maintenance (`db/prune.ts`, from `startPruning` in `pipeline.ts`) dele
 - company, place and area lookups checked more than 90 days ago; what is said about an employer
   (`company_info`) only once no remaining job names it;
 - the counters of periods that are over;
+- the sign-in sessions that expired (`AUTH_MODE=household`);
 - the ratings of postings already gone that learning no longer uses: given before the profile's last reset, or past
   its newest 400 (`pruneRatings` in `db/ratings.ts`);
 - the folders of `private/.deleted/` (deleted profiles) and `private/.imported/` (profile files moved into the
@@ -119,6 +120,7 @@ To change the schema, or to update stored rows once:
 | 12 | the branch near the place a posting names |
 | 13 | ratings and what the AI learns from them |
 | 14 | profiles and the text of their cvs in the database |
+| 15 | the people of the household, their sessions and whose each profile is |
 
 <!-- end generated:migrations -->
 
@@ -348,6 +350,7 @@ JSON waits 30 days in `private/.deleted/`).
 | `legacy_id` | TEXT | The id the profile had as a file in `private/profiles/` (made from the name), if it was imported from one: a file is never imported twice, and Telegram buttons sent before still work |
 | `created_at` | TEXT, not null | When it was made (or imported) |
 | `updated_at` | TEXT, not null | When it was last saved |
+| `user_id` | TEXT, → users.id (on delete set null) | Whose the profile is, with `AUTH_MODE=household` (null: nobody's, only admins see it). The first person signed in gets the profiles that exist, a new profile is its maker's, and «Persone» in Impostazioni moves it |
 
 ### `cv_files`
 
@@ -361,5 +364,35 @@ The text read from each CV of a profile, so a PDF is read once (`pdftotext`) and
 | `text` | TEXT, not null | The text read from it |
 | `chars` | INTEGER, not null | Its characters, spaces collapsed (0: a scanned PDF the AI can't read) |
 | `added_at` | TEXT, not null | When it was read |
+
+### `users`
+
+The people of the household who can sign in, with `AUTH_MODE=household` (`db/users.ts`, `auth.ts`). Empty
+without it.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | TEXT, primary key | A random id (12 hex characters), in the session and in `profiles.user_id` |
+| `name` | TEXT, not null | The name shown on «Chi sei?» (at most 40 characters, one per home: the comparison ignores case) |
+| `pin_hash` | TEXT | The PIN's argon2id hash in PHC form (`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`); null: no PIN, the name alone signs in (from this computer, or as a member from another device) |
+| `role` | TEXT, not null | `admin` (Impostazioni, Stato, «Persone»; there is always one) or `member` (Annunci and Profilo) |
+| `created_at` | TEXT, not null | When the person was added |
+| `updated_at` | TEXT, not null | When their name, role or PIN last changed |
+
+### `sessions`
+
+The devices signed in (`auth.ts`): the browser keeps a cookie, this table only its hash. A session ends with «Esci»,
+when the person's PIN changes or is taken away (their other devices), when the person is removed, or when it expires
+(the daily clean-up deletes it).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `token_hash` | TEXT, primary key | The SHA-256 of the cookie's random token (256 bits): the token itself is only in the browser |
+| `user_id` | TEXT, not null, → users.id (on delete cascade) | Who is signed in with it |
+| `created_at` | TEXT, not null | When the device signed in |
+| `expires_at` | TEXT, not null | When it stops working: 60 days (`SESSION_DAYS`) after it was last renewed |
+| `renewed_at` | TEXT, not null | When it was last made to last longer: at most once a day, when the device is used |
+
+Indexes: `idx_sessions_user` (user_id).
 
 <!-- end generated:schema -->

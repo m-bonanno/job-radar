@@ -21,7 +21,11 @@ not a public API and may change in any release. The tables below are **generated
 - **Access** ([`access.ts`](../apps/server/src/access.ts), [SECURITY.md](../SECURITY.md)): the `Host` header must
   be a name this computer answers to (against DNS rebinding); writes need a JSON body and, when the browser sends
   an `Origin`, this app's own; this computer's browser opening a loopback name needs no password, every other
-  client uses HTTP Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords.
+  client uses HTTP Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords. With
+  `AUTH_MODE=household` there is no Basic auth: every route but the sign-in screen's needs the session cookie
+  (401 with `signIn: true` without it), the household's password goes in the sign-in body from other devices, and
+  settings, models, the employers' refresh, `POST /api/poll`, `/api/users` and a profile's owner answer 403 to
+  members (`adminOnly` in `access.ts`).
 - **Side effects.** `POST /api/poll` searches the sources now, `POST /api/telegram/test` and `/resend` write to a
   real Telegram channel, and `POST /api/profiles/:id/rescore` queues every job of a profile on the AI again. Don't
   call them just to try something.
@@ -101,6 +105,22 @@ not a public API and may change in any release. The tables below are **generated
 |---|---|---|---|---|
 | `GET /api/status` | — | — | `Status` | — |
 | `POST /api/poll` | — | `source?: SourceId` | `PollResult` | A search started by hand: one source, or every one that is on |
+
+### Signing in, AUTH_MODE=household (routes/auth.ts); the other routes need someone signed in
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/auth` | — | — | `AuthState` | Who is signed in, and what the sign-in screen asks |
+| `POST /api/auth/people` | — | `password: string` | `Person[]` | Another device: the household's password (UI_PASSWORD) gives the names to choose from |
+| `POST /api/auth/sign-in` | — | `userId: string; pin?: string; password?: string` | `AuthState` | password: the household's, from another device; pin: the person's, if they have one. Sets the session cookie |
+| `POST /api/auth/first-user` | — | `name: string; pin?: string` | `AuthState` | The first person, an admin, from this computer only: the profiles that exist become theirs |
+| `POST /api/auth/sign-out` | — | — | `AuthState` | — |
+| `PUT /api/auth/pin` | — | `current?: string; pin: string \| null` | `Person` | One's own PIN set, changed or removed (null), the current one first; the person's other devices sign in again |
+| `GET /api/users` | — | — | `PersonDetail[]` | «Persone» (admins only): everyone, with the profiles that are theirs |
+| `POST /api/users` | — | `name: string; role: UserRole` | `PersonDetail` | — |
+| `PUT /api/users/:id` | — | `name?: string; role?: UserRole; clearPin?: boolean` | `PersonDetail` | clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one |
+| `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's (the last admin can't be removed) |
+| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true }` | Whose a profile is (admins only; null: nobody's) |
 
 <!-- end generated:api-routes -->
 

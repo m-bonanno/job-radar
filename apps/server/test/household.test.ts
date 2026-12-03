@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { after, describe, it } from 'node:test';
+import type { AuthState, Person, PersonDetail, Profile } from '../../../shared/types.ts';
+
+// Signing in at home (AUTH_MODE=household): the first person, names and PINs, the household's password from other
+// devices, session cookies, admins' areas. Scratch folders of test/setup.ts; these settings win over this PC's .env.
+process.env.PORT = '4317';
+process.env.AUTH_MODE = 'household';
+process.env.UI_PASSWORD = 'casa-di-prova';
+process.env.ALLOWED_HOSTS = 'pc.tail1234.ts.net';
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (url: unknown) => {
+  throw new Error(`no network in tests: ${String(url)}`);
+}) as typeof fetch;
+
+const db = await import('../src/db.ts');
+const { saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { buildApp } = await import('../src/app.ts');
+const app = await buildApp();
+await app.ready();
+after(async () => {
+  await app.close();
+  globalThis.fetch = realFetch;
+});
+
+const HOST = '127.0.0.1:4317';
+let lanAddress = 10;
+/** Another device of the home network, a new address each time (wrong guesses are counted per address) */
+const newDevice = () => `192.168.1.${lanAddress++}`;
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+function call(method: Method, url: string, opts: { body?: object; cookie?: string; from?: string; headers?: Record<string, string> } = {}) {
+  return app.inject({
+    method, url, remoteAddress: opts.from ?? '127.0.0.1',
+    headers: { host: HOST, ...(opts.cookie && { cookie: opts.cookie }), ...opts.headers },
+    ...(opts.body && { payload: opts.body }),
+  });
+}
+
+/** The cookie a reply set, as the browser sends it back ("jr_session=…") */
+const cookieOf = (r: { headers: Record<string, unknown> }) => String(r.headers['set-cookie'] ?? '').split(';')[0]!;
+
+function profile(id: string) {
+  const p = validateProfile({
+    id, name: 'Profilo di prova', location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 15, allowedPlaces: ['Rho'], allowRemote: false },
+    tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segretario'] }], hours: ['full-time'], shiftsOk: false,
+    exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [], notify: { telegram: false, minScore: 75 },
+  }, id);
+  if (typeof p === 'string') throw new Error(p);
+  saveProfile(p);
+  return p;
+}
+
+let admin: Person;
+let adminCookie = '';
+let member: Person;
+
+describe('before anyone is created', () => {
+  it('lets only the sign-in screen through, from this computer too', async () => {
+    const r = await call('GET', '/api/profiles');
+    assert.equal(r.statusCode, 401);
+    assert.equal(r.json<{ signIn: boolean }>().signIn, true);
+    const state = (await call('GET', '/api/auth')).json<AuthState>();
+    assert.deepEqual(state, { mode: 'household', user: null, door: false, firstRun: true, thisComputer: true, people: null });
+  });
+
+  it('creates the first person, an admin, from this computer only, with the profiles that exist', async () => {
+    const old = profile('aaa000000001');
+    const lan = await call('POST', '/api/auth/first-user', { body: { name: 'Alex Prova', pin: '2468' }, from: newDevice() });
+    assert.equal(lan.statusCode, 403);
+    const bad = await call('POST', '/api/auth/first-user', { body: { name: 'Alex Prova', pin: '12' } });
+    assert.equal(bad.json<{ error: string }>().error, 'Il PIN è fatto di 4-8 cifre');
+
+    const r = await call('POST', '/api/auth/first-user', { body: { name: '  Alex   Prova ', pin: '2468' } });
+    assert.equal(r.statusCode, 200);
+    const state = r.json<AuthState>();
+    admin = state.user!;
+    assert.deepEqual({ ...admin, id: '' }, { id: '', name: 'Alex Prova', role: 'admin', hasPin: true });
+    assert.equal(db.ownerOf(old.id), admin.id);
+    // Plain HTTP on this computer: no __Host- prefix and no Secure (the browser would refuse it)
+    const set = String(r.headers['set-cookie']);
+    assert.match(set, /^jr_session=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=5184000; HttpOnly; SameSite=Strict$/);
+    adminCookie = cookieOf(r);
+    assert.equal((await call('GET', '/api/profiles', { cookie: adminCookie })).statusCode, 200);
+
+    const again = await call('POST', '/api/auth/first-user', { body: { name: 'Sam Prova' } });
+    assert.equal(again.statusCode, 409);
+  });
+
+  it('keeps only the PIN\'s argon2id hash and the session token\'s SHA-256', () => {
+    const row = db.db.prepare('SELECT pin_hash FROM users WHERE id = ?').get(admin.id) as { pin_hash: string };
+    assert.match(row.pin_hash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/);
+    const token = adminCookie.split('=')[1]!;
+    const sessions = db.db.prepare('SELECT token_hash FROM sessions').all() as { token_hash: string }[];
+    assert.deepEqual(sessions.map((s) => s.token_hash), [createHash('sha256').update(token).digest('hex')]);
+  });
+});
+
+describe('signing in', () => {
+  it('on this computer: the names, then the PIN; a wrong PIN is refused, each sign-in is a new session', async () => {
+    const state = (await call('GET', '/api/auth')).json<AuthState>();
+    assert.deepEqual(state.people?.map((p) => p.name), ['Alex Prova']);
+    assert.equal(state.door, false);
+    const wrong = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '1111' } });
+    assert.deepEqual([wrong.statusCode, wrong.json<{ error: string }>().error], [401, 'PIN sbagliato']);
+    const r = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468' }, cookie: adminCookie });
+    assert.equal(r.statusCode, 200);
+    assert.notEqual(cookieOf(r), adminCookie);
+    // The session the device had ends with the new one
+    assert.equal((await call('GET', '/api/profiles', { cookie: adminCookie })).statusCode, 401);
+    adminCookie = cookieOf(r);
+  });
+
+  it('refuses a made-up or ended session', async () => {
+    const made = `jr_session=${'A'.repeat(43)}`;
+    assert.equal((await call('GET', '/api/profiles', { cookie: made })).statusCode, 401);
+    const r = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468' } });
+    const cookie = cookieOf(r);
+    const out = await call('POST', '/api/auth/sign-out', { cookie });
+    assert.match(String(out.headers['set-cookie']), /^jr_session=; Path=\/; Max-Age=0;/);
+    assert.equal(out.json<AuthState>().user, null);
+    assert.equal((await call('GET', '/api/profiles', { cookie })).statusCode, 401);
+  });
+
+  it('from another device asks the household\'s password first, never shows the names without it', async () => {
+    const from = newDevice();
+    const state = (await call('GET', '/api/auth', { from })).json<AuthState>();
+    assert.deepEqual([state.door, state.people, state.thisComputer], [true, null, false]);
+    assert.equal((await call('POST', '/api/auth/people', { body: { password: 'sbagliata' }, from })).statusCode, 401);
+    const list = await call('POST', '/api/auth/people', { body: { password: 'casa-di-prova' }, from });
+    assert.deepEqual(list.json<Person[]>().map((p) => p.name), ['Alex Prova']);
+    const noDoor = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468' }, from });
+    assert.equal(noDoor.statusCode, 401);
+    const ok = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468', password: 'casa-di-prova' }, from });
+    assert.equal(ok.statusCode, 200);
+    assert.equal((await call('GET', '/api/profiles', { cookie: cookieOf(ok), from })).statusCode, 200);
+  });
+
+  it('stops an address after 5 wrong guesses', async () => {
+    const from = newDevice();
+    for (let i = 0; i < 5; i++) {
+      await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '0000', password: 'casa-di-prova' }, from });
+    }
+    const r = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468', password: 'casa-di-prova' }, from });
+    assert.equal(r.statusCode, 429);
+    assert.ok(Number(r.headers['retry-after']) > 0);
+  });
+
+  it('through HTTPS (Tailscale serve) sets a __Host- cookie with Secure', async () => {
+    const r = await call('POST', '/api/auth/sign-in', {
+      body: { userId: admin.id, pin: '2468', password: 'casa-di-prova' },
+      headers: { host: 'pc.tail1234.ts.net', 'x-forwarded-for': '100.64.0.9' },
+    });
+    assert.equal(r.statusCode, 200);
+    assert.match(String(r.headers['set-cookie']), /^__Host-jr_session=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=5184000; HttpOnly; SameSite=Strict; Secure$/);
+  });
+
+  it('renews a session used a day after it was last renewed', async () => {
+    const r = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468' } });
+    const cookie = cookieOf(r);
+    const hash = createHash('sha256').update(cookie.split('=')[1]!).digest('hex');
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    db.db.prepare('UPDATE sessions SET renewed_at = ?, expires_at = ? WHERE token_hash = ?').run(twoDaysAgo, new Date(Date.now() + 3_600_000).toISOString(), hash);
+    const used = await call('GET', '/api/profiles', { cookie });
+    assert.equal(used.statusCode, 200);
+    assert.equal(cookieOf(used), cookie);
+    const row = db.db.prepare('SELECT expires_at FROM sessions WHERE token_hash = ?').get(hash) as { expires_at: string };
+    assert.ok(Date.parse(row.expires_at) > Date.now() + 59 * 86_400_000);
+    // An expired one is gone at the daily clean-up
+    db.db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').run(twoDaysAgo, hash);
+    assert.equal((await call('GET', '/api/profiles', { cookie })).statusCode, 401);
+    assert.ok(db.pruneSessions() >= 1);
+  });
+});
+
+describe('people and what they may do', () => {
+  let memberCookie = '';
+
+  it('an admin adds people; a member without a PIN gets in with the household\'s password only', async () => {
+    const r = await call('POST', '/api/users', { body: { name: 'Sam Prova', role: 'member' }, cookie: adminCookie });
+    assert.equal(r.statusCode, 200);
+    member = r.json<PersonDetail>();
+    assert.deepEqual({ ...member, id: '' }, { id: '', name: 'Sam Prova', role: 'member', hasPin: false, profileIds: [] });
+    const from = newDevice();
+    const s = await call('POST', '/api/auth/sign-in', { body: { userId: member.id, password: 'casa-di-prova' }, from });
+    assert.equal(s.statusCode, 200);
+    memberCookie = cookieOf(s);
+    // Two people with one name would look the same on «Chi sei?»
+    assert.equal((await call('POST', '/api/users', { body: { name: 'sam prova', role: 'member' }, cookie: adminCookie })).statusCode, 409);
+    assert.equal((await call('PUT', `/api/users/${member.id}`, { body: { name: 'Alex Prova' }, cookie: adminCookie })).statusCode, 409);
+    assert.equal((await call('PUT', `/api/users/${member.id}`, { body: { name: 'Sam Prova' }, cookie: adminCookie })).statusCode, 200);
+  });
+
+  it('keeps members out of Impostazioni, models, searches and «Persone»', async () => {
+    for (const [method, url] of [
+      ['GET', '/api/settings'], ['PUT', '/api/settings'], ['GET', '/api/models'], ['POST', '/api/models/download'], ['POST', '/api/poll'],
+      ['GET', '/api/companies/refresh'], ['GET', '/api/users'], ['PUT', `/api/users/${admin.id}`], ['PUT', '/api/profiles/aaa000000001/owner'],
+    ] as [Method, string][]) {
+      const r = await call(method, url, { cookie: memberCookie, body: method === 'GET' ? undefined : {} });
+      assert.equal(r.statusCode, 403, `${method} ${url}`);
+    }
+    assert.equal((await call('GET', '/api/profiles', { cookie: memberCookie })).statusCode, 200);
+  });
+
+  it('gives a profile made by a person to them, and lets an admin give it to someone else', async () => {
+    const r = await call('POST', '/api/profiles', { body: { name: 'Sam Prova', town: 'Rho', queries: ['commesso'] }, cookie: memberCookie });
+    assert.equal(r.statusCode, 200);
+    const id = r.json<Profile>().id;
+    assert.equal(db.ownerOf(id), member.id);
+    const moved = await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: admin.id }, cookie: adminCookie });
+    assert.equal(moved.statusCode, 200);
+    const list = (await call('GET', '/api/users', { cookie: adminCookie })).json<PersonDetail[]>();
+    assert.ok(list.find((p) => p.id === admin.id)!.profileIds.includes(id));
+  });
+
+  it('refuses an admin without a PIN from another device (the household\'s password alone would open Impostazioni)', async () => {
+    const r = await call('POST', '/api/users', { body: { name: 'Eli Prova', role: 'admin' }, cookie: adminCookie });
+    const other = r.json<PersonDetail>();
+    const lan = await call('POST', '/api/auth/sign-in', { body: { userId: other.id, password: 'casa-di-prova' }, from: newDevice() });
+    assert.equal(lan.statusCode, 403);
+    assert.equal((await call('POST', '/api/auth/sign-in', { body: { userId: other.id } })).statusCode, 200);
+    assert.equal((await call('DELETE', `/api/users/${other.id}`, { cookie: adminCookie })).statusCode, 200);
+  });
+
+  it('a new PIN signs the person out of their other devices, not this one', async () => {
+    const second = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: member.id } }));
+    const r = await call('PUT', '/api/auth/pin', { body: { pin: '1357' }, cookie: second });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json<Person>().hasPin, true);
+    assert.equal((await call('GET', '/api/profiles', { cookie: memberCookie })).statusCode, 401);
+    assert.equal((await call('GET', '/api/profiles', { cookie: second })).statusCode, 200);
+    // Changing it again needs the current one
+    const wrong = await call('PUT', '/api/auth/pin', { body: { current: '0000', pin: null }, cookie: second });
+    assert.equal(wrong.statusCode, 401);
+    assert.equal((await call('PUT', '/api/auth/pin', { body: { current: '1357', pin: null }, cookie: second })).json<Person>().hasPin, false);
+  });
+
+  it('keeps one admin at least, and takes a forgotten PIN away', async () => {
+    assert.equal((await call('PUT', `/api/users/${admin.id}`, { body: { role: 'member' }, cookie: adminCookie })).statusCode, 409);
+    assert.equal((await call('DELETE', `/api/users/${admin.id}`, { cookie: adminCookie })).statusCode, 409);
+    await call('PUT', '/api/auth/pin', { body: { pin: '9999' }, cookie: cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: member.id } })) });
+    const cleared = await call('PUT', `/api/users/${member.id}`, { body: { clearPin: true }, cookie: adminCookie });
+    assert.equal(cleared.json<PersonDetail>().hasPin, false);
+  });
+
+  it('a removed person\'s sessions end and their profiles become nobody\'s', async () => {
+    const cookie = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: member.id } }));
+    const mine = (await call('POST', '/api/profiles', { body: { name: 'Sam Prova', town: 'Rho', queries: ['barista'] }, cookie })).json<Profile>();
+    assert.equal((await call('DELETE', `/api/users/${member.id}`, { cookie: adminCookie })).statusCode, 200);
+    assert.equal((await call('GET', '/api/profiles', { cookie })).statusCode, 401);
+    assert.equal(db.ownerOf(mine.id), null);
+  });
+});

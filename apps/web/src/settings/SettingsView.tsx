@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
-  api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type SettingSource, type SettingsUpdate, type TelegramChat,
+  api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type Person, type Profile, type SettingSource, type SettingsUpdate,
+  type TelegramChat,
 } from '../api.ts';
+import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -270,7 +272,8 @@ function useTelegramChats(enabled: boolean) {
 }
 
 /** Keys and switches: the AI model, job sources, Telegram, companies */
-export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; go: Go }) {
+/** `me`: who is signed in (AUTH_MODE=household; then «Persone» is here too), null without sign-in */
+export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; go: Go; me?: Person | null; profiles?: Profile[] }) {
   const { lanUrls, onChanged, go } = props;
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
@@ -473,6 +476,8 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
           </p>
         )}
       </div>
+
+      {props.me && <People me={props.me} profiles={props.profiles ?? []} />}
 
       <ThemeChoice />
     </section>

@@ -18,7 +18,27 @@ is in Italian: words in «» are the ones on the screen.
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
 Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»
 (Profilo → Curriculum). Then **«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi
-l'indirizzo di casa» (Profilo → Dove, for the distance from home) and «Ricevi gli annunci su Telegram».
+l'indirizzo di casa» (Profilo → Dove, for the distance from home) and «Ricevi gli annunci su Telegram». With
+sign-in at home (below), a member sees only the steps in their own Profilo: the rest is for whoever manages Job Radar.
+
+## Several people at home: «Chi sei?»
+
+With `AUTH_MODE=household` in the `.env` file ([Install](install.md#several-people-at-home)), each person of the
+home taps their name before entering, and types their PIN if they chose one. Without it (the default) everyone
+enters straight away, as before.
+
+- **The first time**, on the computer where Job Radar runs, «Prima volta qui» asks for a name and an optional PIN
+  (4-8 digits): that person manages Job Radar, and the profiles that already exist become theirs.
+- **From another device** (a phone) the household's password (`UI_PASSWORD`) comes first, once: then the names.
+  Whoever manages Job Radar needs a PIN to enter from another device. A device stays signed in for 60 days after it
+  was last used.
+- **The name at the top right** opens «Il tuo PIN» (set, change or remove it: the person's other devices then sign
+  in again) and «Esci».
+- **Who can do what.** «Amministra» sees everything, «Gestione» included. «Usa Job Radar» sees Annunci and Profilo:
+  no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what is running).
+- **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
+  forgot theirs (they set a new one), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni
+  profilo». A new profile is whoever made it. Two people can't have the same name.
 
 ## Annunci: the postings
 
@@ -176,8 +196,9 @@ posting is listed and sent once).
 
 **Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model), Fonti degli annunci (keys and
 switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave
-key and searching companies again), Dal telefono (the address to open from a phone and its warnings). A key set
-here wins over the `.env` file and is never shown again.
+key and searching companies again), Dal telefono (the address to open from a phone and its warnings), and with
+sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here wins over the `.env` file and is
+never shown again.
 
 **Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is happening now, each
 source with how many fitting postings it brought in the last 7 days and its next search, today and the last 7

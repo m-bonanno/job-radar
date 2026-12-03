@@ -1,0 +1,141 @@
+import { useState, type FormEvent } from 'react';
+import { PIN_PATTERN } from '../../../../shared/rules.ts';
+import { api, type AuthState, type Person } from '../api.ts';
+import { afterPick, firstStep, typedPin, type SignInStep } from '../lib/auth.ts';
+
+/** The PIN fields: digits only, the phone's number pad */
+const PIN_FIELD = { type: 'password', inputMode: 'numeric', autoComplete: 'off', pattern: PIN_PATTERN.source.replace(/^\^|\$$/g, ''), maxLength: 8 } as const;
+
+/**
+ * «Chi sei?» (AUTH_MODE=household): the first person on this computer; on another device the household's password
+ * first; then the names, and the PIN of whoever has one. The household's password stays only while this screen is
+ * open, to send it with the name.
+ */
+export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s: AuthState) => void }) {
+  const [step, setStep] = useState<SignInStep>(() => firstStep(state));
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = (fn: () => Promise<void>) => (e: FormEvent) => {
+    e.preventDefault();
+    void run(fn);
+  };
+  const signInAs = async (person: Person, withPin?: string) => {
+    onSignedIn(await api.signIn({ userId: person.id, pin: withPin, password: state.door ? password : undefined }));
+  };
+  const pick = (person: Person, people: Person[]) => {
+    setPin('');
+    const next = afterPick(person, people);
+    if (next === 'sign-in') void run(() => signInAs(person));
+    else setStep(next);
+  };
+
+  return (
+    <main className="sign-in">
+      <div className="sign-in-card">
+        <div className="brand">
+          <img className="logo" src="/icon.svg" alt="" />
+          <h1>Job Radar</h1>
+        </div>
+
+        {step.kind === 'first' && (
+          <form className="stack" onSubmit={submit(async () => {
+            const p = typedPin(pin);
+            if (p !== null && typeof p !== 'string') throw new Error(p.error);
+            onSignedIn(await api.firstUser({ name, pin: p ?? undefined }));
+          })}>
+            <h2>Prima volta qui</h2>
+            <p className="hint">
+              Crea la prima persona: è chi amministra Job Radar (Impostazioni, Stato e chi può entrare). I profili che ci
+              sono già diventano suoi; poi potrai aggiungere le altre persone di casa.
+            </p>
+            <label className="field">
+              <span>Il tuo nome</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" required autoFocus />
+            </label>
+            <label className="field">
+              <span>PIN (facoltativo)</span>
+              <input {...PIN_FIELD} value={pin} onChange={(e) => setPin(e.target.value)} />
+              <small className="hint">
+                Da 4 a 8 cifre: senza PIN chiunque usi questo computer può entrare come te. Per entrare dal telefono serve.
+              </small>
+            </label>
+            <button type="submit" className="btn primary" disabled={busy}>Inizia</button>
+          </form>
+        )}
+
+        {step.kind === 'wait-first' && (
+          <p className="hint">
+            Nessuno può ancora entrare: apri Job Radar sul computer dove è installato e crea la prima persona.
+          </p>
+        )}
+
+        {step.kind === 'door' && (
+          <form className="stack" onSubmit={submit(async () => {
+            const people = await api.people(password);
+            setStep({ kind: 'people', people });
+          })}>
+            <h2>Password di casa</h2>
+            <p className="hint">
+              La password scelta da chi ha installato Job Radar. Serve solo per entrare: poi questo dispositivo resta
+              collegato.
+            </p>
+            <label className="field">
+              <span>Password</span>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password"
+                required autoFocus />
+            </label>
+            <button type="submit" className="btn primary" disabled={busy}>Avanti</button>
+          </form>
+        )}
+
+        {step.kind === 'people' && (
+          <div className="stack">
+            <h2>Chi sei?</h2>
+            <ul className="people-pick">
+              {step.people.map((p) => (
+                <li key={p.id}>
+                  <button type="button" className="btn person" disabled={busy} onClick={() => pick(p, step.people)}>{p.name}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {step.kind === 'pin' && (
+          <form className="stack" onSubmit={submit(() => signInAs(step.person, pin))}>
+            <h2>{step.person.name}</h2>
+            <label className="field">
+              <span>PIN</span>
+              <input {...PIN_FIELD} value={pin} onChange={(e) => setPin(e.target.value)} required autoFocus />
+            </label>
+            <div className="add-row">
+              <button type="submit" className="btn primary" disabled={busy}>Entra</button>
+              <button type="button" className="btn ghost" onClick={() => setStep({ kind: 'people', people: step.people })}>
+                Non sono io
+              </button>
+            </div>
+            <small className="hint">PIN dimenticato? Chi amministra Job Radar può toglierlo da Impostazioni → Persone.</small>
+          </form>
+        )}
+
+        {error && <p className="status-text bad" role="alert">{error}</p>}
+      </div>
+    </main>
+  );
+}

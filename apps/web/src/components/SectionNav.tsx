@@ -18,7 +18,7 @@ function TroubleDot({ trouble, title }: { trouble: Trouble; title?: string }) {
  * The header's tabs: Annunci, Profilo and «Gestione» (a gear; its word folds into it on a phone), marked current
  * on both its pages (aria-current="true": the page itself is a sub-tab)
  */
-export function MainNav(props: { tab: Tab; trouble: Trouble | null; onOpen: (tab: Tab) => void; onManage: () => void }) {
+export function MainNav(props: { tab: Tab; trouble: Trouble | null; onOpen: (tab: Tab) => void; onManage?: () => void }) {
   const { tab, trouble, onOpen, onManage } = props;
   return (
     <nav className="nav" aria-label="Sezioni">
@@ -27,12 +27,15 @@ export function MainNav(props: { tab: Tab; trouble: Trouble | null; onOpen: (tab
           {TAB_LABEL[t]}
         </button>
       ))}
-      <button type="button" className="nav-item manage" aria-current={isManage(tab) ? 'true' : undefined}
-        title={`${TAB_LABEL.settings} e ${TAB_LABEL.status}`} onClick={onManage}>
-        <Icon d={ICON.gear} />
-        <span className="label-wide">{MANAGE_LABEL}</span>
-        {trouble && <TroubleDot trouble={trouble} title={`${TROUBLE_TEXT[trouble]}: vedi ${TAB_LABEL.status}`} />}
-      </button>
+      {/* Not for a member of the household (AUTH_MODE=household) */}
+      {onManage && (
+        <button type="button" className="nav-item manage" aria-current={isManage(tab) ? 'true' : undefined}
+          title={`${TAB_LABEL.settings} e ${TAB_LABEL.status}`} onClick={onManage}>
+          <Icon d={ICON.gear} />
+          <span className="label-wide">{MANAGE_LABEL}</span>
+          {trouble && <TroubleDot trouble={trouble} title={`${TROUBLE_TEXT[trouble]}: vedi ${TAB_LABEL.status}`} />}
+        </button>
+      )}
     </nav>
   );
 }

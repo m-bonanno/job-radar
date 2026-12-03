@@ -122,3 +122,13 @@ describe('the API', () => {
     assert.equal((await call('DELETE', `/api/profiles/${profile.id}`)).statusCode, 404);
   });
 });
+
+describe('signing in, when AUTH_MODE is not household (the default)', () => {
+  it('says so, and the people routes don\'t exist', async () => {
+    const state = (await call('GET', '/api/auth')).json<{ mode: string; user: unknown; door: boolean }>();
+    assert.deepEqual([state.mode, state.user, state.door], ['none', null, false]);
+    for (const [method, url] of [['POST', '/api/auth/sign-in'], ['POST', '/api/auth/first-user'], ['GET', '/api/users'], ['POST', '/api/users']] as const) {
+      assert.equal((await call(method, url, method === 'GET' ? undefined : {})).statusCode, 404, url);
+    }
+  });
+});

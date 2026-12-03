@@ -1,7 +1,7 @@
 import type {
-  Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, PollResult, PollSkip, Profile, RatingReason, RouteResult,
-  SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserState,
+  Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
+  CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PollResult, PollSkip, Profile, RatingReason,
+  RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
 } from './types.ts';
 
 // ---- The JSON API ---------------------------------------------------------------------------------------------
@@ -103,6 +103,28 @@ export interface ApiRoutes {
   'GET /api/status': { reply: Status };
   /** A search started by hand: one source, or every one that is on */
   'POST /api/poll': { body: { source?: SourceId }; reply: PollResult };
+
+  // Signing in, AUTH_MODE=household (routes/auth.ts); the other routes need someone signed in
+  /** Who is signed in, and what the sign-in screen asks */
+  'GET /api/auth': { reply: AuthState };
+  /** Another device: the household's password (UI_PASSWORD) gives the names to choose from */
+  'POST /api/auth/people': { body: { password: string }; reply: Person[] };
+  /** password: the household's, from another device; pin: the person's, if they have one. Sets the session cookie */
+  'POST /api/auth/sign-in': { body: { userId: string; pin?: string; password?: string }; reply: AuthState };
+  /** The first person, an admin, from this computer only: the profiles that exist become theirs */
+  'POST /api/auth/first-user': { body: { name: string; pin?: string }; reply: AuthState };
+  'POST /api/auth/sign-out': { reply: AuthState };
+  /** One's own PIN set, changed or removed (null), the current one first; the person's other devices sign in again */
+  'PUT /api/auth/pin': { body: { current?: string; pin: string | null }; reply: Person };
+  /** «Persone» (admins only): everyone, with the profiles that are theirs */
+  'GET /api/users': { reply: PersonDetail[] };
+  'POST /api/users': { body: { name: string; role: UserRole }; reply: PersonDetail };
+  /** clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one */
+  'PUT /api/users/:id': { body: { name?: string; role?: UserRole; clearPin?: boolean }; reply: PersonDetail };
+  /** Their sessions end, their profiles become nobody's (the last admin can't be removed) */
+  'DELETE /api/users/:id': { reply: { ok: true } };
+  /** Whose a profile is (admins only; null: nobody's) */
+  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true } };
 }
 
 export type ApiRoute = keyof ApiRoutes;
@@ -110,6 +132,8 @@ export type ApiRoute = keyof ApiRoutes;
 /** What a failed call answers, in Italian for the UI */
 export interface ApiError {
   error: string;
+  /** AUTH_MODE=household: nobody is signed in (or the session ended): the sign-in screen comes back */
+  signIn?: true;
 }
 
 /** The names of a route's path parameters (`:profileId`, `:jobId`) */

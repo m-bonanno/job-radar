@@ -19,9 +19,10 @@ function announcement(prev: Activity['queue']['phase'] | undefined, a: Activity)
 
 /**
  * The strip under the header: what Job Radar is doing in the background, in one line, with a bar while
- * the AI works through a round of postings. Always the same height (the page never moves); a click opens «Stato».
+ * the AI works through a round of postings. Always the same height (the page never moves); a click opens «Stato»
+ * (not for a member of the household, who has no «Stato»: then it is only a line to read).
  */
-export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity; live: boolean; onOpen: () => void }) {
+export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity; live: boolean; onOpen?: () => void }) {
   // "Non connesso" only after the page was connected once (not while it is still opening)
   const seen = useRef(false);
   if (activity) seen.current = true;
@@ -52,27 +53,32 @@ export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity;
     last.current.phase = activity.queue.phase;
   }, [activity]);
 
+  const inside = line && (
+    <>
+      <span className={`activity-dot${line.pulse ? ' pulse' : ''}`} aria-hidden="true" />
+      <span className="activity-text">
+        <span className="long">{line.text}</span>
+        <span className="short">{line.short}</span>
+        {onOpen && <span className="sr-only">, apri Stato</span>}
+      </span>
+      {percent !== null && (
+        <>
+          <span className="activity-bar" aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
+          <span className="activity-pct" aria-hidden="true">{percent}%</span>
+        </>
+      )}
+      {onOpen && <span className="activity-chevron" aria-hidden="true">›</span>}
+    </>
+  );
   return (
     <div className="activity">
-      {line && (
+      {line && (onOpen ? (
         // Named by the words on screen (the long or the short line, the other one is hidden), so a voice
         // command that says what it sees reaches it
-        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={onOpen}>
-          <span className={`activity-dot${line.pulse ? ' pulse' : ''}`} aria-hidden="true" />
-          <span className="activity-text">
-            <span className="long">{line.text}</span>
-            <span className="short">{line.short}</span>
-            <span className="sr-only">, apri Stato</span>
-          </span>
-          {percent !== null && (
-            <>
-              <span className="activity-bar" aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
-              <span className="activity-pct" aria-hidden="true">{percent}%</span>
-            </>
-          )}
-          <span className="activity-chevron" aria-hidden="true">›</span>
-        </button>
-      )}
+        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={onOpen}>{inside}</button>
+      ) : (
+        <div className={`activity-inner tone-${line.tone}`}>{inside}</div>
+      ))}
       <span className="sr-only" role="status">{said}</span>
     </div>
   );

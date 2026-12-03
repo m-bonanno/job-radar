@@ -25,16 +25,20 @@ function hide(profileId: string): void {
  * a link to where it is done. Once the required steps are done, the optional ones still open stay as
  * «Per completare», until done or hidden.
  */
-export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: Go }) {
-  const { profile, status, go } = props;
+export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: Go; manage: boolean }) {
+  const { profile, status, go, manage } = props;
   const [hasModel, setHasModel] = useState<boolean>();
   // Hidden in this session (also when the browser keeps nothing), by profile
   const [hiddenNow, setHiddenNow] = useState<string[]>([]);
 
-  // Asked again when the AI's state changes (a model downloaded or chosen)
+  // Asked again when the AI's state changes (a model downloaded or chosen); a member has no model step
   useEffect(() => {
+    if (!manage) {
+      setHasModel(true);
+      return;
+    }
     api.models().then((m) => setHasModel(m.current !== null)).catch(() => setHasModel(undefined));
-  }, [status?.llm.healthy]);
+  }, [status?.llm.healthy, manage]);
 
   if (!status || hasModel === undefined) return null;
   const steps = onboardingSteps({
@@ -48,7 +52,7 @@ export function GettingStarted(props: { profile: Profile; status: Status | undef
       ownChat: Boolean(profile.notify.chatId),
       on: profile.notify.telegram,
     },
-  });
+  }, manage);
   const view = onboardingView(steps, hiddenNow.includes(profile.id) || isHidden(profile.id));
   if (!view) return null;
 
