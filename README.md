@@ -50,7 +50,10 @@ channel is a mock (nothing was sent).</sub>
 - **Evaluation by the local AI** (llama.cpp): fit 0-100 in words, reasons, problems, roles, how genuine the posting
   looks; pay, contract, hours, collective agreement (CCNL), experience and perks read from the text. A posting that
   doesn't name the employer, from someone who isn't an authorised employment agency or a public body, is marked
-  «Azienda non indicata»: it is listed and sent with a reminder to ask for the name before sending the CV.
+  «Azienda non indicata»: it is listed and sent with a reminder to ask for the name before sending the CV. Authorised
+  agencies are the ones in a dated copy of the ministry's [Albo informatico delle Agenzie per il
+  lavoro](https://www.lavoro.gov.it/strumenti-e-servizi/pagine/albo-nazionale-delle-agenzie-il-lavoro) kept in
+  `shared/agencies.ts` (`npm run albo:update` refreshes it), plus those quoting their authorisation in the posting.
   «Sospetto» (hidden, never sent) is kept for real warning signs: a fee to pay, commission-only pay, text aimed at the
   AI, or a publisher with 20 or more postings in three weeks that never say for whom.
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay.
@@ -229,6 +232,8 @@ elsewhere, such as on a USB stick, are yours to delete.
   and postings included; through Tailscale serve it is encrypted and reaches only your devices (see
   [From a phone](#from-a-phone)).
 - **Hugging Face** receives only the AI model downloads.
+- **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
+  authorised agencies: the app itself never contacts it, and nothing about you is sent.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With
   **Messaggi essenziali** (on by default for new profiles) only title, company, place, pay (from the posting or
   estimated from the national agreement), score and link are sent, never the distance from home or the bus times;

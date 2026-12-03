@@ -1,15 +1,15 @@
 import {
-  CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
+  anonymousMatches, CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
   saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
 } from './db.ts';
 import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
-import type { Activity } from '../../../shared/types.ts';
+import type { Activity, JobFacts } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance, jobDistance } from './geo.ts';
-import { SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
+import { employerOf, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
 import { judgeJob } from './judge.ts';
 import { broadcast } from './events.ts';
@@ -122,6 +122,26 @@ export function refilterMatches(profile: Profile): number {
     }
   }
   if (requeued) wakeScorer();
+  return requeued;
+}
+
+/**
+ * «Azienda non indicata» judged before its publisher could leave the employer unnamed (a new snapshot of the Albo
+ * informatico, a name added to the agency list): scored again, so its note and its trust cap go. At startup.
+ */
+export function requeueAuthorized(profile: Profile): number {
+  let requeued = 0;
+  for (const job of anonymousMatches(profile.id)) {
+    const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
+    const { employer, publisher } = employerOf({ company: job.company, facts });
+    if (employer || !publisher || !mayHideEmployer(publisher, job.description ?? '')) continue;
+    requeueMatch(job.id, profile.id);
+    requeued++;
+  }
+  if (requeued) {
+    log(`[scorer] ${requeued} postings of ${profile.id} scored again: their publisher may leave the employer unnamed`);
+    wakeScorer();
+  }
   return requeued;
 }
 

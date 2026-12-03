@@ -340,6 +340,13 @@ export function matchesForRefilter(profileId: string): (JobRow & { status: Match
   ).all(profileId) as unknown as (JobRow & { status: MatchStatus; query: string | null; user_state: UserState })[];
 }
 
+/** A profile's scored matches whose employer was left unnamed by a publisher not allowed to (`anonymous`), with their job */
+export function anonymousMatches(profileId: string): JobRow[] {
+  return db.prepare(
+    `SELECT j.* FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ? AND m.anonymous = 1 AND m.status = 'scored'`,
+  ).all(profileId) as unknown as JobRow[];
+}
+
 /** What a match added by hand is queued for: the rule filters don't apply to a job the user chose */
 export const CHOSEN_BY_USER = 'aggiunto a mano';
 

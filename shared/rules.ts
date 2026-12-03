@@ -3,6 +3,7 @@
 import type {
   AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, Match, QuickFilter, Shift, TransitDay,
 } from './types.ts';
+import { ALBO_AGENCIES } from './agencies.ts';
 import { writtenPay } from './pay.ts';
 
 export type Level = 'high' | 'mid' | 'low';
@@ -175,10 +176,11 @@ export function isPartTime(job: { contract?: string | null; title?: string | nul
   return PART_TIME.test(d) && !FULL_TIME.test(d);
 }
 
-// Staffing agencies and aggregators: real companies, but the employer is someone else. The names are national
-// agencies of the ministry's Albo informatico delle Agenzie per il lavoro (only names that can't be another
-// business: "Quanta" and "Ali" only with their legal form); any company calling itself "agenzia per il lavoro"
-// or "ApL" (not as its first word, "APL Logistics" is a carrier) is one too.
+// Staffing agencies and aggregators: real companies, but the employer is someone else (their office isn't the
+// workplace). The names are national agencies of the ministry's Albo informatico delle Agenzie per il lavoro, with
+// the ways postings write them (only names that can't be another business: "Quanta" and "Ali" only with their legal
+// form); any company calling itself "agenzia per il lavoro" or "ApL" (not as its first word, "APL Logistics" is a
+// carrier) is one too. Whether a publisher is authorized also comes from the whole Albo (shared/agencies.ts).
 const AGENCIES = new RegExp(`(?:^| )(?:${[
   'adecco', 'randstad', 'gi group', 'gigroup', 'manpower', 'experis', 'umana', 'openjobmetis', 'openjob', 'synergie', 'etjca',
   'temporary', 'orienta', 'lavoropiu', 'lavoro piu', 'during', 'e work', 'ework', 'start people', 'staff s ?p ?a', 'maw',
@@ -191,17 +193,48 @@ const AGENCIES = new RegExp(`(?:^| )(?:${[
 /** A staffing agency: its address is not where the work is */
 export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
 
-/** Job boards in the list above: not agencies authorized to publish for clients they don't name */
-const AGGREGATORS = /(?:^| )(?:impiegando|jobtech)(?: |$)/;
+// Legal forms and the words an agency adds to its name: "Gi Group S.p.A." in the Albo, "GI GROUP SPA" or "Gi Group"
+// in a posting. Only words that can't be part of a name ("SA", "AG" or "ApL" can: "APL Logistics"), and never the
+// first word ("SAS Institute" isn't "institute")
+const LEGAL_FORM = new RegExp(` (?:${[
+  's ?p ?a', 's ?r ?l ?s?', 's ?n ?c', 's ?a ?s', 's ?a ?p ?a', 's ?c ?a ?r ?l', 's ?c ?r ?l', 's ?c ?p ?a', 's ?c ?s',
+  'soc(?:ieta)? coop(?:erativa)?(?: sociale)?(?: a r ?l)?', 'cooperativa sociale', 'o ?n ?l ?u ?s', 'impresa sociale',
+  'societa (?:a responsabilita limitata(?: semplificata)?|per azioni|in nome collettivo|in accomandita semplice|consortile)',
+  '(?:a|con) socio unico', 'unipersonale', 'in liquidazione', 'ltd', 'limited', 'gmbh', 'sagl', 'llc', 'inc', 'plc',
+  'societa benefit', 'agenzia per il lavoro',
+].join('|')})(?= |$)`, 'g');
+
+/**
+ * A publisher's name as the Albo informatico snapshot keeps it (shared/agencies.ts): plain words, without its legal
+ * form and «agenzia per il lavoro», initials joined ("M.C. Engineering" and "MC Engineering" are one name)
+ */
+export function agencyKey(name: string | null | undefined): string {
+  const strip = (s: string) => s.replace(LEGAL_FORM, ' ').replace(/ +/g, ' ').trim();
+  // Legal forms first ("Studio A S.r.l." is "studio a"), then again once the initials are joined
+  return strip(strip(plain(name)).replace(/(?<=(?:^| )[a-z0-9]) (?=[a-z0-9](?: |$))/g, ''));
+}
+
+let albo: Set<string> | undefined;
+/**
+ * In the dated snapshot of the ministry's Albo informatico (`npm run albo:update`): a valid registration in one of its
+ * sections. Names of two letters or less say too little to tell an agency from another business.
+ */
+export function inAlbo(name: string | null | undefined): boolean {
+  const key = agencyKey(name);
+  return key.length >= 3 && (albo ??= new Set(ALBO_AGENCIES)).has(key);
+}
+
+/** Job boards in the list above: not agencies authorized to publish for clients they don't name (not in the Albo) */
+const AGGREGATORS = /(?:^| )impiegando(?: |$)/;
 /** "Aut. Min. Prot. N. …": the ministerial authorization authorized agencies write in their postings */
 const AUTHORIZATION = /\baut(?:\.|orizzazione)?\s*(?:min(?:\.|isteriale|istero)?|ministeriale)\b/i;
 
 /**
- * A known staffing agency, or one quoting its ministerial authorization in the posting. In Italy only
- * authorized agencies may publish a posting without naming the employer (d.lgs. 276/2003, art. 9).
+ * A known staffing agency, one in the Albo informatico snapshot, or one quoting its ministerial authorization in the
+ * posting. In Italy only authorized agencies may publish a posting without naming the employer (d.lgs. 276/2003, art. 9).
  */
 export function isAuthorizedAgency(company: string | null | undefined, text = ''): boolean {
-  return (isStaffingAgency(company) && !AGGREGATORS.test(plain(company))) || AUTHORIZATION.test(text);
+  return (isStaffingAgency(company) && !AGGREGATORS.test(plain(company))) || inAlbo(company) || AUTHORIZATION.test(text);
 }
 
 // Public bodies and public employment services: their postings (a concorso, a job centre's offer for a

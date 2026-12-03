@@ -8,6 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning src/index.ts",
     "typecheck": "tsc --noEmit",
     "transit:import": "node --disable-warning=ExperimentalWarning src/transit/import.ts",
+    "albo:update": "node --disable-warning=ExperimentalWarning src/albo.ts",
     "eval": "node --disable-warning=ExperimentalWarning eval/run.ts",
     "demo": "node --disable-warning=ExperimentalWarning demo/run.ts",
     "test": "node --disable-warning=ExperimentalWarning --import ./test/setup.ts --test \"test/**/*.test.ts\""
