@@ -11,7 +11,7 @@ import { log } from '../log.ts';
 import { addManualJob } from '../manual.ts';
 import { notifyKey, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
-import { llmHealthy, withLlm } from '../scorer.ts';
+import { aiNotReady, aiReadyFor, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
 import { visibleProfiles } from '../tenancy.ts';
 import type { Profile } from '../types.ts';
@@ -163,10 +163,10 @@ export function profileRoutes(app: FastifyInstance): void {
   app.post<ServerRoute<'POST /api/profiles/:id/jobs'>>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-    if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
+    if (!(await aiReadyFor(profile.id))) return reply.code(503).send({ error: aiNotReady(profile.id) });
     try {
       // Someone is waiting: the AI reads it before the scorer's queue
-      const result = await withLlm({ priority: 'user' }, () => addManualJob(profile, req.body));
+      const result = await withProfileLlm(profile.id, { priority: 'user' }, () => addManualJob(profile, req.body));
       return typeof result === 'string' ? reply.code(400).send({ error: result }) : result;
     } catch (err) {
       return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });

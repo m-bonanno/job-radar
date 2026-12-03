@@ -102,6 +102,7 @@ describe('one match through the scorer (processMatch)', () => {
         return score;
       },
       notify: (jobId) => void notified.push(jobId),
+      model: () => 'local-test-model',
       ...over,
     };
     return { deps, judged, notified };

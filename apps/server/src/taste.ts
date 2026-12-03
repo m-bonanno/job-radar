@@ -12,7 +12,7 @@ import { describeDistance } from './geo.ts';
 import { nameTheCandidate, tasteMove } from './judge.ts';
 import { log } from './log.ts';
 import { getProfile, listProfiles } from './profiles.ts';
-import { askJson, askTaste, LlmTransientError, ratedLine, summaryLines, withLlm } from './scorer.ts';
+import { askJson, askTaste, LlmTransientError, ratedLine, summaryLines, withProfileLlm } from './scorer.ts';
 import type { Profile, RatedPosting, TastePrompt } from './types.ts';
 
 // What the local AI learns from a profile's ratings («Ti piace?», and postings hidden with «Non mi interessa»):
@@ -134,7 +134,7 @@ export async function learnIfDue(profileId: string): Promise<boolean> {
   learning.add(profileId);
   broadcast('taste', { profileId });
   try {
-    const written = await withLlm({ priority: 'background' }, () => learnTaste(profile));
+    const written = await withProfileLlm(profileId, { priority: 'background' }, () => learnTaste(profile));
     if (written) void retasteIfDue(profileId);
     return written;
   } catch (err) {
@@ -333,7 +333,7 @@ async function retasteRun(profileId: string): Promise<number> {
     let asked = null;
     try {
       asked = taste
-        ? await withLlm({ priority: 'background' }, () => askTaste(job, profile, distanceOf(row), JSON.parse(row.roles) as string[], taste))
+        ? await withProfileLlm(profileId, { priority: 'background' }, () => askTaste(job, profile, distanceOf(row), JSON.parse(row.roles) as string[], taste))
         : null;
     } catch (err) {
       if (err instanceof LlmTransientError) throw err;

@@ -453,6 +453,39 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 16,
+    name: 'the AI on the internet a profile can choose, its calls, and the model behind each score',
+    up: (db) => {
+      // A profile without a profile_ai row uses the AI on this computer. The key is kept sealed (secretBox.ts);
+      // ai_usage counts the calls and their cost per day, profile and model.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS profile_ai (
+          profile_id TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+          provider   TEXT NOT NULL,
+          model      TEXT NOT NULL,
+          key_sealed TEXT NOT NULL,
+          key_hint   TEXT NOT NULL,
+          problem    TEXT,
+          problem_at TEXT,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ai_usage (
+          day         TEXT NOT NULL,
+          profile_id  TEXT NOT NULL,
+          model       TEXT NOT NULL,
+          calls       INTEGER NOT NULL DEFAULT 0,
+          input       INTEGER NOT NULL DEFAULT 0,
+          output      INTEGER NOT NULL DEFAULT 0,
+          cache_read  INTEGER NOT NULL DEFAULT 0,
+          cache_write INTEGER NOT NULL DEFAULT 0,
+          cost        REAL NOT NULL DEFAULT 0,
+          PRIMARY KEY (day, profile_id, model)
+        );
+        ALTER TABLE matches ADD COLUMN model TEXT;
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

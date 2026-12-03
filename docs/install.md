@@ -18,6 +18,11 @@ Telegram ([User guide](user-guide.md)).
 **What it costs:** nothing but the electricity of a computer left on. When it has nothing to do, the AI frees the
 graphics card.
 
+**Without a graphics card**, a profile can use Claude on the internet instead, with the person's own Anthropic API
+key, paid by use (Profilo → Avanzate → «Quale AI usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
+local AI stays the default and the recommended choice; a few things that are no profile's (the details of older
+postings while idle, «Aggiorna le aziende») still need it.
+
 ## Install
 
 ```bash
@@ -176,7 +181,8 @@ in `private/.deleted/`: to bring it back, copy its `profiles/<id>.json` into `pr
 folder into `private/cv/`, then restart the app; it comes back under a new id, without its old postings.
 
 **Moving** Job Radar to another computer, or keeping a copy elsewhere: copy `data/`, `private/` and `.env`; the AI
-model is downloaded again.
+model is downloaded again. The keys of an AI on the internet are sealed by `private/.secret-box.key`: without it (a
+database copied alone) each profile that uses one asks for its key again.
 
 **Going back to a copy:** stop the app (`docker compose stop app`), replace `data/job-radar.db` with the one in
 `data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if they exist, then

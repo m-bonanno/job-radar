@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   ageRange, formatKm, isExcerptText, JOB_ROLES, RATING_REASON_LABEL, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
+import { LlmTransientError } from './aiErrors.ts';
+import { askCloud, cloudReady, cloudRoute, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { currentModel } from './models.ts';
@@ -66,7 +68,7 @@ function ageLine(profile: Profile): string {
 }
 
 /** Worth retrying in a few minutes: network error, timeout, 5xx (e.g. 503 while the model reloads), bad output */
-export class LlmTransientError extends Error {}
+export { LlmTransientError };
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
@@ -283,7 +285,8 @@ Refer to the candidate as "${firstName}" or impersonally, never as "la candidata
 Example reasons: "${firstName} ha già fatto accoglienza e agenda in uno studio", "Manca la patente C richiesta". Reply with JSON only.`;
 
   const excerpt = isExcerpt(job);
-  const user = `CANDIDATE: ${profile.name}
+  // Up to the CV the message is the same for every posting of the profile: the AI on the internet reads it from its cache
+  const stable = `CANDIDATE: ${profile.name}
 Area: ${profile.location.label}${profile.location.allowRemote ? ' (remote also OK)' : ''}
 Reachable places: ${profile.location.allowedPlaces.join(', ')}
 NOT reachable (a job based there is a blocking problem): ${(profile.location.blockedPlaces ?? []).join(', ') || 'none'}
@@ -298,7 +301,8 @@ Notes: ${profile.notes}
 CV:
 ${clip(cv ?? (await cvText(profile)), 6000)}
 
-COMPANY CHECK
+`;
+  const user = `${stable}COMPANY CHECK
 <company_check>
 ${quoted(companyCheck)}
 </company_check>
@@ -326,6 +330,7 @@ ${quoted(clip(job.description ?? '(no description, judge from the title only and
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
+    cachePrefix: stable.length,
     // Qwen-style models: answer directly, no hidden reasoning pass
     chat_template_kwargs: { enable_thinking: false },
     response_format: {
@@ -386,14 +391,21 @@ interface LlmCall {
   priority: LlmPriority;
   /** Scoring attempts already failed on this match: a later one starts from another seed */
   attempt?: number;
+  /** The AI on the internet of the profile the work is for (none: the AI on this computer) */
+  cloud?: CloudRoute;
 }
 
 /** How the LLM requests made inside withLlm() are sent; outside any, they are background work */
 const llmCall = new AsyncLocalStorage<LlmCall>();
 
-/** Runs `fn` with its LLM requests sent as `call` says (the priority reaches askJson and scoreJob down the line) */
+/**
+ * Runs `fn` with its LLM requests sent as `call` says (the priority reaches askJson and scoreJob down the line). A
+ * call made inside another keeps its profile's AI unless it names one: what is done to judge a posting for a
+ * profile (its details, the workplace, the employer) goes to the AI that profile chose.
+ */
 export function withLlm<T>(call: LlmCall, fn: () => Promise<T>): Promise<T> {
-  return llmCall.run(call, fn);
+  const outer = llmCall.getStore();
+  return llmCall.run({ ...call, cloud: 'cloud' in call ? call.cloud : outer?.cloud }, fn);
 }
 
 /** Requests waiting for a free slot, by priority then in order of arrival */
@@ -442,9 +454,35 @@ export class LlmQueue {
 }
 
 const queue = new LlmQueue(() => config.llm.parallel);
+/** The AI on the internet has its own queue: its requests never take the local server's slots */
+const cloudQueue = new LlmQueue(() => 2);
 
 /** The LLM has nothing to do: background loops start their work only then */
 export const llmIdle = (): boolean => queue.idle;
+
+/**
+ * Work for a profile: its AI requests go to the AI the profile chose. When that is the AI on the internet and its
+ * key, credit or model failed a little earlier (cloudAi.ts cloudReady), the work waits instead (LlmTransientError).
+ */
+export function withProfileLlm<T>(profileId: string, call: Omit<LlmCall, 'cloud'>, fn: () => Promise<T>): Promise<T> {
+  if (usesCloud(profileId) && !cloudReady(profileId)) {
+    return Promise.reject(new LlmTransientError("l'AI su internet di questo profilo non funziona ora: vedi Profilo"));
+  }
+  return withLlm({ ...call, cloud: cloudRoute(profileId) }, fn);
+}
+
+/** Whether the profile's AI can answer now: its AI on the internet, or the one on this computer */
+export async function aiReadyFor(profileId: string): Promise<boolean> {
+  return usesCloud(profileId) ? cloudReady(profileId) : llmHealthy();
+}
+
+/** Said when a profile's AI can't answer now (Italian) */
+export const aiNotReady = (profileId: string): string => (usesCloud(profileId)
+  ? "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo"
+  : "L'AI non è pronta: controlla in Stato");
+
+/** The model a request made here goes to: the profile's AI on the internet, or the one on this computer */
+export const modelInUse = (): string => llmCall.getStore()?.cloud?.model ?? currentModel();
 
 /** The body of a chat completion request */
 export interface LlmRequest {
@@ -455,6 +493,8 @@ export interface LlmRequest {
   messages: { role: 'system' | 'user'; content: string }[];
   chat_template_kwargs: { enable_thinking: boolean };
   response_format: { type: 'json_schema'; json_schema: { name: string; schema: object } };
+  /** How many characters at the start of the user message stay the same for a profile (the AI on the internet caches them) */
+  cachePrefix?: number;
 }
 
 class BadAnswer extends LlmTransientError {
@@ -466,8 +506,46 @@ class BadAnswer extends LlmTransientError {
   }
 }
 
+/** The JSON object of an answer; a cut-off or malformed one throws BadAnswer */
+function parseAnswer<T>(content: string | undefined, truncated: boolean): T {
+  if (truncated) throw new BadAnswer("risposta dell'LLM troncata", true);
+  try {
+    const parsed = JSON.parse(content ?? '') as unknown;
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+    return parsed as T;
+  } catch {
+    throw new BadAnswer("risposta dell'LLM non valida (JSON)", false);
+  }
+}
+
+/** The same request to the profile's AI on the internet */
+async function completeCloud<T>(route: CloudRoute, request: LlmRequest, priority: LlmPriority): Promise<T> {
+  const release = await cloudQueue.acquire(priority);
+  try {
+    const answer = await askCloud(route, {
+      system: request.messages.find((m) => m.role === 'system')?.content ?? '',
+      user: request.messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n\n'),
+      cachePrefix: request.cachePrefix,
+      schema: request.response_format.json_schema.schema,
+      maxTokens: request.max_tokens,
+    });
+    return parseAnswer<T>(answer.text, answer.truncated);
+  } finally {
+    release();
+  }
+}
+
+/** npm run eval -- --cloud: every request goes to this AI on the internet (never set by the app) */
+let everyRequest: CloudRoute | undefined;
+export const sendEveryRequestTo = (route: CloudRoute | undefined): void => {
+  everyRequest = route;
+};
+
 async function complete<T>(request: LlmRequest): Promise<T> {
-  const release = await queue.acquire(llmCall.getStore()?.priority ?? 'background');
+  const call = llmCall.getStore();
+  const cloud = call?.cloud ?? everyRequest;
+  if (cloud) return completeCloud<T>(cloud, request, call?.priority ?? 'background');
+  const release = await queue.acquire(call?.priority ?? 'background');
   try {
     let res: Response;
     try {
@@ -476,7 +554,8 @@ async function complete<T>(request: LlmRequest): Promise<T> {
         headers: { 'Content-Type': 'application/json', ...llmHeaders() },
         // From now: the time spent waiting in the queue doesn't count
         signal: AbortSignal.timeout(180_000),
-        body: JSON.stringify(request),
+        // The cache mark is for the AI on the internet: the local server gets the request as before
+        body: JSON.stringify({ ...request, cachePrefix: undefined }),
       });
     } catch (err) {
       // Connection refused, reset, timeout
@@ -494,14 +573,7 @@ async function complete<T>(request: LlmRequest): Promise<T> {
       | { choices?: { finish_reason?: string; message?: { content?: string } }[] }
       | undefined;
     const choice = data?.choices?.[0];
-    if (choice?.finish_reason === 'length') throw new BadAnswer("risposta dell'LLM troncata", true);
-    try {
-      const parsed = JSON.parse(choice?.message?.content ?? '') as unknown;
-      if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
-      return parsed as T;
-    } catch {
-      throw new BadAnswer("risposta dell'LLM non valida (JSON)", false);
-    }
+    return parseAnswer<T>(choice?.message?.content, choice?.finish_reason === 'length');
   } finally {
     release();
   }

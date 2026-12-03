@@ -51,4 +51,6 @@ answer within a week; fixes are released as a new version and credited if you wi
 - Contributions: CI refuses private folders, keys and tokens (`scripts/check-safety.mjs`, also a pre-commit
   hook that checks the local profiles' names and address); pull requests that touch workflows, dependencies,
   Docker or the access code are flagged for a careful review.
-- Keys set in the app are stored in the local database and never sent back to the browser.
+- Keys set in the app are stored in the local database and never sent back to the browser. A profile's key for an
+  AI on the internet is also sealed (AES-256-GCM) by a key file in `private/`, so the database and its copies hold
+  it only encrypted; it is checked once with the provider and deleted when the profile goes back to the local AI.

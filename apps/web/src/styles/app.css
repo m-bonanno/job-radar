@@ -691,6 +691,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   margin: 0; font-size: var(--fs-sm); color: var(--amber-text); background: var(--amber-soft);
   padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
 }
+.caution p { margin: 0; }
+.caution p + p { margin-top: var(--s2); }
 
 /* Status: what isn't working, or that all is well */
 .problems {

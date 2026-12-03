@@ -147,7 +147,8 @@ day and the working hours; the defaults are the profile's usual hours (Profilo �
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
 here:
 
-- **Curriculum**: the CVs (PDF). The AI reads them on this computer only.
+- **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
+  internet: «Avanzate»).
 - **Cosa cerca**: the tracks (kinds of job), each with its search words; the preferred track gets a few points more
   at equal fit. Suggestions come from well-scored postings and a curated list.
 - **Cosa ho imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
@@ -175,8 +176,16 @@ here:
   common ones to tick and how many postings each has discarded.
 - **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
   «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
-- **Avanzate**: «Rivaluta tutti gli annunci» (every posting goes back to the AI) and «Elimina il profilo»
-  ([what it deletes](privacy.md#retention-and-deletion)).
+- **Avanzate**: «Quale AI usa», «Rivaluta tutti gli annunci» (every posting goes back to the AI) and «Elimina il
+  profilo» ([what it deletes](privacy.md#retention-and-deletion)). «Quale AI usa» is the AI on this computer
+  unless you choose otherwise: «Usa un'AI su internet…» explains that the CV, the profile and the postings then go to
+  Anthropic, asks for a model (with what a month of scoring would cost), your own Anthropic API key (from
+  [console.anthropic.com](https://console.anthropic.com/settings/keys), with credit you top up there) and a tick on
+  «Ho capito». The key is checked with Anthropic before it is saved and is never shown again, only its last 4
+  characters. From then on the profile's new postings are judged by Claude; «Rivaluta tutti gli annunci» has the old
+  ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
+  working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
+  key.
 
 **Filters** apply before the AI: accepted and excluded areas, words to avoid, remote jobs abroad, duplicates across
 sources (the same title, company and town however each site writes the province or the legal form, «Rossi S.r.l.»

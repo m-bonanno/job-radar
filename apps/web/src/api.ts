@@ -3,8 +3,10 @@ import type {
   ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, Profile, QuickFilter, SettingsUpdate, SourceId, TasteSummary, TransitDay,
   UserState,
 } from '../../../shared/types.ts';
+import type { ProfileAiChoice } from '../../../shared/cloudAi.ts';
 
 export type * from '../../../shared/types.ts';
+export type { ProfileAi, ProfileAiChoice } from '../../../shared/cloudAi.ts';
 
 /** The request argument: optional for a route with nothing to send */
 type Args<K extends ApiRoute> = object extends ApiRequest<K> ? [req?: ApiRequest<K>] : [req: ApiRequest<K>];
@@ -93,6 +95,9 @@ export const api = {
   taste: (id: string) => call('GET /api/profiles/:id/taste', { params: { id } }),
   saveTaste: (id: string, body: TasteSummary) => call('PUT /api/profiles/:id/taste', { params: { id }, body }),
   resetTaste: (id: string) => call('DELETE /api/profiles/:id/taste', { params: { id } }),
+  profileAi: (id: string) => call('GET /api/profiles/:id/ai', { params: { id } }),
+  chooseCloudAi: (id: string, body: ProfileAiChoice) => call('PUT /api/profiles/:id/ai', { params: { id }, body }),
+  useLocalAi: (id: string) => call('DELETE /api/profiles/:id/ai', { params: { id } }),
   /** Date, stage and notes of an application */
   setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
     call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),

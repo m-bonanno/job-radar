@@ -1,20 +1,31 @@
 # Privacy
 
-Job Radar runs on your own computer. There is no telemetry: the CV never leaves the computer, and nothing reaches
-the people who wrote the program. This page lists **every** outbound request; a change that adds one updates this
+Job Radar runs on your own computer. There is no telemetry: the CV never leaves the computer (unless a profile
+chooses an AI on the internet, below), and nothing reaches the people who wrote the program. This page lists **every** outbound request; a change that adds one updates this
 page in the same pull request.
 
 ## What leaves your computer
 
-- **The CV** goes only to the local AI. `private/` (CVs) and `data/` (the database, with the profiles, the home's
+- **The CV** goes only to the local AI, unless the profile chose an AI on the internet (next point). `private/` (CVs) and `data/` (the database, with the profiles, the home's
   coordinates and the text read from the CVs) stay on the computer and never go into git. Profiles have random ids:
   a person's name is not in the app's addresses, logs, folder or file names. Profile files of older releases
   (`private/profiles/`) move into the database at the first start after the update, and wait 30 days in
   `private/.imported/` before they are deleted.
 - **Your ratings** («Ti piace?», the reasons and notes, the postings hidden) and the summary the AI writes from
-  them stay in the database on the computer and go only to the local AI. They are never sent to Telegram (nor is the
+  them stay in the database on the computer and go only to the profile's AI. They are never sent to Telegram (nor is the
   note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies
   and in the CSV export (stars and why), and are deleted with the profile.
+- **An AI on the internet** (optional, per profile, off by default): «Quale AI usa» in Profilo → Avanzate can send a
+  profile's AI work to **Anthropic (Claude)** instead of the local AI, after a warning, with the person's own API key.
+  Then everything that AI reads for that profile goes to Anthropic: the CV text, the profile (name, area, the places
+  it accepts, hours, shifts, travel, notes, languages, the age range and NASpI if given), the ratings and their
+  summary, and the postings with what is known of their employer and how far they are from home in km. The home's
+  address and coordinates never go. Other
+  profiles, and work that is no profile's (the details of older postings, refreshing the companies), stay on the
+  local AI. The key is checked once with Anthropic's model list, kept sealed in the database (AES-256-GCM, by a key
+  file in `private/` that is not in the database or its copies) and never sent back to the browser; going back to the
+  local AI deletes it. Anthropic's own terms say how long it keeps what it receives. Each call is counted with its
+  estimated cost in Profilo and Stato.
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that only the coordinates stay on the computer, and distances and routes are computed here. A point placed
   by hand («Correggi il punto di casa»: the device's position or pasted coordinates) goes from the browser to this
@@ -95,7 +106,8 @@ automatically.
 
 - No telemetry, and no third-party call that carries user data. A new outbound request is listed above, in the same
   pull request.
-- The CV text goes only to the local LLM; the home position never leaves the computer.
+- The CV text goes only to the local LLM, or to the AI on the internet a profile chose (`cloudAi.ts`); the home
+  position never leaves the computer.
 - No real people's data in the repository (names, addresses, CVs, real postings' details) in code, tests, docs or
   screenshots: use invented data and the demo. `scripts/check-safety.mjs` (pre-commit and CI) refuses `private/`,
   `data/`, `.env`, databases, models, keys and tokens, and on a computer with profiles also their names, address,

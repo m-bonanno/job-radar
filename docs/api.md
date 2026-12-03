@@ -65,6 +65,9 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa ho imparato dai tuoi voti» |
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
+| `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
+| `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed |
+| `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: the key is deleted |
 
 ### Jobs (routes/matches.ts)
 

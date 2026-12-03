@@ -1,7 +1,7 @@
 # Scoring
 
-How a posting is judged for a profile: the local AI, what it is told, the fixed rules on top of its answer, and
-the eval that keeps the judgement from getting worse. The labels the user sees are in the
+How a posting is judged for a profile: the local AI (or the AI on the internet a profile chose), what it is told,
+the fixed rules on top of its answer, and the eval that keeps the judgement from getting worse. The labels the user sees are in the
 [User guide](user-guide.md#annunci-the-postings).
 
 ## The local AI
@@ -20,6 +20,32 @@ the eval that keeps the judgement from getting worse. The labels the user sees a
   work; `LLM_PARALLEL` requests at a time ([Architecture](architecture.md#the-ais-queue)).
 - **Failures:** the AI down, restarting or answering badly puts the match back for 5 minutes, up to 3 attempts,
   then it is marked `error`; the daily maintenance gives errors one more try.
+- **The model behind a score:** `matches.model` keeps it next to `prompt_v`, so scores from different models can be
+  told apart.
+
+## The AI on the internet (optional, per profile)
+
+A profile can use Claude instead of the local AI («Quale AI usa» in Profilo → Avanzate; what leaves the computer:
+[Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the recommended choice.
+
+- **What goes there:** everything done for that profile (`withProfileLlm` in `scorer.ts`): the scoring and what it
+  reads first (the posting's details, the workplace, the employer's summary), the ratings' summary and the taste
+  shifts, the letters and the postings added by hand. Work that is no profile's (the details of older postings while
+  idle, «Aggiorna le aziende») stays on the local AI.
+- **Requests** (`claude.ts`, the official `@anthropic-ai/sdk`): the same prompts and JSON schemas as the local model.
+  Structured outputs hold the answer to the schema (closed objects, without the number, length and item limits it
+  doesn't take: the scorer clamps and cuts the answer itself). The instructions and the part of the message up to the
+  CV are marked for the prompt cache, so each posting after the first of a profile reads about 4,200 tokens from the
+  cache. No temperature or seed. Sonnet and Haiku answer without a reasoning pass, like the local model; Opus always
+  reasons, at the lowest effort, with 4,000 tokens more room. Opus and Sonnet ask for Anthropic's server-side
+  fallback (`fallbacks: "default"`), so a request their safety check declines is answered by another model.
+- **Its own queue**, two requests at a time: it never takes the local server's slots.
+- **Failures:** busy, rate limited or offline (the SDK retries twice itself) is like the local AI down. A key, credit
+  or model error pauses the profile's postings for 30 minutes (Profilo and Stato say why), then one more try; a new
+  key resumes at once. A refusal marks that posting `error`.
+- **Models and prices** (`shared/cloudAi.ts`): Claude Opus 5.5 (the default), Sonnet 5.5 and Haiku 5.5, with
+  Anthropic's list prices. Profilo shows a month's estimate (60 postings a day, scoring only); each call's tokens and
+  cost are counted in `ai_usage`. Which models are offered, and the default, follow the eval.
 
 ## What is judged
 
@@ -174,7 +200,12 @@ npm run eval -- --only fit-dental,scam-anon  # some items
 npm run eval -- --repeat 3                 # each item three times (spread)
 npm run eval -- --model Qwen3.5-9B-Q5_K_M  # another model
 npm run eval -- --save-baseline            # the new results become the reference
+npm run eval -- --cloud claude-haiku-5-5   # a model on the internet, with ANTHROPIC_API_KEY (it costs money)
 ```
+
+With `--cloud` every request goes to that model; the run ends with how many requests it made and what they cost.
+Its results are compared with its own baseline (`baseline-<model>.json`, written by `--save-baseline`), or with the
+local model's until there is one. Which models Profilo offers, and the default, are decided from these runs.
 
 Run it before changing the scoring prompt, `judge.ts`, `rater.ts`, `facts.ts`, the company summary or the model,
 and say in the pull request how the metrics moved.

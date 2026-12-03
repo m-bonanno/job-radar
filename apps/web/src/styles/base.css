@@ -47,6 +47,7 @@ textarea { resize: vertical; width: 100%; }
 .small { font-size: var(--fs-sm); }
 .bad { color: var(--bad); }
 .hint { color: var(--muted); font-size: var(--fs-sm); margin: 0; }
+.hint.bad { color: var(--bad); }
 .spacer { flex: 1; }
 
 /* ---- buttons ---- */

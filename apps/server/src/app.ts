@@ -5,6 +5,7 @@ import type { ApiError } from '../../../shared/api.ts';
 import { accessHook } from './access.ts';
 import { config } from './config.ts';
 import { authRoutes } from './routes/auth.ts';
+import { cloudAiRoutes } from './routes/cloudAi.ts';
 import { matchRoutes } from './routes/matches.ts';
 import { profileRoutes } from './routes/profiles.ts';
 import { settingsRoutes } from './routes/settings.ts';
@@ -41,6 +42,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   profileRoutes(app);
+  cloudAiRoutes(app);
   matchRoutes(app);
   settingsRoutes(app);
   telegramRoutes(app);

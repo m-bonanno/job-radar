@@ -9,6 +9,7 @@ export { normalize } from './text.ts';
 export { db, DB_PATH, openDatabase, schemaVersion } from './db/connection.ts';
 export { SCHEMA_VERSION } from './db/migrations.ts';
 export * from './db/backups.ts';
+export * from './db/cloudAi.ts';
 export * from './db/companies.ts';
 export * from './db/jobs.ts';
 export * from './db/matches.ts';

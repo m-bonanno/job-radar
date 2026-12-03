@@ -6,8 +6,8 @@ and why, whether it looks genuine or a waste of time, who is really hiring, the 
 the national collective agreement) and how far it is from home, and learns from the stars you give what you like.
 The best ones reach you on Telegram, with the buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura».
 
-Free and open source (MIT). No telemetry: the CV never leaves the computer, and nothing reaches the people who wrote
-the program. The interface is in Italian: it is made for job seekers in Italy.
+Free and open source (MIT). No telemetry: the CV never leaves the computer (unless a profile chooses an AI on the
+internet), and nothing reaches the people who wrote the program. The interface is in Italian: it is made for job seekers in Italy.
 
 <p>
   <picture>
@@ -80,7 +80,8 @@ web page **from a phone** (Tailscale or Wi-Fi): [Install and run](docs/install.m
 ## Privacy in short
 
 - **The CV** and your ratings go only to the local AI; profiles, CVs and the database stay on the computer and never
-  go into git.
+  go into git. A profile can choose **Claude on the internet** instead, with the person's own key (off by default,
+  after a warning): then its CV, ratings and postings go to Anthropic.
 - **The home address** is looked up once on OpenStreetMap to find its position; distances and bus routes are
   computed on the computer.
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place

@@ -52,14 +52,16 @@ export interface PendingMatch {
 }
 
 /** Next match waiting for the LLM: newest postings first */
-export function nextPendingMatch(): PendingMatch | undefined {
+/** The newest posting waiting for the AI, leaving out the profiles in `skip` (their AI can't answer now) */
+export function nextPendingMatch(skip: readonly string[] = []): PendingMatch | undefined {
   const row = db
     .prepare(
       `SELECT m.profile_id, m.query, m.generation, m.attempts AS match_attempts, j.* FROM matches m JOIN jobs j ON j.id = m.job_id
        WHERE m.status = 'pending' AND (m.retry_after IS NULL OR m.retry_after < ?)
+         AND m.profile_id NOT IN (SELECT value FROM json_each(?))
        ORDER BY j.first_seen_at DESC LIMIT 1`,
     )
-    .get(now()) as (JobRow & { profile_id: string; query: string | null; generation: number; match_attempts: number }) | undefined;
+    .get(now(), JSON.stringify(skip)) as (JobRow & { profile_id: string; query: string | null; generation: number; match_attempts: number }) | undefined;
   if (!row) return undefined;
   const { profile_id, query, generation, match_attempts, ...job } = row;
   return { job: job as JobRow, profileId: profile_id, query, generation, attempts: match_attempts };
@@ -102,15 +104,16 @@ export function queueSnapshot(soonMs: number): QueueSnapshot {
 const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending' AND generation = ?`;
 
 /** The score, with its two parts: the fit and what the profile's ratings moved (judge.ts) */
-export function saveScore(m: PendingMatch, score: Score, promptVersion: number): boolean {
+/** A score saved, with the prompt version and the model that gave it (unless the profile changed meanwhile) */
+export function saveScore(m: PendingMatch, score: Score, promptVersion: number, model: string | null = null): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
             trust = ?, trust_notes = ?, anonymous = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?,
-            prompt_v = ?, fit_score = ?, taste_shift = ?, taste_note = ?
+            prompt_v = ?, model = ?, fit_score = ?, taste_shift = ?, taste_note = ?
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
-    score.trust, JSON.stringify(score.trustNotes), score.anonymous ? 1 : 0, JSON.stringify(score.roles), now(), promptVersion,
+    score.trust, JSON.stringify(score.trustNotes), score.anonymous ? 1 : 0, JSON.stringify(score.roles), now(), promptVersion, model,
     score.fit ?? score.score, score.tasteShift || null, score.tasteShift ? score.tasteNote || null : null,
     m.job.id, m.profileId, m.generation,
   );

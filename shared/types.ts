@@ -658,6 +658,25 @@ export interface Status {
   lanUrls: string[];
   /** What is happening in the background (the strip under the header) */
   activity: Activity;
+  /** The profiles that use the AI on the internet: the model, the calls and their cost (empty for a member) */
+  cloudAi: CloudAiStatus[];
+}
+
+/** Calls to the AI on the internet and their cost in dollars */
+export interface CloudUsage {
+  calls: number;
+  cost: number;
+}
+
+/** A profile that uses the AI on the internet, as Stato shows it */
+export interface CloudAiStatus {
+  profileId: string;
+  name: string;
+  model: string;
+  month: CloudUsage;
+  total: CloudUsage;
+  /** Why its key, credit or model doesn't work now (Italian) */
+  problem: string | null;
 }
 
 /**
