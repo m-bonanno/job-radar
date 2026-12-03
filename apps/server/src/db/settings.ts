@@ -16,9 +16,10 @@ export function setSetting(key: string, value: string): void {
 
 /**
  * Marks kept per profile, as "<name>:<profile id>": since when alerts are on, the day the daily summary, the
- * weekly summary and the quiet-day line were last sent, and when the profile was told the radar stopped
+ * weekly summary and the quiet-day line were last sent, when the profile was told the radar stopped, and the
+ * pending link to a private chat with the bot (the hash of its code and when it expires)
  */
-const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay', 'stoppedTold'] as const;
+const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay', 'stoppedTold', 'telegramLink'] as const;
 export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
 
 /** The key of a mark kept for a profile (only the names listed above: they are removed with the profile) */

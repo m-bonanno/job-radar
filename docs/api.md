@@ -47,6 +47,7 @@ not a public API and may change in any release. The tables below are **generated
 | `PUT /api/profiles/:id` | — | `Profile` | `Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string }` | searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why |
 | `DELETE /api/profiles/:id` | — | — | `{ ok: true }` | — |
 | `PUT /api/profiles/:id/home-point` | — | `lat: number; lon: number` | `{ profile: Profile; movedMeters: number \| null }` | The home's exact point, placed by the person (their phone's position or pasted coordinates) instead of the one the address lookup found; movedMeters: how far it moved (null: there was none) |
+| `POST /api/profiles/:id/telegram-link` | — | — | `{ url: string; expiresAt: string }` | A link that makes a private chat with the bot this profile's (one use, valid for an hour) |
 | `POST /api/profiles/:id/cv` | — | `fileName: string; data: string` | `{ profile: Profile; file: string; chars: number }` | A PDF CV as base64; chars: how many characters of text were read from it |
 | `POST /api/profiles/:id/cv/remove` | — | `file: string` | `Profile` | — |
 | `POST /api/profiles/:id/rescore` | — | — | `{ count: number }` | Every job of the profile scored again: how many |
@@ -134,5 +135,6 @@ first gets an `activity` event, so the strip under the header is right before an
 | `activity` | `Activity` | The background work, for the strip under the header; also the first message on a new connection |
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
 | `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again |
+| `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
 
 <!-- end generated:api-events -->

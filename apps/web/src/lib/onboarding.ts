@@ -38,18 +38,26 @@ export interface Step {
   section: SectionId;
 }
 
-/** Telegram counts only once the profile really receives the jobs there: a bot, a channel, alerts on */
+/**
+ * Telegram counts only once the profile really receives the jobs there: a bot, a chat (the profile's private chat
+ * with the bot, or a channel), alerts on. Without a bot: Impostazioni; then the private chat's link in Profilo.
+ */
 function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint' | 'tab' | 'section'> {
-  const channel = t.token && (t.configured || t.ownChat);
-  if (!channel) {
+  if (!t.token) {
     return {
       done: false, tab: 'settings', section: 'telegram',
-      hint: 'Impostazioni → Telegram: crea il bot e scegli il canale, poi accendi gli avvisi nel Profilo.',
+      hint: 'Impostazioni → Telegram: crea il bot (una volta sola), poi collega Telegram dal Profilo.',
+    };
+  }
+  if (!t.configured && !t.ownChat) {
+    return {
+      done: false, tab: 'profile', section: 'avvisi',
+      hint: 'Profilo → Avvisi e promemoria: «Collega Telegram», poi premi «Avvia» nella chat con il bot.',
     };
   }
   return {
     done: t.on, tab: 'profile', section: 'avvisi',
-    hint: 'Profilo → Avvisi e promemoria: il canale è pronto, accendi «Invia i nuovi annunci adatti sul canale».',
+    hint: 'Profilo → Avvisi e promemoria: Telegram è pronto, accendi «Invia i nuovi annunci adatti su Telegram».',
   };
 }
 

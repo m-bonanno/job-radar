@@ -50,6 +50,7 @@ export const api = {
   removeCv: (id: string, file: string) => call('POST /api/profiles/:id/cv/remove', { params: { id }, body: { file } }),
   settings: () => call('GET /api/settings'),
   telegramChats: () => call('GET /api/telegram/chats'),
+  telegramLink: (id: string) => call('POST /api/profiles/:id/telegram-link', { params: { id } }),
   saveSettings: (body: SettingsUpdate) => call('PUT /api/settings', { body }),
   models: () => call('GET /api/models'),
   downloadModel: (id: string) => call('POST /api/models/download', { body: { id } }),

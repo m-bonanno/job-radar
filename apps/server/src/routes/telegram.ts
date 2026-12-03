@@ -5,8 +5,9 @@ import { resendJobs, seenChats } from '../bot.ts';
 import { getMatch } from '../db.ts';
 import { getProfile } from '../profiles.ts';
 import { chatOf, jobMessage, sendTelegram, telegramReady } from '../telegram.ts';
+import { newLink } from '../telegramLink.ts';
 
-/** Telegram from the UI: the channels the bot is in, a test message, sending jobs again */
+/** Telegram from the UI: the channels the bot is in, a private chat's link, a test message, sending jobs again */
 export function telegramRoutes(app: FastifyInstance): void {
   // Channels and groups the bot was added to (to pick the channel without typing its id)
   app.get<ServerRoute<'GET /api/telegram/chats'>>('/api/telegram/chats', async () => seenChats());
@@ -25,6 +26,17 @@ export function telegramRoutes(app: FastifyInstance): void {
         chatOf(profile),
       );
       return { ok: true };
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  // A link that makes a private chat with the bot the profile's: tapped on the phone, then «Avvia» (telegramLink.ts)
+  app.post<ServerRoute<'POST /api/profiles/:id/telegram-link'>>('/api/profiles/:id/telegram-link', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    try {
+      return await newLink(profile);
     } catch (err) {
       return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
     }

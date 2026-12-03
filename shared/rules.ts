@@ -151,6 +151,9 @@ export const ROLE_RENAMES: Record<string, string> = {
 };
 export type JobRole = (typeof JOB_ROLES)[number];
 
+/** Is this chat a private chat with the bot? Users' ids are positive numbers; groups' and channels' are negative, or @names */
+export const isPrivateChat = (chatId: string | undefined): boolean => /^\d{1,20}$/.test(chatId ?? '');
+
 /** "6,4 km" under 10 km, "23 km" from there */
 export function formatKm(km: number): string {
   return km < 10 ? `${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : `${Math.round(km)} km`;

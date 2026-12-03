@@ -154,6 +154,10 @@ posting is listed and sent once).
 
 ## Telegram
 
+- **Where**: in a private chat with the install's bot. Profilo → Avvisi → «Collega Telegram» makes a link (one use,
+  valid for an hour); tapped on the phone, then «Avvia», that chat becomes the profile's and the alerts are on. A
+  chat serves one profile at a time. «Scollega» in Profilo, or /stop in the chat, stops it. A channel is the other
+  way («Oppure un canale»), e.g. one shared by a family.
 - **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
   hour: the rest are counted in one «Altri N annunci adatti» message.

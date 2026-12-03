@@ -27,11 +27,12 @@ describe('onboarding steps', () => {
     assert.equal(step(state({ telegram: { configured: false } }), 'telegram').done, false);
   });
 
-  it('send to Impostazioni until the channel is ready, then to the alerts in Profilo', () => {
+  it('send to Impostazioni until there is a bot, then to Profilo to link a private chat and turn the alerts on', () => {
     const noBot = step(state({ telegram: { token: false, on: false } }), 'telegram');
     assert.deepEqual([noBot.tab, noBot.section], ['settings', 'telegram']);
-    const noChannel = step(state({ telegram: { configured: false, on: false } }), 'telegram');
-    assert.deepEqual([noChannel.tab, noChannel.section], ['settings', 'telegram']);
+    const noChat = step(state({ telegram: { configured: false, on: false } }), 'telegram');
+    assert.deepEqual([noChat.done, noChat.tab, noChat.section], [false, 'profile', 'avvisi']);
+    assert.match(noChat.hint, /Collega Telegram/);
     const off = step(state({ telegram: { on: false } }), 'telegram');
     assert.deepEqual([off.done, off.tab, off.section], [false, 'profile', 'avvisi']);
     assert.equal(off.text, 'Ricevi gli annunci su Telegram');
