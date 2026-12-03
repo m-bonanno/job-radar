@@ -9,6 +9,12 @@ export type * from '../../../shared/types.ts';
 /** The request argument: optional for a route with nothing to send */
 type Args<K extends ApiRoute> = object extends ApiRequest<K> ? [req?: ApiRequest<K>] : [req: ApiRequest<K>];
 
+/** Called when a call finds nobody signed in (AUTH_MODE=household: the session ended): the sign-in screen comes back */
+let onSignInNeeded: (() => void) | undefined;
+export const whenSignInNeeded = (callback: (() => void) | undefined) => {
+  onSignInNeeded = callback;
+};
+
 /** One API call, by its key in ApiRoutes: path parameters filled in, query string and JSON body when it has them */
 async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<ApiReply<K>> {
   const { params, query, body } = (req ?? {}) as {
@@ -29,7 +35,11 @@ async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<Ap
     throw new Error('Job Radar non risponde: forse si sta riavviando o il computer è spento. Riprova tra poco.');
   }
   const answer = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((answer as Partial<ApiError>).error ?? `HTTP ${res.status}`);
+  if (!res.ok) {
+    const error = answer as Partial<ApiError>;
+    if (error.signIn) onSignInNeeded?.();
+    throw new Error(error.error ?? `HTTP ${res.status}`);
+  }
   return answer as ApiReply<K>;
 }
 
@@ -98,4 +108,17 @@ export const api = {
   resend: (profileId: string, opts: Omit<ApiBody<'POST /api/telegram/resend'>, 'profileId'> = {}) =>
     call('POST /api/telegram/resend', { body: { profileId, ...opts } }),
   testTelegram: (profileId: string, jobId?: string) => call('POST /api/telegram/test', { body: { profileId, jobId } }),
+  // Signing in (AUTH_MODE=household) and «Persone»
+  auth: () => call('GET /api/auth'),
+  /** Another device: the household's password gives the names */
+  people: (password: string) => call('POST /api/auth/people', { body: { password } }),
+  signIn: (body: ApiBody<'POST /api/auth/sign-in'>) => call('POST /api/auth/sign-in', { body }),
+  firstUser: (body: ApiBody<'POST /api/auth/first-user'>) => call('POST /api/auth/first-user', { body }),
+  signOut: () => call('POST /api/auth/sign-out'),
+  setPin: (body: ApiBody<'PUT /api/auth/pin'>) => call('PUT /api/auth/pin', { body }),
+  users: () => call('GET /api/users'),
+  addUser: (body: ApiBody<'POST /api/users'>) => call('POST /api/users', { body }),
+  updateUser: (id: string, body: ApiBody<'PUT /api/users/:id'>) => call('PUT /api/users/:id', { params: { id }, body }),
+  removeUser: (id: string) => call('DELETE /api/users/:id', { params: { id } }),
+  setOwner: (profileId: string, userId: string | null) => call('PUT /api/profiles/:id/owner', { params: { id: profileId }, body: { userId } }),
 };

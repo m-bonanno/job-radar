@@ -61,8 +61,12 @@ function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint
   };
 }
 
-export function onboardingSteps(s: OnboardingState): Step[] {
-  return [
+/**
+ * The steps, in order. A member of the household (AUTH_MODE=household) gets only the ones done in their own Profilo:
+ * the AI model, the sources and the Telegram bot are set in Impostazioni by whoever manages Job Radar.
+ */
+export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
+  const steps: Step[] = [
     {
       id: 'model', done: s.model, optional: false, tab: 'settings', section: 'modello', text: 'Scarica il modello AI',
       hint: 'Impostazioni → Modello AI. Serve a dare un punteggio agli annunci; resta su questo computer.',
@@ -81,6 +85,7 @@ export function onboardingSteps(s: OnboardingState): Step[] {
     },
     { id: 'telegram', optional: true, text: 'Ricevi gli annunci su Telegram', ...telegramStep(s.telegram) },
   ];
+  return manage ? steps : steps.filter((step) => step.tab !== 'settings');
 }
 
 export interface OnboardingView {

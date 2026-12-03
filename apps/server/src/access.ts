@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { hostname, networkInterfaces } from 'node:os';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { signedIn } from './auth.ts';
 import { config } from './config.ts';
 
 // Who may talk to the server.
@@ -10,6 +11,9 @@ import { config } from './config.ts';
 //   request comes from (Origin), it must be this app. Blocks cross-site forms and fetches.
 // - This machine needs no password when the browser opens it by a loopback name (127.0.0.1,
 //   localhost); other devices use HTTP Basic auth, with a per-IP lockout after repeated wrong passwords.
+// - With AUTH_MODE=household every API call needs a person signed in (auth.ts) instead, from this computer too;
+//   the page itself loads freely (it holds the sign-in screen, nothing personal), Impostazioni, Stato's actions
+//   and «Persone» are for admins. Other devices still need UI_PASSWORD set: it is asked once, at sign-in.
 // - A forwarder on this machine (Tailscale serve, nginx, socat, an SSH tunnel) makes requests come from
 //   loopback. Such a request needs the password when it carries a proxy's header, or when it asks for any
 //   name other than a loopback one (a browser on this PC that opens the LAN address connects from it, so it
@@ -57,7 +61,7 @@ function loopbackHost(host: string | undefined): boolean {
 }
 
 /** This machine's own browser: from loopback, by a loopback name, not through a proxy */
-const fromThisComputer = (req: FastifyRequest) => isLoopback(req.ip) && loopbackHost(req.headers.host) && !viaProxy(req);
+export const fromThisComputer = (req: FastifyRequest) => isLoopback(req.ip) && loopbackHost(req.headers.host) && !viaProxy(req);
 
 /**
  * Files a phone fetches to install the app, without sending the password: name and icons only, nothing
@@ -76,6 +80,7 @@ function lastForwardedFor(header: unknown): string {
  * address the nearest proxy added (the last X-Forwarded-For entry: the first ones are the client's to choose)
  */
 function clientKey(req: FastifyRequest): string {
+  if (fromThisComputer(req)) return 'this-computer';
   if (!isLoopback(req.ip)) return req.ip;
   const list = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const forwarded = list.at(-1) || String(req.headers['x-real-ip'] ?? '').trim() || lastForwardedFor(req.headers.forwarded);
@@ -130,12 +135,17 @@ function originAllowed(origin: string): boolean {
   }
 }
 
+/** Is this the password in UI_PASSWORD? (in constant time; false when none is set) */
+export function passwordMatches(given: string): boolean {
+  if (!config.uiPassword) return false;
+  const [a, b] = [Buffer.from(given), Buffer.from(config.uiPassword)];
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function passwordOk(header: string | undefined): boolean {
-  if (!header?.startsWith('Basic ') || !config.uiPassword) return false;
+  if (!header?.startsWith('Basic ')) return false;
   const decoded = Buffer.from(header.slice(6), 'base64').toString();
-  const given = Buffer.from(decoded.slice(decoded.indexOf(':') + 1));
-  const expected = Buffer.from(config.uiPassword);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  return passwordMatches(decoded.slice(decoded.indexOf(':') + 1));
 }
 
 // ---- wrong-password lockout -------------------------------------------------
@@ -165,6 +175,79 @@ function recordFailure(ip: string, max = MAX_FAILURES): void {
   failures.set(ip, f);
 }
 
+/** A wrong password or PIN from this request: counted for its address, and for every proxied request together */
+export function wrongGuess(req: FastifyRequest, alsoKey?: string, alsoMax?: number): void {
+  recordFailure(clientKey(req));
+  if (isLoopback(req.ip) && !fromThisComputer(req)) recordFailure(PROXY_KEY, PROXY_MAX_FAILURES);
+  if (alsoKey) recordFailure(alsoKey, alsoMax);
+}
+
+/** Until when this request may not guess again (0: it may), `alsoKey` too (a person's PIN) */
+export function guessLock(req: FastifyRequest, alsoKey?: string): number {
+  const proxied = isLoopback(req.ip) && !fromThisComputer(req);
+  return lockedUntil(clientKey(req)) || (proxied ? lockedUntil(PROXY_KEY) : 0) || (alsoKey ? lockedUntil(alsoKey) : 0);
+}
+
+/** A right password or PIN: this address starts counting again (`alsoKey` too) */
+export function rightGuess(req: FastifyRequest, alsoKey?: string): void {
+  failures.delete(clientKey(req));
+  if (alsoKey) failures.delete(alsoKey);
+}
+
+/** Tell a request that guessed too often to wait */
+export function tooManyGuesses(reply: FastifyReply, until: number) {
+  reply.header('Retry-After', String(Math.ceil((until - Date.now()) / 1000)));
+  return reply.code(429).send({ error: 'troppi tentativi, riprova più tardi' });
+}
+
+// ---- household sign-in (AUTH_MODE=household) ------------------------------------------------
+
+/** What the sign-in screen calls before anyone is signed in */
+const OPEN_ROUTES = new Set([
+  'GET /api/auth', 'POST /api/auth/people', 'POST /api/auth/sign-in', 'POST /api/auth/first-user', 'POST /api/auth/sign-out',
+]);
+
+/**
+ * Only admins: Impostazioni (settings, models, the employers' refresh), searching the sources now, «Persone» and
+ * whose a profile is. Stato's page is hidden from the others, but its data drives the strip under the header.
+ * Keyed as in ApiRoutes (shared/api.ts): the method and the route's pattern.
+ */
+export const ADMIN_ROUTES: ReadonlySet<string> = new Set([
+  'GET /api/settings', 'PUT /api/settings', 'GET /api/companies/refresh', 'POST /api/companies/refresh',
+  'GET /api/models', 'POST /api/models/download', 'POST /api/models/cancel', 'POST /api/models/select', 'POST /api/models/remove',
+  'POST /api/poll', 'GET /api/users', 'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'PUT /api/profiles/:id/owner',
+]);
+
+/**
+ * The route a request reaches, as its method and pattern ("PUT /api/users/:id"), undefined when it reaches none (the
+ * page's fallback). Never the address as written: the router decodes it (/%61pi/… is /api/…), takes an absolute
+ * http://host/api/… and cuts at #, so a check on the raw address would miss what it reaches.
+ */
+function routeKey(req: FastifyRequest): string | undefined {
+  const pattern = req.routeOptions.url;
+  return pattern === undefined ? undefined : `${req.method === 'HEAD' ? 'GET' : req.method} ${pattern}`;
+}
+
+/** The household's gate: a reply when the request stops here, undefined when it goes on */
+function householdGate(req: FastifyRequest, reply: FastifyReply, publicFile: boolean) {
+  // Another device without a household password set: nothing at all, as without sign-in
+  if (!fromThisComputer(req) && !config.uiPassword && !publicFile) {
+    return reply.code(403).send({
+      error: 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.',
+    });
+  }
+  // The page and its files (the static files' /* and the fallback) hold the sign-in screen: nothing personal is in them
+  const key = routeKey(req);
+  if (key === undefined || !key.split(' ')[1]!.startsWith('/api/') || OPEN_ROUTES.has(key)) return undefined;
+  const user = signedIn(req, reply);
+  if (!user) return reply.code(401).send({ error: 'Chi sei? Entra di nuovo in Job Radar', signIn: true });
+  req.person = user;
+  if (ADMIN_ROUTES.has(key) && user.role !== 'admin') {
+    return reply.code(403).send({ error: 'Solo chi amministra Job Radar può farlo' });
+  }
+  return undefined;
+}
+
 // ---- hook ------------------------------------------------------------------
 
 export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
@@ -173,7 +256,10 @@ export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
   }
 
   const publicFile = (req.method === 'GET' || req.method === 'HEAD') && PUBLIC_FILES.has(req.url.split('?')[0]!);
-  if (!fromThisComputer(req) && !publicFile) {
+  if (config.authMode === 'household') {
+    const stopped = householdGate(req, reply, publicFile);
+    if (stopped) return stopped;
+  } else if (!fromThisComputer(req) && !publicFile) {
     // No password set: asking for one would only loop (and count as wrong guesses)
     if (!config.uiPassword) {
       return reply.code(403).send({

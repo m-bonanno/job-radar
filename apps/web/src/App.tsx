@@ -12,6 +12,9 @@ import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
+import { AccountMenu } from './auth/AccountMenu.tsx';
+import type { Person } from './api.ts';
+import { canManage } from './lib/auth.ts';
 import { MainNav, ManageNav } from './components/SectionNav.tsx';
 import { revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
@@ -24,8 +27,18 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 /** ?static=1: the screenshot view of the demo (lib/shot.ts) */
 const SHOT = readShot(window.location.search);
 
-export function App() {
-  const [tab, setTabState] = useState<Tab>(() => tabFromHash(window.location.hash));
+/**
+ * The app once in: `person` is who is signed in (AUTH_MODE=household; null without sign-in). Members don't get
+ * «Gestione» (Impostazioni, Stato): its address opens Annunci for them.
+ */
+export function App({ person = null, onPerson, onSignOut }: {
+  person?: Person | null;
+  onPerson?: (p: Person) => void;
+  onSignOut?: () => void;
+}) {
+  const manage = canManage(person);
+  const [shownTab, setTabState] = useState<Tab>(() => tabFromHash(window.location.hash));
+  const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
@@ -121,13 +134,14 @@ export function App() {
             profile && <span className="who">per {profile.name}</span>
           )}
         </div>
-        <MainNav tab={tab} trouble={trouble} onOpen={open} onManage={openManage} />
+        <MainNav tab={tab} trouble={manage ? trouble : null} onOpen={open} onManage={manage ? openManage : undefined} />
+        {person && onPerson && onSignOut && <AccountMenu person={person} onPerson={onPerson} onSignOut={onSignOut} />}
         <span className={`live ${live ? 'on' : ''}`} title={live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}>
           <span className="dot" aria-hidden="true" />
           <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
         </span>
        </div>
-       {!SHOT.static && <ActivityStrip activity={activity} live={live} onOpen={() => open('status')} />}
+       {!SHOT.static && <ActivityStrip activity={activity} live={live} onOpen={manage ? () => open('status') : undefined} />}
       </header>
 
       <div className="app">
@@ -154,7 +168,7 @@ export function App() {
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (
-          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} />
+          <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} me={person} profiles={profiles} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             setProfileId(p.id);
@@ -165,7 +179,7 @@ export function App() {
         ) : tab === 'jobs' ? (
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
-            {!SHOT.static && <GettingStarted profile={profile} status={status} go={go} />}
+            {!SHOT.static && <GettingStarted profile={profile} status={status} go={go} manage={manage} />}
             <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
               listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} />
           </>

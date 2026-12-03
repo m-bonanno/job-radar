@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { AuthMode } from '../../../shared/types.ts';
 
 export const ROOT = resolve(import.meta.dirname, '../../..');
 
@@ -46,8 +47,11 @@ export const VERSION = (() => {
 export const config = {
   host: env('HOST') ?? '127.0.0.1',
   port: intEnv('PORT', 4317, 1, 65535),
-  // Required when HOST is not loopback: other devices must log in (any username, this password)
+  // Required when HOST is not loopback: other devices must log in (any username, this password). With
+  // AUTH_MODE=household it is the household's password, asked once when a device signs in
   uiPassword: env('UI_PASSWORD'),
+  // household: each person signs in («Chi sei?», an optional PIN, sessions: auth.ts); none (default): as before
+  authMode: (env('AUTH_MODE') === 'household' ? 'household' : 'none') as AuthMode,
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
   allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   // PRIVATE_DIR: another folder for CVs (the demo uses a scratch one)

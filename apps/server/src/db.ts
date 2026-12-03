@@ -20,4 +20,5 @@ export * from './db/ratings.ts';
 export * from './db/settings.ts';
 export * from './db/sources.ts';
 export * from './db/stats.ts';
+export * from './db/users.ts';
 export * from './db/workplace.ts';

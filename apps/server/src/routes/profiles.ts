@@ -3,7 +3,7 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { checkCoords, CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
-import { deleteProfileData, getSetting, resetMatches, setSetting } from '../db.ts';
+import { deleteProfileData, getSetting, resetMatches, setOwner, setSetting } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { homeCoords, locateHome, pinHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
@@ -23,6 +23,8 @@ export function profileRoutes(app: FastifyInstance): void {
   app.post<ServerRoute<'POST /api/profiles'>>('/api/profiles', async (req, reply) => {
     const profile = createProfile(req.body);
     if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+    // Signed in (AUTH_MODE=household): the profile is the person's who made it
+    if (req.person) setOwner(profile.id, req.person.id);
     return profile;
   });
 

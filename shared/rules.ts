@@ -700,3 +700,27 @@ export const relearnEvery = (profile: { relearnEvery?: number }): number => prof
 
 /** «Cosa ho imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
 export const TASTE_LIMITS = { likes: 5, dislikes: 5, dealBreakers: 3, length: 160 } as const;
+
+// ---- Signing in (AUTH_MODE=household) ----------------------------------------------------------------
+
+/** A PIN: 4 to 8 digits */
+export const PIN_PATTERN = /^\d{4,8}$/;
+/** Longest name of a person, in characters */
+export const PERSON_NAME_MAX = 40;
+/** A session lasts this long since it was last used (a phone stays signed in) */
+export const SESSION_DAYS = 60;
+
+/** A person's name as typed, tidied, or an Italian error */
+export function personName(raw: unknown): string | { error: string } {
+  const name = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
+  if (!name) return { error: 'Scrivi un nome' };
+  if (name.length > PERSON_NAME_MAX) return { error: `Il nome può avere al massimo ${PERSON_NAME_MAX} caratteri` };
+  return name;
+}
+
+/** A PIN as typed: null for none, or an Italian error */
+export function pinInput(raw: unknown): string | null | { error: string } {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw !== 'string' || !PIN_PATTERN.test(raw)) return { error: 'Il PIN è fatto di 4-8 cifre' };
+  return raw;
+}

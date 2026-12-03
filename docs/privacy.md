@@ -37,6 +37,9 @@ page in the same pull request.
 - **The web page on a phone** (optional): with `HOST=0.0.0.0` it travels over the Wi-Fi as plain HTTP, password
   and postings included; through Tailscale serve it is encrypted and reaches only your devices (see
   [Install → From a phone](install.md#from-a-phone)).
+- **Signing in at home** (`AUTH_MODE=household`) sends nothing outside: the names, the PINs' hashes and the
+  sessions' hashes stay in the database. The household's password and the PIN go from the browser to this computer
+  only when signing in (over the Wi-Fi as plain HTTP with `HOST=0.0.0.0`, like the rest of the page).
 - **Hugging Face** receives only the AI model downloads.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.
@@ -61,7 +64,9 @@ Postings are deleted after 90 days, except saved ones and applications; so are m
 about an employer no remaining posting names. A rating keeps a short copy of what its card showed (title,
 employer, town, roles, pay, distance, score), so the AI can learn from it after the posting is gone: it stays while
 its posting does, then only among the profile's newest 400 ratings, and not at all once «Ricomincia da zero»
-(Profilo) has made it stop counting (the daily clean-up deletes it). Messages already sent stay in the Telegram channel until you delete
+(Profilo) has made it stop counting (the daily clean-up deletes it). With sign-in at home, a device's session is
+deleted 60 days after its last use, and a person removed in «Persone» goes at once with their sessions (their
+profiles stay, nobody's). Messages already sent stay in the Telegram channel until you delete
 them. Details: [Data model → Retention](data-model.md#retention).
 
 **Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI

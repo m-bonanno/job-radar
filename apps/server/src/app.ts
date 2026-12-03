@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static';
 import type { ApiError } from '../../../shared/api.ts';
 import { accessHook } from './access.ts';
 import { config } from './config.ts';
+import { authRoutes } from './routes/auth.ts';
 import { matchRoutes } from './routes/matches.ts';
 import { profileRoutes } from './routes/profiles.ts';
 import { settingsRoutes } from './routes/settings.ts';
@@ -20,6 +21,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   // This machine gets in freely; any other device on the network needs the password (HTTP Basic auth, the
   // browser shows its own login box). Host, Origin and body type checks against DNS rebinding and cross-site
   // requests: see access.ts.
+  app.decorateRequest('person', undefined);
   app.addHook('onRequest', accessHook);
 
   // No other site may frame the UI (from this PC it needs no password: clickjacking), sniff types or get a referrer
@@ -40,6 +42,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   settingsRoutes(app);
   telegramRoutes(app);
   statusRoutes(app);
+  authRoutes(app);
 
   // The web UI (production build)
   if (existsSync(config.webDist)) {

@@ -141,7 +141,12 @@ export function useLiveData() {
       if (opened || failed.current) void load();
       opened = true;
     };
-    es.onerror = () => setLive(false);
+    es.onerror = () => {
+      setLive(false);
+      // Refused for good (a 401: the session ended), not a server restart the browser retries by itself: any call
+      // then brings «Chi sei?» back (api.ts)
+      if (es.readyState === EventSource.CLOSED) void api.profiles().catch(() => undefined);
+    };
     onServerEvent(es, 'match', (m) => {
       if (!m || m.profileId !== profileRef.current) return;
       setMatches((list) => upsert(list, m));

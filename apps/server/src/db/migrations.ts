@@ -426,6 +426,33 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 15,
+    name: 'the people of the household, their sessions and whose each profile is',
+    up: (db) => {
+      // Used only with AUTH_MODE=household (auth.ts). A PIN is kept only as its argon2id hash, a session only as
+      // the SHA-256 of its token. The profiles that exist get an owner when the first person is created.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS users (
+          id         TEXT PRIMARY KEY,
+          name       TEXT NOT NULL,
+          pin_hash   TEXT,
+          role       TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+          token_hash TEXT PRIMARY KEY,
+          user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          created_at TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          renewed_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id);
+        ALTER TABLE profiles ADD COLUMN user_id TEXT REFERENCES users (id) ON DELETE SET NULL;
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

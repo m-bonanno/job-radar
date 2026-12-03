@@ -795,3 +795,22 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .letter-style { grid-template-columns: 1fr; gap: var(--s1); }
   .letter-style > span:not(:first-child) { margin-top: var(--s2); }
 }
+
+/* ---- signing in (AUTH_MODE=household): «Chi sei?», the account menu, «Persone» ---- */
+.sign-in { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); background: var(--bg); }
+.sign-in-card {
+  width: min(380px, 100%); display: grid; gap: var(--s4); padding: var(--s5);
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+}
+.sign-in-card h2 { margin: 0; font-size: var(--fs-lg); }
+.sign-in-card .status-text { margin: 0; }
+.people-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.people-pick .person { width: 100%; justify-content: flex-start; min-height: 48px; font-size: var(--fs-md); }
+.account > .btn {
+  background: transparent; color: var(--header-text); border-color: rgb(255 255 255 / 0.28); min-height: 32px;
+  max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.topbar .popover-panel { color: var(--text); }
+.people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.person-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.person-row > :first-child { min-width: 9em; }

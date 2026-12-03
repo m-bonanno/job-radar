@@ -329,6 +329,42 @@ export interface Agreement {
   before: { rated: number; agree: number } | null;
 }
 
+// ---- People of the household (AUTH_MODE=household) ------------------------------------------------------
+
+/** How people get in: 'none' (this computer freely, other devices with UI_PASSWORD) or 'household' (each person signs in) */
+export type AuthMode = 'none' | 'household';
+/** An admin manages Job Radar (Impostazioni, Stato, «Persone»); a member uses it */
+export type UserRole = 'admin' | 'member';
+
+/** A person of the household, as the sign-in screen shows them */
+export interface Person {
+  id: string;
+  name: string;
+  role: UserRole;
+  /** Signing in asks for their PIN */
+  hasPin: boolean;
+}
+
+/** «Persone» in Impostazioni: a person and the profiles that are theirs */
+export interface PersonDetail extends Person {
+  profileIds: string[];
+}
+
+/** GET /api/auth: who is signed in, and what the sign-in screen asks */
+export interface AuthState {
+  mode: AuthMode;
+  /** Who is signed in (always null with mode 'none') */
+  user: Person | null;
+  /** The household's password (UI_PASSWORD) comes first: another device, nobody signed in */
+  door: boolean;
+  /** Nobody can sign in yet: the first person (an admin) is created from this computer */
+  firstRun: boolean;
+  /** This computer's own browser (only it creates the first person) */
+  thisComputer: boolean;
+  /** Who can sign in, when no password is asked first; else POST /api/auth/people gives them */
+  people: Person[] | null;
+}
+
 // ---- Job lists ----------------------------------------------------------------------------------
 
 /** The rule that discarded a job (filters.ts on the server), stored apart from its wording */

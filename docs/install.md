@@ -100,7 +100,7 @@ the Mac's GPU.
 
 ## Without Docker
 
-1. Node 24 and `poppler-utils` (`pdftotext`); `npm install`.
+1. Node 24.7 or newer (for its argon2) and `poppler-utils` (`pdftotext`); `npm install`.
 2. `cp .env.example .env` and fill in the keys (and an `LLM_API_KEY` of your choice).
 3. A local LLM server, e.g. llama.cpp:
    `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.
@@ -130,6 +130,17 @@ Impostazioni says so. `HOST=0.0.0.0` also listens on the computer's other networ
 the password). From the browser's menu you can add it to the home screen; it opens in the browser, since installing
 it as an app needs HTTPS. Never open ports on the router.
 
+## Several people at home
+
+Job Radar can serve more than one person looking for work. With `AUTH_MODE=household` in the `.env` file (then
+restart with `./scripts/start.sh`), the page asks «Chi sei?»: each person taps their name and, if they chose one,
+types a PIN. The first person is created on this computer and manages Job Radar (Impostazioni, Stato, «Persone»);
+the others are added in Impostazioni → Persone, as admins or as people who only see Annunci and Profilo. From
+another device the household's password (`UI_PASSWORD`) is asked once at sign-in, instead of the browser's own box,
+and the device stays signed in for 60 days after its last use; an admin needs a PIN to enter from there. The
+default, `AUTH_MODE=none`, is the single-person install described above. See the
+[User guide](user-guide.md#several-people-at-home-chi-sei) and [SECURITY.md](../SECURITY.md).
+
 ## The `.env` file
 
 `./scripts/start.sh` creates it from [`.env.example`](../.env.example), which explains every line. Keys can also be
@@ -146,6 +157,7 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address, model name (for servers other than llama.cpp), key, requests at a time |
 | `LLM_PROFILE`, `LLM_MODELS_DIR` | Which AI container `start.sh` starts, and where models are kept |
 | `HOST`, `PORT`, `UI_PASSWORD`, `ALLOWED_HOSTS` | Where the web page listens, the password for other devices, extra names (Tailscale) |
+| `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
 | `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
 | `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |

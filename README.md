@@ -94,8 +94,8 @@ Every request that leaves the computer, and the rules for installing it for some
 
 ## Documentation
 
-- [Install and run](docs/install.md): Docker, GPU, Windows and Mac, without Docker, from a phone, `.env`, updates,
-  backups and moving
+- [Install and run](docs/install.md): Docker, GPU, Windows and Mac, without Docker, from a phone, several people at
+  home, `.env`, updates, backups and moving
 - [User guide](docs/user-guide.md): Annunci, Profilo, Gestione, Telegram, filters and sorting, «Come arrivare»
 - [Privacy](docs/privacy.md): what leaves the computer, retention, deleting a profile, intended use
 - [Architecture](docs/architecture.md): the pipeline, the background loops, the module map

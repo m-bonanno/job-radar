@@ -37,6 +37,12 @@ describe('onboarding steps', () => {
     assert.deepEqual([off.done, off.tab, off.section], [false, 'profile', 'avvisi']);
     assert.equal(off.text, 'Ricevi gli annunci su Telegram');
   });
+
+  it('leave Impostazioni to whoever manages Job Radar: a member sees only the steps in their own Profilo', () => {
+    const member = (s: OnboardingState) => onboardingSteps(s, false).map((x) => x.id);
+    assert.deepEqual(member(state({ model: false, source: false, telegram: { token: false } })), ['cv', 'home']);
+    assert.deepEqual(member(state({ telegram: { configured: false } })), ['cv', 'home', 'telegram']);
+  });
 });
 
 describe('onboarding box', () => {

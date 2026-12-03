@@ -19,6 +19,19 @@ answer within a week; fixes are released as a new version and credited if you wi
   password and the pages can be read by others there, and Impostazioni → Dal telefono says so (its addresses
   leave out VPN tunnels and container bridges). The recommended way from a phone is `tailscale serve` (HTTPS,
   only your own devices) with `HOST=127.0.0.1`. Never forward a router port to Job Radar.
+- Sign-in at home (`AUTH_MODE=household`, off by default): every API call but the sign-in screen's needs a
+  session. From other devices the household's password is checked at sign-in (in the request body, not HTTP
+  Basic), then the person's PIN; an admin without a PIN is signed in only from this computer (checked at every
+  request, so also after being made admin or removing the PIN). The gate decides on the route a request reaches
+  (method and pattern), never on its address as written. PINs are stored as
+  argon2id hashes (19 MiB, 2 passes, 16-byte salt), sessions as the SHA-256 of a 256-bit random token held in an
+  `HttpOnly`, `SameSite=Strict` cookie (`__Host-` and `Secure` through HTTPS). Sessions last 60 days after their
+  last use and end on «Esci», on a PIN change (the person's other devices), when an admin takes a PIN away and
+  when the person is removed. Wrong passwords and PINs count towards the same per-address lockout, and wrong PINs
+  from other devices also per person (10, from any address; this computer keeps its own count, so it can't be
+  locked out from elsewhere). Members can't reach Impostazioni, the AI models, searching the sources, or «Persone». PINs of 4-8
+  digits are short on purpose: they tell people apart inside a home, behind the household's password, and are
+  not meant to stop someone who already knows it from trying them slowly.
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the
   names of this machine (DNS rebinding).
 - Only this computer's own browser skips the password: a request from loopback that asks for a loopback name
