@@ -41,7 +41,7 @@ export function Commute(props: { m: Match; profile: Profile; onChange: (m: Match
       <h4>
         <button type="button" className="commute-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
           <Icon d={ICON.bus} /> Come arrivare
-          {m.busMinutes !== null && <span className="detail-aside">· circa {m.busMinutes} min</span>}
+          {m.busMinutes !== null && <span className="detail-aside">· circa {m.busMinutes} min{m.busWalk ? ' a piedi' : ''}</span>}
           <Icon d={ICON.chevron} />
         </button>
       </h4>

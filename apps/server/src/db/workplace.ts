@@ -29,6 +29,7 @@ export interface WorkplaceRow {
   company_lookup_v: number | null;
   company_checked_at: string | null;
   bus_minutes: number | null;
+  bus_walk: number;
   bus_key: string | null;
   score: number | null;
   full_text: number;
@@ -38,7 +39,7 @@ const WORKPLACE_SELECT = `
   SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.full_text, j.company_key, j.part_time,
          m.work_address, m.work_lat, m.work_lon, j.posting_address, j.posting_lat, j.posting_lon, j.posting_checked_at,
          c.found AS company_found, c.address AS company_address, c.lat AS company_lat, c.lon AS company_lon,
-         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_key, m.score
+         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_walk, m.bus_key, m.score
   FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key`;
 
 export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow | undefined {
@@ -63,6 +64,8 @@ export function setManualWorkplace(jobId: string, profileId: string, address: st
     .run(address, coords?.lat ?? null, coords?.lon ?? null, jobId, profileId);
 }
 
-export function setBusMinutes(jobId: string, profileId: string, minutes: number | null, key: string | null): void {
-  db.prepare('UPDATE matches SET bus_minutes = ?, bus_key = ? WHERE job_id = ? AND profile_id = ?').run(minutes, key, jobId, profileId);
+/** The card's travel minutes (`walk`: on foot, walking beats the buses) and what they were computed for */
+export function setBusMinutes(jobId: string, profileId: string, minutes: number | null, key: string | null, walk = false): void {
+  db.prepare('UPDATE matches SET bus_minutes = ?, bus_walk = ?, bus_key = ? WHERE job_id = ? AND profile_id = ?')
+    .run(minutes, walk ? 1 : 0, key, jobId, profileId);
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mayHaveStreet, mentionsPlace, normalize, textKey, townOf } from '../src/text.ts';
+import { companyCore, dedupKey, mayHaveStreet, mentionsPlace, normalize, textKey, titleCore, townOf } from '../src/text.ts';
 
 describe('mayHaveStreet', () => {
   const may = (s: string) => mayHaveStreet(normalize(s));
@@ -50,5 +50,28 @@ describe('textKey', () => {
   it('takes the town a location starts with', () => {
     for (const location of ['Rho (MI)', 'Rho, Lombardia', 'Rho · Ibrido', ' rho ']) assert.equal(townOf(location), 'rho');
     assert.equal(townOf(null), '');
+  });
+});
+
+describe('dedupKey', () => {
+  const key = dedupKey('a:1', 'Addetti/e vendita reparto pescheria - Punto vendita di Rho', 'Market', 'Rho (MI)');
+  it('is the same however a job site writes the province at the end of the title or the company\'s legal form', () => {
+    assert.equal(dedupKey('b:2', 'ADDETTI/E VENDITA REPARTO PESCHERIA - Punto Vendita di RHO (MI)', 'Market Italia S.p.A.', 'Rho, Lombardia'), key);
+    assert.equal(dedupKey('c:3', 'Addetti/e vendita reparto pescheria - Punto vendita di Rho(MI)', 'MARKET SRL', 'Rho'), key);
+    assert.equal(titleCore('Commesso/a (part-time)'), 'commesso a part time');
+    assert.equal(companyCore('Rossi S.r.l.s.'), 'rossi');
+    assert.equal(companyCore('Italia S.p.A.'), 'italia s p a');
+  });
+  it('differs for another town, title or company, and is the job\'s own id without a company', () => {
+    assert.notEqual(dedupKey('b:2', 'Addetti/e vendita reparto pescheria - Punto vendita di Rho', 'Market', 'Pavia'), key);
+    assert.notEqual(dedupKey('b:2', 'Addetti/e reparto gastronomia - Punto vendita di Rho', 'Market', 'Rho'), key);
+    assert.notEqual(dedupKey('b:2', 'Addetti/e vendita reparto pescheria - Punto vendita di Rho', 'Supermarket', 'Rho'), key);
+    assert.equal(dedupKey('b:2', 'Commesso/a', undefined, 'Rho'), 'b:2');
+  });
+  it('keeps a remote role apart for each country it is open to', () => {
+    const italy = dedupKey('a:1', 'Backend Developer', 'Alfa', 'Da remoto · Italy');
+    assert.equal(dedupKey('b:2', 'Backend Developer', 'Alfa', 'Da remoto · Bardi, Italy'), italy);
+    assert.notEqual(dedupKey('b:2', 'Backend Developer', 'Alfa', 'Da remoto · South Africa'), italy);
+    assert.notEqual(dedupKey('b:2', 'Backend Developer', 'Alfa', 'Da remoto'), italy);
   });
 });

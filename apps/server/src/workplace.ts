@@ -225,9 +225,9 @@ export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: Reso
   const shift = assumedShift(profile.commute, row.part_time === 1);
   const r = itineraries(profile, work, profile.commute?.day ?? DEFAULT_COMMUTE.day, parseHHMM(shift.start)!, parseHHMM(shift.end)!);
   const best = r?.outbound.find((it) => it.best) ?? r?.outbound[0];
-  // Only real bus trips count (a walk-only route has no bus to show)
-  const minutes = best && best.legs.some((l) => l.kind === 'bus') ? best.minutes : null;
-  setBusMinutes(row.job_id, profile.id, minutes, key);
+  // Walking all the way can be the recommended way (a short walk beats a bus detour): the card says so
+  const walk = best ? best.legs.every((l) => l.kind === 'walk') : false;
+  setBusMinutes(row.job_id, profile.id, best?.minutes ?? null, key, walk);
   broadcast('match', getMatch(row.job_id, profile.id));
 }
 

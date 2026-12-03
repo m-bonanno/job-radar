@@ -78,13 +78,18 @@ export const JobCard = memo(function JobCard(props: CardProps) {
       <Icon d={ICON.bike} /> circa {bikeMin} min
     </Tip>
   );
-  const bus = m.busMinutes !== null && usesTravel(profile, 'bus') && (
+  const centre = m.location?.split(/[,(]/)[0]?.trim() ?? 'quel paese';
+  const bus = m.busMinutes !== null && usesTravel(profile, 'bus') && (m.busWalk ? (
+    <Tip tabbable={false} key="bus" className="bus-time" text={`A piedi da casa ${m.busApprox ? `al centro di ${centre}` : 'alla sede'}: con l'autobus non si fa prima. Il percorso è in Dettagli → Come arrivare.`}>
+      <Icon d={ICON.walk} /> {m.busApprox ? 'circa ' : ''}{m.busMinutes} min a piedi
+    </Tip>
+  ) : (
     <Tip tabbable={false} key="bus" className="bus-time" text={m.busApprox
-      ? `Con l'autobus fino al centro di ${m.location?.split(/[,(]/)[0]?.trim() ?? 'quel paese'}, con l'orario di lavoro abituale: l'annuncio non dice l'indirizzo, quindi è una stima.`
+      ? `Con l'autobus fino al centro di ${centre}, con l'orario di lavoro abituale: l'annuncio non dice l'indirizzo, quindi è una stima.`
       : "Con l'autobus, da casa alla sede con l'orario di lavoro abituale. Il percorso è in Dettagli → Come arrivare."}>
       <Icon d={ICON.bus} /> {m.busApprox ? 'circa ' : ''}{m.busMinutes} min
     </Tip>
-  );
+  ));
   // Who the employer is, in short, on its name (all of it, and where it comes from, in Dettagli → Azienda: Brave's
   // mark too, with the date of the search)
   const about = m.employer && m.companyAbout ? clipWords(m.companyAbout, 80) : null;

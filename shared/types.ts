@@ -233,10 +233,12 @@ export interface Match {
   workAddress: string | null;
   /** Where the workplace position comes from ('area': only the town or district) */
   workSource: WorkplaceSource;
-  /** Door-to-door minutes by bus with the profile's usual hours, when computed */
+  /** Door-to-door minutes by bus with the profile's usual hours, when computed (on foot when busWalk) */
   busMinutes: number | null;
   /** The bus minutes are to the centre of the job's town (the posting gives no address) */
   busApprox: boolean;
+  /** Walking all the way beats the buses: busMinutes are on foot */
+  busWalk: boolean;
   /** Part-time job (contract, title or description): the itinerary assumes the part-time hours */
   partTime: boolean;
   /** The description is only the beginning of the posting (the job site cut it): read the rest on its page */

@@ -82,6 +82,10 @@ function credit(source: string): string {
   return a ? link(a.url, a.text) : '';
 }
 
+/** " · 🚌 circa 40 min", or " · 🚶 13 min a piedi" when walking beats the buses; '' when not computed */
+const travelText = (m: Match) => (m.busMinutes === null ? ''
+  : ` · ${m.busWalk ? '🚶' : '🚌'} ${m.busApprox ? 'circa ' : ''}${m.busMinutes} min${m.busWalk ? ' a piedi' : ''}`);
+
 /** Score in words and number: "Molto adatto (82/100)" */
 const scoreText = (score: number | null) => `${SCORE_LABEL[scoreLevel(score ?? 0)]} (${score ?? '–'}/100)`;
 
@@ -115,7 +119,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     companyLine(match),
     match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${match.distancePrecise ? '' : 'circa '}${formatKm(match.distanceKm!)} da casa` : ''}`
-      + `${match.busMinutes !== null ? ` · 🚌 ${match.busApprox ? 'circa ' : ''}${match.busMinutes} min` : ''}` : '',
+      + travelText(match) : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
       + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
