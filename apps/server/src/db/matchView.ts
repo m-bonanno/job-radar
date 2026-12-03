@@ -14,9 +14,10 @@ import { workplaceOf } from './functions.ts';
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
-  j.part_time, j.posting_address, j.posting_lat, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len`;
-// Company columns used for the workplace
-const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info`;
+  j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len`;
+// Company columns used for the workplace (b: the employer's branch near the place the posting names)
+const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
+  b.address AS branch_address, b.found AS branch_found, b.lat AS branch_lat`;
 const companySince = () => new Date(Date.now() - COMPANY_WINDOW_DAYS * 86_400_000).toISOString();
 
 export type MatchView = Match;
@@ -32,7 +33,7 @@ function selectViews(where: string, tail: string, params: SQLInputValue[]): Matc
      SELECT m.*, ${JOB_COLS}, ${COMPANY_COLS}, r.n AS company_postings
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
-     LEFT JOIN companies c ON c.key = j.company_key
+     LEFT JOIN companies c ON c.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key
      LEFT JOIN company_info ci ON ci.key = j.company_key
      LEFT JOIN recent r ON r.company_norm = j.company_norm
      WHERE ${where} ${tail}`,
@@ -99,14 +100,14 @@ const ARCHIVE_ORDER: Record<ListSort, string> = {
 
 // The quick filters on the columns toView() works the same fields out of (functions.ts): 1 when a job passes
 const QUICK_SQL: Record<QuickFilter, string> = {
-  address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address)',
+  address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address, b.found, b.lat, b.address)',
   employer: 'jr_named(j.company, j.facts)',
   pay: 'jr_pay_written(j.salary, j.facts)',
 };
 
 /** One page of an archive list with the UI's filters, how many jobs the list has, and its places */
 export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now()): ArchivePage {
-  const from = 'FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key';
+  const from = 'FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key';
   const [bucketSql, bucketParams] = archiveWhere(q.bucket, at);
   const base = `m.profile_id = ? AND ${bucketSql}`;
   const baseParams: SQLInputValue[] = [profileId, ...bucketParams];
@@ -205,7 +206,7 @@ export function getMatch(jobId: string, profileId: string, withDescription = fal
                AND o.first_seen_at >= ?) AS company_postings
      FROM matches m
      JOIN jobs j ON j.id = m.job_id
-     LEFT JOIN companies c ON c.key = j.company_key
+     LEFT JOIN companies c ON c.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key
      LEFT JOIN company_info ci ON ci.key = j.company_key
      WHERE m.job_id = ? AND m.profile_id = ?`,
   ).get(companySince(), jobId, profileId) as Record<string, unknown> | undefined;
@@ -270,6 +271,7 @@ function toView(r: Record<string, unknown>): MatchView {
     distanceKm: (r.distance_km as number | null) ?? null,
     distancePrecise: r.distance_precise === 1,
     ...workplaceOf(r),
+    workArea: (r.place_name as string | null) ?? null,
     busMinutes: (r.bus_minutes as number | null) ?? null,
     busApprox: typeof r.bus_key === 'string' && r.bus_key.startsWith('area|'),
     busWalk: r.bus_walk === 1,

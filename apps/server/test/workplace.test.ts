@@ -9,25 +9,38 @@ import type { Profile } from '../src/types.ts';
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const { needsLookup, updateBusMinutes } = await import('../src/workplace.ts');
+const { branchSearchable, LOOKUP_VERSION, pickBranch } = await import('../src/company.ts');
 const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
 
 const row = (r: Partial<Parameters<typeof needsLookup>[0]> = {}) => ({
   title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi|rho', work_lat: null,
-  posting_checked_at: '2026-12-01T10:00:00Z', company_checked_at: null, ...r,
+  posting_checked_at: '2026-12-01T10:00:00Z', company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
+  branch_lookup_v: null, ...r,
 });
 
 describe('the background workplace loop', () => {
   it('looks up the posting once and the employer once', () => {
     assert.equal(needsLookup(row({ posting_checked_at: null })), true);
     assert.equal(needsLookup(row()), true);
-    assert.equal(needsLookup(row({ company_checked_at: '2026-12-01T10:00:00Z' })), false);
+    assert.equal(needsLookup(row({ company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: LOOKUP_VERSION })), false);
   });
 
   it('has nothing to look up for remote work, nor where the user typed the address', () => {
     assert.equal(needsLookup(row({ location: 'Da remoto', posting_checked_at: null })), false);
     assert.equal(needsLookup(row({ title: 'Segretario/a full remote', posting_checked_at: null })), false);
     assert.equal(needsLookup(row({ work_lat: 45.5, posting_checked_at: null })), false);
+  });
+
+  it('looks up again what was looked up the older way, and the branch near the place the posting names', () => {
+    const checked = { company_checked_at: '2026-12-01T10:00:00Z' };
+    assert.equal(needsLookup(row({ ...checked, company_lookup_v: LOOKUP_VERSION - 1 })), true);
+    assert.equal(needsLookup(row({ ...checked, company_lookup_v: LOOKUP_VERSION })), false);
+    const named = { ...checked, company_lookup_v: LOOKUP_VERSION, place_name: 'Santa Giulia' };
+    assert.equal(needsLookup(row(named)), true);
+    assert.equal(needsLookup(row({ ...named, branch_checked_at: '2026-12-01T10:00:00Z', branch_lookup_v: LOOKUP_VERSION })), false);
+    // A name made only of a kind of business: no branch to look for
+    assert.equal(needsLookup(row({ ...named, company: 'Pizzeria Italia' })), false);
   });
 
   it('never waits for an employer without a name, or a staffing agency, to be on the map', () => {
@@ -71,5 +84,28 @@ describe('the bus time to the centre of the home\'s own town', () => {
     // (no timetables here: nothing is worked out again, and nothing is dropped)
     updateBusMinutes(profile, row, centre(6.7));
     assert.equal(minutes(row.job_id), 30);
+  });
+});
+
+describe("a chain's branch near the place the posting names", () => {
+  const place = { name: 'Santa Giulia', lat: 45.4420, lon: 9.2330 };
+  const hit = (name: string, lat: number, lon: number, address: string, category = 'shop') => ({
+    name, category, type: 'supermarket', lat: String(lat), lon: String(lon), display_name: `${name}, ${address}`,
+  });
+  it('takes the shop whose address names the place, else the nearest, named like the company and close enough', () => {
+    const other = hit('EuroSpin', 45.4333, 9.2480, 'Via Mecenate, Milano');
+    const near = hit('EuroSpin', 45.4384, 9.2368, 'Via Bonfadini, Santa Giulia, Milano');
+    assert.equal(pickBranch('Eurospin Italia', place, [other, near]), near);
+    assert.equal(pickBranch('Eurospin', place, [other]), other);
+    // Another business, or too far away (Peschiera Borromeo, about 9 km)
+    assert.equal(pickBranch('Eurospin', place, [hit('Euronics', 45.4388, 9.2361, 'Santa Giulia')]), undefined);
+    assert.equal(pickBranch('Eurospin', place, [hit('EuroSpin', 45.4348, 9.3472, 'Peschiera Borromeo')]), undefined);
+    assert.equal(pickBranch('Eurospin', place, [hit('Eurospin', 45.4388, 9.2361, 'Santa Giulia', 'highway')]), undefined);
+  });
+  it('looks only for names the map can tell a shop by', () => {
+    assert.ok(branchSearchable('Eurospin Italia S.p.A.'));
+    assert.ok(branchSearchable('Bar Roma'));
+    assert.equal(branchSearchable('Pizzeria Italia'), false);
+    assert.equal(branchSearchable('MD'), false);
   });
 });

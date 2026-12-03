@@ -77,7 +77,7 @@ export function searchText(m: {
 // One definition for the lists the web UI filters and the archive the server pages: db/functions.ts works out
 // these fields from the columns as the match view does, and asks the same questions in SQL
 
-/** The workplace's address is known (typed by the user, found on the map, written in the posting), not just the town */
+/** The workplace's address is known (typed by the user, found on the map, written in the posting), not just the area */
 export const hasAddress = (m: Pick<Match, 'workAddress' | 'workSource'>) => m.workAddress !== null && m.workSource !== 'area';
 /** The posting names the employer (employerOf): not one by a recruiter that keeps it anonymous */
 export const namesEmployer = (m: Pick<Match, 'employer'>) => m.employer !== null;
@@ -379,16 +379,17 @@ export const jobTown = (location: string | null | undefined) => plainPlace((loca
 export const OWN_TOWN_FAR_KM = 3;
 
 /**
- * Whether a job's distance means something. To the town centre only (no address known) it is shown
- * for other towns, and for the candidate's own when home is OWN_TOWN_FAR_KM or more from its centre:
- * nearer, a job "in Milano" could be anywhere around home.
+ * Whether a job's distance means something. To the company or the district the posting names it is; to the town
+ * centre only (no address known) it is shown for other towns, and for the candidate's own when home is
+ * OWN_TOWN_FAR_KM or more from its centre: nearer, a job "in Milano" could be anywhere around home.
  */
 export function showDistance(
-  m: Pick<Match, 'distanceKm' | 'distancePrecise' | 'location'>,
+  m: Pick<Match, 'distanceKm' | 'distancePrecise' | 'location'> & { workArea?: string | null },
   profile: Pick<import('./types.ts').Profile, 'location' | 'home'>,
 ): boolean {
   if (m.distanceKm === null) return false;
-  if (m.distancePrecise) return true;
+  // To the company, or to the district the posting names: a place of its own
+  if (m.distancePrecise || m.workArea) return true;
   const town = jobTown(m.location);
   if (!town) return false;
   const own = [profile.location.searchWhere, ...(profile.home?.address ?? '').split(/[,\d]+/)].map(plainPlace).filter(Boolean);

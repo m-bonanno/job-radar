@@ -3,9 +3,11 @@ import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, showDistanc
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
-import { checkCompany } from './company.ts';
+import { placesAround } from './areas.ts';
+import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
 import {
-  getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setFullText, setPostingAddress, workplaceCandidates, type WorkplaceRow,
+  getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setFullText, setJobPlace, setPostingAddress,
+  workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords, type MapPriority } from './geo.ts';
@@ -14,7 +16,7 @@ import { askJson, LlmTransientError, withLlm } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, safeFetch } from './net.ts';
-import { mayHaveStreet, STREET } from './text.ts';
+import { mayHaveStreet, namedPlace, STREET, type PlacePoint } from './text.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
 import { loadNetwork } from './transit/timetable.ts';
@@ -22,11 +24,14 @@ import type { Profile } from './types.ts';
 
 // Where the work is, for "Come arrivare", most reliable first:
 // 1. manual:  an address the user typed on the job;
-// 2. company: the company on OpenStreetMap (not for staffing agencies: their office isn't the workplace);
+// 2. company: the company on OpenStreetMap, when it has one place in the town (not a chain's branches, not
+//             staffing agencies: their office isn't the workplace);
 // 3. posting: an address written in the posting (its text, and the original page unless it is LinkedIn),
 //             picked by the LLM but kept only when it appears word for word in the text;
-// 4. area:    the centre of the job's town or district (approximate).
-// Only workplace addresses, company names and the job's own URL go out; the home position never does.
+// 4. branch:  the employer's shop on OpenStreetMap nearest the district or village the posting names
+//             ("Punto vendita di Santa Giulia"), for a chain or a business the map doesn't place in the town;
+// 5. area:    the centre of that district or village, else of the job's town (approximate).
+// Only workplace addresses, company names, place names and the job's own URL go out; the home position never does.
 
 export interface ResolvedWorkplace extends Workplace, Coords {}
 
@@ -164,8 +169,37 @@ export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, look
       approximate: !/\d/.test(row.posting_address), lat: row.posting_lat, lon: row.posting_lon,
     };
   }
+  // The district or village the posting names: the employer's branch there, else its centre
+  const place = await postingPlace(row, profile, Boolean(lookups));
+  if (place) {
+    if (row.company && !agency) {
+      let branch: { address: string | null; coords: Coords } | null = null;
+      if (lookups) {
+        const job = getJob(row.job_id);
+        if (job) branch = await findBranch(job, profile.location.searchWhere, place, true, lookups);
+      } else if (row.branch_found === 1 && row.branch_lat !== null && row.branch_lon !== null) {
+        branch = { address: row.branch_address, coords: { lat: row.branch_lat, lon: row.branch_lon } };
+      }
+      if (branch) return { address: branch.address, source: 'branch', approximate: false, ...branch.coords };
+    }
+    return { address: place.name, source: 'area', approximate: true, lat: place.lat, lon: place.lon };
+  }
   if (area) return { address: row.location, source: 'area', approximate: true, ...area };
   return null;
+}
+
+/**
+ * The district or village of the profile's area the posting names (namedPlace), stored on the job when it changes.
+ * The area's places come from the cache, or OpenStreetMap with `lookups`; without them, what the job has stored.
+ */
+async function postingPlace(row: WorkplaceRow, profile: Profile, lookups: boolean): Promise<PlacePoint | null> {
+  const places = await placesAround(profile.location.searchWhere, profile.location.radiusKm, lookups);
+  if (!places.length) {
+    return row.place_name && row.place_lat !== null && row.place_lon !== null ? { name: row.place_name, lat: row.place_lat, lon: row.place_lon } : null;
+  }
+  const place = namedPlace(row.title, row.description, places, (row.location ?? '').split(/[,(·]/)[0] ?? '');
+  if ((place?.name ?? null) !== row.place_name) setJobPlace(row.job_id, place);
+  return place;
 }
 
 /** Centre of the job's town or district; without lookups only from the cache */
@@ -207,12 +241,12 @@ function busKey(profile: Profile, work: Coords, partTime: boolean): string | nul
 
 /** Minutes of the recommended outbound itinerary with the usual hours, stored for the card */
 export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
-  // Without an address, the centre of another town is a fair estimate ("circa"); the centre of the
-  // candidate's own town too when home is far from it (showDistance), else it says nothing about where the job is
+  // Without an address, the centre of the district the posting names or of another town is a fair estimate ("circa");
+  // the centre of the candidate's own town too when home is far from it (showDistance), else it says nothing
   const area = work.source === 'area';
   const home = homeCoords(profile);
   const centreKm = home ? haversineKm(home, work) : null;
-  if (area && !showDistance({ distanceKm: centreKm, distancePrecise: false, location: row.location }, profile)) {
+  if (area && !showDistance({ distanceKm: centreKm, distancePrecise: false, location: row.location, workArea: row.place_name }, profile)) {
     if (row.bus_minutes !== null) {
       setBusMinutes(row.job_id, profile.id, null, null);
       broadcast('match', getMatch(row.job_id, profile.id));
@@ -235,7 +269,10 @@ export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: Reso
 export function updateDistance(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
   const home = homeCoords(profile);
   if (!home) return;
-  setDistance(row.job_id, profile.id, Math.round(haversineKm(home, work) * 10) / 10, work.source !== 'area');
+  const km = Math.round(haversineKm(home, work) * 10) / 10;
+  const precise = work.source !== 'area';
+  if (row.distance_km === km && (row.distance_precise === 1) === precise) return;
+  setDistance(row.job_id, profile.id, km, precise);
 }
 
 // ---- background: workplaces and bus minutes of the good matches ---------------------------
@@ -246,13 +283,18 @@ const tried = new Set<string>();
 
 /**
  * Is there anything left to look up for this workplace, as resolveWorkplace would? The posting's address once,
- * and the employer on the map when it has a key and isn't a staffing agency. Never for remote work, nor when
- * the user typed the address.
+ * the employer on the map when it has a key and isn't a staffing agency, and its branch near the place the posting
+ * names (each again when looked up the older way). Never for remote work, nor when the user typed the address.
  */
-export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at' | 'company_checked_at'>): boolean {
+export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at'
+  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'>): boolean {
   if (row.work_lat !== null || isRemote(row)) return false;
-  const companyPending = row.company !== null && !isStaffingAgency(row.company) && row.company_key !== null && row.company_checked_at === null;
-  return row.posting_checked_at === null || companyPending;
+  const employer = row.company !== null && !isStaffingAgency(row.company);
+  const companyPending = employer && row.company_key !== null
+    && (row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION);
+  const branchPending = employer && row.place_name !== null && branchSearchable(row.company!)
+    && (row.branch_checked_at === null || (row.branch_lookup_v ?? 0) < LOOKUP_VERSION);
+  return row.posting_checked_at === null || companyPending || branchPending;
 }
 
 /**
@@ -274,11 +316,17 @@ export function startWorkplaces(profiles: () => Profile[], busy: () => boolean):
 async function step(profiles: Profile[]): Promise<void> {
   for (const profile of profiles) {
     if (!homeCoords(profile)) continue;
-    for (const row of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE)) {
-      const id = `${profile.id}|${row.job_id}`;
-      const known = await resolveWorkplace(row, profile, false);
+    for (const listed of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE)) {
+      const id = `${profile.id}|${listed.job_id}`;
+      const known = await resolveWorkplace(listed, profile, false);
+      // (it may have just stored the place the posting names)
+      const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
       if (!needsLookup(row) || tried.has(id)) {
-        if (known) updateBusMinutes(profile, row, known);
+        if (known) {
+          // A score given again sets the distance to the town's centre (pipeline.ts): back to the workplace
+          updateDistance(profile, row, known);
+          updateBusMinutes(profile, row, known);
+        }
         continue;
       }
       tried.add(id);

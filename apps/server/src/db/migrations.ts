@@ -340,6 +340,18 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       }
     },
   },
+  {
+    version: 12,
+    name: 'the branch near the place a posting names',
+    up: (db) => {
+      // The district or village of the area a posting names (workplace.ts), and the key of the employer's branch there
+      // in companies (company.ts findBranch)
+      addColumn(db, 'jobs', 'place_name', 'TEXT');
+      addColumn(db, 'jobs', 'place_lat', 'REAL');
+      addColumn(db, 'jobs', 'place_lon', 'REAL');
+      addColumn(db, 'jobs', 'branch_key', 'TEXT');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

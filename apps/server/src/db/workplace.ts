@@ -28,6 +28,18 @@ export interface WorkplaceRow {
   company_lon: number | null;
   company_lookup_v: number | null;
   company_checked_at: string | null;
+  place_name: string | null;
+  place_lat: number | null;
+  place_lon: number | null;
+  branch_key: string | null;
+  branch_found: number | null;
+  branch_address: string | null;
+  branch_lat: number | null;
+  branch_lon: number | null;
+  branch_lookup_v: number | null;
+  branch_checked_at: string | null;
+  distance_km: number | null;
+  distance_precise: number;
   bus_minutes: number | null;
   bus_walk: number;
   bus_key: string | null;
@@ -39,8 +51,12 @@ const WORKPLACE_SELECT = `
   SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.full_text, j.company_key, j.part_time,
          m.work_address, m.work_lat, m.work_lon, j.posting_address, j.posting_lat, j.posting_lon, j.posting_checked_at,
          c.found AS company_found, c.address AS company_address, c.lat AS company_lat, c.lon AS company_lon,
-         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_walk, m.bus_key, m.score
-  FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key`;
+         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_walk, m.bus_key, m.score,
+         j.place_name, j.place_lat, j.place_lon, j.branch_key, b.found AS branch_found, b.address AS branch_address,
+         b.lat AS branch_lat, b.lon AS branch_lon, b.lookup_v AS branch_lookup_v, b.checked_at AS branch_checked_at,
+         m.distance_km, m.distance_precise
+  FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key
+  LEFT JOIN companies b ON b.key = j.branch_key`;
 
 export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow | undefined {
   return db.prepare(`${WORKPLACE_SELECT} WHERE m.job_id = ? AND m.profile_id = ?`).get(jobId, profileId) as WorkplaceRow | undefined;
@@ -52,6 +68,12 @@ export function workplaceCandidates(profileId: string, minScore: number): Workpl
     `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.score >= ? AND m.user_state != 'hidden'
      ORDER BY m.score DESC, j.first_seen_at DESC`,
   ).all(profileId, minScore) as unknown as WorkplaceRow[];
+}
+
+/** The district or village of the area the posting names (null: none), for the workplace and the lists */
+export function setJobPlace(jobId: string, place: { name: string; lat: number; lon: number } | null): void {
+  db.prepare('UPDATE jobs SET place_name = ?, place_lat = ?, place_lon = ? WHERE id = ?')
+    .run(place?.name ?? null, place?.lat ?? null, place?.lon ?? null, jobId);
 }
 
 export function setPostingAddress(jobId: string, address: string | null, coords: { lat: number; lon: number } | null): void {

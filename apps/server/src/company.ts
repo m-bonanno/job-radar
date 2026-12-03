@@ -7,7 +7,8 @@ import {
 } from './about.ts';
 import { braveDue, braveKey } from './settings.ts';
 import {
-  companyInfosLike, companyPostings, getCompany, getCompanyInfo, hidesEmployers, normalize, saveCompany, saveCompanyInfo, setJobCompanyKey,
+  companyInfosLike, companyPostings, getCompany, getCompanyInfo, hidesEmployers, normalize, saveCompany, saveCompanyInfo, setJobBranchKey,
+  setJobCompanyKey,
   type JobRow,
 } from './db.ts';
 import {
@@ -15,6 +16,7 @@ import {
 } from './geo.ts';
 import { REMOTE } from './filters.ts';
 import { log } from './log.ts';
+import { mentionsPlace, type PlacePoint } from './text.ts';
 
 // Company background check from open data, used to spot vague or fake postings:
 // - OpenStreetMap (Nominatim): is there a business with this name in the town?
@@ -66,19 +68,36 @@ export function sameName(company: string, osmName: string, where = ''): boolean 
 // Streets, towns and areas share names with companies ("Via Rossi", "Rho"): not a business
 const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natural', 'waterway', 'railway']);
 
-/** Lookups made with an older method are done again when they found nothing (v2 could pick a far-away branch: redone) */
-const LOOKUP_VERSION = 3;
+/**
+ * Lookups made with an older method are done again (v2 could pick a far-away branch; v3 picked one of a chain's
+ * branches in the town)
+ */
+export const LOOKUP_VERSION = 4;
+/** Hits with the same name further apart than this (km) are a chain's branches, not one place */
+const ONE_SITE_KM = 1;
 /** A business found by name alone must be this close to the job's town or district centre (km) */
 const NEAR_AREA_KM = 6;
 
+/** Same name on the map, legal forms and filler words aside ("EuroSpin" and "Eurospin") */
+const mapName = (name: string) => normalize(name).split(' ').filter((t) => !NOISE.has(t)).join(' ');
+
 /**
  * Nominatim searches: "<company>, <town>", then the name alone around the job's town (a business
- * listed with another town or none); throws when the service doesn't answer properly (not cached then)
+ * listed with another town or none); throws when the service doesn't answer properly (not cached then).
+ * A chain (branches of the same name over 1 km apart in the town) is `several`: no one place is the workplace.
  */
-async function lookup(company: string, where: string, area: Coords | null, priority: MapPriority): Promise<NominatimHit | undefined> {
+async function lookup(company: string, where: string, area: Coords | null, priority: MapPriority): Promise<{ hit: NominatimHit; several: boolean } | undefined> {
   const ok = (h: NominatimHit) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where);
-  const hit = (await nominatim(`${company}, ${where}`, 5, undefined, priority)).find(ok);
-  if (hit) return hit;
+  const hits = (await nominatim(`${company}, ${where}`, 10, undefined, priority)).filter(ok);
+  const hit = hits[0];
+  if (hit) {
+    const at = coordsOf(hit);
+    const several = at !== null && hits.some((h) => {
+      const c = coordsOf(h);
+      return c !== null && mapName(h.name!) === mapName(hit.name!) && haversineKm(at, c) > ONE_SITE_KM;
+    });
+    return { hit, several };
+  }
   // By name alone only near the job's area, and only when it is one place: a chain with several
   // shops would be a guess
   if (!area) return undefined;
@@ -87,8 +106,86 @@ async function lookup(company: string, where: string, area: Coords | null, prior
     return ok(h) && c !== null && haversineKm(c, area) <= NEAR_AREA_KM;
   });
   const first = coordsOf(near[0]);
-  if (!first || near.some((h) => haversineKm(first, coordsOf(h) ?? first) > 1)) return undefined;
-  return near[0];
+  if (!first || near.some((h) => haversineKm(first, coordsOf(h) ?? first) > ONE_SITE_KM)) return undefined;
+  return { hit: near[0]!, several: false };
+}
+
+/** A branch is looked for within this distance (km) of the place a posting names */
+const BRANCH_KM = 2.5;
+/** Words naming a kind of business, not a company: a name made only of them says nothing about which shop it is */
+const GENERIC = new Set([
+  'bar', 'caffe', 'caffetteria', 'pizzeria', 'ristorante', 'trattoria', 'osteria', 'pub', 'bistrot', 'hotel', 'albergo',
+  'farmacia', 'parafarmacia', 'supermercato', 'supermarket', 'market', 'minimarket', 'negozio', 'store', 'shop', 'outlet',
+  'boutique', 'studio', 'centro', 'servizi', 'service', 'agenzia', 'impresa', 'azienda', 'cooperativa', 'coop', 'panificio',
+  'forno', 'pasticceria', 'gelateria', 'macelleria', 'ottica', 'profumeria', 'tabaccheria', 'edicola', 'lavanderia',
+  'officina', 'autofficina', 'palestra', 'scuola', 'clinica', 'residenza', 'casa', 'ristorazione', 'catering', 'pulizie',
+  'costruzioni', 'edile', 'logistica', 'trasporti', 'magazzino', 'abbigliamento', 'calzature', 'arredamento', 'mobili',
+  'ferramenta', 'elettronica',
+]);
+
+/** A name the map can tell a shop by: some word that isn't a kind of business, and not too short */
+export function branchSearchable(company: string): boolean {
+  const name = mapName(company);
+  return name.length >= 4 && name.split(' ').some((t) => !GENERIC.has(t));
+}
+
+/**
+ * Of the map's hits for a company around a place, its branch there: named like the company (the company's name
+ * in the shop's, or the shop's in the company's), within BRANCH_KM; one whose address names the place first, then
+ * the nearest
+ */
+export function pickBranch(company: string, place: PlacePoint, hits: NominatimHit[]): NominatimHit | undefined {
+  const name = mapName(company);
+  const named = (h: NominatimHit) => {
+    const shop = mapName(h.name ?? '');
+    return shop.length >= 4 && (` ${shop} `.includes(` ${name} `) || ` ${name} `.includes(` ${shop} `));
+  };
+  const near = hits
+    .map((h) => ({ h, c: coordsOf(h) }))
+    .filter((x): x is { h: NominatimHit; c: Coords } => x.c !== null && !NOT_A_BUSINESS.has(x.h.category ?? '') && named(x.h)
+      && haversineKm(x.c, place) <= BRANCH_KM)
+    .map((x) => ({ ...x, km: haversineKm(x.c, place), here: mentionsPlace(x.h.display_name, place.name) }))
+    .sort((a, b) => Number(b.here) - Number(a.here) || a.km - b.km);
+  return near[0]?.h;
+}
+
+/** "EuroSpin, Via Bonfadini, Santa Giulia, Milano": the first parts of the map's description */
+const shortAddress = (hit: NominatimHit) => hit.display_name.split(',').slice(0, 5).join(',').trim();
+
+/**
+ * The employer's branch nearest the place a posting names (a district or village of the area), on the map: for a
+ * chain, or a business the map doesn't know in the town as a whole. Cached under its own key, which the job
+ * carries (branch_key). Never for staffing agencies, jobs published for an unnamed employer, remote work, or names
+ * the map can't tell a shop by (branchSearchable). Null when none is known.
+ */
+export async function findBranch(job: JobRow, defaultTown: string, place: PlacePoint, osmLookups: boolean, priority: MapPriority = 'background'): Promise<{ address: string | null; coords: Coords } | null> {
+  const { employer, publisher, remote, where } = employerKey(job, defaultTown);
+  if (!employer || publisher || remote || isStaffingAgency(employer) || !branchSearchable(employer)) {
+    setJobBranchKey(job.id, null);
+    return null;
+  }
+  const key = `branch|${normalize(employer)}|${normalize(place.name)}|${normalize(where)}`;
+  setJobBranchKey(job.id, key);
+  let cached = getCompany(key);
+  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000 || cached.lookup_v < LOOKUP_VERSION;
+  if (stale && osmLookups && osmEnabled()) {
+    try {
+      const hit = pickBranch(employer, place, await nominatim(mapName(employer), 10, viewboxAround(place, BRANCH_KM), priority));
+      saveCompany({
+        key,
+        found: hit ? 1 : 0,
+        osm_name: hit?.name ?? null,
+        osm_type: hit?.type ?? null,
+        address: hit ? shortAddress(hit) : null,
+        lat: coordsOf(hit)?.lat ?? null,
+        lon: coordsOf(hit)?.lon ?? null,
+      }, LOOKUP_VERSION);
+      cached = getCompany(key);
+    } catch (err) {
+      log('[company]', err instanceof Error ? err.message : err);
+    }
+  }
+  return cached?.found === 1 && cached.lat !== null && cached.lon !== null ? { address: cached.address, coords: { lat: cached.lat, lon: cached.lon } } : null;
 }
 
 /** A website that couldn't be read is not tried again for this long */
@@ -283,22 +380,21 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
   setJobCompanyKey(job.id, key);
 
   let cached = getCompany(key);
-  // (found before positions were stored: looked up again for its coordinates)
-  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000
-    || (cached.found === 1 && cached.lat === null) || (cached.found === 0 && cached.lookup_v < LOOKUP_VERSION)
-    || cached.lookup_v === 2;
+  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000 || cached.lookup_v < LOOKUP_VERSION;
   if (stale && osmLookups && !remote && osmEnabled()) {
     try {
       const area = job.location ? await placeCoords(job.location, undefined, priority) : null;
-      const hit = await lookup(employer, where, area, priority);
+      const found = await lookup(employer, where, area, priority);
+      // A chain: on the map (its name and kind say so), but no single address or position for the workplace
+      const one = found && !found.several ? found.hit : undefined;
       saveCompany({
         key,
-        found: hit ? 1 : 0,
-        osm_name: hit?.name ?? null,
-        osm_type: hit?.type ?? null,
-        address: hit ? hit.display_name.split(',').slice(0, 5).join(',').trim() : null,
-        lat: coordsOf(hit)?.lat ?? null,
-        lon: coordsOf(hit)?.lon ?? null,
+        found: found ? 1 : 0,
+        osm_name: found?.hit.name ?? null,
+        osm_type: found?.hit.type ?? null,
+        address: one ? shortAddress(one) : null,
+        lat: coordsOf(one)?.lat ?? null,
+        lon: coordsOf(one)?.lon ?? null,
       }, LOOKUP_VERSION);
       cached = getCompany(key);
     } catch (err) {
@@ -347,7 +443,11 @@ export function describeCheck(check: CompanyCheck | null, anonymous: string | nu
     lines.push(`Published by: ${check.publisher}, a recruiter, agency or job platform publishing for other businesses `
       + '(many postings for different businesses are expected from it).');
   }
-  if (check.name && check.osm?.found) lines.push(`OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`);
+  if (check.name && check.osm?.found) {
+    lines.push(check.osm.address
+      ? `OpenStreetMap: found "${check.osm.name}" (${check.osm.type}) at ${check.osm.address}.`
+      : `OpenStreetMap: found "${check.osm.name}" (${check.osm.type}), with several branches in the town.`);
+  }
   const info = check.info ? describeInfo(check.info) : [];
   if (info.length) lines.push(...info);
   // Brave's results are not kept (its terms), only the summary made from them

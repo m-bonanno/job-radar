@@ -233,6 +233,8 @@ export interface Match {
   workAddress: string | null;
   /** Where the workplace position comes from ('area': only the town or district) */
   workSource: WorkplaceSource;
+  /** The district or village of the area the posting names ("Santa Giulia"), when it names one */
+  workArea: string | null;
   /** Door-to-door minutes by bus with the profile's usual hours, when computed (on foot when busWalk) */
   busMinutes: number | null;
   /** The bus minutes are to the centre of the job's town (the posting gives no address) */
@@ -595,7 +597,9 @@ export interface CompanyRefreshPlan {
 export type TransitDay = 'weekday-school' | 'weekday-holiday' | 'saturday' | 'sunday';
 
 /** Where the workplace position comes from, most reliable first */
-export type WorkplaceSource = 'manual' | 'company' | 'posting' | 'area';
+/** How the workplace was found: typed by the user, the company on the map, written in the posting, the employer's
+ * branch near the place the posting names (on the map), or only the area (that place's or the town's centre) */
+export type WorkplaceSource = 'manual' | 'company' | 'posting' | 'branch' | 'area';
 
 export interface WalkLeg {
   kind: 'walk';

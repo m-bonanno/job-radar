@@ -84,6 +84,9 @@ describe('showDistance', () => {
   it('keeps it for another town', () => {
     assert.ok(showDistance({ distanceKm: 13, distancePrecise: false, location: 'Rho (MI)' }, profile));
   });
+  it('keeps it to the district the posting names, in the home\'s own town too', () => {
+    assert.ok(showDistance({ distanceKm: 1.2, distancePrecise: false, location: 'Milano', workArea: 'Lambrate' }, profile));
+  });
 });
 
 describe('travel', () => {

@@ -45,6 +45,14 @@ function sameCard(a: CardProps, b: CardProps): boolean {
   return a.now === b.now || cardClock(a.m, a.now) === cardClock(b.m, b.now);
 }
 
+/** Where the card's distance is measured to, for its tooltip */
+function distanceTo(m: Match): string {
+  if (m.workSource === 'branch') return `fino al punto vendita dell'azienda più vicino a ${m.workArea ?? 'la zona indicata'}`;
+  if (m.distancePrecise) return "fino alla sede dell'azienda";
+  if (m.workArea) return `fino al centro di ${m.workArea}, la zona che l'annuncio indica: non dice dove di preciso`;
+  return "fino al centro del paese: l'annuncio non dice dove di preciso";
+}
+
 export const JobCard = memo(function JobCard(props: CardProps) {
   const { m, profile, onChange, onOpen, now, startOpen } = props;
   const [open, setOpen] = useState(startOpen ?? false);
@@ -61,7 +69,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // Distance only where it means something (not the centre of Milano for someone living near it)
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
-    <Tip tabbable={false} key="km" text={`In linea d'aria da casa, ${m.distancePrecise ? "fino alla sede dell'azienda" : "fino al centro del paese: l'annuncio non dice dove di preciso"}.`}>
+    <Tip tabbable={false} key="km" text={`In linea d'aria da casa, ${distanceTo(m)}.`}>
       {m.distancePrecise ? '' : 'circa '}{formatKm(km)}
     </Tip>
   );
@@ -78,7 +86,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
       <Icon d={ICON.bike} /> circa {bikeMin} min
     </Tip>
   );
-  const centre = m.location?.split(/[,(]/)[0]?.trim() ?? 'quel paese';
+  // The district the posting names, else its town
+  const centre = m.workArea ?? m.location?.split(/[,(]/)[0]?.trim() ?? 'quel paese';
   const bus = m.busMinutes !== null && usesTravel(profile, 'bus') && (m.busWalk ? (
     <Tip tabbable={false} key="bus" className="bus-time" text={`A piedi da casa ${m.busApprox ? `al centro di ${centre}` : 'alla sede'}: con l'autobus non si fa prima. Il percorso è in Dettagli → Come arrivare.`}>
       <Icon d={ICON.walk} /> {m.busApprox ? 'circa ' : ''}{m.busMinutes} min a piedi
