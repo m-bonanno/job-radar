@@ -1,6 +1,6 @@
 import type { Profile, RatingReason, SourceId, TasteSummary } from '../../../shared/types.ts';
 
-export type { MatchStatus, PollSkip, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
+export type { HomePrecision, MatchStatus, PollSkip, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
 
 /** A posting as returned by a source, before it is stored */
 export interface RawJob {

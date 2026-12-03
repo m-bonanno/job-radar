@@ -1,8 +1,8 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, ListSort, Match, QuickFilter, RatingReason, Shift,
-  TransitDay,
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, ListSort, Match, QuickFilter, RatingReason,
+  Shift, TransitDay,
 } from './types.ts';
 import { ALBO_AGENCIES } from './agencies.ts';
 import { writtenPay } from './pay.ts';
@@ -154,6 +154,48 @@ export type JobRole = (typeof JOB_ROLES)[number];
 /** "6,4 km" under 10 km, "23 km" from there */
 export function formatKm(km: number): string {
   return km < 10 ? `${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : `${Math.round(km)} km`;
+}
+
+/** Where a home in Italy can be: a pasted point outside it is a typo or swapped numbers */
+export const ITALY_BOUNDS = { south: 35, north: 47.5, west: 6, east: 19 } as const;
+
+const inItaly = (lat: number, lon: number) =>
+  lat >= ITALY_BOUNDS.south && lat <= ITALY_BOUNDS.north && lon >= ITALY_BOUNDS.west && lon <= ITALY_BOUNDS.east;
+
+/** A home point in Italy, or an Italian sentence saying what is wrong with it */
+export function checkCoords(lat: number, lon: number): { lat: number; lon: number } | string {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return 'Coordinate mancanti';
+  if (inItaly(lat, lon)) return { lat, lon };
+  if (inItaly(lon, lat)) return 'Le coordinate sembrano invertite: prima la latitudine (es. 45.46), poi la longitudine (es. 9.19)';
+  return 'Questo punto non è in Italia: controlla le coordinate';
+}
+
+/**
+ * The home's point from what the person pasted: "45.4642, 9.1900" as a maps app copies it (also with spaces, or a
+ * maps link holding "@45.4642,9.19" or "query=45.4642,9.19"). An Italian sentence explaining the problem otherwise.
+ */
+export function parseCoords(text: string): { lat: number; lon: number } | string {
+  const m = /(-?\d{1,2}\.\d+)\s*(?:,|\s)\s*(-?\d{1,3}\.\d+)/.exec(text.replace(/%2C/gi, ','));
+  if (!m) return 'Scrivi le due coordinate con il punto per i decimali, separate da una virgola: es. 45.4642, 9.1900';
+  return checkCoords(Number(m[1]), Number(m[2]));
+}
+
+/** Under the home address: what a lookup that didn't find the house means for the distances (null: nothing to say) */
+export function homePrecisionNote(home: { precision?: HomePrecision; pinned?: boolean } | undefined): string | null {
+  if (!home || home.pinned) return null;
+  if (home.precision === 'street') {
+    return 'Trovata solo la via, non il numero civico: distanze e minuti a piedi possono sbagliare di qualche centinaio di metri. Correggi il punto qui sotto.';
+  }
+  if (home.precision === 'area') {
+    return 'Trovata solo la zona, non la casa: le distanze possono sbagliare anche di più di un chilometro. Correggi il punto qui sotto.';
+  }
+  return null;
+}
+
+/** "Il punto si è spostato di 210 m" / "di 1,3 km"; null when it hardly moved or there was none before */
+export function homeMoveText(meters: number | null): string | null {
+  if (meters === null || meters < 10) return null;
+  return `Il punto si è spostato di ${meters < 1000 ? `${Math.round(meters / 10) * 10} m` : formatKm(Math.round(meters / 100) / 10)}.`;
 }
 
 /**

@@ -2,7 +2,7 @@ import { config, USER_AGENT } from './config.ts';
 import { getPlace, normalize, savePlace } from './db.ts';
 import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
 import { throttle } from './sources/http.ts';
-import type { Profile } from './types.ts';
+import type { HomePrecision, Profile } from './types.ts';
 import { log } from './log.ts';
 
 // Positions from OpenStreetMap (Nominatim) and straight-line distances.
@@ -31,6 +31,9 @@ export interface NominatimHit {
   name?: string;
   category?: string;
   type?: string;
+  /** 30: a house or building; 26-27: a street; lower: a postcode, district, town or wider */
+  place_rank?: number;
+  addresstype?: string;
   display_name: string;
   lat: string;
   lon: string;
@@ -82,12 +85,19 @@ export function coordsOf(hit: Pick<NominatimHit, 'lat' | 'lon'> | undefined): Co
   return hit && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
 }
 
+/** How closely a Nominatim hit places an address: the house, only its street, or a wider area */
+export function precisionOf(hit: Pick<NominatimHit, 'place_rank' | 'addresstype'>): HomePrecision {
+  if (hit.addresstype === 'road') return 'street';
+  const rank = hit.place_rank ?? 0;
+  return rank >= 28 ? 'house' : rank >= 26 ? 'street' : 'area';
+}
+
 /** The home address (asked for once, when it is set). Null when not found; throws when the service is down. */
-export async function geocodeAddress(address: string): Promise<(Coords & { found: string }) | null> {
+export async function geocodeAddress(address: string): Promise<(Coords & { found: string; precision: HomePrecision }) | null> {
   const hit = (await nominatim(address, 1, undefined, 'user'))[0];
   const coords = coordsOf(hit);
   // "Via Roma, Centro, Milano, Lombardia, 20121, Italia" without the country
-  return coords && hit ? { ...coords, found: hit.display_name.replace(/,\s*Italia$/, '') } : null;
+  return coords && hit ? { ...coords, found: hit.display_name.replace(/,\s*Italia$/, ''), precision: precisionOf(hit) } : null;
 }
 
 /**
@@ -176,11 +186,15 @@ export async function locateHome(profile: Profile, before: Profile | undefined):
   delete home.lat;
   delete home.lon;
   delete home.found;
+  delete home.precision;
+  delete home.pinned;
   const known = before?.home;
   if (known?.address === home.address && known.lat !== undefined && known.lon !== undefined) {
     home.lat = known.lat;
     home.lon = known.lon;
     if (known.found) home.found = known.found;
+    if (known.precision) home.precision = known.precision;
+    if (known.pinned) home.pinned = true;
     return undefined;
   }
   try {
@@ -189,9 +203,26 @@ export async function locateHome(profile: Profile, before: Profile | undefined):
     home.lat = place.lat;
     home.lon = place.lon;
     home.found = place.found;
+    home.precision = place.precision;
     return undefined;
   } catch (err) {
     log('[geo] home:', err instanceof Error ? err.message : err);
     return MAPS_DOWN;
   }
+}
+
+/**
+ * The person placed their home's point themselves (their phone's position, or coordinates they pasted): it replaces
+ * what the lookup found, and nothing is looked up. Returns how many metres the point moved (null: there was none).
+ */
+export function pinHome(profile: Profile, at: Coords): number | null {
+  const home = profile.home;
+  if (!home) throw new Error('no home address');
+  const was = homeCoords(profile);
+  home.lat = at.lat;
+  home.lon = at.lon;
+  home.pinned = true;
+  delete home.found;
+  delete home.precision;
+  return was ? Math.round(haversineKm(was, at) * 1000) : null;
 }
