@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import type { ApiError } from '../../../shared/api.ts';
 import { accessHook } from './access.ts';
 import { config } from './config.ts';
 import { matchRoutes } from './routes/matches.ts';
@@ -44,7 +45,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   if (existsSync(config.webDist)) {
     await app.register(fastifyStatic, { root: config.webDist });
     app.setNotFoundHandler((req, reply) =>
-      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'not found' }) : reply.sendFile('index.html'),
+      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'not found' } satisfies ApiError) : reply.sendFile('index.html'),
     );
   }
   return app;

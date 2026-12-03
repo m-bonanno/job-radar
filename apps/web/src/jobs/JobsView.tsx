@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import type { ExportQuery } from '../../../../shared/api.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile, type QuickFilter } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
@@ -284,7 +285,7 @@ export function JobsView(props: {
       {(view === 'saved' || view === 'applied') && list.length > 0 && (
         <p className="export-row">
           <a className="btn ghost" download
-            href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' })}`}
+            href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' } satisfies ExportQuery)}`}
             title="Annunci salvati e candidature in un file da aprire con Excel o LibreOffice">
             <Icon d={ICON.file} /> Esporta salvati e candidature (CSV)
           </a>

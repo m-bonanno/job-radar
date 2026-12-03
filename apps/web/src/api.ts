@@ -1,81 +1,86 @@
-import type { Application, AppSettings, ArchiveBucket, ArchivePage, AreaPlaces, CompanyRefreshPlan, CompanyRefreshScope, CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, SettingsUpdate, PollResult, PollSkip, Profile, QuickFilter, RouteResult, Status, TelegramChat, TransitDay, UserState } from '../../../shared/types.ts';
+import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
+import type { ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, Profile, QuickFilter, SettingsUpdate, SourceId, TransitDay, UserState } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (init?.body) headers.set('Content-Type', 'application/json');
+/** The request argument: optional for a route with nothing to send */
+type Args<K extends ApiRoute> = object extends ApiRequest<K> ? [req?: ApiRequest<K>] : [req: ApiRequest<K>];
+
+/** One API call, by its key in ApiRoutes: path parameters filled in, query string and JSON body when it has them */
+async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<ApiReply<K>> {
+  const { params, query, body } = (req ?? {}) as {
+    params?: Record<string, string>; query?: Record<string, string | number | undefined>; body?: unknown;
+  };
+  const [method, pattern] = route.split(' ') as [string, string];
+  let path = pattern.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params![name]!));
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) search.set(k, String(v));
+  if (query) path += `?${search}`;
+  const headers = new Headers();
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
   let res: Response;
   try {
-    res = await fetch(path, { ...init, headers });
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     // "Failed to fetch": the server is off, restarting, or the network is down
     throw new Error('Job Radar non risponde: forse si sta riavviando o il computer è spento. Riprova tra poco.');
   }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
-  return body as T;
+  const answer = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((answer as Partial<ApiError>).error ?? `HTTP ${res.status}`);
+  return answer as ApiReply<K>;
 }
 
-const enc = encodeURIComponent;
-const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+/** A job's path parameters */
+const job = (m: Match) => ({ profileId: m.profileId, jobId: m.jobId });
 
 export const api = {
-  profiles: () => call<Profile[]>('/api/profiles'),
-  saveProfile: (p: Profile) =>
-    call<Profile & { searchStarted?: boolean; skipped?: PollSkip[]; homeWarning?: string }>(`/api/profiles/${enc(p.id)}`, { method: 'PUT', body: JSON.stringify(p) }),
-  rescore: (id: string) => call<{ count: number }>(`/api/profiles/${enc(id)}/rescore`, { method: 'POST' }),
-  deleteProfile: (id: string) => call<{ ok: true }>(`/api/profiles/${enc(id)}`, { method: 'DELETE' }),
-  createProfile: (body: { name: string; town: string; queries: string[] }) => call<Profile>('/api/profiles', post(body)),
+  profiles: () => call('GET /api/profiles'),
+  saveProfile: (p: Profile) => call('PUT /api/profiles/:id', { params: { id: p.id }, body: p }),
+  rescore: (id: string) => call('POST /api/profiles/:id/rescore', { params: { id } }),
+  deleteProfile: (id: string) => call('DELETE /api/profiles/:id', { params: { id } }),
+  createProfile: (body: ApiBody<'POST /api/profiles'>) => call('POST /api/profiles', { body }),
   /** PDF CV as base64; answers with how many characters of text were read from it */
-  uploadCv: (id: string, fileName: string, data: string) =>
-    call<{ profile: Profile; file: string; chars: number }>(`/api/profiles/${enc(id)}/cv`, post({ fileName, data })),
-  removeCv: (id: string, file: string) => call<Profile>(`/api/profiles/${enc(id)}/cv/remove`, post({ file })),
-  settings: () => call<AppSettings>('/api/settings'),
-  telegramChats: () => call<TelegramChat[]>('/api/telegram/chats'),
-  saveSettings: (patch: SettingsUpdate) => call<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
-  models: () => call<ModelsState>('/api/models'),
-  downloadModel: (id: string) => call<ModelsState>('/api/models/download', post({ id })),
-  cancelDownload: () => call<ModelsState>('/api/models/cancel', { method: 'POST' }),
-  selectModel: (id: string) => call<ModelsState>('/api/models/select', post({ id })),
-  removeModel: (id: string) => call<ModelsState>('/api/models/remove', post({ id })),
+  uploadCv: (id: string, fileName: string, data: string) => call('POST /api/profiles/:id/cv', { params: { id }, body: { fileName, data } }),
+  removeCv: (id: string, file: string) => call('POST /api/profiles/:id/cv/remove', { params: { id }, body: { file } }),
+  settings: () => call('GET /api/settings'),
+  telegramChats: () => call('GET /api/telegram/chats'),
+  saveSettings: (body: SettingsUpdate) => call('PUT /api/settings', { body }),
+  models: () => call('GET /api/models'),
+  downloadModel: (id: string) => call('POST /api/models/download', { body: { id } }),
+  cancelDownload: () => call('POST /api/models/cancel'),
+  selectModel: (id: string) => call('POST /api/models/select', { body: { id } }),
+  removeModel: (id: string) => call('POST /api/models/remove', { body: { id } }),
   /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
-  areas: (profileId: string) => call<AreaPlaces>(`/api/areas?profile=${enc(profileId)}`),
+  areas: (profile: string) => call('GET /api/areas', { query: { profile } }),
   /** Adds a posting by hand (text and/or link); answers with its card and what was checked */
-  addJob: (profileId: string, body: { text: string; url: string }) =>
-    call<{ match: Match; notes: string[] }>(`/api/profiles/${enc(profileId)}/jobs`, post(body)),
+  addJob: (id: string, body: ApiBody<'POST /api/profiles/:id/jobs'>) => call('POST /api/profiles/:id/jobs', { params: { id }, body }),
   /** Has the local AI write a cover letter for this job (can take a minute) */
-  writeLetter: (m: Match, style: LetterStyle) => call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, post(style)),
-  saveLetter: (m: Match, letter: Pick<CoverLetter, 'subject' | 'email' | 'message'>) =>
-    call<CoverLetter>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/letter`, { method: 'PUT', body: JSON.stringify(letter) }),
+  writeLetter: (m: Match, body: LetterStyle) => call('POST /api/matches/:profileId/:jobId/letter', { params: job(m), body }),
+  saveLetter: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/letter'>) =>
+    call('PUT /api/matches/:profileId/:jobId/letter', { params: job(m), body }),
   /** Saved jobs, applications and "Da vedere", whole */
-  matches: (profileId: string) => call<MatchList>(`/api/matches?profile=${enc(profileId)}`),
+  matches: (profile: string) => call('GET /api/matches', { query: { profile } }),
   /** One page of an archive list with the list's filters (limit 0: only how many there are) */
-  archive: (profileId: string, q: {
+  archive: (profile: string, { query, quick, ...q }: {
     bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; query: string;
     quick: readonly QuickFilter[]; offset: number; limit: number;
-  }) => call<ArchivePage>(`/api/matches/archive?${new URLSearchParams({
-    profile: profileId, bucket: q.bucket, sort: q.sort, track: q.track, place: q.place, maxKm: String(q.maxKm), q: q.query,
-    quick: q.quick.join(','), offset: String(q.offset), limit: String(q.limit),
-  })}`),
+  }) => call('GET /api/matches/archive', { query: { profile, ...q, q: query, quick: quick.join(',') } }),
   /** One match with the full description */
-  match: (profileId: string, jobId: string) => call<Match>(`/api/matches/${enc(profileId)}/${enc(jobId)}`),
-  setState: (m: Match, userState: UserState) =>
-    call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}`, { method: 'PATCH', body: JSON.stringify({ userState }) }),
+  match: (profileId: string, jobId: string) => call('GET /api/matches/:profileId/:jobId', { params: { profileId, jobId } }),
+  setState: (m: Match, userState: UserState) => call('PATCH /api/matches/:profileId/:jobId', { params: job(m), body: { userState } }),
   /** Date, stage and notes of an application */
-  setApplication: (m: Match, app: Pick<Application, 'at' | 'stage' | 'notes'>) =>
-    call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/application`, { method: 'PUT', body: JSON.stringify(app) }),
+  setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
+    call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),
   /** Bus itineraries home → work and back (computed on the server, on this PC) */
   route: (m: Match, q: { day: TransitDay; start: string; end: string }) =>
-    call<RouteResult>(`/api/route?${new URLSearchParams({ profile: m.profileId, job: m.jobId, ...q })}`),
+    call('GET /api/route', { query: { profile: m.profileId, job: m.jobId, ...q } }),
   /** Workplace address typed by the user ('' removes it) */
-  setWorkplace: (m: Match, address: string) =>
-    call<Match>(`/api/matches/${enc(m.profileId)}/${enc(m.jobId)}/workplace`, { method: 'PUT', body: JSON.stringify({ address }) }),
-  status: () => call<Status>('/api/status'),
-  poll: (source?: string) => call<PollResult>('/api/poll', post({ source })),
-  companyRefreshPlan: () => call<CompanyRefreshPlan>('/api/companies/refresh'),
-  startCompanyRefresh: (scope: CompanyRefreshScope) => call<{ started: number }>('/api/companies/refresh', post({ scope })),
-  resend: (profileId: string, opts: { jobId?: string; days?: number; limit?: number } = {}) =>
-    call<{ count: number; alreadyThere: number }>('/api/telegram/resend', post({ profileId, ...opts })),
-  testTelegram: (profileId: string, jobId?: string) => call<{ ok: true }>('/api/telegram/test', post({ profileId, jobId })),
+  setWorkplace: (m: Match, address: string) => call('PUT /api/matches/:profileId/:jobId/workplace', { params: job(m), body: { address } }),
+  status: () => call('GET /api/status'),
+  poll: (source?: SourceId) => call('POST /api/poll', { body: { source } }),
+  companyRefreshPlan: () => call('GET /api/companies/refresh'),
+  startCompanyRefresh: (scope: CompanyRefreshScope) => call('POST /api/companies/refresh', { body: { scope } }),
+  resend: (profileId: string, opts: Omit<ApiBody<'POST /api/telegram/resend'>, 'profileId'> = {}) =>
+    call('POST /api/telegram/resend', { body: { profileId, ...opts } }),
+  testTelegram: (profileId: string, jobId?: string) => call('POST /api/telegram/test', { body: { profileId, jobId } }),
 };

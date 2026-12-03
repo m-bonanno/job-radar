@@ -1,4 +1,138 @@
-import type { Activity, Match } from './types.ts';
+import type {
+  Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, CompanyRefreshPlan, CompanyRefreshScope,
+  CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, PollResult, PollSkip, Profile, RouteResult,
+  SettingsUpdate, SourceId, Status, TelegramChat, TransitDay, UserState,
+} from './types.ts';
+
+// ---- The JSON API ---------------------------------------------------------------------------------------------
+
+/**
+ * Every JSON call of the API, keyed by "METHOD /path" as the server registers it (`:name` parts are path
+ * parameters): the query string and the body the web sends, and the reply when it works. The server types its
+ * handlers with ServerRoute (routes/*.ts), the web calls them by key (apps/web/src/api.ts), so a change on one side
+ * fails the typecheck on the other. Every failure answers ApiError with a 4xx or 5xx code.
+ */
+export interface ApiRoutes {
+  // Profiles (routes/profiles.ts)
+  'GET /api/profiles': { reply: Profile[] };
+  /** A new profile from the few things asked when creating it */
+  'POST /api/profiles': { body: { name: string; town: string; queries: string[] }; reply: Profile };
+  /** searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why */
+  'PUT /api/profiles/:id': {
+    body: Profile;
+    reply: Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string };
+  };
+  'DELETE /api/profiles/:id': { reply: { ok: true } };
+  /** A PDF CV as base64; chars: how many characters of text were read from it */
+  'POST /api/profiles/:id/cv': { body: { fileName: string; data: string }; reply: { profile: Profile; file: string; chars: number } };
+  'POST /api/profiles/:id/cv/remove': { body: { file: string }; reply: Profile };
+  /** Every job of the profile scored again: how many */
+  'POST /api/profiles/:id/rescore': { reply: { count: number } };
+  /** A posting added by hand (text and/or link): its card and what was checked */
+  'POST /api/profiles/:id/jobs': { body: { text: string; url: string }; reply: { match: Match; notes: string[] } };
+  /** Districts and nearby towns of the profile's town */
+  'GET /api/areas': { query: { profile: string }; reply: AreaPlaces };
+
+  // Jobs (routes/matches.ts)
+  /** No profile: the first one */
+  'GET /api/matches': { query: { profile?: string }; reply: MatchList };
+  /** One page of an archive list (limit 0: only the counts) */
+  'GET /api/matches/archive': {
+    query: {
+      profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number;
+      /** Words to look for */
+      q: string;
+      /** The quick filters on, comma-separated */
+      quick: string;
+      offset: number; limit: number;
+    };
+    reply: ArchivePage;
+  };
+  /** One job with the full description */
+  'GET /api/matches/:profileId/:jobId': { reply: Match };
+  'PATCH /api/matches/:profileId/:jobId': { body: { userState: UserState }; reply: Match };
+  /** Written by the local AI (can take a minute) */
+  'POST /api/matches/:profileId/:jobId/letter': { body: LetterStyle; reply: CoverLetter };
+  'PUT /api/matches/:profileId/:jobId/letter': { body: Pick<CoverLetter, 'subject' | 'email' | 'message'>; reply: CoverLetter };
+  'PUT /api/matches/:profileId/:jobId/application': { body: Pick<Application, 'at' | 'stage' | 'notes'>; reply: Match };
+  /** The workplace's address typed by the user ('' removes it) */
+  'PUT /api/matches/:profileId/:jobId/workplace': { body: { address: string }; reply: Match };
+  /** Bus itineraries home → work and back; the day and times default to the profile's commute */
+  'GET /api/route': { query: { profile: string; job: string; day?: TransitDay; start?: string; end?: string }; reply: RouteResult };
+
+  // Impostazioni (routes/settings.ts)
+  'GET /api/settings': { reply: AppSettings };
+  'PUT /api/settings': { body: SettingsUpdate; reply: AppSettings };
+  'GET /api/companies/refresh': { reply: CompanyRefreshPlan };
+  /** started: how many companies are searched again */
+  'POST /api/companies/refresh': { body: { scope: CompanyRefreshScope }; reply: { started: number } };
+  'GET /api/models': { reply: ModelsState };
+  'POST /api/models/download': { body: { id: string }; reply: ModelsState };
+  'POST /api/models/cancel': { reply: ModelsState };
+  'POST /api/models/select': { body: { id: string }; reply: ModelsState };
+  'POST /api/models/remove': { body: { id: string }; reply: ModelsState };
+
+  // Telegram (routes/telegram.ts)
+  'GET /api/telegram/chats': { reply: TelegramChat[] };
+  /** A test message, or one job's alert */
+  'POST /api/telegram/test': { body: { profileId: string; jobId?: string }; reply: { ok: true } };
+  /** One job, or the best ones of the last `days` days, sent again: how many go out, how many were still there */
+  'POST /api/telegram/resend': {
+    body: { profileId: string; jobId?: string; days?: number; limit?: number };
+    reply: { count: number; alreadyThere: number };
+  };
+
+  // «Stato» (routes/status.ts)
+  'GET /api/status': { reply: Status };
+  /** A search started by hand: one source, or every one that is on */
+  'POST /api/poll': { body: { source?: SourceId }; reply: PollResult };
+}
+
+export type ApiRoute = keyof ApiRoutes;
+
+/** What a failed call answers, in Italian for the UI */
+export interface ApiError {
+  error: string;
+}
+
+/** The names of a route's path parameters (`:profileId`, `:jobId`) */
+type ParamName<K extends string> =
+  K extends `${string}:${infer Name}/${infer Rest}` ? Name | ParamName<Rest> : K extends `${string}:${infer Name}` ? Name : never;
+
+export type ApiParams<K extends ApiRoute> = { [N in ParamName<K>]: string };
+
+export type ApiReply<K extends ApiRoute> = ApiRoutes[K]['reply'];
+
+export type ApiBody<K extends ApiRoute> = ApiRoutes[K] extends { body: infer B } ? B : never;
+
+export type ApiQuery<K extends ApiRoute> = ApiRoutes[K] extends { query: infer Q } ? Q : never;
+
+/** What the web passes to call a route: its path parameters, query string and body, the ones it has */
+export type ApiRequest<K extends ApiRoute> =
+  Omit<ApiRoutes[K], 'reply'> & ([ParamName<K>] extends [never] ? unknown : { params: ApiParams<K> });
+
+/** A JSON body as it reaches the server: any field may be missing or of another type until the route checks it */
+type Unchecked<T> = { [P in keyof T]?: unknown } | undefined;
+
+/**
+ * Fastify's route generics for one route (app.get<ServerRoute<'GET /api/status'>>(...)): the reply by status code,
+ * the query string as strings and the body unchecked (the route validates both), the path parameters as given.
+ */
+export type ServerRoute<K extends ApiRoute> = {
+  Params: ApiParams<K>;
+  Querystring: [ApiQuery<K>] extends [never] ? unknown : { [P in keyof ApiQuery<K>]?: string };
+  Body: [ApiBody<K>] extends [never] ? unknown : Unchecked<ApiBody<K>>;
+  Reply: { 200: ApiReply<K>; '4xx': ApiError; '5xx': ApiError };
+};
+
+/** GET /api/export.csv: the saved jobs and applications as a CSV file (a download link, not a JSON call) */
+export interface ExportQuery {
+  profile: string;
+  /** "saved,applied" (the default), or one of the two */
+  states?: string;
+}
+
+// ---- Live updates ---------------------------------------------------------------------------------------------
 
 // The server's live updates (/api/events, Server-Sent Events): each event's name and its data. The server sends
 // them with broadcast() (apps/server/src/events.ts), the web listens with onServerEvent() (hooks/useLiveData.ts).

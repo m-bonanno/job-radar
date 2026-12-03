@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { activityLines, aiState } from '../../../../shared/activity.ts';
-import { api, type Activity, type Profile, type Recap, type SourceHealth, type SourceStatus, type Status } from '../api.ts';
+import { api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -132,7 +132,7 @@ export function StatusView(props: {
   }, [onRefresh]);
   if (!status) return <p className="empty">Caricamento…</p>;
 
-  const poll = (source?: string) => run(async () => {
+  const poll = (source?: SourceId) => run(async () => {
     const { started, skipped } = await api.poll(source);
     onRefresh();
     const names = started.map((id) => SOURCE_LABEL[id] ?? id).join(', ');
