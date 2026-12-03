@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dayStart, daysLeftInMonth, nextDay, TIME_ZONE, weekInMonth, weekResetAt, weeklyShare } from '../src/time.ts';
-import { restartDay, timeUntil } from '../../web/src/lib/format.ts';
 
 describe('spreading a monthly allowance over the weeks', () => {
   it('counts the days left, today included', () => {
@@ -52,25 +51,5 @@ describe('when free limits start again', { skip: TIME_ZONE !== 'Europe/Rome' && 
     assert.equal(weekResetAt('2026-12-09').toISOString(), '2026-12-13T23:00:00.000Z');
     // The last week is cut at the month's end: Monday 28 to Thursday 31, the new month starts a new share
     assert.equal(weekResetAt('2026-12-30').toISOString(), '2026-12-31T23:00:00.000Z');
-  });
-});
-
-describe('how long until a limit restarts, in words', () => {
-  const now = Date.parse('2026-12-03T14:40:00.000Z');
-  const later = (ms: number) => new Date(now + ms).toISOString();
-  it('says days and hours, then hours and minutes, then minutes', () => {
-    assert.equal(timeUntil(later(((3 * 24 + 9) * 60 + 20) * 60_000), now), '3 giorni e 9 ore');
-    assert.equal(timeUntil(later(24 * 3_600_000), now), '1 giorno');
-    assert.equal(timeUntil(later((25 * 60 + 5) * 60_000), now), '1 giorno e 1 ora');
-    assert.equal(timeUntil(later((7 * 60 + 20) * 60_000), now), '7 ore e 20 minuti');
-    assert.equal(timeUntil(later(60 * 60_000), now), '1 ora');
-    assert.equal(timeUntil(later(20 * 60_000 + 30_000), now), '20 minuti');
-    assert.equal(timeUntil(later(1 * 60_000), now), '1 minuto');
-    assert.equal(timeUntil(later(30_000), now), 'meno di un minuto');
-    assert.equal(timeUntil(later(-60_000), now), 'meno di un minuto');
-  });
-
-  it('names the day it restarts on', { skip: Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Europe/Rome' && 'local time' }, () => {
-    assert.equal(restartDay('2026-12-06T23:00:00.000Z'), 'lunedì 7');
   });
 });

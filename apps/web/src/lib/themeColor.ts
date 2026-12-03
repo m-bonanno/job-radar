@@ -1,4 +1,4 @@
-// The browser bar's colour (on a phone, the bar above the page). No DOM types here: tested with the server's tests.
+// The browser bar's colour (on a phone, the bar above the page). No DOM here: tested in Node (apps/web/test).
 
 /** The part of a <meta name="theme-color"> used here */
 export interface ThemeColorMeta {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readShot } from '../../web/src/lib/shot.ts';
+import { readShot } from '../src/lib/shot.ts';
 
 // The web UI's screenshot view (scripts/screenshots.sh): what the address asks for
 

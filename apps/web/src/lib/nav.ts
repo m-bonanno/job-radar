@@ -1,7 +1,7 @@
 // The pages of the web UI and the header that opens them. Annunci and Profilo are the tabs of the person looking
 // for work; Impostazioni and Stato, for whoever installed Job Radar, sit behind «Gestione»: one more tab in the
 // header, with the two as sub-tabs. Each page keeps its own address and title.
-// No DOM types here: tested with the server's tests.
+// No DOM here: tested in Node (apps/web/test).
 
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 /** The pages behind «Gestione» */

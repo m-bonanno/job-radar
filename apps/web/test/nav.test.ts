@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { hashOf, isManage, manageTarget, tabFromHash, troubleOf, type ManageTab, type Tab, type Trouble } from '../../web/src/lib/nav.ts';
+import { hashOf, isManage, manageTarget, tabFromHash, troubleOf, type ManageTab, type Tab, type Trouble } from '../src/lib/nav.ts';
 
 // The web UI's header: which page each address opens, «Gestione» (Impostazioni and Stato) and its red dot, and
 // the two rows of tabs rendered to HTML (tsx-loader.ts)
@@ -61,7 +61,7 @@ describe('the tabs, for the keyboard and screen readers', () => {
   async function render(tab: Tab, trouble: Trouble | null) {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const path = new URL('../../web/src/components/SectionNav.tsx', import.meta.url).href;
+    const path = new URL('../src/components/SectionNav.tsx', import.meta.url).href;
     const { MainNav, ManageNav } = await import(path) as { MainNav: Main; ManageNav: Manage };
     const noop = () => undefined;
     const html = renderToStaticMarkup(createElement(MainNav, { tab, trouble, onOpen: noop, onManage: noop }))

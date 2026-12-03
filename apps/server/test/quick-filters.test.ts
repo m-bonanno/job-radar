@@ -2,24 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { payView } from '../../../shared/pay.ts';
 import { employerOf, hasAddress, namesEmployer, passesQuick, QUICK_FILTERS, writesPay } from '../../../shared/rules.ts';
-import type { JobFacts, Match, QuickFilter } from '../../../shared/types.ts';
+import type { JobFacts, QuickFilter } from '../../../shared/types.ts';
 import { filterMatches, quickCounts, type Filters } from '../../web/src/lib/matches.ts';
 
-// «Con indirizzo», «Azienda indicata», «Stipendio scritto»: the rules (shared/rules.ts), the lists of the web UI
-// (lib/matches.ts) and the archive the server pages in SQL (listArchive), which must agree on every posting
+// «Con indirizzo», «Azienda indicata», «Stipendio scritto»: the rules (shared/rules.ts), and the archive the server
+// pages in SQL (listArchive), which must agree on every posting with the lists of the web UI (lib/matches.ts, tested
+// in apps/web/test/quick-filters.test.ts)
 
 const facts = (f: Partial<JobFacts>): JobFacts => ({
   pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
-});
-const now = new Date().toISOString();
-const match = (m: Partial<Match>): Match => ({
-  jobId: 'j1', profileId: 'p', source: 'freehire', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho',
-  url: 'https://example.com/1', postedAt: null, salary: null, contract: null, firstSeenAt: now, status: 'scored',
-  filterReason: null, score: 80, track: 'main', reasons: [], redFlags: [], error: null, userState: 'new', application: null,
-  notifiedAt: null, trust: 75, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
-  companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null, retryAfter: null,
-  roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null, workSource: 'area',
-  busMinutes: null, busApprox: false, partTime: false, excerpt: false, ...m,
 });
 const filters = (f: Partial<Filters> = {}): Filters => ({
   bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', query: '', hideFluff: true, maxKm: 0, ...f,
@@ -62,41 +53,6 @@ describe('the quick filter rules', () => {
       const pay = payView(c);
       assert.equal(pay !== null && !pay.estimated, c.written, JSON.stringify(c));
     }
-  });
-});
-
-describe('the quick filters in the lists', () => {
-  const placed = { workAddress: 'Via Roma 1, Rho', workSource: 'posting' } as const;
-  const written = { salary: '1.400 €/mese', pay: payView({ salary: '1.400 €/mese', facts: null, roles: [] }) };
-  const list = [
-    match({ jobId: 'all', ...placed, ...written }),
-    match({ jobId: 'address', ...placed, employer: null, publisher: 'Agenzia', score: 90 }),
-    match({ jobId: 'employer', track: 'retail' }),
-    match({ jobId: 'pay', ...written, employer: null, publisher: 'Agenzia', title: 'Magazziniere/a' }),
-    match({ jobId: 'none', employer: null, publisher: 'Agenzia' }),
-    // Under the score filter: counted in its line only when it passes the quick filters too
-    match({ jobId: 'low', ...placed, score: 30 }),
-  ];
-
-  it('keep the postings that pass all of them, together with the other filters and the search', () => {
-    assert.deepEqual(ids(filterMatches(list, filters({ quick: ['address'] })).list), ['address', 'all']);
-    assert.deepEqual(ids(filterMatches(list, filters({ quick: ['address', 'employer'] })).list), ['all']);
-    assert.deepEqual(ids(filterMatches(list, filters({ quick: ['employer'], track: 'retail' })).list), ['employer']);
-    assert.deepEqual(ids(filterMatches(list, filters({ quick: ['pay'], query: 'magazzin' })).list), ['pay']);
-    assert.deepEqual(ids(filterMatches(list, filters({ quick: [] })).list), ['address', 'all', 'employer', 'none', 'pay']);
-    assert.equal(filterMatches(list, filters({ quick: ['address'] })).hiddenByScore, 1);
-    assert.equal(filterMatches(list, filters({ quick: ['pay'] })).hiddenByScore, 0);
-    // Saved jobs and applications too
-    const saved = list.map((m) => ({ ...m, userState: 'saved' as const }));
-    assert.deepEqual(ids(filterMatches(saved, filters({ bucket: 'saved', quick: ['pay'] })).list), ['all', 'pay']);
-  });
-
-  it('count what each would keep of the list, with the ones already on, also when it would keep nothing', () => {
-    assert.deepEqual(quickCounts(list, filters()), { address: 2, employer: 2, pay: 2 });
-    assert.deepEqual(quickCounts(list, filters({ quick: ['address'] })), { address: 2, employer: 1, pay: 1 });
-    assert.deepEqual(quickCounts(list, filters({ quick: ['employer'], track: 'retail' })), { address: 0, employer: 1, pay: 0 });
-    // A posting opened in this visit stays in the list under the score filter, and is counted
-    assert.deepEqual(quickCounts(list, filters({ keep: new Set(['low']) })), { address: 3, employer: 3, pay: 2 });
   });
 });
 

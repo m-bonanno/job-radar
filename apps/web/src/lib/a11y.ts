@@ -1,5 +1,5 @@
 // Accessibility helpers: where the keyboard focus goes when what holds it leaves the page, and the page
-// title. Pure functions, tested with the server's tests; the hook that uses the DOM is hooks/useReturnFocus.ts.
+// title. Pure functions, tested in apps/web/test; the hook that uses the DOM is hooks/useReturnFocus.ts.
 
 /**
  * Where the focus goes when the item `id` left a list: in the order the list had before (`before`), the

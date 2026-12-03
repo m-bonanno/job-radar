@@ -1,27 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bucket, cardClock, deferredUntil, filterMatches, foldPublishers, isGreat, listedWhole, summarize, tabCounts, unfoldPending,
-  type Filters,
-} from '../../web/src/lib/matches.ts';
-import { mergeList, upsert } from '../../web/src/lib/lists.ts';
+  bucket, cardClock, dateOf, deferredUntil, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, summarize, tabCounts,
+  trusted, unfoldPending,
+} from '../src/lib/matches.ts';
+import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
+import { TRUST_MIN } from '../../../shared/rules.ts';
 import type { Match } from '../../../shared/types.ts';
+import { filters, match } from './fixtures.ts';
 
-// The list logic of the web UI ("Da vedere"): pure functions, tested here with the server's tests
+// The list logic of the web UI ("Da vedere")
 
 const now = new Date().toISOString();
-const match = (m: Partial<Match>): Match => ({
-  jobId: 'j1', profileId: 'p', source: 'freehire', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho',
-  url: 'https://example.com/1', postedAt: null, salary: null, contract: null, firstSeenAt: now, status: 'scored',
-  filterReason: null, score: 80, track: 'main', reasons: [], redFlags: [], error: null, userState: 'new', application: null,
-  notifiedAt: null, trust: 75, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
-  companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null, retryAfter: null,
-  roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null, workSource: 'area',
-  busMinutes: null, busApprox: false, partTime: false, excerpt: false, ...m,
-});
-const filters = (f: Partial<Filters> = {}): Filters => ({
-  bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', query: '', hideFluff: true, maxKm: 0, ...f,
-});
 
 describe('filterMatches', () => {
   it('filters a job sent to Telegram like any other, but finds it with the search or «arrivati su Telegram»', () => {
@@ -60,6 +50,73 @@ describe('filterMatches', () => {
     // Only the score and trust filters: another tab or the search still leave it out
     assert.equal(filterMatches([opened], filters({ keep: new Set(['opened']), query: 'magazziniere' })).list.length, 0);
     assert.equal(filterMatches([match({ jobId: 'opened', userState: 'hidden' })], filters({ keep: new Set(['opened']) })).list.length, 0);
+  });
+
+  it('keeps only the chosen track and town', () => {
+    const list = [
+      match({ jobId: 'office-rho', location: 'Rho, Lombardia, Italia' }),
+      match({ jobId: 'shop-rho', track: 'retail', location: 'Rho (MI)' }),
+      match({ jobId: 'shop-milano', track: 'retail', location: 'Milano' }),
+    ];
+    const ids = (f: Parameters<typeof filters>[0]) => filterMatches(list, filters(f)).list.map((m) => m.jobId).sort();
+    assert.deepEqual(ids({ track: 'retail' }), ['shop-milano', 'shop-rho']);
+    assert.deepEqual(ids({ place: 'Rho' }), ['office-rho', 'shop-rho']);
+    assert.deepEqual(ids({ track: 'retail', place: 'Rho' }), ['shop-rho']);
+  });
+
+  it('leaves out the jobs farther than the distance chosen, never one whose distance is unknown', () => {
+    const list = [
+      match({ jobId: 'near', distanceKm: 4 }), match({ jobId: 'far', distanceKm: 31 }), match({ jobId: 'unknown', distanceKm: null }),
+    ];
+    assert.deepEqual(filterMatches(list, filters({ maxKm: 10 })).list.map((m) => m.jobId).sort(), ['near', 'unknown']);
+    // 0: any distance
+    assert.equal(filterMatches(list, filters({ maxKm: 0 })).list.length, 3);
+  });
+});
+
+describe('the order of a list', () => {
+  const t = Date.parse('2026-12-02T10:00:00Z');
+  const ids = (list: Match[]) => list.map((m) => m.jobId);
+
+  it('puts the scored jobs first by score, then the ones still waiting, then the ones that failed', () => {
+    assert.ok(order(match({ score: 10 })) > order(match({ status: 'pending', score: null })));
+    assert.ok(order(match({ score: 91 })) > order(match({ score: 90 })));
+    assert.ok(order(match({ status: 'pending', score: null })) > order(match({ status: 'error', score: null })));
+  });
+
+  it('by date, takes the date the posting was published, else the day it was found', () => {
+    const list = [
+      match({ jobId: 'posted-old', score: 90, postedAt: '2026-11-30T09:00:00.000Z', firstSeenAt: '2026-12-02T08:00:00.000Z' }),
+      match({ jobId: 'found', score: 60, postedAt: null, firstSeenAt: '2026-12-01T09:00:00.000Z' }),
+      match({ jobId: 'posted-new', score: 70, postedAt: '2026-12-02T09:00:00.000Z', firstSeenAt: '2026-12-02T09:30:00.000Z' }),
+    ];
+    assert.equal(dateOf(list[0]!), '2026-11-30T09:00:00.000Z');
+    assert.equal(dateOf(list[1]!), '2026-12-01T09:00:00.000Z');
+    assert.deepEqual(ids(filterMatches(list, filters({ sort: 'recent', now: t })).list), ['posted-new', 'found', 'posted-old']);
+    assert.deepEqual(ids(filterMatches(list, filters({ sort: 'score', now: t })).list), ['posted-old', 'posted-new', 'found']);
+  });
+
+  it('lists the applications by the day they were sent, the latest first, whatever the sort', () => {
+    const applied = (jobId: string, score: number, at: string) =>
+      match({ jobId, score, userState: 'applied', application: { at, stage: 'sent', notes: '', remindedAt: null } });
+    const list = [applied('early', 95, '2026-11-20T10:00:00.000Z'), applied('late', 55, '2026-11-28T10:00:00.000Z')];
+    for (const sort of ['score', 'recent'] as const) {
+      assert.deepEqual(ids(filterMatches(list, filters({ bucket: 'applied', sort, now: t })).list), ['late', 'early']);
+    }
+  });
+});
+
+describe('a card', () => {
+  it('names the town of the job, or says it is not given', () => {
+    assert.equal(placeOf(match({ location: 'Rho, Lombardia, Italia' })), 'Rho');
+    assert.equal(placeOf(match({ location: 'Sesto San Giovanni (MI)' })), 'Sesto San Giovanni');
+    assert.equal(placeOf(match({ location: null })), 'Non indicata');
+  });
+
+  it('trusts a posting not judged yet, and one at the trust threshold', () => {
+    assert.ok(trusted(match({ trust: null })));
+    assert.ok(trusted(match({ trust: TRUST_MIN })));
+    assert.ok(!trusted(match({ trust: TRUST_MIN - 1 })));
   });
 });
 
@@ -210,6 +267,19 @@ describe('the lists over time', () => {
 });
 
 describe('keeping the list in step with the server', () => {
+  it('reuses the jobs that did not change, so their cards do not redraw, in the order of the new list', () => {
+    const a = match({ jobId: 'a' });
+    const b = match({ jobId: 'b' });
+    const next = reuse([a, b], [{ ...b, score: 60 }, match({ jobId: 'c' }), { ...a }]);
+    assert.deepEqual(next.map((m) => m.jobId), ['b', 'c', 'a']);
+    assert.equal(next[2], a);
+    assert.notEqual(next[0], b);
+    assert.equal(next[0]!.score, 60);
+    // The same posting in another profile is another job
+    assert.equal(keyOf(a), 'p|a');
+    assert.notEqual(reuse([a], [{ ...a, profileId: 'q' }])[0], a);
+  });
+
   it('adds a job that now belongs to the list (saved from the archive) and leaves out one that does not', () => {
     const inList = match({ jobId: 'a' });
     const oldJob = { firstSeenAt: new Date(Date.now() - 40 * 86_400_000).toISOString() };

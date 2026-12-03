@@ -84,11 +84,13 @@ npm install                 # also enables the commit hooks
 npm run demo                # the app on invented data, at http://127.0.0.1:4320 (no keys, no AI needed)
 npm run dev:server          # the real server on :4317 (needs an LLM server, see README)
 npm run dev:web             # UI on :5173
-npm run typecheck && npm test
+npm run typecheck && npm test   # both workspaces
 ```
 
 - The server runs TypeScript directly with Node 24 (type stripping): only erasable syntax (no enums,
   namespaces or parameter properties).
+- Tests use Node's test runner in each workspace: `apps/server/test` (server and `shared/`) and `apps/web/test`
+  (the web app's logic in `src/lib/`, run without a browser: keep logic out of the components, in plain functions).
 - Changing the scoring prompt, `judge.ts`, `rater.ts` or `facts.ts`: run `npm run eval` (it needs the local
   AI), bump `PROMPT_VERSION`, and say in the pull request how the metrics moved.
 - Keep server and web in sync through `shared/` (types, rules, labels); don't duplicate thresholds.

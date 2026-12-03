@@ -1,8 +1,8 @@
 import type { SectionId, SectionTab } from './sections.ts';
 
 // What a new install still needs, shown above the jobs: the required steps first («Per iniziare»), then
-// the optional ones still open («Per completare»), which can be hidden. Plain functions, tested with the
-// server's tests.
+// the optional ones still open («Per completare»), which can be hidden. Plain functions, tested in
+// apps/web/test.
 
 export interface OnboardingState {
   /** An AI model is installed and chosen */

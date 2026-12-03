@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { focusLost, nextInList, pageTitle } from '../../web/src/lib/a11y.ts';
+import { focusLost, nextInList, pageTitle } from '../src/lib/a11y.ts';
 import { activityLine } from '../../../shared/activity.ts';
 import type { Activity } from '../../../shared/types.ts';
 
@@ -56,7 +56,7 @@ describe('activity strip', () => {
   async function stripName(hiddenByCss: string): Promise<{ name: string; ariaLabel: string | undefined }> {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const path = new URL('../../web/src/components/ActivityStrip.tsx', import.meta.url).href;
+    const path = new URL('../src/components/ActivityStrip.tsx', import.meta.url).href;
     const { ActivityStrip } = await import(path) as { ActivityStrip: (p: { activity: Activity; live: boolean; onOpen: () => void }) => null };
     const $ = load(renderToStaticMarkup(createElement(ActivityStrip, { activity, live: true, onOpen: () => undefined })));
     const button = $('button');
