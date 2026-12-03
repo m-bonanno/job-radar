@@ -129,6 +129,8 @@ export function matchRoutes(app: FastifyInstance): void {
       const match = getMatch(jobId, profileId)!;
       broadcast('match', match);
       ratingsChanged(profileId);
+      // The stars under its Telegram message follow
+      void syncButtons(jobId, profileId);
       return match;
     },
   );
@@ -143,6 +145,7 @@ export function matchRoutes(app: FastifyInstance): void {
       if (changed) {
         broadcast('match', match);
         ratingsChanged(profileId);
+        void syncButtons(jobId, profileId);
       }
       return match;
     },

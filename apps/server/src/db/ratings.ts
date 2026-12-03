@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { RATING_REASONS } from '../../../../shared/rules.ts';
-import type { Match, Rating, RatingReason, TasteSummary } from '../../../../shared/types.ts';
+import { AGREEMENT_MIN, AGREEMENT_WINDOW, RATING_REASONS, scoreLevel, starsLevel } from '../../../../shared/rules.ts';
+import type { Agreement, Match, Rating, RatingReason, TasteSummary } from '../../../../shared/types.ts';
 import { normalize } from '../text.ts';
 import type { RatedPosting } from '../types.ts';
 import { now } from './clock.ts';
@@ -128,6 +128,20 @@ export function newRatingCount(profileId: string): number {
   return (db.prepare(
     `SELECT COUNT(*) AS n FROM ratings WHERE ${COUNTS} AND rated_at > COALESCE((SELECT learned_at FROM taste WHERE profile_id = ?), '')`,
   ).get(profileId, profileId, profileId) as { n: number }).n;
+}
+
+/**
+ * «Quanto il radar ti capisce»: the newest AGREEMENT_WINDOW star ratings against the score each posting had when
+ * rated, and the AGREEMENT_WINDOW before them (to see whether learning helps). A posting hidden without stars says
+ * too little to count.
+ */
+export function ratingAgreement(profileId: string): Agreement {
+  const rows = db.prepare(
+    'SELECT stars, score FROM ratings WHERE profile_id = ? AND stars IS NOT NULL AND score IS NOT NULL ORDER BY rated_at DESC LIMIT ?',
+  ).all(profileId, AGREEMENT_WINDOW * 2) as { stars: number; score: number }[];
+  const count = (list: typeof rows) => ({ rated: list.length, agree: list.filter((r) => scoreLevel(r.score) === starsLevel(r.stars)).length });
+  const before = rows.slice(AGREEMENT_WINDOW);
+  return { ...count(rows.slice(0, AGREEMENT_WINDOW)), before: before.length >= AGREEMENT_MIN ? count(before) : null };
 }
 
 // ---- the rated postings most like one being scored ---------------------------------------------------

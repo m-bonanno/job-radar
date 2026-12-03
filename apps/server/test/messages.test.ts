@@ -25,16 +25,25 @@ describe('jobKeyboard', () => {
     for (const state of ['new', 'saved', 'applied', 'hidden'] as const) {
       for (const row of jobKeyboard('9999999999:ab12cd', state).inline_keyboard.flat()) {
         assert.ok(Buffer.byteLength(row.callback_data) <= 64, row.callback_data);
-        assert.match(row.callback_data, /^jr:[shani]:9999999999:ab12cd$/);
+        assert.match(row.callback_data, /^jr:[shani1-5]:9999999999:ab12cd$/);
       }
     }
   });
 
-  it('offers save, hide and applied for a new job, and undo once saved', () => {
+  it('offers save, hide and applied for a new job, and undo once saved, with the five stars last', () => {
     const labels = (s: Parameters<typeof jobKeyboard>[1]) => jobKeyboard('1:aaaaaa', s).inline_keyboard.flat().map((b) => b.callback_data.split(':')[1]);
-    assert.deepEqual(labels('new'), ['s', 'h', 'a']);
-    assert.deepEqual(labels('saved'), ['n', 'h', 'a']);
-    assert.deepEqual(labels('hidden'), ['n']);
+    const stars = ['1', '2', '3', '4', '5'];
+    assert.deepEqual(labels('new'), ['s', 'h', 'a', ...stars]);
+    assert.deepEqual(labels('saved'), ['n', 'h', 'a', ...stars]);
+    assert.deepEqual(labels('applied'), ['i', ...stars]);
+    assert.deepEqual(labels('hidden'), ['n', ...stars]);
+  });
+
+  it('fills as many stars as the posting was given', () => {
+    const row = (stars: number | null) => jobKeyboard('1:aaaaaa', 'new', stars).inline_keyboard.at(-1)!.map((b) => b.text).join('');
+    assert.equal(row(null), '☆☆☆☆☆');
+    assert.equal(row(3), '⭐⭐⭐☆☆');
+    assert.equal(row(5), '⭐⭐⭐⭐⭐');
   });
 });
 

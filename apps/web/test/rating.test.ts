@@ -5,7 +5,7 @@ import { load } from 'cheerio';
 import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
-  chipsFor, draftOf, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus, toggleReason, toLines,
+  agreementView, chipsFor, draftOf, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus, toggleReason, toLines,
   undoAfterRating, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
@@ -126,7 +126,8 @@ describe('what the ratings did to a score', () => {
 
 describe('what the AI learned', () => {
   const taste = (t: Partial<Taste>): Taste => ({
-    summary: null, builtFrom: 0, updatedAt: null, edited: false, ratings: 0, newSince: 0, learning: false, rescoredAt: null, ...t,
+    summary: null, builtFrom: 0, updatedAt: null, edited: false, ratings: 0, newSince: 0, learning: false, rescoredAt: null,
+    agreement: { rated: 0, agree: 0, before: null }, ...t,
   });
   const some = { likes: ['Lavoro in ufficio'], dislikes: [], dealBreakers: [] };
 
@@ -150,6 +151,43 @@ describe('what the AI learned', () => {
     assert.ok(isEmptyTaste(null));
     assert.ok(isEmptyTaste({ likes: [], dislikes: [], dealBreakers: [] }));
     assert.ok(!isEmptyTaste(some));
+  });
+});
+
+describe('«Quanto il radar ti capisce»', () => {
+  it('waits for enough star ratings, saying how many there are', () => {
+    const v = agreementView({ rated: 4, agree: 3, before: null });
+    assert.equal(v.share, null);
+    assert.match(v.text, /^Dopo 10 voti con le stelle .* \(finora 4 voti\)\.$/);
+  });
+
+  it('says how often the score was right, in tenths, and what right means', () => {
+    const v = agreementView({ rated: 30, agree: 21, before: null });
+    assert.equal(v.share, '7 volte su 10');
+    assert.equal(v.text, 'Negli ultimi 30 voti con le stelle il punteggio era quello giusto 21 volte: «Molto adatto» per 4–5 stelle, '
+      + '«Adatto» per 3, «Poco adatto» per 1–2.');
+    assert.equal(v.before, null);
+  });
+
+  it('compares with the ratings before, so it shows whether learning helps', () => {
+    assert.equal(agreementView({ rated: 30, agree: 21, before: { rated: 30, agree: 15 } }).before, 'Nei 30 voti prima: 5 volte su 10 (ora va meglio).');
+    assert.equal(agreementView({ rated: 30, agree: 15, before: { rated: 20, agree: 14 } }).before, 'Nei 20 voti prima: 7 volte su 10 (ora va un po’ peggio).');
+    assert.match(agreementView({ rated: 30, agree: 15, before: { rated: 30, agree: 16 } }).before!, /più o meno come ora/);
+  });
+
+  it('shows in Profilo under its own heading, the share first', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const path = new URL('../src/profile/TasteSection.tsx', import.meta.url).href;
+    type Box = (p: { view: ReturnType<typeof agreementView> }) => null;
+    const { AgreementBox } = await import(path) as { AgreementBox: Box };
+    const view = agreementView({ rated: 30, agree: 21, before: { rated: 30, agree: 15 } });
+    const $ = load(renderToStaticMarkup(createElement(AgreementBox, { view })));
+    assert.equal($('h3').text(), 'Quanto il radar ti capisce');
+    assert.equal($('.agreement-share').text(), '7 volte su 10');
+    assert.equal($('.hint').length, 2);
+    const waiting = load(renderToStaticMarkup(createElement(AgreementBox, { view: agreementView({ rated: 3, agree: 1, before: null }) })));
+    assert.equal(waiting('.agreement-share').length, 0);
   });
 });
 

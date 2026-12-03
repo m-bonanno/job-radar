@@ -1,16 +1,16 @@
-import { RESEND_MAX, TRUST_MIN } from '../../../shared/rules.ts';
+import { reasonsFor, RESEND_MAX, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
-  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, setAppStage, setSetting, setUserState,
-  snoozeReminder,
+  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, removeRating, saveRating,
+  setAppStage, setSetting, setUserState, snoozeReminder,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { buttonRef, refFits } from './refs.ts';
 import { commandReply, linkPending } from './telegramLink.ts';
 import { log } from './log.ts';
 import { quietDayMessage } from './messages.ts';
-import { userStateChanged } from './taste.ts';
+import { ratingsChanged, userStateChanged } from './taste.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
@@ -21,7 +21,7 @@ import {
 import type { Profile } from './types.ts';
 
 // The Telegram side that talks back: buttons under each job (Salva, Non mi interessa, Ho inviato la
-// candidatura) read with long polling (getUpdates: no public address needed), the daily summary for
+// candidatura, the stars of «Ti piace?») read with long polling (getUpdates: no public address needed), the daily summary for
 // profiles that want one instead of a message per job, and the follow-up reminders of applications.
 // A button press only tells which button on which message; in a private chat, only /start <code> and /stop are
 // read (telegramLink.ts): nothing else is read from Telegram.
@@ -47,7 +47,7 @@ export function alertWanted(match: Match | undefined, profile: Profile): match i
 
 function keyboardFor(m: Match): Keyboard | undefined {
   const ref = buttonRef(m.jobId, m.profileId);
-  return ref ? jobKeyboard(ref, m.userState) : undefined;
+  return ref ? jobKeyboard(ref, m.userState, m.rating?.stars ?? null) : undefined;
 }
 
 /** The keyboard a job's message should have now, when it has its own buttons */
@@ -135,7 +135,9 @@ export async function syncButtons(jobId: string, profileId: string): Promise<voi
 }
 
 const ACTION_STATE: Partial<Record<ButtonAction, UserState>> = { s: 'saved', h: 'hidden', a: 'applied', n: 'new' };
-const ACTION_REPLY: Record<ButtonAction, string> = {
+type StarAction = `${(typeof STARS)[number]}`;
+const isStars = (a: ButtonAction): a is StarAction => /^[1-5]$/.test(a);
+const ACTION_REPLY: Record<Exclude<ButtonAction, StarAction>, string> = {
   s: 'Salvato in Job Radar ✅',
   h: 'Nascosto: non lo vedrai più tra gli annunci da vedere',
   a: 'Candidatura segnata: la trovi in Job Radar → Candidature',
@@ -150,7 +152,7 @@ const ACTION_REPLY: Record<ButtonAction, string> = {
 const ACTION_STAGE: Partial<Record<ButtonAction, AppStage>> = { r: 'reply', c: 'interview', x: 'no' };
 const SNOOZE_DAYS = 4;
 
-interface CallbackQuery {
+export interface CallbackQuery {
   id: string;
   data?: string;
   message?: { message_id: number; chat: { id: number; username?: string } };
@@ -165,9 +167,32 @@ function ourChat(chat: { id: number; username?: string }): boolean {
   });
 }
 
-async function onButton(q: CallbackQuery): Promise<void> {
+/**
+ * A star pressed under a job: the same rating as one given on the page, keeping its chips that still fit the stars
+ * and its note; pressing the stars already given takes them back. Returns what Telegram shows, undefined when the
+ * job is gone.
+ */
+export function rateFromTelegram(jobId: string, profileId: string, stars: number): string | undefined {
+  const m = getMatch(jobId, profileId);
+  if (!m) return undefined;
+  const takenBack = m.rating?.stars === stars;
+  if (takenBack) {
+    removeRating(profileId, jobId);
+  } else {
+    const fit = reasonsFor(stars);
+    saveRating(m, { stars, reasons: (m.rating?.reasons ?? []).filter((r) => fit.includes(r)), note: m.rating?.note ?? '' });
+  }
+  broadcast('match', getMatch(jobId, profileId));
+  ratingsChanged(profileId);
+  if (takenBack) return 'Voto tolto';
+  const label = STAR_LABEL[stars as (typeof STARS)[number]];
+  return `Voto salvato: ${stars} ${stars === 1 ? 'stella' : 'stelle'} su 5 («${label}»). Il perché puoi aggiungerlo in Job Radar.`;
+}
+
+/** A button pressed under a message of ours (exported for the tests) */
+export async function onButton(q: CallbackQuery): Promise<void> {
   const answer = (text: string) => botCall('answerCallbackQuery', { callback_query_id: q.id, text }, { chat: false });
-  const parts = /^jr:([shanircxl]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
+  const parts = /^jr:([shanircxl1-5]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
   if (!parts || !q.message || !ourChat(q.message.chat)) {
     await answer('Pulsante non riconosciuto');
     return;
@@ -178,22 +203,28 @@ async function onButton(q: CallbackQuery): Promise<void> {
     await answer('Questo annuncio non è più in Job Radar');
     return;
   }
-  const state = ACTION_STATE[action];
-  const stage = ACTION_STAGE[action];
-  if (state) {
-    setUserState(at.jobId, at.profileId, state);
-    // Hidden from Telegram: a weak low rating too
-    userStateChanged(getMatch(at.jobId, at.profileId));
-  }
-  if (stage) setAppStage(at.jobId, at.profileId, stage);
-  if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
-  if (state || stage) broadcast('match', getMatch(at.jobId, at.profileId));
-  await answer(ACTION_REPLY[action]);
-  // A reminder's buttons go away once answered; a job's buttons show where it stands now
   const chatId = String(q.message.chat.id);
-  if (stage || action === 'l') {
-    await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }, { chatId });
-    return;
+  if (isStars(action)) {
+    const said = rateFromTelegram(at.jobId, at.profileId, Number(action));
+    await answer(said ?? 'Questo annuncio non è più in Job Radar');
+    if (!said) return;
+  } else {
+    const state = ACTION_STATE[action];
+    const stage = ACTION_STAGE[action];
+    if (state) {
+      setUserState(at.jobId, at.profileId, state);
+      // Hidden from Telegram: a weak low rating too
+      userStateChanged(getMatch(at.jobId, at.profileId));
+    }
+    if (stage) setAppStage(at.jobId, at.profileId, stage);
+    if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
+    if (state || stage) broadcast('match', getMatch(at.jobId, at.profileId));
+    await answer(ACTION_REPLY[action]);
+    // A reminder's buttons go away once answered; a job's buttons show where it stands now
+    if (stage || action === 'l') {
+      await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }, { chatId });
+      return;
+    }
   }
   const m = getMatch(at.jobId, at.profileId);
   const keyboard = m && keyboardFor(m);

@@ -427,6 +427,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .taste-list h3 { margin: 0 0 var(--s1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 .taste-list ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: var(--fs-sm); }
 .taste-list.dealBreakers h3 { color: var(--bad); }
+.taste-agreement { display: grid; gap: var(--s1); }
+.taste-agreement h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.taste-agreement p { margin: 0; }
+.agreement-share { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
 
 /* «Ti piace?»: five stars, each a radio button (hidden, the star is drawn), lit up to the one chosen or pointed at */
 .rate { display: grid; gap: var(--s2); }

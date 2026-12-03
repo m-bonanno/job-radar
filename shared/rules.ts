@@ -655,6 +655,13 @@ export const STAR_LABEL: Record<(typeof STARS)[number], string> = {
   1: 'Per niente', 2: 'Poco', 3: 'Così così', 4: 'Mi piace', 5: 'Moltissimo',
 };
 
+/** The score a posting should have had for its stars: «Molto adatto» for 4–5, «Adatto» for 3, «Poco adatto» for 1–2 */
+export const starsLevel = (stars: number): Level => (stars >= 4 ? 'high' : stars === 3 ? 'mid' : 'low');
+/** «Quanto il radar ti capisce»: how many of the newest star ratings are compared with the scores they had */
+export const AGREEMENT_WINDOW = 30;
+/** Fewer star ratings than this say nothing yet */
+export const AGREEMENT_MIN = 10;
+
 /** The chips of «Perché? (facoltativo)», in the order shown */
 export const RATING_REASONS: readonly RatingReason[] = [
   'far', 'low-pay', 'hours', 'not-my-job', 'contract', 'company', 'like-role', 'near-home', 'good-pay',

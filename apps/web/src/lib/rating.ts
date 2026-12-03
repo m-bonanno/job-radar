@@ -1,5 +1,5 @@
-import { personalize, RATING_REASONS, reasonsFor, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
-import type { Match, Rating, RatingReason, Taste, TasteSummary } from '../api.ts';
+import { AGREEMENT_MIN, personalize, RATING_REASONS, reasonsFor, SCORE_LABEL, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
+import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary } from '../api.ts';
 import { plural } from './format.ts';
 
 // «Ti piace?» on the cards and «Cosa ho imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
@@ -103,7 +103,7 @@ export const isEmptyTaste = (s: TasteSummary | null) => !s || (!s.likes.length &
 export function tasteStatus(t: Taste, every: number): string {
   if (t.learning) return "L'AI sta aggiornando il riassunto dai tuoi voti…";
   if (t.ratings === 0 && isEmptyTaste(t.summary)) {
-    return 'Ancora nessun voto: dai le stelline agli annunci (in Annunci, «Ti piace?») o premi «Non mi interessa».';
+    return 'Ancora nessun voto: dai le stelline agli annunci (in Annunci, «Ti piace?», o sotto gli avvisi su Telegram) o premi «Non mi interessa».';
   }
   const from = isEmptyTaste(t.summary) ? `${plural(t.ratings, 'voto', 'voti')} finora`
     : t.builtFrom === 0 ? 'Scritto da te'
@@ -111,4 +111,34 @@ export function tasteStatus(t: Taste, every: number): string {
   if (every === 0) return `${from} · spento: i voti non cambiano i punteggi.`;
   const left = every - t.newSince;
   return `${from} · ${left > 0 ? `si aggiorna tra ${plural(left, 'voto', 'voti')}` : 'si aggiorna a breve'}.`;
+}
+
+/** «Quanto il radar ti capisce», in words: the share as «7 volte su 10» (null while too few), what it means, and before */
+export interface AgreementView {
+  share: string | null;
+  text: string;
+  before: string | null;
+}
+
+const tenths = (p: { rated: number; agree: number }) => Math.round((p.agree / p.rated) * 10);
+
+/** How often the score a posting had agreed with the stars it got, for people who don't read percentages */
+export function agreementView(a: Agreement): AgreementView {
+  if (a.rated < AGREEMENT_MIN) {
+    return {
+      share: null,
+      text: `Dopo ${AGREEMENT_MIN} voti con le stelle qui vedrai quante volte il punteggio del radar era d'accordo con te `
+        + `(finora ${plural(a.rated, 'voto', 'voti')}).`,
+      before: null,
+    };
+  }
+  const text = `Negli ultimi ${plural(a.rated, 'voto', 'voti')} con le stelle il punteggio era quello giusto ${plural(a.agree, 'volta', 'volte')}: `
+    + `«${SCORE_LABEL.high}» per 4–5 stelle, «${SCORE_LABEL.mid}» per 3, «${SCORE_LABEL.low}» per 1–2.`;
+  let before: string | null = null;
+  if (a.before) {
+    const diff = a.agree / a.rated - a.before.agree / a.before.rated;
+    const trend = diff > 0.05 ? 'ora va meglio' : diff < -0.05 ? 'ora va un po’ peggio' : 'più o meno come ora';
+    before = `Nei ${plural(a.before.rated, 'voto', 'voti')} prima: ${tenths(a.before)} volte su 10 (${trend}).`;
+  }
+  return { share: `${tenths(a)} volte su 10`, text, before };
 }

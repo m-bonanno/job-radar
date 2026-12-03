@@ -113,6 +113,16 @@ and the score becomes the stored fit moved by the new answer. The fit is not ask
 and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Riadatta» at 0
 (off: the ratings don't change the scores) put every score back to its fit at once, without the AI.
 
+**Ratings from Telegram** (`rateFromTelegram` in `bot.ts`): the five stars under an alert save the same `ratings` row
+as the card, keeping its chips that still fit the new stars and its note; pressing the stars already given takes them
+back. A rating changed on the page redraws the stars under the posting's message (`syncButtons`).
+
+**Whether learning helps** (`ratingAgreement` in `db/ratings.ts`; «Quanto il radar ti capisce» in Profilo): the
+newest 30 star ratings are compared with the score each posting had when rated (`ratings.score`): 4–5 stars agree
+with «Molto adatto», 3 with «Adatto», 1–2 with «Poco adatto» (`starsLevel`). The same count for the 30 before them
+shows the trend. Postings hidden without stars are left out; ratings given before «Ricomincia da zero» count (the
+measure is about the scores, not the summary). Nothing is asked of the AI.
+
 **Changing it:** bump `PROMPT_VERSION` (stored with every score), run the eval (below), and only then, if needed,
 rescore («Rivaluta tutti gli annunci»): it queues every job of the profile on the AI again.
 

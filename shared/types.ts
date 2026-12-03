@@ -312,6 +312,21 @@ export interface Taste {
   learning: boolean;
   /** When the scores in «Da vedere» and «Salvati» were last adapted to the ratings, null when never */
   rescoredAt: string | null;
+  /** «Quanto il radar ti capisce» */
+  agreement: Agreement;
+}
+
+/**
+ * «Quanto il radar ti capisce»: how often the score a posting had when it was rated is the one its stars ask for
+ * (starsLevel). Every star rating of the profile counts, those given before «Ricomincia da zero» too.
+ */
+export interface Agreement {
+  /** The newest star ratings compared (at most AGREEMENT_WINDOW) */
+  rated: number;
+  /** Of these, how many had the score their stars ask for */
+  agree: number;
+  /** The same for the AGREEMENT_WINDOW ratings before them, null when there are fewer than AGREEMENT_MIN */
+  before: { rated: number; agree: number } | null;
 }
 
 // ---- Job lists ----------------------------------------------------------------------------------

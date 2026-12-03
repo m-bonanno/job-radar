@@ -49,7 +49,8 @@ a mild «no», and its toast offers the same chips. Every few ratings the local 
 (Profilo, «Cosa ho imparato dai tuoi voti») and uses it, with the rated postings most like each new one, to move
 the scores of the postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or
 a suspicious posting, and lifts the postings already at the top less. A card whose score the ratings moved says so
-(«Dai tuoi voti: …, +6 punti»); Telegram doesn't.
+(«Dai tuoi voti: …, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert: it is
+the same rating, and the card and the message always show the same stars.
 
 - **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
   the reasons it fits (green) and what to watch out for (amber).
@@ -127,6 +128,9 @@ here:
   «Correggi» lets you fix it: what you write yourself stays when the AI writes it again, and the scores in «Da
   vedere» and «Salvati» follow your change as soon as the AI is free. «Ricomincia da zero» deletes it, stops counting
   the ratings given so far and puts the scores back as they were without them (the stars stay on the cards).
+  **Quanto il radar ti capisce**: from 10 ratings with stars, how often the score a posting had was the one its stars
+  ask for («Molto adatto» for 4–5 stars, «Adatto» for 3, «Poco adatto» for 1–2), as «7 volte su 10» over the
+  newest 30, and the same for the 30 before them: if it goes up, learning helps.
   «Riadatta i punteggi ogni N voti» (10 unless changed): after that many new ratings the AI writes the summary again,
   and the scores in «Da vedere» and «Salvati» follow it (at most once a day; only the short question about your
   taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
@@ -158,7 +162,9 @@ posting is listed and sent once).
   valid for an hour); tapped on the phone, then «Avvia», that chat becomes the profile's and the alerts are on. A
   chat serves one profile at a time. «Scollega» in Profilo, or /stop in the chat, stops it. A channel is the other
   way («Oppure un canale»), e.g. one shared by a family.
-- **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», or
+- **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», and
+  a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
+  given on the card), or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
   hour: the rest are counted in one «Altri N annunci adatti» message.
 - **Something arrives every day**: with a message per posting, a line at 20:00 when nothing was sent; after the
