@@ -152,6 +152,10 @@ export function useLiveData() {
       if (data.profileId && data.profileId !== profileRef.current) return;
       debounce('jobs', 800, () => void loadMatches());
     });
+    // A Telegram chat linked to a profile (or unlinked) from the phone: the profiles again, the form follows
+    onServerEvent(es, 'profile', () => {
+      debounce('profiles', 300, () => void api.profiles().then(setProfiles).catch(() => undefined));
+    });
     onServerEvent(es, 'taste', (data) => {
       if (data.profileId === profileRef.current) debounce('taste', 500, () => setTasteVersion((v) => v + 1));
     });

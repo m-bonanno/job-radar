@@ -40,6 +40,9 @@ page in the same pull request.
   estimated from the national agreement), score and link are sent, never the distance from home or the bus times;
   full messages add those and the reasons written by the AI, which mention the name and the experience in the CV.
   The technical warnings («Avvisi tecnici a») say which source or service isn't working, nothing about the person.
+  From Telegram, Job Radar reads only button presses and, in a private chat with the bot, /start with a link's
+  code and /stop: any other message is neither answered nor kept. A link's code is used once and lasts an hour;
+  only its hash is kept.
 
 Every page named by a posting (its link, its contact's website, a link added by hand) is fetched through `safeFetch`
 (`net.ts`): public addresses only, on standard ports, every redirect checked again, so a posting can't make the

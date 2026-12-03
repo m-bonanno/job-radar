@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { describe, it } from 'node:test';
+import { load } from 'cheerio';
+import { isPrivateChat } from '../../../shared/rules.ts';
+import type { Profile } from '../../../shared/types.ts';
+
+// Profilo → Avvisi: alerts in a private chat with the bot (linked by a one-time link), or a channel
+register('./tsx-loader.ts', import.meta.url);
+
+describe('a private chat with the bot', () => {
+  it('is told from a channel by its id: a person\'s is a positive number', () => {
+    assert.equal(isPrivateChat('555001'), true);
+    assert.equal(isPrivateChat('-1001234567890'), false);
+    assert.equal(isPrivateChat('@nomecanale'), false);
+    assert.equal(isPrivateChat(undefined), false);
+  });
+});
+
+describe('the Telegram settings of a profile', () => {
+  const render = async (notify: Partial<Profile['notify']>) => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { TelegramSettings } = await import('../src/profile/TelegramSettings.tsx') as typeof import('../src/profile/TelegramSettings.tsx');
+    return load(renderToStaticMarkup(createElement(TelegramSettings, {
+      profileId: 'p', notify: { telegram: false, minScore: 75, ...notify }, onChange: () => undefined,
+      configured: false, hasToken: true, dirty: false, go: () => undefined,
+    })));
+  };
+
+  it('offers «Collega Telegram» first, and a channel as the other way', async () => {
+    const $ = await render({});
+    const buttons = $('button').toArray().map((b) => $(b).text());
+    assert.ok(buttons.includes('Collega Telegram'));
+    assert.equal($('select').first().closest('label').find('span').first().text(), 'Oppure un canale');
+  });
+
+  it('once linked, says where the alerts go and offers «Scollega», without the channel picker', async () => {
+    const $ = await render({ chatId: '555001', telegram: true });
+    assert.match($('.field').first().text(), /chat privata con il bot/);
+    assert.ok($('button').toArray().some((b) => $(b).text() === 'Scollega'));
+    assert.equal($('select').toArray().some((s) => $(s).closest('label').text().includes('Oppure un canale')), false);
+  });
+});

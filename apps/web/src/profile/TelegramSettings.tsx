@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_FOLLOW_UP_DAYS, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -37,6 +37,13 @@ export function TelegramSettings(props: {
   const settingsChat = configured ? chats.find((c) => c.current) : undefined;
   const others = chats.filter((c) => c !== settingsChat || c.id === notify.chatId);
   const ready = hasToken && (configured || Boolean(notify.chatId));
+  // A private chat with the bot, linked by a one-time link tapped on the phone
+  const privateChat = isPrivateChat(notify.chatId);
+  const [link, setLink] = useState<{ url: string; expiresAt: string }>();
+  const linking = useAction();
+  useEffect(() => {
+    if (privateChat) setLink(undefined);
+  }, [privateChat]);
 
   return (
     <div className="stack">
@@ -47,8 +54,41 @@ export function TelegramSettings(props: {
         </p>
       )}
       {hasToken && (
+        <div className="field">
+          <span>Chat privata con il bot</span>
+          {privateChat ? (
+            <>
+              <p>Gli avvisi arrivano nella chat privata con il bot di Job Radar, sul telefono.</p>
+              <div>
+                <button type="button" className="btn" onClick={() => onChange({ ...notify, chatId: undefined, telegram: false })}>Scollega</button>
+              </div>
+              <small className="hint">Poi premi «Salva». Si può anche scrivere /stop nella chat.</small>
+            </>
+          ) : (
+            <>
+              <div>
+                <button type="button" className="btn" disabled={linking.busy} onClick={() => linking.run(async () => {
+                  setLink(await api.telegramLink(profileId));
+                })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</button>
+              </div>
+              {link && (
+                <p>
+                  <a className="btn primary" href={link.url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</a>
+                </p>
+              )}
+              <small className="hint">
+                {link
+                  ? "Il link vale un'ora e si usa una volta. Dal computer apre Telegram Desktop o Telegram Web; se Telegram è solo sul telefono, apri Job Radar dal telefono e tocca il link lì. Appena premi «Avvia», questa pagina si aggiorna da sola."
+                  : 'Il modo più semplice: gli annunci arrivano in una chat con il bot, senza creare un canale.'}
+              </small>
+              <StatusText msg={linking.msg} />
+            </>
+          )}
+        </div>
+      )}
+      {hasToken && !privateChat && (
         <label className="field">
-          <span>Canale</span>
+          <span>Oppure un canale</span>
           <select className="fit" value={typing || (notify.chatId && !known) ? 'other' : notify.chatId ?? ''}
             onChange={(e) => {
               const v = e.target.value;
@@ -74,7 +114,7 @@ export function TelegramSettings(props: {
       <label className="check">
         <input type="checkbox" checked={notify.telegram} disabled={!ready}
           onChange={(e) => onChange({ ...notify, telegram: e.target.checked })} />
-        Invia i nuovi annunci adatti sul canale
+        Invia i nuovi annunci adatti su Telegram
       </label>
       {notify.telegram && (
         <>

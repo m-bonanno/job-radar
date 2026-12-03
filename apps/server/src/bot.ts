@@ -7,6 +7,7 @@ import {
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { buttonRef } from './refs.ts';
+import { commandReply, linkPending } from './telegramLink.ts';
 import { log } from './log.ts';
 import { quietDayMessage } from './messages.ts';
 import { userStateChanged } from './taste.ts';
@@ -22,7 +23,8 @@ import type { Profile } from './types.ts';
 // The Telegram side that talks back: buttons under each job (Salva, Non mi interessa, Ho inviato la
 // candidatura) read with long polling (getUpdates: no public address needed), the daily summary for
 // profiles that want one instead of a message per job, and the follow-up reminders of applications.
-// A button press only tells which button on which message: nothing else is read from Telegram.
+// A button press only tells which button on which message; in a private chat, only /start <code> and /stop are
+// read (telegramLink.ts): nothing else is read from Telegram.
 
 export const notifyKey = (profileId: string) => profileKey('notifyEnabledAt', profileId);
 const digestKey = (profileId: string) => profileKey('digestSentOn', profileId);
@@ -198,6 +200,15 @@ async function onButton(q: CallbackQuery): Promise<void> {
   if (keyboard) await setKeyboard(q.message.message_id, keyboard, chatId);
 }
 
+/** /start <code> or /stop in a private chat with the bot (telegramLink.ts): the answer, and Profilo is told */
+export async function onCommand(chatId: number, text: string, now = Date.now()): Promise<void> {
+  const reply = commandReply(text, String(chatId), now);
+  if (!reply) return;
+  for (const p of reply.changed) broadcast('profile', { profileId: p.id });
+  if (reply.changed.length) log(`[telegram] a private chat was ${text.trim().startsWith('/stop') ? 'unlinked' : 'linked'} (${reply.changed.length} profile(s))`);
+  await sendTelegram(reply.html, undefined, String(chatId));
+}
+
 /** Why the buttons don't work right now (Italian, for the status), if they don't */
 let buttonsProblem: string | undefined;
 export const buttonsNote = () => buttonsProblem;
@@ -246,7 +257,7 @@ export function seenChats(now = Date.now()): TelegramChat[] {
 async function pollButtons(): Promise<never> {
   let offset = 0;
   for (;;) {
-    const looking = !telegramChatId() || Date.now() - chatsWantedAt < 5 * 60_000;
+    const looking = !telegramChatId() || Date.now() - chatsWantedAt < 5 * 60_000 || linkPending();
     if (!telegramToken() || (!looking && !listProfiles().some((p) => p.notify.telegram && telegramReady(p)))) {
       buttonsProblem = undefined;
       await sleep(60_000);
@@ -258,7 +269,7 @@ async function pollButtons(): Promise<never> {
         callback_query?: CallbackQuery;
         my_chat_member?: { chat: ChatRef };
         channel_post?: { chat: ChatRef };
-        message?: { chat: ChatRef };
+        message?: { chat: ChatRef; text?: string };
       }[]>(
         'getUpdates',
         { offset, timeout: 50 },
@@ -281,6 +292,9 @@ async function pollButtons(): Promise<never> {
         offset = u.update_id + 1;
         remember(u.my_chat_member?.chat ?? u.channel_post?.chat ?? u.message?.chat);
         if (u.callback_query) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
+        // In a private chat, /start <code> and /stop only: any other text is neither answered nor kept
+        const m = u.message;
+        if (m?.text && m.chat.type === 'private') await onCommand(m.chat.id, m.text).catch((err) => log('[telegram] command:', err));
       }
     } catch (err) {
       log('[telegram] updates:', err instanceof Error ? err.message : err);

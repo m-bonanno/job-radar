@@ -23,6 +23,8 @@ export interface ApiRoutes {
     reply: Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string };
   };
   'DELETE /api/profiles/:id': { reply: { ok: true } };
+  /** A link that makes a private chat with the bot this profile's (one use, valid for an hour) */
+  'POST /api/profiles/:id/telegram-link': { reply: { url: string; expiresAt: string } };
   /** A PDF CV as base64; chars: how many characters of text were read from it */
   'POST /api/profiles/:id/cv': { body: { fileName: string; data: string }; reply: { profile: Profile; file: string; chars: number } };
   'POST /api/profiles/:id/cv/remove': { body: { file: string }; reply: Profile };
@@ -158,6 +160,8 @@ export interface ServerEvents {
   status: { pending?: number };
   /** A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again */
   taste: { profileId: string };
+  /** A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again */
+  profile: { profileId: string };
 }
 
 export type ServerEvent = keyof ServerEvents;

@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -87,6 +87,12 @@ export function ProfileView(props: {
   const rescoreButton = useReturnFocus(confirmRescore);
   const deleteButton = useReturnFocus(confirmDelete);
   const [homeWarning, setHomeWarning] = useState<string>();
+
+  // A chat linked or unlinked from Telegram changed the saved profile: the form takes it, keeping the other edits
+  const { chatId, telegram } = profile.notify;
+  useEffect(() => {
+    setDraft((d) => (d.notify.chatId === chatId && d.notify.telegram === telegram ? d : { ...d, notify: { ...d.notify, chatId, telegram } }));
+  }, [chatId, telegram]);
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
   useDirty(`profile:${profile.id}`, dirty);

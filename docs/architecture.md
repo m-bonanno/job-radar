@@ -66,7 +66,7 @@ then:
 | Scorer | `runScorer` (`pipeline.ts`) | Continuously: the next pending match; idle, it reads the facts of older jobs, then sleeps a minute; with the AI down, checks every 30 s |
 | Failed alerts and the hourly «Altri N» message | `sweepAlerts` (`pipeline.ts`) | Every 5 minutes |
 | Daily maintenance | `startPruning` (`pipeline.ts`) | Checked hourly: daily backup of the database and profiles, clean-up of old rows, deleted profiles after 30 days, another try for failed scores |
-| Telegram buttons | `pollButtons` (`bot.ts`) | Long polling (`getUpdates`): no public address needed |
+| Telegram buttons and commands | `pollButtons` (`bot.ts`) | Long polling (`getUpdates`): no public address needed; also while a private chat's link waits to be tapped |
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
@@ -129,7 +129,8 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
 | `letter.ts` | Cover letters |
 | `applications.ts` | Applications and their follow-up reminders |
-| `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons; buttons via `getUpdates`, daily summary, follow-ups, resending; button data |
+| `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons; buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
+| `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
 | `models.ts` | AI models downloaded from the app |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, atomic writes, deletion |
