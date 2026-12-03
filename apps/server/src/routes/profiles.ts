@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { AreaPlaces } from '../../../../shared/types.ts';
+import type { ServerRoute } from '../../../../shared/api.ts';
 import { CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
@@ -15,10 +15,10 @@ import type { Profile } from '../types.ts';
 
 /** Profiles: create, edit, delete, CVs, a posting added by hand, rescoring, zone suggestions */
 export function profileRoutes(app: FastifyInstance): void {
-  app.get('/api/profiles', async () => listProfiles());
+  app.get<ServerRoute<'GET /api/profiles'>>('/api/profiles', async () => listProfiles());
 
   // New profile from a name, a town and the jobs to look for; the rest is edited in the Profile tab
-  app.post<{ Body: unknown }>('/api/profiles', async (req, reply) => {
+  app.post<ServerRoute<'POST /api/profiles'>>('/api/profiles', async (req, reply) => {
     const profile = createProfile(req.body);
     if (typeof profile === 'string') return reply.code(400).send({ error: profile });
     return profile;
@@ -26,7 +26,7 @@ export function profileRoutes(app: FastifyInstance): void {
 
   // Delete a profile: its matches (scores, AI reasons, applications, notes, letters) at once, from the database
   // and its copies; its file and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
-  app.delete<{ Params: { id: string } }>('/api/profiles/:id', async (req, reply) => {
+  app.delete<ServerRoute<'DELETE /api/profiles/:id'>>('/api/profiles/:id', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     deleteProfile(profile);
@@ -40,7 +40,7 @@ export function profileRoutes(app: FastifyInstance): void {
   // CV upload (PDF as base64 in JSON: writes stay JSON-only, see access.ts), with how much text was read. The body
   // holds the largest CV allowed (base64: 4 bytes for 3) and room for its name.
   const cvBodyLimit = Math.ceil((CV_MAX_BYTES * 4) / 3) + 1024 * 1024;
-  app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/cv', { bodyLimit: cvBodyLimit }, async (req, reply) => {
+  app.post<ServerRoute<'POST /api/profiles/:id/cv'>>('/api/profiles/:id/cv', { bodyLimit: cvBodyLimit }, async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     const updated = addCv(profile, req.body);
@@ -50,7 +50,7 @@ export function profileRoutes(app: FastifyInstance): void {
     return { profile: updated, file, chars };
   });
 
-  app.post<{ Params: { id: string }; Body: { file?: unknown } | undefined }>('/api/profiles/:id/cv/remove', async (req, reply) => {
+  app.post<ServerRoute<'POST /api/profiles/:id/cv/remove'>>('/api/profiles/:id/cv/remove', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     const updated = removeCv(profile, req.body?.file);
@@ -59,13 +59,13 @@ export function profileRoutes(app: FastifyInstance): void {
   });
 
   // Districts and nearby towns of the profile's town (OpenStreetMap, cached): zone suggestions
-  app.get<{ Querystring: { profile?: string } }>('/api/areas', async (req, reply): Promise<AreaPlaces | undefined> => {
+  app.get<ServerRoute<'GET /api/areas'>>('/api/areas', async (req, reply) => {
     const profile = getProfile(req.query.profile ?? '');
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     return areaPlaces(profile.location.searchWhere, profile.location.radiusKm, homeCoords(profile));
   });
 
-  app.put<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id', async (req, reply) => {
+  app.put<ServerRoute<'PUT /api/profiles/:id'>>('/api/profiles/:id', async (req, reply) => {
     const before = getProfile(req.params.id);
     if (!before) return reply.code(404).send({ error: 'profilo non trovato' });
     const profile = validateProfile(req.body, before.id);
@@ -98,7 +98,7 @@ export function profileRoutes(app: FastifyInstance): void {
     return { ...profile, searchStarted, skipped, homeWarning };
   });
 
-  app.post<{ Params: { id: string } }>('/api/profiles/:id/rescore', async (req, reply) => {
+  app.post<ServerRoute<'POST /api/profiles/:id/rescore'>>('/api/profiles/:id/rescore', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     const count = resetMatches(profile.id);
@@ -109,7 +109,7 @@ export function profileRoutes(app: FastifyInstance): void {
   });
 
   // A posting added by hand: pasted text and/or a link (read once to check and complete it)
-  app.post<{ Params: { id: string }; Body: unknown }>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
+  app.post<ServerRoute<'POST /api/profiles/:id/jobs'>>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });

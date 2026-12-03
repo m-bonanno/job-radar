@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, QUICK_FILTERS } from '../../../../shared/rules.ts';
-import type { ArchiveBucket, ArchivePage, MatchList, RouteResult, TransitDay } from '../../../../shared/types.ts';
+import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
+import type { ArchiveBucket, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
@@ -28,7 +29,7 @@ const TRANSIT_DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday'
 /** The jobs of a profile: lists, the archive, one job, its state, application, letter, workplace and itinerary */
 export function matchRoutes(app: FastifyInstance): void {
   // Saved jobs and applications as a CSV download (?states=saved,applied)
-  app.get<{ Querystring: { profile?: string; states?: string } }>('/api/export.csv', async (req, reply) => {
+  app.get<{ Querystring: Partial<ExportQuery> }>('/api/export.csv', async (req, reply) => {
     const profile = getProfile(req.query.profile ?? '');
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     const states = (req.query.states ?? 'saved,applied').split(',')
@@ -41,18 +42,13 @@ export function matchRoutes(app: FastifyInstance): void {
   });
 
   // Saved jobs, applications and "Da vedere" whole; the archive page by page (below)
-  app.get<{ Querystring: { profile?: string } }>('/api/matches', async (req): Promise<MatchList> => {
+  app.get<ServerRoute<'GET /api/matches'>>('/api/matches', async (req) => {
     const profileId = req.query.profile ?? listProfiles()[0]?.id;
     if (!profileId) return { matches: [], seenPlaces: [], exclusions: {} };
     return { matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId) };
   });
 
-  app.get<{
-    Querystring: {
-      profile?: string; bucket?: string; sort?: string; track?: string; place?: string; maxKm?: string; q?: string; quick?: string;
-      offset?: string; limit?: string;
-    };
-  }>('/api/matches/archive', async (req, reply): Promise<ArchivePage | undefined> => {
+  app.get<ServerRoute<'GET /api/matches/archive'>>('/api/matches/archive', async (req, reply) => {
     const q = req.query;
     const profile = getProfile(q.profile ?? '');
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
@@ -71,13 +67,13 @@ export function matchRoutes(app: FastifyInstance): void {
     });
   });
 
-  app.get<{ Params: { jobId: string; profileId: string } }>('/api/matches/:profileId/:jobId', async (req, reply) => {
+  app.get<ServerRoute<'GET /api/matches/:profileId/:jobId'>>('/api/matches/:profileId/:jobId', async (req, reply) => {
     const match = getMatch(req.params.jobId, req.params.profileId, true);
     return match ?? reply.code(404).send({ error: 'non trovato' });
   });
 
   // Cover letter for one job: written by the local AI (can take a minute), then editable
-  app.post<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+  app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/letter'>>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
     const { jobId, profileId } = req.params;
     const profile = getProfile(profileId);
     const job = getJob(jobId);
@@ -92,7 +88,7 @@ export function matchRoutes(app: FastifyInstance): void {
     }
   });
 
-  app.put<{ Params: { jobId: string; profileId: string }; Body: unknown }>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
+  app.put<ServerRoute<'PUT /api/matches/:profileId/:jobId/letter'>>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
     const { jobId, profileId } = req.params;
     if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
     const letter = editedLetter(req.body);
@@ -101,7 +97,7 @@ export function matchRoutes(app: FastifyInstance): void {
     return letter;
   });
 
-  app.patch<{ Params: { jobId: string; profileId: string }; Body: { userState?: unknown } | undefined }>(
+  app.patch<ServerRoute<'PATCH /api/matches/:profileId/:jobId'>>(
     '/api/matches/:profileId/:jobId',
     async (req, reply) => {
       const { jobId, profileId } = req.params;
@@ -118,7 +114,7 @@ export function matchRoutes(app: FastifyInstance): void {
   );
 
   // Follow-up of an application: the day it was sent, where it stands, notes
-  app.put<{ Params: { jobId: string; profileId: string }; Body: unknown }>(
+  app.put<ServerRoute<'PUT /api/matches/:profileId/:jobId/application'>>(
     '/api/matches/:profileId/:jobId/application',
     async (req, reply) => {
       const { jobId, profileId } = req.params;
@@ -133,9 +129,9 @@ export function matchRoutes(app: FastifyInstance): void {
 
   // ---- "Come arrivare" -------------------------------------------------------
 
-  app.get<{ Querystring: { profile?: string; job?: string; day?: string; start?: string; end?: string } }>(
+  app.get<ServerRoute<'GET /api/route'>>(
     '/api/route',
-    async (req, reply): Promise<RouteResult | undefined> => {
+    async (req, reply) => {
       const profile = getProfile(req.query.profile ?? '');
       if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
       const row = req.query.job ? getWorkplaceRow(req.query.job, profile.id) : undefined;
@@ -175,7 +171,7 @@ export function matchRoutes(app: FastifyInstance): void {
     },
   );
 
-  app.put<{ Params: { jobId: string; profileId: string }; Body: { address?: unknown } | undefined }>(
+  app.put<ServerRoute<'PUT /api/matches/:profileId/:jobId/workplace'>>(
     '/api/matches/:profileId/:jobId/workplace',
     async (req, reply) => {
       const { jobId, profileId } = req.params;

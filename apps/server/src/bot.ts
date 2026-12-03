@@ -66,12 +66,12 @@ let resendRunning = false;
 
 /**
  * Send one job (`jobId`), or the best ones of the last `days` days (at most `limit`), to the profile's channel
- * again, skipping those whose message is still there. Answers at once with how many go out (sendTelegram spaces
- * the messages a few seconds apart, in the background); 'busy' while another resend runs, 'not-found' for an
- * unknown job.
+ * again, skipping those whose message is still there. `days` and `limit` come as the request sent them and are
+ * kept within 1–14 and RESEND_MAX here. Answers at once with how many go out (sendTelegram spaces the messages a
+ * few seconds apart, in the background); 'busy' while another resend runs, 'not-found' for an unknown job.
  */
 export async function resendJobs(
-  profile: Profile, req: { jobId?: string; days?: number; limit?: number },
+  profile: Profile, req: { jobId?: string; days?: unknown; limit?: unknown },
 ): Promise<{ count: number; alreadyThere: number } | 'busy' | 'not-found'> {
   if (resendRunning) return 'busy';
   resendRunning = true;

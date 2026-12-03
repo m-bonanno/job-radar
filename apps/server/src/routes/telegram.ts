@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { ServerRoute } from '../../../../shared/api.ts';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import { resendJobs, seenChats } from '../bot.ts';
 import { getMatch } from '../db.ts';
@@ -8,12 +9,13 @@ import { chatOf, jobMessage, sendTelegram, telegramReady } from '../telegram.ts'
 /** Telegram from the UI: the channels the bot is in, a test message, sending jobs again */
 export function telegramRoutes(app: FastifyInstance): void {
   // Channels and groups the bot was added to (to pick the channel without typing its id)
-  app.get('/api/telegram/chats', async () => seenChats());
+  app.get<ServerRoute<'GET /api/telegram/chats'>>('/api/telegram/chats', async () => seenChats());
 
-  app.post<{ Body: { profileId: string; jobId?: string } }>('/api/telegram/test', async (req, reply) => {
-    const profile = getProfile(req.body?.profileId);
+  app.post<ServerRoute<'POST /api/telegram/test'>>('/api/telegram/test', async (req, reply) => {
+    const { profileId, jobId } = req.body ?? {};
+    const profile = typeof profileId === 'string' ? getProfile(profileId) : undefined;
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-    const match = req.body.jobId ? getMatch(req.body.jobId, profile.id) : undefined;
+    const match = typeof jobId === 'string' && jobId ? getMatch(jobId, profile.id) : undefined;
     try {
       await sendTelegram(
         match
@@ -29,13 +31,15 @@ export function telegramRoutes(app: FastifyInstance): void {
   });
 
   // Send jobs to the channel again (e.g. after the channel was cleaned up): see resendJobs
-  app.post<{ Body: { profileId: string; jobId?: string; days?: number; limit?: number } }>(
+  app.post<ServerRoute<'POST /api/telegram/resend'>>(
     '/api/telegram/resend',
     async (req, reply) => {
-      const profile = getProfile(req.body?.profileId);
+      const { profileId, jobId, days, limit } = req.body ?? {};
+      const profile = typeof profileId === 'string' ? getProfile(profileId) : undefined;
       if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
       if (!telegramReady(profile)) return reply.code(400).send({ error: 'Telegram non configurato' });
-      const result = await resendJobs(profile, req.body);
+      if (jobId !== undefined && typeof jobId !== 'string') return reply.code(400).send({ error: 'annuncio non valido' });
+      const result = await resendJobs(profile, { jobId, days, limit });
       if (result === 'busy') return reply.code(409).send({ error: 'Invio già in corso' });
       if (result === 'not-found') return reply.code(404).send({ error: 'annuncio non trovato' });
       return result;
