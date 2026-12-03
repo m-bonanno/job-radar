@@ -3,7 +3,8 @@ name: Release
 # Every push to main: typecheck, tests and build, then semantic-release reads the commits since the
 # last tag and, if there is a feat/fix/breaking change, creates the next vX.Y.Z tag and the
 # GitHub release with its notes. No commit is pushed back: the app reads its version from the tag.
-# A new release also publishes the Docker image to ghcr.io/<owner>/job-radar (vX.Y.Z and latest).
+# A new release also publishes the Docker image to ghcr.io/<owner>/job-radar (vX.Y.Z, and latest when it
+# is the newest tag: re-running an older release's job leaves latest alone).
 on:
   push:
     branches: [main]
@@ -115,10 +116,14 @@ jobs:
           if [ -z "$tag" ]; then echo "No new release: no image"; exit 0; fi
           image="ghcr.io/$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')/job-radar"
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$OWNER" --password-stdin
-          docker build --build-arg APP_VERSION="$tag" -t "$image:$tag" -t "$image:latest" .
+          docker build --build-arg APP_VERSION="$tag" -t "$image:$tag" .
           # It must start and say its own version (the footer, the copies made before an update)
           scripts/smoke.sh "$image:$tag" "$tag"
           # ghcr.io sometimes drops an upload (EOF): three tries, 30 s apart
           push() { for try in 1 2 3; do docker push "$1" && return 0; echo "Upload of $1 failed (try $try)"; sleep 30; done; return 1; }
           push "$image:$tag"
+          # latest is the newest release: a re-run of an older one (to publish its missing image) leaves it alone
+          newest=$(git tag --list 'v[0-9]*' | sort -V | tail -1)
+          if [ "$tag" != "$newest" ]; then echo "$tag isn't the newest release ($newest): latest stays"; exit 0; fi
+          docker tag "$image:$tag" "$image:latest"
           push "$image:latest"
