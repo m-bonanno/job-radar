@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { relatedGroups } from '../../../../shared/suggestions.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -26,19 +27,19 @@ export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => v
         <label className="field">
           <span>Nome di chi cerca lavoro</span>
           <small className="hint">Basta il nome: l'AI lo usa nelle spiegazioni.</small>
-          <input type="text" value={name} maxLength={80} required autoFocus autoComplete="given-name"
+          <input type="text" value={name} maxLength={LIMITS.name} required autoFocus autoComplete="given-name"
             onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
           <span>Città o paese dove cercare lavoro</span>
           <small className="hint">Le zone precise le scegli dopo.</small>
-          <input type="text" value={town} maxLength={100} required placeholder="Per esempio Bologna"
+          <input type="text" value={town} maxLength={LIMITS.town} required placeholder="Per esempio Bologna"
             onChange={(e) => setTown(e.target.value)} />
         </label>
         <div className="field">
           <span>Che lavori cerchi?</span>
           <small className="hint">Tocca un suggerimento o scrivi un lavoro e premi Invio.</small>
-          <TermsPicker terms={queries} onChange={setQueries} label="Lavori da cercare" placeholder="Scrivi un lavoro, es. segreteria"
+          <TermsPicker terms={queries} onChange={setQueries} limit={LIMITS.queries} label="Lavori da cercare" placeholder="Scrivi un lavoro, es. segreteria"
             suggestions={relatedGroups(queries).map(({ group, related }) => ({ heading: group.area, words: group.words, related }))} />
         </div>
         <div className="add-row">

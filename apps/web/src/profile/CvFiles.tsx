@@ -1,10 +1,9 @@
 import { useRef } from 'react';
+import { CV_MAX_BYTES, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-
-const MAX_MB = 5;
 
 /** File contents as base64 (without the data: URL prefix) */
 function readBase64(file: File): Promise<string> {
@@ -24,9 +23,10 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
   const { profile, onChange } = props;
   const input = useRef<HTMLInputElement>(null);
   const action = useAction(12000);
+  const full = profile.cvFiles.length >= PROFILE_LIMITS.cvFiles;
 
   const upload = (file: File) => action.run(async () => {
-    if (file.size > MAX_MB * 1024 * 1024) throw new Error(`Il file supera ${MAX_MB} MB`);
+    if (file.size > CV_MAX_BYTES) throw new Error(`Il file supera ${PROFILE_LIMITS.cvMb} MB`);
     const { profile: updated, chars } = await api.uploadCv(profile.id, file.name, await readBase64(file));
     onChange(updated);
     if (chars === 0) {
@@ -62,9 +62,10 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
             e.target.value = '';
             if (file) void upload(file);
           }} />
-        <button type="button" className="btn" disabled={action.busy} onClick={() => input.current?.click()}>
+        <button type="button" className="btn" disabled={action.busy || full} onClick={() => input.current?.click()}>
           <Icon d={ICON.plus} /> {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
         </button>
+        {full && <small className="hint">Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</small>}
       </div>
       <StatusText msg={action.msg} />
     </div>

@@ -15,7 +15,8 @@ export interface SuggestionGroup {
 /**
  * A list of words as removable chips, with an input to add more. Optional: one-tap suggestions
  * (a short row, the rest grouped behind "Altri suggerimenti"), names to complete while typing,
- * and a count shown on each chip (e.g. how many postings an excluded word discarded).
+ * and a count shown on each chip (e.g. how many postings an excluded word discarded). With a limit
+ * (from PROFILE_LIMITS), words too long or beyond the count are not added and the reason is shown.
  */
 export function TermsPicker(props: {
   terms: string[];
@@ -31,28 +32,46 @@ export function TermsPicker(props: {
   options?: string[];
   counts?: Record<string, number>;
   countLabel?: (n: number) => string;
+  /** How many words the list may hold, and each word's length (what the server accepts) */
+  limit?: { items: number; length: number };
+  /** Words of the same list shown elsewhere (zones ticked on the map, common words ticked): they count too */
+  elsewhere?: number;
 }) {
-  const { terms, onChange, label, suggestions, taken = [], options, counts, countLabel } = props;
+  const { terms, onChange, label, suggestions, taken = [], options, counts, countLabel, limit, elsewhere = 0 } = props;
   const [text, setText] = useState('');
   const [all, setAll] = useState(false);
   const [announce, setAnnounce] = useState('');
+  const [problem, setProblem] = useState('');
   const listId = useId();
+  const room = limit ? limit.items - elsewhere : Infinity;
+  const full = terms.length >= room;
 
-  const addWords = (words: string[]) => {
+  /** Adds the words that fit; returns the ones left out */
+  const addWords = (words: string[]): string[] => {
     const next = [...terms];
-    for (const t of words) if (!has(next, t)) next.push(t);
-    if (next.length !== terms.length) {
-      onChange(next);
-      setAnnounce(`Aggiunto: ${words.join(', ')}`);
+    const long: string[] = [];
+    const over: string[] = [];
+    for (const t of words) {
+      if (has(next, t)) continue;
+      if (limit && t.length > limit.length) long.push(t);
+      else if (next.length >= room) over.push(t);
+      else next.push(t);
     }
+    if (next.length !== terms.length) onChange(next);
+    const why = limit && long.length ? `Troppo lungo: al massimo ${limit.length} caratteri per voce.`
+      : limit && over.length ? `Elenco pieno: al massimo ${limit.items} voci. Togline una per aggiungerne un'altra.` : '';
+    setProblem(why);
+    const added = next.slice(terms.length);
+    setAnnounce([added.length ? `Aggiunto: ${added.join(', ')}.` : '', why].filter(Boolean).join(' '));
+    return [...long, ...over];
   };
   const add = () => {
-    // Commas add several at once
-    addWords(text.split(',').map((s) => s.trim()).filter(Boolean));
-    setText('');
+    // Commas add several at once; what doesn't fit stays in the field
+    setText(addWords(text.split(',').map((s) => s.trim()).filter(Boolean)).join(', '));
   };
 
-  const free = (words: string[]) => words.filter((w) => !has(terms, w) && !has(taken, w));
+  const fits = (w: string) => !limit || w.length <= limit.length;
+  const free = (words: string[]) => words.filter((w) => fits(w) && !has(terms, w) && !has(taken, w));
   const groups = (suggestions ?? []).map((g) => ({ ...g, words: free(g.words) })).filter((g) => g.words.length);
   const relatedGroups = groups.filter((g) => g.related !== false);
   const first = relatedGroups.flatMap((g) => g.words).slice(0, SHOWN);
@@ -74,7 +93,10 @@ export function TermsPicker(props: {
               <li key={t} className="chip">
                 {t}
                 {n ? <span className="chip-count" title={countLabel?.(n)}>{countLabel ? countLabel(n) : n}</span> : null}
-                <button type="button" className="chip-x" aria-label={`Togli ${t}`} onClick={() => onChange(terms.filter((x) => x !== t))}>
+                <button type="button" className="chip-x" aria-label={`Togli ${t}`} onClick={() => {
+                  onChange(terms.filter((x) => x !== t));
+                  setProblem('');
+                }}>
                   <Icon d={ICON.x} />
                 </button>
               </li>
@@ -99,7 +121,9 @@ export function TermsPicker(props: {
           <Icon d={ICON.plus} /> Aggiungi
         </button>
       </div>
-      {groups.length > 0 && (
+      {problem ? <small className="hint bad">{problem}</small>
+        : limit && full && <small className="hint">Elenco pieno: al massimo {limit.items} voci.</small>}
+      {!full && groups.length > 0 && (
         <div className="suggestions">
           {!all ? (
             first.length > 0 && <div className="suggestion-row"><span className="muted small">Suggeriti:</span>{first.map(chip)}</div>

@@ -16,7 +16,7 @@ import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.
 import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
 import type { Go } from '../lib/sections.ts';
-import { DEFAULT_COMMUTE, RADIUS_MAX, RADIUS_MIN, RESEND_MAX, usesTravel } from '../../../../shared/rules.ts';
+import { DEFAULT_COMMUTE, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTravel } from '../../../../shared/rules.ts';
 
 /**
  * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
@@ -31,7 +31,7 @@ function suggestionsFor(queries: string[], titles: string[]) {
 }
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
-const MAX_TRACKS = 10;
+const RADIUS = LIMITS.radiusKm;
 
 /** An id for a new track, unlike the ones in use */
 function newTrackId(tracks: Profile['tracks']): string {
@@ -109,7 +109,7 @@ export function ProfileView(props: {
       <div className="profile-top">
         <label className="field profile-name">
           <span>Nome</span>
-          <input type="text" value={draft.name} maxLength={80} required onChange={(e) => set('name', e.target.value)} />
+          <input type="text" value={draft.name} maxLength={LIMITS.name} required onChange={(e) => set('name', e.target.value)} />
         </label>
         <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
       </div>
@@ -129,7 +129,7 @@ export function ProfileView(props: {
             questo computer.
           </small>
           <div className="add-row">
-            <input type="number" className="narrow" min={1940} max={new Date().getFullYear() - 14} placeholder="es. 1990"
+            <input type="number" className="narrow" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990"
               aria-label="Anno di nascita" value={draft.birthYear ?? ''}
               onChange={(e) => {
                 const y = e.target.valueAsNumber;
@@ -153,7 +153,7 @@ export function ProfileView(props: {
         {draft.tracks.map((t, i) => (
           <div key={t.id} className="track">
             <div className="track-head">
-              <input type="text" className="track-label" value={t.label} maxLength={120} aria-label="Nome del tipo di lavoro"
+              <input type="text" className="track-label" value={t.label} maxLength={LIMITS.trackLabel} aria-label="Nome del tipo di lavoro"
                 placeholder="Nome, es. Ufficio" onChange={(e) => setTrack(i, { label: e.target.value })} />
               <button type="button" className={`btn ghost star-toggle${t.priority === 1 ? ' on' : ''}`} aria-pressed={t.priority === 1}
                 title="Il tipo di lavoro preferito: a parità di adattamento i suoi annunci hanno qualche punto in più"
@@ -174,10 +174,10 @@ export function ProfileView(props: {
             </div>
             <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. segreteria"
               suggestions={suggestionsFor(t.queries, goodTitles.filter((g) => g.track === t.id).map((g) => g.title))} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
-              onChange={(queries) => setTrack(i, { queries })} />
+              limit={LIMITS.queries} onChange={(queries) => setTrack(i, { queries })} />
           </div>
         ))}
-        {draft.tracks.length < MAX_TRACKS && (
+        {draft.tracks.length < LIMITS.tracks && (
           <div>
             <button type="button" className="btn" onClick={() => set('tracks', [
               ...draft.tracks, { id: newTrackId(draft.tracks), label: '', priority: 2, queries: [] },
@@ -201,7 +201,7 @@ export function ProfileView(props: {
         <label className="field">
           <span>Cosa ti interessa e cosa no</span>
           <small className="hint">Scrivilo con parole tue: l'AI ne tiene conto nel punteggio. Resta su questo computer.</small>
-          <textarea rows={5} value={draft.notes} maxLength={4000}
+          <textarea rows={5} value={draft.notes} maxLength={LIMITS.notes}
             placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
             onChange={(e) => set('notes', e.target.value)} />
         </label>
@@ -212,7 +212,7 @@ export function ProfileView(props: {
         <label className="field">
           <span>Indirizzo di casa</span>
           <small className="hint">Serve a calcolare la distanza dagli annunci. L'indirizzo viene cercato una sola volta su OpenStreetMap; la posizione trovata resta su questo computer.</small>
-          <input type="text" value={draft.home?.address ?? ''} maxLength={200} autoComplete="street-address"
+          <input type="text" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address"
             placeholder="Via Roma 12, 20121 Milano"
             // The same address as saved keeps its position; a new one is looked up on save
             onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
@@ -222,11 +222,11 @@ export function ProfileView(props: {
           savedArea={`${profile.location.searchWhere}|${profile.location.radiusKm}`} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
         <label className="field">
           <span>Raggio di ricerca (km)</span>
-          <input type="number" min={RADIUS_MIN} max={RADIUS_MAX} value={draft.location.radiusKm} className="narrow"
+          <input type="number" min={RADIUS.min} max={RADIUS.max} value={draft.location.radiusKm} className="narrow"
             onChange={(e) => {
               // An empty field keeps the last number (0 km would find nothing)
               const km = e.target.valueAsNumber;
-              if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS_MAX, Math.max(RADIUS_MIN, Math.round(km))) });
+              if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS.max, Math.max(RADIUS.min, Math.round(km))) });
             }} />
           <small className="hint">Fino a quanti km dal tuo paese cercano i siti. Poi restano solo le zone accettate.</small>
         </label>
