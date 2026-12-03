@@ -87,6 +87,35 @@ describe('the bus time to the centre of the home\'s own town', () => {
   });
 });
 
+describe('the postings the background loop works on', () => {
+  const posting = (id: string, score: number, company: { lat: number | null; v: number } | null) => {
+    const { row } = db.upsertJob({ source: 'freehire', sourceId: id, title: `Commesso/a ${id}`, company: `Ditta ${id}`, location: 'Rho (MI)', url: `https://example.com/${id}` });
+    db.createMatch(row.id, 'loop', 'q', null);
+    db.db.prepare(`UPDATE matches SET status = 'scored', score = ? WHERE job_id = ? AND profile_id = 'loop'`).run(score, row.id);
+    if (company) {
+      const key = `ditta ${id}|rho`;
+      db.saveCompany({ key, found: 1, osm_name: null, osm_type: null, address: null, lat: company.lat, lon: company.lat === null ? null : 9.04 }, company.v);
+      db.setJobCompanyKey(row.id, key);
+    }
+    return row.id;
+  };
+  it('are the ones from score 50, and below it those whose precise distance may be wrong', () => {
+    const good = posting('loop-good', 80, null);
+    const low = posting('loop-low', 30, null);
+    const stale = posting('loop-stale', 30, { lat: 45.52, v: LOOKUP_VERSION - 1 });
+    const current = posting('loop-current', 30, { lat: 45.52, v: LOOKUP_VERSION });
+    const unplaced = posting('loop-unplaced', 30, { lat: null, v: LOOKUP_VERSION - 1 });
+    // A precise distance measured to a position the company's new lookup no longer gives (several sites)
+    const orphan = posting('loop-orphan', 20, { lat: null, v: LOOKUP_VERSION });
+    db.setDistance(orphan, 'loop', 0.8, true);
+    const estimate = posting('loop-estimate', 20, { lat: null, v: LOOKUP_VERSION });
+    db.setDistance(estimate, 'loop', 6.7, false);
+    const ids = db.workplaceCandidates('loop', 50, LOOKUP_VERSION).map((r) => r.job_id);
+    assert.deepEqual(ids, [good, stale, orphan]);
+    for (const id of [low, current, unplaced, estimate]) assert.ok(!ids.includes(id));
+  });
+});
+
 describe("a chain's branch near the place the posting names", () => {
   const place = { name: 'Santa Giulia', lat: 45.4420, lon: 9.2330 };
   const hit = (name: string, lat: number, lon: number, address: string, category = 'shop') => ({

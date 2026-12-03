@@ -316,7 +316,7 @@ export function startWorkplaces(profiles: () => Profile[], busy: () => boolean):
 async function step(profiles: Profile[]): Promise<void> {
   for (const profile of profiles) {
     if (!homeCoords(profile)) continue;
-    for (const listed of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE)) {
+    for (const listed of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION)) {
       const id = `${profile.id}|${listed.job_id}`;
       const known = await resolveWorkplace(listed, profile, false);
       // (it may have just stored the place the posting names)
