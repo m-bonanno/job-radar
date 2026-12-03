@@ -2,6 +2,7 @@ import type { AreaPlaces, NearPlace } from '../../../shared/types.ts';
 import { config, USER_AGENT } from './config.ts';
 import { getAreaPlaces, normalize, saveAreaPlaces } from './db.ts';
 import { haversineKm, placeCoords, type Coords } from './geo.ts';
+import type { PlacePoint } from './text.ts';
 import { log } from './log.ts';
 
 // Districts and nearby towns of a profile's town, from OpenStreetMap (Overpass), offered as
@@ -95,20 +96,35 @@ function measured(a: CachedAreas, home: Coords | null): AreaPlaces {
 
 const inFlight = new Map<string, Promise<CachedAreas>>();
 
-export async function areaPlaces(town: string, radiusKm: number, home: Coords | null): Promise<AreaPlaces> {
+/** The zones of a town from the cache, else looked up when `lookups` (undefined when neither) */
+async function zones(town: string, radiusKm: number, lookups = true): Promise<CachedAreas | undefined> {
   const radius = Math.max(2, Math.min(50, Math.round(radiusKm)));
   // v3: with each zone's position (v2 added the "major" flag)
   const key = `v3|${normalize(town)}|${radius}`;
   const cached = getAreaPlaces(key);
-  if (cached && Date.now() - Date.parse(cached.checked_at) < CACHE_DAYS * 86_400_000) {
-    return measured(JSON.parse(cached.data) as CachedAreas, home);
+  if (cached && (!lookups || Date.now() - Date.parse(cached.checked_at) < CACHE_DAYS * 86_400_000)) {
+    return JSON.parse(cached.data) as CachedAreas;
   }
+  if (!lookups) return undefined;
   let pending = inFlight.get(key);
   if (!pending) {
     pending = lookup(town, radius, key).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
-  return measured(await pending, home);
+  return pending;
+}
+
+export async function areaPlaces(town: string, radiusKm: number, home: Coords | null): Promise<AreaPlaces> {
+  return measured((await zones(town, radiusKm))!, home);
+}
+
+/**
+ * The districts and towns around a profile's town with their positions, for the place a posting names
+ * (workplace.ts): from the cache, looked up only with `lookups`; none when neither
+ */
+export async function placesAround(town: string, radiusKm: number, lookups: boolean): Promise<PlacePoint[]> {
+  const a = await zones(town, radiusKm, lookups);
+  return a ? [...a.districts, ...a.towns].map(({ name, lat, lon }) => ({ name, lat, lon })) : [];
 }
 
 async function lookup(town: string, radius: number, key: string): Promise<CachedAreas> {

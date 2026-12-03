@@ -98,6 +98,12 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
               <a href={mapsSearchUrl(m.companyAddress)} target="_blank" rel="noreferrer">{m.companyAddress}</a>
             </p>
           )}
+          {/* A chain: its shop nearest the place the posting names */}
+          {m.workSource === 'branch' && m.workAddress && (
+            <p>Punto vendita più vicino a {m.workArea ?? "la zona dell'annuncio"}, su OpenStreetMap:{' '}
+              <a href={mapsSearchUrl(m.workAddress)} target="_blank" rel="noreferrer">{m.workAddress}</a>
+            </p>
+          )}
           {/* A publisher with many postings that never say for whom is «Sospetto»: the rules' note says so (judge.ts) */}
           {m.companyPostings > 1 && (
             <p className="muted">{m.companyPostings} annunci di {m.publisher ?? m.company} nelle ultime {weeks} settimane</p>

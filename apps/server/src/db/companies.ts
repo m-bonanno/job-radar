@@ -23,6 +23,11 @@ export function setJobCompanyKey(jobId: string, key: string | null): void {
   db.prepare('UPDATE jobs SET company_key = ? WHERE id = ?').run(key, jobId);
 }
 
+/** The key of the employer's branch near the place the posting names (company.ts findBranch), in companies too */
+export function setJobBranchKey(jobId: string, key: string | null): void {
+  db.prepare('UPDATE jobs SET branch_key = ? WHERE id = ? AND branch_key IS NOT ?').run(key, jobId, key);
+}
+
 export function getCompany(key: string): CompanyRow | undefined {
   return db.prepare('SELECT * FROM companies WHERE key = ?').get(key) as CompanyRow | undefined;
 }

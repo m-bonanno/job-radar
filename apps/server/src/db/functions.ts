@@ -12,15 +12,20 @@ const textOf = (v: SQLOutputValue): string | null => (typeof v === 'string' ? v 
 const employerIn = (company: SQLOutputValue, facts: SQLOutputValue) => employerOf({ company: textOf(company), facts: factsOf(facts) });
 
 /**
- * Best known workplace of a match row: typed by the user, the company on the map (not a staffing agency), the
- * posting, else the area. The match view and jr_address work it out the same way.
+ * Best known workplace of a match row: typed by the user, the company on the map (one place, not a staffing
+ * agency), the posting, the employer's branch near the place the posting names, else the area. The match view and
+ * jr_address work it out the same way (workplace.ts resolveWorkplace too).
  */
 export function workplaceOf(r: Record<string, unknown>): Pick<Match, 'workAddress' | 'workSource'> {
   if (r.work_lat !== null && r.work_lat !== undefined) return { workAddress: r.work_address as string, workSource: 'manual' };
-  if (r.company_found === 1 && r.company_lat !== null && !isStaffingAgency(r.company as string | null)) {
+  const agency = isStaffingAgency(r.company as string | null);
+  if (r.company_found === 1 && r.company_lat !== null && r.company_lat !== undefined && !agency) {
     return { workAddress: r.company_address as string, workSource: 'company' };
   }
   if (r.posting_lat !== null && r.posting_lat !== undefined) return { workAddress: r.posting_address as string, workSource: 'posting' };
+  if (r.branch_found === 1 && r.branch_lat !== null && r.branch_lat !== undefined && !agency) {
+    return { workAddress: r.branch_address as string, workSource: 'branch' };
+  }
   return { workAddress: null, workSource: 'area' };
 }
 
@@ -34,8 +39,10 @@ export function registerFunctions(db: DatabaseSync): void {
   db.function('jr_named', { deterministic: true }, (company, facts) => (namesEmployer(employerIn(company, facts)) ? 1 : 0));
   db.function('jr_address', { deterministic: true }, (
     work_lat, work_address, company_found, company_lat, company_address, company, posting_lat, posting_address,
+    branch_found, branch_lat, branch_address,
   ) => (hasAddress(workplaceOf({
     work_lat, work_address, company_found, company_lat, company_address, company, posting_lat, posting_address,
+    branch_found, branch_lat, branch_address,
   })) ? 1 : 0));
   db.function('jr_pay_written', { deterministic: true }, (salary, facts) =>
     (writesPay({ salary: textOf(salary), facts: factsOf(facts) }) ? 1 : 0));

@@ -91,7 +91,9 @@ channel is a mock (nothing was sent).</sub>
   hidden when there are no timetables. A posting that names only the town gets «circa» the distance and the bus to
   its centre: for another town, and for your own when home is 3 km or more from its centre (an outlying village).
   When walking all the way (up to 2 km) beats the buses, it is the recommended way and the card says «🚶 13 min a
-  piedi»: near home, a bus trip may otherwise go through the centre and back.
+  piedi»: near home, a bus trip may otherwise go through the centre and back. A posting that names a district or a
+  nearby village (one of the areas suggested in the filters) is placed there; for a chain with several shops in
+  town, at its shop nearest to that place on OpenStreetMap (within 2.5 km), else at the place's centre.
 
 ## Try it in two minutes
 
@@ -222,7 +224,8 @@ elsewhere, such as on a USB stick, are yours to delete.
   after that only the coordinates stay on the computer, and distances and routes are computed here. A route's «Apri
   in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
 - **OpenStreetMap** (Nominatim; Overpass on overpass-api.de, with overpass.kumi.systems as a fallback) receives
-  company names, workplace addresses, names of towns and bus stops. Background lookups are at most one every 15
+  company names, workplace addresses, names of towns, districts and bus stops (a chain's shop is searched by its
+  name within a small box around the district a posting names). Background lookups are at most one every 15
   seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks, and the ones you wait for
   (the home address, «Come arrivare», an address typed on a job) at most one a second; `NOMINATIM_ENABLED=false`
   turns them off.
@@ -348,8 +351,9 @@ feed. Check the feed's licence before using it.
    `data/transit/stop-overrides.json` (`{ "STOP NAME": [lat, lon] }`) fixes a stop by hand.
 2. The server routes with a Connection Scan over the trips of the chosen day (up to 2 changes, walking up to 1.2 km
    to and from stops and 400 m between them).
-3. The workplace is the address typed on the job, else the company on OpenStreetMap, else an address written in the
-   posting (only when found word for word), else the town centre.
+3. The workplace is the address typed on the job, else the company on OpenStreetMap (when it has one site in
+   town), else an address written in the posting (only when found word for word), else the company's shop nearest
+   to the district or village the posting names, else that place's centre, else the town centre.
 
 ## Without Docker
 

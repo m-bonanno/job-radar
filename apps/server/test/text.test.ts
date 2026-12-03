@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { companyCore, dedupKey, mayHaveStreet, mentionsPlace, normalize, textKey, titleCore, townOf } from '../src/text.ts';
+import { companyCore, dedupKey, mayHaveStreet, mentionsPlace, namedPlace, normalize, textKey, titleCore, townOf } from '../src/text.ts';
 
 describe('mayHaveStreet', () => {
   const may = (s: string) => mayHaveStreet(normalize(s));
@@ -73,5 +73,31 @@ describe('dedupKey', () => {
     assert.equal(dedupKey('b:2', 'Backend Developer', 'Alfa', 'Da remoto · Bardi, Italy'), italy);
     assert.notEqual(dedupKey('b:2', 'Backend Developer', 'Alfa', 'Da remoto · South Africa'), italy);
     assert.notEqual(dedupKey('b:2', 'Backend Developer', 'Alfa', 'Da remoto'), italy);
+  });
+});
+
+describe('namedPlace', () => {
+  const places = [
+    { name: 'Santa Giulia' }, { name: 'Ponte Lambro' }, { name: 'Lambro' }, { name: 'Bettola' }, { name: 'Cologno Monzese' },
+    { name: 'Niguarda' }, { name: 'Centro' }, { name: 'Lodi' },
+  ];
+  const place = (title: string, text = '', own = 'Milano') => namedPlace(title, text, places, own)?.name ?? null;
+  it('takes the district or village the title names', () => {
+    assert.equal(place('Addetti/e vendita - Punto vendita di MILANO SANTA GIULIA (MI)'), 'Santa Giulia');
+    assert.equal(place('Personale punto vendita di PONTE LAMBRO (MI)'), 'Ponte Lambro');
+    assert.equal(place('Addetto/a vendite Bettola di Cologno Monzese(MI)', '', 'Cologno Monzese'), 'Bettola');
+  });
+  it('else the one place the text names', () => {
+    assert.equal(place('Commesso/a', 'Ricerchiamo per il punto vendita situato a Niguarda un/a commesso/a.'), 'Niguarda');
+    assert.equal(place('Commesso/a', 'Negozio in centro, vicino a Lodi.'), 'Lodi');
+  });
+  it('takes none when several are named, only the job\'s own town, a street or an everyday name', () => {
+    assert.equal(place('Commesso/a', 'Punti vendita a Niguarda, Bettola e Ponte Lambro.'), null);
+    assert.equal(place('Commesso/a Cologno Monzese', '', 'Cologno Monzese'), null);
+    assert.equal(place('Commesso/a', 'Sede di lavoro: Via Bettola 12.'), null);
+    assert.equal(place('Commesso/a', 'Negozio in centro.'), null);
+  });
+  it('prefers the title to the text', () => {
+    assert.equal(place('Commesso/a Niguarda', 'Il gruppo ha negozi anche a Bettola e Ponte Lambro.'), 'Niguarda');
   });
 });

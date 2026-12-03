@@ -136,7 +136,9 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
       {loading && !result && <p className="muted small">Calcolo il percorso…</p>}
       {result && work?.source === 'area' && (
         <p className="commute-note">
-          L'annuncio non dice dove si lavora di preciso, quindi non calcolo un percorso verso il centro del paese.
+          {m.workArea
+            ? `L'annuncio dice solo la zona (${m.workArea}), non dove si lavora di preciso: non calcolo un percorso verso il suo centro.`
+            : "L'annuncio non dice dove si lavora di preciso, quindi non calcolo un percorso verso il centro del paese."}
           Se conosci l'indirizzo, scrivilo qui sopra e vedrai come arrivarci.
         </p>
       )}

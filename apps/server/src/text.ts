@@ -27,6 +27,53 @@ export function mentionsPlace(text: string, place: string): boolean {
 /** The town a location starts with ("Rho" of "Rho (MI)", "Rho, Lombardia", "Rho · Ibrido"), normalized */
 export const townOf = (location: string | null | undefined): string => normalize((location ?? '').split(/[,(·]/)[0] ?? '');
 
+/** Place names that are everyday words in a posting too ("in centro", "zona stazione"): never taken for the place */
+const COMMON_PLACE_WORDS = new Set([
+  'centro', 'centro storico', 'stazione', 'porta', 'borgo', 'villa', 'colle', 'monte', 'piano', 'ponte', 'pila', 'olmo',
+  'casa', 'chiesa', 'castello', 'mercato', 'fiera', 'periferia', 'collina', 'lago', 'mare', 'campagna', 'zona industriale',
+]);
+/** Words before a name that make it a street ("Via Bettola"), not the place */
+const STREET_BEFORE = new Set(['via', 'v', 'viale', 'piazza', 'p', 'zza', 'piazzale', 'strada', 'str', 'corso', 'largo', 'vicolo']);
+
+/** A district, village or town with its position (OpenStreetMap: areas.ts) */
+export interface PlacePoint {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+/**
+ * The one place of `places` (districts and villages of the area) a posting names: in the title, else in the text.
+ * Null when it names none or several (a list of towns says where candidates may live, not where the work is). Never
+ * the job's own town, a name right after a street word ("Via Bettola" is a street), or a name inside a longer one
+ * that is named too ("Lambro" in "Ponte Lambro").
+ */
+export function namedPlace<P extends { name: string }>(title: string, text: string | null | undefined, places: P[], ownTown: string): P | null {
+  const own = normalize(ownTown);
+  const candidates = places.filter((p) => {
+    const n = normalize(p.name);
+    return n.length >= 4 && n !== own && !COMMON_PLACE_WORDS.has(n);
+  });
+  const named = (t: string): P[] => {
+    const words = normalize(t).split(' ');
+    const s = ` ${words.join(' ')} `;
+    const hits = candidates.filter((p) => {
+      const n = ` ${normalize(p.name)} `;
+      for (let i = s.indexOf(n); i !== -1; i = s.indexOf(n, i + 1)) {
+        if (!STREET_BEFORE.has(s.slice(0, i).trim().split(' ').at(-1) ?? '')) return true;
+      }
+      return false;
+    });
+    const names = hits.map((p) => normalize(p.name));
+    const kept = hits.filter((p, i) => !names.some((o, j) => j !== i && o !== names[i] && ` ${o} `.includes(` ${names[i]} `)));
+    return kept.filter((p, i) => kept.findIndex((q) => normalize(q.name) === normalize(p.name)) === i);
+  };
+  const inTitle = named(title);
+  if (inTitle.length) return inTitle.length === 1 ? inTitle[0]! : null;
+  const inText = named(text ?? '');
+  return inText.length === 1 ? inText[0]! : null;
+}
+
 /** Words a company's name carries on one job site and not on another: legal forms, the country */
 const COMPANY_EXTRAS = new Set(['srl', 'srls', 'spa', 'snc', 'sas', 'sa', 'italia', 'italy']);
 
