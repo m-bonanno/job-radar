@@ -27,14 +27,14 @@ export function profileRoutes(app: FastifyInstance): void {
   });
 
   // Delete a profile: its matches (scores, AI reasons, applications, notes, letters) at once, from the database
-  // and its copies; its file and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
+  // and its copies; its JSON and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
   app.delete<ServerRoute<'DELETE /api/profiles/:id'>>('/api/profiles/:id', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     deleteProfile(profile);
     deleteProfileData(profile.id);
     const { cleaned, removed } = forgetInBackups(profile.id);
-    // Without its id (made from the person's name): the log outlives the profile
+    // Without its id: the log outlives the profile, and older ids were made from the person's name
     log(`[profiles] a profile was deleted: ${cleaned} database copies cleaned${removed ? `, ${removed} removed` : ''}`);
     return { ok: true };
   });
@@ -48,7 +48,7 @@ export function profileRoutes(app: FastifyInstance): void {
     const updated = addCv(profile, req.body);
     if (typeof updated === 'string') return reply.code(400).send({ error: updated });
     const file = updated.cvFiles.at(-1)!;
-    const chars = await cvChars(file).catch(() => 0);
+    const chars = await cvChars(updated.id, file).catch(() => 0);
     return { profile: updated, file, chars };
   });
 

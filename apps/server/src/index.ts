@@ -5,6 +5,7 @@ import { config, VERSION } from './config.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
 import { refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
+import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
 import { startLearning } from './taste.ts';
@@ -18,6 +19,8 @@ if (listensOnNetwork && !config.uiPassword) {
   process.exit(78); // EX_CONFIG: the systemd unit doesn't restart on it
 }
 
+// Profile files of older releases come into the database first (once)
+await importProfileFiles();
 const app = await buildApp();
 await app.listen({ host: config.host, port: config.port });
 log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);

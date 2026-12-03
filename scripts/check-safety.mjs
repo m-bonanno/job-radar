@@ -5,12 +5,13 @@
 //   node scripts/check-safety.mjs --all      every tracked file (CI)
 //
 // It refuses: files from private/ or data/, .env files, databases and AI models; keys and tokens in the text;
-// and, on a computer with profiles in private/profiles/, their names, home address, phone and email (so a real
-// candidate's data never ends up in code, tests, docs or screenshots' text). Exit code 1 when something is found.
+// and, on a computer with profiles (in the database, or files of older releases in private/), their names, home
+// address, phone and email (so a real candidate's data never ends up in code, tests, docs or screenshots' text). Exit code 1 when something is found.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 /** Paths that never belong in the repository */
 const FORBIDDEN_PATHS = [
@@ -35,18 +36,48 @@ const SECRETS = [
 /** Files where the owner's own name is expected (the licence) */
 const NAME_OK = new Set(['LICENSE']);
 
+/**
+ * The local profiles: rows of the database's profiles table, and profile files (private/profiles/ of older
+ * releases, and the ones waiting in private/.imported/ and private/.deleted/). Empty where there are none.
+ */
+function localProfiles(root) {
+  const found = [];
+  const readJson = (path) => {
+    try {
+      found.push(JSON.parse(readFileSync(path, 'utf8')));
+    } catch {
+      // not a profile
+    }
+  };
+  const jsonIn = (dir) => (existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith('.json')).map((f) => join(dir, f)) : []);
+  jsonIn(join(root, 'private', 'profiles')).forEach(readJson);
+  for (const kept of ['.imported', '.deleted']) {
+    const dir = join(root, 'private', kept);
+    if (!existsSync(dir)) continue;
+    for (const d of readdirSync(dir)) jsonIn(join(dir, d, 'profiles')).forEach(readJson);
+  }
+  const dbPath = join(root, 'data', 'job-radar.db');
+  if (existsSync(dbPath)) {
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'profiles'").get();
+        if (has) for (const { data } of db.prepare('SELECT data FROM profiles').all()) found.push(JSON.parse(data));
+      } finally {
+        db.close();
+      }
+    } catch {
+      // a database being written or from an older release: the files above still count
+    }
+  }
+  return found;
+}
+
 /** Words of the local profiles that must not appear in the repository (empty where there are no profiles) */
 export function personalTerms(root) {
-  const dir = join(root, 'private', 'profiles');
-  if (!existsSync(dir)) return [];
   const terms = new Set();
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-    let p;
-    try {
-      p = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-    } catch {
-      continue;
-    }
+  for (const p of localProfiles(root)) {
+    if (!p || typeof p !== 'object') continue;
     // The full name, and each part of it that is long enough not to be an ordinary word
     if (typeof p.name === 'string' && p.name.trim()) {
       terms.add(p.name.trim());

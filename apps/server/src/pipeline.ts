@@ -277,7 +277,7 @@ export function startPruning(): void {
       const copy = backupProfiles(localDay(new Date()));
       if (copy) log(`[backup] ${copy}`);
       const purged = purgeDeletedProfiles();
-      if (purged) log(`[profiles] ${purged} deleted more than ${KEEP_DELETED_DAYS} days ago removed for good`);
+      if (purged) log(`[profiles] ${purged} deleted or imported more than ${KEEP_DELETED_DAYS} days ago removed for good`);
     } catch (err) {
       log('[backup] profiles:', err instanceof Error ? err.message : err);
     }

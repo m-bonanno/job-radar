@@ -6,27 +6,23 @@ import { forgetProfile } from './db.ts';
 import { log } from './log.ts';
 import { listProfiles } from './profiles.ts';
 
-// The profiles and their CVs are copied too, next to the database copies (db.ts) in data/backups: once a day
-// into profiles-YYYY-MM-DD/, laid out as in private/ (profiles/<id>.json, each CV at its path), the last 7
-// kept. A deleted profile leaves every copy at once: its rows go from the database copies, its file and the
-// CVs uploaded for it from the profile copies (they wait 30 days in private/.deleted instead: profiles.ts).
+// The profiles are in the database, so in its copies (db.ts); their CVs are copied next to them in data/backups,
+// once a day into profiles-YYYY-MM-DD/, laid out as in private/ (each CV at its path), the last 7 kept. A deleted
+// profile leaves every copy at once: its rows go from the database copies, the CVs uploaded for it from the CV
+// copies (they wait 30 days in private/.deleted instead: profiles.ts).
 
 const BACKUP_DIR = resolve(config.dataDir, 'backups');
 const KEEP_PROFILE_COPIES = 7;
 const PROFILE_COPY = /^profiles-\d{4}-\d{2}-\d{2}$/;
 
-/** Today's copy of the profiles and their CVs, once a day (from the daily maintenance); returns its folder */
+/** Today's copy of the profiles' CVs, once a day (from the daily maintenance); returns its folder */
 export function backupProfiles(day: string): string | undefined {
   const dest = resolve(BACKUP_DIR, `profiles-${day}`);
   if (existsSync(dest)) return undefined;
   // Written aside and renamed when complete: a copy that stopped halfway is never taken for a good one
   const tmp = resolve(BACKUP_DIR, 'profiles.tmp');
   rmSync(tmp, { recursive: true, force: true });
-  mkdirSync(resolve(tmp, 'profiles'), { recursive: true, mode: 0o700 });
-  // Every profile file, a broken one too (it may be the one to restore)
-  for (const f of readdirSync(config.profilesDir).filter((f) => f.endsWith('.json'))) {
-    cpSync(resolve(config.profilesDir, f), resolve(tmp, 'profiles', f));
-  }
+  mkdirSync(tmp, { recursive: true, mode: 0o700 });
   // The CVs the profiles use, wherever they are in private/
   for (const file of new Set(listProfiles().flatMap((p) => p.cvFiles))) {
     const from = resolve(config.privateDir, file);
@@ -43,7 +39,7 @@ export function backupProfiles(day: string): string | undefined {
 
 /**
  * Remove a deleted profile from every copy in data/backups: its rows from each database copy (then VACUUM,
- * so no free page keeps them), its file and the CVs uploaded for it from each profile copy. A database copy
+ * so no free page keeps them), the CVs uploaded for it from each CV copy. A database copy
  * that can't be cleaned is deleted. The other profiles' data in the copies stays.
  */
 export function forgetInBackups(profileId: string): { cleaned: number; removed: number } {
@@ -52,6 +48,7 @@ export function forgetInBackups(profileId: string): { cleaned: number; removed: 
   for (const name of readdirSync(BACKUP_DIR)) {
     const path = resolve(BACKUP_DIR, name);
     if (PROFILE_COPY.test(name)) {
+      // Copies made before the profiles moved to the database hold their files too
       rmSync(resolve(path, 'profiles', `${profileId}.json`), { force: true });
       rmSync(resolve(path, 'cv', profileId), { recursive: true, force: true });
       continue;

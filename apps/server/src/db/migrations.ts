@@ -399,6 +399,33 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       db.exec('UPDATE matches SET fit_score = score WHERE score IS NOT NULL AND fit_score IS NULL');
     },
   },
+  {
+    version: 14,
+    name: 'profiles and the text of their cvs in the database',
+    up: (db) => {
+      // The profiles, under random ids, as the JSON they were in private/profiles/ (validated by profiles.ts), and
+      // the text read from each CV. The files of private/profiles/ come in at the next start (profileImport.ts):
+      // reading a PDF's text and moving files can't be part of a step. legacy_id is the id a file had, made from
+      // the person's name: an imported file is never imported again, and Telegram buttons sent before still work.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS profiles (
+          id         TEXT PRIMARY KEY,
+          data       TEXT NOT NULL,
+          legacy_id  TEXT UNIQUE,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS cv_files (
+          profile_id TEXT NOT NULL,
+          file       TEXT NOT NULL,
+          text       TEXT NOT NULL,
+          chars      INTEGER NOT NULL,
+          added_at   TEXT NOT NULL,
+          PRIMARY KEY (profile_id, file)
+        );
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
