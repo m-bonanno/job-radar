@@ -19,6 +19,7 @@ import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
+import { tasteFor } from './taste.ts';
 import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
@@ -281,10 +282,10 @@ export function startPruning(): void {
       log('[backup] profiles:', err instanceof Error ? err.message : err);
     }
     try {
-      const { jobs, companies, about, places, areas, counters } = pruneOld();
-      if (jobs || companies || about || places || areas || counters) {
+      const { jobs, companies, about, places, areas, counters, ratings } = pruneOld();
+      if (jobs || companies || about || places || areas || counters || ratings) {
         log(`[prune] removed ${jobs} old jobs, ${companies} company lookups, ${about} company summaries, ${places} place lookups, `
-          + `${areas} area lookups, ${counters} past counters`);
+          + `${areas} area lookups, ${counters} past counters, ${ratings} old ratings`);
       }
       const retried = requeueErrors();
       if (retried) {
@@ -432,9 +433,10 @@ const scorerDeps: MatchDeps = {
 };
 
 /**
- * The AI's judgement of a job for a profile: its details, the company check, the distance, the model and the
- * fixed rules. Scoring never spends a Brave search or the AI's summary of the employer: a posting that fits gets
- * them afterwards, and is judged once more, before its score is saved, when they changed what the AI is told.
+ * The AI's judgement of a job for a profile: its details, the company check, the distance, what the profile's
+ * ratings taught, the model and the fixed rules. Scoring never spends a Brave search or the AI's summary of the
+ * employer: a posting that fits gets them afterwards, and is judged once more, before its score is saved, when they
+ * changed what the AI is told.
  */
 export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> {
   // Details first: they say who the employer is, which the company check looks up
@@ -443,7 +445,8 @@ export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> 
   // The workplace the card shows (the company with one site, the shop near the place the posting names, …)
   const distance = await storedDistance(job, profile);
   setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-  const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance));
+  const taste = tasteFor(profile, getJob(job.id) ?? job);
+  const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance), undefined, taste);
   const score = await judge(check);
   const fits = score.score >= SCORE_OK && score.trust >= TRUST_MIN;
   const fuller = fits ? await completeCompany(getJob(job.id) ?? job, profile.location.searchWhere, check) : null;

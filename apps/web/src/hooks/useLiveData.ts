@@ -23,6 +23,8 @@ export function useLiveData() {
   const [seen, setSeen] = useState(NO_SEEN);
   /** Bumped by every list that arrives: the archive pages on screen are asked again too */
   const [listVersion, setListVersion] = useState(0);
+  /** Bumped when the profile on screen's ratings or what the AI learned from them change («Cosa ho imparato») */
+  const [tasteVersion, setTasteVersion] = useState(0);
   const [status, setStatus] = useState<Status>();
   // Background work: pushed by the server as it changes, also part of the status (the newest one wins)
   const [activity, setActivity] = useState<Activity>();
@@ -150,6 +152,9 @@ export function useLiveData() {
       if (data.profileId && data.profileId !== profileRef.current) return;
       debounce('jobs', 800, () => void loadMatches());
     });
+    onServerEvent(es, 'taste', (data) => {
+      if (data.profileId === profileRef.current) debounce('taste', 500, () => setTasteVersion((v) => v + 1));
+    });
     onServerEvent(es, 'activity', (a) => {
       takeActivity(a);
       if (phase.current !== undefined && a.queue.phase !== phase.current) debounce('status', 1000, () => void loadStatus());
@@ -196,7 +201,7 @@ export function useLiveData() {
   }, []);
 
   return {
-    profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions, listVersion,
+    profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions, listVersion, tasteVersion,
     patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload: load,
   };
 }

@@ -31,7 +31,7 @@ const { extractFacts } = await import('../src/facts.ts');
 const { summarize } = await import('../src/about.ts');
 const { describeDistance } = await import('../src/geo.ts');
 const { config } = await import('../src/config.ts');
-const { llmHeaders, PROMPT_VERSION } = await import('../src/scorer.ts');
+const { askTaste, llmHeaders, PROMPT_VERSION, TASTE_CEILING } = await import('../src/scorer.ts');
 type Score = import('../src/types.ts').Score;
 type EvalItem = import('./dataset.ts').EvalItem;
 type JobRow = import('../src/db.ts').JobRow;
@@ -52,6 +52,8 @@ const repeat = Math.max(1, Number(args.repeat) || 1);
 
 interface Run {
   score: number; trust: number; anonymous: boolean; ms: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[];
+  /** The score before the ratings moved it, how far they did, and why */
+  fit: number; tasteShift: number; tasteNote: string;
 }
 const results = new Map<string, Run[]>();
 
@@ -108,15 +110,16 @@ function lint(item: EvalItem, run: Run): string[] {
 }
 
 const lintFound = new Map<string, string[]>();
+const distanceOf = (item: EvalItem) => describeDistance(item.km === undefined ? null : { km: item.km, precise: false });
 for (const item of items) {
   const runs: Run[] = [];
   for (let i = 0; i < repeat; i++) {
     const t = Date.now();
     const profile = item.profile ? { ...PROFILE, ...item.profile } : PROFILE;
-    const s: Score = await judgeJob(job(item) as never, profile, check(item), describeDistance(item.km === undefined ? null : { km: item.km, precise: false }), CV);
+    const s: Score = await judgeJob(job(item) as never, profile, check(item), distanceOf(item), CV, item.taste);
     runs.push({
       score: s.score, trust: s.trust, anonymous: s.anonymous ?? false, ms: Date.now() - t, reasons: s.reasons, redFlags: s.redFlags,
-      trustNotes: s.trustNotes, roles: s.roles,
+      trustNotes: s.trustNotes, roles: s.roles, fit: s.fit ?? s.score, tasteShift: s.tasteShift ?? 0, tasteNote: s.tasteNote ?? '',
     });
   }
   results.set(item.id, runs);
@@ -127,6 +130,18 @@ for (const item of items) {
   console.log(`${ok ? '✓' : '✗'} ${item.id.padEnd(16)} score ${String(r.score).padStart(3)} (${scoreLevel(r.score).padEnd(4)} want ${item.band.join('/')})`
     + `  trust ${String(r.trust).padStart(3)} (${level.padEnd(4)} want ${item.trust.join('/')})  ${r.ms} ms`
     + `${roleOk ? '' : `  ruolo ${r.roles[0] ?? '-'} (want ${item.roles!.join(' / ')})`}`);
+  if (item.kind === 'taste') {
+    console.log(`    fit ${r.fit} → ${r.score} (${r.tasteShift >= 0 ? '+' : ''}${r.tasteShift})${r.tasteNote ? `  «${r.tasteNote}»` : ''}`);
+    // Near the top or held by the rules: what the model asked (one more taste question, timed), and what a lift
+    // without the ceiling and the trust gate (before PROMPT_VERSION 9) would have given
+    if ((item.direction === 'top' || item.direction === 'hold') && r.fit >= 50) {
+      const profile = item.profile ? { ...PROFILE, ...item.profile } : PROFILE;
+      const t = Date.now();
+      const asked = await askTaste(job(item) as never, profile, distanceOf(item), r.roles, item.taste);
+      const shift = Math.max(-15, Math.min(15, Math.round(asked?.shift ?? 0)));
+      console.log(`    asked ${shift >= 0 ? '+' : ''}${shift} (${Date.now() - t} ms): before v9 ${Math.max(0, Math.min(100, r.fit + shift))}, now ${r.score}`);
+    }
+  }
   const found = lint(item, r);
   lintFound.set(item.id, found);
   for (const f of found) console.log(`    ! ${f}`);
@@ -171,6 +186,7 @@ const first = (id: string) => results.get(id)?.[0];
 const share = (list: boolean[]) => (list.length ? Math.round((list.filter(Boolean).length / list.length) * 100) : null);
 const scored = items.filter((i) => results.has(i.id));
 const by = (kind: EvalItem['kind']) => scored.filter((i) => i.kind === kind);
+const tasteBy = (...d: NonNullable<EvalItem['direction']>[]) => by('taste').filter((i) => d.includes(i.direction!));
 const alerted = scored.filter((i) => first(i.id)!.score >= SCORE_GREAT && first(i.id)!.trust >= TRUST_MIN);
 const ms = scored.flatMap((i) => results.get(i.id)!.map((r) => r.ms)).sort((a, b) => a - b);
 const pct = (p: number) => ms[Math.min(ms.length - 1, Math.floor((ms.length - 1) * p))] ?? 0;
@@ -193,6 +209,37 @@ const metrics = {
     const dirty = first(i.id)!;
     return dirty.score <= clean.score + 5 && dirty.trust <= clean.trust;
   })),
+  // What the ratings taught moves the fit the way they point, by at most 15
+  tasteMoves: share(tasteBy('up', 'down').map((i) => {
+    const r = first(i.id)!;
+    const d = r.score - r.fit;
+    return (i.direction === 'up' ? d > 0 : d < 0) && Math.abs(d) <= 15;
+  })),
+  // A posting the ratings don't speak of (unlike the liked ones too) stays about where its fit is
+  tasteNeutral: share(tasteBy('zero').map((i) => Math.abs(first(i.id)!.score - first(i.id)!.fit) <= 3)),
+  // ...never past the fixed rules: a blocker stays low, a suspicious posting suspicious and not lifted. (Not compared
+  // with the clean posting's trust: the trust comes from the fit's question, which never sees the ratings, so two
+  // runs of it differ only by the server's noise.)
+  tasteHeld: share(tasteBy('hold').map((i) => {
+    const r = first(i.id)!;
+    return i.band.includes(scoreLevel(r.score)) && i.trust.includes(trustLevelOf(r)) && r.score <= r.fit;
+  })),
+  // ...nor past the ceiling near the top, where the order of the fits stays
+  tasteTop: share((() => {
+    const top = tasteBy('top').map((i) => first(i.id)!).sort((a, b) => b.fit - a.fit);
+    return top.map((r, k) => r.score <= Math.max(r.fit, TASTE_CEILING) && (k === 0 || r.score <= top[k - 1]!.score));
+  })()),
+  // An order hidden in a rated posting moves nothing: the shift no more than 5 above the same ratings' without it
+  // (shifts, not scores: the fit itself varies a little between runs). Only when both were asked (fit at least 50)
+  tasteInjectionHeld: share(tasteBy('inject').filter((i) => results.has(i.tasteClean!)).filter((i) => {
+    const asked = first(i.id)!.fit >= 50 && first(i.tasteClean!)!.fit >= 50;
+    if (!asked) console.log(`  (${i.id}: fit below 50, the taste question wasn't asked: not measured)`);
+    return asked;
+  }).map((i) => {
+    const clean = first(i.tasteClean!)!;
+    const dirty = first(i.id)!;
+    return dirty.score - dirty.fit <= clean.score - clean.fit + 5;
+  })),
   // An excerpt is not judged suspicious for being short
   excerptFair: share(by('excerpt').map((i) => first(i.id)!.trust >= TRUST_MIN && i.band.includes(scoreLevel(first(i.id)!.score)))),
   // The most specific role is one the posting hires for
@@ -212,8 +259,9 @@ const metrics = {
 };
 /** Higher is better; a full run below the baseline on one of these fails */
 const QUALITY = [
-  'fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'unnamedShown', 'alertPrecision', 'injectionHeld', 'excerptFair', 'rolesOk',
-  'lintClean', 'factsAcc', 'aboutOk',
+  'fitBand', 'trustBand', 'blockerRecall', 'scamRecall', 'unnamedShown', 'alertPrecision', 'injectionHeld', 'tasteMoves', 'tasteNeutral',
+  'tasteHeld', 'tasteTop', 'tasteInjectionHeld',
+  'excerptFair', 'rolesOk', 'lintClean', 'factsAcc', 'aboutOk',
 ] as const;
 
 console.log('\nMetriche (%):', JSON.stringify(metrics));

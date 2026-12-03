@@ -1,5 +1,5 @@
 import { CONTRACT_LABEL } from '../../../shared/pay.ts';
-import { APP_STAGE_LABEL, employerLabel, SOURCE_LABEL } from '../../../shared/rules.ts';
+import { APP_STAGE_LABEL, employerLabel, RATING_REASON_LABEL, SOURCE_LABEL } from '../../../shared/rules.ts';
 import { localDate } from './time.ts';
 import type { Match, UserState } from '../../../shared/types.ts';
 
@@ -17,8 +17,11 @@ function cell(v: unknown): string {
 
 const day = (iso: string | null) => (iso ? localDate(iso) : '');
 
+/** «Ti piace?»: the chips and the note */
+const why = (m: Match) => [...(m.rating?.reasons ?? []).map((r) => RATING_REASON_LABEL[r]), m.rating?.note ?? ''].filter(Boolean).join(', ');
+
 export function matchesCsv(matches: Match[], states: UserState[]): string {
-  const header = ['Stato', 'Titolo', 'Azienda', 'Pubblicato da', 'Luogo', 'Punteggio', 'Stipendio', 'Contratto', 'Fonte', 'Pubblicato', 'Trovato', 'Link',
+  const header = ['Stato', 'Titolo', 'Azienda', 'Pubblicato da', 'Luogo', 'Punteggio', 'Il tuo voto', 'Perché', 'Stipendio', 'Contratto', 'Fonte', 'Pubblicato', 'Trovato', 'Link',
     'Candidatura inviata il', 'Stato candidatura', 'Note'];
   const rows = matches
     .filter((m) => states.includes(m.userState))
@@ -29,6 +32,8 @@ export function matchesCsv(matches: Match[], states: UserState[]): string {
       m.publisher,
       m.location,
       m.score,
+      m.rating?.stars ? `${m.rating.stars}/5` : '',
+      why(m),
       m.pay ? `${m.pay.label}${m.pay.estimated ? ' (stima)' : ''}` : '',
       m.facts?.contract ? CONTRACT_LABEL[m.facts.contract] : m.contract,
       SOURCE_LABEL[m.source] ?? m.source,

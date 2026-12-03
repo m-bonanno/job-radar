@@ -1,4 +1,4 @@
-import type { Profile, SourceId } from '../../../shared/types.ts';
+import type { Profile, RatingReason, SourceId, TasteSummary } from '../../../shared/types.ts';
 
 export type { MatchStatus, PollSkip, Profile, SourceId, Track, UserState } from '../../../shared/types.ts';
 
@@ -53,4 +53,33 @@ export interface Score {
   roles: string[];
   /** Set by the rules (judge.ts): the employer is left unnamed by a publisher that may not do so («Azienda non indicata») */
   anonymous?: boolean;
+  /** The score before the profile's ratings moved it (the AI and the rules); missing: the same as `score` */
+  fit?: number;
+  /** `score` minus `fit`: what the ratings moved (judge.ts tasteMove) */
+  tasteShift?: number;
+  /** Why, for the card only (never in `reasons` or `redFlags`, which Telegram shows) */
+  tasteNote?: string;
+}
+
+/** A posting the profile rated, as the taste question and the summary are told of it (its snapshot: ratings table) */
+export interface RatedPosting {
+  title: string;
+  employer: string | null;
+  town: string | null;
+  roles: string[];
+  /** As the card showed it ("1.200–1.600 €/mese") */
+  pay: string | null;
+  distanceKm: number | null;
+  /** null: hidden with «Non mi interessa», without stars */
+  stars: number | null;
+  /** Hidden with «Non mi interessa» (with or without stars) */
+  hidden: boolean;
+  reasons: RatingReason[];
+  note: string;
+}
+
+/** What the taste question is told of the person's taste: the summary and the rated postings most like this one */
+export interface TastePrompt {
+  summary: TasteSummary | null;
+  examples: RatedPosting[];
 }

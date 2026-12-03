@@ -88,9 +88,9 @@ for (const item of shown) {
   const street = STREET[item.id];
   if (street) db.setPostingAddress(row.id, street.address, street);
   db.db.prepare(
-    `UPDATE matches SET status = 'scored', score = ?, trust = ?, anonymous = ?, reasons = ?, red_flags = ?, trust_notes = ?, roles = ?,
-       track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,
-  ).run(s.score, s.trust, s.anonymous ? 1 : 0, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), JSON.stringify(s.trustNotes), JSON.stringify(s.roles),
+    `UPDATE matches SET status = 'scored', score = ?, fit_score = ?, trust = ?, anonymous = ?, reasons = ?, red_flags = ?, trust_notes = ?,
+       roles = ?, track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,
+  ).run(s.score, s.score, s.trust, s.anonymous ? 1 : 0, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), JSON.stringify(s.trustNotes), JSON.stringify(s.roles),
     item.kind === 'fit' && /negozio|vendite|commess/i.test(item.title) ? 'retail' : 'office', new Date().toISOString(), item.km ?? null, row.id);
 }
 // Where the search stands: one saved, one application with an interview, one sent to Telegram
@@ -99,6 +99,9 @@ db.setUserState(id('fit-clinic'), 'demo', 'saved');
 db.setUserState(id('fit-school'), 'demo', 'applied');
 db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * 9), stage: 'interview', notes: 'Colloquio giovedì alle 10, portare il CV stampato.' });
 db.db.prepare(`UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_id = 'demo'`).run(hoursAgo(2), id('fit-dental'));
+// One score the ratings moved, as its card says («Dai tuoi voti: …»)
+db.db.prepare(`UPDATE matches SET score = fit_score + 6, taste_shift = 6, taste_note = ? WHERE job_id = ? AND profile_id = 'demo'`)
+  .run('Simile ai lavori di cassa vicino a casa valutati bene', id('fit-cashier'));
 db.db.close();
 
 // The model the local AI server has (the demo has no models folder of its own), so the AI shows as ready

@@ -5,8 +5,8 @@ import type { ArchiveBucket, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
-  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, saveLetter, seenPlaces, setApplication,
-  setManualWorkplace, setUserState,
+  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, removeRating, saveLetter, saveRating, seenPlaces,
+  setApplication, setManualWorkplace, setUserState,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { matchesCsv } from '../export.ts';
@@ -15,6 +15,7 @@ import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
 import { log } from '../log.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
 import { llmHealthy, withLlm } from '../scorer.ts';
+import { ratingInput, ratingsChanged, userStateChanged } from '../taste.ts';
 import { loadNetwork } from '../transit/timetable.ts';
 import type { UserState } from '../types.ts';
 import { geocodeManual, itineraries, resolveWorkplace, updateBusMinutes, updateDistance } from '../workplace.ts';
@@ -106,9 +107,43 @@ export function matchRoutes(app: FastifyInstance): void {
         return reply.code(400).send({ error: 'stato non valido' });
       }
       if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
+      // Hidden: a weak low rating (put back: it no longer is)
+      userStateChanged(getMatch(jobId, profileId));
       const match = getMatch(jobId, profileId);
       broadcast('match', match);
       void syncButtons(jobId, profileId);
+      return match;
+    },
+  );
+
+  // «Ti piace?»: stars and why, kept with what the posting is now (the AI learns from them: taste.ts)
+  app.put<ServerRoute<'PUT /api/matches/:profileId/:jobId/rating'>>(
+    '/api/matches/:profileId/:jobId/rating',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const before = getMatch(jobId, profileId);
+      if (!before) return reply.code(404).send({ error: 'non trovato' });
+      const input = ratingInput(req.body, before.userState === 'hidden');
+      if (typeof input === 'string') return reply.code(400).send({ error: input });
+      saveRating(before, input);
+      const match = getMatch(jobId, profileId)!;
+      broadcast('match', match);
+      ratingsChanged(profileId);
+      return match;
+    },
+  );
+
+  app.delete<ServerRoute<'DELETE /api/matches/:profileId/:jobId/rating'>>(
+    '/api/matches/:profileId/:jobId/rating',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+      const changed = removeRating(profileId, jobId);
+      const match = getMatch(jobId, profileId)!;
+      if (changed) {
+        broadcast('match', match);
+        ratingsChanged(profileId);
+      }
       return match;
     },
   );

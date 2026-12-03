@@ -352,6 +352,53 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       addColumn(db, 'jobs', 'branch_key', 'TEXT');
     },
   },
+  {
+    version: 13,
+    name: 'ratings and what the AI learns from them',
+    up: (db) => {
+      // «Ti piace?»: a profile's rating of a posting, with what the posting was at that moment (it outlives the job,
+      // which the daily clean-up removes: no foreign key). A posting hidden with «Non mi interessa» has a row too.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS ratings (
+          profile_id  TEXT NOT NULL,
+          job_id      TEXT NOT NULL,
+          stars       INTEGER,
+          hidden      INTEGER NOT NULL DEFAULT 0,
+          reasons     TEXT NOT NULL DEFAULT '[]',
+          note        TEXT,
+          rated_at    TEXT NOT NULL,
+          title       TEXT NOT NULL,
+          employer    TEXT,
+          town        TEXT,
+          roles       TEXT NOT NULL DEFAULT '[]',
+          pay         TEXT,
+          distance_km REAL,
+          score       INTEGER,
+          PRIMARY KEY (profile_id, job_id)
+        );
+        CREATE INDEX IF NOT EXISTS ratings_rated_at ON ratings (profile_id, rated_at);
+
+        -- «Cosa ho imparato dai tuoi voti»: one row per profile
+        CREATE TABLE IF NOT EXISTS taste (
+          profile_id  TEXT PRIMARY KEY,
+          summary     TEXT,
+          own         TEXT,
+          built_from  INTEGER NOT NULL DEFAULT 0,
+          updated_at  TEXT,
+          learned_at  TEXT,
+          reset_at    TEXT,
+          rescored_at TEXT,
+          rescore_due INTEGER NOT NULL DEFAULT 0
+        );
+      `);
+      // A score in two parts: the fit (the AI and the rules) and how far what the ratings taught moved it. The scores
+      // so far had no ratings behind them: their fit is the score.
+      addColumn(db, 'matches', 'fit_score', 'INTEGER');
+      addColumn(db, 'matches', 'taste_shift', 'INTEGER');
+      addColumn(db, 'matches', 'taste_note', 'TEXT');
+      db.exec('UPDATE matches SET fit_score = score WHERE score IS NOT NULL AND fit_score IS NULL');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

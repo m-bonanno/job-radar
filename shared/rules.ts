@@ -1,7 +1,8 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, ListSort, Match, QuickFilter, Shift, TransitDay,
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, JobFacts, ListSort, Match, QuickFilter, RatingReason, Shift,
+  TransitDay,
 } from './types.ts';
 import { ALBO_AGENCIES } from './agencies.ts';
 import { writtenPay } from './pay.ts';
@@ -518,6 +519,8 @@ export const PROFILE_LIMITS = {
   digestHour: { min: 0, max: 23 },
   /** Days before suggesting a follow-up (0: never) */
   followUpDays: { min: 0, max: 60 },
+  /** «Riadatta i punteggi ogni N voti» (0: the ratings don't change the scores) */
+  relearnEvery: { min: 0, max: 100 },
 } as const;
 
 /** The latest year of birth a profile accepts */
@@ -590,3 +593,50 @@ const FILTER_TEXT: Record<FilterKind, (value: string) => string> = {
 
 /** Why a job was discarded, as the card shows it (the one place that words it) */
 export const filterText = (f: FilterResult): string => FILTER_TEXT[f.kind](f.value);
+
+// ---- ratings («Ti piace?») and what the AI learns from them -----------------------------------------
+
+/** The stars a posting can get, and what each one says (the stars' labels for screen readers and tooltips) */
+export const STARS = [1, 2, 3, 4, 5] as const;
+export const STAR_LABEL: Record<(typeof STARS)[number], string> = {
+  1: 'Per niente', 2: 'Poco', 3: 'Così così', 4: 'Mi piace', 5: 'Moltissimo',
+};
+
+/** The chips of «Perché? (facoltativo)», in the order shown */
+export const RATING_REASONS: readonly RatingReason[] = [
+  'far', 'low-pay', 'hours', 'not-my-job', 'contract', 'company', 'like-role', 'near-home', 'good-pay',
+];
+export const RATING_REASON_LABEL: Record<RatingReason, string> = {
+  'far': 'Troppo lontano',
+  'low-pay': 'Stipendio basso',
+  'hours': 'Orari / turni',
+  'not-my-job': 'Non è il mio lavoro',
+  'contract': 'Contratto',
+  'company': 'Azienda',
+  'like-role': 'Mi piace il ruolo',
+  'near-home': 'Vicino a casa',
+  'good-pay': 'Buono stipendio',
+};
+/** Which ratings a reason fits: a low one (1-2 stars, a hidden posting), a high one (4-5), or either */
+const REASON_SIDE: Record<RatingReason, 'low' | 'high' | 'any'> = {
+  'far': 'low', 'low-pay': 'low', 'hours': 'any', 'not-my-job': 'low', 'contract': 'any', 'company': 'any',
+  'like-role': 'high', 'near-home': 'high', 'good-pay': 'high',
+};
+
+/** The chips offered for a rating (null stars: a posting hidden with «Non mi interessa»); 3 stars gets them all */
+export function reasonsFor(stars: number | null): RatingReason[] {
+  const side = stars === null || stars <= 2 ? 'low' : stars >= 4 ? 'high' : null;
+  return RATING_REASONS.filter((r) => side === null || REASON_SIDE[r] === 'any' || REASON_SIDE[r] === side);
+}
+
+/** Longest note to a rating, in characters */
+export const RATING_NOTE_MAX = 200;
+
+/** «Riadatta i punteggi ogni N voti» when the profile doesn't say */
+export const RELEARN_EVERY = 10;
+
+/** A profile's «Riadatta i punteggi ogni N voti» (0: off, the ratings don't change the scores) */
+export const relearnEvery = (profile: { relearnEvery?: number }): number => profile.relearnEvery ?? RELEARN_EVERY;
+
+/** «Cosa ho imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
+export const TASTE_LIMITS = { likes: 5, dislikes: 5, dealBreakers: 3, length: 160 } as const;

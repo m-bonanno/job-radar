@@ -51,6 +51,9 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/profiles/:id/rescore` | — | — | `{ count: number }` | Every job of the profile scored again: how many |
 | `POST /api/profiles/:id/jobs` | — | `text: string; url: string` | `{ match: Match; notes: string[] }` | A posting added by hand (text and/or link): its card and what was checked |
 | `GET /api/areas` | `profile: string` | — | `AreaPlaces` | Districts and nearby towns of the profile's town |
+| `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa ho imparato dai tuoi voti» |
+| `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
+| `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
 
 ### Jobs (routes/matches.ts)
 
@@ -60,6 +63,8 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/matches/archive` | `profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; q: string; quick: string; offset: number; limit: number` | — | `ArchivePage` | One page of an archive list (limit 0: only the counts). `q`: Words to look for. `quick`: The quick filters on, comma-separated |
 | `GET /api/matches/:profileId/:jobId` | — | — | `Match` | One job with the full description |
 | `PATCH /api/matches/:profileId/:jobId` | — | `userState: UserState` | `Match` | — |
+| `PUT /api/matches/:profileId/:jobId/rating` | — | `stars: number \| null; reasons: RatingReason[]; note: string` | `Match` | «Ti piace?»: 1 to 5 stars and why (stars null: only why a hidden posting was hidden) |
+| `DELETE /api/matches/:profileId/:jobId/rating` | — | — | `Match` | The stars taken back (a hidden posting still counts as a weak low rating) |
 | `POST /api/matches/:profileId/:jobId/letter` | — | `LetterStyle` | `CoverLetter` | Written by the local AI (can take a minute) |
 | `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
 | `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |
@@ -127,5 +132,6 @@ first gets an `activity` event, so the strip under the header is right before an
 | `jobs` | `{ profileId?: string }` | New or changed jobs: the list is loaded again, for this profile only, or for any without an id |
 | `activity` | `Activity` | The background work, for the strip under the header; also the first message on a new connection |
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
+| `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again |
 
 <!-- end generated:api-events -->

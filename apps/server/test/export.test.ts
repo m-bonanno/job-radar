@@ -9,7 +9,7 @@ const match = (m: Partial<Match>): Match => ({
   firstSeenAt: '2026-11-21T10:00:00Z', status: 'scored', filterReason: null, score: 80, track: 'main', reasons: [],
   redFlags: [], error: null, userState: 'saved', application: null, notifiedAt: null, trust: 70, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null,
   companyPostings: 1, telegramMessageId: null, retryAfter: null, roles: [], facts: null, pay: null, distanceKm: null,
-  distancePrecise: false, workAddress: null, workSource: 'area', workArea: null, busMinutes: null, busApprox: false, busWalk: false, partTime: false, excerpt: false, ...m,
+  distancePrecise: false, workAddress: null, workSource: 'area', workArea: null, busMinutes: null, busApprox: false, busWalk: false, partTime: false, excerpt: false, rating: null, tasteShift: 0, tasteNote: '', ...m,
 });
 
 describe('matchesCsv', () => {
@@ -30,6 +30,14 @@ describe('matchesCsv', () => {
     const [header, row] = lines(matchesCsv([applied], ['applied']));
     assert.match(header!, /;Candidatura inviata il;Stato candidatura;Note$/);
     assert.match(row!, /;25\/11\/2026;Colloquio fissato;Colloquio lunedì$/);
+  });
+
+  it('adds the stars given and why («Ti piace?»)', () => {
+    const rated = match({ score: 80, rating: { stars: 4, reasons: ['like-role', 'near-home'], note: 'orari comodi', at: '2026-12-01T10:00:00Z' } });
+    const [header, row] = lines(matchesCsv([rated, match({ jobId: 'z', score: 70 })], ['saved']));
+    assert.match(header!, /;Punteggio;Il tuo voto;Perché;Stipendio;/);
+    assert.match(row!, /;80;4\/5;Mi piace il ruolo, Vicino a casa, orari comodi;/);
+    assert.match(lines(matchesCsv([match({ score: 70 })], ['saved']))[1]!, /;70;;;/);
   });
 
   it('quotes semicolons and quotes', () => {

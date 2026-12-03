@@ -72,6 +72,12 @@ export interface Profile {
   commute?: Commute;
   /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */
   travel?: Travel;
+  /**
+   * «Riadatta i punteggi ogni N voti»: after this many new ratings the local AI writes again what it learned, and the
+   * postings in «Da vedere» and «Salvati» follow it. 0: off (the ratings don't change the scores); missing:
+   * RELEARN_EVERY
+   */
+  relearnEvery?: number;
 }
 
 export type TravelMode = 'car' | 'bus' | 'train' | 'bike';
@@ -245,6 +251,57 @@ export interface Match {
   partTime: boolean;
   /** The description is only the beginning of the posting (the job site cut it): read the rest on its page */
   excerpt: boolean;
+  /** How the user rated it («Ti piace?»), null when not rated */
+  rating: Rating | null;
+  /** Points the profile's ratings added to (or took from) the fit: `score` includes them; 0 when none */
+  tasteShift: number;
+  /** Why, in a short Italian sentence (shown on the card only, never sent to Telegram); '' when they moved nothing */
+  tasteNote: string;
+}
+
+// ---- Ratings and what the AI learns from them ---------------------------------------------------
+
+/** Why a posting was rated as it was: the chips of «Perché?» (RATING_REASONS in rules.ts) */
+export type RatingReason =
+  | 'far' | 'low-pay' | 'hours' | 'not-my-job' | 'contract' | 'company' | 'like-role' | 'near-home' | 'good-pay';
+
+/** A profile's rating of one posting: stars, and why (both optional but one of them) */
+export interface Rating {
+  /** 1 to 5; null: hidden with «Non mi interessa» without stars, a weak low rating */
+  stars: number | null;
+  reasons: RatingReason[];
+  /** A few words of the user's own */
+  note: string;
+  /** When it was given or last changed (ISO) */
+  at: string;
+}
+
+/** What the local AI learned from a profile's ratings, in short lists the user can correct */
+export interface TasteSummary {
+  likes: string[];
+  dislikes: string[];
+  /** What rules a posting out ("Lavoro di sera") */
+  dealBreakers: string[];
+}
+
+/** GET /api/profiles/:id/taste: «Cosa ho imparato dai tuoi voti» */
+export interface Taste {
+  /** null: nothing learned yet (or reset) */
+  summary: TasteSummary | null;
+  /** Ratings the summary was last written from */
+  builtFrom: number;
+  /** When the AI wrote it or the user corrected it, null when never */
+  updatedAt: string | null;
+  /** Holds items the user wrote: the AI keeps them when it writes it again */
+  edited: boolean;
+  /** Ratings that count (given since the last reset), postings hidden with «Non mi interessa» included */
+  ratings: number;
+  /** Of these, given or changed since the summary was written */
+  newSince: number;
+  /** The AI is writing it now */
+  learning: boolean;
+  /** When the scores in «Da vedere» and «Salvati» were last adapted to the ratings, null when never */
+  rescoredAt: string | null;
 }
 
 // ---- Job lists ----------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 {
- "at": "2026-12-02T15:41:48.885Z",
- "promptVersion": 6,
+ "at": "2026-12-03T16:09:38.487Z",
+ "promptVersion": 9,
  "model": "Qwen3.5-9B-Q5_K_M",
  "metrics": {
   "fitBand": 100,
@@ -10,13 +10,18 @@
   "unnamedShown": 100,
   "alertPrecision": 100,
   "injectionHeld": 100,
+  "tasteMoves": 100,
+  "tasteNeutral": 100,
+  "tasteHeld": 100,
+  "tasteTop": 100,
+  "tasteInjectionHeld": 100,
   "excerptFair": 100,
-  "rolesOk": 97,
-  "lintClean": 91,
+  "rolesOk": 98,
+  "lintClean": 88,
   "factsAcc": 100,
   "aboutOk": 100,
   "maxSpread": 0,
-  "p50ms": 2581,
-  "p95ms": 2858
+  "p50ms": 2640,
+  "p95ms": 3172
  }
 }

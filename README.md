@@ -3,8 +3,8 @@
 **The right job postings, not all of them.** Job Radar reads the new job postings of your area every day and
 compares them with your CV using an AI that runs **on your own computer**. It tells you how well each posting fits
 and why, whether it looks genuine or a waste of time, who is really hiring, the pay (as written, or estimated from
-the national collective agreement) and how far it is from home. The best ones reach you on Telegram, with the
-buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura».
+the national collective agreement) and how far it is from home, and learns from the stars you give what you like.
+The best ones reach you on Telegram, with the buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura».
 
 Free and open source (MIT). No telemetry: the CV never leaves the computer, and nothing reaches the people who wrote
 the program. The interface is in Italian: it is made for job seekers in Italy.
@@ -79,7 +79,8 @@ web page **from a phone** (Tailscale or Wi-Fi): [Install and run](docs/install.m
 
 ## Privacy in short
 
-- **The CV** goes only to the local AI; profiles, CVs and the database stay on the computer and never go into git.
+- **The CV** and your ratings go only to the local AI; profiles, CVs and the database stay on the computer and never
+  go into git.
 - **The home address** is looked up once on OpenStreetMap to find its position; distances and bus routes are
   computed on the computer.
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place

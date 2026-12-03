@@ -1,19 +1,24 @@
 import {
-  apprenticeshipProblem, ASK_EMPLOYER, COMPANY_WINDOW_DAYS, HARVEST_POSTINGS, isApprenticeship, TRUST_HIGH, TRUST_MIN,
+  apprenticeshipProblem, ASK_EMPLOYER, COMPANY_WINDOW_DAYS, HARVEST_POSTINGS, isApprenticeship, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { anonymousPublisher, contactLine, describeCheck, type CompanyCheck } from './company.ts';
 import type { JobRow } from './db.ts';
+import { log } from './log.ts';
 import { talksToTheRater } from './rater.ts';
-import { isExcerpt, scoreJob } from './scorer.ts';
-import type { Profile, Score } from './types.ts';
+import { applyTaste, askTaste, isExcerpt, LlmTransientError, scoreJob, type TasteAnswer } from './scorer.ts';
+import type { Profile, Score, TastePrompt } from './types.ts';
 
 /**
- * The whole judgement of one posting for one profile: the evidence (company check, contact, distance)
- * goes to the LLM, then the rules the LLM must not overrule are applied. Used by the scorer and by the
- * eval (`npm run eval`), so both measure the same thing. `cv` replaces the profile's CV files (eval).
+ * The whole judgement of one posting for one profile: the evidence (company check, contact, distance) goes to the
+ * LLM, then the rules the LLM must not overrule are applied (applyRules); that is the fit. Then, for a posting that
+ * fits, what the profile's ratings taught (`taste`) is asked apart and moves it a little (tasteMove), still under the
+ * rules. Used by the scorer and by the eval (`npm run eval`), so both measure the same thing. `cv` replaces the
+ * profile's CV files (eval).
  */
-export async function judgeJob(job: JobRow, profile: Profile, check: CompanyCheck | null, distance: string, cv?: string): Promise<Score> {
+export async function judgeJob(
+  job: JobRow, profile: Profile, check: CompanyCheck | null, distance: string, cv?: string, taste?: TastePrompt,
+): Promise<Score> {
   const excerpt = isExcerpt(job);
   // Decided before asking: the evidence says it too, so the model's notes start from the same facts (not for an
   // excerpt, whose cut part may hold the employer's name or the agency's authorization, unless it's harvesting)
@@ -22,8 +27,47 @@ export async function judgeJob(job: JobRow, profile: Profile, check: CompanyChec
   const hides = check?.hidesEmployers ?? false;
   const unnamed = excerpt && !harvesting(excerpt, postings, hides) ? null : anonymous;
   const evidence = `${describeCheck(check, unnamed)}\n${contactLine(job, check?.name ?? null, excerpt)}`;
-  const score = await scoreJob(job, profile, evidence, distance, cv);
-  return applyRules(score, job, profile, anonymous, excerpt, postings, hides);
+  const fit = applyRules(await scoreJob(job, profile, evidence, distance, cv), job, profile, anonymous, excerpt, postings, hides);
+  if (!taste || fit.score < SCORE_OK) return { ...fit, fit: fit.score, tasteShift: 0, tasteNote: '' };
+  let asked: TasteAnswer | null = null;
+  try {
+    asked = await askTaste(job, profile, distance, fit.roles, taste);
+  } catch (err) {
+    // The AI is down: the whole judgement is tried again later. Else the fit stands without the ratings
+    if (err instanceof LlmTransientError) throw err;
+    log('[taste] the ratings were not applied to a score:', err instanceof Error ? err.message : err);
+  }
+  return { ...fit, ...tasteMove(fit, asked, job, profile) };
+}
+
+/** Caps of the rules on the score: a posting that talks to the rater, an apprenticeship past its age */
+export const INJECTION_CAP = 40;
+export const TOO_OLD_CAP = 20;
+
+/** The highest score the rules allow this posting (100: no cap) */
+export function scoreCap(job: Pick<JobRow, 'title' | 'description' | 'contract' | 'facts'>, profile: Profile): number {
+  let cap = 100;
+  if (talksToTheRater(`${job.title}\n${job.description ?? ''}`)) cap = INJECTION_CAP;
+  const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
+  if (isApprenticeship({ ...job, facts }) && apprenticeshipProblem(profile) === 'too-old') cap = Math.min(cap, TOO_OLD_CAP);
+  return cap;
+}
+
+/**
+ * The fit (after the rules) moved by what the ratings taught (`asked`: null when nothing was asked), as applyTaste
+ * bounds it, gated on the final trust, and still under the rules' caps. The note stays apart from the reasons and
+ * problems: it is the user's taste, shown on the card only.
+ */
+export function tasteMove(
+  fit: Pick<Score, 'score' | 'trust'>, asked: TasteAnswer | null, job: Pick<JobRow, 'title' | 'description' | 'contract' | 'facts'>,
+  profile: Profile,
+): Required<Pick<Score, 'score' | 'fit' | 'tasteShift' | 'tasteNote'>> {
+  const moved = asked ? applyTaste(fit, asked.shift) : 0;
+  const score = Math.max(0, Math.min(fit.score + moved, Math.max(fit.score, scoreCap(job, profile))));
+  const shift = score - fit.score;
+  const firstName = profile.name.trim().split(/\s+/)[0] ?? '';
+  const note = shift !== 0 && asked ? nameTheCandidate(asked.note, firstName) : '';
+  return { score, fit: fit.score, tasteShift: shift, tasteNote: note };
 }
 
 /**
@@ -79,7 +123,7 @@ export function applyRules(
   const score = scrubNotes(model, profile.name);
   if (talksToTheRater(`${job.title}\n${job.description ?? ''}`)) {
     // Whatever it made the model write, it doesn't rank among the good ones
-    score.score = Math.min(score.score, 40);
+    score.score = Math.min(score.score, INJECTION_CAP);
     score.trust = Math.min(score.trust, 10);
     score.trustNotes = [RULE_NOTES.injection];
   }
@@ -88,7 +132,7 @@ export function applyRules(
   const tooOld = isApprenticeship({ ...job, facts }) ? apprenticeshipProblem(profile) : null;
   if (tooOld) {
     const others = score.redFlags.filter((f) => !ABOUT_APPRENTICESHIP.test(f));
-    if (tooOld === 'too-old') score.score = Math.min(score.score, 20);
+    if (tooOld === 'too-old') score.score = Math.min(score.score, TOO_OLD_CAP);
     score.redFlags = [tooOld === 'too-old' ? RULE_NOTES.tooOld : RULE_NOTES.maybeTooOld, ...others].slice(0, 3);
   }
   // Who hires? An unnamed employer behind a publisher that isn't an authorized agency

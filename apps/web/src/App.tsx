@@ -29,7 +29,7 @@ export function App() {
   const [creating, setCreating] = useState(false);
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
-    listVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
+    listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
   } = useLiveData();
 
   // Leaving unsaved edits asks first (sections, profiles, closing the page). False: the user stayed
@@ -172,7 +172,7 @@ export function App() {
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token ?? false}
-            telegramNote={status?.telegram.buttonsNote} go={go}
+            telegramNote={status?.telegram.buttonsNote} go={go} tasteVersion={tasteVersion}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               setTab('jobs');

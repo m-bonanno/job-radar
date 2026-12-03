@@ -1,5 +1,8 @@
 import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
-import type { ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, Profile, QuickFilter, SettingsUpdate, SourceId, TransitDay, UserState } from '../../../shared/types.ts';
+import type {
+  ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, Profile, QuickFilter, SettingsUpdate, SourceId, TasteSummary, TransitDay,
+  UserState,
+} from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
 
@@ -68,6 +71,14 @@ export const api = {
   /** One match with the full description */
   match: (profileId: string, jobId: string) => call('GET /api/matches/:profileId/:jobId', { params: { profileId, jobId } }),
   setState: (m: Match, userState: UserState) => call('PATCH /api/matches/:profileId/:jobId', { params: job(m), body: { userState } }),
+  /** «Ti piace?»: stars and why (stars null: why a hidden posting was hidden) */
+  rate: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/rating'>) =>
+    call('PUT /api/matches/:profileId/:jobId/rating', { params: job(m), body }),
+  unrate: (m: Match) => call('DELETE /api/matches/:profileId/:jobId/rating', { params: job(m) }),
+  /** «Cosa ho imparato dai tuoi voti»: read, corrected, started over */
+  taste: (id: string) => call('GET /api/profiles/:id/taste', { params: { id } }),
+  saveTaste: (id: string, body: TasteSummary) => call('PUT /api/profiles/:id/taste', { params: { id }, body }),
+  resetTaste: (id: string) => call('DELETE /api/profiles/:id/taste', { params: { id } }),
   /** Date, stage and notes of an application */
   setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
     call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),

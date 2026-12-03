@@ -1,0 +1,156 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { RATING_NOTE_MAX, RATING_REASON_LABEL, STARS } from '../../../../shared/rules.ts';
+import { api, type Match, type RatingReason } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { chipsFor, draftOf, latestOnly, sameDraft, starsText, toggleReason, withStars, type RatingDraft } from '../lib/rating.ts';
+
+/**
+ * Sends a rating, the newest one only (latestOnly); `null` takes the stars back, in the same line, so it can't land
+ * before a rating sent just earlier. `onSaved` gets each answer.
+ */
+function useRatingSender(m: Match, onSaved: (m: Match) => void) {
+  const [draft, setDraft] = useState<RatingDraft | null>(null);
+  const [error, setError] = useState<string>();
+  const latest = useRef({ m, onSaved });
+  latest.current = { m, onSaved };
+  const queue = useRef<((wish: RatingDraft | null) => void) | null>(null);
+  queue.current ??= latestOnly<RatingDraft | null>(async (wish) => {
+    const { m: at, onSaved: saved } = latest.current;
+    saved(wish ? await api.rate(at, wish) : await api.unrate(at));
+  }, (err) => {
+    setDraft(null);
+    if (err) setError(err instanceof Error ? err.message : String(err));
+  });
+  const send = (wish: RatingDraft | null) => {
+    setDraft(wish ?? draftOf(null));
+    setError(undefined);
+    queue.current!(wish);
+  };
+  return { draft, error, send };
+}
+
+/**
+ * «Ti piace?»: 1 to 5 stars on a card (a radio group: arrow keys move, each star says what it means), then, without
+ * stopping anything, «Perché? (facoltativo)» with the chips that fit the stars and a short note. The AI learns from
+ * them (Profilo, «Cosa ho imparato dai tuoi voti»).
+ */
+export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
+  const name = useId();
+  const panelId = useId();
+  const { draft, error, send } = useRatingSender(m, onChange);
+  const shown = draft ?? draftOf(m.rating);
+  const stars = shown.stars;
+  const [open, setOpen] = useState(false);
+  // «Fatto», Enter or «Perché?» again close the panel: the focus goes back to «Perché?»
+  const toggleButton = useReturnFocus(open);
+  const starsBox = useRef<HTMLFieldSetElement>(null);
+  const [note, setNote] = useState(shown.note);
+  // A note changed elsewhere (another page, the phone) shows here unless one is being written
+  const typing = useRef(false);
+  useEffect(() => {
+    if (!typing.current) setNote(m.rating?.note ?? '');
+  }, [m.rating?.note]);
+  const [hover, setHover] = useState<number | null>(null);
+  const lit = hover ?? stars ?? 0;
+
+  const pick = (n: number) => {
+    send(withStars({ ...shown, note }, n));
+    setOpen(true);
+  };
+  const toggle = (r: RatingReason) => send({ ...shown, note, reasons: toggleReason(shown.reasons, r) });
+  const saveNote = () => {
+    typing.current = false;
+    const next = { ...shown, note: note.trim() };
+    if (stars !== null && !sameDraft(next, shown)) send(next);
+  };
+  const close = () => {
+    saveNote();
+    setOpen(false);
+  };
+  const remove = () => {
+    setOpen(false);
+    typing.current = false;
+    send(null);
+    // «Perché?» goes with the stars: the focus goes to the first star
+    requestAnimationFrame(() => starsBox.current?.querySelector('input')?.focus());
+  };
+  const why = shown.reasons.map((r) => RATING_REASON_LABEL[r]).join(', ');
+
+  return (
+    <div className="rate">
+      <fieldset className="rate-row" ref={starsBox} onMouseLeave={() => setHover(null)}>
+        <legend className="rate-label">Ti piace?</legend>
+        <span className="stars">
+          {STARS.map((n) => (
+            <label key={n} className={`star${n <= lit ? ' on' : ''}`} title={starsText(n)} onMouseEnter={() => setHover(n)}>
+              <input type="radio" className="sr-only" name={name} value={n} checked={stars === n} onChange={() => pick(n)} />
+              <Icon d={ICON.star} />
+              <span className="sr-only">{starsText(n)}</span>
+            </label>
+          ))}
+        </span>
+        {stars !== null && (
+          <button type="button" className="link rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
+            onClick={() => (open ? close() : setOpen(true))} title="Perché? Scegli i motivi o scrivi una nota">
+            {!open && (why || shown.note) ? <span className="rate-reasons">{why || `«${shown.note}»`}</span> : 'Perché?'}
+          </button>
+        )}
+        {error && <span role="alert" className="status-text bad">{error}</span>}
+      </fieldset>
+      {open && stars !== null && (
+        <div className="rate-panel" id={panelId} role="group" aria-label="Perché? (facoltativo)">
+          <span className="rate-panel-title">Perché? <span className="hint">(facoltativo)</span></span>
+          <ReasonChips stars={stars} picked={shown.reasons} onToggle={toggle} />
+          <div className="add-row">
+            <input type="text" value={note} maxLength={RATING_NOTE_MAX} aria-label="Una nota (facoltativa)"
+              placeholder="Due parole tue, es. troppi turni nel weekend"
+              onChange={(e) => {
+                typing.current = true;
+                setNote(e.target.value);
+              }}
+              onBlur={saveNote}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') close();
+              }} />
+            <button type="button" className="btn" onClick={close}>Fatto</button>
+            <button type="button" className="link" onClick={remove}>Togli il voto</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «Perché?» in the toast after «Non mi interessa»: optional chips that tell the AI why (a hidden posting is a weak
+ * low rating; stars given before stay).
+ */
+export function HideWhy({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
+  const { draft, error, send } = useRatingSender(m, onChange);
+  const shown = draft ?? draftOf(m.rating);
+  return (
+    <span className="hide-why" role="group" aria-label="Perché? (facoltativo)">
+      <span className="hint">Perché? (facoltativo)</span>
+      <ReasonChips stars={null} picked={shown.reasons} onToggle={(r) => send({ ...shown, reasons: toggleReason(shown.reasons, r) })} />
+      {error && <span role="alert" className="status-text bad">{error}</span>}
+    </span>
+  );
+}
+
+/** The chips of «Perché?»: on/off pills for the stars given (null: a posting hidden with «Non mi interessa») */
+export function ReasonChips({ stars, picked, onToggle }: {
+  stars: number | null;
+  picked: readonly RatingReason[];
+  onToggle: (r: RatingReason) => void;
+}) {
+  return (
+    <span className="reason-chips">
+      {chipsFor(stars, picked).map((r) => (
+        <button key={r} type="button" className="reason-chip" aria-pressed={picked.includes(r)} onClick={() => onToggle(r)}>
+          {RATING_REASON_LABEL[r]}
+        </button>
+      ))}
+    </span>
+  );
+}

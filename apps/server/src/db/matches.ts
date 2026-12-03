@@ -5,6 +5,7 @@ import { log } from '../log.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
+import { forgetRatings } from './ratings.ts';
 import { profileKeys } from './settings.ts';
 import type { JobRow } from './jobs.ts';
 
@@ -99,15 +100,17 @@ export function queueSnapshot(soonMs: number): QueueSnapshot {
 // Each returns false when the result was dropped.
 const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending' AND generation = ?`;
 
+/** The score, with its two parts: the fit and what the profile's ratings moved (judge.ts) */
 export function saveScore(m: PendingMatch, score: Score, promptVersion: number): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
             trust = ?, trust_notes = ?, anonymous = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?,
-            prompt_v = ?
+            prompt_v = ?, fit_score = ?, taste_shift = ?, taste_note = ?
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
     score.trust, JSON.stringify(score.trustNotes), score.anonymous ? 1 : 0, JSON.stringify(score.roles), now(), promptVersion,
+    score.fit ?? score.score, score.tasteShift || null, score.tasteShift ? score.tasteNote || null : null,
     m.job.id, m.profileId, m.generation,
   );
   return Number(r.changes) > 0;
@@ -303,10 +306,12 @@ export function resetMatches(profileId: string): number {
 
 /**
  * Remove what a profile left in a database (this one or a copy): its matches, i.e. scores, the AI's reasons
- * citing the CV, applications, notes and letters, and its settings. The jobs stay for the other profiles.
+ * citing the CV, applications, notes and letters, its ratings and what the AI learned from them, and its
+ * settings. The jobs stay for the other profiles.
  */
 export function forgetProfile(target: DatabaseSync, profileId: string): void {
   target.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
+  forgetRatings(target, profileId);
   const setting = target.prepare('DELETE FROM settings WHERE key = ?');
   for (const key of profileKeys(profileId)) setting.run(key);
 }

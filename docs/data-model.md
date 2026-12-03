@@ -74,7 +74,9 @@ The daily maintenance (`db/prune.ts`, from `startPruning` in `pipeline.ts`) dele
 - jobs first seen more than 90 days ago, with their matches, **except** the ones saved or applied to;
 - company, place and area lookups checked more than 90 days ago; what is said about an employer
   (`company_info`) only once no remaining job names it;
-- the counters of periods that are over.
+- the counters of periods that are over;
+- the ratings of postings already gone that learning no longer uses: given before the profile's last reset, or past
+  its newest 400 (`pruneRatings` in `db/ratings.ts`).
 
 Lookups are also refreshed before that: companies after 30 days, job places and areas after 90.
 
@@ -112,6 +114,7 @@ To change the schema, or to update stored rows once:
 | 10 | walking can beat the bus |
 | 11 | the same posting with its title or company written another way |
 | 12 | the branch near the place a posting names |
+| 13 | ratings and what the AI learns from them |
 
 <!-- end generated:migrations -->
 
@@ -212,6 +215,9 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `filter_value` | TEXT | The word or place that decided it |
 | `anonymous` | INTEGER, not null, default 0 | 1: the employer is left unnamed by a publisher that may not do so («Azienda non indicata», `judge.ts`) |
 | `bus_walk` | INTEGER, not null, default 0 | 1 when the minutes are on foot: walking all the way beats the buses |
+| `fit_score` | INTEGER | The fit: the AI's score after the fixed rules, before the profile's ratings moved it (`score` = `fit_score` + `taste_shift`); the inbox's scores follow a new summary from it (`taste.ts` retaste) |
+| `taste_shift` | INTEGER | Points the profile's ratings added or took (`judge.ts` tasteMove: at most 15, up less near the top, never up for a suspicious posting); NULL: none |
+| `taste_note` | TEXT | Why, in a short Italian sentence: shown on the card only, never in the reasons Telegram sends; NULL without a shift |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 
@@ -286,5 +292,44 @@ What public pages say about an employer (`about.ts`), by the same key as `compan
 | `key` | TEXT, primary key | Normalized `<company>\|<town>`, as `jobs.company_key` |
 | `info` | TEXT, not null | JSON `CompanyInfo`: its website, Wikipedia page, when Brave was asked, the AI's summary (never Brave's results) |
 | `checked_at` | TEXT, not null | When it was gathered (website and Wikipedia again after 30 days) |
+
+### `ratings`
+
+The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`): once the posting is gone it stays only among the profile's newest 400 and if given after the last reset (`pruneRatings`). Only the local AI reads them.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, part of the primary key | Profile |
+| `job_id` | TEXT, part of the primary key | The posting rated (may be pruned since) |
+| `stars` | INTEGER | 1 to 5; NULL: hidden without stars |
+| `hidden` | INTEGER, not null, default 0 | 1 while the posting is hidden («Non mi interessa») |
+| `reasons` | TEXT, not null, default '[]' | JSON list of the chips of «Perché?» (`RatingReason` ids, `shared/rules.ts`) |
+| `note` | TEXT | The short note of «Perché?», if any |
+| `rated_at` | TEXT, not null | When it was last rated or hidden: the newest teach the AI first |
+| `title` | TEXT, not null | Copy of the posting's title |
+| `employer` | TEXT | Copy: who hires (or who published) |
+| `town` | TEXT | Copy: the town |
+| `roles` | TEXT, not null, default '[]' | Copy: JSON list of its roles |
+| `pay` | TEXT | Copy: the pay as the card showed it |
+| `distance_km` | REAL | Copy: the distance from home |
+| `score` | INTEGER | Copy: the AI's score when it was rated |
+
+Indexes: `ratings_rated_at` (profile_id, rated_at).
+
+### `taste`
+
+What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa ho imparato dai tuoi voti», `taste.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key | Profile |
+| `summary` | TEXT | JSON `TasteSummary` (likes, dislikes, deal-breakers); NULL: nothing learned |
+| `own` | TEXT | JSON `TasteSummary` of the items the user wrote (or reworded) in the summary: the AI keeps them, first, when it writes it again; NULL: none |
+| `built_from` | INTEGER, not null, default 0 | How many ratings the AI wrote it from (0: written by the user) |
+| `updated_at` | TEXT | When the summary last changed (by the AI or the user) |
+| `learned_at` | TEXT | The newest rating the summary has read: newer ones count towards «ogni N voti» |
+| `reset_at` | TEXT | «Ricomincia da zero»: ratings before this stop counting |
+| `rescored_at` | TEXT | When the inbox last followed it (the taste question asked again; after the AI's summary at most once a day) |
+| `rescore_due` | INTEGER, not null, default 0 | 1: the summary changed since, the inbox is to follow it |
 
 <!-- end generated:schema -->

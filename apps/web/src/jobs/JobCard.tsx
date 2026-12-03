@@ -9,11 +9,13 @@ import { ScoreRing } from '../components/ScoreRing.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
 import { cardClock, deferredUntil } from '../lib/matches.ts';
+import { tasteLine } from '../lib/rating.ts';
 import { CardActions } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobFactLine } from './JobChips.tsx';
+import { RateRow } from './RateRow.tsx';
 import { Reasons } from './Reasons.tsx';
 
 /** "www.subito.it" -> "subito.it", for the source of a job added by hand */
@@ -29,6 +31,8 @@ interface CardProps {
   m: Match;
   profile: Profile;
   onChange: (m: Match) => void;
+  /** A rating was saved («Ti piace?»): like onChange, but it is not «Non mi interessa» (no undo toast) */
+  onRated?: (m: Match) => void;
   isNew?: boolean;
   onOpen?: (jobId: string) => void;
   /** The list's clock, to the minute: "3 h fa" and the retry times follow it */
@@ -54,7 +58,9 @@ function distanceTo(m: Match): string {
 }
 
 export const JobCard = memo(function JobCard(props: CardProps) {
-  const { m, profile, onChange, onOpen, now, startOpen } = props;
+  const { m, profile, onChange, onRated, onOpen, now, startOpen } = props;
+  // What the profile's ratings did to the score (app only: not in the reasons Telegram shows)
+  const fromRatings = m.status === 'scored' ? tasteLine(m, profile.name) : null;
   const [open, setOpen] = useState(startOpen ?? false);
   const detailsId = useId();
   const track = profile.tracks.find((t) => t.id === m.track);
@@ -173,6 +179,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         {m.status === 'scored' && (m.reasons.length > 0 || m.redFlags.length > 0) && !(open && hasMore) && (
           <Reasons name={profile.name} pros={m.reasons.slice(0, 1)} cons={m.redFlags.slice(0, 1)} />
         )}
+        {fromRatings && <p className="card-note taste-note"><Icon d={ICON.star} /> {fromRatings}</p>}
         {m.status === 'filtered' && <p className="card-note">{m.filterReason}</p>}
         {m.status === 'pending' && (
           <p className="card-note">
@@ -182,6 +189,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </p>
         )}
         {m.status === 'error' && <p className="card-note bad">Valutazione non riuscita: {m.error}</p>}
+
+        <RateRow m={m} onChange={onRated ?? onChange} />
 
         <div className="card-footer">
           <CardActions m={m} onChange={onChange} />

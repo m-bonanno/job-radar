@@ -12,6 +12,7 @@ import { addManualJob } from '../manual.ts';
 import { notifyKey, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
 import { llmHealthy, withLlm } from '../scorer.ts';
+import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
 import type { Profile } from '../types.ts';
 
 /** Profiles: create, edit, delete, CVs, a posting added by hand, rescoring, zone suggestions */
@@ -83,6 +84,8 @@ export function profileRoutes(app: FastifyInstance): void {
     }
     // Re-run the rule filters on every job with the new settings
     refilterMatches(profile);
+    // What the ratings taught switched off (the scores lose it) or on again (the inbox follows it)
+    relearnChanged(before, profile);
 
     // New searches (queries, search place or radius): poll the sources now instead of waiting.
     // LinkedIn is skipped when it ran in the last 20 minutes or is paused.
@@ -97,6 +100,32 @@ export function profileRoutes(app: FastifyInstance): void {
 
     broadcast('jobs', {});
     return { ...profile, searchStarted, skipped, homeWarning };
+  });
+
+  // «Cosa ho imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. The
+  // scores in «Da vedere» and «Salvati» follow a change in the background (taste.ts)
+  app.get<ServerRoute<'GET /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    return tasteView(profile.id);
+  });
+
+  app.put<ServerRoute<'PUT /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    const summary = tasteInput(req.body);
+    if (typeof summary === 'string') return reply.code(400).send({ error: summary });
+    saveTasteByUser(profile.id, summary);
+    broadcast('taste', { profileId: profile.id });
+    return tasteView(profile.id);
+  });
+
+  app.delete<ServerRoute<'DELETE /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (resetTasteByUser(profile.id)) broadcast('jobs', {});
+    broadcast('taste', { profileId: profile.id });
+    return tasteView(profile.id);
   });
 
   app.post<ServerRoute<'POST /api/profiles/:id/rescore'>>('/api/profiles/:id/rescore', async (req, reply) => {
