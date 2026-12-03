@@ -4,7 +4,7 @@ import { assumedShift, DEFAULT_COMMUTE, employerOf, isPartTime, looksLikeDescrip
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
-  apprenticeshipProblem, isApprenticeship, isAuthorizedAgency, isPublicBody, isStaffingAgency, mayHideEmployer, TRUST_LABEL, TRUST_MIN, trustLevelOf,
+  agencyKey, apprenticeshipProblem, inAlbo, isApprenticeship, isAuthorizedAgency, isPublicBody, isStaffingAgency, mayHideEmployer, TRUST_LABEL, TRUST_MIN, trustLevelOf,
 } from '../../../shared/rules.ts';
 
 describe('roles', () => {
@@ -175,6 +175,26 @@ describe('who may publish without naming the employer', () => {
     for (const name of ['Quanta System', 'Ali Group Srl', 'APL Logistics', 'Talent Point Consulting']) assert.equal(isAuthorizedAgency(name), false, name);
     assert.equal(isStaffingAgency('Impiegando.com'), true);
     assert.equal(isAuthorizedAgency('Impiegando.com'), false);
+  });
+  it('knows every agency of the dated Albo informatico snapshot, however the posting writes its name', () => {
+    // Registered in the Albo, not in the hand-written list (which still tells a staffing agency, whose office isn't the workplace)
+    for (const name of ['Chebellavoro S.r.l.', 'CHEBELLAVORO SRL', 'Chebellavoro', 'M.C. Engineering S.r.l.', 'MC Engineering', 'JobTech']) {
+      assert.equal(isAuthorizedAgency(name), true, name);
+    }
+    assert.equal(isStaffingAgency('Chebellavoro'), false);
+    for (const name of ['Selezioni Rapide Ltd', 'Talent Point Consulting', 'APL Logistics', '', null]) assert.equal(inAlbo(name), false, String(name));
+  });
+  it('reads the Albo\'s names and the postings\' the same way', () => {
+    assert.equal(agencyKey('Gi Group S.p.A.'), 'gi group');
+    assert.equal(agencyKey('GI GROUP SPA'), 'gi group');
+    assert.equal(agencyKey('OPENJOBMETIS S.P.A. AGENZIA PER IL LAVORO'), 'openjobmetis');
+    assert.equal(agencyKey('Orienta S.p.A. Società Benefit'), 'orienta');
+    assert.equal(agencyKey('Esempio Società Cooperativa Sociale Onlus'), 'esempio');
+    assert.equal(agencyKey('Esempio Srl a socio unico'), 'esempio');
+    assert.equal(agencyKey('M.C. Engineering S.r.l.'), agencyKey('MC Engineering'));
+    // A word that can be part of a name stays: "APL Logistics" is a carrier, "Esempio SA" may be a name
+    assert.equal(agencyKey('APL Logistics'), 'apl logistics');
+    assert.equal(agencyKey('Casa SA'), 'casa sa');
   });
   it('knows public bodies and job centres by the start of their name', () => {
     for (const name of [

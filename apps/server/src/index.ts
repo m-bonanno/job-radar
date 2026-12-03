@@ -5,7 +5,7 @@ import { config, VERSION } from './config.ts';
 import { initDistances } from './geo.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
-import { refilterMatches, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
+import { refilterMatches, requeueAuthorized, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
 import { startWorkplaces } from './workplace.ts';
@@ -35,6 +35,9 @@ startBot();
 startHealth();
 startWorkplaces(listProfiles, () => scorerState === 'scoring' || !llmIdle());
 // The rules may have changed with this version: apply them to the jobs already found
-for (const profile of listProfiles()) refilterMatches(profile);
+for (const profile of listProfiles()) {
+  refilterMatches(profile);
+  requeueAuthorized(profile);
+}
 void runScorer();
 void initDistances();
