@@ -101,6 +101,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
+| `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
 | `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
@@ -119,7 +120,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `site.ts` | The employer's own domain from the posting's email or links (no network) |
 | `companyRefresh.ts` | Companies searched again on Brave from Impostazioni |
 | `albo.ts` | `npm run albo:update`: the dated snapshot of the ministry's Albo informatico in `shared/agencies.ts`, by hand |
-| `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates; distances |
+| `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates (how precise the lookup was, or a point placed by hand); distances |
 | `areas.ts` | Districts and nearby towns (Overpass) |
 | `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home) |
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing ([Transit](transit.md)) |
@@ -133,7 +134,8 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
 | `models.ts` | AI models downloaded from the app |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
-| `profiles.ts` | Profiles: validation, atomic writes, deletion |
+| `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
+| `profileImport.ts` | The profile files of older releases (`private/profiles/`) into the database, once, under random ids |
 | `backups.ts` | Daily copy of the profiles and CVs |
 | `export.ts` | Saved jobs and applications as CSV |
 | `time.ts` | Local time (`TZ`) |
@@ -151,11 +153,11 @@ invented data.
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
 | `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus` |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», applications, letters, adding a posting |
-| `profile/` | Profilo: CVs, tracks, what the ratings taught, zones, travel and hours, words to exclude, Telegram |
+| `profile/` | Profilo: CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram |
 | `settings/` | Impostazioni |
 | `status/` | Stato and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, onboarding, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, the home point, onboarding, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

@@ -12,6 +12,7 @@ import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
+import { HomePoint } from './HomePoint.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
@@ -232,6 +233,12 @@ export function ProfileView(props: {
             onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
           {homeStatus(profile, draft, homeWarning)}
         </label>
+        {profile.home && draft.home?.address.trim() === profile.home.address && (
+          <HomePoint profile={profile} onSaved={(p) => {
+            onSaved(p);
+            setDraft((d) => ({ ...d, home: p.home }));
+          }} />
+        )}
         <AreaPicker profileId={profile.id} location={draft.location} homeAt={`${profile.home?.lat ?? ''},${profile.home?.lon ?? ''}`}
           savedArea={`${profile.location.searchWhere}|${profile.location.radiusKm}`} seenPlaces={seenPlaces} onChange={(location) => set('location', location)} />
         <label className="field">
@@ -372,7 +379,8 @@ function homeStatus(saved: Profile, draft: Profile, warning: string | undefined)
   const home = saved.home;
   if (!home || draft.home?.address.trim() !== home.address) return null;
   if (home.lat !== undefined) {
-    return <small className="home-status ok">{home.found ? `Trovato: ${home.found}` : 'Posizione trovata'}</small>;
+    const text = home.pinned ? 'Punto di casa messo da te' : home.found ? `Trovato: ${home.found}` : 'Posizione trovata';
+    return <small className="home-status ok">{text}</small>;
   }
   return <small className="home-status bad">{warning ?? 'Indirizzo non trovato: controlla via e numero civico'}</small>;
 }

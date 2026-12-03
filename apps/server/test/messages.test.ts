@@ -64,13 +64,13 @@ describe('jobMessage', () => {
 
   it('says the distance from home where the web app shows it: not to the centre of the home\'s own town nearby', () => {
     const line = (m: Partial<Match>) => jobMessage(match(m), profile()).split('\n').find((l) => l.startsWith('📍'));
-    assert.equal(line({ distanceKm: 13, busMinutes: 40, busApprox: true }), '📍 Rho · circa 13 km da casa · 🚌 circa 40 min');
-    assert.equal(line({ location: 'Milano', distanceKm: 3.2, distancePrecise: true }), '📍 Milano · 3,2 km da casa');
+    assert.equal(line({ distanceKm: 13, busMinutes: 40, busApprox: true }), "📍 Rho · circa 13 km in linea d'aria da casa · 🚌 circa 40 min");
+    assert.equal(line({ location: 'Milano', distanceKm: 3.2, distancePrecise: true }), "📍 Milano · 3,2 km in linea d'aria da casa");
     assert.equal(line({ location: 'Milano', distanceKm: 1.8 }), '📍 Milano');
     // Home far from the centre of its own town: the centre is a fair estimate
-    assert.equal(line({ location: 'Milano', distanceKm: 6.7, busMinutes: 35, busApprox: true }), '📍 Milano · circa 6,7 km da casa · 🚌 circa 35 min');
+    assert.equal(line({ location: 'Milano', distanceKm: 6.7, busMinutes: 35, busApprox: true }), "📍 Milano · circa 6,7 km in linea d'aria da casa · 🚌 circa 35 min");
     // A short walk beats the buses
-    assert.equal(line({ location: 'Milano', distanceKm: 0.8, distancePrecise: true, busMinutes: 13, busWalk: true }), '📍 Milano · 0,8 km da casa · 🚶 13 min a piedi');
+    assert.equal(line({ location: 'Milano', distanceKm: 0.8, distancePrecise: true, busMinutes: 13, busWalk: true }), "📍 Milano · 0,8 km in linea d'aria da casa · 🚶 13 min a piedi");
   });
 });
 

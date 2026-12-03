@@ -102,6 +102,8 @@ The trip from home to work by bus, from your city's timetables in GTFS format (w
 publish) or from Perugia's PDF timetables ([Transit](transit.md)); hidden when there are no timetables. Pick the
 day and the working hours; the defaults are the profile's usual hours (Profilo → Spostamenti).
 
+- The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
+  and walking minutes follow the real route.
 - A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and
   for your own when home is 3 km or more from its centre (an outlying village).
 - When walking all the way (up to 2 km) beats the buses, it is the recommended way and the card says «🚶 13 min a
@@ -130,7 +132,12 @@ here:
   taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
   stop changing the scores.
 - **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
-  and towns suggested from OpenStreetMap, plus free text) and the excluded ones.
+  and towns suggested from OpenStreetMap, plus free text) and the excluded ones. When the lookup found only the
+  street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
+  a few hundred metres off. «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
+  attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
+  pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
+  changes, and the distances follow it in a few minutes.
 - **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with
   one, cards show a driving time), remote work (or remote only), and the usual working hours, weekdays and weekend, for «Come arrivare».
 - **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with

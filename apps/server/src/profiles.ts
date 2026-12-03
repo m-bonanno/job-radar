@@ -1,70 +1,61 @@
 import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
+import { cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
-import type { Commute, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
+import type { Commute, HomePrecision, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 
 const run = promisify(execFile);
-const cvCache = new Map<string, string>();
-// Files already reported as broken (by name and modification): logged once, not on every read
+// Profiles already reported as broken (by id and last change): logged once, not on every read
 const reported = new Set<string>();
 
-export function listProfiles(): Profile[] {
-  const profiles: Profile[] = [];
-  for (const f of readdirSync(config.profilesDir).filter((f) => f.endsWith('.json'))) {
-    const path = resolve(config.profilesDir, f);
-    try {
-      const raw = JSON.parse(readFileSync(path, 'utf8')) as unknown;
-      const id = (raw as { id?: unknown })?.id;
-      const checked = validateProfile(raw, typeof id === 'string' ? id : '');
-      if (typeof checked === 'string') throw new Error(checked);
-      profiles.push(checked);
-    } catch (err) {
-      const key = `${f}:${safeMtime(path)}`;
-      if (!reported.has(key)) {
-        reported.add(key);
-        logError(`[profiles] skipping ${f}: ${err instanceof Error ? err.message : err}`);
-      }
+/** What a profile id may be: a random one (newProfileId), or one made from a name by older releases */
+export const PROFILE_ID = /^[a-z0-9-]+$/;
+
+/** A profile's stored JSON, checked again on the way out (a broken one is skipped and logged once) */
+function parseRow(row: ProfileRow): Profile | undefined {
+  try {
+    const checked = validateProfile(JSON.parse(row.data) as unknown, row.id);
+    if (typeof checked === 'string') throw new Error(checked);
+    return checked;
+  } catch (err) {
+    const key = `${row.id}:${row.updated_at}`;
+    if (!reported.has(key)) {
+      reported.add(key);
+      logError(`[profiles] skipping profile ${row.id}: ${err instanceof Error ? err.message : err}`);
     }
+    return undefined;
   }
-  return profiles.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function safeMtime(path: string): string {
-  try {
-    return String(statSync(path).mtimeMs);
-  } catch {
-    return '?';
-  }
+export function listProfiles(): Profile[] {
+  return profileRows().map(parseRow).filter((p): p is Profile => p !== undefined).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function getProfile(id: string): Profile | undefined {
-  return listProfiles().find((p) => p.id === id);
+  const row = profileRow(id);
+  return row && parseRow(row);
 }
 
-/** Write the profile file atomically (temp file + rename: never a half-written profile) */
+/** Write the profile; the text kept for CVs it no longer lists goes */
 export function saveProfile(profile: Profile): void {
-  if (!/^[a-z0-9-]+$/.test(profile.id)) throw new Error('invalid profile id');
-  const path = resolve(config.profilesDir, `${profile.id}.json`);
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(profile, null, 2)}\n`);
-  renameSync(tmp, path);
-  cvCache.delete(profile.id);
+  if (!PROFILE_ID.test(profile.id)) throw new Error('invalid profile id');
+  writeProfileRow(profile.id, JSON.stringify(profile));
+  dropCvTexts(profile.id, profile.cvFiles);
 }
 
 // ---- new profiles and CVs ------------------------------------------------------
 
-/** "Maria Rossi" -> "maria-rossi" (plus a number when taken) */
-function newId(name: string): string {
-  const base = name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'profilo';
-  const taken = new Set(listProfiles().map((p) => p.id));
-  let id = base;
-  for (let n = 2; taken.has(id) || existsSync(resolve(config.profilesDir, `${id}.json`)); n++) id = `${base}-${n}`;
+/** A random id: it says nothing about the person (it shows in addresses, logs, folder and file names) */
+export function newProfileId(): string {
+  let id: string;
+  do id = randomBytes(6).toString('hex');
+  while (profileRow(id));
   return id;
 }
 
@@ -83,7 +74,7 @@ export function createProfile(body: unknown): Profile | string {
   if (!town || town.length > LIMITS.town) return `Scrivi la città o il paese dove cercare (massimo ${LIMITS.town} caratteri)`;
   if (!queries.length) return 'Scrivi almeno un lavoro da cercare';
   const draft = {
-    id: newId(name),
+    id: newProfileId(),
     name,
     location: { label: town, searchWhere: town, radiusKm: 15, allowedPlaces: [town], allowRemote: false },
     tracks: [{ id: 'main', label: 'Lavori cercati', priority: 1, queries: queries.slice(0, LIMITS.queries.items) }],
@@ -104,11 +95,27 @@ export function createProfile(body: unknown): Profile | string {
 /** CVs uploaded from the UI go to private/cv/<profile id>/ */
 const cvDir = (profileId: string) => resolve(config.privateDir, 'cv', profileId);
 
-/** Characters of text read from one CV (0: a scanned PDF without text, which the AI can't read) */
-export async function cvChars(file: string): Promise<number> {
+/** A CV's text, read from its file (pdftotext from poppler-utils for a PDF); nothing for a missing file or a path outside private/ */
+export async function cvTextFromFile(file: string): Promise<string | undefined> {
   const path = resolve(config.privateDir, file);
-  const { stdout } = await run('pdftotext', ['-layout', path, '-'], { timeout: 20_000 });
-  return stdout.replace(/\s+/g, ' ').trim().length;
+  const rel = relative(config.privateDir, path);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(path)) return undefined;
+  return path.endsWith('.pdf')
+    ? (await run('pdftotext', ['-layout', path, '-'], { timeout: 20_000 })).stdout
+    : readFileSync(path, 'utf8');
+}
+
+/** Read a CV's text and keep it in the database, so it is read once */
+async function readCvFile(profileId: string, file: string): Promise<string | undefined> {
+  const text = await cvTextFromFile(file);
+  if (text !== undefined) saveCvText(profileId, file, text);
+  return text;
+}
+
+/** Characters of text read from one CV, now kept (0: a scanned PDF without text, which the AI can't read) */
+export async function cvChars(profileId: string, file: string): Promise<number> {
+  const text = await readCvFile(profileId, file);
+  return text?.replace(/\s+/g, ' ').trim().length ?? 0;
 }
 
 /** Store an uploaded PDF CV and add it to the profile. Returns the profile or an Italian error message. */
@@ -139,25 +146,29 @@ export function removeCv(profile: Profile, file: unknown): Profile | string {
   return updated;
 }
 
-// ---- deleted profiles ------------------------------------------------------------
-// A deleted profile's file and the CVs uploaded for it wait 30 days in private/.deleted/<id>-<time>/, laid
-// out as in private/ (profiles/<id>.json, cv/<id>/), to be put back by hand if it was deleted by mistake;
-// then they are deleted. Its matches leave the database at once (db.ts deleteProfileData, backups.ts).
+// ---- deleted and imported profiles -------------------------------------------------
+// A deleted profile's JSON and the CVs uploaded for it wait 30 days in private/.deleted/<id>-<time>/, laid out as
+// private/ was (profiles/<id>.json, cv/<id>/): put back in private/profiles/ and private/cv/, they come in again at
+// the next start (profileImport.ts), under a new id. The files the import took in wait 30 days in
+// private/.imported/profiles-<time>/. Then both are deleted. Its matches leave the database at once (db.ts
+// deleteProfileData, backups.ts).
 
 const DELETED_DIR = resolve(config.privateDir, '.deleted');
+export const IMPORTED_DIR = resolve(config.privateDir, '.imported');
 export const KEEP_DELETED_DAYS = 30;
 
 /** "2026-12-02T13-45-00-000Z": a time that can be part of a folder name */
-const stamp = (d: Date) => d.toISOString().replace(/[:.]/g, '-');
+export const stamp = (d: Date) => d.toISOString().replace(/[:.]/g, '-');
 
-/** When a folder in private/.deleted was made, from its name (null: not one of ours) */
+/** When a folder in private/.deleted or .imported was made, from its name (null: not one of ours) */
 function deletedAt(name: string): number | null {
   const m = /-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(name);
   return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`) : null;
 }
 
 /** Rename, or copy and remove when the two places are on different disks */
-function move(from: string, to: string): void {
+export function move(from: string, to: string): void {
+  mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
   try {
     renameSync(from, to);
   } catch (err) {
@@ -168,36 +179,35 @@ function move(from: string, to: string): void {
 }
 
 /**
- * Delete a profile: its file and the CVs uploaded for it move to private/.deleted (files it points to
- * elsewhere in private/ stay where they are). Returns the folder they went to.
+ * Delete a profile: its JSON goes from the database to private/.deleted with the CVs uploaded for it (files it
+ * points to elsewhere in private/ stay where they are). Returns the folder they went to.
  */
 export function deleteProfile(profile: Profile, now = new Date()): string {
   const dest = resolve(DELETED_DIR, `${profile.id}-${stamp(now)}`);
   mkdirSync(resolve(dest, 'profiles'), { recursive: true, mode: 0o700 });
-  move(resolve(config.profilesDir, `${profile.id}.json`), resolve(dest, 'profiles', `${profile.id}.json`));
-  if (existsSync(cvDir(profile.id))) {
-    mkdirSync(resolve(dest, 'cv'), { recursive: true, mode: 0o700 });
-    move(cvDir(profile.id), resolve(dest, 'cv', profile.id));
-  }
-  cvCache.delete(profile.id);
+  writeFileSync(resolve(dest, 'profiles', `${profile.id}.json`), `${JSON.stringify(profile, null, 2)}\n`, { mode: 0o600 });
+  if (existsSync(cvDir(profile.id))) move(cvDir(profile.id), resolve(dest, 'cv', profile.id));
+  forgetProfileRows(db, profile.id);
   return dest;
 }
 
-/** Profiles deleted more than 30 days ago are gone for good (daily maintenance); returns how many */
+/** Profiles deleted, and files imported, more than 30 days ago are gone for good (daily maintenance); returns how many */
 export function purgeDeletedProfiles(now = Date.now()): number {
   let purged = 0;
-  let names: string[] = [];
-  try {
-    names = readdirSync(DELETED_DIR);
-  } catch {
-    return 0;
-  }
-  for (const name of names) {
-    const path = resolve(DELETED_DIR, name);
-    const at = deletedAt(name) ?? statSync(path).mtimeMs;
-    if (now - at < KEEP_DELETED_DAYS * 86_400_000) continue;
-    rmSync(path, { recursive: true, force: true });
-    purged++;
+  for (const dir of [DELETED_DIR, IMPORTED_DIR]) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const path = resolve(dir, name);
+      const at = deletedAt(name) ?? statSync(path).mtimeMs;
+      if (now - at < KEEP_DELETED_DAYS * 86_400_000) continue;
+      rmSync(path, { recursive: true, force: true });
+      purged++;
+    }
   }
   return purged;
 }
@@ -257,8 +267,12 @@ function home(v: unknown): Profile['home'] {
     address,
     ...(v.lat !== undefined && { lat: num(v.lat, 'home.lat', LATITUDE), lon: num(v.lon, 'home.lon', LONGITUDE) }),
     ...(typeof v.found === 'string' && v.found.trim() && { found: v.found.trim().slice(0, LIMITS.homeFound) }),
+    ...(HOME_PRECISIONS.includes(v.precision as HomePrecision) && { precision: v.precision as HomePrecision }),
+    ...(v.pinned === true && { pinned: true }),
   };
 }
+
+const HOME_PRECISIONS: readonly HomePrecision[] = ['house', 'street', 'area'];
 
 const PERIODS: readonly WeekdayPeriod[] = ['weekday-school', 'weekday-holiday'];
 
@@ -333,7 +347,7 @@ function cvFile(v: unknown, i: number): string {
 export function validateProfile(body: unknown, id: string): Profile | string {
   try {
     if (!isObj(body)) throw new Invalid('profilo: formato non valido');
-    if (!/^[a-z0-9-]+$/.test(id)) throw new Invalid('id del profilo non valido');
+    if (!PROFILE_ID.test(id)) throw new Invalid('id del profilo non valido');
     const loc = body.location;
     if (!isObj(loc)) throw new Invalid('location: formato non valido');
     const exclude = body.exclude;
@@ -401,31 +415,19 @@ export function validateProfile(body: unknown, id: string): Profile | string {
 
 // ---- CV text -------------------------------------------------------------------
 
-/** Plain text of the profile's CVs (pdftotext from poppler-utils), cached per profile */
+/** Plain text of the profile's CVs, as kept in the database (a CV not read yet is read now) */
 export async function cvText(profile: Profile): Promise<string> {
-  const cached = cvCache.get(profile.id);
-  if (cached !== undefined) return cached;
-
   const parts: string[] = [];
   for (const file of profile.cvFiles) {
-    const path = resolve(config.privateDir, file);
-    const rel = relative(config.privateDir, path);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(path)) continue;
-    if (path.endsWith('.pdf')) {
-      const { stdout } = await run('pdftotext', ['-layout', path, '-'], { timeout: 20_000 });
-      parts.push(stdout);
-    } else {
-      parts.push(readFileSync(path, 'utf8'));
-    }
+    const text = cvTextOf(profile.id, file) ?? (await readCvFile(profile.id, file));
+    if (text) parts.push(text);
   }
-  const text = parts
+  return parts
     .join('\n\n')
     .split('\n')
     .map((l) => l.replace(/\s{2,}/g, ' ').trim())
     .filter(Boolean)
     .join('\n');
-  cvCache.set(profile.id, text);
-  return text;
 }
 
 /** A Telegram channel: its numeric id ("-100…") or its public @name */

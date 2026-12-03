@@ -6,7 +6,7 @@ import {
   snoozeReminder,
 } from './db.ts';
 import { broadcast } from './events.ts';
-import { buttonRef } from './refs.ts';
+import { buttonRef, refFits } from './refs.ts';
 import { commandReply, linkPending } from './telegramLink.ts';
 import { log } from './log.ts';
 import { quietDayMessage } from './messages.ts';
@@ -174,7 +174,7 @@ async function onButton(q: CallbackQuery): Promise<void> {
   }
   const [, action, row, check] = parts as unknown as [string, ButtonAction, string, string];
   const at = matchAtRow(Number(row));
-  if (!at || buttonRef(at.jobId, at.profileId) !== `${row}:${check}`) {
+  if (!at || !refFits(check, at)) {
     await answer('Questo annuncio non è più in Job Radar');
     return;
   }

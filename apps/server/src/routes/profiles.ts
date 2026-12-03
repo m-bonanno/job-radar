@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
-import { CV_MAX_BYTES } from '../../../../shared/rules.ts';
+import { checkCoords, CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
 import { deleteProfileData, getSetting, resetMatches, setSetting } from '../db.ts';
 import { broadcast } from '../events.ts';
-import { homeCoords, locateHome } from '../geo.ts';
+import { homeCoords, locateHome, pinHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
 import { log } from '../log.ts';
 import { addManualJob } from '../manual.ts';
@@ -27,14 +27,14 @@ export function profileRoutes(app: FastifyInstance): void {
   });
 
   // Delete a profile: its matches (scores, AI reasons, applications, notes, letters) at once, from the database
-  // and its copies; its file and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
+  // and its copies; its JSON and uploaded CVs to private/.deleted for 30 days. Jobs shared with other profiles stay.
   app.delete<ServerRoute<'DELETE /api/profiles/:id'>>('/api/profiles/:id', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
     deleteProfile(profile);
     deleteProfileData(profile.id);
     const { cleaned, removed } = forgetInBackups(profile.id);
-    // Without its id (made from the person's name): the log outlives the profile
+    // Without its id: the log outlives the profile, and older ids were made from the person's name
     log(`[profiles] a profile was deleted: ${cleaned} database copies cleaned${removed ? `, ${removed} removed` : ''}`);
     return { ok: true };
   });
@@ -48,7 +48,7 @@ export function profileRoutes(app: FastifyInstance): void {
     const updated = addCv(profile, req.body);
     if (typeof updated === 'string') return reply.code(400).send({ error: updated });
     const file = updated.cvFiles.at(-1)!;
-    const chars = await cvChars(file).catch(() => 0);
+    const chars = await cvChars(updated.id, file).catch(() => 0);
     return { profile: updated, file, chars };
   });
 
@@ -100,6 +100,23 @@ export function profileRoutes(app: FastifyInstance): void {
 
     broadcast('jobs', {});
     return { ...profile, searchStarted, skipped, homeWarning };
+  });
+
+  // The home's exact point, placed by the person: it replaces the lookup's, and the distances follow. It goes from the
+  // browser to this computer only; nothing is looked up.
+  app.put<ServerRoute<'PUT /api/profiles/:id/home-point'>>('/api/profiles/:id/home-point', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!profile.home) return reply.code(400).send({ error: "Scrivi prima l'indirizzo di casa e salva" });
+    const { lat, lon } = req.body ?? {};
+    const at = typeof lat === 'number' && typeof lon === 'number' ? checkCoords(lat, lon) : 'Coordinate mancanti';
+    if (typeof at === 'string') return reply.code(400).send({ error: at });
+    const movedMeters = pinHome(profile, at);
+    saveProfile(profile);
+    log(`[geo] home point placed by hand for a profile (moved ${movedMeters ?? '-'} m)`);
+    void recomputeDistances(profile);
+    broadcast('jobs', {});
+    return { profile, movedMeters };
   });
 
   // «Cosa ho imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. The

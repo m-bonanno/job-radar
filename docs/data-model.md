@@ -9,12 +9,13 @@ under each table and the «Meaning» column are written by hand, and the script 
 
 | What | Where | Notes |
 |---|---|---|
-| Profiles | `private/profiles/<id>.json` | One file per person looking for work: name, area, the jobs to look for, filters, Telegram choices, the home's coordinates. Written atomically by `profiles.ts`; shape: `Profile` in [`shared/types.ts`](../shared/types.ts) |
-| CVs | `private/` (paths listed in the profile's `cvFiles`) | PDFs, read only by the local AI |
-| Deleted profiles | `private/.deleted/` | A deleted profile's file and CVs, for 30 days ([Privacy](privacy.md#retention-and-deletion)) |
+| Profiles | The `profiles` table of the database | One row per person looking for work, under a random id: name, area, the jobs to look for, filters, Telegram choices, the home's coordinates. Shape: `Profile` in [`shared/types.ts`](../shared/types.ts). Older releases kept one file each in `private/profiles/`: they are imported at the first start (`profileImport.ts`) |
+| CVs | `private/` (paths listed in the profile's `cvFiles`; uploaded ones in `private/cv/<profile id>/`) | PDFs, read only by the local AI; their text is kept in `cv_files` |
+| Deleted profiles | `private/.deleted/` | A deleted profile's JSON and CVs, for 30 days ([Privacy](privacy.md#retention-and-deletion)) |
+| Imported profile files | `private/.imported/` | The files of `private/profiles/` after the import, for 30 days |
 | Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
 | Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
-| Profile copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles and their CVs, once a day, the last 7 |
+| CV copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles' CVs, once a day, the last 7 (the profiles are in the database copies) |
 | Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
 | AI models | `models/` (or `LLM_MODELS_DIR`) | GGUF files downloaded from the app |
 | Keys and secrets | `.env`, and the `settings` table for keys set in the app | Never sent back to the browser |
@@ -41,11 +42,11 @@ mounted).
 - **Source runs** (`source_status`): how each source's last search went, for «Stato» and the health checks.
 - **Settings** (`settings`): a key-value table for everything else that must survive a restart (see below).
 - **Application**: not a table of its own: the `applied_at`, `app_*` columns of a match.
-- **Profile**: not in the database: a JSON file in `private/profiles/` (above). Matches keep its id; deleting a
-  profile deletes its matches and its marks in `settings`.
+- **Profile** (`profiles`, `cv_files`): a person looking for work, as JSON under a random id, and the text read from
+  their CVs. Matches, ratings and marks in `settings` carry its id; deleting a profile deletes them all.
 
 ```
-jobs 1 ──< matches >── (profile id, a file in private/profiles/)
+jobs 1 ──< matches >── profiles 1 ──< cv_files
 jobs >── companies  (company_key: the employer in the town; branch_key: its shop near the named place)
 jobs >── company_info (company_key: who the employer is)
 jobs ──> jobs (duplicate_of: the first copy of the same posting)
@@ -76,7 +77,9 @@ The daily maintenance (`db/prune.ts`, from `startPruning` in `pipeline.ts`) dele
   (`company_info`) only once no remaining job names it;
 - the counters of periods that are over;
 - the ratings of postings already gone that learning no longer uses: given before the profile's last reset, or past
-  its newest 400 (`pruneRatings` in `db/ratings.ts`).
+  its newest 400 (`pruneRatings` in `db/ratings.ts`);
+- the folders of `private/.deleted/` (deleted profiles) and `private/.imported/` (profile files moved into the
+  database) older than 30 days (`purgeDeletedProfiles` in `profiles.ts`).
 
 Lookups are also refreshed before that: companies after 30 days, job places and areas after 90.
 
@@ -115,6 +118,7 @@ To change the schema, or to update stored rows once:
 | 11 | the same posting with its title or company written another way |
 | 12 | the branch near the place a posting names |
 | 13 | ratings and what the AI learns from them |
+| 14 | profiles and the text of their cvs in the database |
 
 <!-- end generated:migrations -->
 
@@ -174,7 +178,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | Column | Type | Meaning |
 |---|---|---|
 | `job_id` | TEXT, part of the primary key, → jobs.id (on delete cascade) | The job |
-| `profile_id` | TEXT, part of the primary key | The profile's id (its file in `private/profiles/`) |
+| `profile_id` | TEXT, part of the primary key | The profile's id (`profiles.id`) |
 | `query` | TEXT | The search word that found it; `aggiunto a mano` for a posting added by hand |
 | `status` | TEXT, not null | `pending` (waiting for the AI), `filtered` (discarded by the rules), `scored`, `error` (the AI gave up) |
 | `filter_reason` | TEXT | Why the rules discarded it, as text (kept for older versions after a rollback) |
@@ -331,5 +335,31 @@ What the local AI learned from a profile's ratings: the summary the taste questi
 | `reset_at` | TEXT | «Ricomincia da zero»: ratings before this stop counting |
 | `rescored_at` | TEXT | When the inbox last followed it (the taste question asked again; after the AI's summary at most once a day) |
 | `rescore_due` | INTEGER, not null, default 0 | 1: the summary changed since, the inbox is to follow it |
+
+### `profiles`
+
+The people looking for work (`db/profiles.ts`, validated by `profiles.ts`). A deleted profile's row goes at once (its
+JSON waits 30 days in `private/.deleted/`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | TEXT, primary key | A random id (12 hex characters): it says nothing about the person. Profiles of older releases had one made from the name, until they were imported |
+| `data` | TEXT, not null | The profile as JSON: `Profile` in [`shared/types.ts`](../shared/types.ts) (name, area, the jobs to look for, filters, Telegram choices, the home's coordinates, the CVs' paths) |
+| `legacy_id` | TEXT | The id the profile had as a file in `private/profiles/` (made from the name), if it was imported from one: a file is never imported twice, and Telegram buttons sent before still work |
+| `created_at` | TEXT, not null | When it was made (or imported) |
+| `updated_at` | TEXT, not null | When it was last saved |
+
+### `cv_files`
+
+The text read from each CV of a profile, so a PDF is read once (`pdftotext`) and not at every scoring. The PDFs stay in
+`private/`. Only the local AI reads the text.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, part of the primary key | The profile |
+| `file` | TEXT, part of the primary key | The CV's path inside `private/`, as in the profile's `cvFiles` (a CV taken off the profile loses its row) |
+| `text` | TEXT, not null | The text read from it |
+| `chars` | INTEGER, not null | Its characters, spaces collapsed (0: a scanned PDF the AI can't read) |
+| `added_at` | TEXT, not null | When it was read |
 
 <!-- end generated:schema -->

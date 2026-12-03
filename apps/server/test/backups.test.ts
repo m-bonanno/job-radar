@@ -11,29 +11,30 @@ const privateDir = mkdtempSync(resolve(tmpdir(), 'job-radar-test-private-'));
 process.env.DATA_DIR = dataDir;
 process.env.PRIVATE_DIR = privateDir;
 
-// Two invented profiles from the example, each with an uploaded CV
-const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as Record<string, unknown>;
-for (const [id, name] of [['anna', 'Anna'], ['bruno', 'Bruno']]) {
-  mkdirSync(resolve(privateDir, 'profiles'), { recursive: true });
-  mkdirSync(resolve(privateDir, 'cv', id), { recursive: true });
-  writeFileSync(resolve(privateDir, 'cv', id, 'cv.pdf'), `%PDF-1.4 CV di ${name}`);
-  writeFileSync(resolve(privateDir, 'profiles', `${id}.json`), JSON.stringify({ ...example, id, name, cvFiles: [`cv/${id}/cv.pdf`] }));
-}
-
 const db = await import('../src/db.ts');
 const profiles = await import('../src/profiles.ts');
 const { backupProfiles, forgetInBackups } = await import('../src/backups.ts');
+
+// Two invented profiles from the example, each with an uploaded CV
+const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+for (const [id, name] of [['anna', 'Anna'], ['bruno', 'Bruno']] as const) {
+  mkdirSync(resolve(privateDir, 'cv', id), { recursive: true });
+  writeFileSync(resolve(privateDir, 'cv', id, 'cv.pdf'), `%PDF-1.4 CV di ${name}`);
+  const profile = profiles.validateProfile({ ...example, id, name, cvFiles: [`cv/${id}/cv.pdf`] }, id);
+  assert.ok(typeof profile !== 'string', String(profile));
+  profiles.saveProfile(profile);
+}
 
 const backups = resolve(dataDir, 'backups');
 const DAY = 86_400_000;
 const has = (path: string, text: string) => readFileSync(path).includes(Buffer.from(text));
 
 describe('profile copies', () => {
-  it('copies the profiles and their CVs once a day, laid out as in private/, readable by this user only', () => {
+  it('copies the profiles\' CVs once a day, laid out as in private/, readable by this user only (the profiles are in the database copies)', () => {
     const copy = backupProfiles('2026-12-01');
     assert.equal(copy, resolve(backups, 'profiles-2026-12-01'));
     assert.equal(statSync(copy).mode & 0o777, 0o700);
-    assert.deepEqual(readdirSync(resolve(copy, 'profiles')).sort(), ['anna.json', 'bruno.json']);
+    assert.deepEqual(readdirSync(copy), ['cv']);
     assert.ok(has(resolve(copy, 'cv', 'anna', 'cv.pdf'), 'CV di Anna'));
     assert.equal(backupProfiles('2026-12-01'), undefined);
   });
@@ -57,10 +58,11 @@ describe('deleting a profile', () => {
   const copyPath = db.backupDb('job-radar-2026-12-09.db');
   const copyTime = statSync(copyPath).mtimeMs;
 
-  it('moves its file and uploaded CVs to private/.deleted, the other profile stays', () => {
+  it('moves its JSON and uploaded CVs to private/.deleted, the other profile stays', () => {
     const kept = profiles.deleteProfile(profiles.getProfile('anna')!, new Date('2026-12-09T10:00:00Z'));
     assert.equal(kept, resolve(privateDir, '.deleted', 'anna-2026-12-09T10-00-00-000Z'));
-    assert.ok(existsSync(resolve(kept, 'profiles', 'anna.json')));
+    assert.equal(JSON.parse(readFileSync(resolve(kept, 'profiles', 'anna.json'), 'utf8')).name, 'Anna');
+    assert.equal(db.profileRow('anna'), undefined);
     assert.ok(has(resolve(kept, 'cv', 'anna', 'cv.pdf'), 'CV di Anna'));
     assert.equal(existsSync(resolve(privateDir, 'cv', 'anna')), false);
     assert.deepEqual(profiles.listProfiles().map((p) => p.id), ['bruno']);
@@ -81,8 +83,10 @@ describe('deleting a profile', () => {
 
   it('removes it from every copy in data/backups, keeping the others and the copies\' dates', () => {
     assert.ok(has(copyPath, 'Nota riservata di anna'));
-    // A profile copy the app was writing when it stopped
+    // A profile copy the app was writing when it stopped, and one from before the profiles moved to the database
     mkdirSync(resolve(backups, 'profiles.tmp', 'profiles'), { recursive: true });
+    mkdirSync(resolve(backups, 'profiles-2026-12-03', 'profiles'), { recursive: true });
+    for (const id of ['anna', 'bruno']) writeFileSync(resolve(backups, 'profiles-2026-12-03', 'profiles', `${id}.json`), '{}');
     assert.deepEqual(forgetInBackups('anna'), { cleaned: 1, removed: 0 });
     assert.equal(has(copyPath, 'Nota riservata di anna'), false);
     assert.equal(existsSync(resolve(backups, 'profiles.tmp')), false);
@@ -90,13 +94,11 @@ describe('deleting a profile', () => {
     const rows = copy.prepare('SELECT profile_id FROM matches').all() as { profile_id: string }[];
     assert.deepEqual(rows.map((r) => r.profile_id), ['bruno']);
     assert.equal(copy.prepare(`SELECT COUNT(*) AS n FROM settings WHERE key LIKE '%:anna'`).get()?.n, 0);
+    assert.deepEqual(copy.prepare('SELECT id FROM profiles').all().map((r) => r.id), ['bruno']);
     copy.close();
     assert.ok(Math.abs(statSync(copyPath).mtimeMs - copyTime) < 1);
-    for (const day of ['03', '09']) {
-      const dir = resolve(backups, `profiles-2026-12-${day}`);
-      assert.deepEqual(readdirSync(resolve(dir, 'profiles')), ['bruno.json']);
-      assert.deepEqual(readdirSync(resolve(dir, 'cv')), ['bruno']);
-    }
+    assert.deepEqual(readdirSync(resolve(backups, 'profiles-2026-12-03', 'profiles')), ['bruno.json']);
+    for (const day of ['03', '09']) assert.deepEqual(readdirSync(resolve(backups, `profiles-2026-12-${day}`, 'cv')), ['bruno']);
   });
 
   it('deletes a database copy that can\'t be cleaned', () => {

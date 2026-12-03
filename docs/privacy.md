@@ -6,15 +6,20 @@ page in the same pull request.
 
 ## What leaves your computer
 
-- **The CV** goes only to the local AI. `private/` (profiles, CVs, home address) and `data/` (database) stay on the
-  computer and never go into git.
+- **The CV** goes only to the local AI. `private/` (CVs) and `data/` (the database, with the profiles, the home's
+  coordinates and the text read from the CVs) stay on the computer and never go into git. Profiles have random ids:
+  a person's name is not in the app's addresses, logs, folder or file names. Profile files of older releases
+  (`private/profiles/`) move into the database at the first start after the update, and wait 30 days in
+  `private/.imported/` before they are deleted.
 - **Your ratings** («Ti piace?», the reasons and notes, the postings hidden) and the summary the AI writes from
   them stay in the database on the computer and go only to the local AI. They are never sent to Telegram (nor is the
   note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies
   and in the CSV export (stars and why), and are deleted with the profile.
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
-  after that only the coordinates stay on the computer, and distances and routes are computed here. A route's «Apri
-  in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
+  after that only the coordinates stay on the computer, and distances and routes are computed here. A point placed
+  by hand («Correggi il punto di casa»: the device's position or pasted coordinates) goes from the browser to this
+  computer only, and replaces the lookup's point without a new lookup. A route's «Apri in Google Maps» button opens
+  Google Maps in the browser with home and destination: only if you press it.
 - **OpenStreetMap** (Nominatim; Overpass on overpass-api.de, with overpass.kumi.systems as a fallback) receives
   company names, workplace addresses, names of towns, districts and bus stops (a chain's shop is searched by its
   name within a small box around the district a posting names). Background lookups are at most one every 15
@@ -60,9 +65,9 @@ them. Details: [Data model → Retention](data-model.md#retention).
 
 **Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI
 learned from them, applications, notes and letters at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
-other profiles stay) and, with its file and CVs, from the profile copies. Its file and the CVs uploaded for it wait
-30 days in `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/`: its
-matches don't come back), then they are deleted. To delete them at once, delete that folder. Copies you made
+other profiles stay) and, with its CVs, from the CV copies. Its JSON and the CVs uploaded for it wait 30 days in
+`private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/profiles/` and
+`private/cv/` and restart: it comes back under a new id, its matches don't), then they are deleted. To delete them at once, delete that folder. Copies you made
 elsewhere, such as on a USB stick, are yours to delete.
 
 ## Intended use and responsibility
@@ -70,7 +75,7 @@ elsewhere, such as on a USB stick, are yours to delete.
 Job Radar is a **personal tool for job seekers**: it is not for selecting candidates, and must not be used for that.
 If you install it for someone else, do it with their consent and show them what their profile contains; they can
 ask at any time to delete it (Profilo → Avanzate → Elimina il profilo). Its matches go at once, from the backups
-too; its file and CVs wait 30 days in `private/.deleted/` unless you delete that folder (see
+too; its JSON and CVs wait 30 days in `private/.deleted/` unless you delete that folder (see
 [Retention and deletion](#retention-and-deletion)). Whoever uses it for work (agencies, career advisers, job centres)
 handles other people's data and must comply with the GDPR as data controller.
 

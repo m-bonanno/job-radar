@@ -41,6 +41,9 @@ export const api = {
   saveProfile: (p: Profile) => call('PUT /api/profiles/:id', { params: { id: p.id }, body: p }),
   rescore: (id: string) => call('POST /api/profiles/:id/rescore', { params: { id } }),
   deleteProfile: (id: string) => call('DELETE /api/profiles/:id', { params: { id } }),
+  /** The home's exact point, placed by the person (no lookup) */
+  pinHome: (id: string, at: { lat: number; lon: number }) =>
+    call('PUT /api/profiles/:id/home-point', { params: { id }, body: { lat: at.lat, lon: at.lon } }),
   createProfile: (body: ApiBody<'POST /api/profiles'>) => call('POST /api/profiles', { body }),
   /** PDF CV as base64; answers with how many characters of text were read from it */
   uploadCv: (id: string, fileName: string, data: string) => call('POST /api/profiles/:id/cv', { params: { id }, body: { fileName, data } }),

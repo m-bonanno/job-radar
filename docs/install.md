@@ -158,8 +158,10 @@ it). The Stato page says when the last copy was made; when there has been none f
 full, Job Radar says so there and in the «Avvisi tecnici a» chat. The copies are on the same disk: copy
 `data/backups/` to a USB stick from time to time.
 
-The profiles and their CVs are copied every day too, into `data/backups/profiles-YYYY-MM-DD/` (the last 7 days),
-laid out as in `private/`: to restore a profile, copy its `profiles/<id>.json` and its CVs back into `private/`.
+The profiles are in the database, so in its copies. Their CVs are copied every day too, into
+`data/backups/profiles-YYYY-MM-DD/` (the last 7 days), laid out as in `private/`. A deleted profile waits 30 days
+in `private/.deleted/`: to bring it back, copy its `profiles/<id>.json` into `private/profiles/` and its `cv/<id>/`
+folder into `private/cv/`, then restart the app; it comes back under a new id, without its old postings.
 
 **Moving** Job Radar to another computer, or keeping a copy elsewhere: copy `data/`, `private/` and `.env`; the AI
 model is downloaded again.

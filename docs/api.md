@@ -46,6 +46,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/profiles` | — | `name: string; town: string; queries: string[]` | `Profile` | A new profile from the few things asked when creating it |
 | `PUT /api/profiles/:id` | — | `Profile` | `Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string }` | searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why |
 | `DELETE /api/profiles/:id` | — | — | `{ ok: true }` | — |
+| `PUT /api/profiles/:id/home-point` | — | `lat: number; lon: number` | `{ profile: Profile; movedMeters: number \| null }` | The home's exact point, placed by the person (their phone's position or pasted coordinates) instead of the one the address lookup found; movedMeters: how far it moved (null: there was none) |
 | `POST /api/profiles/:id/telegram-link` | — | — | `{ url: string; expiresAt: string }` | A link that makes a private chat with the bot this profile's (one use, valid for an hour) |
 | `POST /api/profiles/:id/cv` | — | `fileName: string; data: string` | `{ profile: Profile; file: string; chars: number }` | A PDF CV as base64; chars: how many characters of text were read from it |
 | `POST /api/profiles/:id/cv/remove` | — | `file: string` | `Profile` | — |
