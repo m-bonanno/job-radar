@@ -87,7 +87,8 @@ channel is a mock (nothing was sent).</sub>
   alerts stop: «Il radar è fermo da 26 ore: chi l'ha installato è stato avvisato.»
 - **Buses** («Come arrivare»): the trip from home to work by bus, from your city's timetables in GTFS format (what
   most transport companies publish) or from Perugia's PDF timetables (see [Bus routes](#bus-routes-come-arrivare));
-  hidden when there are no timetables.
+  hidden when there are no timetables. A posting that names only the town gets «circa» the distance and the bus to
+  its centre: for another town, and for your own when home is 3 km or more from its centre (an outlying village).
 
 ## Try it in two minutes
 

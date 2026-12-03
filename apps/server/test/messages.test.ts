@@ -16,6 +16,7 @@ const match = (m: Partial<Match>): Match => ({
 
 const profile = (notify: Partial<Profile['notify']> = {}) => ({
   name: 'Anna Rossi', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: [] }],
+  location: { searchWhere: 'Milano' }, home: { address: 'Via Roma 1, 20121 Milano' },
   notify: { telegram: true, minScore: 70, ...notify },
 }) as unknown as Profile;
 
@@ -59,6 +60,15 @@ describe('jobMessage', () => {
     assert.doesNotMatch(text, /km|casa|🚌|min\b/);
     assert.match(jobMessage(match({ pay: pay(true) }), profile({ brief: true })), /💶 circa 25\.000 € lordi l'anno \(stima\)\n/);
     assert.doesNotMatch(jobMessage(match({}), profile({ brief: true })), /💶/);
+  });
+
+  it('says the distance from home where the web app shows it: not to the centre of the home\'s own town nearby', () => {
+    const line = (m: Partial<Match>) => jobMessage(match(m), profile()).split('\n').find((l) => l.startsWith('📍'));
+    assert.equal(line({ distanceKm: 13, busMinutes: 40, busApprox: true }), '📍 Rho · circa 13 km da casa · 🚌 circa 40 min');
+    assert.equal(line({ location: 'Milano', distanceKm: 3.2, distancePrecise: true }), '📍 Milano · 3,2 km da casa');
+    assert.equal(line({ location: 'Milano', distanceKm: 1.8 }), '📍 Milano');
+    // Home far from the centre of its own town: the centre is a fair estimate
+    assert.equal(line({ location: 'Milano', distanceKm: 6.7, busMinutes: 35, busApprox: true }), '📍 Milano · circa 6,7 km da casa · 🚌 circa 35 min');
   });
 });
 

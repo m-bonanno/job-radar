@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -73,8 +73,13 @@ describe('showDistance', () => {
   it('shows a distance measured to the company', () => {
     assert.ok(showDistance({ distanceKm: 3.2, distancePrecise: true, location: 'Milano' }, profile));
   });
-  it('hides the distance to the centre of the candidate\'s own town', () => {
-    assert.equal(showDistance({ distanceKm: 6.7, distancePrecise: false, location: 'Milano, Lombardia' }, profile), false);
+  it('hides the distance to the centre of the candidate\'s own town for a home near it', () => {
+    assert.equal(showDistance({ distanceKm: 1.8, distancePrecise: false, location: 'Milano, Lombardia' }, profile), false);
+    assert.equal(showDistance({ distanceKm: OWN_TOWN_FAR_KM - 0.1, distancePrecise: false, location: 'Milano' }, profile), false);
+  });
+  it('shows it for a home far from that centre (an outlying village of a large town): going there is a trip of its own', () => {
+    assert.ok(showDistance({ distanceKm: 6.7, distancePrecise: false, location: 'Milano, Lombardia' }, profile));
+    assert.ok(showDistance({ distanceKm: OWN_TOWN_FAR_KM, distancePrecise: false, location: 'Milano' }, profile));
   });
   it('keeps it for another town', () => {
     assert.ok(showDistance({ distanceKm: 13, distancePrecise: false, location: 'Rho (MI)' }, profile));

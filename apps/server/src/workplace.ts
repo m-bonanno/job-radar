@@ -208,9 +208,11 @@ function busKey(profile: Profile, work: Coords, partTime: boolean): string | nul
 /** Minutes of the recommended outbound itinerary with the usual hours, stored for the card */
 export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
   // Without an address, the centre of another town is a fair estimate ("circa"); the centre of the
-  // candidate's own town says nothing about where in it the job is
+  // candidate's own town too when home is far from it (showDistance), else it says nothing about where the job is
   const area = work.source === 'area';
-  if (area && !showDistance({ distanceKm: 1, distancePrecise: false, location: row.location }, profile)) {
+  const home = homeCoords(profile);
+  const centreKm = home ? haversineKm(home, work) : null;
+  if (area && !showDistance({ distanceKm: centreKm, distancePrecise: false, location: row.location }, profile)) {
     if (row.bus_minutes !== null) {
       setBusMinutes(row.job_id, profile.id, null, null);
       broadcast('match', getMatch(row.job_id, profile.id));
