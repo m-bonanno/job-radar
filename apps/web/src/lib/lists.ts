@@ -1,7 +1,7 @@
 import type { Match } from '../api.ts';
 import { listedWhole } from './matches.ts';
 
-// Keeping the lists on screen in step with the server: pure functions, tested with the server's tests
+// Keeping the lists on screen in step with the server: pure functions, tested in apps/web/test
 
 export const keyOf = (m: Match) => `${m.profileId}|${m.jobId}`;
 

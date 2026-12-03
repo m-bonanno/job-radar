@@ -360,7 +360,8 @@ The systemd units in `deploy/` are no longer maintained.
 - `npm run dev:server` and `npm run dev:web` (Vite on :5173, proxies `/api`). `npm run demo` opens the app with
   invented data on :4320 (no sources, Telegram or maps); `scripts/screenshots.sh` takes the README images from it,
   light and dark, with a mock of the Telegram alerts (`apps/server/demo/telegram.ts`).
-- `npm run typecheck` (both workspaces) and `npm test` (Node's test runner) before committing.
+- `npm run typecheck` and `npm test` (Node's test runner) before committing: both check the two workspaces, the
+  server's tests in `apps/server/test` and the web app's in `apps/web/test` (its logic in `src/lib/`, no browser).
 - `npm run eval` scores 37 invented postings with the real prompt and model (fit, trust, roles, and what the
   reasons must never say), reads the facts of some and sums up three company lookups, then compares the results
   with `apps/server/eval/baseline.json` (a full run below it exits with 1): run it before changing the scoring

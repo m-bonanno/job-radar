@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { payView } from '../../../shared/pay.ts';
 import type { CoverLetter, JobFacts } from '../../../shared/types.ts';
-import { clipWords, payNote } from '../../web/src/lib/format.ts';
-import { isDirty, syncLetter } from '../../web/src/lib/letter.ts';
+import { clipWords, payNote } from '../src/lib/format.ts';
+import { isDirty, syncLetter } from '../src/lib/letter.ts';
 
-// The «Dettagli» panel of a card in the web UI: pure functions, tested here with the server's tests
+// The «Dettagli» panel of a card in the web UI (lib/letter.ts, lib/format.ts)
 
 const letter = (l: Partial<CoverLetter> = {}): CoverLetter => ({
   subject: 'Candidatura', email: 'Gentile azienda,', message: 'Buongiorno,', updatedAt: '2026-12-02T10:00:00.000Z', edited: false, ...l,

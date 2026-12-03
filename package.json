@@ -18,7 +18,7 @@
     "albo:update": "npm run albo:update -w apps/server --",
     "prepare": "husky",
     "release": "semantic-release",
-    "test": "npm test -w apps/server",
+    "test": "npm test --workspaces",
     "eval": "npm run eval -w apps/server --",
     "demo": "npm run demo -w apps/server --"
   },

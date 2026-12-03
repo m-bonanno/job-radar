@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { onboardingSteps, onboardingView, type OnboardingState } from '../../web/src/lib/onboarding.ts';
+import { onboardingSteps, onboardingView, type OnboardingState } from '../src/lib/onboarding.ts';
 
-// «Per iniziare» above the jobs in the web UI: pure functions, tested here with the server's tests
+// «Per iniziare» above the jobs in the web UI (lib/onboarding.ts)
 
 const state = (s: Partial<Omit<OnboardingState, 'telegram'>> & { telegram?: Partial<OnboardingState['telegram']> } = {}): OnboardingState => ({
   model: true, source: true, cv: true, home: true, ...s,

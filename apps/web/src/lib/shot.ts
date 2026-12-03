@@ -2,7 +2,7 @@
 // connection and shows the list only, without the warnings on «Stato» (the demo has no AI server); with it,
 // ?open=<job id> opens that posting's details and ?theme=light|dark sets the theme without keeping it.
 // Without ?static=1 the other two do nothing.
-// No DOM types here: tested with the server's tests.
+// No DOM here: tested in Node (apps/web/test).
 
 export interface ShotView {
   static: boolean;
