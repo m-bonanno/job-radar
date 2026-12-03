@@ -1,0 +1,155 @@
+# User guide
+
+What the person looking for work sees, and what whoever installed Job Radar finds behind «Gestione». The interface
+is in Italian: words in «» are the ones on the screen.
+
+## The page at a glance
+
+- **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
+  they look for). **Impostazioni** and **Stato**, for whoever installed Job Radar, sit behind the **«Gestione»**
+  gear, which shows a red dot when something stops working.
+- **The strip under the header** says in one line what is running in the background (searching a source, the AI
+  reading postings, with a bar while a round of postings is evaluated). **Stato** shows everything.
+- **Theme:** light or dark in Impostazioni → Aspetto (per device; «auto» follows the system).
+- **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
+
+## Getting started
+
+Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
+Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»
+(Profilo → Curriculum). Then **«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi
+l'indirizzo di casa» (Profilo → Dove, for the distance from home) and «Ricevi gli annunci su Telegram».
+
+## Annunci: the postings
+
+The lists:
+
+- **Da vedere**: the postings of the last 21 days still to look at, the **new ones since your last visit** on top
+  (remembered per profile in this browser);
+- **Salvati**: the postings saved with «Salva»;
+- **Candidature**: the applications, with reminders to follow up (the count turns amber when one is due);
+- **Archivio**: «Nascosti da te» («Non mi interessa»), «Più vecchi di 21 giorni», «Scartati dai filtri»
+  (by the profile's zones and words, with the reason).
+
+**Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
+prima», «Più vicini prima». Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
+«Punteggio minimo», and a search box for words. The **quick filters** above the list, always in view, keep only
+the postings that say where the job is («Con indirizzo»: the workplace address, typed by you, found on the map or
+in the posting, not just the town), who hires («Azienda indicata») or what it pays («Stipendio scritto», not the
+estimate from the national agreement); each shows how many postings it would keep.
+
+**A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
+reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved.
+
+- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
+  the reasons it fits (green) and what to watch out for (amber).
+- **Trust**: «Affidabile», «Da verificare», or **«Azienda non indicata»** for a posting that doesn't name the
+  employer, from someone who isn't an authorised employment agency or a public body: it is listed and sent with a
+  reminder to ask for the name before sending the CV. **«Sospetto»** postings (a fee to pay, commission-only pay,
+  text aimed at the AI, a publisher collecting CVs) are hidden and never sent. How these are decided:
+  [Scoring](scoring.md).
+- **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay. Contract,
+  hours, the collective agreement (CCNL), experience and perks read from the posting are chips next to it.
+
+**The details** (one click away), in reading order: all the reasons, the facts, «Testo dell'annuncio» (the
+posting's own words), the «Azienda» box (who the employer is, below), «Come arrivare» (below), the application;
+then the secondary actions (send it on Telegram again, …).
+
+**Applications.** «Ho inviato la candidatura» moves a posting to «Candidature»: the day it was sent, where it
+stands (sent, an answer, interview, offer, no) and notes. When one waits for an answer longer than the profile's
+follow-up days (7 unless changed), the page suggests following it up and, with Telegram alerts on, one reminder
+goes to the channel (daytime only). **Cover letters** are written by the local AI from the CV, formal or friendly,
+short or detailed, and can be edited; facts come only from the CV.
+
+**Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
+a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
+worked around, and the pasted text is used instead. No zone or word filters apply: the posting is scored like the
+others.
+
+**Export:** «Esporta salvati e candidature (CSV)», under Salvati and Candidature: a file that Excel or LibreOffice in
+Italian opens into columns.
+
+## Who the employer is («Azienda»)
+
+Its website (from the posting's email or links) and its Wikipedia page; for the postings that fit (score from 50,
+not «Sospetto») also, with an optional [Brave Search](https://brave.com/search/api/) key, a web search, and all of
+it summed up in one sentence, so the searches go to employers worth applying to.
+
+- Companies found before the key was set can be searched again from Impostazioni (at most 900 searches a month,
+  spread over the weeks). In a card's details, the «Azienda» box says when the company was searched that way, with
+  Brave's logo and «Powered by Brave», the attribution Brave's API terms describe (the logo is a trademark of Brave
+  Software).
+- The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is asked again only
+  after 3 months (changeable in Impostazioni).
+- One search per employer: the same company hiring in another town (the same website or Wikipedia page, never
+  just the same name) takes over that search and its summary, two lookups at the same moment share one search, and
+  when the AI can't sum the results up they wait in memory (a day at most) for its next attempt instead of being
+  searched again.
+
+## «Come arrivare»: the trip to work
+
+The trip from home to work by bus, from your city's timetables in GTFS format (what most transport companies
+publish) or from Perugia's PDF timetables ([Transit](transit.md)); hidden when there are no timetables. Pick the
+day and the working hours; the defaults are the profile's usual hours (Profilo → Spostamenti).
+
+- A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and
+  for your own when home is 3 km or more from its centre (an outlying village).
+- When walking all the way (up to 2 km) beats the buses, it is the recommended way and the card says «🚶 13 min a
+  piedi»: near home, a bus trip may otherwise go through the centre and back.
+- A posting that names a district or a nearby village (one of the areas suggested in the filters) is placed there;
+  for a chain with several shops in town, at its shop nearest to that place on OpenStreetMap (within 2.5 km), else
+  at the place's centre.
+- «Sede:» says where the workplace was found; you can type the address yourself when you know it.
+- «Apri in Google Maps» opens Google Maps in the browser with home and destination: only if you press it.
+
+## Profilo
+
+One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
+here:
+
+- **Curriculum**: the CVs (PDF). The AI reads them on this computer only.
+- **Cosa cerca**: the tracks (kinds of job), each with its search words; the preferred track gets a few points more
+  at equal fit. Suggestions come from well-scored postings and a curated list.
+- **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
+  and towns suggested from OpenStreetMap, plus free text) and the excluded ones.
+- **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with
+  one, cards show a driving time), remote work (or remote only), and the usual working hours, weekdays and weekend, for «Come arrivare».
+- **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with
+  common ones to tick and how many postings each has discarded.
+- **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
+  «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
+- **Avanzate**: «Rivaluta tutti gli annunci» (every posting goes back to the AI) and «Elimina il profilo»
+  ([what it deletes](privacy.md#retention-and-deletion)).
+
+**Filters** apply before the AI: accepted and excluded areas, words to avoid, remote jobs abroad, duplicates across
+sources (the same title, company and town however each site writes the province or the legal form, «Rossi S.r.l.»
+or «Rossi Italia»; also the same text, title and town under another name: a job board's copy of a company's
+posting is listed and sent once).
+
+## Telegram
+
+- **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», or
+  one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
+  hour: the rest are counted in one «Altri N annunci adatti» message.
+- **Something arrives every day**: with a message per posting, a line at 20:00 when nothing was sent; after the
+  computer was off for more than 6 hours a message says from when to when. A whole day of silence means the radar
+  is stopped.
+- **Technical problems** (a source or the AI not working, backups, disk space) go to a chat of their own, «Avvisi
+  tecnici a» in Impostazioni → Telegram, usually the private chat with the bot of whoever installed it; without one
+  they show only on Stato. The channel with the postings hears only when alerts stop: «Il radar è fermo da 26 ore:
+  chi l'ha installato è stato avvisato.»
+- **«Messaggi essenziali»** (on by default for new profiles) sends only title, company, place, pay, score and link;
+  full messages add the distance, the bus times and the AI's reasons ([Privacy](privacy.md)).
+- Setting it up: [Install → Telegram](install.md#install).
+
+## Gestione: Impostazioni and Stato
+
+**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model), Fonti degli annunci (keys and
+switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave
+key and searching companies again), Dal telefono (the address to open from a phone and its warnings). A key set
+here wins over the `.env` file and is never shown again.
+
+**Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is happening now, each
+source with how many fitting postings it brought in the last 7 days and its next search, today and the last 7
+days, the AI, Telegram, the backups, the free limits. Start here when something seems off; then the logs
+(`docker compose logs --tail 200 app`).

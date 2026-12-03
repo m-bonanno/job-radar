@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { apiRoutes, DATA_MODEL_MD, members, registeredRoutes, renderPages, ROOT, TODO } from '../../../scripts/docs.ts';
+
+// The documentation stays true to the code: the reference parts of docs/ are what `npm run docs` writes from it
+// (scripts/docs.ts), every column has a meaning, and the links between the pages lead somewhere.
+
+describe('generated docs', () => {
+  it('docs/api.md and docs/data-model.md match the code (run npm run docs)', () => {
+    for (const page of renderPages()) {
+      if (page.text === page.now) continue;
+      const now = page.now.split('\n');
+      const want = page.text.split('\n');
+      const line = want.findIndex((l, i) => l !== now[i]);
+      assert.fail(`${relative(ROOT, page.path)} doesn't match the code from line ${line + 1}:\n`
+        + `  page: ${now[line] ?? '(end)'}\n  code: ${want[line] ?? '(end)'}\nRun npm run docs, then check the page.`);
+    }
+  });
+
+  it('every column in docs/data-model.md has a meaning', () => {
+    const page = renderPages().find((p) => p.path === DATA_MODEL_MD)!;
+    const todo = [...page.text.matchAll(new RegExp(`^\\| \`([^\`]+)\` \\|.*\\| ${TODO} \\|$`, 'gm'))].map((m) => m[1]);
+    assert.deepEqual(todo, [], `write the meaning of these columns in docs/data-model.md: ${todo.join(', ')}`);
+  });
+
+  it('the server registers every route of ApiRoutes', () => {
+    const registered = new Set(registeredRoutes().map((r) => `${r.method} ${r.path}`));
+    assert.deepEqual(apiRoutes().map((r) => `${r.method} ${r.path}`).filter((k) => !registered.has(k)), []);
+  });
+
+  it('reads the members of a type across nested braces, comments and strings', () => {
+    const read = members(`
+      // First
+      /** One */
+      'GET /a': { query: { /** Words */ q: string; n?: number }; reply: Pick<X, 'a' | 'b'> };
+      // Second
+      'POST /b': { body: (x: number) => void; reply: { ok: true } };
+    `);
+    assert.deepEqual(read.map((m) => [m.name, m.doc, m.section]), [['GET /a', 'One', 'First'], ['POST /b', '', 'Second']]);
+    assert.deepEqual(members(read[0]!.type.slice(1, -1)).map((m) => m.name), ['query', 'reply']);
+  });
+});
+
+// ---- links -----------------------------------------------------------------------------------------------------
+
+/** The Markdown pages people and agents read */
+const pages = [
+  'README.md', 'CLAUDE.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'apps/server/src/sources/README.md',
+  ...readdirSync(resolve(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
+];
+
+/** GitHub's id for a heading: lower case, punctuation dropped, spaces to dashes */
+const slug = (heading: string) =>
+  heading.replace(/`/g, '').trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+
+/** The ids of a page's headings */
+function anchors(path: string): Set<string> {
+  const text = readFileSync(path, 'utf8').replace(/```[\s\S]*?```/g, '');
+  return new Set([...text.matchAll(/^#{1,6} (.+)$/gm)].map((m) => slug(m[1]!)));
+}
+
+/** The relative links of a page ([text](target)), outside code */
+function links(text: string): string[] {
+  const prose = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  return [...prose.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]!).filter((t) => !/^[a-z]+:/i.test(t));
+}
+
+describe('docs links', () => {
+  for (const page of pages) {
+    it(`${page}: every relative link leads to a file and heading that exist`, () => {
+      const path = resolve(ROOT, page);
+      const broken: string[] = [];
+      for (const target of links(readFileSync(path, 'utf8'))) {
+        // GitHub's own pages (../../issues/new…) are outside the repository
+        if (target.startsWith('../../issues') || target.startsWith('../../security')) continue;
+        const [file, anchor] = target.split('#') as [string, string | undefined];
+        const to = file ? resolve(dirname(path), file) : path;
+        if (!existsSync(to)) broken.push(target);
+        else if (anchor && to.endsWith('.md') && !anchors(to).has(anchor)) broken.push(target);
+      }
+      assert.deepEqual(broken, []);
+    });
+  }
+
+  it('the README and docs/README.md link every page of docs/', () => {
+    const docs = readdirSync(resolve(ROOT, 'docs')).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    const readme = links(readFileSync(resolve(ROOT, 'README.md'), 'utf8')).map((l) => l.split('#')[0]);
+    const index = links(readFileSync(resolve(ROOT, 'docs/README.md'), 'utf8')).map((l) => l.split('#')[0]);
+    assert.deepEqual(docs.filter((f) => !readme.includes(`docs/${f}`)), [], 'missing from the README');
+    assert.deepEqual(docs.filter((f) => !index.includes(f)), [], 'missing from docs/README.md');
+  });
+});

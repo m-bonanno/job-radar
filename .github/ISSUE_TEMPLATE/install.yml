@@ -5,7 +5,7 @@ title: "Install report: "
 body:
   - type: markdown
     attributes:
-      value: "Thanks! The Windows and Mac guides in the README haven't been tried yet: your report tells us what to fix. Leave personal data out (names, addresses, keys)."
+      value: "Thanks! The Windows and Mac guides in docs/install.md haven't been tried yet: your report tells us what to fix. Leave personal data out (names, addresses, keys)."
   - type: dropdown
     id: result
     attributes:
@@ -38,7 +38,7 @@ body:
     id: steps
     attributes:
       label: What you did differently, or where it stopped
-      description: Steps that differed from the README, error messages, how long it took.
+      description: Steps that differed from the guide (docs/install.md), error messages, how long it took.
     validations:
       required: true
   - type: textarea

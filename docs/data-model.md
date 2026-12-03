@@ -1,0 +1,290 @@
+# Data model
+
+Where Job Radar keeps what it knows, and what each table and column means. The lists of migrations, tables,
+columns and indexes below are **generated** from the code by `npm run docs` (`scripts/docs.ts`); the paragraph
+under each table and the «Meaning» column are written by hand, and the script keeps them when it runs again.
+`npm test` fails when this page no longer matches the schema, or when a column has no meaning yet.
+
+## Where data lives
+
+| What | Where | Notes |
+|---|---|---|
+| Profiles | `private/profiles/<id>.json` | One file per person looking for work: name, area, the jobs to look for, filters, Telegram choices, the home's coordinates. Written atomically by `profiles.ts`; shape: `Profile` in [`shared/types.ts`](../shared/types.ts) |
+| CVs | `private/` (paths listed in the profile's `cvFiles`) | PDFs, read only by the local AI |
+| Deleted profiles | `private/.deleted/` | A deleted profile's file and CVs, for 30 days ([Privacy](privacy.md#retention-and-deletion)) |
+| Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
+| Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
+| Profile copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles and their CVs, once a day, the last 7 |
+| Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
+| AI models | `models/` (or `LLM_MODELS_DIR`) | GGUF files downloaded from the app |
+| Keys and secrets | `.env`, and the `settings` table for keys set in the app | Never sent back to the browser |
+
+`private/`, `data/`, `models/` and `.env` are git-ignored and are never copied into the Docker image (they are
+mounted).
+
+## The entities
+
+- **Job** (`jobs`): one posting as a source gave it, shared by every profile. Its id is `<source>:<sourceId>`
+  (`manual:…` for postings added by hand). A copy of a posting already stored (the same title, company and town
+  however the site writes them, or the same opening text under another name) is stored too but points to the first
+  one through `duplicate_of`, and gets no match of its own.
+- **Match** (`matches`): a job for one profile, keyed by both ids. It carries everything that depends on the
+  person: the rule filters' verdict, the AI's score, trust and reasons, the user's state (`new`, `saved`,
+  `applied`, `hidden`), the application and its follow-up, the cover letter, the distance and bus time from home,
+  and the Telegram alert. The UI's `Match` type is a match joined with its job and employer
+  (`db/matchView.ts`).
+- **Company** (`companies`, `company_info`): what OpenStreetMap says about an employer in a town (or about its shop
+  near a place a posting names), and what its website, Wikipedia and a web search say about it. Shared by the jobs
+  that name it (`jobs.company_key`, `jobs.branch_key`).
+- **Places** (`geo_places`, `area_places`): positions of job locations, and the districts and nearby towns of a
+  profile's town. Lookups cached so that OpenStreetMap is asked as little as possible.
+- **Source runs** (`source_status`): how each source's last search went, for «Stato» and the health checks.
+- **Settings** (`settings`): a key-value table for everything else that must survive a restart (see below).
+- **Application**: not a table of its own: the `applied_at`, `app_*` columns of a match.
+- **Profile**: not in the database: a JSON file in `private/profiles/` (above). Matches keep its id; deleting a
+  profile deletes its matches and its marks in `settings`.
+
+```
+jobs 1 ──< matches >── (profile id, a file in private/profiles/)
+jobs >── companies  (company_key: the employer in the town; branch_key: its shop near the named place)
+jobs >── company_info (company_key: who the employer is)
+jobs ──> jobs (duplicate_of: the first copy of the same posting)
+```
+
+### The `settings` table
+
+One row per key, value as text. The keys fall into a few families:
+
+| Keys | What |
+|---|---|
+| `secret:jooble.apiKey`, `secret:brave.apiKey`, `secret:adzuna.appId`, `secret:adzuna.appKey`, `secret:telegram.token`, `secret:telegram.chatId`, `secret:telegram.warnChatId` | Keys set in Impostazioni: they win over `.env`; cleared in the app, `.env` counts again (`settings.ts`) |
+| `option:linkedin.enabled`, `option:freehire.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni |
+| `<mark>:<profile id>` with `notifyEnabledAt`, `digestSentOn`, `weekly`, `quietDay`, `stoppedTold` | Marks kept per profile (since when alerts are on, the last daily summary, weekly summary, quiet-day line, and the «radar fermo» message): removed with the profile (`db/settings.ts`) |
+| `braveSearches:<month>`, `braveSearchesWeek:<day>`, `adzuna:calls:<day>` | Counters per period, for the free limits; past periods are removed by the daily clean-up |
+| `jooble:cooldown`, `linkedin:cooldown` | A source's pause after it asked to slow down: survives restarts |
+| `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
+| `scorer:samples` | How long the last scorings took, for the progress bar's estimate |
+| `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
+| `appVersion` | The version that last opened the database (a new one makes a copy first) |
+
+## Retention
+
+The daily maintenance (`db/prune.ts`, from `startPruning` in `pipeline.ts`) deletes:
+
+- jobs first seen more than 90 days ago, with their matches, **except** the ones saved or applied to;
+- company, place and area lookups checked more than 90 days ago; what is said about an employer
+  (`company_info`) only once no remaining job names it;
+- the counters of periods that are over.
+
+Lookups are also refreshed before that: companies after 30 days, job places and areas after 90.
+
+## Migrations
+
+The schema is a list of numbered steps, `MIGRATIONS` in
+[`apps/server/src/db/migrations.ts`](../apps/server/src/db/migrations.ts). A database stores the step it is at in
+`PRAGMA user_version`; at each start (`db/connection.ts`) the steps after it run once, in order, each in a
+transaction. Before the first step runs on an existing database, it is copied to `data/backups/`
+(`job-radar-v<old>-before-v<new>.db`, or `job-radar-before-schema-<n>.db` for a development build).
+
+To change the schema, or to update stored rows once:
+
+1. Add a new step at the **end** of `MIGRATIONS`, with the next number and a short name. Never edit a released
+   step: databases out there have already run it.
+2. Use `addColumn()` for new columns (it skips a column that is already there); a one-time update is plain SQL or
+   a loop over the rows inside the step.
+3. Run `npm run docs`: it adds the step and the new columns below with `TODO` as their meaning. Write the meaning.
+4. `npm test`: `apps/server/test/upgrade.test.ts` upgrades a database of an old release (`test/fixtures/db-v1.sql`)
+   and checks it ends with the same schema as a new one; add rows to it when the step updates stored data.
+
+<!-- generated:migrations (npm run docs: edit MIGRATIONS in apps/server/src/db/migrations.ts, not this list) -->
+
+| Step | What it does |
+|---|---|
+| 1 | schema before numbered migrations |
+| 2 | health, prompt version, reminder snooze |
+| 3 | full text of postings read from their page |
+| 4 | freehire links say they come from the app |
+| 5 | alerts over the hourly cap kept until summarized |
+| 6 | one-time updates that used to run at every start |
+| 7 | the filters' verdict as a rule and a value |
+| 8 | postings that leave the employer unnamed |
+| 9 | the same posting under another name |
+| 10 | walking can beat the bus |
+| 11 | the same posting with its title or company written another way |
+| 12 | the branch near the place a posting names |
+
+<!-- end generated:migrations -->
+
+## Tables
+
+Times are ISO strings in UTC (`db/clock.ts`); booleans are `INTEGER` 0/1; JSON columns hold the types named in
+[`shared/types.ts`](../shared/types.ts).
+
+<!-- generated:schema (npm run docs: tables and columns come from the migrations; edit only the paragraphs and the «Meaning» cells) -->
+
+### `jobs`
+
+One row per posting found by a source or added by hand, shared by every profile (`db/jobs.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | TEXT, primary key | `<source>:<source_id>` |
+| `source` | TEXT, not null | Where it came from: `jooble`, `freehire`, `adzuna`, `linkedin`, `manual` (`SourceId`) |
+| `source_id` | TEXT, not null | The posting's id at its source (for `manual`, made from its link or text) |
+| `title` | TEXT, not null | The posting's title |
+| `company` | TEXT | The company as the source names it (may be a recruiter or job site) |
+| `location` | TEXT | The place as the source writes it ("Rho (MI)", "Da remoto") |
+| `description` | TEXT | The posting's text: the source's excerpt, or the whole text when the source or the posting's own page gave it |
+| `url` | TEXT, not null | Link to the posting (freehire's and Adzuna's are click-counting redirects, never opened by the app) |
+| `posted_at` | TEXT | When the source says it was published, if it says |
+| `salary` | TEXT | Pay as the source gives it, if any |
+| `contract` | TEXT | Contract as the source gives it, if any |
+| `dedup_key` | TEXT, not null | Title, company and town normalized (`dedupKey` in `text.ts`): a new posting with the same key within 30 days is a copy |
+| `duplicate_of` | TEXT | The id of the first copy of the same posting, for a copy; null for the first one |
+| `first_seen_at` | TEXT, not null | When Job Radar first stored it: the lists' "new" and the 90-day retention count from here |
+| `company_key` | TEXT | The employer's key in `companies` and `company_info` ("name\|town"), set by the company check; null without a named employer |
+| `details_tried_at` | TEXT | When the full description was last asked from the source (LinkedIn) |
+| `details_failures` | INTEGER, not null, default 0 | Failed full-description fetches in a row |
+| `company_norm` | TEXT | `normalize(company)`: counts a company's postings through an index |
+| `facts` | TEXT | Details the AI read off the posting (JSON `JobFacts`: pay, CCNL, contract, hours, experience, perks, employer) |
+| `facts_at` | TEXT | When the facts were last read (set on failure too) |
+| `facts_v` | INTEGER, not null, default 1 | Version of the facts prompt (`FACTS_VERSION`): older ones are read again while the AI is idle |
+| `posting_address` | TEXT | Workplace address written in the posting (picked by the AI, kept only when found word for word) |
+| `posting_lat` | REAL | Its position |
+| `posting_lon` | REAL | Its position |
+| `posting_checked_at` | TEXT | When the posting (and its page) was searched for an address |
+| `part_time` | INTEGER | 1 when the contract, title or text say part-time, 0 when not, null when not computed yet |
+| `full_text` | INTEGER, not null, default 0 | 1 when `description` is the whole posting read from its own page, not the source's excerpt |
+| `text_key` | TEXT | Title, town and opening words of the text (`textKey`): the same posting under another company name is a copy |
+| `place_name` | TEXT | The district or village of the profile's area that the posting names, if any (`workplace.ts`) |
+| `place_lat` | REAL | Its centre |
+| `place_lon` | REAL | Its centre |
+| `branch_key` | TEXT | Key in `companies` of the employer's shop nearest that place (`findBranch` in `company.ts`), if one was looked for |
+
+Indexes: `jobs_company` (company_norm, first_seen_at); `jobs_dedup` (dedup_key); `jobs_first_seen` (first_seen_at); `jobs_text_key` (text_key).
+
+### `matches`
+
+A job for one profile: its turn in the AI's queue, the verdict, what the user did with it, the alert
+(`db/matches.ts`; as the UI shows it: `db/matchView.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `job_id` | TEXT, part of the primary key, → jobs.id (on delete cascade) | The job |
+| `profile_id` | TEXT, part of the primary key | The profile's id (its file in `private/profiles/`) |
+| `query` | TEXT | The search word that found it; `aggiunto a mano` for a posting added by hand |
+| `status` | TEXT, not null | `pending` (waiting for the AI), `filtered` (discarded by the rules), `scored`, `error` (the AI gave up) |
+| `filter_reason` | TEXT | Why the rules discarded it, as text (kept for older versions after a rollback) |
+| `score` | INTEGER | Fit 0-100 (labels and thresholds in `shared/rules.ts`) |
+| `track` | TEXT | Which of the profile's tracks it fits (`other` for none) |
+| `reasons` | TEXT | JSON array: why it fits, in Italian |
+| `red_flags` | TEXT | JSON array: what to watch out for |
+| `error` | TEXT | Why scoring failed, for `error` |
+| `scored_at` | TEXT | When it was scored |
+| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` |
+| `notified_at` | TEXT | When it was sent on Telegram (alone or in a summary) |
+| `created_at` | TEXT, not null | When the match was made |
+| `trust` | INTEGER | How genuine the posting looks, 0-100 |
+| `trust_notes` | TEXT | JSON array: the evidence behind `trust` |
+| `retry_after` | TEXT | Not before this time: a match put aside (its source paused, the AI restarting) |
+| `telegram_message_id` | INTEGER | The Telegram message it was sent in (buttons and resending) |
+| `generation` | INTEGER, not null, default 0 | Bumped whenever the match is queued again: a score computed for an older generation is dropped |
+| `notify_error` | TEXT | Last failed Telegram alert: retried later instead of being lost |
+| `attempts` | INTEGER, not null, default 0 | Failed scoring attempts in a row (AI down, timeouts): `error` after a few |
+| `roles` | TEXT | JSON array: the 1-3 roles the posting hires for (`JOB_ROLES`) |
+| `distance_km` | REAL | Straight-line distance from the profile's home |
+| `distance_precise` | INTEGER, not null, default 0 | 1 when measured to the workplace's address, 0 to the town's centre |
+| `work_address` | TEXT | Workplace address typed by the user for this job |
+| `work_lat` | REAL | Its position |
+| `work_lon` | REAL | Its position |
+| `bus_minutes` | INTEGER | Door-to-door minutes with the profile's usual hours (by bus, or on foot when `bus_walk`) |
+| `bus_key` | TEXT | What `bus_minutes` was computed for (timetable, day and hours, home, workplace, date): any change computes it again |
+| `letter` | TEXT | The cover letter written for this job (JSON `CoverLetter`) |
+| `telegram_buttons` | INTEGER, not null, default 0 | 1 when its Telegram message has its own buttons (not a daily summary or an old message) |
+| `applied_at` | TEXT | The day the application was sent |
+| `app_stage` | TEXT | Where the application stands: `sent`, `reply`, `interview`, `offer`, `no` |
+| `app_notes` | TEXT | The user's notes on the application |
+| `app_reminded_at` | TEXT | When the follow-up reminder was sent |
+| `prompt_v` | INTEGER | Version of the scoring prompt (`PROMPT_VERSION`) the score came from |
+| `app_remind_after` | TEXT | «Ricordamelo più avanti» on a reminder: the next one goes out after this |
+| `notify_deferred` | INTEGER, not null, default 0 | 1: good enough for an alert but over the hourly cap, counted in the next «Altri N annunci» message |
+| `filter_kind` | TEXT | The rule that discarded it (`FilterKind`: `keyword`, `blocked-place`, `out-of-area`…) |
+| `filter_value` | TEXT | The word or place that decided it |
+| `anonymous` | INTEGER, not null, default 0 | 1: the employer is left unnamed by a publisher that may not do so («Azienda non indicata», `judge.ts`) |
+| `bus_walk` | INTEGER, not null, default 0 | 1 when the minutes are on foot: walking all the way beats the buses |
+
+Indexes: `matches_profile` (profile_id); `matches_status` (status).
+
+### `source_status`
+
+How each source's last search went (`db/sources.ts`), for «Stato» and the health checks.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `source` | TEXT, primary key | The source id |
+| `last_run_at` | TEXT | When it last searched |
+| `last_ok_at` | TEXT | When a search last answered (equal to `last_run_at` with `last_error` set: a partial run) |
+| `last_error` | TEXT | What failed in the last run, if anything |
+| `last_found` | INTEGER | Postings found in the last run |
+| `last_new` | INTEGER | Of which new |
+| `zero_runs` | INTEGER, not null, default 0 | Runs in a row that found nothing (a source that changed its format fails silently) |
+
+### `settings`
+
+Keys and values that survive a restart: see [The `settings` table](#the-settings-table) above (`db/settings.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `key` | TEXT, primary key | The key |
+| `value` | TEXT, not null | Its value, as text (JSON for structured ones) |
+
+### `companies`
+
+Employers on OpenStreetMap, cached (`company.ts`, `db/companies.ts`): one row per employer and town, and one per
+employer's shop near a place a posting names.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `key` | TEXT, primary key | Normalized `<company>\|<town>`; `branch\|<company>\|<place>\|<town>` for a shop near a place |
+| `found` | INTEGER, not null | 1 when the map has it |
+| `osm_name` | TEXT | Its name on the map |
+| `osm_type` | TEXT | Its kind on the map (Nominatim's type: `supermarket`, `company`…) |
+| `address` | TEXT | Its address, from the map's description |
+| `checked_at` | TEXT, not null | When it was looked up (again after 30 days) |
+| `lat` | REAL | Its position |
+| `lon` | REAL | Its position |
+| `lookup_v` | INTEGER, not null, default 1 | How it was looked up: older misses are tried again when the lookup improves |
+
+### `area_places`
+
+A town's districts and nearby towns from OpenStreetMap (Overpass), offered as zones in the profile (`areas.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `key` | TEXT, primary key | Normalized town and radius in km |
+| `data` | TEXT, not null | JSON `AreaPlaces` |
+| `checked_at` | TEXT, not null | When it was looked up (again after 90 days) |
+
+### `geo_places`
+
+Job locations ("Rho (MI)") placed on the map by Nominatim, cached (`geo.ts`).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `key` | TEXT, primary key | Normalized location |
+| `found` | INTEGER, not null | 1 when found |
+| `lat` | REAL | Its position |
+| `lon` | REAL | Its position |
+| `checked_at` | TEXT, not null | When it was looked up (again after 90 days) |
+
+### `company_info`
+
+What public pages say about an employer (`about.ts`), by the same key as `companies`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `key` | TEXT, primary key | Normalized `<company>\|<town>`, as `jobs.company_key` |
+| `info` | TEXT, not null | JSON `CompanyInfo`: its website, Wikipedia page, when Brave was asked, the AI's summary (never Brave's results) |
+| `checked_at` | TEXT, not null | When it was gathered (website and Wikipedia again after 30 days) |
+
+<!-- end generated:schema -->

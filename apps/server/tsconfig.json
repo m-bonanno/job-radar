@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "eval", "demo", "../../shared"]
+  "include": ["src", "test", "eval", "demo", "../../shared", "../../scripts/docs.ts"]
 }

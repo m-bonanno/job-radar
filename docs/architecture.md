@@ -1,0 +1,179 @@
+# Architecture
+
+How Job Radar is put together: the pipeline a posting goes through, the background loops that drive it, and a
+map of the code. For the tables see [Data model](data-model.md), for the calls between page and server [API](api.md).
+
+```
+sources (Jooble, freehire, Adzuna and LinkedIn APIs or pages, jobs added by hand)
+        │  polled, deduplicated
+        ▼
+   SQLite database ──► rule filters (areas, words to avoid, remote abroad)
+        │                     │
+        │                     ▼
+        │            local LLM (llama.cpp): score, reasons, roles, trust;
+        │            pay, contract, CCNL, perks read from the posting;
+        │            fixed rules on top (anonymous postings, text aimed at the AI)
+        ▼                     ▼
+   web UI (React + Vite)            Telegram Bot API (optional)
+   live list, profile, CV, models   alerts or a daily summary, buttons,
+   applications and follow-ups      reminders, weekly summary, health warnings
+```
+
+- Node 24 runs the TypeScript server directly (type stripping, no build); Fastify, `node:sqlite`. Only erasable
+  TypeScript syntax: no enums, namespaces or parameter properties.
+- Web UI: React + Vite, plain CSS with tokens, live updates over Server-Sent Events.
+- `shared/` holds the types and rules both apps use (labels, thresholds, pay estimates), imported by relative path.
+- Everything runs on the user's computer; what leaves it is listed in [Privacy](privacy.md).
+
+## The pipeline
+
+1. **Poll** (`pollSource` in `pipeline.ts`). Each source is searched on its own timer, for every profile and every
+   search word (local searches around the profile's town, plus remote ones when the profile wants remote work).
+   The same search for two profiles is sent once per run. A source that asks to slow down (429, a pause it set)
+   stops the run.
+2. **Store and deduplicate** (`db/jobs.ts`). A posting becomes a `jobs` row; a copy of one already stored (same
+   title, company and town however they are written, or the same opening text under another name) points to the
+   first with `duplicate_of`. Each profile gets a `matches` row for the job, `pending`.
+3. **Filter** (`filters.ts`). The profile's rules: accepted and excluded places, words to avoid, remote jobs
+   abroad. A rejected match is `filtered`, with the rule and the word or place that decided it. Postings added by
+   hand skip the filters. What the rules can tell from the title and place is decided before anything else.
+4. **Details** (`processMatch`). When only a snippet is stored, the source is asked for the whole description
+   (LinkedIn); the filters run again on it.
+5. **Facts** (`facts.ts`). The AI reads pay, CCNL, contract, hours, experience, perks and the employer off the
+   posting, once per job (they don't depend on the profile).
+6. **Company check** (`company.ts`, `about.ts`). Who the employer is: OpenStreetMap, its website, Wikipedia, its
+   other recent postings. Distance from home (`geo.ts`).
+7. **Judge** (`judge.ts`, `scorer.ts`). The local AI scores fit and trust with the evidence, then fixed rules the
+   AI may not overrule are applied. A posting that fits gets a web search and a summary of its employer, and is
+   judged once more if they change what the AI is told. See [Scoring](scoring.md).
+8. **Alert** (`maybeNotify`, `telegram.ts`, `bot.ts`). A good enough match (score at least the profile's minimum,
+   not «Sospetto») goes to Telegram: alone (at most 10 an hour, the rest counted in one message) or in the daily
+   summary. A failed alert is retried.
+9. **Workplace** (`workplace.ts`). In the background, scored matches from 50 get their workplace placed and their
+   bus time computed ([Transit](transit.md)).
+
+Every step sends live events, so open pages update at once ([API → Live events](api.md#live-events)).
+
+## Background loops
+
+`index.ts` starts the web server (`app.ts`, which `buildApp()` builds without any loop, so tests use `inject`),
+then:
+
+| Loop | Where | How often |
+|---|---|---|
+| Source polling | `startPolling` (`pipeline.ts`) | Per source: freehire hourly (`POLL_MINUTES`), Jooble every 4 hours (`JOOBLE_POLL_MINUTES`), LinkedIn hourly at most, Adzuna as its free limit allows or the slider says. Resumes from the last run after a restart; sources start staggered |
+| Scorer | `runScorer` (`pipeline.ts`) | Continuously: the next pending match; idle, it reads the facts of older jobs, then sleeps a minute; with the AI down, checks every 30 s |
+| Failed alerts and the hourly «Altri N» message | `sweepAlerts` (`pipeline.ts`) | Every 5 minutes |
+| Daily maintenance | `startPruning` (`pipeline.ts`) | Checked hourly: daily backup of the database and profiles, clean-up of old rows, deleted profiles after 30 days, another try for failed scores |
+| Telegram buttons | `pollButtons` (`bot.ts`) | Long polling (`getUpdates`): no public address needed |
+| Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
+| Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
+| Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
+
+At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
+
+### The AI's queue
+
+Every request to the LLM waits in one queue in the app (`scorer.ts`): what a page waits for (a letter, a posting
+added by hand, «Come arrivare») first, then the scoring, then background work. `LLM_PARALLEL` (default 1) is how
+many go at once: the server's slots (`-np`). The AI's progress for the bar is counted in rounds (`progress.ts`).
+
+## Module map
+
+### `apps/server/src`
+
+| File | What |
+|---|---|
+| `index.ts` | Start: listens, then the background loops |
+| `app.ts` | `buildApp()`: hooks, security headers, `routes/*.ts`, the built UI; no loops, so tests use `inject` |
+| `routes/` | The API by area: `profiles.ts`, `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts` ([API](api.md)) |
+| `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout |
+| `config.ts` | `.env` and defaults; the version (from `APP_VERSION` or the latest git tag) |
+| `pipeline.ts` | Polling, the scorer loop, alerts, daily maintenance, the activity strip |
+| `progress.ts` | The AI's rounds, for the progress bar (pure) |
+| `status.ts` | What «Stato» shows |
+| `health.ts` | Problems for Stato, Telegram warnings, the off period, weekly summary |
+| `events.ts` | Server-Sent Events: `broadcast()` to every open page |
+| `db.ts` | Re-exports `db/` |
+| `db/connection.ts` | Opens the database, the copy before an upgrade |
+| `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
+| `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
+| `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
+| `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
+| `db/companies.ts`, `db/places.ts`, `db/workplace.ts` | Employers, places, workplaces and bus times |
+| `db/sources.ts`, `db/stats.ts` | Source runs; counts for health, Stato and the weekly summary |
+| `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
+| `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
+| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue |
+| `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) |
+| `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
+| `facts.ts` | Pay, CCNL, contract, hours, perks read from the posting |
+| `filters.ts` | The profile's rule filters |
+| `company.ts` | Company check: OpenStreetMap, its other postings, the branch near a named place |
+| `about.ts` | Who the employer is: website, Wikipedia, Brave, the AI's summary |
+| `site.ts` | The employer's own domain from the posting's email or links (no network) |
+| `companyRefresh.ts` | Companies searched again on Brave from Impostazioni |
+| `albo.ts` | `npm run albo:update`: the dated snapshot of the ministry's Albo informatico in `shared/agencies.ts`, by hand |
+| `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates; distances |
+| `areas.ts` | Districts and nearby towns (Overpass) |
+| `workplace.ts` | Where the work is, for «Come arrivare» |
+| `transit/` | Bus timetables (GTFS, PDF), stops and routing ([Transit](transit.md)) |
+| `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
+| `manual.ts` | Postings added by hand |
+| `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
+| `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
+| `letter.ts` | Cover letters |
+| `applications.ts` | Applications and their follow-up reminders |
+| `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons; buttons via `getUpdates`, daily summary, follow-ups, resending; button data |
+| `models.ts` | AI models downloaded from the app |
+| `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
+| `profiles.ts` | Profiles: validation, atomic writes, deletion |
+| `backups.ts` | Daily copy of the profiles and CVs |
+| `export.ts` | Saved jobs and applications as CSV |
+| `time.ts` | Local time (`TZ`) |
+| `text.ts`, `log.ts`, `healthcheck.ts` | Text helpers (no side effects); logging; Docker's health check |
+
+`apps/server/eval/` holds the scoring eval ([Scoring](scoring.md#the-eval)); `apps/server/demo/` the demo on
+invented data.
+
+### `apps/web/src`
+
+| Path | What |
+|---|---|
+| `main.tsx`, `App.tsx` | Start, theme before the first paint; the page, its tabs and the screenshot view |
+| `api.ts` | `api('METHOD /path', …)`: every call by its key in `ApiRoutes` |
+| `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
+| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus` |
+| `jobs/` | Annunci: list, toolbar, quick filters, cards, details, «Come arrivare», applications, letters, adding a posting |
+| `profile/` | Profilo: CVs, tracks, zones, travel and hours, words to exclude, Telegram |
+| `settings/` | Impostazioni |
+| `status/` | Stato and the AI model |
+| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, onboarding, formatting, theme, navigation |
+| `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
+
+Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
+stubs the browser global it needs, and `tsx-loader.ts` renders a component to HTML.
+
+### `shared/`
+
+| File | What |
+|---|---|
+| `types.ts` | Every type both apps use (no imports) |
+| `api.ts` | `ApiRoutes` (every JSON call), `ServerEvents` (the live events), `onServerEvent` ([API](api.md)) |
+| `rules.ts` | Thresholds, labels, list helpers, quick filters, sorts, `filterText` for the filters' reasons |
+| `agencies.ts` | Generated by `npm run albo:update`: the Albo snapshot `isAuthorizedAgency` reads |
+| `pay.ts` | Pay as written, or estimated from the CCNL minimums |
+| `sources.ts` | Sources as people see them: names, the attribution their terms ask for |
+| `activity.ts` | The strip's line and Stato's lines |
+| `contacts.ts` | Emails and Italian phone numbers in a posting |
+| `suggestions.ts` | Curated suggestions for the profile forms |
+
+Keep server and web in sync through these files: don't duplicate thresholds or labels.
+
+### Elsewhere
+
+- `deploy/`: `llm-router.sh` for the AI container; the systemd user units and `install.sh` are no longer maintained.
+- `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
+  (pre-commit and CI), `docs.ts` (`npm run docs`).
+- `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

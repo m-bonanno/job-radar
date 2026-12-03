@@ -1,0 +1,79 @@
+# Privacy
+
+Job Radar runs on your own computer. There is no telemetry: the CV never leaves the computer, and nothing reaches
+the people who wrote the program. This page lists **every** outbound request; a change that adds one updates this
+page in the same pull request.
+
+## What leaves your computer
+
+- **The CV** goes only to the local AI. `private/` (profiles, CVs, home address) and `data/` (database) stay on the
+  computer and never go into git.
+- **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
+  after that only the coordinates stay on the computer, and distances and routes are computed here. A route's «Apri
+  in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
+- **OpenStreetMap** (Nominatim; Overpass on overpass-api.de, with overpass.kumi.systems as a fallback) receives
+  company names, workplace addresses, names of towns, districts and bus stops (a chain's shop is searched by its
+  name within a small box around the district a posting names). Background lookups are at most one every 15
+  seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks, and the ones you wait for
+  (the home address, «Come arrivare», an address typed on a job) at most one a second; `NOMINATIM_ENABLED=false`
+  turns them off. `NOMINATIM_EMAIL` is an optional contact sent with them.
+- **The sources** (Jooble, freehire, Adzuna, and LinkedIn when on) receive the searches: jobs and towns.
+- **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
+  the workplace's address. Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
+  for the employers: a program would count fake ones).
+- **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
+  the job is remote); Brave's results are never stored, only the summary (when the AI can't sum them up, they
+  wait in memory for a day at most). The company's website, when the posting names it, is read once. A posting
+  added with a link is read from that link.
+- **The web page on a phone** (optional): with `HOST=0.0.0.0` it travels over the Wi-Fi as plain HTTP, password
+  and postings included; through Tailscale serve it is encrypted and reaches only your devices (see
+  [Install → From a phone](install.md#from-a-phone)).
+- **Hugging Face** receives only the AI model downloads.
+- **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
+  authorised agencies: the app itself never contacts it, and nothing about you is sent.
+- **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With
+  **Messaggi essenziali** (on by default for new profiles) only title, company, place, pay (from the posting or
+  estimated from the national agreement), score and link are sent, never the distance from home or the bus times;
+  full messages add those and the reasons written by the AI, which mention the name and the experience in the CV.
+  The technical warnings («Avvisi tecnici a») say which source or service isn't working, nothing about the person.
+
+Every page named by a posting (its link, its contact's website, a link added by hand) is fetched through `safeFetch`
+(`net.ts`): public addresses only, on standard ports, every redirect checked again, so a posting can't make the
+server call the home network, the router or the local AI ([SECURITY.md](../SECURITY.md)). Those pages are
+read with the project User-Agent, which names the repository.
+
+## Retention and deletion
+
+Postings are deleted after 90 days, except saved ones and applications; so are map lookups and what was found
+about an employer no remaining posting names. Messages already sent stay in the Telegram channel until you delete
+them. Details: [Data model → Retention](data-model.md#retention).
+
+**Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, applications,
+notes and letters at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
+other profiles stay) and, with its file and CVs, from the profile copies. Its file and the CVs uploaded for it wait
+30 days in `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/`: its
+matches don't come back), then they are deleted. To delete them at once, delete that folder. Copies you made
+elsewhere, such as on a USB stick, are yours to delete.
+
+## Intended use and responsibility
+
+Job Radar is a **personal tool for job seekers**: it is not for selecting candidates, and must not be used for that.
+If you install it for someone else, do it with their consent and show them what their profile contains; they can
+ask at any time to delete it (Profilo → Avanzate → Elimina il profilo). Its matches go at once, from the backups
+too; its file and CVs wait 30 days in `private/.deleted/` unless you delete that folder (see
+[Retention and deletion](#retention-and-deletion)). Whoever uses it for work (agencies, career advisers, job centres)
+handles other people's data and must comply with the GDPR as data controller.
+
+The software is provided as is, without warranty (see [LICENSE](../LICENSE)). Whoever turns a source on is
+responsible for respecting its terms of use: in particular, LinkedIn's terms don't allow reading its pages
+automatically.
+
+## For contributors
+
+- No telemetry, and no third-party call that carries user data. A new outbound request is listed above, in the same
+  pull request.
+- The CV text goes only to the local LLM; the home position never leaves the computer.
+- No real people's data in the repository (names, addresses, CVs, real postings' details) in code, tests, docs or
+  screenshots: use invented data and the demo. `scripts/check-safety.mjs` (pre-commit and CI) refuses `private/`,
+  `data/`, `.env`, databases, models, keys and tokens, and on a computer with profiles also their names, address,
+  phone and email.
