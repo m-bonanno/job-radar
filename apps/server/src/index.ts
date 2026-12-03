@@ -2,13 +2,12 @@ import { listensOnNetwork } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
 import { config, VERSION } from './config.ts';
-import { initDistances } from './geo.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
 import { refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
-import { startWorkplaces } from './workplace.ts';
+import { initDistances, startWorkplaces } from './workplace.ts';
 
 // The server's start: the web server (app.ts) listens, then the background work begins (searches, the AI's
 // queue, Telegram, health checks, daily maintenance, workplaces).

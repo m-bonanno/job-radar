@@ -30,7 +30,9 @@ the eval that keeps the judgement from getting worse. The labels the user sees a
    idle), separate from scoring because they don't depend on the profile.
 2. **Company check** (`company.ts`): the employer on OpenStreetMap, its website and Wikipedia page (`about.ts`), how
    many postings it published recently, the contact the posting gives.
-3. **Distance** from home, when the profile has a home position.
+3. **Distance** from home, when the profile has a home position: to the same workplace the card shows (`storedDistance`
+   in `workplace.ts`: an address typed, the company with one site, the posting's address, the shop near the place
+   the posting names, that place, else the town's centre).
 4. **The judgement** (`judgeJob` in `judge.ts`): the evidence goes to the AI with the profile and the CV, then the
    fixed rules are applied.
 5. A posting that **fits** (score ≥ 50 and trust ≥ 40) then gets a Brave search (with a key) and the AI's summary

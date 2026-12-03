@@ -8,7 +8,7 @@ import type { Profile } from '../src/types.ts';
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { needsLookup, updateBusMinutes } = await import('../src/workplace.ts');
+const { needsLookup, recomputeDistances, storedDistance, updateBusMinutes } = await import('../src/workplace.ts');
 const { branchSearchable, LOOKUP_VERSION, pickBranch } = await import('../src/company.ts');
 const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
@@ -113,6 +113,34 @@ describe('the postings the background loop works on', () => {
     const ids = db.workplaceCandidates('loop', 50, LOOKUP_VERSION).map((r) => r.job_id);
     assert.deepEqual(ids, [good, stale, orphan]);
     for (const id of [low, current, unplaced, estimate]) assert.ok(!ids.includes(id));
+  });
+});
+
+describe('the distance a restart, a new home or a score works out', () => {
+  // Invented: home, a district 1.2 km north and the chain's shop there 0.3 km further
+  const home = { lat: 45.53, lon: 9.04 };
+  const profile = {
+    id: 'stored', location: { searchWhere: 'Rho', radiusKm: 10 }, home: { address: 'Via Roma 1, Rho', ...home },
+  } as unknown as Profile;
+  it('is measured to the stored workplace, as on the card: here the shop near the place the posting names', async () => {
+    const { row } = db.upsertJob({
+      source: 'freehire', sourceId: 'stored-1', title: 'Commesso/a - punto vendita di Lucernate', company: 'Supermercati Alfa',
+      location: 'Rho (MI)', url: 'https://example.com/stored-1',
+    });
+    db.createMatch(row.id, 'stored', 'q', null);
+    db.setJobPlace(row.id, { name: 'Lucernate', lat: home.lat + 1.2 / 111.2, lon: home.lon });
+    db.saveCompany({
+      key: 'branch|supermercati alfa|lucernate|rho', found: 1, osm_name: 'Alfa', osm_type: 'supermarket', address: 'Alfa, Lucernate',
+      lat: home.lat + 1.5 / 111.2, lon: home.lon,
+    }, LOOKUP_VERSION);
+    db.setJobBranchKey(row.id, 'branch|supermercati alfa|lucernate|rho');
+    // What a score or the old restart left: the town's centre
+    db.setDistance(row.id, 'stored', 6.7, false);
+    await recomputeDistances(profile);
+    const after = db.getWorkplaceRow(row.id, 'stored')!;
+    assert.equal(after.distance_km, 1.5);
+    assert.equal(after.distance_precise, 1);
+    assert.deepEqual(await storedDistance({ id: row.id, title: row.title, location: row.location }, profile), { km: 1.5, precise: true });
   });
 });
 
