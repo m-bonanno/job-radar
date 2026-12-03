@@ -145,18 +145,10 @@ export function setDistance(jobId: string, profileId: string, km: number | null,
     .run(km, precise ? 1 : 0, jobId, profileId);
 }
 
-/** Every match of a profile with what its distance is measured to: the workplace when known, else the job's location */
-export function matchesForDistance(profileId: string): {
-  job_id: string; title: string; location: string | null; company_lat: number | null; company_lon: number | null;
-}[] {
+/** Every match of a profile, for its distance (workplace.ts recomputeDistances) */
+export function matchesForDistance(profileId: string): { job_id: string; title: string; location: string | null }[] {
   return db.prepare(
-    `SELECT m.job_id, j.title, j.location,
-            -- the best known workplace: typed by the user, the company on the map, the posting
-            COALESCE(m.work_lat, c.lat, j.posting_lat) AS company_lat,
-            COALESCE(m.work_lon, c.lon, j.posting_lon) AS company_lon
-     FROM matches m JOIN jobs j ON j.id = m.job_id
-     LEFT JOIN companies c ON c.key = j.company_key AND c.found = 1
-     WHERE m.profile_id = ?`,
+    `SELECT m.job_id, j.title, j.location FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
   ).all(profileId) as never;
 }
 

@@ -9,7 +9,8 @@ import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, typ
 import { companyRefreshProgress } from './companyRefresh.ts';
 import type { Activity, JobFacts } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
-import { describeDistance, jobDistance } from './geo.ts';
+import { describeDistance } from './geo.ts';
+import { storedDistance } from './workplace.ts';
 import { COMPANY_WINDOW_DAYS, employerOf, HARVEST_POSTINGS, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
 import { harvesting, judgeJob } from './judge.ts';
@@ -439,7 +440,8 @@ export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> 
   // Details first: they say who the employer is, which the company check looks up
   if (job.facts_at === null || job.facts_v < FACTS_VERSION) await readFacts(job);
   const check = await checkCompany(getJob(job.id) ?? job, profile.location.searchWhere);
-  const distance = await jobDistance(job, profile, check?.osm?.found ? check.osm.coords ?? null : null);
+  // The workplace the card shows (the company with one site, the shop near the place the posting names, …)
+  const distance = await storedDistance(job, profile);
   setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
   const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance));
   const score = await judge(check);

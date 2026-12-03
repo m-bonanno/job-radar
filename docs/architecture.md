@@ -42,7 +42,7 @@ sources (Jooble, freehire, Adzuna and LinkedIn APIs or pages, jobs added by hand
 5. **Facts** (`facts.ts`). The AI reads pay, CCNL, contract, hours, experience, perks and the employer off the
    posting, once per job (they don't depend on the profile).
 6. **Company check** (`company.ts`, `about.ts`). Who the employer is: OpenStreetMap, its website, Wikipedia, its
-   other recent postings. Distance from home (`geo.ts`).
+   other recent postings. Distance from home, to the stored workplace (`storedDistance` in `workplace.ts`).
 7. **Judge** (`judge.ts`, `scorer.ts`). The local AI scores fit and trust with the evidence, then fixed rules the
    AI may not overrule are applied. A posting that fits gets a web search and a summary of its employer, and is
    judged once more if they change what the AI is told. See [Scoring](scoring.md).
@@ -117,7 +117,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `albo.ts` | `npm run albo:update`: the dated snapshot of the ministry's Albo informatico in `shared/agencies.ts`, by hand |
 | `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates; distances |
 | `areas.ts` | Districts and nearby towns (Overpass) |
-| `workplace.ts` | Where the work is, for «Come arrivare» |
+| `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home) |
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing ([Transit](transit.md)) |
 | `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |

@@ -1,11 +1,9 @@
 import { config, USER_AGENT } from './config.ts';
-import { getPlace, matchesForDistance, normalize, savePlace, setDistance } from './db.ts';
-import { broadcast } from './events.ts';
+import { getPlace, normalize, savePlace } from './db.ts';
 import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
 import { throttle } from './sources/http.ts';
 import type { Profile } from './types.ts';
 import { log } from './log.ts';
-import { listProfiles, saveProfile } from './profiles.ts';
 
 // Positions from OpenStreetMap (Nominatim) and straight-line distances.
 // Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request/second, an identifying
@@ -162,32 +160,6 @@ export function describeDistance(d: Distance | null): string {
   return `Distance from the candidate's home: ~${d.km < 10 ? d.km : Math.round(d.km)} km in a straight line (${d.precise ? 'company address' : 'town centre'}).`;
 }
 
-// One recompute at a time; a request during a run starts another one when it ends
-const recomputing = new Map<string, Profile | undefined>();
-
-/** Recompute every match's distance after the home changed (in the background), then tell the UI */
-export async function recomputeDistances(profile: Profile): Promise<void> {
-  if (recomputing.has(profile.id)) {
-    recomputing.set(profile.id, profile);
-    return;
-  }
-  recomputing.set(profile.id, undefined);
-  try {
-    for (const m of matchesForDistance(profile.id)) {
-      const company = m.company_lat !== null && m.company_lon !== null ? { lat: m.company_lat, lon: m.company_lon } : null;
-      const d = await jobDistance(m, profile, company);
-      setDistance(m.job_id, profile.id, d?.km ?? null, d?.precise ?? false);
-    }
-    broadcast('jobs', { profileId: profile.id });
-  } catch (err) {
-    log('[geo] distances:', err instanceof Error ? err.message : err);
-  } finally {
-    const again = recomputing.get(profile.id);
-    recomputing.delete(profile.id);
-    if (again) void recomputeDistances(again);
-  }
-}
-
 // ---- the profile's home ----------------------------------------------------
 
 const HOME_NOT_FOUND = 'Indirizzo non trovato: controlla via e numero civico';
@@ -221,22 +193,5 @@ export async function locateHome(profile: Profile, before: Profile | undefined):
   } catch (err) {
     log('[geo] home:', err instanceof Error ? err.message : err);
     return MAPS_DOWN;
-  }
-}
-
-/** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
-export async function initDistances(): Promise<void> {
-  for (const profile of listProfiles()) {
-    if (!profile.home) continue;
-    if (profile.home.lat === undefined) {
-      const warning = await locateHome(profile, undefined);
-      if (warning) {
-        log(`[geo] ${profile.id}: ${warning}`);
-        continue;
-      }
-      saveProfile(profile);
-      log(`[geo] ${profile.id}: home located`);
-    }
-    await recomputeDistances(profile);
   }
 }

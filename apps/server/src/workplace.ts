@@ -6,17 +6,20 @@ import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts'
 import { placesAround } from './areas.ts';
 import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
 import {
-  getJob, getMatch, getPlace, getWorkplaceRow, normalize, setBusMinutes, setDistance, setFullText, setJobPlace, setPostingAddress,
-  workplaceCandidates, type WorkplaceRow,
+  getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setDistance, setFullText, setJobPlace,
+  setPostingAddress, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
-import { coordsOf, haversineKm, homeCoords, nominatim, placeCoords, type Coords, type MapPriority } from './geo.ts';
+import {
+  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, placeCoords, type Coords, type Distance, type MapPriority,
+} from './geo.ts';
 import { log } from './log.ts';
 import { askJson, LlmTransientError, withLlm } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, safeFetch } from './net.ts';
 import { mayHaveStreet, namedPlace, STREET, type PlacePoint } from './text.ts';
+import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
 import { loadNetwork } from './transit/timetable.ts';
@@ -265,14 +268,71 @@ export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: Reso
   broadcast('match', getMatch(row.job_id, profile.id));
 }
 
-/** Distance from home measured to the best known workplace (precise unless it is only the area) */
-export function updateDistance(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
+/** Distance from home to a workplace: precise unless it is only the area (a town's or district's centre) */
+export function distanceTo(profile: Profile, work: ResolvedWorkplace): Distance | null {
   const home = homeCoords(profile);
-  if (!home) return;
-  const km = Math.round(haversineKm(home, work) * 10) / 10;
-  const precise = work.source !== 'area';
-  if (row.distance_km === km && (row.distance_precise === 1) === precise) return;
-  setDistance(row.job_id, profile.id, km, precise);
+  return home ? { km: Math.round(haversineKm(home, work) * 10) / 10, precise: work.source !== 'area' } : null;
+}
+
+/** Distance from home measured to the best known workplace, stored when it changed */
+export function updateDistance(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
+  const d = distanceTo(profile, work);
+  if (!d || (row.distance_km === d.km && (row.distance_precise === 1) === d.precise)) return;
+  setDistance(row.job_id, profile.id, d.km, d.precise);
+}
+
+/**
+ * The distance of a match from what is stored, without network or LLM: the workplace the cards, «Come arrivare»
+ * and the background loop use (an address typed, the company with one site, the posting's address, the shop near
+ * the place it names, that place, the town). Else the town's centre, looked up if needed; null for remote work.
+ * What scoring tells the AI and what a restart or a new home address recompute.
+ */
+export async function storedDistance(job: { id: string; title: string; location: string | null }, profile: Profile): Promise<Distance | null> {
+  const row = getWorkplaceRow(job.id, profile.id);
+  const work = row ? await resolveWorkplace(row, profile, false) : null;
+  return work ? distanceTo(profile, work) : jobDistance(job, profile, null);
+}
+
+// One recompute at a time; a request during a run starts another one when it ends
+const recomputing = new Map<string, Profile | undefined>();
+
+/** Recompute every match's distance (a new home address, a restart) in the background, then tell the UI */
+export async function recomputeDistances(profile: Profile): Promise<void> {
+  if (recomputing.has(profile.id)) {
+    recomputing.set(profile.id, profile);
+    return;
+  }
+  recomputing.set(profile.id, undefined);
+  try {
+    for (const m of matchesForDistance(profile.id)) {
+      const d = await storedDistance({ id: m.job_id, title: m.title, location: m.location }, profile);
+      setDistance(m.job_id, profile.id, d?.km ?? null, d?.precise ?? false);
+    }
+    broadcast('jobs', { profileId: profile.id });
+  } catch (err) {
+    log('[workplace] distances:', err instanceof Error ? err.message : err);
+  } finally {
+    const again = recomputing.get(profile.id);
+    recomputing.delete(profile.id);
+    if (again) void recomputeDistances(again);
+  }
+}
+
+/** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
+export async function initDistances(): Promise<void> {
+  for (const profile of listProfiles()) {
+    if (!profile.home) continue;
+    if (profile.home.lat === undefined) {
+      const warning = await locateHome(profile, undefined);
+      if (warning) {
+        log(`[geo] ${profile.id}: ${warning}`);
+        continue;
+      }
+      saveProfile(profile);
+      log(`[geo] ${profile.id}: home located`);
+    }
+    await recomputeDistances(profile);
+  }
 }
 
 // ---- background: workplaces and bus minutes of the good matches ---------------------------
@@ -323,7 +383,7 @@ async function step(profiles: Profile[]): Promise<void> {
       const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
       if (!needsLookup(row) || tried.has(id)) {
         if (known) {
-          // A score given again sets the distance to the town's centre (pipeline.ts): back to the workplace
+          // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»)
           updateDistance(profile, row, known);
           updateBusMinutes(profile, row, known);
         }
