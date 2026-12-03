@@ -43,7 +43,14 @@ export function cloudAiRoutes(app: FastifyInstance): void {
     } catch (err) {
       return reply.code(502).send({ error: `Anthropic ha risposto in modo inatteso: ${err instanceof Error ? err.message : err}` });
     }
-    saveProfileAi(id, provider, chosen.id, typed ? { sealed: seal(typed), hint: keyHint(typed) } : undefined);
+    let sealed: string | undefined;
+    try {
+      sealed = typed ? seal(typed) : undefined;
+    } catch (err) {
+      log(`[ai] profile ${id}: ${err instanceof Error ? err.message : err}`);
+      return reply.code(500).send({ error: 'Non riesco a proteggere la chiave su questo computer: guarda i log di Job Radar' });
+    }
+    saveProfileAi(id, provider, chosen.id, typed && sealed ? { sealed, hint: keyHint(typed) } : undefined);
     log(`[ai] profile ${id} uses ${chosen.id}${typed ? ' with a new key' : ''}`);
     // Its postings that waited for a working AI can go now
     wakeScorer();

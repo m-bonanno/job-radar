@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
@@ -21,9 +21,9 @@ const { config } = await import('../src/config.ts');
 const { open, seal } = await import('../src/secretBox.ts');
 const { askClaude, claude, claudeError, claudeRequest, claudeSchema } = await import('../src/claude.ts');
 type ClaudeClient = import('../src/claude.ts').ClaudeClient;
-const { CloudKeyError, LlmTransientError } = await import('../src/aiErrors.ts');
-const { cloudReady, KEY_PAUSE_MS } = await import('../src/cloudAi.ts');
-const { askJson, scoreJob, withLlm, withProfileLlm } = await import('../src/scorer.ts');
+const { CloudBusyError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
+const { BUSY_PAUSE_MS, cloudReady, cloudRoute, KEY_PAUSE_MS } = await import('../src/cloudAi.ts');
+const { aiNotReady, askJson, scoreJob, withLlm, withProfileLlm } = await import('../src/scorer.ts');
 const db = await import('../src/db.ts');
 const { getProfile } = await import('../src/profiles.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -41,12 +41,16 @@ const KEY = `sk-ant-api03-${'k'.repeat(40)}Wxyz`;
 const OTHER_KEY = `sk-ant-api03-${'o'.repeat(40)}Abcd`;
 const headers = new Headers();
 const authError = () => new Anthropic.AuthenticationError(401, { type: 'error' }, 'invalid x-api-key', headers);
+/** An error as the API sends it: { type: 'error', error: { type, message, details? } } */
+type ErrorClass<E> = new (status: number, body: object, message: string, h: Headers) => E;
+const apiError = <E extends Error>(make: { prototype: E }, status: number, type: string, code?: string): E =>
+  new (make as unknown as ErrorClass<E>)(status, { type: 'error', error: { type, message: type, ...(code && { details: { error_code: code } }) } }, type, headers);
 
 type Params = Parameters<ClaudeClient['beta']['messages']['create']>[0];
 type Reply = Awaited<ReturnType<ClaudeClient['beta']['messages']['create']>>;
 
 /** A fake Claude: records the requests and the keys, answers with `answer` (or throws it) */
-function fakeClaude(answer: (p: Params) => Partial<Reply> | Error = () => ({})) {
+function fakeClaude(answer: (p: Params) => Partial<Reply> | Error | Promise<Partial<Reply> | Error> = () => ({})) {
   const seen = { requests: [] as Params[], keys: [] as string[], checked: [] as string[] };
   let checkWith: Error | undefined;
   const client = (key: string): ClaudeClient => ({
@@ -55,10 +59,10 @@ function fakeClaude(answer: (p: Params) => Partial<Reply> | Error = () => ({})) 
         create: async (p) => {
           seen.keys.push(key);
           seen.requests.push(p);
-          const a = answer(p);
+          const a = await answer(p);
           if (a instanceof Error) throw a;
           return {
-            content: [{ type: 'text', text: '{"ok":true}' }], stop_reason: 'end_turn',
+            model: p.model, content: [{ type: 'text', text: '{"ok":true}' }], stop_reason: 'end_turn',
             usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 4000, cache_creation_input_tokens: 0 },
             ...a,
           } as unknown as Reply;
@@ -100,6 +104,21 @@ describe('the sealed key', () => {
       assert.equal(open(sealed), undefined);
     } finally {
       renameSync(`${file}.away`, file);
+    }
+    assert.equal(open(sealed), KEY);
+  });
+
+  it('never replaces a damaged key file: the keys sealed with it would be lost for good', () => {
+    const file = resolve(config.privateDir, '.secret-box.key');
+    const good = readFileSync(file, 'utf8');
+    const sealed = seal(KEY);
+    writeFileSync(file, 'rotto');
+    try {
+      assert.throws(() => seal(OTHER_KEY), /damaged/);
+      assert.equal(readFileSync(file, 'utf8'), 'rotto');
+      assert.equal(open(sealed), undefined);
+    } finally {
+      writeFileSync(file, good);
     }
     assert.equal(open(sealed), KEY);
   });
@@ -168,8 +187,9 @@ describe('what comes back from Claude', () => {
   it('the text and the tokens, a cut-off answer, a refusal', async () => {
     const { seen } = fakeClaude();
     const client = claude.client(KEY);
+    const tokens = { input: 100, output: 20, cacheRead: 4000, cacheWrite: 0 };
     assert.deepEqual(await askClaude(client, q), {
-      text: '{"ok":true}', truncated: false, refused: false, tokens: { input: 100, output: 20, cacheRead: 4000, cacheWrite: 0 },
+      text: '{"ok":true}', truncated: false, refused: false, tokens, attempts: [{ model: 'claude-haiku-5-5', tokens }],
     });
     assert.equal(seen.requests.length, 1);
     fakeClaude(() => ({ stop_reason: 'max_tokens' }));
@@ -178,16 +198,37 @@ describe('what comes back from Claude', () => {
     assert.equal((await askClaude(claude.client(KEY), q)).refused, true);
   });
 
-  it('errors: the key\'s and the credit\'s pause the profile, busy and offline come back later, others are final', () => {
+  it('after a fallback, each attempt with its model, all the tokens together', async () => {
+    const tokens = (input: number) => ({ input_tokens: input, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+    fakeClaude(() => ({
+      model: 'claude-opus-4-8',
+      usage: { ...tokens(50), iterations: [{ type: 'message', model: 'claude-opus-5-5', ...tokens(40) }, { type: 'fallback_message', model: 'claude-opus-4-8', ...tokens(50) }] },
+    } as unknown as Partial<Reply>));
+    const answer = await askClaude(claude.client(KEY), { ...q, model: 'claude-opus-5-5' });
+    assert.deepEqual(answer.attempts.map((a) => [a.model, a.tokens.input]), [['claude-opus-5-5', 40], ['claude-opus-4-8', 50]]);
+    assert.deepEqual(answer.tokens, { input: 90, output: 20, cacheRead: 0, cacheWrite: 0 });
+  });
+
+  it('errors: the key, the credit and the spending limit pause the profile; a refused request too, spending a try', () => {
     assert.ok(claudeError(authError()) instanceof CloudKeyError);
-    assert.ok(claudeError(new Anthropic.PaymentRequiredError(402, {}, 'billing', headers)) instanceof CloudKeyError);
-    assert.ok(claudeError(new Anthropic.NotFoundError(404, {}, 'model', headers)) instanceof CloudKeyError);
-    for (const passing of [new Anthropic.RateLimitError(429, {}, 'slow down', headers), new Anthropic.InternalServerError(529, {}, 'overloaded', headers),
+    assert.ok(claudeError(apiError(Anthropic.PaymentRequiredError, 402, 'billing_error')) instanceof CloudKeyError);
+    assert.ok(claudeError(apiError(Anthropic.BadRequestError, 400, 'billing_error')) instanceof CloudKeyError, 'a 400 about the credit');
+    assert.ok(claudeError(apiError(Anthropic.NotFoundError, 404, 'not_found_error')) instanceof CloudKeyError);
+    const limit = claudeError(apiError(Anthropic.RateLimitError, 429, 'rate_limit_error', 'enforced_spend_limit_reached'));
+    assert.ok(limit instanceof CloudKeyError);
+    assert.match(limit.message, /limite di spesa/);
+    const refused = claudeError(apiError(Anthropic.BadRequestError, 400, 'invalid_request_error'));
+    assert.ok(refused instanceof CloudRequestError && !(refused instanceof CloudKeyError));
+    assert.match(refused.message, /^Anthropic ha rifiutato la richiesta: invalid_request_error/);
+  });
+
+  it('errors: busy, overloaded and offline make the profile wait a little; others are final', () => {
+    for (const passing of [apiError(Anthropic.RateLimitError, 429, 'rate_limit_error'), apiError(Anthropic.InternalServerError, 529, 'overloaded_error'),
       new Anthropic.APIConnectionError({ message: 'offline' })]) {
       const e = claudeError(passing);
-      assert.ok(e instanceof LlmTransientError && !(e instanceof CloudKeyError), passing.message);
+      assert.ok(e instanceof CloudBusyError, passing.message);
     }
-    const final = claudeError(new Anthropic.BadRequestError(400, {}, 'bad schema', headers));
+    const final = claudeError(new Error('something else'));
     assert.ok(!(final instanceof LlmTransientError));
   });
 });
@@ -283,7 +324,7 @@ describe('«Quale AI usa» in Profilo', async () => {
     // Stato says it too
     const status = (await local({ method: 'GET', url: '/api/status' })).json<{ problems: string[]; cloudAi: { name: string }[] }>();
     assert.ok(status.problems.some((p) => p.startsWith('AI su internet di Alex Prova')));
-    assert.deepEqual(status.cloudAi.map((c) => c.name), ['Alex Prova']);
+    assert.ok(status.cloudAi.some((c) => c.name === 'Alex Prova'));
     // A new key forgets the problem
     fakeClaude();
     await ai('PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: KEY });
@@ -305,6 +346,71 @@ describe('«Quale AI usa» in Profilo', async () => {
     db.createMatch(row.id, id, 'impiegato', null);
     assert.equal(db.nextPendingMatch()?.profileId, id);
     assert.equal(db.nextPendingMatch([id]), undefined);
+  });
+});
+
+describe('when the AI on the internet fails, or a fallback model answers', async () => {
+  const created = await local({ method: 'POST', url: '/api/profiles', payload: { name: 'Sam Prova', town: 'Borgo di Prova', queries: ['impiegato'] } });
+  const id = created.json<Profile>().id;
+  const ai = (method: 'GET' | 'PUT', payload?: object) => local({ method, url: `/api/profiles/${id}/ai`, ...(payload && { payload }) });
+  const ask = () => withProfileLlm(id, { priority: 'user' }, () => askJson('s', 'u', 'x', { type: 'object' }));
+  const problem = async () => (await ai('GET')).json<ProfileAi>().cloud?.problem ?? null;
+  fakeClaude();
+  await ai('PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: KEY });
+
+  it('Anthropic busy: the profile waits a few minutes, with nothing to fix in Profilo', async () => {
+    fakeClaude(() => apiError(Anthropic.InternalServerError, 529, 'overloaded_error'));
+    await assert.rejects(ask(), CloudBusyError);
+    assert.equal(cloudReady(id), false);
+    assert.equal(await problem(), null);
+    // Its work waits without asking again, and says why
+    await assert.rejects(ask(), CloudBusyError);
+    assert.match(aiNotReady(id), /Anthropic non risponde/);
+    assert.equal(cloudReady(id, Date.now() + BUSY_PAUSE_MS), true);
+    // An answer ends the wait
+    fakeClaude();
+    await withLlm({ priority: 'user', cloud: cloudRoute(id)! }, () => askJson('s', 'u', 'x', { type: 'object' }));
+    assert.equal(cloudReady(id), true);
+  });
+
+  it('a request Anthropic refused pauses the profile and says why', async () => {
+    fakeClaude(() => apiError(Anthropic.BadRequestError, 400, 'invalid_request_error'));
+    await assert.rejects(ask(), CloudRequestError);
+    assert.match(await problem() ?? '', /^Anthropic ha rifiutato la richiesta/);
+    assert.equal(cloudReady(id), false);
+    fakeClaude();
+    await ai('PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: KEY });
+    assert.equal(await problem(), null);
+  });
+
+  it('what a request with the old key met says nothing about the key saved meanwhile', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    fakeClaude(async () => {
+      await gate;
+      return authError();
+    });
+    const pending = ask();
+    assert.equal((await ai('PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: OTHER_KEY })).statusCode, 200);
+    release();
+    await assert.rejects(pending, CloudKeyError);
+    assert.equal(await problem(), null);
+    assert.equal(cloudReady(id), true);
+  });
+
+  it('counts an answer from a fallback at the price of each model that ran', async () => {
+    const t = { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    const tokens = { input: 1000, output: 100, cacheRead: 0, cacheWrite: 0 };
+    fakeClaude(() => ({
+      usage: { ...t, iterations: [{ type: 'message', model: 'claude-sonnet-5-5', ...t }, { type: 'fallback_message', model: 'claude-opus-4-8', ...t }] },
+    } as unknown as Partial<Reply>));
+    const before = (await ai('GET')).json<ProfileAi>().usage.total;
+    await ask();
+    const total = (await ai('GET')).json<ProfileAi>().usage.total;
+    assert.equal(total.calls, before.calls + 1);
+    // Sonnet at its price; a model not in the list at the chosen one's (Haiku)
+    const expected = costOf('claude-sonnet-5-5', tokens) + costOf('claude-haiku-5-5', tokens);
+    assert.ok(Math.abs(total.cost - before.cost - expected) < 1e-9, `${total.cost - before.cost} vs ${expected}`);
   });
 });
 

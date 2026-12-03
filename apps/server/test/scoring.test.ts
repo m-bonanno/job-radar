@@ -5,6 +5,7 @@ import { TRUST_MIN } from '../../../shared/rules.ts';
 import { db, createMatch, getMatch, requeueMatch, setSetting, upsertJob, type JobRow, type PendingMatch } from '../src/db.ts';
 import { alertWanted, notifyKey } from '../src/bot.ts';
 import { processMatch, type MatchDeps } from '../src/pipeline.ts';
+import { CloudBusyError, CloudKeyError, CloudRequestError } from '../src/aiErrors.ts';
 import { LlmTransientError } from '../src/scorer.ts';
 import { updateSettings } from '../src/settings.ts';
 import { SourcePausedError } from '../src/sources/http.ts';
@@ -189,6 +190,31 @@ describe('one match through the scorer (processMatch)', () => {
     assert.equal(row(m.job.id).status, 'error');
     assert.match(row(m.job.id).error ?? '', /503/);
     assert.deepEqual(notified, []);
+  });
+
+  it('puts a job back without spending a try while the profile\'s AI on the internet waits for its key or for Anthropic', async () => {
+    for (const err of [new CloudKeyError('Il credito Anthropic è finito'), new CloudBusyError('Claude non risponde ora')]) {
+      const m = queued();
+      const { deps, notified } = fakes({ judge: async () => { throw err; } });
+      for (let i = 0; i < 4; i++) assert.equal(await processMatch(pending(m.job.id), deps), 'deferred');
+      const r = row(m.job.id);
+      assert.equal(r.status, 'pending');
+      assert.equal(r.attempts, 0);
+      assert.ok(Date.parse(r.retry_after!) > Date.now());
+      assert.deepEqual(notified, []);
+    }
+  });
+
+  it('spends a try when Anthropic refused the request itself, so a posting it never takes ends in an error', async () => {
+    const m = queued();
+    const { deps } = fakes({ judge: async () => { throw new CloudRequestError('Anthropic ha rifiutato la richiesta: troppo lunga'); } });
+    for (const attempt of [1, 2]) {
+      assert.equal(await processMatch(pending(m.job.id), deps), 'done');
+      assert.equal(row(m.job.id).attempts, attempt);
+    }
+    await processMatch(pending(m.job.id), deps);
+    assert.equal(row(m.job.id).status, 'error');
+    assert.match(row(m.job.id).error ?? '', /rifiutato/);
   });
 
   it('gives up at once on an error that retrying won\'t fix, or a profile that is gone', async () => {

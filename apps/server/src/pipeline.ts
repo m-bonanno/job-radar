@@ -20,7 +20,8 @@ import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
-import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
+import { CloudBusyError, CloudKeyError } from './aiErrors.ts';
+import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
 import { cloudReady, cloudRoute, usesCloud } from './cloudAi.ts';
 import { currentModel } from './models.ts';
 import { jooble } from './sources/jooble.ts';
@@ -521,6 +522,13 @@ export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    // The profile's AI on the internet can't work now (its key, its credit, Anthropic busy): the profile is paused
+    // (cloudAi.ts) and the posting waits for it without spending a try
+    if (err instanceof CloudKeyError || err instanceof CloudBusyError) {
+      log(`[scorer] ${job.id}: ${message} (waiting for the AI on the internet)`);
+      deferMatch(next, 60_000);
+      return 'deferred';
+    }
     // LLM restarting, reloading the model or answering badly: try again in 5 minutes,
     // and only give up after LLM_MAX_ATTEMPTS
     const attempts = err instanceof LlmTransientError ? deferAttempt(next, 5 * 60_000) : undefined;
@@ -538,7 +546,9 @@ async function readFacts(job: JobRow): Promise<void> {
     saveFacts(job.id, await extractFacts(job, others, forOthers), FACTS_VERSION);
   } catch (err) {
     log(`[facts] ${job.id}: ${err instanceof Error ? err.message : err}`);
-    if (!(err instanceof LlmTransientError)) saveFacts(job.id, null, FACTS_VERSION);
+    // The details are the job's, for every profile: a profile's AI on the internet failing on them (a refusal, its
+    // key) doesn't mark them unreadable, the AI on this computer may still read them
+    if (!(err instanceof LlmTransientError) && !onCloud()) saveFacts(job.id, null, FACTS_VERSION);
   }
 }
 

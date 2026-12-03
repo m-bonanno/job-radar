@@ -2,8 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   ageRange, formatKm, isExcerptText, JOB_ROLES, RATING_REASON_LABEL, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
-import { LlmTransientError } from './aiErrors.ts';
-import { askCloud, cloudReady, cloudRoute, usesCloud, type CloudRoute } from './cloudAi.ts';
+import { CloudBusyError, CloudKeyError, LlmTransientError } from './aiErrors.ts';
+import { askCloud, cloudBusy, cloudReady, cloudRoute, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { currentModel } from './models.ts';
@@ -462,11 +462,14 @@ export const llmIdle = (): boolean => queue.idle;
 
 /**
  * Work for a profile: its AI requests go to the AI the profile chose. When that is the AI on the internet and its
- * key, credit or model failed a little earlier (cloudAi.ts cloudReady), the work waits instead (LlmTransientError).
+ * key, credit or model failed a little earlier, or Anthropic was busy (cloudAi.ts cloudReady), the work waits
+ * instead, without spending a try (CloudBusyError or CloudKeyError).
  */
 export function withProfileLlm<T>(profileId: string, call: Omit<LlmCall, 'cloud'>, fn: () => Promise<T>): Promise<T> {
   if (usesCloud(profileId) && !cloudReady(profileId)) {
-    return Promise.reject(new LlmTransientError("l'AI su internet di questo profilo non funziona ora: vedi Profilo"));
+    return Promise.reject(cloudBusy(profileId)
+      ? new CloudBusyError('Anthropic non risponde ora: riprovo tra qualche minuto')
+      : new CloudKeyError("l'AI su internet di questo profilo non funziona ora: vedi Profilo"));
   }
   return withLlm({ ...call, cloud: cloudRoute(profileId) }, fn);
 }
@@ -477,12 +480,15 @@ export async function aiReadyFor(profileId: string): Promise<boolean> {
 }
 
 /** Said when a profile's AI can't answer now (Italian) */
-export const aiNotReady = (profileId: string): string => (usesCloud(profileId)
-  ? "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo"
-  : "L'AI non è pronta: controlla in Stato");
+export function aiNotReady(profileId: string): string {
+  if (!usesCloud(profileId)) return "L'AI non è pronta: controlla in Stato";
+  return cloudBusy(profileId)
+    ? 'Anthropic non risponde ora: riprova tra qualche minuto'
+    : "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";
+}
 
-/** The model a request made here goes to: the profile's AI on the internet, or the one on this computer */
-export const modelInUse = (): string => llmCall.getStore()?.cloud?.model ?? currentModel();
+/** The requests made here go to an AI on the internet (a profile's, or the eval's) */
+export const onCloud = (): boolean => Boolean(llmCall.getStore()?.cloud ?? everyRequest);
 
 /** The body of a chat completion request */
 export interface LlmRequest {

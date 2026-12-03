@@ -35,3 +35,9 @@ export function usageLine(month: CloudUsage, total: CloudUsage): string {
   const part = (u: CloudUsage) => `${u.calls} ${u.calls === 1 ? 'richiesta' : 'richieste'}, circa ${dollars(u.cost)}`;
   return month.calls === total.calls ? `Finora ${part(total)}.` : `Questo mese ${part(month)} (in tutto ${part(total)}).`;
 }
+
+/** Said in Persone when a profile changed hands: its key of the AI on the internet doesn't pass with it */
+export const ownerSaved = (profile: string, aiKeyDeleted: boolean): string => (aiKeyDeleted
+  ? `Salvato. Il profilo ${profile} usava l'AI su internet con la chiave della persona di prima: la chiave è cancellata, `
+    + "e ora valuta l'AI di questo computer."
+  : 'Salvato.');

@@ -42,8 +42,8 @@ enters straight away, as before.
   is running).
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
   forgot theirs (their devices sign in again; they can choose a new one in «Il tuo PIN»), «Rimuovi» someone (their
-  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only. Two people can't
-  have the same name.
+  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only (a profile given to
+  someone else loses its key of an AI on the internet, if it had one). Two people can't have the same name.
 - **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
   removed, they sign in again elsewhere once they have one. From another device an admin can't remove their PIN.
 
@@ -185,7 +185,7 @@ here:
   characters. From then on the profile's new postings are judged by Claude; «Rivaluta tutti gli annunci» has the old
   ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
   working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
-  key.
+  key, and so does giving the profile to another person in Persone: the key is paid with its owner's credit.
 
 **Filters** apply before the AI: accepted and excluded areas, words to avoid, remote jobs abroad, duplicates across
 sources (the same title, company and town however each site writes the province or the legal form, «Rossi S.r.l.»

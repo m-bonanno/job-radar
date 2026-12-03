@@ -182,7 +182,8 @@ folder into `private/cv/`, then restart the app; it comes back under a new id, w
 
 **Moving** Job Radar to another computer, or keeping a copy elsewhere: copy `data/`, `private/` and `.env`; the AI
 model is downloaded again. The keys of an AI on the internet are sealed by `private/.secret-box.key`: without it (a
-database copied alone) each profile that uses one asks for its key again.
+database copied alone) each profile that uses one asks for its key again. Job Radar never replaces that file when
+it is damaged: put back a copy, or delete it and enter the keys again.
 
 **Going back to a copy:** stop the app (`docker compose stop app`), replace `data/job-radar.db` with the one in
 `data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if they exist, then

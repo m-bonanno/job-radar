@@ -128,7 +128,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/users` | — | `name: string; role: UserRole` | `PersonDetail` | — |
 | `PUT /api/users/:id` | — | `name?: string; role?: UserRole; clearPin?: boolean` | `PersonDetail` | clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one |
 | `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's (the last admin can't be removed) |
-| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true }` | Whose a profile is (admins only; null: nobody's) |
+| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true; aiKeyDeleted?: true }` | aiKeyDeleted: the profile used the AI on the internet, and the key (the previous person's) was deleted |
 
 <!-- end generated:api-routes -->
 

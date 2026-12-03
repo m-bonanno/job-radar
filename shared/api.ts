@@ -131,7 +131,8 @@ export interface ApiRoutes {
   /** Their sessions end, their profiles become nobody's (the last admin can't be removed) */
   'DELETE /api/users/:id': { reply: { ok: true } };
   /** Whose a profile is (admins only; null: nobody's) */
-  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true } };
+  /** aiKeyDeleted: the profile used the AI on the internet, and the key (the previous person's) was deleted */
+  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true; aiKeyDeleted?: true } };
 }
 
 export type ApiRoute = keyof ApiRoutes;

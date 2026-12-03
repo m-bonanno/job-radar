@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dollars, keyError, modelName, modelOptions, usageLine } from '../src/lib/cloudAi.ts';
+import { dollars, keyError, modelName, modelOptions, ownerSaved, usageLine } from '../src/lib/cloudAi.ts';
 
 // «Quale AI usa» in Profilo and «AI su internet» in Stato: the words and numbers shown. Invented keys only.
 
@@ -33,5 +33,10 @@ describe('the AI on the internet, as Profilo and Stato say it', () => {
     assert.equal(usageLine({ calls: 1, cost: 0.01 }, { calls: 1, cost: 0.01 }), 'Finora 1 richiesta, circa 0,01 $.');
     assert.equal(usageLine({ calls: 120, cost: 1.234 }, { calls: 300, cost: 3.1 }),
       'Questo mese 120 richieste, circa 1,23 $ (in tutto 300 richieste, circa 3,10 $).');
+  });
+
+  it('says when a profile that changed hands lost its key', () => {
+    assert.equal(ownerSaved('Profilo Prova', false), 'Salvato.');
+    assert.match(ownerSaved('Profilo Prova', true), /^Salvato\. Il profilo Profilo Prova usava l'AI su internet .*la chiave è cancellata/);
   });
 });

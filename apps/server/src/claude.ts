@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { TokenCount } from '../../../shared/cloudAi.ts';
-import { CloudKeyError, LlmTransientError } from './aiErrors.ts';
+import { CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 
 // Claude (Anthropic) as the AI of a profile that chose it, through the official SDK and the Messages API. The
 // same prompts and JSON schemas as the local model: the answer is held to the schema by structured outputs, and
@@ -35,7 +35,13 @@ export interface ClaudeAnswer {
   truncated: boolean;
   /** Declined by the safety check (and by the fallback, when there is one) */
   refused: boolean;
+  /** All the tokens of the request, every attempt together */
   tokens: TokenCount;
+  /**
+   * Each attempt with its model: one, or the declined one and the fallback model's that answered (each billed at
+   * its own model's price)
+   */
+  attempts: { model: string; tokens: TokenCount }[];
 }
 
 /**
@@ -89,38 +95,60 @@ export function claudeRequest(q: ClaudeQuestion): CreateParams {
   };
 }
 
-const clients = new Map<string, ClaudeClient>();
-
-/** The SDK's client for a key (it retries 429s and 5xx twice itself) */
+/**
+ * The SDK's client for a key (it retries 429s and 5xx twice itself). A new one per request: the key stays in
+ * memory only while its request runs.
+ */
 export const claude = {
   client(key: string): ClaudeClient {
-    let client = clients.get(key);
-    if (!client) {
-      client = new Anthropic({ apiKey: key, maxRetries: 2, timeout: 120_000 });
-      clients.set(key, client);
-    }
-    return client;
+    return new Anthropic({ apiKey: key, maxRetries: 2, timeout: 120_000 });
   },
 };
 
-/** Italian, for Profilo and Stato: what to do about an error that comes from the key, the credit or the model */
+/** Italian, for Profilo and Stato: what to do when the key, the credit, the spending limit or the model stops the work */
 function keyProblem(err: unknown): string | undefined {
+  if (!(err instanceof Anthropic.APIError)) return undefined;
   if (err instanceof Anthropic.AuthenticationError) return 'Anthropic non accetta la chiave: controlla di averla copiata tutta, o creane una nuova';
-  if (err instanceof Anthropic.PaymentRequiredError) return 'Il credito Anthropic è finito: ricaricalo nella console di Anthropic';
+  if (err instanceof Anthropic.PaymentRequiredError || err.type === 'billing_error') {
+    return 'Il credito Anthropic è finito: ricaricalo nella console di Anthropic';
+  }
+  // A 429 that waiting a minute won't fix: the account reached its monthly spending limit
+  if (err instanceof Anthropic.RateLimitError && err.errorCode?.endsWith('spend_limit_reached')) {
+    return "L'account Anthropic ha raggiunto il suo limite di spesa del mese: alzalo nella console di Anthropic";
+  }
   if (err instanceof Anthropic.PermissionDeniedError) return 'La chiave non ha il permesso di usare questo modello';
   if (err instanceof Anthropic.NotFoundError) return 'Questo modello non è disponibile con la tua chiave: scegline un altro';
   return undefined;
 }
 
-/** An SDK error as the scorer handles errors: the key's (the profile waits), passing (tried again later), or final */
+/**
+ * An SDK error as the scorer handles errors: the key's or the request's (the profile waits), Anthropic busy or out
+ * of reach (the profile waits a few minutes), or final for this one request
+ */
 export function claudeError(err: unknown): Error {
   const problem = keyProblem(err);
   if (problem) return new CloudKeyError(problem);
+  if (err instanceof Anthropic.BadRequestError) return new CloudRequestError(`Anthropic ha rifiutato la richiesta: ${err.apiMessage ?? err.message}`);
   if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError
     || err instanceof Anthropic.APIConnectionError || err instanceof Anthropic.RequestTimeoutError) {
-    return new LlmTransientError(`Claude non risponde ora: ${err.message}`);
+    return new CloudBusyError(`Claude non risponde ora: ${err.message}`);
   }
   return new Error(`Claude: ${err instanceof Error ? err.message : String(err)}`);
+}
+
+type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+const tokensOf = (u: Usage): TokenCount => ({
+  input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
+});
+
+/**
+ * The attempts of a request: after a fallback, usage.iterations lists each (the declined one counted too, so the
+ * cost shown is never less than the bill); otherwise the top-level usage, of the model that answered
+ */
+function attemptsOf(message: ClaudeMessage): ClaudeAnswer['attempts'] {
+  const iterations = message.usage.iterations;
+  if (iterations?.length) return iterations.map((i) => ({ model: ('model' in i ? i.model : null) ?? message.model, tokens: tokensOf(i) }));
+  return [{ model: message.model, tokens: tokensOf(message.usage) }];
 }
 
 /** One answer from Claude; errors come out as claudeError() says */
@@ -131,14 +159,16 @@ export async function askClaude(client: ClaudeClient, q: ClaudeQuestion): Promis
   } catch (err) {
     throw claudeError(err);
   }
-  const u = message.usage;
-  const tokens: TokenCount = {
-    input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
-  };
-  if (message.stop_reason === 'refusal') return { text: '', truncated: false, refused: true, tokens };
-  if (message.stop_reason === 'max_tokens') return { text: '', truncated: true, refused: false, tokens };
+  const attempts = attemptsOf(message);
+  const tokens = attempts.reduce<TokenCount>((sum, a) => ({
+    input: sum.input + a.tokens.input, output: sum.output + a.tokens.output,
+    cacheRead: sum.cacheRead + a.tokens.cacheRead, cacheWrite: sum.cacheWrite + a.tokens.cacheWrite,
+  }), { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+  const used = { tokens, attempts };
+  if (message.stop_reason === 'refusal') return { text: '', truncated: false, refused: true, ...used };
+  if (message.stop_reason === 'max_tokens') return { text: '', truncated: true, refused: false, ...used };
   const text = message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-  return { text, truncated: false, refused: false, tokens };
+  return { text, truncated: false, refused: false, ...used };
 }
 
 /** Whether a key works with a model, before it is saved (Anthropic's model list costs nothing); an Italian problem if not */
@@ -148,8 +178,8 @@ export async function checkClaudeKey(client: ClaudeClient, model: string): Promi
     return undefined;
   } catch (err) {
     const e = claudeError(err);
-    if (e instanceof CloudKeyError) return e.message;
-    if (e instanceof LlmTransientError) return 'Anthropic non risponde ora: riprova tra qualche minuto';
+    if (e instanceof CloudKeyError || e instanceof CloudRequestError) return e.message;
+    if (e instanceof CloudBusyError) return 'Anthropic non risponde ora: riprova tra qualche minuto';
     throw e;
   }
 }

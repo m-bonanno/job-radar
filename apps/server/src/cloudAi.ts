@@ -1,6 +1,6 @@
-import { costOf, type CloudProvider, type ProfileAi } from '../../../shared/cloudAi.ts';
+import { cloudModel, costOf, type CloudProvider, type ProfileAi } from '../../../shared/cloudAi.ts';
 import type { CloudAiStatus } from '../../../shared/types.ts';
-import { CloudKeyError } from './aiErrors.ts';
+import { CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import { askClaude, claude, type ClaudeAnswer, type ClaudeQuestion } from './claude.ts';
 import { addAiUsage, aiUsageOf, profileAiRow, setProfileAiProblem } from './db.ts';
 import { open } from './secretBox.ts';
@@ -20,7 +20,13 @@ export interface CloudRoute {
 /** After the key, the credit or the model failed, the profile's work waits this long before one more try */
 export const KEY_PAUSE_MS = 30 * 60_000;
 
+/** After Anthropic was busy or out of reach, the profile's work waits this long */
+export const BUSY_PAUSE_MS = 5 * 60_000;
+
 const KEY_LOST = 'La chiave salvata non si può leggere su questo computer: inseriscila di nuovo';
+
+/** Until when each profile's work waits because Anthropic was busy (in memory: a restart tries again at once) */
+const busyUntil = new Map<string, number>();
 
 /** The profile chose the AI on the internet (whether or not it works now) */
 export const usesCloud = (profileId: string): boolean => profileAiRow(profileId) !== undefined;
@@ -34,13 +40,17 @@ export function cloudRoute(profileId: string): CloudRoute | undefined {
   return { profileId, provider: row.provider as CloudProvider, model: row.model, key };
 }
 
+/** Anthropic was busy or out of reach for the profile's last request, BUSY_PAUSE_MS ago at most */
+export const cloudBusy = (profileId: string, at = Date.now()): boolean => (busyUntil.get(profileId) ?? 0) > at;
+
 /**
  * Whether the profile's work can go to its AI on the internet now: not when its key can't be read, nor for
- * KEY_PAUSE_MS after the key, the credit or the model failed (then one more try: the credit may have been topped up)
+ * KEY_PAUSE_MS after the key, the credit or the model failed (then one more try: the credit may have been topped up),
+ * nor for BUSY_PAUSE_MS after Anthropic was busy
  */
 export function cloudReady(profileId: string, at = Date.now()): boolean {
   const row = profileAiRow(profileId);
-  if (!row || open(row.key_sealed) === undefined) return false;
+  if (!row || open(row.key_sealed) === undefined || cloudBusy(profileId, at)) return false;
   return !row.problem || !row.problem_at || at - Date.parse(row.problem_at) >= KEY_PAUSE_MS;
 }
 
@@ -72,20 +82,34 @@ export function cloudAiStatus(profiles: readonly { id: string; name: string }[],
 /** The last 4 characters of a key, to recognise it in Profilo */
 export const keyHint = (key: string): string => `…${key.slice(-4)}`;
 
+/** The key a request went with is still the one saved for the profile (not changed nor removed meanwhile) */
+function stillSaved(route: CloudRoute): boolean {
+  const row = profileAiRow(route.profileId);
+  return row !== undefined && open(row.key_sealed) === route.key;
+}
+
 /**
  * One answer from the profile's AI on the internet. Every call is counted with its cost, a refused one too. A key,
- * credit or model error is kept as the profile's problem (cloudReady() pauses its work); an answer clears it.
+ * credit, model or request error is kept as the profile's problem (cloudReady() pauses its work), Anthropic busy
+ * pauses it a few minutes; an answer clears both. What a request with an older key met says nothing about the key
+ * saved since, and is not kept.
  */
 export async function askCloud(route: CloudRoute, q: Omit<ClaudeQuestion, 'model'>): Promise<ClaudeAnswer> {
   let answer: ClaudeAnswer;
   try {
     answer = await askClaude(claude.client(route.key), { ...q, model: route.model });
   } catch (err) {
-    if (err instanceof CloudKeyError) setProfileAiProblem(route.profileId, err.message);
+    if (stillSaved(route)) {
+      if (err instanceof CloudKeyError || err instanceof CloudRequestError) setProfileAiProblem(route.profileId, err.message);
+      if (err instanceof CloudBusyError) busyUntil.set(route.profileId, Date.now() + BUSY_PAUSE_MS);
+    }
     throw err;
   }
-  addAiUsage(route.profileId, route.model, answer.tokens, costOf(route.model, answer.tokens));
-  if (profileAiRow(route.profileId)?.problem) setProfileAiProblem(route.profileId, null);
+  // A fallback model not in the list (an older Claude) is counted at the chosen model's price
+  const cost = answer.attempts.reduce((sum, a) => sum + costOf(cloudModel(a.model) ? a.model : route.model, a.tokens), 0);
+  addAiUsage(route.profileId, route.model, answer.tokens, cost);
+  busyUntil.delete(route.profileId);
+  if (stillSaved(route) && profileAiRow(route.profileId)?.problem) setProfileAiProblem(route.profileId, null);
   if (answer.refused) throw new Error('Claude non ha voluto rispondere su questo annuncio');
   return answer;
 }

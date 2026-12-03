@@ -40,9 +40,14 @@ A profile can use Claude instead of the local AI («Quale AI usa» in Profilo �
   reasons, at the lowest effort, with 4,000 tokens more room. Opus and Sonnet ask for Anthropic's server-side
   fallback (`fallbacks: "default"`), so a request their safety check declines is answered by another model.
 - **Its own queue**, two requests at a time: it never takes the local server's slots.
-- **Failures:** busy, rate limited or offline (the SDK retries twice itself) is like the local AI down. A key, credit
-  or model error pauses the profile's postings for 30 minutes (Profilo and Stato say why), then one more try; a new
-  key resumes at once. A refusal marks that posting `error`.
+- **Failures** (`claudeError` in `claude.ts`): busy, overloaded, rate limited or offline, after the SDK's own two
+  retries, pauses the profile's postings for 5 minutes. A key, credit, monthly spending limit or model error pauses
+  them for 30 minutes, with Profilo and Stato saying why, then one more try; a new key resumes at once. Neither pause
+  spends a posting's tries. A request Anthropic refuses (400) pauses the profile the same way, since every posting
+  would likely meet it, but spends that posting's try, so one Anthropic never takes ends in `error`. A refusal by the
+  safety check marks that posting `error`. What a request made with an older key met is not kept, and a failure on
+  a posting's details never marks them unreadable for the other profiles. When a fallback model answered, each
+  attempt is counted at its own model's price (one not in the list at the chosen model's).
 - **Models and prices** (`shared/cloudAi.ts`): Claude Opus 5.5 (the default), Sonnet 5.5 and Haiku 5.5, with
   Anthropic's list prices. Profilo shows a month's estimate (60 postings a day, scoring only); each call's tokens and
   cost are counted in `ai_usage`. Which models are offered, and the default, follow the eval.

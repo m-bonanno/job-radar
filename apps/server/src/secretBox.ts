@@ -10,12 +10,17 @@ import { config } from './config.ts';
 
 const KEY_FILE = () => resolve(config.privateDir, '.secret-box.key');
 
+/**
+ * The key that seals, made on the first seal. A file that is there but damaged is never replaced: that would lose
+ * every key sealed with it for good, while the file can still be put back from a copy.
+ */
 function boxKey(create: boolean): Buffer | undefined {
   const file = KEY_FILE();
   if (existsSync(file)) {
     const key = Buffer.from(readFileSync(file, 'utf8').trim(), 'base64');
     if (key.length === 32) return key;
     if (!create) return undefined;
+    throw new Error(`${file} is damaged: put back a copy, or delete it (the saved keys are then entered again)`);
   }
   if (!create) return undefined;
   const key = randomBytes(32);

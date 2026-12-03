@@ -7,9 +7,12 @@ import { fromThisComputer, guessLock, passwordMatches, rightGuess, tooManyGuesse
 import { authState, hashPin, pinMatches, sessionKey, signedIn, startSession, stopSession } from '../auth.ts';
 import { config } from '../config.ts';
 import {
-  addPerson, adoptOrphanProfiles, endSessionsOf, nameTaken, people, peopleCount, peopleWithProfiles, person, pinHashOf, removePerson,
-  setOwner, updatePerson,
+  addPerson, adoptOrphanProfiles, clearProfileAi, endSessionsOf, nameTaken, ownerOf, people, peopleCount, peopleWithProfiles, person,
+  pinHashOf, profileAiRow, removePerson, setOwner, updatePerson,
 } from '../db.ts';
+import { broadcast } from '../events.ts';
+import { log } from '../log.ts';
+import { wakeScorer } from '../pipeline.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
 
 /** Wrong PINs for one person, from any address, before they wait (the per-address block comes first) */
@@ -182,7 +185,17 @@ export function authRoutes(app: FastifyInstance): void {
     if (!getProfile(req.params.id)) return reply.code(404).send({ error: 'profilo non trovato' });
     const userId = req.body?.userId ?? null;
     if (userId !== null && typeof userId !== 'string') return reply.code(400).send({ error: 'Persona non valida' });
+    const before = ownerOf(req.params.id);
     if (!setOwner(req.params.id, userId)) return reply.code(400).send({ error: 'Persona non trovata' });
+    // The key of the AI on the internet is the person's who entered it, paid with their credit: it doesn't pass
+    // with the profile. The profile goes back to the AI on this computer until the new person enters their own.
+    if (before !== userId && profileAiRow(req.params.id)) {
+      clearProfileAi(req.params.id);
+      log(`[ai] profile ${req.params.id} changed hands: its key of the AI on the internet deleted`);
+      wakeScorer();
+      broadcast('status', {});
+      return { ok: true as const, aiKeyDeleted: true as const };
+    }
     return { ok: true as const };
   });
 }

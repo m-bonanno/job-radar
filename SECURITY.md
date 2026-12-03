@@ -53,4 +53,5 @@ answer within a week; fixes are released as a new version and credited if you wi
   Docker or the access code are flagged for a careful review.
 - Keys set in the app are stored in the local database and never sent back to the browser. A profile's key for an
   AI on the internet is also sealed (AES-256-GCM) by a key file in `private/`, so the database and its copies hold
-  it only encrypted; it is checked once with the provider and deleted when the profile goes back to the local AI.
+  it only encrypted; it is opened only for a request (no client keeps it), checked once with the provider, and
+  deleted when the profile goes back to the local AI or is given to another person.
