@@ -55,6 +55,38 @@ that finds nothing several runs in a row is reported (its format may have change
 - Don't trigger source polls just to test (`POST /api/poll`): LinkedIn rate-limits quickly, and Jooble answers bursts
   with a pause of hours.
 
+## Sources checked and not used yet
+
+Checked on 3 December 2026 for [#112](https://github.com/m-bonanno/job-radar/issues/112), by reading their terms of
+use, `robots.txt`, developer and open-data pages (never their listings). None offers an official API, feed or live
+open-data export that a personal tool may use. **Go**: their terms allow it. **Ask the operator**: worth a written
+request before any code. **No-go**: their terms or `robots.txt` forbid it, or a bot check stands in the way.
+
+| Source | Verdict | Why |
+|---|---|---|
+| [ClicLavoro Veneto](https://www.cliclavoroveneto.it/note-legali) | Go, public pages | Its legal notes allow personal, non-commercial reuse citing «Regione del Veneto, www.cliclavoroveneto.it»; `robots.txt` blocks only `/documents/`. HTML only, Veneto only: its search filters are still to be checked |
+| [inPA](https://www.inpa.gov.it) (public-sector competitions) | Ask the operator | Content under CC BY 3.0, but the competitions load from `portale.inpa.gov.it`, whose `robots.txt` disallows everything; no API, RSS or dataset. Ask Funzione Pubblica for a feed or a low-rate permission |
+| [SIISL](https://siisl.lavoro.gov.it) (job centres and agencies) | Ask the operator | The widest public source; data exchange exists only for accredited agencies; no terms page, no open data. Ask the Ministry's URP for a read-only feed for job seekers' own tools |
+| [EURES](https://eures.europa.eu/eures-legal-notice_en) | Ask the operator | Reuse allowed acknowledging ELA, `robots.txt` allows `/eures/` (crawl delay 10 s), but no public API: machine exchange is for EURES members and partners |
+| Lombardia (Vetrina IDO), Toscana Lavoro | Ask the operator | Public search, but the regions' legal notes forbid reuse without written authorisation (Toscana's may not cover its job portal) |
+| Synergie, Etjca, Orienta | Ask the operator, low priority | Terms silent rather than permissive; their postings probably reach Jooble, Adzuna or freehire already |
+| Randstad, Adecco, Gi Group, Manpower, Umana | No-go | Their terms forbid extracting or reusing the site's content by automated means without written authorisation |
+| Openjobmetis | No-go | A bot check (Imperva) answers even its legal page |
+| Temporary (Attal Group), Agenzia Piemonte Lavoro | No-go | `robots.txt` disallows every agent (Piemonte allows only the big search engines) |
+| MyANPAL / Cliclavoro, regional open data | No-go | MyANPAL is gone and Cliclavoro links to SIISL; the only vacancy dataset on dati.gov.it (Regione Siciliana) has not changed since 2022 |
+| Emilia-Romagna, Umbria, Lazio | Not verified | Portals suspended or unreachable on the day; no feed or open data found |
+
+Each «go» gets its own issue before any code: ClicLavoro Veneto is [#117](https://github.com/m-bonanno/job-radar/issues/117). A request to
+an operator is the maintainer's to send.
+
+### Jooble's daily limit
+
+Jooble's free key has an undocumented daily limit (about 100 calls is what users report). Job Radar makes one call
+per search phrase of each profile at each run, every 4 hours: two profiles with 24 phrases in all make 24 × 6 = 144
+calls a day. Past the limit Jooble answers 429 and the source pauses for 2 hours, doubling up to 12 (above): the
+postings are not lost, only found later (each search covers 3 days). If that happens often, `JOOBLE_POLL_MINUTES` (in `.env`) spaces the runs, e.g.
+360 for every 6 hours (96 calls a day with the same phrases).
+
 ## Adding a source
 
 Follow [`apps/server/src/sources/README.md`](../apps/server/src/sources/README.md): the `Source` interface, the
