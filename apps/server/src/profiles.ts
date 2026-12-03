@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { config } from './config.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
-import type { Commute, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
+import type { Commute, HomePrecision, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 
@@ -257,8 +257,12 @@ function home(v: unknown): Profile['home'] {
     address,
     ...(v.lat !== undefined && { lat: num(v.lat, 'home.lat', LATITUDE), lon: num(v.lon, 'home.lon', LONGITUDE) }),
     ...(typeof v.found === 'string' && v.found.trim() && { found: v.found.trim().slice(0, LIMITS.homeFound) }),
+    ...(HOME_PRECISIONS.includes(v.precision as HomePrecision) && { precision: v.precision as HomePrecision }),
+    ...(v.pinned === true && { pinned: true }),
   };
 }
+
+const HOME_PRECISIONS: readonly HomePrecision[] = ['house', 'street', 'area'];
 
 const PERIODS: readonly WeekdayPeriod[] = ['weekday-school', 'weekday-holiday'];
 

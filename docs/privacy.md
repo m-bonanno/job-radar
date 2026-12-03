@@ -13,8 +13,10 @@ page in the same pull request.
   note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies
   and in the CSV export (stars and why), and are deleted with the profile.
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
-  after that only the coordinates stay on the computer, and distances and routes are computed here. A route's «Apri
-  in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
+  after that only the coordinates stay on the computer, and distances and routes are computed here. A point placed
+  by hand («Correggi il punto di casa»: the device's position or pasted coordinates) goes from the browser to this
+  computer only, and replaces the lookup's point without a new lookup. A route's «Apri in Google Maps» button opens
+  Google Maps in the browser with home and destination: only if you press it.
 - **OpenStreetMap** (Nominatim; Overpass on overpass-api.de, with overpass.kumi.systems as a fallback) receives
   company names, workplace addresses, names of towns, districts and bus stops (a chain's shop is searched by its
   name within a small box around the district a posting names). Background lookups are at most one every 15

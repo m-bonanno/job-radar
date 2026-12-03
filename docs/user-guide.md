@@ -130,7 +130,12 @@ here:
   taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
   stop changing the scores.
 - **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
-  and towns suggested from OpenStreetMap, plus free text) and the excluded ones.
+  and towns suggested from OpenStreetMap, plus free text) and the excluded ones. When the lookup found only the
+  street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
+  a few hundred metres off. «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
+  attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
+  pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
+  changes, and the distances follow it in a few minutes.
 - **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with
   one, cards show a driving time), remote work (or remote only), and the usual working hours, weekdays and weekend, for «Come arrivare».
 - **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with
