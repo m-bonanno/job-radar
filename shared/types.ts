@@ -350,6 +350,15 @@ export interface PersonDetail extends Person {
   profileIds: string[];
 }
 
+/**
+ * «Persone» in Impostazioni: everyone, and every profile by name only, to give it to someone (an admin sees the
+ * postings, CV and ratings of their own profiles and of nobody's, not of the others')
+ */
+export interface Household {
+  people: PersonDetail[];
+  profiles: { id: string; name: string }[];
+}
+
 /** GET /api/auth: who is signed in, and what the sign-in screen asks */
 export interface AuthState {
   mode: AuthMode;

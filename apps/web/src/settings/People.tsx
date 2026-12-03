@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { api, type Person, type PersonDetail, type Profile, type UserRole } from '../api.ts';
+import { api, type Household, type Person, type UserRole } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
@@ -8,17 +8,19 @@ const ROLES: UserRole[] = ['member', 'admin'];
 
 /**
  * Impostazioni → «Persone» (AUTH_MODE=household, admins only): who can enter, what they may do, a forgotten PIN
- * taken away, and whose each profile is
+ * taken away, and whose each profile is (every profile by name: an admin doesn't see the others' postings)
  */
-export function People({ me, profiles }: { me: Person; profiles: Profile[] }) {
-  const [people, setPeople] = useState<PersonDetail[]>();
+export function People({ me }: { me: Person }) {
+  const [household, setHousehold] = useState<Household>();
+  const people = household?.people;
+  const profiles = household?.profiles ?? [];
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('member');
   const [removing, setRemoving] = useState<string>();
   const action = useAction(8000);
   const nameId = useId();
 
-  const reload = async () => setPeople(await api.users());
+  const reload = async () => setHousehold(await api.users());
   useEffect(() => {
     void action.run(reload);
   }, []);
@@ -32,9 +34,9 @@ export function People({ me, profiles }: { me: Person; profiles: Profile[] }) {
     <div className="section" id="persone">
       <h2>Persone</h2>
       <p className="hint">
-        Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN; chi amministra
-        vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la password di casa (UI_PASSWORD) più il
-        PIN.
+        Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN, e vede solo i
+        propri profili; chi amministra vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la password
+        di casa (UI_PASSWORD) più il PIN.
       </p>
       {people && (
         <ul className="people-list">

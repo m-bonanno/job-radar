@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { after, describe, it } from 'node:test';
-import type { AuthState, Person, PersonDetail, Profile } from '../../../shared/types.ts';
+import type { AuthState, Household, Person, PersonDetail, Profile } from '../../../shared/types.ts';
 
 // Signing in at home (AUTH_MODE=household): the first person, names and PINs, the household's password from other
 // devices, session cookies, admins' areas. Scratch folders of test/setup.ts; these settings win over this PC's .env.
@@ -210,8 +210,8 @@ describe('people and what they may do', () => {
     assert.equal(db.ownerOf(id), member.id);
     const moved = await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: admin.id }, cookie: adminCookie });
     assert.equal(moved.statusCode, 200);
-    const list = (await call('GET', '/api/users', { cookie: adminCookie })).json<PersonDetail[]>();
-    assert.ok(list.find((p) => p.id === admin.id)!.profileIds.includes(id));
+    const { people } = (await call('GET', '/api/users', { cookie: adminCookie })).json<Household>();
+    assert.ok(people.find((p) => p.id === admin.id)!.profileIds.includes(id));
   });
 
   it('refuses an admin without a PIN from another device (the household\'s password alone would open Impostazioni)', async () => {

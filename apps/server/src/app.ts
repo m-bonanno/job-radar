@@ -10,6 +10,7 @@ import { profileRoutes } from './routes/profiles.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { statusRoutes } from './routes/status.ts';
 import { telegramRoutes } from './routes/telegram.ts';
+import { profileHook } from './tenancy.ts';
 
 /**
  * The web server: access checks, security headers, the API (routes/) and the built UI. It neither listens nor
@@ -19,10 +20,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
 
   // This machine gets in freely; any other device on the network needs the password (HTTP Basic auth, the
-  // browser shows its own login box). Host, Origin and body type checks against DNS rebinding and cross-site
-  // requests: see access.ts.
+  // browser shows its own login box), or with AUTH_MODE=household a person signed in. Host, Origin and body type
+  // checks against DNS rebinding and cross-site requests: see access.ts. Signed in, each person reaches only their
+  // own profiles (tenancy.ts: after the body is read, since some routes name the profile there).
   app.decorateRequest('person', undefined);
   app.addHook('onRequest', accessHook);
+  app.addHook('preHandler', profileHook);
 
   // No other site may frame the UI (from this PC it needs no password: clickjacking), sniff types or get a referrer
   app.addHook('onSend', async (_req, reply) => {

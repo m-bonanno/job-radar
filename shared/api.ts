@@ -1,7 +1,7 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PollResult, PollSkip, Profile, RatingReason,
-  RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
+  CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PollResult, PollSkip, Profile,
+  RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
 } from './types.ts';
 
 // ---- The JSON API ---------------------------------------------------------------------------------------------
@@ -116,8 +116,8 @@ export interface ApiRoutes {
   'POST /api/auth/sign-out': { reply: AuthState };
   /** One's own PIN set, changed or removed (null), the current one first; the person's other devices sign in again */
   'PUT /api/auth/pin': { body: { current?: string; pin: string | null }; reply: Person };
-  /** «Persone» (admins only): everyone, with the profiles that are theirs */
-  'GET /api/users': { reply: PersonDetail[] };
+  /** «Persone» (admins only): everyone with the profiles that are theirs, and every profile's name */
+  'GET /api/users': { reply: Household };
   'POST /api/users': { body: { name: string; role: UserRole }; reply: PersonDetail };
   /** clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one */
   'PUT /api/users/:id': { body: { name?: string; role?: UserRole; clearPin?: boolean }; reply: PersonDetail };
