@@ -6,6 +6,7 @@ import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
 import { forgetRatings } from './ratings.ts';
+import { forgetProfileRows } from './profiles.ts';
 import { profileKeys } from './settings.ts';
 import type { JobRow } from './jobs.ts';
 
@@ -312,6 +313,7 @@ export function resetMatches(profileId: string): number {
 export function forgetProfile(target: DatabaseSync, profileId: string): void {
   target.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
   forgetRatings(target, profileId);
+  forgetProfileRows(target, profileId);
   const setting = target.prepare('DELETE FROM settings WHERE key = ?');
   for (const key of profileKeys(profileId)) setting.run(key);
 }

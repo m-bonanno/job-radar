@@ -50,8 +50,9 @@ export const config = {
   uiPassword: env('UI_PASSWORD'),
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
   allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
-  // PRIVATE_DIR: another folder for profiles and CVs (the demo uses a scratch one)
+  // PRIVATE_DIR: another folder for CVs (the demo uses a scratch one)
   privateDir: env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(ROOT, 'private'),
+  // Where older releases kept the profiles, one file each: read once, at the start, to move them into the database
   profilesDir: resolve(env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(ROOT, 'private'), 'profiles'),
   // DATA_DIR: another database folder (the eval and tests use a scratch one)
   dataDir: env('DATA_DIR') ? resolve(env('DATA_DIR')!) : resolve(ROOT, 'data'),
@@ -114,7 +115,7 @@ export const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/j
 
 // The folders the app writes to. Docker creates missing bind-mounted folders as root, and the app runs as
 // an ordinary user: say what to do instead of crashing with EACCES over and over.
-for (const dir of [config.dataDir, config.profilesDir, config.modelsDir]) {
+for (const dir of [config.dataDir, config.privateDir, config.modelsDir]) {
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     accessSync(dir, constants.W_OK);

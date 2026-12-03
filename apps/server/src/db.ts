@@ -1,8 +1,9 @@
 // The local database (node:sqlite, data/job-radar.db), one module per area in db/: the connection and its
 // copies (connection.ts, backups.ts), the schema's numbered steps (migrations.ts), postings (jobs.ts), a job for
 // a profile (matches.ts) and as the UI shows it (matchView.ts), employers (companies.ts), places (places.ts),
-// workplaces (workplace.ts), source runs (sources.ts), counts (stats.ts), settings (settings.ts), ratings and what the AI
-// learned from them (ratings.ts) and the daily clean-up (prune.ts). Everything is imported from here.
+// workplaces (workplace.ts), source runs (sources.ts), counts (stats.ts), settings (settings.ts), the profiles and
+// their CVs' text (profiles.ts), ratings and what the AI learned from them (ratings.ts) and the daily clean-up
+// (prune.ts). Everything is imported from here.
 
 export { normalize } from './text.ts';
 export { db, DB_PATH, openDatabase, schemaVersion } from './db/connection.ts';
@@ -13,6 +14,7 @@ export * from './db/jobs.ts';
 export * from './db/matches.ts';
 export * from './db/matchView.ts';
 export * from './db/places.ts';
+export * from './db/profiles.ts';
 export * from './db/prune.ts';
 export * from './db/ratings.ts';
 export * from './db/settings.ts';

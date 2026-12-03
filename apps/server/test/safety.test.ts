@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 // @ts-expect-error: a plain JavaScript script, without types
-import { findProblems } from '../../../scripts/check-safety.mjs';
+import { findProblems, personalTerms } from '../../../scripts/check-safety.mjs';
 
 const check = (files: { path: string; text: string | null }[], personal: string[] = []) => findProblems(files, personal) as string[];
 
@@ -26,5 +30,19 @@ describe('safety check before a commit', () => {
     assert.equal(check([{ path: 'README.md', text: 'abito in via garibaldi 3' }], personal).length, 1);
     assert.deepEqual(check([{ path: 'a.ts', text: 'const rossiccio = 1' }], personal), []);
     assert.deepEqual(check([{ path: 'LICENSE', text: 'Copyright Maria Rossi' }], personal), []);
+  });
+
+  it('knows the profiles in the database and the files kept after an import or a deletion (invented ones here)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'job-radar-safety-'));
+    mkdirSync(join(root, 'data'));
+    const db = new DatabaseSync(join(root, 'data', 'job-radar.db'));
+    db.exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+    db.prepare('INSERT INTO profiles VALUES (?, ?)').run('a1b2c3d4e5f6', JSON.stringify({ name: 'Maria Rossi', home: { address: 'Via Garibaldi 3, Rho' } }));
+    db.close();
+    mkdirSync(join(root, 'private', '.imported', 'profiles-2026-12-03T10-00-00-000Z', 'profiles'), { recursive: true });
+    writeFileSync(join(root, 'private', '.imported', 'profiles-2026-12-03T10-00-00-000Z', 'profiles', 'luca.json'), JSON.stringify({ name: 'Luca Bianchi' }));
+    const terms = personalTerms(root) as string[];
+    for (const t of ['Maria Rossi', 'Via Garibaldi 3', 'Via Garibaldi', 'Luca Bianchi', 'Bianchi']) assert.ok(terms.includes(t), t);
+    assert.deepEqual(personalTerms(mkdtempSync(join(tmpdir(), 'job-radar-safety-'))), []);
   });
 });

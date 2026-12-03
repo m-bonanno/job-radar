@@ -5,7 +5,7 @@
 // maps. Opens on http://127.0.0.1:4320. scripts/screenshots.sh takes the README images from it.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -15,7 +15,7 @@ const DIR = process.env.DEMO_DIR ? resolve(process.env.DEMO_DIR) : resolve(tmpdi
 const PORT = '4320';
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(resolve(DIR, 'data'), { recursive: true });
-mkdirSync(resolve(DIR, 'private/profiles'), { recursive: true });
+mkdirSync(resolve(DIR, 'private'), { recursive: true });
 
 // Everything the demo must not use is set empty here: the .env of this computer doesn't override it
 const env: Record<string, string> = {
@@ -41,7 +41,7 @@ const profile = {
   home: { address: 'Piazza Vecchia, Bergamo', lat: 45.7037, lon: 9.6625, found: 'Piazza Vecchia, Città Alta, Bergamo' },
   notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
 };
-writeFileSync(resolve(DIR, 'private/profiles/demo.json'), JSON.stringify(profile, null, 2));
+db.writeProfileRow('demo', JSON.stringify(profile));
 
 // A few postings state their contract and pay, as the AI would read them
 const facts = (f: Partial<Facts>): Facts => ({

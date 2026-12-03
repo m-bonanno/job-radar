@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -148,6 +149,58 @@ describe('updating an old database', () => {
 
   it('ends with the same schema a new database gets', () => {
     assert.deepEqual(schemaOf(db.db), freshSchema());
+  });
+
+  it('moves the profile file of the old release into the database under a random id, with its matches, ratings and marks', async () => {
+    const { importProfileFiles } = await import('../src/profileImport.ts');
+    const profiles = await import('../src/profiles.ts');
+    const { buttonRef, refFits } = await import('../src/refs.ts');
+    // The example profile as an older release kept it, its id made from the name, with a CV uploaded from the UI
+    const privateDir = process.env.PRIVATE_DIR!;
+    const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as object;
+    mkdirSync(resolve(privateDir, 'profiles'), { recursive: true });
+    mkdirSync(resolve(privateDir, 'cv', 'example'), { recursive: true });
+    writeFileSync(resolve(privateDir, 'cv', 'example', 'cv.txt'), 'Esperienza: segreteria e accoglienza in uno studio medico');
+    const file = JSON.stringify({ ...example, id: 'example', cvFiles: ['cv/example/cv.txt'] });
+    writeFileSync(resolve(privateDir, 'profiles', 'example.json'), file);
+    db.setSetting('notifyEnabledAt:example', '2026-01-10T08:00:00.000Z');
+    db.db.prepare(`INSERT INTO ratings (profile_id, job_id, stars, rated_at, title) VALUES ('example', 'freehire:v1-1', 5, ?, 'Segretario/a')`)
+      .run('2026-01-11T08:00:00.000Z');
+    db.db.prepare(`INSERT INTO taste (profile_id, summary) VALUES ('example', '{}')`).run();
+    const oldCheck = createHash('sha1').update('freehire:v1-1|example').digest('hex').slice(0, 6);
+
+    assert.equal(await importProfileFiles(new Date('2026-12-03T10:00:00Z')), 1);
+    const [profile, ...others] = profiles.listProfiles();
+    assert.equal(others.length, 0);
+    assert.match(profile!.id, /^[0-9a-f]{12}$/);
+    assert.deepEqual(profile!.cvFiles, [`cv/${profile!.id}/cv.txt`]);
+    // Everything that had the old id has the new one
+    assert.equal(db.getMatch('freehire:v1-1', profile!.id)?.application?.notes, 'Richiamare lunedì');
+    assert.equal(db.getMatch('freehire:v1-1', 'example'), undefined);
+    assert.equal(db.getSetting(`notifyEnabledAt:${profile!.id}`), '2026-01-10T08:00:00.000Z');
+    assert.equal(db.getSetting('notifyEnabledAt:example'), undefined);
+    const owners = (table: string) => db.db.prepare(`SELECT DISTINCT profile_id AS id FROM ${table}`).all().map((r) => r.id);
+    for (const table of ['matches', 'ratings', 'taste']) assert.deepEqual(owners(table), [profile!.id], table);
+    // The CV's text was read and kept, from its new folder
+    assert.match(db.cvTextOf(profile!.id, profile!.cvFiles[0]!) ?? '', /segreteria/);
+    assert.match(await profiles.cvText(profile!), /studio medico/);
+    // A Telegram button sent before still works; a new one carries the new id
+    assert.ok(refFits(oldCheck, { jobId: 'freehire:v1-1', profileId: profile!.id }));
+    assert.ok(!refFits('000000', { jobId: 'freehire:v1-1', profileId: profile!.id }));
+    assert.ok(refFits(buttonRef('freehire:v1-1', profile!.id)!.split(':')[1]!, { jobId: 'freehire:v1-1', profileId: profile!.id }));
+    // The file and the old CV folder wait in private/.imported; nothing is left in private/profiles
+    const moved = resolve(privateDir, '.imported', 'profiles-2026-12-03T10-00-00-000Z');
+    assert.equal(readFileSync(resolve(moved, 'profiles', 'example.json'), 'utf8'), file);
+    assert.ok(existsSync(resolve(moved, 'cv', 'example', 'cv.txt')));
+    assert.deepEqual(readdirSync(resolve(privateDir, 'profiles')), []);
+    assert.deepEqual(readdirSync(resolve(privateDir, 'cv')), [profile!.id]);
+
+    // Once only: the next start finds nothing; a file found again (the app stopped before moving it) is only moved
+    assert.equal(await importProfileFiles(), 0);
+    writeFileSync(resolve(privateDir, 'profiles', 'example.json'), file);
+    assert.equal(await importProfileFiles(), 0);
+    assert.equal(profiles.listProfiles().length, 1);
+    assert.deepEqual(readdirSync(resolve(privateDir, 'profiles')), []);
   });
 
   it('copies it first, untouched, named after the version that left it', () => {

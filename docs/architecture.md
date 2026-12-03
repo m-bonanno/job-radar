@@ -101,6 +101,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
+| `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
 | `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
@@ -132,7 +133,8 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons; buttons via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `models.ts` | AI models downloaded from the app |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
-| `profiles.ts` | Profiles: validation, atomic writes, deletion |
+| `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
+| `profileImport.ts` | The profile files of older releases (`private/profiles/`) into the database, once, under random ids |
 | `backups.ts` | Daily copy of the profiles and CVs |
 | `export.ts` | Saved jobs and applications as CSV |
 | `time.ts` | Local time (`TZ`) |
