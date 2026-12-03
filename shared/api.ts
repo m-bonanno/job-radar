@@ -23,6 +23,11 @@ export interface ApiRoutes {
     reply: Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string };
   };
   'DELETE /api/profiles/:id': { reply: { ok: true } };
+  /**
+   * The home's exact point, placed by the person (their phone's position or pasted coordinates) instead of the one
+   * the address lookup found; movedMeters: how far it moved (null: there was none)
+   */
+  'PUT /api/profiles/:id/home-point': { body: { lat: number; lon: number }; reply: { profile: Profile; movedMeters: number | null } };
   /** A PDF CV as base64; chars: how many characters of text were read from it */
   'POST /api/profiles/:id/cv': { body: { fileName: string; data: string }; reply: { profile: Profile; file: string; chars: number } };
   'POST /api/profiles/:id/cv/remove': { body: { file: string }; reply: Profile };

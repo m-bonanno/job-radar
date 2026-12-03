@@ -67,6 +67,13 @@ export interface Profile {
     lon?: number;
     /** The place OpenStreetMap found for the address, shown so a wrong match can be spotted */
     found?: string;
+    /** How closely that lookup placed the address (missing: not known, an older lookup) */
+    precision?: HomePrecision;
+    /**
+     * The person placed the point themselves (their phone's position, or coordinates they pasted): kept while the
+     * address stays the same, and never looked up again
+     */
+    pinned?: boolean;
   };
   /** Usual working hours and day, for the bus itineraries ("Come arrivare"); defaults when missing */
   commute?: Commute;
@@ -104,6 +111,9 @@ export interface Shifts {
 
 /** Monday-Friday timetable: school period or school holidays */
 export type WeekdayPeriod = 'weekday-school' | 'weekday-holiday';
+
+/** How closely the lookup placed the home address: the house itself, only its street, or a wider area */
+export type HomePrecision = 'house' | 'street' | 'area';
 
 /** Usual working hours: Monday-Friday (the top-level shifts) and Saturday-Sunday */
 export interface Commute extends Shifts {
