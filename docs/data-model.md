@@ -74,7 +74,9 @@ The daily maintenance (`db/prune.ts`, from `startPruning` in `pipeline.ts`) dele
 - jobs first seen more than 90 days ago, with their matches, **except** the ones saved or applied to;
 - company, place and area lookups checked more than 90 days ago; what is said about an employer
   (`company_info`) only once no remaining job names it;
-- the counters of periods that are over.
+- the counters of periods that are over;
+- the ratings of postings already gone that learning no longer uses: given before the profile's last reset, or past
+  its newest 400 (`pruneRatings` in `db/ratings.ts`).
 
 Lookups are also refreshed before that: companies after 30 days, job places and areas after 90.
 
@@ -213,7 +215,9 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `filter_value` | TEXT | The word or place that decided it |
 | `anonymous` | INTEGER, not null, default 0 | 1: the employer is left unnamed by a publisher that may not do so («Azienda non indicata», `judge.ts`) |
 | `bus_walk` | INTEGER, not null, default 0 | 1 when the minutes are on foot: walking all the way beats the buses |
-| `rescore` | INTEGER, not null, default 0 | 1: queued to be scored again with what the ratings taught (`taste.ts`); the score shown stays until the new one, after the new postings |
+| `fit_score` | INTEGER | The fit: the AI's score after the fixed rules, before the profile's ratings moved it (`score` = `fit_score` + `taste_shift`); the inbox's scores follow a new summary from it (`taste.ts` retaste) |
+| `taste_shift` | INTEGER | Points the profile's ratings added or took (`judge.ts` tasteMove: at most 15, up less near the top, never up for a suspicious posting); NULL: none |
+| `taste_note` | TEXT | Why, in a short Italian sentence: shown on the card only, never in the reasons Telegram sends; NULL without a shift |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 
@@ -291,7 +295,7 @@ What public pages say about an employer (`about.ts`), by the same key as `compan
 
 ### `ratings`
 
-The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`). Only the local AI reads them.
+The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`): once the posting is gone it stays only among the profile's newest 400 and if given after the last reset (`pruneRatings`). Only the local AI reads them.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -314,18 +318,18 @@ Indexes: `ratings_rated_at` (profile_id, rated_at).
 
 ### `taste`
 
-What the local AI learned from a profile's ratings: the summary the scoring prompt reads (Profilo, «Cosa ho imparato dai tuoi voti», `taste.ts`).
+What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa ho imparato dai tuoi voti», `taste.ts`).
 
 | Column | Type | Meaning |
 |---|---|---|
 | `profile_id` | TEXT, primary key | Profile |
 | `summary` | TEXT | JSON `TasteSummary` (likes, dislikes, deal-breakers); NULL: nothing learned |
+| `own` | TEXT | JSON `TasteSummary` of the items the user wrote (or reworded) in the summary: the AI keeps them, first, when it writes it again; NULL: none |
 | `built_from` | INTEGER, not null, default 0 | How many ratings the AI wrote it from (0: written by the user) |
 | `updated_at` | TEXT | When the summary last changed (by the AI or the user) |
-| `edited` | INTEGER, not null, default 0 | 1: the user corrected it (the AI keeps the corrections when it writes it again) |
 | `learned_at` | TEXT | The newest rating the summary has read: newer ones count towards «ogni N voti» |
 | `reset_at` | TEXT | «Ricomincia da zero»: ratings before this stop counting |
-| `rescored_at` | TEXT | When the inbox was last scored again with it (at most once a day) |
-| `rescore_due` | INTEGER, not null, default 0 | 1: it changed since, the inbox is to be scored again |
+| `rescored_at` | TEXT | When the inbox last followed it (the taste question asked again; after the AI's summary at most once a day) |
+| `rescore_due` | INTEGER, not null, default 0 | 1: the summary changed since, the inbox is to follow it |
 
 <!-- end generated:schema -->

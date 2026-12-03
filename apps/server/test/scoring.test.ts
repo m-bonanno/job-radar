@@ -84,7 +84,7 @@ describe('one match through the scorer (processMatch)', () => {
     const m = db.prepare('SELECT generation, attempts FROM matches WHERE job_id = ? AND profile_id = ?').get(jobId, 'p') as {
       generation: number; attempts: number;
     };
-    return { job: db.prepare('SELECT * FROM jobs WHERE id = ?').get(jobId) as unknown as JobRow, profileId: 'p', query: 'segretario', rescore: false, ...m };
+    return { job: db.prepare('SELECT * FROM jobs WHERE id = ?').get(jobId) as unknown as JobRow, profileId: 'p', query: 'segretario', ...m };
   };
   const row = (jobId: string) => db.prepare('SELECT status, score, error, retry_after, attempts, filter_reason FROM matches WHERE job_id = ?')
     .get(jobId) as { status: string; score: number | null; error: string | null; retry_after: string | null; attempts: number; filter_reason: string | null };

@@ -1,5 +1,6 @@
 import { daysAgo } from './clock.ts';
 import { db } from './connection.ts';
+import { pruneRatings } from './ratings.ts';
 import { pruneCounters } from './settings.ts';
 
 // The daily clean-up of what is too old to matter
@@ -19,12 +20,14 @@ export interface Pruned {
   areas: number;
   /** Counters of periods that are over */
   counters: number;
+  /** Ratings learning no longer uses, of postings already gone (pruneRatings) */
+  ratings: number;
 }
 
 /**
  * Forget jobs first seen more than KEEP_DAYS ago (their matches go with them), except the ones saved or applied
- * to; lookups as old as that (what is said about an employer only when no job left names it); and the counters
- * of past months, weeks and days.
+ * to; lookups as old as that (what is said about an employer only when no job left names it); the counters
+ * of past months, weeks and days; and the ratings of postings gone that learning no longer uses.
  */
 export function pruneOld(now = new Date()): Pruned {
   const before = daysAgo(KEEP_DAYS);
@@ -42,6 +45,6 @@ export function pruneOld(now = new Date()): Pruned {
   const areas = db.prepare('DELETE FROM area_places WHERE checked_at < ?').run(before);
   return {
     jobs: Number(jobs.changes), companies: Number(companies.changes), about: Number(about.changes),
-    places: Number(places.changes), areas: Number(areas.changes), counters: pruneCounters(now),
+    places: Number(places.changes), areas: Number(areas.changes), counters: pruneCounters(now), ratings: pruneRatings(),
   };
 }

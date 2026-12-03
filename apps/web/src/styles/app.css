@@ -290,6 +290,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-reasons .pro .icon { color: var(--good); }
 .card-reasons .con .icon { color: var(--mid); }
 .card-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.taste-note { display: flex; gap: 6px; align-items: flex-start; }
+.taste-note .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--amber-text); }
 
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
 .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }

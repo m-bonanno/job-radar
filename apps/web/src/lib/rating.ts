@@ -1,5 +1,5 @@
-import { RATING_REASONS, reasonsFor, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
-import type { Rating, RatingReason, Taste, TasteSummary } from '../api.ts';
+import { personalize, RATING_REASONS, reasonsFor, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
+import type { Match, Rating, RatingReason, Taste, TasteSummary } from '../api.ts';
 import { plural } from './format.ts';
 
 // «Ti piace?» on the cards and «Cosa ho imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
@@ -35,9 +35,58 @@ export function chipsFor(stars: number | null, picked: readonly RatingReason[]):
 /** "3 stelle su 5: Così così", for screen readers and the tooltip of each star */
 export const starsText = (n: (typeof STARS)[number]) => `${plural(n, 'stella', 'stelle')} su 5: ${STAR_LABEL[n]}`;
 
+/**
+ * Sends one wish at a time, the newest only: one made while another is on its way waits for it, and a third replaces
+ * the second (arrow keys over the stars, quick taps on the chips, the stars taken back just after). `post` makes the
+ * request; `idle` is called when nothing is left to send, with the error that stopped it if one did.
+ */
+export function latestOnly<T>(post: (wish: T) => Promise<void>, idle: (error?: unknown) => void): (wish: T) => void {
+  let wanted: { wish: T } | null = null;
+  let sending = false;
+  return (wish) => {
+    wanted = { wish };
+    if (sending) return;
+    sending = true;
+    void (async () => {
+      try {
+        while (wanted) {
+          const next: T = wanted.wish;
+          wanted = null;
+          await post(next);
+        }
+        idle();
+      } catch (err) {
+        wanted = null;
+        idle(err);
+      } finally {
+        sending = false;
+      }
+    })();
+  };
+}
+
+/**
+ * The «Non mi interessa» toast after a rating was saved: it stays as it is (the rating doesn't hide anything), and
+ * shows the new chips when it is about the same posting
+ */
+export const undoAfterRating = (undo: Match | null, m: Match): Match | null =>
+  (undo && undo.jobId === m.jobId && undo.profileId === m.profileId ? m : undo);
+
 /** The same rating (nothing to send) */
 export const sameDraft = (a: RatingDraft, b: RatingDraft) =>
   a.stars === b.stars && a.note.trim() === b.note.trim() && a.reasons.join() === b.reasons.join();
+
+/**
+ * On a card: what the profile's ratings did to its score, «Dai tuoi voti: Simile agli studi medici che ti sono
+ * piaciuti (+6 punti)»; null when they moved nothing. Shown only in the app, never sent to Telegram.
+ */
+export function tasteLine(m: Pick<Match, 'tasteShift' | 'tasteNote'>, profileName: string): string | null {
+  const n = m.tasteShift;
+  if (!n) return null;
+  const why = m.tasteNote ? personalize(m.tasteNote, profileName).replace(/\.$/, '')
+    : n > 0 ? 'simile ad annunci che ti sono piaciuti' : 'simile ad annunci che non ti sono piaciuti';
+  return `Dai tuoi voti: ${why} (${n > 0 ? '+' : '−'}${plural(Math.abs(n), 'punto', 'punti')})`;
+}
 
 // ---- «Cosa ho imparato dai tuoi voti» -------------------------------------------------------------------
 
@@ -59,7 +108,7 @@ export function tasteStatus(t: Taste, every: number): string {
   const from = isEmptyTaste(t.summary) ? `${plural(t.ratings, 'voto', 'voti')} finora`
     : t.builtFrom === 0 ? 'Scritto da te'
     : `Imparato da ${plural(t.builtFrom, 'voto', 'voti')}${t.edited ? ', con le tue correzioni' : ''}`;
-  if (every === 0) return `${from} · aggiornamento automatico spento.`;
+  if (every === 0) return `${from} · spento: i voti non cambiano i punteggi.`;
   const left = every - t.newSince;
   return `${from} · ${left > 0 ? `si aggiorna tra ${plural(left, 'voto', 'voti')}` : 'si aggiorna a breve'}.`;
 }

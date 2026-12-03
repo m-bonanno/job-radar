@@ -47,7 +47,9 @@ lavoro», «Contratto», «Azienda», «Mi piace il ruolo», «Vicino a casa», 
 is required, and the panel never blocks the list. «Togli il voto» takes the stars back. «Non mi interessa» counts as
 a mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
 (Profilo, «Cosa ho imparato dai tuoi voti») and uses it, with the rated postings most like each new one, to move
-scores by a few points: it never hides a posting and never outweighs a hard requirement or a suspicious posting.
+the scores of the postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or
+a suspicious posting, and lifts the postings already at the top less. A card whose score the ratings moved says so
+(«Dai tuoi voti: …, +6 punti»); Telegram doesn't.
 
 - **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
   the reasons it fits (green) and what to watch out for (amber).
@@ -119,11 +121,14 @@ here:
 - **Cosa cerca**: the tracks (kinds of job), each with its search words; the preferred track gets a few points more
   at equal fit. Suggestions come from well-scored postings and a curated list.
 - **Cosa ho imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
-  («Ti piace», «Non ti piace», «Da evitare sempre»), with how many ratings it comes from. «Correggi» lets you fix
-  it (the AI keeps your corrections when it writes it again), «Ricomincia da zero» deletes it and stops counting
-  the ratings given so far (the stars stay on the cards). «Riadatta i punteggi ogni N voti» (10 unless changed):
-  after that many new ratings the AI writes the summary again and scores the postings in «Da vedere» and
-  «Salvati» again, at most once a day and after the new postings; 0 turns it off (the summary stays as it is).
+  («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.
+  «Correggi» lets you fix it: what you write yourself stays when the AI writes it again, and the scores in «Da
+  vedere» and «Salvati» follow your change as soon as the AI is free. «Ricomincia da zero» deletes it, stops counting
+  the ratings given so far and puts the scores back as they were without them (the stars stay on the cards).
+  «Riadatta i punteggi ogni N voti» (10 unless changed): after that many new ratings the AI writes the summary again,
+  and the scores in «Da vedere» and «Salvati» follow it (at most once a day; only the short question about your
+  taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
+  stop changing the scores.
 - **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
   and towns suggested from OpenStreetMap, plus free text) and the excluded ones.
 - **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with

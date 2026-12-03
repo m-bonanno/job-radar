@@ -382,17 +382,21 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
         CREATE TABLE IF NOT EXISTS taste (
           profile_id  TEXT PRIMARY KEY,
           summary     TEXT,
+          own         TEXT,
           built_from  INTEGER NOT NULL DEFAULT 0,
           updated_at  TEXT,
-          edited      INTEGER NOT NULL DEFAULT 0,
           learned_at  TEXT,
           reset_at    TEXT,
           rescored_at TEXT,
           rescore_due INTEGER NOT NULL DEFAULT 0
         );
       `);
-      // 1: scored again because what was learned changed: it keeps its score until then, after every new posting
-      addColumn(db, 'matches', 'rescore', 'INTEGER NOT NULL DEFAULT 0');
+      // A score in two parts: the fit (the AI and the rules) and how far what the ratings taught moved it. The scores
+      // so far had no ratings behind them: their fit is the score.
+      addColumn(db, 'matches', 'fit_score', 'INTEGER');
+      addColumn(db, 'matches', 'taste_shift', 'INTEGER');
+      addColumn(db, 'matches', 'taste_note', 'TEXT');
+      db.exec('UPDATE matches SET fit_score = score WHERE score IS NOT NULL AND fit_score IS NULL');
     },
   },
 ];

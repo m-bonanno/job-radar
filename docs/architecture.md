@@ -70,7 +70,7 @@ then:
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
-| What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings, the inbox scored again with it at most once a day |
+| What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change |
 
 At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
 
@@ -78,7 +78,7 @@ At start it also applies the current rules to the jobs already found (`refilterM
 
 Every request to the LLM waits in one queue in the app (`scorer.ts`): what a page waits for (a letter, a posting
 added by hand, «Come arrivare») first, then the scoring of new postings, then background work (the summary of the
-ratings, postings scored again with it). `LLM_PARALLEL` (default 1) is how
+ratings, the taste question asked again of the inbox). `LLM_PARALLEL` (default 1) is how
 many go at once: the server's slots (`-np`). The AI's progress for the bar is counted in rounds (`progress.ts`).
 
 ## Module map
@@ -101,17 +101,17 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
-| `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row |
+| `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
 | `db/companies.ts`, `db/places.ts`, `db/workplace.ts` | Employers, places, workplaces and bus times |
 | `db/sources.ts`, `db/stats.ts` | Source runs; counts for health, Stato and the weekly summary |
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
-| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue, the taste question (`scoreTaste`) |
-| `judge.ts` | Evidence + LLM + what the ratings taught + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) |
+| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue, the taste question (`askTaste`) and its bounds (`applyTaste`) |
+| `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) = the fit; then what the ratings taught, under the rules (`tasteMove`) |
 | `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
-| `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI, picks what the taste question reads, the inbox scored again |
+| `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI (the user's own items kept), picks what the taste question reads, the inbox following it (`retaste`) |
 | `facts.ts` | Pay, CCNL, contract, hours, perks read from the posting |
 | `filters.ts` | The profile's rule filters |
 | `company.ts` | Company check: OpenStreetMap, its other postings, the branch near a named place |

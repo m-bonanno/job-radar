@@ -73,8 +73,9 @@ export interface Profile {
   /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */
   travel?: Travel;
   /**
-   * «Riadatta i punteggi ogni N voti»: after this many new ratings the local AI writes again what it learned and
-   * scores again the postings in «Da vedere» and «Salvati» (at most once a day). 0: never; missing: RELEARN_EVERY
+   * «Riadatta i punteggi ogni N voti»: after this many new ratings the local AI writes again what it learned, and the
+   * postings in «Da vedere» and «Salvati» follow it. 0: off (the ratings don't change the scores); missing:
+   * RELEARN_EVERY
    */
   relearnEvery?: number;
 }
@@ -252,6 +253,10 @@ export interface Match {
   excerpt: boolean;
   /** How the user rated it («Ti piace?»), null when not rated */
   rating: Rating | null;
+  /** Points the profile's ratings added to (or took from) the fit: `score` includes them; 0 when none */
+  tasteShift: number;
+  /** Why, in a short Italian sentence (shown on the card only, never sent to Telegram); '' when they moved nothing */
+  tasteNote: string;
 }
 
 // ---- Ratings and what the AI learns from them ---------------------------------------------------
@@ -287,7 +292,7 @@ export interface Taste {
   builtFrom: number;
   /** When the AI wrote it or the user corrected it, null when never */
   updatedAt: string | null;
-  /** Corrected by the user: the AI keeps the corrections when it writes it again */
+  /** Holds items the user wrote: the AI keeps them when it writes it again */
   edited: boolean;
   /** Ratings that count (given since the last reset), postings hidden with «Non mi interessa» included */
   ratings: number;

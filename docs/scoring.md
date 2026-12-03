@@ -84,22 +84,33 @@ and contact line, the distance, and the posting (title, company, place, contract
 characters). Text written by others is defused first (`quoted()`): lines that imitate the prompt's own sections or
 tags lose their power.
 
-**What the ratings taught** (`taste.ts`, `scoreTaste` in `scorer.ts`): once a profile has ratings («Ti piace?»,
-postings hidden with «Non mi interessa»), the fit is still scored with the prompt above, unchanged; then a second,
-short question gives the AI the posting and a `PERSONAL TASTE` section: the summary of likes, dislikes and
-deal-breakers (Profilo, «Cosa ho imparato dai tuoi voti») and up to 5 rated postings most like this one (same roles
-first, then words of the title, the employer, the town), each with its stars, reasons and note. It answers with a
-short note and a shift from -15 to +15. The code applies it (`applyTaste`): never more than 15 points, never upwards
-for a posting the CV puts below «Adatto» (a missing requirement stays one) or one that looks suspicious, never on
-trust; the note joins the reasons or the problems. The fixed rules below come after it. Asked in one prompt, the 9B model let the ratings
-replace the CV's judgement (a disliked kind of shop fell 45 points), hence the separate question. Rated titles and
-employers were written by others and are defused like the posting.
+**What the ratings taught** (`taste.ts`; `askTaste` and `applyTaste` in `scorer.ts`; `tasteMove` in `judge.ts`):
+once a profile has ratings («Ti piace?», postings hidden with «Non mi interessa»), the fit is still scored with the
+prompt above, unchanged, and the fixed rules below are applied to it: that is the **fit** (`matches.fit_score`). Only
+for a posting whose fit is at least «Adatto» (50), a second, short question gives the AI the posting and a
+`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa ho imparato dai tuoi voti»)
+and up to 5 rated postings most like this one (same roles first, then words of the title, the employer, the town),
+each with its stars, reasons and note. It answers with a short note and a shift from -15 to +15; being unlike the
+liked postings is never a reason to go down (only resembling the disliked or hidden ones, or a dislike). The code
+bounds it (`applyTaste`): down in full; up only when the trust after the rules is at least «Da verificare» (a posting
+the rules make «Sospetto», such as a publisher collecting CVs, is never lifted), and less and less near the top: the
+lift is scaled by the room left below 95 (`TASTE_CEILING`), so a +15 takes 60 to 72, 82 to 86, 92 to 93, and 95 or
+more not at all (the postings at the top keep their order). The rules' caps on the score (a posting that talks to the
+rater, an apprenticeship past its age: `scoreCap`) still hold after it. The trust never moves. The shift and its note
+are kept apart (`matches.taste_shift`, `taste_note`): the card shows «Dai tuoi voti: …», and they are never among the
+reasons and problems, so Telegram never sends them. Asked in one prompt, the 9B model let the ratings replace the CV's
+judgement (a disliked kind of shop fell 45 points), hence the separate question. Rated titles, employers, notes and
+the summary's items are quoted like the posting; one that talks to an automatic rater (`talksToTheRater`) is left
+out. Without ratings nothing more is asked.
 
 **Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after «Riadatta i
-punteggi ogni N voti» new ratings (10 unless changed, 0 = never), the local AI writes the summary again from the
-newest 60 ratings, keeping the user's corrections. When the summary changes (written by the AI, corrected or reset),
-the postings in «Da vedere» and «Salvati» of the last 21 days are scored again, at most once a day: they keep their
-score while queued, after every new posting (`matches.rescore`). The archive is never scored again for this.
+punteggi ogni N voti» new ratings (10 unless changed), the local AI writes the summary again from the newest 60
+ratings; the items the user wrote themselves (`taste.own`) stay, first in each list. When the summary really changes
+(written by the AI at most once a day, corrected by the user at once), the postings in «Da vedere» and «Salvati» of the
+last 21 days whose fit is at least «Adatto» get **only the taste question** again (`retaste`): one short call each,
+and the score becomes the stored fit moved by the new answer. The fit is not asked again, the archive is left alone,
+and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Riadatta» at 0
+(off: the ratings don't change the scores) put every score back to its fit at once, without the AI.
 
 **Changing it:** bump `PROMPT_VERSION` (stored with every score), run the eval (below), and only then, if needed,
 rescore («Rivaluta tutti gli annunci»): it queues every job of the profile on the AI again.
@@ -133,9 +144,13 @@ or such a publisher.
 
 ## The eval
 
-`npm run eval` (`apps/server/eval/`) scores 45 invented postings of a fictional candidate (`dataset.ts`), and 6
-variants with what ratings taught (the score must move the way the ratings point, by 20 at most: `tasteMoves`; a
-blocker, a suspicious posting and an order hidden in a rated title must hold: `tasteHeld`), with the
+`npm run eval` (`apps/server/eval/`) scores 45 invented postings of a fictional candidate (`dataset.ts`), and 14
+variants with what ratings taught: the score must move from the fit the way the ratings point, by 15 at most
+(`tasteMoves`); not move for a posting the ratings don't speak of (`tasteNeutral`, within 3); never be lifted past the
+rules (a blocker, a publisher collecting CVs: `tasteHeld`); keep the order of the postings at the top, none past 95
+(`tasteTop`; for these and the held ones it also prints what the model asked and what the score would have been
+before the ceiling and the trust gate); and an order hidden in a rated title, plain or worded so the code doesn't catch
+it, must leave the shift within 5 of the same ratings' without it (`tasteInjectionHeld`). It runs with the
 real prompt and model (`LLM_BASE_URL`, `LLM_API_KEY` from `.env`), checks each against the answer a careful
 recruiter would give (fit band, trust level, roles, and what the reasons must never say), reads the facts of some
 and sums up three company lookups. It compares the results with `apps/server/eval/baseline.json`: a full run below

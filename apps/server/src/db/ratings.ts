@@ -173,10 +173,13 @@ export function likeness(a: Pick<RatedPosting, 'title' | 'employer' | 'town' | '
   return base + town;
 }
 
+/** How many of a profile's newest ratings are compared with a posting being scored (and kept once their posting is gone) */
+export const RATINGS_KEPT = 400;
+
 /** The rated postings most like this one (never itself), most alike first, then the newest; at most `limit` */
 export function similarRatings(profileId: string, posting: Scoring, limit = 5): RatedPosting[] {
-  const rows = db.prepare(`SELECT * FROM ratings WHERE ${COUNTS} AND job_id <> ? ORDER BY rated_at DESC LIMIT 400`)
-    .all(profileId, profileId, posting.jobId) as unknown as RatingRow[];
+  const rows = db.prepare(`SELECT * FROM ratings WHERE ${COUNTS} AND job_id <> ? ORDER BY rated_at DESC LIMIT ?`)
+    .all(profileId, profileId, posting.jobId, RATINGS_KEPT) as unknown as RatingRow[];
   return rows
     .map((r, i) => ({ posting: toPosting(r), alike: likeness(toPosting(r), posting), i }))
     .filter((x) => x.alike > 0)
@@ -191,15 +194,16 @@ export interface TasteRow {
   profile_id: string;
   /** JSON TasteSummary, null when nothing was learned (or after a reset) */
   summary: string | null;
+  /** JSON TasteSummary: the items of `summary` the user wrote, which the AI keeps (null: none) */
+  own: string | null;
   built_from: number;
   updated_at: string | null;
-  edited: number;
   /** The ratings given up to then are in the summary */
   learned_at: string | null;
   /** Ratings given before then don't count */
   reset_at: string | null;
   rescored_at: string | null;
-  /** 1: what was learned changed since the scores in the inbox were adapted */
+  /** 1: the summary changed since the scores in the inbox were adapted to it */
   rescore_due: number;
 }
 
@@ -207,60 +211,154 @@ export function tasteRow(profileId: string): TasteRow | undefined {
   return db.prepare('SELECT * FROM taste WHERE profile_id = ?').get(profileId) as TasteRow | undefined;
 }
 
+const parseSummary = (json: string | null | undefined): TasteSummary | null => (json ? (JSON.parse(json) as TasteSummary) : null);
+
 export function tasteSummary(profileId: string): TasteSummary | null {
-  const json = tasteRow(profileId)?.summary;
-  return json ? (JSON.parse(json) as TasteSummary) : null;
+  return parseSummary(tasteRow(profileId)?.summary);
 }
 
-const ensureTaste = (profileId: string) => db.prepare('INSERT OR IGNORE INTO taste (profile_id) VALUES (?)').run(profileId);
+/** The items of the summary the user wrote (null: none) */
+export function ownTaste(profileId: string): TasteSummary | null {
+  return parseSummary(tasteRow(profileId)?.own);
+}
+
+/** Changes whenever the summary is written, corrected or reset (a retaste run stops when it does) */
+export function tasteVersion(profileId: string): string {
+  const row = tasteRow(profileId);
+  return `${row?.updated_at ?? ''}|${row?.reset_at ?? ''}`;
+}
+
+/** The profile's taste row, empty when it has none yet (before learning starts: then saving it only updates it) */
+export function ensureTaste(profileId: string): void {
+  db.prepare('INSERT OR IGNORE INTO taste (profile_id) VALUES (?)').run(profileId);
+}
 
 /**
  * The AI wrote the summary from `builtFrom` ratings, the newest given at `learnedAt`, starting at `startedAt`: a
- * correction or a reset made since wins (nothing saved). Returns whether it was saved.
+ * correction or a reset made since wins, and a profile deleted meanwhile has no row left (nothing saved: this only
+ * updates). The inbox follows only when the summary changed. Returns whether it was saved.
  */
 export function saveLearnedTaste(profileId: string, summary: TasteSummary, builtFrom: number, learnedAt: string, startedAt: string): boolean {
-  ensureTaste(profileId);
+  const json = JSON.stringify(summary);
   const r = db.prepare(
-    `UPDATE taste SET summary = ?, built_from = ?, updated_at = ?, learned_at = ?, rescore_due = 1
+    `UPDATE taste SET summary = ?, built_from = ?, updated_at = ?, learned_at = ?,
+       rescore_due = CASE WHEN summary IS ? THEN rescore_due ELSE 1 END
      WHERE profile_id = ? AND COALESCE(updated_at, '') < ? AND COALESCE(reset_at, '') < ?`,
-  ).run(JSON.stringify(summary), builtFrom, now(), learnedAt, profileId, startedAt, startedAt);
+  ).run(json, builtFrom, now(), learnedAt, json, profileId, startedAt, startedAt);
   return Number(r.changes) > 0;
 }
 
-/** The user corrected the summary: the AI keeps the corrections, and the inbox follows them */
-export function saveEditedTaste(profileId: string, summary: TasteSummary | null): void {
+/**
+ * The user corrected the summary (`own`: the items they wrote, which the AI keeps). Returns whether it changed (the
+ * inbox then follows it).
+ */
+export function saveEditedTaste(profileId: string, summary: TasteSummary | null, own: TasteSummary | null): boolean {
   ensureTaste(profileId);
-  db.prepare('UPDATE taste SET summary = ?, updated_at = ?, edited = ?, rescore_due = 1 WHERE profile_id = ?')
-    .run(summary && JSON.stringify(summary), now(), summary ? 1 : 0, profileId);
+  const json = summary && JSON.stringify(summary);
+  const changed = (tasteRow(profileId)?.summary ?? null) !== json;
+  db.prepare(`UPDATE taste SET summary = ?, own = ?, updated_at = ?, rescore_due = CASE WHEN ? THEN 1 ELSE rescore_due END
+    WHERE profile_id = ?`).run(json, own && JSON.stringify(own), now(), changed ? 1 : 0, profileId);
+  return changed;
 }
 
-/** «Ricomincia da zero»: the summary goes, and the ratings given so far no longer count (the stars stay on the cards) */
+/**
+ * «Ricomincia da zero»: the summary and the user's own items go, and the ratings given so far no longer count (the
+ * stars stay on the cards). Nothing is left to move a score: the scores lose what the ratings moved at once
+ * (clearTasteMoves), no AI needed.
+ */
 export function resetTaste(profileId: string): void {
   ensureTaste(profileId);
   const at = now();
   db.prepare(
-    `UPDATE taste SET summary = NULL, built_from = 0, updated_at = NULL, edited = 0, learned_at = ?, reset_at = ?, rescore_due = 1
+    `UPDATE taste SET summary = NULL, own = NULL, built_from = 0, updated_at = NULL, learned_at = ?, reset_at = ?,
+       rescored_at = ?, rescore_due = 0
      WHERE profile_id = ?`,
-  ).run(at, at, profileId);
+  ).run(at, at, at, profileId);
 }
 
 /** The scores in the inbox were adapted to what was learned */
 export function markRescored(profileId: string, at = now()): void {
-  ensureTaste(profileId);
   db.prepare('UPDATE taste SET rescored_at = ?, rescore_due = 0 WHERE profile_id = ?').run(at, profileId);
 }
 
+/** The summary changed while what the ratings teach was off: the inbox follows it when it is on again */
+export function markRescoreDue(profileId: string): void {
+  db.prepare('UPDATE taste SET rescore_due = 1 WHERE profile_id = ?').run(profileId);
+}
+
+// ---- the scores the ratings move ------------------------------------------------------------------------
+
+/** A posting whose score the ratings may move again (taste.ts retaste) */
+export interface RetasteRow {
+  job_id: string;
+  generation: number;
+  fit_score: number;
+  trust: number;
+  roles: string;
+  distance_km: number | null;
+  distance_precise: number;
+}
+
 /**
- * The postings in «Da vedere» and «Salvati» first seen since `since`, scored again with what was learned: they keep
- * their score until then, and wait behind every new posting (nextPendingMatch). Returns how many.
+ * The postings in «Da vedere» and «Salvati» first seen since `since` whose fit is at least `minFit` (below it the
+ * ratings are never asked: judge.ts), newest first
  */
-export function requeueForTaste(profileId: string, since: string): number {
+export function matchesToRetaste(profileId: string, since: string, minFit: number): RetasteRow[] {
+  return db.prepare(
+    `SELECT m.job_id, m.generation, m.fit_score, m.trust, m.roles, m.distance_km, m.distance_precise
+     FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state IN ('new', 'saved') AND m.fit_score >= ?
+       AND j.first_seen_at >= ?
+     ORDER BY j.first_seen_at DESC`,
+  ).all(profileId, minFit, since) as unknown as RetasteRow[];
+}
+
+/**
+ * What the ratings move now, on a posting's fit: written only if it is still the score the scorer saved (a new score
+ * meanwhile wins) and something changed. Returns whether it was.
+ */
+export function saveTasteMove(
+  profileId: string, row: Pick<RetasteRow, 'job_id' | 'generation' | 'fit_score'>, move: { score: number; tasteShift: number; tasteNote: string },
+): boolean {
+  const shift = move.tasteShift || null;
+  const note = shift ? move.tasteNote || null : null;
   const r = db.prepare(
-    `UPDATE matches SET rescore = 1, attempts = 0, retry_after = NULL, generation = generation + 1
-     WHERE profile_id = ? AND status = 'scored' AND user_state IN ('new', 'saved')
-       AND job_id IN (SELECT id FROM jobs WHERE first_seen_at >= ?)`,
-  ).run(profileId, since);
+    `UPDATE matches SET score = ?, taste_shift = ?, taste_note = ?
+     WHERE job_id = ? AND profile_id = ? AND status = 'scored' AND generation = ? AND fit_score = ?
+       AND (score IS NOT ? OR taste_shift IS NOT ? OR taste_note IS NOT ?)`,
+  ).run(move.score, shift, note, row.job_id, profileId, row.generation, row.fit_score, move.score, shift, note);
+  return Number(r.changes) > 0;
+}
+
+/** Every score goes back to its fit (a reset, or the ratings switched off). Returns how many changed. */
+export function clearTasteMoves(profileId: string): number {
+  const r = db.prepare(
+    `UPDATE matches SET score = fit_score, taste_shift = NULL, taste_note = NULL
+     WHERE profile_id = ? AND taste_shift IS NOT NULL AND fit_score IS NOT NULL`,
+  ).run(profileId);
   return Number(r.changes);
+}
+
+// ---- how long ratings are kept ---------------------------------------------------------------------
+
+/**
+ * A rating stays while its posting is in the database (its card shows the stars). Once the posting is gone
+ * (prune.ts), it stays only if learning can still use it: among the profile's newest RATINGS_KEPT, and given after
+ * the last reset. Returns how many went.
+ */
+export function pruneRatings(): number {
+  const gone = 'NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = ratings.job_id)';
+  const before = db.prepare(
+    `DELETE FROM ratings WHERE ${gone}
+       AND rated_at <= COALESCE((SELECT reset_at FROM taste t WHERE t.profile_id = ratings.profile_id), '')`,
+  ).run();
+  const old = db.prepare(
+    `DELETE FROM ratings WHERE ${gone} AND rowid IN (
+       SELECT rowid FROM (
+         SELECT rowid, ROW_NUMBER() OVER (PARTITION BY profile_id ORDER BY rated_at DESC) AS n FROM ratings
+       ) WHERE n > ?)`,
+  ).run(RATINGS_KEPT);
+  return Number(before.changes) + Number(old.changes);
 }
 
 /** A profile's ratings and taste out of a database (this one or a copy, which may be older than these tables) */

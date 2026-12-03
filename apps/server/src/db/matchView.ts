@@ -289,6 +289,8 @@ function toView(r: Record<string, unknown>): MatchView {
     partTime: r.part_time === 1,
     excerpt: r.full_text !== 1 && isExcerptText(r.source as string, Number(r.description_len ?? 0)),
     rating: ratingOfRow(r),
+    tasteShift: (r.taste_shift as number | null) ?? 0,
+    tasteNote: (r.taste_note as string | null) ?? '',
   };
   view.pay = payView({ ...view, facts, roles });
   return view;

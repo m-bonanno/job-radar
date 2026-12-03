@@ -2,41 +2,32 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { RATING_NOTE_MAX, RATING_REASON_LABEL, STARS } from '../../../../shared/rules.ts';
 import { api, type Match, type RatingReason } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
-import { chipsFor, draftOf, sameDraft, starsText, toggleReason, withStars, type RatingDraft } from '../lib/rating.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { chipsFor, draftOf, latestOnly, sameDraft, starsText, toggleReason, withStars, type RatingDraft } from '../lib/rating.ts';
 
 /**
- * Sends a rating, the newest one only: a choice made while another is on its way waits for it, and a third one
- * replaces the second (arrow keys over the stars, quick taps on the chips). `onSaved` gets each answer.
+ * Sends a rating, the newest one only (latestOnly); `null` takes the stars back, in the same line, so it can't land
+ * before a rating sent just earlier. `onSaved` gets each answer.
  */
 function useRatingSender(m: Match, onSaved: (m: Match) => void) {
-  const wanted = useRef<RatingDraft | null>(null);
-  const sending = useRef(false);
   const [draft, setDraft] = useState<RatingDraft | null>(null);
   const [error, setError] = useState<string>();
-  const send = (d: RatingDraft) => {
-    setDraft(d);
+  const latest = useRef({ m, onSaved });
+  latest.current = { m, onSaved };
+  const queue = useRef<((wish: RatingDraft | null) => void) | null>(null);
+  queue.current ??= latestOnly<RatingDraft | null>(async (wish) => {
+    const { m: at, onSaved: saved } = latest.current;
+    saved(wish ? await api.rate(at, wish) : await api.unrate(at));
+  }, (err) => {
+    setDraft(null);
+    if (err) setError(err instanceof Error ? err.message : String(err));
+  });
+  const send = (wish: RatingDraft | null) => {
+    setDraft(wish ?? draftOf(null));
     setError(undefined);
-    wanted.current = d;
-    if (sending.current) return;
-    sending.current = true;
-    void (async () => {
-      try {
-        while (wanted.current) {
-          const body = wanted.current;
-          wanted.current = null;
-          onSaved(await api.rate(m, body));
-        }
-        setDraft(null);
-      } catch (err) {
-        wanted.current = null;
-        setDraft(null);
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        sending.current = false;
-      }
-    })();
+    queue.current!(wish);
   };
-  return { draft, error, send, setError };
+  return { draft, error, send };
 }
 
 /**
@@ -47,10 +38,13 @@ function useRatingSender(m: Match, onSaved: (m: Match) => void) {
 export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
   const name = useId();
   const panelId = useId();
-  const { draft, error, send, setError } = useRatingSender(m, onChange);
+  const { draft, error, send } = useRatingSender(m, onChange);
   const shown = draft ?? draftOf(m.rating);
   const stars = shown.stars;
   const [open, setOpen] = useState(false);
+  // «Fatto», Enter or «Perché?» again close the panel: the focus goes back to «Perché?»
+  const toggleButton = useReturnFocus(open);
+  const starsBox = useRef<HTMLFieldSetElement>(null);
   const [note, setNote] = useState(shown.note);
   // A note changed elsewhere (another page, the phone) shows here unless one is being written
   const typing = useRef(false);
@@ -70,19 +64,22 @@ export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => voi
     const next = { ...shown, note: note.trim() };
     if (stars !== null && !sameDraft(next, shown)) send(next);
   };
-  const remove = async () => {
+  const close = () => {
+    saveNote();
     setOpen(false);
-    try {
-      onChange(await api.unrate(m));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+  };
+  const remove = () => {
+    setOpen(false);
+    typing.current = false;
+    send(null);
+    // «Perché?» goes with the stars: the focus goes to the first star
+    requestAnimationFrame(() => starsBox.current?.querySelector('input')?.focus());
   };
   const why = shown.reasons.map((r) => RATING_REASON_LABEL[r]).join(', ');
 
   return (
     <div className="rate">
-      <fieldset className="rate-row" onMouseLeave={() => setHover(null)}>
+      <fieldset className="rate-row" ref={starsBox} onMouseLeave={() => setHover(null)}>
         <legend className="rate-label">Ti piace?</legend>
         <span className="stars">
           {STARS.map((n) => (
@@ -93,10 +90,10 @@ export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => voi
             </label>
           ))}
         </span>
-        {stars !== null && !open && (
-          <button type="button" className="link rate-why" aria-expanded={false} aria-controls={panelId} onClick={() => setOpen(true)}
-            title="Perché? Cambia i motivi o la nota">
-            {why || shown.note ? <span className="rate-reasons">{why || `«${shown.note}»`}</span> : 'Perché?'}
+        {stars !== null && (
+          <button type="button" className="link rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
+            onClick={() => (open ? close() : setOpen(true))} title="Perché? Scegli i motivi o scrivi una nota">
+            {!open && (why || shown.note) ? <span className="rate-reasons">{why || `«${shown.note}»`}</span> : 'Perché?'}
           </button>
         )}
         {error && <span role="alert" className="status-text bad">{error}</span>}
@@ -114,16 +111,10 @@ export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => voi
               }}
               onBlur={saveNote}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  saveNote();
-                  setOpen(false);
-                }
+                if (e.key === 'Enter') close();
               }} />
-            <button type="button" className="btn" onClick={() => {
-              saveNote();
-              setOpen(false);
-            }}>Fatto</button>
-            <button type="button" className="link" onClick={() => void remove()}>Togli il voto</button>
+            <button type="button" className="btn" onClick={close}>Fatto</button>
+            <button type="button" className="link" onClick={remove}>Togli il voto</button>
           </div>
         </div>
       )}

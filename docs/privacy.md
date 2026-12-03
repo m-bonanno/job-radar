@@ -9,8 +9,9 @@ page in the same pull request.
 - **The CV** goes only to the local AI. `private/` (profiles, CVs, home address) and `data/` (database) stay on the
   computer and never go into git.
 - **Your ratings** («Ti piace?», the reasons and notes, the postings hidden) and the summary the AI writes from
-  them stay in the database on the computer and go only to the local AI. They are never sent to Telegram, are in
-  the database copies and in the CSV export (stars and why), and are deleted with the profile.
+  them stay in the database on the computer and go only to the local AI. They are never sent to Telegram (nor is the
+  note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies
+  and in the CSV export (stars and why), and are deleted with the profile.
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that only the coordinates stay on the computer, and distances and routes are computed here. A route's «Apri
   in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
@@ -49,8 +50,9 @@ read with the project User-Agent, which names the repository.
 
 Postings are deleted after 90 days, except saved ones and applications; so are map lookups and what was found
 about an employer no remaining posting names. A rating keeps a short copy of what its card showed (title,
-employer, town, roles, pay, distance, score), so the AI can learn from it after the posting is gone; «Ricomincia da
-zero» (Profilo) stops it counting. Messages already sent stay in the Telegram channel until you delete
+employer, town, roles, pay, distance, score), so the AI can learn from it after the posting is gone: it stays while
+its posting does, then only among the profile's newest 400 ratings, and not at all once «Ricomincia da zero»
+(Profilo) has made it stop counting (the daily clean-up deletes it). Messages already sent stay in the Telegram channel until you delete
 them. Details: [Data model → Retention](data-model.md#retention).
 
 **Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI

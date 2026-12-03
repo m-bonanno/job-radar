@@ -66,9 +66,9 @@ export function TasteSection({ profileId, every, onEvery, version }: {
     <div className="section" id="gusti">
       <h2>Cosa ho imparato dai tuoi voti</h2>
       <p className="hint">
-        In Annunci dai le stelle («Ti piace?») o premi «Non mi interessa», se vuoi con il perché: l'AI ne ricava cosa ti
-        piace e cosa no e lo usa per affinare i punteggi di qualche punto, senza mai nascondere annunci. Voti e
-        riassunto restano su questo computer.
+        Quando dai le stelle a un annuncio («Ti piace?») o premi «Non mi interessa», l'AI impara cosa ti piace e cosa
+        no, e alza o abbassa i punteggi di qualche punto. Non nasconde mai un annuncio. Voti e riassunto restano su
+        questo computer.
       </p>
       {loadError && <p className="status-text bad" role="alert">{loadError}</p>}
       {taste && <p className="taste-status" role="status">{tasteStatus(taste, n)}</p>}
@@ -78,16 +78,17 @@ export function TasteSection({ profileId, every, onEvery, version }: {
           {LISTS.map(({ key, title, hint }) => (
             <label key={key} className="field">
               <span>{title}</span>
-              <small className="hint">Una cosa per riga, al massimo {TASTE_LIMITS.items} ({hint}).</small>
-              <textarea rows={3} value={editing[key]} maxLength={TASTE_LIMITS.items * (TASTE_LIMITS.length + 1)}
+              <small className="hint">Una cosa per riga, al massimo {TASTE_LIMITS[key]} ({hint}).</small>
+              <textarea rows={3} value={editing[key]} maxLength={TASTE_LIMITS[key] * (TASTE_LIMITS.length + 1)}
                 onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />
             </label>
           ))}
+          <p className="hint">Quello che scrivi tu resta anche quando l'AI aggiorna il riassunto.</p>
           <div className="add-row">
             <button type="button" className="btn primary" disabled={save.busy} onClick={() => save.run(async () => {
               setTaste(await api.saveTaste(profileId, edited ?? NO_TASTE));
               setEditing(null);
-              return 'Salvato: i punteggi degli annunci da vedere si aggiornano a breve.';
+              return n === 0 ? 'Salvato.' : "Salvato: i punteggi degli annunci da vedere e salvati si aggiornano appena l'AI è libera.";
             })}>Salva il riassunto</button>
             <button type="button" className="btn ghost" onClick={() => setEditing(null)}>Annulla</button>
           </div>
@@ -109,14 +110,14 @@ export function TasteSection({ profileId, every, onEvery, version }: {
               <div className="field">
                 <span>Ricominciare da zero?</span>
                 <small className="hint">
-                  Il riassunto si cancella e i voti dati finora non contano più per l'AI: impara solo da quelli nuovi.
-                  Le stelle restano sugli annunci.
+                  Il riassunto si cancella e i voti dati finora non contano più: l'AI impara solo da quelli nuovi, e i
+                  punteggi tornano come senza voti. Le stelle restano sugli annunci.
                 </small>
                 <div className="add-row">
                   <button type="button" className="btn danger" disabled={reset.busy} onClick={() => reset.run(async () => {
                     setTaste(await api.resetTaste(profileId));
                     setConfirmReset(false);
-                    return 'Fatto: si ricomincia dai prossimi voti.';
+                    return 'Fatto: si riparte dai prossimi voti.';
                   })}>Sì, ricomincia</button>
                   <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmReset(false)}>Annulla</button>
                 </div>
@@ -149,8 +150,8 @@ export function TasteSection({ profileId, every, onEvery, version }: {
             onEvery(next === RELEARN_EVERY ? undefined : next);
           }} />
         <small className="hint">
-          Dopo questi voti nuovi l'AI riscrive il riassunto e ridà il punteggio agli annunci da vedere e salvati, al
-          massimo una volta al giorno. 0 = mai (il riassunto resta com'è).
+          Dopo questo numero di voti nuovi l'AI aggiorna il riassunto, e i punteggi degli annunci da vedere e salvati lo
+          seguono. Con 0 è spento: i voti non cambiano i punteggi.
         </small>
       </label>
     </div>

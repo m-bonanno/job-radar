@@ -519,7 +519,7 @@ export const PROFILE_LIMITS = {
   digestHour: { min: 0, max: 23 },
   /** Days before suggesting a follow-up (0: never) */
   followUpDays: { min: 0, max: 60 },
-  /** «Riadatta i punteggi ogni N voti» (0: never) */
+  /** «Riadatta i punteggi ogni N voti» (0: the ratings don't change the scores) */
   relearnEvery: { min: 0, max: 100 },
 } as const;
 
@@ -635,8 +635,8 @@ export const RATING_NOTE_MAX = 200;
 /** «Riadatta i punteggi ogni N voti» when the profile doesn't say */
 export const RELEARN_EVERY = 10;
 
-/** A profile's «Riadatta i punteggi ogni N voti» (0: never) */
+/** A profile's «Riadatta i punteggi ogni N voti» (0: off, the ratings don't change the scores) */
 export const relearnEvery = (profile: { relearnEvery?: number }): number => profile.relearnEvery ?? RELEARN_EVERY;
 
-/** «Cosa ho imparato dai tuoi voti»: how many items each list may hold, and how long each one */
-export const TASTE_LIMITS = { items: 6, length: 160 } as const;
+/** «Cosa ho imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
+export const TASTE_LIMITS = { likes: 5, dislikes: 5, dealBreakers: 3, length: 160 } as const;

@@ -3,8 +3,7 @@ import {
   hidesEmployers, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
-  saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, stillQueued,
-  upsertJob,
+  saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
 } from './db.ts';
 import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
@@ -283,10 +282,10 @@ export function startPruning(): void {
       log('[backup] profiles:', err instanceof Error ? err.message : err);
     }
     try {
-      const { jobs, companies, about, places, areas, counters } = pruneOld();
-      if (jobs || companies || about || places || areas || counters) {
+      const { jobs, companies, about, places, areas, counters, ratings } = pruneOld();
+      if (jobs || companies || about || places || areas || counters || ratings) {
         log(`[prune] removed ${jobs} old jobs, ${companies} company lookups, ${about} company summaries, ${places} place lookups, `
-          + `${areas} area lookups, ${counters} past counters`);
+          + `${areas} area lookups, ${counters} past counters, ${ratings} old ratings`);
       }
       const retried = requeueErrors();
       if (retried) {
@@ -401,7 +400,7 @@ export async function runScorer(): Promise<never> {
     if ((await processMatch(next, scorerDeps)) === 'deferred') continue;
     const after = getMatch(job.id, profileId);
     // Out of the queue (scored, filtered or given up): one more done in the round. Put aside: not yet.
-    if (after && !stillQueued(job.id, profileId)) {
+    if (after && after.status !== 'pending') {
       if (round) round.done++;
       if (after.status === 'scored') {
         samples = addSample(samples, Date.now() - startedAt);
@@ -427,10 +426,8 @@ export interface MatchDeps {
 const scorerDeps: MatchDeps = {
   getProfile,
   source: (id) => sources.find((s) => s.id === id),
-  // Its LLM requests go before background work's (a posting scored again for what was learned goes with it); a
-  // later attempt on this match starts from another seed
-  judge: (job, profile, next) =>
-    withLlm({ priority: next.rescore ? 'background' : 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
+  // Its LLM requests go before background work's; a later attempt on this match starts from another seed
+  judge: (job, profile, next) => withLlm({ priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
   // The alert is sent in the background: a slow Telegram doesn't hold up the next job
   notify: (jobId, profile) => void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err)),
 };
@@ -448,7 +445,7 @@ export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> 
   // The workplace the card shows (the company with one site, the shop near the place the posting names, …)
   const distance = await storedDistance(job, profile);
   setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-  const taste = tasteFor(profile.id, getJob(job.id) ?? job);
+  const taste = tasteFor(profile, getJob(job.id) ?? job);
   const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance), undefined, taste);
   const score = await judge(check);
   const fits = score.score >= SCORE_OK && score.trust >= TRUST_MIN;

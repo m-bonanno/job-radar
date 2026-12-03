@@ -4,7 +4,7 @@ import { startBot } from './bot.ts';
 import { config, VERSION } from './config.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
-import { refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning, wakeScorer } from './pipeline.ts';
+import { refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
 import { startLearning } from './taste.ts';
@@ -33,7 +33,7 @@ startPolling();
 startPruning();
 startBot();
 startHealth();
-startLearning(wakeScorer);
+startLearning();
 startWorkplaces(listProfiles, () => scorerState === 'scoring' || !llmIdle());
 // The rules may have changed with this version: apply them to the jobs already found
 for (const profile of listProfiles()) {

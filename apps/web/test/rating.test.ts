@@ -5,7 +5,8 @@ import { load } from 'cheerio';
 import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
-  chipsFor, draftOf, fromLines, isEmptyTaste, sameDraft, starsText, tasteStatus, toggleReason, toLines, withStars,
+  chipsFor, draftOf, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus, toggleReason, toLines,
+  undoAfterRating, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
@@ -53,6 +54,76 @@ describe('the chips of «Perché?»', () => {
   });
 });
 
+describe('sending ratings', () => {
+  /** A fake request per wish, answered when the test says so */
+  function server() {
+    const sent: (string | null)[] = [];
+    const answers: (() => void)[] = [];
+    const post = (wish: string | null) => new Promise<void>((done) => {
+      sent.push(wish);
+      answers.push(done);
+    });
+    return { sent, post, answer: async () => {
+      answers.shift()!();
+      await new Promise((r) => setTimeout(r, 0));
+    } };
+  }
+
+  it('sends the newest only, one at a time: a choice made meanwhile waits, a third one replaces the second', async () => {
+    const s = server();
+    let idle = 0;
+    const send = latestOnly(s.post, () => idle++);
+    send('3 stelle');
+    send('4 stelle');
+    send('5 stelle');
+    assert.deepEqual(s.sent, ['3 stelle']);
+    await s.answer();
+    assert.deepEqual(s.sent, ['3 stelle', '5 stelle']);
+    await s.answer();
+    assert.equal(idle, 1);
+  });
+
+  it('takes the stars back after a rating on its way, never before it', async () => {
+    const s = server();
+    const send = latestOnly(s.post, () => undefined);
+    send('2 stelle');
+    send(null);
+    assert.deepEqual(s.sent, ['2 stelle']);
+    await s.answer();
+    assert.deepEqual(s.sent, ['2 stelle', null]);
+  });
+
+  it('stops at an error and says it', async () => {
+    let error: unknown;
+    const send = latestOnly(async () => {
+      throw new Error('Server non raggiungibile');
+    }, (err) => {
+      error = err;
+    });
+    send('1 stella');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal((error as Error).message, 'Server non raggiungibile');
+  });
+
+  it('leaves the «Non mi interessa» toast alone, showing the new chips only for its own posting', () => {
+    const hidden = match({ jobId: 'a', userState: 'hidden' });
+    const ratedOther = match({ jobId: 'b', rating: { stars: 4, reasons: [], note: '', at: '2026-12-01T10:00:00Z' } });
+    assert.equal(undoAfterRating(hidden, ratedOther), hidden);
+    assert.equal(undoAfterRating(null, ratedOther), null);
+    const why = { ...hidden, rating: { stars: null, reasons: ['far' as const], note: '', at: '2026-12-01T10:00:00Z' } };
+    assert.equal(undoAfterRating(hidden, why), why);
+  });
+});
+
+describe('what the ratings did to a score', () => {
+  it('says it on the card with the points, and nothing when they moved nothing', () => {
+    assert.equal(tasteLine({ tasteShift: 6, tasteNote: 'Simile agli studi medici che ti sono piaciuti.' }, 'Alex Prova'),
+      'Dai tuoi voti: Simile agli studi medici che ti sono piaciuti (+6 punti)');
+    assert.equal(tasteLine({ tasteShift: -1, tasteNote: '' }, 'Alex Prova'), 'Dai tuoi voti: simile ad annunci che non ti sono piaciuti (−1 punto)');
+    assert.equal(tasteLine({ tasteShift: 0, tasteNote: 'x' }, 'Alex Prova'), null);
+  });
+});
+
 describe('what the AI learned', () => {
   const taste = (t: Partial<Taste>): Taste => ({
     summary: null, builtFrom: 0, updatedAt: null, edited: false, ratings: 0, newSince: 0, learning: false, rescoredAt: null, ...t,
@@ -69,7 +140,7 @@ describe('what the AI learned', () => {
       'Imparato da 12 voti · si aggiorna tra 1 voto.');
     assert.equal(tasteStatus(taste({ summary: some, builtFrom: 12, edited: true, ratings: 22, newSince: 10 }), 10),
       'Imparato da 12 voti, con le tue correzioni · si aggiorna a breve.');
-    assert.equal(tasteStatus(taste({ summary: some, ratings: 1, newSince: 1 }), 0), 'Scritto da te · aggiornamento automatico spento.');
+    assert.equal(tasteStatus(taste({ summary: some, ratings: 1, newSince: 1 }), 0), 'Scritto da te · spento: i voti non cambiano i punteggi.');
     assert.match(tasteStatus(taste({ ratings: 30, learning: true }), 10), /sta aggiornando/);
   });
 
@@ -108,6 +179,8 @@ describe('the stars on a card, for the keyboard and screen readers', () => {
     assert.equal($('input:checked').attr('value'), '2');
     assert.equal($('.star.on').length, 2);
     assert.equal($('.rate-why').text(), 'Troppo lontano, Orari / turni');
+    // A real toggle: it says whether «Perché?» is open, and names what it opens
     assert.equal($('.rate-why').attr('aria-expanded'), 'false');
+    assert.ok($('.rate-why').attr('aria-controls'));
   });
 });

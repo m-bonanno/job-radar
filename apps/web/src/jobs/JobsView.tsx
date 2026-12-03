@@ -16,6 +16,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
+import { undoAfterRating } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 
@@ -109,6 +110,11 @@ export function JobsView(props: {
   const change = useCallback((m: Match) => {
     onChange(m);
     setUndo(m.userState === 'hidden' ? m : null);
+  }, [onChange]);
+  // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
+  const rated = useCallback((m: Match) => {
+    onChange(m);
+    setUndo((u) => undoAfterRating(u, m));
   }, [onChange]);
   // The toast waits while the pointer or the focus is on it
   const [pausedFor, setPausedFor] = useState<string | null>(null);
@@ -227,7 +233,7 @@ export function JobsView(props: {
   const row = (m: Match, before: ReactNode, after: ReactNode) => (
     <Fragment key={m.jobId}>
       {before}
-      <JobCard m={m} profile={profile} onChange={change} isNew={isNew(m)} onOpen={keep} now={now}
+      <JobCard m={m} profile={profile} onChange={change} onRated={rated} isNew={isNew(m)} onOpen={keep} now={now}
         startOpen={m.jobId === props.open} />
       {after}
     </Fragment>
@@ -373,7 +379,7 @@ export function JobsView(props: {
           onFocus={() => setPausedFor(undo.jobId)} onBlur={() => setPausedFor(null)}>
           <span aria-hidden="true">{hiddenText(undo)}</span>
           <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
-          <HideWhy m={undo} onChange={change} />
+          <HideWhy m={undo} onChange={rated} />
         </div>
       )}
 

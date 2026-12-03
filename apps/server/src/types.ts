@@ -53,9 +53,15 @@ export interface Score {
   roles: string[];
   /** Set by the rules (judge.ts): the employer is left unnamed by a publisher that may not do so («Azienda non indicata») */
   anonymous?: boolean;
+  /** The score before the profile's ratings moved it (the AI and the rules); missing: the same as `score` */
+  fit?: number;
+  /** `score` minus `fit`: what the ratings moved (judge.ts tasteMove) */
+  tasteShift?: number;
+  /** Why, for the card only (never in `reasons` or `redFlags`, which Telegram shows) */
+  tasteNote?: string;
 }
 
-/** A posting the profile rated, as the scoring prompt and the summary are told of it (its snapshot: ratings table) */
+/** A posting the profile rated, as the taste question and the summary are told of it (its snapshot: ratings table) */
 export interface RatedPosting {
   title: string;
   employer: string | null;
@@ -72,7 +78,7 @@ export interface RatedPosting {
   note: string;
 }
 
-/** What the scoring prompt is told of the person's taste: the summary and the rated postings most like this one */
+/** What the taste question is told of the person's taste: the summary and the rated postings most like this one */
 export interface TastePrompt {
   summary: TasteSummary | null;
   examples: RatedPosting[];
