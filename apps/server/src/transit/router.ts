@@ -21,6 +21,8 @@ export const BUFFER = 2;
 /** Arrive this many minutes before the start of work */
 export const EARLY = 5;
 const MAX_BUSES = 3;
+/** Walking all the way is offered up to this many km of road */
+const WALK_ALL_KM = 2;
 /** Second search with walks up to this (km), so that a slightly later arrival with much less walking is offered */
 const SHORT_WALK_KM = 0.6;
 /** A change "costs" this many minutes when choosing the recommended itinerary */
@@ -398,17 +400,36 @@ export interface RouteQuery {
   date: string;
 }
 
+/** Walking all the way, when it is short (WALK_ALL_KM of road at most) */
+function walkAllTheWay(q: RouteQuery, target: number): Itinerary | undefined {
+  const direct = walkKm(q.from, q.to);
+  if (direct > WALK_ALL_KM) return undefined;
+  const minutes = walkMinutes(direct);
+  const leave = q.mode === 'arrive' ? target - minutes : q.time;
+  const meters = Math.round(direct * 100) * 10;
+  const it: Itinerary = {
+    legs: [{ kind: 'walk', from: q.from.label, to: q.to.label, minutes, meters }],
+    leave: fmt(leave), arrive: fmt(leave + minutes), minutes, transfers: 0, walkMeters: meters,
+  };
+  meta.set(it, { leave, arrive: leave + minutes, firstTrip: -1, lastTrip: -1 });
+  return it;
+}
+
 /**
  * Itineraries for one query: the best ones (fewer changes vs better time), then up to two
- * more with an earlier bus ("arrive") or a later one ("depart"). Sorted by leaving time.
+ * more with an earlier bus ("arrive") or a later one ("depart"), and walking all the way when it
+ * is short (recommended when it beats the buses). Sorted by leaving time.
  */
 export function route(net: Network, q: RouteQuery): { itineraries: Itinerary[]; note?: string } {
-  const g = graph(net, q.day, q.date);
-  if (!g.trips.length) return { itineraries: [], note: 'Nessuna corsa in orario per questo giorno.' };
-  if (!access(g, q.from).size) return { itineraries: [], note: `Nessuna fermata entro ${ACCESS_KM.toLocaleString('it-IT')} km a piedi dalla partenza.` };
-  if (!access(g, q.to).size) return { itineraries: [], note: `Nessuna fermata entro ${ACCESS_KM.toLocaleString('it-IT')} km a piedi dall'arrivo.` };
-
   const target = q.mode === 'arrive' ? q.time - EARLY : q.time;
+  const walking = walkAllTheWay(q, target);
+  const g = graph(net, q.day, q.date);
+  const noBus = !g.trips.length ? 'Nessuna corsa in orario per questo giorno.'
+    : !access(g, q.from).size ? `Nessuna fermata entro ${ACCESS_KM.toLocaleString('it-IT')} km a piedi dalla partenza.`
+    : !access(g, q.to).size ? `Nessuna fermata entro ${ACCESS_KM.toLocaleString('it-IT')} km a piedi dall'arrivo.`
+    : undefined;
+  if (noBus) return walking ? { itineraries: [{ ...walking, best: true }] } : { itineraries: [], note: noBus };
+
   // Earliest arrival alone favours long walks: search again with shorter walks and pick by a cost
   // where walking and changes count extra
   const both = (time: number) => [...search(g, q.from, q.to, time, q.mode), ...search(g, q.from, q.to, time, q.mode, SHORT_WALK_KM)];
@@ -437,22 +458,11 @@ export function route(net: Network, q: RouteQuery): { itineraries: Itinerary[]; 
     out.push(next);
   }
 
+  // Walking all the way competes too: when the stops near home and near work are about the same ones, no bus links
+  // them and the search, which needs a bus, goes through the centre and back
+  if (walking) out.push(walking);
   // The recommended one, all things counted (an earlier direct bus can beat a later one with a change)
   const best = cheapest(out);
-
-  // Walking all the way, when it is short
-  const direct = walkKm(q.from, q.to);
-  if (direct <= 2) {
-    const minutes = walkMinutes(direct);
-    const leave = q.mode === 'arrive' ? target - minutes : q.time;
-    const meters = Math.round(direct * 100) * 10;
-    const it: Itinerary = {
-      legs: [{ kind: 'walk', from: q.from.label, to: q.to.label, minutes, meters }],
-      leave: fmt(leave), arrive: fmt(leave + minutes), minutes, transfers: 0, walkMeters: meters,
-    };
-    meta.set(it, { leave, arrive: leave + minutes, firstTrip: -1, lastTrip: -1 });
-    out.push(it);
-  }
 
   // Dropped: an option that another one beats (leaves at about the same time or later, arrives
   // no later, costs less)

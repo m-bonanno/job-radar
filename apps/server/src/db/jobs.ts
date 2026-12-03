@@ -1,7 +1,7 @@
 import { isExcerptText, isPartTime } from '../../../../shared/rules.ts';
 import type { JobFacts } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
-import { normalize, textKey, townOf } from '../text.ts';
+import { dedupKey, normalize, textKey } from '../text.ts';
 import type { RawJob, SourceId } from '../types.ts';
 import { daysAgo, now } from './clock.ts';
 import { db } from './connection.ts';
@@ -13,15 +13,6 @@ import { requeueMatch } from './matches.ts';
 const DEDUP_DAYS = 30;
 /** Characters a duplicate's whole text must add to its twin's excerpt to replace it (not just formatting) */
 const TWIN_TEXT_GAIN = 200;
-
-/**
- * Same title, company and town = the same opening. Without a company nothing is merged (two "Commesso/a"
- * postings by unnamed shops are different jobs); the town keeps a chain's branches apart.
- */
-export function dedupKey(job: RawJob): string {
-  if (!job.company?.trim()) return `${job.source}:${job.sourceId}`;
-  return `${normalize(job.title)}|${normalize(job.company)}|${townOf(job.location)}`;
-}
 
 export interface JobRow {
   id: string;
@@ -71,9 +62,9 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
     return { row: getJob(id)!, isNew: false };
   }
 
-  // Same title and company seen recently (on another source, or reposted): a duplicate.
+  // Same title and company seen recently (on another source, or reposted): a duplicate (dedupKey).
   // Older twins don't count: a job reposted months later is a new opening.
-  const key = dedupKey(job);
+  const key = dedupKey(id, job.title, job.company, job.location);
   const since = daysAgo(DEDUP_DAYS);
   const columns = `id, full_text, length(trim(coalesce(description, ''))) AS len`;
   const opening = textKey(job.title, job.location, job.description);

@@ -27,6 +27,39 @@ export function mentionsPlace(text: string, place: string): boolean {
 /** The town a location starts with ("Rho" of "Rho (MI)", "Rho, Lombardia", "Rho · Ibrido"), normalized */
 export const townOf = (location: string | null | undefined): string => normalize((location ?? '').split(/[,(·]/)[0] ?? '');
 
+/** Words a company's name carries on one job site and not on another: legal forms, the country */
+const COMPANY_EXTRAS = new Set(['srl', 'srls', 'spa', 'snc', 'sas', 'sa', 'italia', 'italy']);
+
+/** A company's name without them, normalized ("Eurospin Italia S.p.A." -> "eurospin"); the whole name if nothing is left */
+export function companyCore(company: string): string {
+  const name = normalize(company);
+  const core = name.replace(/(?:^| )(?:s r l s|s r l|s p a|s n c|s a s)(?= |$)/g, ' ')
+    .split(' ').filter((w) => w && !COMPANY_EXTRAS.has(w)).join(' ');
+  return core || name;
+}
+
+/** A job title without the province code some job sites add at the end ("… Perugia (PG)"), normalized */
+export const titleCore = (title: string): string => normalize(title.replace(/\s*\(\s*[A-Za-z]{2}\s*\)\s*$/, ''));
+
+/**
+ * Where a job is, to tell copies of a posting apart: its town, or for remote work the country it is open to
+ * ("Da remoto · Bardi, Italy" -> "da remoto italy": a company's same remote role for another country is another opening)
+ */
+function placeKey(location: string | null | undefined): string {
+  const remote = /^Da remoto(?: · (.*))?$/s.exec(location ?? '');
+  return remote ? normalize(`da remoto ${(remote[1] ?? '').split(/[,;]/).at(-1)}`) : townOf(location);
+}
+
+/**
+ * Same title, company and place = the same opening (another job site's copy, or the same posting seen again), however
+ * each site writes the province or the company's legal form. Without a company nothing is merged (two "Commesso/a"
+ * postings by unnamed shops are different jobs): the key is the job's own `id`. The town keeps a chain's branches apart.
+ */
+export function dedupKey(id: string, title: string, company: string | null | undefined, location: string | null | undefined): string {
+  if (!company?.trim()) return id;
+  return `${titleCore(title)}|${companyCore(company)}|${placeKey(location)}`;
+}
+
 /**
  * Opening words compared by textKey: a Jooble snippet (about 270 characters) holds 31-45; fewer would take a
  * publisher's standard opening and the title for the posting ("This position is listed on behalf of a partner…")

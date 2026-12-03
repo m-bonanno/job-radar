@@ -46,8 +46,9 @@ channel is a mock (nothing was sent).</sub>
   [Adzuna](https://developer.adzuna.com) (official API, free keys). LinkedIn can be switched on but is off by
   default (see [Sources](#sources)). Subito, Bakeca and Indeed block automated programs: they are never read.
 - **Filters**: accepted and excluded areas (nearby districts and towns suggested from OpenStreetMap), words to
-  avoid, remote jobs abroad, duplicates across sources (also the same text, title and town under another name: a
-  job board's copy of a company's posting is listed and sent once).
+  avoid, remote jobs abroad, duplicates across sources (the same title, company and town however each site writes
+  the province or the legal form, «Rossi S.r.l.» or «Rossi Italia»; also the same text, title and town under another
+  name: a job board's copy of a company's posting is listed and sent once).
 - **Evaluation by the local AI** (llama.cpp): fit 0-100 in words, reasons, problems, roles, how genuine the posting
   looks; pay, contract, hours, collective agreement (CCNL), experience and perks read from the text. A posting that
   doesn't name the employer, from someone who isn't an authorised employment agency or a public body, is marked
@@ -89,6 +90,8 @@ channel is a mock (nothing was sent).</sub>
   most transport companies publish) or from Perugia's PDF timetables (see [Bus routes](#bus-routes-come-arrivare));
   hidden when there are no timetables. A posting that names only the town gets «circa» the distance and the bus to
   its centre: for another town, and for your own when home is 3 km or more from its centre (an outlying village).
+  When walking all the way (up to 2 km) beats the buses, it is the recommended way and the card says «🚶 13 min a
+  piedi»: near home, a bus trip may otherwise go through the centre and back.
 
 ## Try it in two minutes
 

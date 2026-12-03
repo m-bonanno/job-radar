@@ -121,6 +121,13 @@ describe('database', () => {
     assert.equal(db.upsertJob(raw(356, { company: 'Alfa Srl', title, location: 'Pavia (PV)', description: opening })).row.duplicate_of, pavia.id);
   });
 
+  it('takes a copy with the province in the title or another legal form of the company for the same posting', () => {
+    const title = 'Addetti/e vendita reparto pescheria - Punto vendita di Rho';
+    const first = db.upsertJob(raw(360, { source: 'adzuna', company: 'Market Italia', title, location: 'Rho, Lombardia' })).row;
+    assert.equal(db.upsertJob(raw(361, { source: 'jooble', company: 'Market', title: `${title.toUpperCase()} (MI)`, location: 'Rho' })).row.duplicate_of,
+      first.id);
+  });
+
   it('splits the queue into ready postings and ones waiting for a source or for the AI', () => {
     const ids = [400, 401, 402, 403].map((n) => db.upsertJob(raw(n, { title: `Coda ${n}`, company: `Coda ${n}` })).row.id);
     for (const id of ids) db.createMatch(id, 'q', 'q', null);

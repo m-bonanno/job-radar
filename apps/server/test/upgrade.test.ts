@@ -14,10 +14,24 @@ const dbPath = resolve(dir, 'job-radar.db');
 const fixture = readFileSync(new URL('./fixtures/db-v1.sql', import.meta.url), 'utf8');
 const old = new DatabaseSync(dbPath);
 old.exec(fixture);
-// Rows the one-time updates of steps 6, 7 and 9 are for: a company without company_norm, a job without part_time, an
+// Rows the one-time updates of steps 6, 7, 9 and 11 are for: a company without company_norm, a job without part_time, an
 // application marked before the follow-up existed, a role label from before the "/a" forms, jobs the filters
-// discarded with the reason as text only, a job of yesterday with a text long enough for its text_key
+// discarded with the reason as text only, a job of yesterday with a text long enough for its text_key, copies of a
+// posting stored before their key was the same (the province in the title, the company's legal form)
+const daysAgoIso = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 old.exec(`
+  INSERT INTO jobs (id, source, source_id, title, company, location, url, dedup_key, first_seen_at)
+  VALUES ('adzuna:v11-1', 'adzuna', 'v11-1', 'Commesso/a reparto pescheria - Punto vendita di Rho', 'Market Italia', 'Rho, Lombardia',
+          'https://example.com/v11-1', 'commesso a reparto pescheria punto vendita di rho|market italia|rho', '${daysAgoIso(2)}'),
+         ('jooble:v11-2', 'jooble', 'v11-2', 'COMMESSO/A REPARTO PESCHERIA - Punto Vendita di RHO (MI)', 'Market', 'Rho',
+          'https://example.com/v11-2', 'commesso a reparto pescheria punto vendita di rho mi|market|rho', '${daysAgoIso(1)}'),
+         ('jooble:v11-3', 'jooble', 'v11-3', 'COMMESSO/A REPARTO PESCHERIA - Punto Vendita di RHO (MI)', 'Market S.p.A.', 'Rho (MI)',
+          'https://example.com/v11-3', 'commesso a reparto pescheria punto vendita di rho mi|market s p a|rho', '${daysAgoIso(1)}');
+  INSERT INTO matches (job_id, profile_id, query, status, score, user_state, created_at)
+  VALUES ('adzuna:v11-1', 'example', 'commesso', 'scored', 60, 'new', '${daysAgoIso(2)}'),
+         ('jooble:v11-2', 'example', 'commesso', 'scored', 55, 'new', '${daysAgoIso(1)}'),
+         ('jooble:v11-3', 'example', 'commesso', 'scored', 58, 'saved', '${daysAgoIso(1)}');
+
   INSERT INTO jobs (id, source, source_id, title, company, location, description, url, dedup_key, first_seen_at)
   VALUES ('freehire:v1-5', 'freehire', 'v1-5', 'Impiegato/a', 'Viola srl', 'Rho (MI)',
           'Studio in centro cerca un/a impiegato/a per accoglienza, telefono, agenda degli appuntamenti, archivio delle pratiche e prima nota, con contratto a tempo determinato, orario part-time dal lunedì al venerdì.',
@@ -117,6 +131,19 @@ describe('updating an old database', () => {
       url: 'https://example.com/v9-1',
     });
     assert.equal(copy.row.duplicate_of, 'freehire:v1-5');
+  });
+
+  it('merges copies of a posting stored with the province or the company written another way (step 11), unless one was used', () => {
+    const job = (id: string) => db.db.prepare('SELECT dedup_key, duplicate_of FROM jobs WHERE id = ?').get(id) as { dedup_key: string; duplicate_of: string | null };
+    const key = 'commesso a reparto pescheria punto vendita di rho|market|rho';
+    assert.deepEqual({ ...job('adzuna:v11-1') }, { dedup_key: key, duplicate_of: null });
+    // Never looked at: a duplicate now, its match gone (the first copy's stays)
+    assert.deepEqual({ ...job('jooble:v11-2') }, { dedup_key: key, duplicate_of: 'adzuna:v11-1' });
+    assert.equal(db.getMatch('jooble:v11-2', 'example'), undefined);
+    assert.equal(db.getMatch('adzuna:v11-1', 'example')?.score, 60);
+    // Saved: left as it was
+    assert.deepEqual({ ...job('jooble:v11-3') }, { dedup_key: key, duplicate_of: null });
+    assert.equal(db.getMatch('jooble:v11-3', 'example')?.userState, 'saved');
   });
 
   it('ends with the same schema a new database gets', () => {

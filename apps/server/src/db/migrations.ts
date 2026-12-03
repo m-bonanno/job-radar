@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isPartTime, ROLE_RENAMES } from '../../../../shared/rules.ts';
-import { normalize, textKey } from '../text.ts';
+import { dedupKey, normalize, textKey } from '../text.ts';
 
 // The schema as numbered steps: a database is at the step in its PRAGMA user_version, and each start runs the
 // steps after it once, in order, each inside a transaction (an existing database is copied first:
@@ -292,6 +292,51 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       for (const r of rows) {
         const key = textKey(r.title, r.location, r.description);
         if (key) set.run(key, r.id);
+      }
+    },
+  },
+  {
+    version: 10,
+    name: 'walking can beat the bus',
+    up: (db) => {
+      // The card's travel minutes may be on foot (walking all the way is the recommended way). The ones stored so far
+      // never considered it: computed again (workplace.ts) by forgetting what they were computed for
+      addColumn(db, 'matches', 'bus_walk', 'INTEGER NOT NULL DEFAULT 0');
+      db.exec('UPDATE matches SET bus_key = NULL WHERE bus_key IS NOT NULL');
+    },
+  },
+  {
+    version: 11,
+    name: 'the same posting with its title or company written another way',
+    up: (db) => {
+      // The key leaves out the province code at the end of a title and the company's legal form or «Italia» (dedupKey);
+      // some stored before the town was in it have none. Every key is written again, so the next copy finds them.
+      const rows = db.prepare('SELECT id, title, company, location, duplicate_of, first_seen_at FROM jobs ORDER BY first_seen_at, id')
+        .all() as { id: string; title: string; company: string | null; location: string | null; duplicate_of: string | null; first_seen_at: string }[];
+      const setKey = db.prepare('UPDATE jobs SET dedup_key = ? WHERE id = ?');
+      const matchesOf = db.prepare('SELECT profile_id, user_state, telegram_message_id FROM matches WHERE job_id = ?');
+      const hasMatch = db.prepare('SELECT 1 FROM matches WHERE job_id = ? AND profile_id = ?');
+      const merge = db.prepare('UPDATE jobs SET duplicate_of = ? WHERE id = ?');
+      const drop = db.prepare('DELETE FROM matches WHERE job_id = ?');
+      // Copies already stored become duplicates of the first one, as a new copy would (within the 30 days jobs.ts
+      // looks back), when nobody saw them: each of their matches still «new», never sent to Telegram, and the first
+      // copy has one for the same profile. Else they stay (a later copy would otherwise give the first one a new
+      // match, scored and maybe sent again).
+      const first = new Map<string, { id: string; at: number }>();
+      for (const r of rows) {
+        const key = dedupKey(r.id, r.title, r.company, r.location);
+        setKey.run(key, r.id);
+        if (r.duplicate_of !== null || key === r.id) continue;
+        const at = Date.parse(r.first_seen_at);
+        const head = first.get(key);
+        if (!head || at - head.at > 30 * 86_400_000) {
+          first.set(key, { id: r.id, at });
+          continue;
+        }
+        const matches = matchesOf.all(r.id) as { profile_id: string; user_state: string; telegram_message_id: number | null }[];
+        if (!matches.every((m) => m.user_state === 'new' && m.telegram_message_id === null && hasMatch.get(head.id, m.profile_id))) continue;
+        drop.run(r.id);
+        merge.run(head.id, r.id);
       }
     },
   },
