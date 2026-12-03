@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ALBO_AGENCIES, ALBO_DATE } from '../../../shared/agencies.ts';
-import { agencyKey } from '../../../shared/rules.ts';
+import { agencyKey, HARVEST_POSTINGS } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { alboNames, snapshotKeys, snapshotSource, type AlboEntry } from '../src/albo.ts';
 import { createMatch, db, saveFacts, upsertJob } from '../src/db.ts';
-import { requeueAuthorized } from '../src/pipeline.ts';
+import { requeueUnnamed } from '../src/pipeline.ts';
 import type { Profile } from '../src/types.ts';
 
 // The snapshot of the ministry's Albo informatico (`npm run albo:update`) and what it changes. Invented names, except
@@ -55,29 +55,69 @@ describe('the snapshot', () => {
   });
 });
 
-describe('postings judged «Azienda non indicata» before their publisher was known as authorized', () => {
+describe('postings judged before the rules about unnamed employers changed for them', () => {
   const profile = { id: 'p' } as Profile;
-  const scoredAnonymous = (id: string, company: string) => {
+  const text = 'Per azienda cliente cerchiamo una persona per la contabilità. ';
+  /** A posting published for a client it doesn't name, scored: «Azienda non indicata» (anonymous) by default */
+  const scored = (id: string, company: string, o: { source?: 'freehire' | 'jooble' | 'adzuna'; description?: string; anonymous?: number; trust?: number } = {}) => {
     const { row } = upsertJob({
-      source: 'freehire', sourceId: id, title: 'Impiegato/a amministrativo/a', company, location: 'Rho (MI)',
-      description: 'Per azienda cliente cerchiamo una persona per la contabilità. '.repeat(6), url: `https://example.com/${id}`,
+      source: o.source ?? 'freehire', sourceId: id, title: `Impiegato/a amministrativo/a ${id}`, company, location: 'Rho (MI)',
+      description: o.description ?? text.repeat(6), url: `https://example.com/${id}`,
     });
-    // Published for a client it doesn't name
     saveFacts(row.id, { intermediary: true, employer: null } as unknown as JobFacts, 1);
     createMatch(row.id, 'p', 'impiegato', null);
-    db.prepare(`UPDATE matches SET status = 'scored', score = 70, trust = 60, anonymous = 1 WHERE job_id = ?`).run(row.id);
+    db.prepare(`UPDATE matches SET status = 'scored', score = 70, trust = ?, anonymous = ? WHERE job_id = ?`)
+      .run(o.trust ?? 60, o.anonymous ?? 1, row.id);
     return row.id;
   };
   const status = (jobId: string) => (db.prepare('SELECT status FROM matches WHERE job_id = ?').get(jobId) as { status: string }).status;
+  /** Scored again as the rules now say (the trust and the flag they give) */
+  const judged = (jobId: string, trust: number, anonymous: number) =>
+    db.prepare(`UPDATE matches SET status = 'scored', trust = ?, anonymous = ? WHERE job_id = ?`).run(trust, anonymous, jobId);
+  /** `n` more postings by a publisher, not matched to the profile: they only count */
+  const postings = (company: string, n: number) => {
+    for (let i = 0; i < n; i++) {
+      upsertJob({ source: 'freehire', sourceId: `${company}-${i}`, title: `Addetto/a ${i}`, company, location: 'Rho (MI)', url: `https://example.com/${company}/${i}` });
+    }
+  };
 
-  it('are scored again at startup when the publisher is in the Albo; the others stay', () => {
+  it('scores again the ones whose publisher is in the Albo now; the others stay', () => {
     // In the committed snapshot, not in the hand-written list of agencies
-    const authorized = scoredAnonymous('albo-1', 'Chebellavoro S.r.l.');
-    const unknown = scoredAnonymous('albo-2', 'Selezioni Rapide Ltd');
-    assert.equal(requeueAuthorized(profile), 1);
+    const authorized = scored('albo-1', 'Chebellavoro S.r.l.');
+    const unknown = scored('albo-2', 'Selezioni Rapide Ltd');
+    assert.equal(requeueUnnamed(profile), 1);
     assert.equal(status(authorized), 'pending');
     assert.equal(status(unknown), 'scored');
     // Already queued: the next start leaves it alone
-    assert.equal(requeueAuthorized(profile), 0);
+    assert.equal(requeueUnnamed(profile), 0);
+    judged(authorized, 80, 0);
+  });
+
+  it('scores again «Azienda non indicata» on what is known now to be an excerpt (Adzuna\'s 500 characters), once', () => {
+    const cut = scored('adzuna-1', 'Ricerche Lampo', { source: 'adzuna', description: `${text.repeat(8).slice(0, 499)}…` });
+    assert.equal(requeueUnnamed(profile), 1);
+    assert.equal(status(cut), 'pending');
+    // Judged as an excerpt: capped, not «Azienda non indicata»
+    judged(cut, 69, 0);
+    assert.equal(requeueUnnamed(profile), 0);
+  });
+
+  it('scores again the postings of a publisher collecting CVs that aren\'t «Sospetto» yet, its excerpts too once its whole postings hide the employer', () => {
+    // Judged when it had few postings: a whole one «Azienda non indicata», an excerpt only capped
+    const whole = scored('harvest-1', 'Selezioni Ovunque');
+    const excerpt = scored('harvest-2', 'Selezioni Ovunque', { source: 'jooble', description: text.repeat(4), anonymous: 0, trust: 69 });
+    // Another publisher with only excerpts: nothing says its whole postings hide the employer
+    const onlyCut = scored('harvest-3', 'Annunci Veloci', { source: 'jooble', description: text.repeat(4), anonymous: 0, trust: 69 });
+    assert.equal(requeueUnnamed(profile), 0);
+    postings('Selezioni Ovunque', HARVEST_POSTINGS);
+    postings('Annunci Veloci', HARVEST_POSTINGS);
+    assert.equal(requeueUnnamed(profile), 2);
+    assert.equal(status(whole), 'pending');
+    assert.equal(status(excerpt), 'pending');
+    assert.equal(status(onlyCut), 'scored');
+    // «Sospetto» now: left alone at the next start
+    judged(whole, 35, 1);
+    judged(excerpt, 35, 1);
+    assert.equal(requeueUnnamed(profile), 0);
   });
 });

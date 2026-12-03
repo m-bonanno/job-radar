@@ -14,10 +14,14 @@ const dbPath = resolve(dir, 'job-radar.db');
 const fixture = readFileSync(new URL('./fixtures/db-v1.sql', import.meta.url), 'utf8');
 const old = new DatabaseSync(dbPath);
 old.exec(fixture);
-// Rows the one-time updates of steps 6 and 7 are for: a company without company_norm, a job without part_time, an
+// Rows the one-time updates of steps 6, 7 and 9 are for: a company without company_norm, a job without part_time, an
 // application marked before the follow-up existed, a role label from before the "/a" forms, jobs the filters
-// discarded with the reason as text only
+// discarded with the reason as text only, a job of yesterday with a text long enough for its text_key
 old.exec(`
+  INSERT INTO jobs (id, source, source_id, title, company, location, description, url, dedup_key, first_seen_at)
+  VALUES ('freehire:v1-5', 'freehire', 'v1-5', 'Impiegato/a', 'Viola srl', 'Rho (MI)',
+          'Studio in centro cerca un/a impiegato/a per accoglienza, telefono, agenda degli appuntamenti, archivio delle pratiche e prima nota, con contratto a tempo determinato, orario part-time dal lunedì al venerdì.',
+          'https://example.com/v1-5', 'impiegato a|viola|rho', '${new Date(Date.now() - 86_400_000).toISOString()}');
   INSERT INTO jobs (id, source, source_id, title, company, location, url, contract, dedup_key, first_seen_at)
   VALUES ('freehire:v1-2', 'freehire', 'v1-2', 'Addetta accoglienza', 'Bianchi & Figli', 'Rho (MI)',
           'https://freehire.me/api/v1/go/v1-2?src=web', 'Part-time 20 ore', 'addetta accoglienza|bianchi figli|rho',
@@ -99,6 +103,20 @@ describe('updating an old database', () => {
 
   it('gives the matches scored before an unset «Azienda non indicata» (step 8)', () => {
     assert.equal(db.getMatch('freehire:v1-1', 'example')?.anonymous, false);
+  });
+
+  it('gives the jobs stored before their text key (step 9), so a copy under another name is found', () => {
+    const key = (id: string) => (db.db.prepare('SELECT text_key FROM jobs WHERE id = ?').get(id) as { text_key: string | null }).text_key;
+    assert.match(key('freehire:v1-5') ?? '', /^impiegato a\|rho\|studio in centro cerca /);
+    // Too short to tell
+    assert.equal(key('freehire:v1-3'), null);
+    const copy = db.upsertJob({
+      source: 'jooble', sourceId: 'v9-1', title: 'Impiegato/a', company: 'Bacheca Lavoro', location: 'Rho',
+      description: '...Studio in centro cerca un/a impiegato/a per accoglienza, telefono, agenda degli appuntamenti, archivio delle pratiche '
+        + 'e prima nota, con contratto a tempo determinato, orario part-time dal lunedì al venerdì.',
+      url: 'https://example.com/v9-1',
+    });
+    assert.equal(copy.row.duplicate_of, 'freehire:v1-5');
   });
 
   it('ends with the same schema a new database gets', () => {

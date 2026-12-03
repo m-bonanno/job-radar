@@ -1,4 +1,4 @@
-import { COMPANY_WINDOW_DAYS, SCORE_OK } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, isExcerptText, SCORE_OK } from '../../../../shared/rules.ts';
 import type { CompanyInfo, CompanyRefreshScope } from '../../../../shared/types.ts';
 import { normalize } from '../text.ts';
 import { now } from './clock.ts';
@@ -43,6 +43,21 @@ export function companyPostings(company: string, days = COMPANY_WINDOW_DAYS): { 
     `SELECT title, location FROM jobs WHERE company_norm = ? AND first_seen_at >= ? AND duplicate_of IS NULL
      ORDER BY first_seen_at DESC LIMIT 30`,
   ).all(normalize(company), since) as { title: string; location: string | null }[];
+}
+
+/**
+ * Did this publisher leave the employer unnamed in one of its whole postings (not an excerpt) in the last `days`
+ * days? The rules judged it so (matches.anonymous): then the part a job site cut off its excerpts can't be where it
+ * names them (judge.ts)
+ */
+export function hidesEmployers(publisher: string, days = COMPANY_WINDOW_DAYS): boolean {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const rows = db.prepare(
+    `SELECT j.source, j.full_text, length(trim(coalesce(j.description, ''))) AS len FROM jobs j
+     WHERE j.company_norm = ? AND j.first_seen_at >= ? AND j.duplicate_of IS NULL
+       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND m.anonymous = 1)`,
+  ).all(normalize(publisher), since) as { source: string; full_text: number; len: number }[];
+  return rows.some((r) => r.full_text === 1 || !isExcerptText(r.source, r.len));
 }
 
 /**

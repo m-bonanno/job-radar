@@ -68,7 +68,7 @@ export class LlmTransientError extends Error {}
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
-export const PROMPT_VERSION = 6;
+export const PROMPT_VERSION = 7;
 
 /**
  * Text written by others (postings, web pages) goes inside tags; lines that imitate our own section

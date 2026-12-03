@@ -46,7 +46,8 @@ channel is a mock (nothing was sent).</sub>
   [Adzuna](https://developer.adzuna.com) (official API, free keys). LinkedIn can be switched on but is off by
   default (see [Sources](#sources)). Subito, Bakeca and Indeed block automated programs: they are never read.
 - **Filters**: accepted and excluded areas (nearby districts and towns suggested from OpenStreetMap), words to
-  avoid, remote jobs abroad, duplicates across sources.
+  avoid, remote jobs abroad, duplicates across sources (also the same text, title and town under another name: a
+  job board's copy of a company's posting is listed and sent once).
 - **Evaluation by the local AI** (llama.cpp): fit 0-100 in words, reasons, problems, roles, how genuine the posting
   looks; pay, contract, hours, collective agreement (CCNL), experience and perks read from the text. A posting that
   doesn't name the employer, from someone who isn't an authorised employment agency or a public body, is marked
@@ -55,7 +56,8 @@ channel is a mock (nothing was sent).</sub>
   lavoro](https://www.lavoro.gov.it/strumenti-e-servizi/pagine/albo-nazionale-delle-agenzie-il-lavoro) kept in
   `shared/agencies.ts` (`npm run albo:update` refreshes it), plus those quoting their authorisation in the posting.
   «Sospetto» (hidden, never sent) is kept for real warning signs: a fee to pay, commission-only pay, text aimed at the
-  AI, or a publisher with 20 or more postings in three weeks that never say for whom.
+  AI, or a publisher with 20 or more postings in three weeks that never say for whom (its excerpts too, once its
+  whole postings show it: a job site's cut text alone may have left out the name).
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay.
 - **Who the employer is**: its website (from the posting's email or links) and its Wikipedia page; for the postings
   that fit (score from 50, not «Sospetto») also, with an optional [Brave Search](https://brave.com/search/api/) key,

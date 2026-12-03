@@ -1,13 +1,14 @@
 import { isExcerptText, isPartTime } from '../../../../shared/rules.ts';
 import type { JobFacts } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
-import { normalize } from '../text.ts';
+import { normalize, textKey, townOf } from '../text.ts';
 import type { RawJob, SourceId } from '../types.ts';
 import { daysAgo, now } from './clock.ts';
 import { db } from './connection.ts';
 import { requeueMatch } from './matches.ts';
 
-// The postings found by the sources, one row each; a duplicate (the same opening seen again) points to its twin
+// The postings found by the sources, one row each; a duplicate (the same opening seen again, under the same name or
+// with the same text under another) points to its twin
 
 const DEDUP_DAYS = 30;
 /** Characters a duplicate's whole text must add to its twin's excerpt to replace it (not just formatting) */
@@ -19,8 +20,7 @@ const TWIN_TEXT_GAIN = 200;
  */
 export function dedupKey(job: RawJob): string {
   if (!job.company?.trim()) return `${job.source}:${job.sourceId}`;
-  const town = normalize((job.location ?? '').split(/[,(·]/)[0] ?? '');
-  return `${normalize(job.title)}|${normalize(job.company)}|${town}`;
+  return `${normalize(job.title)}|${normalize(job.company)}|${townOf(job.location)}`;
 }
 
 export interface JobRow {
@@ -74,10 +74,18 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   // Same title and company seen recently (on another source, or reposted): a duplicate.
   // Older twins don't count: a job reposted months later is a new opening.
   const key = dedupKey(job);
-  const twin = db
-    .prepare(`SELECT id, full_text, length(trim(coalesce(description, ''))) AS len FROM jobs
-              WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
-    .get(key, daysAgo(DEDUP_DAYS)) as { id: string; full_text: number; len: number } | undefined;
+  const since = daysAgo(DEDUP_DAYS);
+  const columns = `id, full_text, length(trim(coalesce(description, ''))) AS len`;
+  const opening = textKey(job.title, job.location, job.description);
+  const twin = (db
+    .prepare(`SELECT ${columns} FROM jobs WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
+    .get(key, since)
+    // The same title, town and opening words under another name (a job board's copy of a company's posting, one
+    // text spread under several names) or none: the same posting too
+    ?? (opening
+      ? db.prepare(`SELECT ${columns} FROM jobs WHERE text_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
+        .get(opening, since)
+      : undefined)) as { id: string; full_text: number; len: number } | undefined;
   // The duplicate brings the whole text (a source that gives it, or a posting pasted by hand) and the twin
   // has only an excerpt (Jooble's snippet of the same Indeed or Subito posting): the twin, the one listed
   // and scored, takes the text and is judged again
@@ -91,12 +99,12 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
 
   db.prepare(
     `INSERT INTO jobs (id, source, source_id, title, company, company_norm, location, description, url,
-                       posted_at, salary, contract, dedup_key, duplicate_of, first_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                       posted_at, salary, contract, dedup_key, text_key, duplicate_of, first_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id, job.source, job.sourceId, job.title, job.company ?? null, job.company ? normalize(job.company) : null,
     job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
-    job.contract ?? null, key, twin?.id ?? null, now(),
+    job.contract ?? null, key, opening, twin?.id ?? null, now(),
   );
   db.prepare('UPDATE jobs SET part_time = ?, full_text = ? WHERE id = ?')
     .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0, id);

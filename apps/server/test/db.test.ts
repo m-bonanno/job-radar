@@ -97,6 +97,30 @@ describe('database', () => {
     assert.equal(db.getJob(excerpt.id)!.description, 'Bar cerca barista.');
   });
 
+  it('takes the same title and opening text under another name for the same posting, and its whole text for the twin', () => {
+    const opening = 'Palestra in centro con sala pesi e corsi cerca un/a addetto/a accoglienza da inserire in reception: '
+      + 'primo contatto per soci e iscritti, presentazione dei corsi e degli abbonamenti.';
+    const whole = `${opening}\n${'Mansioni: telefono, iscrizioni, cassa e ordine della reception. '.repeat(6)}`;
+    const title = 'Addetto/a accoglienza palestra';
+    // A job board's snippet first, then the posting on a company page under another name
+    const board = db.upsertJob(raw(350, { source: 'jooble', company: 'Bacheca Lavoro', title, description: `...${opening}` })).row;
+    const page = db.upsertJob(raw(351, { source: 'linkedin', company: 'Alfa Srl', title: 'Addetto/a Accoglienza Palestra', description: whole,
+      fullText: true }));
+    assert.equal(page.row.duplicate_of, board.id);
+    assert.equal(page.twinUpdated, true);
+    assert.equal(db.getJob(board.id)!.description, whole.trim());
+    // A third name, or none: the same posting again
+    assert.equal(db.upsertJob(raw(352, { company: 'Beta Selezioni', title, description: opening, location: 'Rho, Lombardia' })).row.duplicate_of,
+      board.id);
+    assert.equal(db.upsertJob(raw(353, { source: 'jooble', company: undefined, title, description: opening })).row.duplicate_of, board.id);
+    // Another title with the same text: another posting
+    assert.equal(db.upsertJob(raw(354, { company: 'Gamma', title: 'Istruttore/trice', description: opening })).row.duplicate_of, null);
+    // The same text for another town (a chain's other branch): another posting, whoever published it
+    const pavia = db.upsertJob(raw(355, { company: 'Bacheca Lavoro', title, location: 'Pavia', description: opening })).row;
+    assert.equal(pavia.duplicate_of, null);
+    assert.equal(db.upsertJob(raw(356, { company: 'Alfa Srl', title, location: 'Pavia (PV)', description: opening })).row.duplicate_of, pavia.id);
+  });
+
   it('splits the queue into ready postings and ones waiting for a source or for the AI', () => {
     const ids = [400, 401, 402, 403].map((n) => db.upsertJob(raw(n, { title: `Coda ${n}`, company: `Coda ${n}` })).row.id);
     for (const id of ids) db.createMatch(id, 'q', 'q', null);

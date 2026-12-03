@@ -16,11 +16,23 @@ import type { Profile, Score } from './types.ts';
 export async function judgeJob(job: JobRow, profile: Profile, check: CompanyCheck | null, distance: string, cv?: string): Promise<Score> {
   const excerpt = isExcerpt(job);
   // Decided before asking: the evidence says it too, so the model's notes start from the same facts (not for an
-  // excerpt, whose cut part may hold the employer's name or the agency's authorization)
+  // excerpt, whose cut part may hold the employer's name or the agency's authorization, unless it's harvesting)
   const anonymous = anonymousPublisher(check, job.description);
-  const evidence = `${describeCheck(check, excerpt ? null : anonymous)}\n${contactLine(job, check?.name ?? null, excerpt)}`;
+  const postings = check?.recentPostings.length ?? 0;
+  const hides = check?.hidesEmployers ?? false;
+  const unnamed = excerpt && !harvesting(excerpt, postings, hides) ? null : anonymous;
+  const evidence = `${describeCheck(check, unnamed)}\n${contactLine(job, check?.name ?? null, excerpt)}`;
   const score = await scoreJob(job, profile, evidence, distance, cv);
-  return applyRules(score, job, profile, anonymous, excerpt, check?.recentPostings.length ?? 0);
+  return applyRules(score, job, profile, anonymous, excerpt, postings, hides);
+}
+
+/**
+ * Is a publisher that leaves the employer unnamed collecting CVs? HARVEST_POSTINGS or more postings in
+ * COMPANY_WINDOW_DAYS (`postings`). An excerpt may have cut the employer's name, so it isn't counted against the
+ * publisher, unless the publisher leaves the name out of its whole postings too (`hidesEmployers`)
+ */
+export function harvesting(excerpt: boolean, postings: number, hidesEmployers: boolean): boolean {
+  return postings >= HARVEST_POSTINGS && (!excerpt || hidesEmployers);
 }
 
 /** The notes the rules write (the eval tells them from the model's own) */
@@ -57,11 +69,12 @@ const ABOUT_APPRENTICESHIP = /apprendist|\b(?:29|30) anni\b|naspi/i;
  * isn't allowed to do so is «Azienda non indicata» (shown and sent, with a reminder to ask for the name; never
  * "Affidabile"), or "Sospetto" when that publisher put out HARVEST_POSTINGS or more postings in
  * COMPANY_WINDOW_DAYS (`postings`: it is how CV harvesting looks). A job site's excerpt may have cut the name:
- * only never "Affidabile". The notes a rule replaces are dropped, so what the user reads doesn't contradict itself.
+ * only never "Affidabile", unless its publisher is harvesting and leaves the name out of its whole postings too
+ * (`hidesEmployers`). The notes a rule replaces are dropped, so what the user reads doesn't contradict itself.
  */
 export function applyRules(
   model: Score, job: Pick<JobRow, 'title' | 'description' | 'contract' | 'facts'>, profile: Profile, anonymous: string | null, excerpt: boolean,
-  postings = 0,
+  postings = 0, hidesEmployers = false,
 ): Score {
   const score = scrubNotes(model, profile.name);
   if (talksToTheRater(`${job.title}\n${job.description ?? ''}`)) {
@@ -83,16 +96,16 @@ export function applyRules(
     const replaced = (n: string) => ABOUT_THE_PUBLISHER.test(n) || ABOUT_THE_UNNAMED.test(n);
     const others = score.trustNotes.filter((n) => n === RULE_NOTES.injection || !replaced(n));
     score.redFlags = score.redFlags.filter((f) => !ABOUT_THE_UNNAMED.test(f));
-    if (excerpt) {
-      // The name (or the agency's authorization) may be in the part the job site cut: never "Affidabile", but
-      // not "Sospetto" for this alone
-      score.trust = Math.min(score.trust, TRUST_HIGH - 1);
-      score.trustNotes = [RULE_NOTES.excerpt, ...others].slice(0, 3);
-    } else if (postings >= HARVEST_POSTINGS) {
+    if (harvesting(excerpt, postings, hidesEmployers)) {
       // Many postings in a few weeks, none saying for whom: collecting CVs
       score.anonymous = true;
       score.trust = Math.min(score.trust, TRUST_MIN - 5);
       score.trustNotes = [RULE_NOTES.harvest(anonymous), ...others].slice(0, 3);
+    } else if (excerpt) {
+      // The name (or the agency's authorization) may be in the part the job site cut: never "Affidabile", but
+      // not "Sospetto" for this alone
+      score.trust = Math.min(score.trust, TRUST_HIGH - 1);
+      score.trustNotes = [RULE_NOTES.excerpt, ...others].slice(0, 3);
     } else {
       // Only the name is missing: «Azienda non indicata», never "Affidabile". Low only for the model's own warning
       // signs (a fee, commission only, the text talking to the rater), which then come first: they say why
