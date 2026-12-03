@@ -50,9 +50,11 @@ export function authRoutes(app: FastifyInstance): void {
     const off = offUnlessHousehold(reply);
     if (off) return off;
     const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
-    const locked = guessLock(req, pinKey(userId));
-    if (locked) return tooManyGuesses(reply, locked);
     const here = fromThisComputer(req);
+    // Wrong PINs from other devices can't lock a person out of this computer (it has its own count, 'this-computer')
+    const personKey = here ? undefined : pinKey(userId);
+    const locked = guessLock(req, personKey);
+    if (locked) return tooManyGuesses(reply, locked);
     if (!here && (typeof req.body?.password !== 'string' || !passwordMatches(req.body.password))) {
       wrongGuess(req);
       return reply.code(401).send({ error: 'Password di casa sbagliata' });
@@ -67,10 +69,10 @@ export function authRoutes(app: FastifyInstance): void {
       });
     }
     if (hash !== null && (typeof req.body?.pin !== 'string' || !(await pinMatches(req.body.pin, hash)))) {
-      wrongGuess(req, pinKey(userId), PIN_MAX_FAILURES);
+      wrongGuess(req, personKey, PIN_MAX_FAILURES);
       return reply.code(401).send({ error: 'PIN sbagliato' });
     }
-    rightGuess(req, pinKey(userId));
+    rightGuess(req, personKey);
     startSession(req, reply, userId);
     return authState(req, who);
   });
@@ -116,6 +118,9 @@ export function authRoutes(app: FastifyInstance): void {
     }
     const pin = pinInput(req.body?.pin);
     if (pin !== null && typeof pin !== 'string') return reply.code(400).send(pin);
+    if (pin === null && me.role === 'admin' && !fromThisComputer(req)) {
+      return reply.code(403).send({ error: 'Chi amministra può togliere il PIN solo dal computer dove gira Job Radar' });
+    }
     updatePerson(me.id, { pinHash: pin ? await hashPin(pin) : null });
     rightGuess(req, pinKey(me.id));
     endSessionsOf(me.id, sessionKey(req));
@@ -154,6 +159,8 @@ export function authRoutes(app: FastifyInstance): void {
     if (!updatePerson(id, { name, role: body.role as UserRole | undefined, pinHash: clearPin ? null : undefined })) {
       return reply.code(409).send({ error: 'Serve almeno una persona che amministra Job Radar' });
     }
+    // A forgotten PIN may be known to someone else: the devices signed in with it sign in again
+    if (clearPin) endSessionsOf(id, id === req.person?.id ? sessionKey(req) : undefined);
     return peopleWithProfiles().find((p) => p.id === id)!;
   });
 

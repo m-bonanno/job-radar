@@ -105,6 +105,8 @@ export function signedIn(req: FastifyRequest, reply?: FastifyReply): Person | un
   const hash = hashToken(token);
   const session = sessionOf(hash);
   if (!session) return undefined;
+  // An admin without a PIN only on this computer, also when made admin or their PIN removed after signing in elsewhere
+  if (session.person.role === 'admin' && !session.person.hasPin && !fromThisComputer(req)) return undefined;
   if (reply && Date.now() - Date.parse(session.renewedAt) >= DAY_MS) {
     renewSession(hash, expiry());
     reply.header('Set-Cookie', cookie(req, token, SESSION_DAYS));

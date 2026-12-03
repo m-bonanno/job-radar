@@ -210,10 +210,23 @@ const OPEN_ROUTES = new Set([
 /**
  * Only admins: Impostazioni (settings, models, the employers' refresh), searching the sources now, «Persone» and
  * whose a profile is. Stato's page is hidden from the others, but its data drives the strip under the header.
+ * Keyed as in ApiRoutes (shared/api.ts): the method and the route's pattern.
  */
-const ADMIN_ROUTE = /^(GET|PUT) \/api\/settings$|^(GET|POST) \/api\/companies\/refresh$|^(GET|POST) \/api\/models(\/\w+)?$|^POST \/api\/poll$|^(GET|POST|PUT|DELETE) \/api\/users(\/[^/]+)?$|^PUT \/api\/profiles\/[^/]+\/owner$/;
+export const ADMIN_ROUTES: ReadonlySet<string> = new Set([
+  'GET /api/settings', 'PUT /api/settings', 'GET /api/companies/refresh', 'POST /api/companies/refresh',
+  'GET /api/models', 'POST /api/models/download', 'POST /api/models/cancel', 'POST /api/models/select', 'POST /api/models/remove',
+  'POST /api/poll', 'GET /api/users', 'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'PUT /api/profiles/:id/owner',
+]);
 
-export const adminOnly = (method: string, path: string) => ADMIN_ROUTE.test(`${method} ${path}`);
+/**
+ * The route a request reaches, as its method and pattern ("PUT /api/users/:id"), undefined when it reaches none (the
+ * page's fallback). Never the address as written: the router decodes it (/%61pi/… is /api/…), takes an absolute
+ * http://host/api/… and cuts at #, so a check on the raw address would miss what it reaches.
+ */
+function routeKey(req: FastifyRequest): string | undefined {
+  const pattern = req.routeOptions.url;
+  return pattern === undefined ? undefined : `${req.method === 'HEAD' ? 'GET' : req.method} ${pattern}`;
+}
 
 /** The household's gate: a reply when the request stops here, undefined when it goes on */
 function householdGate(req: FastifyRequest, reply: FastifyReply, publicFile: boolean) {
@@ -223,13 +236,13 @@ function householdGate(req: FastifyRequest, reply: FastifyReply, publicFile: boo
       error: 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.',
     });
   }
-  const path = req.url.split('?')[0]!;
-  // The page and its files hold the sign-in screen: nothing personal is in them
-  if (!path.startsWith('/api/') || OPEN_ROUTES.has(`${req.method} ${path}`)) return undefined;
+  // The page and its files (the static files' /* and the fallback) hold the sign-in screen: nothing personal is in them
+  const key = routeKey(req);
+  if (key === undefined || !key.split(' ')[1]!.startsWith('/api/') || OPEN_ROUTES.has(key)) return undefined;
   const user = signedIn(req, reply);
   if (!user) return reply.code(401).send({ error: 'Chi sei? Entra di nuovo in Job Radar', signIn: true });
   req.person = user;
-  if (adminOnly(req.method, path) && user.role !== 'admin') {
+  if (ADMIN_ROUTES.has(key) && user.role !== 'admin') {
     return reply.code(403).send({ error: 'Solo chi amministra Job Radar può farlo' });
   }
   return undefined;

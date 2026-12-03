@@ -252,3 +252,83 @@ describe('people and what they may do', () => {
     assert.equal(db.ownerOf(mine.id), null);
   });
 });
+
+describe('the gate decides on the route a request reaches, not on how its address is written', () => {
+  it('lets no encoded /api address through without a session, nor a member into an admin route', async () => {
+    const from = newDevice();
+    for (const url of ['/%61pi/users', '/%61pi/profiles', '/%61pi/status', '/api/%70rofiles', '/api/profiles#x']) {
+      const r = await call('GET', url, { from });
+      assert.equal(r.statusCode, 401, url);
+      assert.equal(r.json<{ signIn?: boolean }>().signIn, true, url);
+    }
+    const intruder = await call('POST', '/%61pi/users', { body: { name: 'Intruso', role: 'admin' }, from });
+    assert.equal(intruder.statusCode, 401);
+    assert.ok(!db.people().some((p) => p.name === 'Intruso'));
+
+    const added = (await call('POST', '/api/users', { body: { name: 'Dani Prova', role: 'member' }, cookie: adminCookie })).json<Person>();
+    const cookie = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: added.id } }));
+    for (const [method, url] of [
+      ['GET', '/api/%73ettings'], ['GET', '/api/settings#x'], ['GET', '/api/settings?x=1'], ['GET', '/api/model%73'],
+      ['PUT', `/api/user%73/${added.id}`],
+    ] as [Method, string][]) {
+      const r = await call(method, url, { cookie, body: method === 'GET' ? undefined : { role: 'admin' } });
+      assert.equal(r.statusCode, 403, `${method} ${url}`);
+    }
+    assert.equal(db.person(added.id)!.role, 'member');
+    assert.equal((await call('DELETE', `/api/users/${added.id}`, { cookie: adminCookie })).statusCode, 200);
+  });
+
+  it('keeps the page and its files public: they hold only the sign-in screen', async () => {
+    const r = await call('GET', '/icon.svg', { from: newDevice() });
+    assert.notEqual(r.statusCode, 401);
+  });
+});
+
+describe('what the review of the first version found', () => {
+  it('signs out of other devices someone made admin without a PIN', async () => {
+    const dani = (await call('POST', '/api/users', { body: { name: 'Dani Prova', role: 'member' }, cookie: adminCookie })).json<Person>();
+    const from = newDevice();
+    const phone = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: dani.id, password: 'casa-di-prova' }, from }));
+    assert.equal((await call('GET', '/api/profiles', { cookie: phone, from })).statusCode, 200);
+    await call('PUT', `/api/users/${dani.id}`, { body: { role: 'admin' }, cookie: adminCookie });
+    assert.equal((await call('GET', '/api/settings', { cookie: phone, from })).statusCode, 401);
+    assert.equal((await call('GET', '/api/auth', { cookie: phone, from })).json<AuthState>().user, null);
+    // On this computer the same person is in
+    const here = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: dani.id } }));
+    assert.equal((await call('GET', '/api/settings', { cookie: here })).statusCode, 200);
+    assert.equal((await call('DELETE', `/api/users/${dani.id}`, { cookie: adminCookie })).statusCode, 200);
+  });
+
+  it('lets an admin remove their PIN only from this computer', async () => {
+    const from = newDevice();
+    const phone = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468', password: 'casa-di-prova' }, from }));
+    const r = await call('PUT', '/api/auth/pin', { body: { current: '2468', pin: null }, cookie: phone, from });
+    assert.equal(r.statusCode, 403);
+    assert.equal(db.person(admin.id)!.hasPin, true);
+  });
+
+  it('signs out the devices of someone whose PIN an admin took away', async () => {
+    const eli = (await call('POST', '/api/users', { body: { name: 'Eli Prova', role: 'member' }, cookie: adminCookie })).json<Person>();
+    const first = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: eli.id } }));
+    await call('PUT', '/api/auth/pin', { body: { pin: '1357' }, cookie: first });
+    const from = newDevice();
+    const phone = cookieOf(await call('POST', '/api/auth/sign-in', { body: { userId: eli.id, pin: '1357', password: 'casa-di-prova' }, from }));
+    assert.equal((await call('GET', '/api/profiles', { cookie: phone, from })).statusCode, 200);
+    await call('PUT', `/api/users/${eli.id}`, { body: { clearPin: true }, cookie: adminCookie });
+    assert.equal((await call('GET', '/api/profiles', { cookie: phone, from })).statusCode, 401);
+    assert.equal((await call('DELETE', `/api/users/${eli.id}`, { cookie: adminCookie })).statusCode, 200);
+  });
+
+  // Last: it locks the admin out of other devices for a while
+  it('can\'t lock a person out of this computer with wrong PINs from other devices', async () => {
+    for (let device = 0; device < 2; device++) {
+      const from = newDevice();
+      for (let i = 0; i < 5; i++) {
+        await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '0000', password: 'casa-di-prova' }, from });
+      }
+    }
+    const elsewhere = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468', password: 'casa-di-prova' }, from: newDevice() });
+    assert.equal(elsewhere.statusCode, 429);
+    assert.equal((await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468' } })).statusCode, 200);
+  });
+});

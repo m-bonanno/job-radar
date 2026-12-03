@@ -32,8 +32,9 @@ export function People({ me, profiles }: { me: Person; profiles: Profile[] }) {
     <div className="section" id="persone">
       <h2>Persone</h2>
       <p className="hint">
-        Chi può entrare in Job Radar. Ognuno sceglie il suo nome e, se vuole, un PIN; chi amministra vede anche
-        Impostazioni e Stato. Dagli altri dispositivi si entra con la password di casa (UI_PASSWORD) più il PIN.
+        Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN; chi amministra
+        vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la password di casa (UI_PASSWORD) più il
+        PIN.
       </p>
       {people && (
         <ul className="people-list">
@@ -47,7 +48,7 @@ export function People({ me, profiles }: { me: Person; profiles: Profile[] }) {
               <span className="hint">{p.hasPin ? 'con PIN' : 'senza PIN'}</span>
               {p.hasPin && p.id !== me.id && (
                 <button type="button" className="btn ghost" disabled={action.busy}
-                  onClick={() => void change(() => api.updateUser(p.id, { clearPin: true }), `PIN di ${p.name} tolto: ne sceglie uno nuovo entrando.`)}>
+                  onClick={() => void change(() => api.updateUser(p.id, { clearPin: true }), `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Il tuo PIN».`)}>
                   Togli il PIN
                 </button>
               )}
@@ -72,7 +73,7 @@ export function People({ me, profiles }: { me: Person; profiles: Profile[] }) {
         void change(async () => {
           await api.addUser({ name, role });
           setName('');
-        }, 'Aggiunto: ora può entrare scegliendo il suo nome.');
+        }, 'Fatto: ora può entrare scegliendo il suo nome.');
       }}>
         <label className="sr-only" htmlFor={nameId}>Nome della persona</label>
         <input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" required />

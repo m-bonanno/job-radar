@@ -100,7 +100,7 @@ the Mac's GPU.
 
 ## Without Docker
 
-1. Node 24 and `poppler-utils` (`pdftotext`); `npm install`.
+1. Node 24.7 or newer (for its argon2) and `poppler-utils` (`pdftotext`); `npm install`.
 2. `cp .env.example .env` and fill in the keys (and an `LLM_API_KEY` of your choice).
 3. A local LLM server, e.g. llama.cpp:
    `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.

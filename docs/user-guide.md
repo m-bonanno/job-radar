@@ -37,8 +37,11 @@ enters straight away, as before.
 - **Who can do what.** «Amministra» sees everything, «Gestione» included. «Usa Job Radar» sees Annunci and Profilo:
   no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what is running).
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
-  forgot theirs (they set a new one), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni
-  profilo». A new profile is whoever made it. Two people can't have the same name.
+  forgot theirs (their devices sign in again; they can choose a new one in «Il tuo PIN»), «Rimuovi» someone (their
+  profiles stay, nobody's), and «Di chi è ogni profilo». A new profile is whoever made it. Two people can't have the
+  same name.
+- **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
+  removed, they sign in again elsewhere once they have one. From another device an admin can't remove their PIN.
 
 ## Annunci: the postings
 
