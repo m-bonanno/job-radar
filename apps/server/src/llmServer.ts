@@ -33,6 +33,9 @@ function lastSeen(): LlmServer {
 
 export const ollamaInUse = (): boolean => lastSeen() === 'ollama';
 
+/** Ollama has answered here before (the setting is written only on a real answer): installed, maybe just not open */
+export const ollamaAnswered = (): boolean => getSetting(SEEN) === 'ollama';
+
 /**
  * Which server answers at LLM_BASE_URL, asked at most once a minute while it answers. Only a clear answer counts:
  * Ollama's version, or a page llama-server doesn't have (404) or keeps behind its key (401, 403). While the server is

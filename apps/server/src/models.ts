@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { release } from 'node:os';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ModelChoice, ModelsState } from '../../../shared/types.ts';
 import { config } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
-import { llmServer, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull } from './llmServer.ts';
+import { llmServer, ollamaAnswered, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull } from './llmServer.ts';
 import { log } from './log.ts';
 
 // AI models chosen and downloaded from the app (Impostazioni → Modello AI). With llama-server, files go to models/,
@@ -117,12 +118,17 @@ let download: { id: string; received: number; total: number; error?: string; abo
 /** Said when Ollama is the AI server and doesn't answer (it lists the models) */
 export const OLLAMA_DOWN = 'Ollama non risponde: controlla che sia acceso, poi riprova.';
 
-/** Ollama is the AI server and doesn't answer: the models can't be listed */
-export class OllamaDownError extends Error {
-  constructor() {
-    super(OLLAMA_DOWN);
-  }
+/**
+ * The system Job Radar runs on, for the steps to install Ollama there. Null inside another system: a container (Docker
+ * on a Mac runs Linux) or WSL (Linux on Windows, often without the service manager that keeps Ollama on); and on
+ * systems Ollama has no installer for.
+ */
+export function hostOs(platform: NodeJS.Platform, inside: boolean): ModelsState['os'] {
+  if (inside) return null;
+  return platform === 'win32' ? 'windows' : platform === 'darwin' ? 'mac' : platform === 'linux' ? 'linux' : null;
 }
+
+const insideAnother = existsSync('/.dockerenv') || existsSync('/run/.containerenv') || /microsoft/i.test(release());
 
 /** Free space for llama-server's models folder, GB (Ollama keeps its models where it likes: unknown) */
 function freeGb(): number | null {
@@ -140,13 +146,20 @@ async function refresh(): Promise<boolean> {
   return (await llmServer()) !== 'ollama' || (await ollamaModels()) !== null;
 }
 
-/** The catalog, what is installed, the model in use and the download; OllamaDownError when Ollama doesn't answer */
+/**
+ * The catalog, what is installed, the model in use and the download. While Ollama doesn't answer (not installed yet,
+ * or not open) nothing can be listed: `off`, and the page shows how to install and open it.
+ */
 export async function modelsState(): Promise<ModelsState> {
   const ollama = (await llmServer()) === 'ollama';
+  const os = hostOs(process.platform, insideAnother);
+  const dl = download && { id: download.id, received: download.received, total: download.total, ...(download.error && { error: download.error }) };
   const sizes = new Map<string, number>();
   if (ollama) {
     const listed = await ollamaModels();
-    if (!listed) throw new OllamaDownError();
+    if (!listed) {
+      return { server: 'ollama', off: true, answered: ollamaAnswered(), os, models: [], current: null, download: dl, freeGb: null };
+    }
     for (const m of listed) sizes.set(m.name, m.size);
   }
   const list = installed();
@@ -164,8 +177,7 @@ export async function modelsState(): Promise<ModelsState> {
   // None: nothing installed, or with Ollama only models of its own, none chosen
   const model = currentModel();
   const current = list.includes(model) || config.llm.model !== 'local' ? model : null;
-  const dl = download && { id: download.id, received: download.received, total: download.total, ...(download.error && { error: download.error }) };
-  return { server: ollama ? 'ollama' : 'llama', models, current, download: dl, freeGb: freeGb() };
+  return { server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, download: dl, freeGb: freeGb() };
 }
 
 export async function selectModel(id: unknown): Promise<string | undefined> {

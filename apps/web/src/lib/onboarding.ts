@@ -7,6 +7,13 @@ import type { SectionId, SectionTab } from './sections.ts';
 export interface OnboardingState {
   /** An AI model is installed and chosen */
   model: boolean;
+  /** The profile uses the AI on the internet: it needs no model here */
+  cloudAi?: boolean;
+  /**
+   * Ollama is the AI server and doesn't answer: 'install' when it never answered here (not installed yet, as far as
+   * Job Radar can tell), 'open' when it did (installed, now closed)
+   */
+  ollamaOff?: 'install' | 'open';
   /** At least one job source is on */
   source: boolean;
   /** The profile has a CV */
@@ -61,16 +68,31 @@ function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint
   };
 }
 
+/** The AI step: a model to download, or Ollama to install or open first; none needed with the AI on the internet */
+function modelStep(s: OnboardingState): Pick<Step, 'done' | 'text' | 'hint'> {
+  if (s.model || s.cloudAi) return { done: true, text: 'Scarica il modello AI', hint: '' };
+  if (s.ollamaOff === 'install') {
+    return {
+      done: false, text: 'Installa e apri Ollama',
+      hint: "Impostazioni → Modello AI: i passi per questo computer. Ollama fa girare l'AI qui, gratis.",
+    };
+  }
+  if (s.ollamaOff === 'open') {
+    return { done: false, text: 'Apri Ollama', hint: 'Ollama non risponde: forse è chiuso. Impostazioni → Modello AI dice come aprirlo.' };
+  }
+  return {
+    done: false, text: 'Scarica il modello AI',
+    hint: 'Impostazioni → Modello AI. Serve a dare un punteggio agli annunci; resta su questo computer.',
+  };
+}
+
 /**
  * The steps, in order. A member of the household (AUTH_MODE=household) gets only the ones done in their own Profilo:
  * the AI model, the sources and the Telegram bot are set in Impostazioni by whoever manages Job Radar.
  */
 export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
   const steps: Step[] = [
-    {
-      id: 'model', done: s.model, optional: false, tab: 'settings', section: 'modello', text: 'Scarica il modello AI',
-      hint: 'Impostazioni → Modello AI. Serve a dare un punteggio agli annunci; resta su questo computer.',
-    },
+    { id: 'model', optional: false, tab: 'settings', section: 'modello', ...modelStep(s) },
     {
       id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', text: 'Attiva almeno una fonte di annunci',
       hint: 'Impostazioni → Fonti: la chiave Jooble è gratuita.',

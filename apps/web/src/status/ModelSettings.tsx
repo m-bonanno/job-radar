@@ -1,13 +1,83 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ModelsState } from '../api.ts';
+import { CopyButton } from '../components/CopyButton.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { type InstallStep, OLLAMA_DOWNLOAD, ollamaSteps, openStep, retryMessage } from '../lib/ollama.ts';
 
 const gb = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GB`;
 
+/** A step's words, with the link to Ollama's download page or the command to copy */
+function StepText({ step }: { step: InstallStep }) {
+  return (
+    <>
+      {step.text}
+      {step.link && <> <a href={OLLAMA_DOWNLOAD} target="_blank" rel="noreferrer">ollama.com/download</a></>}
+      {step.command && (
+        <span className="install-command">
+          <code>{step.command}</code>
+          <CopyButton text={step.command} className="ghost" />
+        </span>
+      )}
+    </>
+  );
+}
+
+const installList = (os: ModelsState['os'], last: string) => (
+  <ol className="install-steps">
+    {ollamaSteps(os).map((step) => <li key={step.text}><StepText step={step} /></li>)}
+    <li>{last}</li>
+  </ol>
+);
+
+/**
+ * Ollama doesn't answer, on the computer Job Radar runs on: how to open it when it answered here before, else how to
+ * install it; then «Riprova». A download that was running can still be stopped.
+ */
+export function OllamaGuide(props: {
+  state: Pick<ModelsState, 'os' | 'answered' | 'download'>; retry: () => void; cancel: () => void; busy: boolean;
+}) {
+  const { os, answered, download } = props.state;
+  return (
+    <div className="stack">
+      <p className="status-text bad">Ollama non risponde.</p>
+      {answered ? (
+        <>
+          <p className="hint">
+            Job Radar usa Ollama per far girare l'AI su questo computer. Ollama è installato ma ora non risponde: forse è
+            chiuso.
+          </p>
+          <ol className="install-steps">
+            <li><StepText step={openStep(os)} /></li>
+            <li>Torna qui e premi «Riprova».</li>
+          </ol>
+          <details>
+            <summary>Non è più installato?</summary>
+            {installList(os, 'Torna qui e premi «Riprova».')}
+          </details>
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            Job Radar usa Ollama per far girare l'AI su questo computer: è gratuito, e il CV non esce da qui. Se Ollama è
+            già installato, aprilo e premi «Riprova». Altrimenti:
+          </p>
+          {installList(os, 'Torna qui e premi «Riprova», poi scarica il modello consigliato.')}
+        </>
+      )}
+      <div className="model-actions">
+        <button type="button" className="btn" disabled={props.busy} onClick={props.retry}>Riprova</button>
+        {download && !download.error && (
+          <button type="button" className="btn ghost" disabled={props.busy} onClick={props.cancel}>Annulla il download</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The local AI model: which one is used, and others to download (from Hugging Face into the models folder served by
- * the llm container, or by Ollama from its library). Polls while a download runs.
+ * the llm container, or by Ollama from its library). Polls while a download runs. With Ollama off, how to install it.
  */
 export function ModelSettings() {
   const [state, setState] = useState<ModelsState>();
@@ -29,13 +99,36 @@ export function ModelSettings() {
     return () => window.clearInterval(t);
   }, [downloading, load]);
 
+  // A failed action (Ollama turned off meanwhile, say) shows the page as it is now, with its message
   const act = (fn: () => Promise<ModelsState>, done?: string) => action.run(async () => {
-    setState(await fn());
+    try {
+      setState(await fn());
+    } catch (err) {
+      // Its own message stays: a page that can't be refreshed now keeps what it showed
+      api.models().then(setState).catch(() => undefined);
+      throw err;
+    }
     return done;
+  });
+
+  const retry = () => action.run(async () => {
+    const now = await api.models();
+    setState(now);
+    const said = retryMessage(now);
+    if (!said.ok) throw new Error(said.text);
+    return said.text;
   });
 
   if (error) return <p className="status-text bad">{error}</p>;
   if (!state) return <p className="muted small">Caricamento…</p>;
+  if (state.off) {
+    return (
+      <div className="stack">
+        <OllamaGuide state={state} retry={retry} cancel={() => act(api.cancelDownload)} busy={action.busy} />
+        <StatusText msg={action.msg} />
+      </div>
+    );
+  }
   const dl = state.download;
 
   return (

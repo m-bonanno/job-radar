@@ -3,7 +3,7 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { braveUsage } from '../about.ts';
 import { companyRefreshPlan, startCompanyRefresh } from '../companyRefresh.ts';
 import { broadcast } from '../events.ts';
-import { cancelDownload, modelsState, OLLAMA_DOWN, OllamaDownError, removeModel, selectModel, startDownload } from '../models.ts';
+import { cancelDownload, modelsState, OLLAMA_DOWN, removeModel, selectModel, startDownload } from '../models.ts';
 import { pushActivity, reschedule, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { appSettings, updateSettings } from '../settings.ts';
 import { adzunaMinMinutes } from '../sources/adzuna.ts';
@@ -38,15 +38,11 @@ export function settingsRoutes(app: FastifyInstance): void {
     return { started };
   });
 
-  // AI models: catalog, download (in the background, progress in GET), choice, removal. With Ollama off, 503.
+  // AI models: catalog, download (in the background, progress in GET), choice, removal. With Ollama off, GET says so
+  // (`off`) and the actions answer 503.
   const models = async (reply: FastifyReply, error?: string) => {
     if (error) return reply.code(error === OLLAMA_DOWN ? 503 : 400).send({ error });
-    try {
-      return await modelsState();
-    } catch (err) {
-      if (err instanceof OllamaDownError) return reply.code(503).send({ error: err.message });
-      throw err;
-    }
+    return modelsState();
   };
   app.get<ServerRoute<'GET /api/models'>>('/api/models', async (_req, reply) => models(reply));
   app.post<ServerRoute<'POST /api/models/download'>>('/api/models/download', async (req, reply) =>

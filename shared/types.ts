@@ -524,6 +524,15 @@ export interface ModelChoice {
 export interface ModelsState {
   /** The AI server the models are for: llama.cpp's llama-server (files in models/) or Ollama (its own library) */
   server: 'llama' | 'ollama';
+  /** Ollama is the AI server and doesn't answer (not installed yet, or not open): nothing is listed */
+  off: boolean;
+  /** Ollama has answered here before: installed, so «off» means not open (false for llama-server) */
+  answered: boolean;
+  /**
+   * The system Job Radar runs on, for the steps to install Ollama there. Null in a container or WSL (the system
+   * around it may be another) and on systems without an Ollama installer.
+   */
+  os: 'windows' | 'mac' | 'linux' | null;
   models: ModelChoice[];
   /** Model the scorer uses (id), null when none is chosen or installed */
   current: string | null;

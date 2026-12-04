@@ -614,6 +614,13 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .progress { position: relative; height: 22px; border-radius: var(--radius-sm); background: var(--panel-2); overflow: hidden; }
 .progress span { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width 0.5s; }
 .progress small { position: relative; padding: 0 var(--s2); line-height: 22px; font-size: var(--fs-xs); }
+/* Ollama not answering: the steps to install it */
+.install-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); }
+.install-command { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+.install-command code {
+  padding: var(--s1) var(--s2); border-radius: var(--radius-sm); background: var(--panel-2);
+  font-size: var(--fs-xs); overflow-wrap: anywhere;
+}
 
 /* "Per iniziare" checklist above the jobs */
 .getting-started {
