@@ -1,13 +1,15 @@
 name: Release
 
-# Every push to main: typecheck, tests and build, then semantic-release reads the commits since the
-# last tag and, if there is a feat/fix/breaking change, creates the next vX.Y.Z tag and the
-# GitHub release with its notes. No commit is pushed back: the app reads its version from the tag.
+# Every push to main: typecheck, tests, build and the Docker image starting. A release is made by hand
+# (#143): Actions → Release → «Run workflow» on main. Then, after the same checks, semantic-release reads
+# the commits since the last tag and, if there is a feat/fix/breaking change, creates the next vX.Y.Z tag
+# and the GitHub release with its notes. No commit is pushed back: the app reads its version from the tag.
 # A new release also publishes the Docker image to ghcr.io/<owner>/job-radar (vX.Y.Z, and latest when it
 # is the newest tag: re-running an older release's job leaves latest alone).
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release
@@ -81,6 +83,8 @@ jobs:
   release:
     name: Semantic release
     needs: [gates, smoke]
+    # Only when asked for, and only from main (semantic-release releases main alone)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

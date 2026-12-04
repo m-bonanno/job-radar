@@ -25,7 +25,8 @@ user interface, Telegram messages and the AI's reasons are in Italian (the users
    count`): the pull request is merged as one commit with that title, and semantic-release reads it to make
    the next version (`fix` → patch, `feat` → minor) and its release notes. CI checks the title.
 5. **Review.** CI runs the checks below; the maintainer reviews every pull request (CODEOWNERS) and merges
-   it. A merge to `main` publishes a release and its Docker image, so nobody pushes to `main` directly.
+   it. Nobody pushes to `main` directly: it only takes pull requests whose checks pass. What is merged goes out
+   with the next release, which the maintainer makes by hand.
 
 ## Labels and assignees
 
