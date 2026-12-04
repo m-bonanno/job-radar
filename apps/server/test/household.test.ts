@@ -236,6 +236,17 @@ describe('people and what they may do', () => {
     assert.equal(db.householdGranted(id), true);
   });
 
+  it('puts the profiles of a person removed back on the AI on this computer', async () => {
+    const ivo = (await call('POST', '/api/users', { body: { name: 'Ivo Prova', role: 'member' }, cookie: adminCookie })).json<Person>();
+    const id = (await call('POST', '/api/profiles', { body: { name: 'Ivo Prova', town: 'Rho', queries: ['commesso'] }, cookie: adminCookie }))
+      .json<Profile>().id;
+    await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: ivo.id }, cookie: adminCookie });
+    db.saveProfileAi(id, 'anthropic', 'claude-haiku-5-5', { sealed: 'v1.a.b.c', hint: '…Wxyz' });
+    assert.equal((await call('DELETE', `/api/users/${ivo.id}`, { cookie: adminCookie })).statusCode, 200);
+    assert.equal(db.ownerOf(id), null);
+    assert.equal(db.profileAiRow(id), undefined);
+  });
+
   it('refuses an admin without a PIN from another device (the household\'s password alone would open Impostazioni)', async () => {
     const r = await call('POST', '/api/users', { body: { name: 'Eli Prova', role: 'admin' }, cookie: adminCookie });
     const other = r.json<PersonDetail>();

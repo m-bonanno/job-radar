@@ -148,7 +148,7 @@ export interface ApiRoutes {
   'POST /api/users': { body: { name: string; role: UserRole }; reply: PersonDetail };
   /** clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one */
   'PUT /api/users/:id': { body: { name?: string; role?: UserRole; clearPin?: boolean }; reply: PersonDetail };
-  /** Their sessions end, their profiles become nobody's (the last admin can't be removed) */
+  /** Their sessions end, their profiles become nobody's and use the AI on this computer (the last admin can't be removed) */
   'DELETE /api/users/:id': { reply: { ok: true } };
   /** Whose a profile is (admins only; null: nobody's) */
   /**

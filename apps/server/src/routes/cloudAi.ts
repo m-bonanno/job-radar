@@ -4,16 +4,18 @@ import { ANTHROPIC_KEY, cloudModel, DEFAULT_CLOUD_MODEL } from '../../../../shar
 import { checkClaudeKey, claude } from '../claude.ts';
 import { householdAiView, householdKeyFor, keyHint, profileAiView } from '../cloudAi.ts';
 import {
-  clearHouseholdAi, clearProfileAi, householdAiRow, householdKeyUsers, profileAiRow, saveHouseholdAi, saveProfileAi,
+  clearHouseholdAi, clearProfileAi, householdAiRow, householdKeyUsers, ownerOf, profileAiRow, saveHouseholdAi, saveProfileAi,
   setHouseholdGrant, setProfileAiProblem,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { log } from '../log.ts';
 import { wakeScorer } from '../pipeline.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
+import { canSee } from '../tenancy.ts';
 import { open, seal } from '../secretBox.ts';
 
 const NO_HOUSEHOLD_KEY = 'Chi amministra Job Radar non ha messo una chiave di casa, o non la concede a questo profilo';
+const CHANGED = 'Mentre controllavo la chiave il profilo è cambiato (di chi è, o la chiave di casa): riprova';
 
 /** A key checked with Anthropic: undefined when it works, else why not (Italian), with the status to answer */
 async function checkKey(key: string, model: string): Promise<{ code: 400 | 502; error: string } | undefined> {
@@ -58,12 +60,17 @@ export function cloudAiRoutes(app: FastifyInstance): void {
     const { provider, model } = body;
     const chosen = typeof model === 'string' ? cloudModel(model) : undefined;
     if (!chosen || chosen.provider !== provider) return reply.code(400).send({ error: 'Scegli uno dei modelli della lista' });
+    // The check with Anthropic takes a moment: the profile may have been deleted or given to someone else meanwhile
+    const owner = ownerOf(id);
+    const stillTheirs = () => getProfile(id) !== undefined && ownerOf(id) === owner && (!req.person || canSee(req.person, id));
     // The household's key, when an admin set one and lets this profile use it
     if (body.household === true) {
       const key = householdKeyFor(id, provider);
       if (!key) return reply.code(400).send({ error: NO_HOUSEHOLD_KEY });
       const failed = await checkKey(key, chosen.id);
       if (failed) return reply.code(failed.code).send({ error: failed.error });
+      // Nor saved when the leave was taken away, or the key removed or changed, during the check
+      if (!stillTheirs() || householdKeyFor(id, provider) !== key) return reply.code(409).send({ error: CHANGED });
       saveProfileAi(id, provider, chosen.id, 'household');
       log(`[ai] profile ${id} uses ${chosen.id} with the household key`);
       wakeScorer();
@@ -84,6 +91,7 @@ export function cloudAiRoutes(app: FastifyInstance): void {
     if (!key) return reply.code(400).send({ error: fromHousehold ? NO_HOUSEHOLD_KEY : 'Incolla la chiave della tua API Anthropic' });
     const failed = await checkKey(key, chosen.id);
     if (failed) return reply.code(failed.code).send({ error: failed.error });
+    if (!stillTheirs()) return reply.code(409).send({ error: CHANGED });
     const sealedKey = typed ? sealed(typed, `profile ${id}`) : undefined;
     if (typed && !sealedKey) return reply.code(500).send({ error: CANT_SEAL });
     saveProfileAi(id, provider, chosen.id, typed && sealedKey ? { sealed: sealedKey, hint: keyHint(typed) } : undefined);

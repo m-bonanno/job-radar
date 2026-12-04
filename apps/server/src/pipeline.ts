@@ -20,7 +20,7 @@ import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
-import { CloudBusyError, CloudKeyError } from './aiErrors.ts';
+import { CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
 import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
 import { cloudReady, cloudRoute, usesCloud } from './cloudAi.ts';
 import { currentModel } from './models.ts';
@@ -522,9 +522,9 @@ export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    // The profile's AI on the internet can't work now (its key, its credit, Anthropic busy): the profile is paused
-    // (cloudAi.ts) and the posting waits for it without spending a try
-    if (err instanceof CloudKeyError || err instanceof CloudBusyError) {
+    // The profile's AI on the internet can't work now (its key, its credit, Anthropic busy) or changed meanwhile: the
+    // posting waits without spending a try (a paused profile, cloudAi.ts; a changed one goes with its new choice)
+    if (err instanceof CloudKeyError || err instanceof CloudBusyError || err instanceof CloudChangedError) {
       log(`[scorer] ${job.id}: ${message} (waiting for the AI on the internet)`);
       deferMatch(next, 60_000);
       return 'deferred';

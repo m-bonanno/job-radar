@@ -116,8 +116,8 @@ export function cloudAiStatus(profiles: readonly { id: string; name: string }[],
 /** The last 4 characters of a key, to recognise it in Profilo */
 export const keyHint = (key: string): string => `…${key.slice(-4)}`;
 
-/** The key a request went with is still the one the profile goes with (not changed nor removed meanwhile) */
-function stillSaved(route: CloudRoute): boolean {
+/** The key a request goes with is still the one the profile goes with (not changed nor removed meanwhile) */
+export function stillSaved(route: CloudRoute): boolean {
   const row = profileAiRow(route.profileId);
   return row !== undefined && keyOf(row) === route.key;
 }

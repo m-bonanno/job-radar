@@ -33,6 +33,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   const [key, setKey] = useState('');
   const [understood, setUnderstood] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
+  // From one's own key to the household's: the own key is deleted, so it is asked first
+  const [confirmHousehold, setConfirmHousehold] = useState(false);
   const action = useAction(8000);
   const ids = { model: useId(), key: useId(), warning: useId(), whose: useId() };
   const typedError = key ? keyError(key) : null;
@@ -83,7 +85,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
         </>
       )}
 
-      {form === null && !confirmOff && (
+      {form === null && !confirmOff && !confirmHousehold && (
         <div className="add-row">
           {!cloud ? (
             <button type="button" className="btn" onClick={() => setForm('on')}>Usa un&apos;AI su internet…</button>
@@ -93,14 +95,23 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                 {modelOptions().map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
               {ownKey && view.household && (
-                <button type="button" className="btn" disabled={action.busy} onClick={() => choose(cloud.model, 'household')}>
-                  Usa la chiave di casa
-                </button>
+                <button type="button" className="btn" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</button>
               )}
               <button type="button" className="btn" onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</button>
               <button type="button" className="btn" onClick={() => setConfirmOff(true)}>Torna all&apos;AI di questo computer</button>
             </>
           )}
+        </div>
+      )}
+
+      {confirmHousehold && cloud && (
+        <div className="add-row">
+          <span>La tua chiave viene cancellata da questo computer, e da adesso si usa la chiave di casa. Sicuro?</span>
+          <button type="button" className="btn primary" disabled={action.busy} onClick={() => {
+            setConfirmHousehold(false);
+            choose(cloud.model, 'household');
+          }}>Sì, usa la chiave di casa</button>
+          <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmHousehold(false)}>Annulla</button>
         </div>
       )}
 

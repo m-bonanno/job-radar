@@ -21,3 +21,10 @@ export class CloudRequestError extends LlmTransientError {}
  * minutes (cloudAi.ts), and its postings don't spend their tries
  */
 export class CloudBusyError extends LlmTransientError {}
+
+/**
+ * The profile's AI on the internet changed while its work was under way (another key, the household's taken away,
+ * back to the AI on this computer): nothing more goes with the old choice, and the posting starts again a minute
+ * later without spending a try
+ */
+export class CloudChangedError extends LlmTransientError {}

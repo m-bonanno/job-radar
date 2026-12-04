@@ -174,7 +174,17 @@ export function authRoutes(app: FastifyInstance): void {
     const off = offUnlessHousehold(reply);
     if (off) return off;
     if (!person(req.params.id)) return reply.code(404).send({ error: 'Persona non trovata' });
+    const theirs = peopleWithProfiles().find((p) => p.id === req.params.id)?.profileIds ?? [];
     if (!removePerson(req.params.id)) return reply.code(409).send({ error: 'Serve almeno una persona che amministra Job Radar' });
+    // Their profiles become nobody's: the AI on the internet was their choice (and their own key, their credit), so
+    // the profiles go back to the AI on this computer, as when a profile changes hands
+    const backHome = theirs.filter((id) => profileAiRow(id) !== undefined);
+    for (const id of backHome) clearProfileAi(id);
+    if (backHome.length) {
+      log(`[ai] person removed: ${backHome.length} profile(s) back on the AI of this computer`);
+      wakeScorer();
+      broadcast('status', {});
+    }
     return { ok: true as const };
   });
 

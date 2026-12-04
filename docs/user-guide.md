@@ -42,8 +42,9 @@ enters straight away, as before.
   is running).
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
   forgot theirs (their devices sign in again; they can choose a new one in «Il tuo PIN»), «Rimuovi» someone (their
-  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only (a profile given to
-  someone else loses its key of an AI on the internet, if it had one). Two people can't have the same name.
+  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only. A profile given to
+  someone else, or left by a person removed, goes back to the AI on this computer if it used one on the internet
+  (its own key is deleted; the household's stays). Two people can't have the same name.
 - **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
   removed, they sign in again elsewhere once they have one. From another device an admin can't remove their PIN.
 
@@ -209,8 +210,9 @@ here:
 - **The household's key**: when an admin set one in Impostazioni → «AI su internet» and lets the profile use it, the
   form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
   chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato. «Usa una chiave tua»
-  and «Usa la chiave di casa» switch between the two; «Torna all'AI di questo computer» leaves the household's key
-  where it is.
+  and «Usa la chiave di casa» switch between the two: going to the household's deletes your own key from this
+  computer (it asks first), so going back means pasting it again. «Torna all'AI di questo computer» leaves the
+  household's key where it is.
 
 **Filters** apply before the AI: accepted and excluded areas, words to avoid, remote jobs abroad, duplicates across
 sources (the same title, company and town however each site writes the province or the legal form, «Rossi S.r.l.»

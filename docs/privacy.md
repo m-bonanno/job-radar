@@ -27,7 +27,7 @@ page in the same pull request.
   file in `private/` that is not in the database or its copies) and never sent back to the browser; going back to the
   local AI deletes the profile's own key. Setting a household key sends nothing about any profile: only the profiles
   that choose it send their work. Removing it, or taking a profile's leave away, puts the profiles that used it back
-  on the local AI, and so does giving a profile to another person. Anthropic's own terms say how long it keeps what
+  on the local AI, and so does giving a profile to another person or removing its person. Anthropic's own terms say how long it keeps what
   it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's).
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that only the coordinates stay on the computer, and distances and routes are computed here. A point placed

@@ -59,7 +59,7 @@ export function People({ me }: { me: Person }) {
                 <span className="add-row">
                   <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
                     setRemoving(undefined);
-                    void change(() => api.removeUser(p.id), `${p.name} non può più entrare. I suoi profili restano, senza nessuno.`);
+                    void change(() => api.removeUser(p.id), `${p.name} non può più entrare. I suoi profili restano, senza nessuno, con l'AI di questo computer.`);
                   }}>Sì, rimuovi</button>
                   <button type="button" className="btn ghost" onClick={() => setRemoving(undefined)}>Annulla</button>
                 </span>

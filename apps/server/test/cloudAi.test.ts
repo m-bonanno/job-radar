@@ -21,7 +21,7 @@ const { config } = await import('../src/config.ts');
 const { open, seal } = await import('../src/secretBox.ts');
 const { askClaude, claude, claudeError, claudeRequest, claudeSchema } = await import('../src/claude.ts');
 type ClaudeClient = import('../src/claude.ts').ClaudeClient;
-const { CloudBusyError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
+const { CloudBusyError, CloudChangedError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
 const { BUSY_PAUSE_MS, cloudReady, cloudRoute, KEY_PAUSE_MS } = await import('../src/cloudAi.ts');
 const { aiNotReady, askJson, scoreJob, withLlm, withProfileLlm } = await import('../src/scorer.ts');
 const db = await import('../src/db.ts');
@@ -548,6 +548,52 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     assert.equal(cloudReady(bea), false);
     assert.equal((await ai(bea, 'PUT', { provider: 'anthropic', model: 'claude-opus-5-5' })).statusCode, 400);
     await household('DELETE');
+  });
+
+  it('is not saved when the leave goes while Anthropic checks it, and work under way then sends nothing more', async () => {
+    fakeClaude();
+    await household('PUT', { provider: 'anthropic', key: HOUSE_KEY });
+    await grant(bea, true);
+    // The check takes a moment: the admin takes the leave away meanwhile
+    let reached!: () => void;
+    let release!: () => void;
+    const atCheck = new Promise<void>((r) => {
+      reached = r;
+    });
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const base = claude.client;
+    claude.client = (key) => {
+      const c = base(key);
+      return {
+        ...c,
+        models: {
+          retrieve: async (model) => {
+            reached();
+            await gate;
+            return c.models.retrieve(model);
+          },
+        },
+      };
+    };
+    const pending = useHousehold(bea);
+    await atCheck;
+    await grant(bea, false);
+    release();
+    const r = await pending;
+    assert.equal(r.statusCode, 409);
+    assert.equal(db.profileAiRow(bea), undefined, 'the leave taken away stays taken away');
+    // A posting being judged when the leave goes: its next request doesn't leave
+    fakeClaude();
+    await grant(bea, true);
+    await useHousehold(bea);
+    const { seen } = fakeClaude();
+    await assert.rejects(withProfileLlm(bea, { priority: 'user' }, async () => {
+      await grant(bea, false);
+      return askJson('s', 'u', 'x', { type: 'object' });
+    }), CloudChangedError);
+    assert.equal(seen.requests.length, 0);
   });
 
   it('a deleted profile takes its leave with it', async () => {

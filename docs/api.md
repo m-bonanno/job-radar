@@ -135,7 +135,7 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/users` | — | — | `Household` | «Persone» (admins only): everyone with the profiles that are theirs, and every profile's name |
 | `POST /api/users` | — | `name: string; role: UserRole` | `PersonDetail` | — |
 | `PUT /api/users/:id` | — | `name?: string; role?: UserRole; clearPin?: boolean` | `PersonDetail` | clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one |
-| `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's (the last admin can't be removed) |
+| `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's and use the AI on this computer (the last admin can't be removed) |
 | `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true; aiOff?: CloudKeyFrom }` | aiOff: the profile used the AI on the internet and went back to the AI on this computer, as the new person didn't choose it: with its own key ('own', the previous person's, deleted) or the household's |
 
 <!-- end generated:api-routes -->
