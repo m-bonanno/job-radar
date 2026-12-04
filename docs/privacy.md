@@ -75,6 +75,8 @@ page in the same pull request.
   GitHub sees the computer's internet address, as for any page. Stato → «Aggiornamenti» says whether a newer version
   is out, and its «Cosa cambia» link opens the release notes in the browser only when you press it.
   `UPDATE_CHECK=false` turns the check off.
+- **«Sostieni Job Radar»** in Stato links GitHub Sponsors and Ko-fi: your browser opens them only when you click,
+  without saying where it came from. Job Radar itself sends nothing to them.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With

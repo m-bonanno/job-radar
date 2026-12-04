@@ -10,3 +10,9 @@ export const skippedText = (skipped: PollSkip[] = []) =>
 
 /** Default minimum score in the "Da vedere" list: from "Adatto" up */
 export const DEFAULT_MIN_SCORE = SCORE_OK;
+
+/** Where Job Radar can be supported: the same as the README, SUPPORT.md and .github/FUNDING.yml */
+export const SUPPORT_LINKS = [
+  { label: 'GitHub Sponsors', url: 'https://github.com/sponsors/m-bonanno' },
+  { label: 'Ko-fi', url: 'https://ko-fi.com/notsosnake' },
+] as const;

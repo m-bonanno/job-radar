@@ -282,6 +282,8 @@ release notes) and says how to update: the command `./scripts/update.sh` with Do
 weekly summary gets one line saying the page Stato tells whoever installed Job Radar how to update it. After a month
 without updating, it becomes a problem in «Cosa non funziona».
 
+**Stato → «Sostieni Job Radar»**: Job Radar is free; its links to GitHub Sponsors and Ko-fi open in the browser.
+
 **Stato → «Distanze e posizioni»** counts, for each profile's scored postings from 50 that aren't hidden or expired, as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
 OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with

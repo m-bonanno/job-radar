@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Personal job-alert tool: multi-source postings, local LLM scoring, live UI and Telegram alerts",
+  "description": "Un'AI sul tuo computer confronta gli annunci di lavoro con il tuo CV e ti manda i migliori su Telegram",
   "workspaces": [
     "apps/server",
     "apps/web"

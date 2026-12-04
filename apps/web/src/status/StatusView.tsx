@@ -7,14 +7,15 @@ import {
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
+import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import { updateView } from '../lib/updates.ts';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
 // What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits,
-// whether this is the newest Job Radar, and how the distances stand with the «Posizione sbagliata?» reports (PlaceCheck).
+// whether this is the newest Job Radar, how to support it, and how the distances stand with the «Posizione sbagliata?»
+// reports (PlaceCheck).
 
 /** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
 function when(iso: string): string {
@@ -137,6 +138,21 @@ export function Updates({ update, version }: { update: UpdateStatus; version: st
         </p>
       )}
       {view.note && <p className="small muted">{view.note}</p>}
+    </div>
+  );
+}
+
+/** «Sostieni Job Radar»: it is free; the links open in the browser only when pressed */
+export function Support() {
+  const [sponsors, kofi] = SUPPORT_LINKS;
+  return (
+    <div className="section">
+      <h3>Sostieni Job Radar</h3>
+      <p className="small">
+        Job Radar è gratuito e lo resta. Se ti è utile, puoi sostenerlo su{' '}
+        <a href={sponsors.url} target="_blank" rel="noreferrer">{sponsors.label}</a> o su{' '}
+        <a href={kofi.url} target="_blank" rel="noreferrer">{kofi.label}</a>, anche una volta sola, con PayPal o carta.
+      </p>
     </div>
   );
 }
@@ -305,6 +321,8 @@ export function StatusView(props: {
           </div>
 
           <Updates update={status.update} version={status.version} />
+
+          <Support />
 
           {(status.usage.brave || status.usage.adzuna) && (
             <div className="section">

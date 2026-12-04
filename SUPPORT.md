@@ -10,9 +10,13 @@ garanzie di tempi.
 - **Non mettere mai nelle issue** il CV, l'indirizzo di casa, le chiavi del file `.env` o il token di Telegram, né
   pezzi di log che li contengono.
 - **Un problema di sicurezza** va segnalato in privato: vedi [SECURITY.md](SECURITY.md).
+- **Job Radar è gratuito e lo resta.** Se ti è utile, puoi sostenerlo su
+  [GitHub Sponsors](https://github.com/sponsors/m-bonanno) o su [Ko-fi](https://ko-fi.com/notsosnake) (anche una
+  volta sola, con PayPal o carta).
 
 ---
 
 Job Radar is a personal project maintained in spare time: answers come when possible, with no guaranteed times.
 Check the **Stato** page and the logs first, open an issue (Italian or English) with the version and what happened,
-and never paste CVs, addresses, keys or tokens. Security issues: [SECURITY.md](SECURITY.md).
+and never paste CVs, addresses, keys or tokens. Security issues: [SECURITY.md](SECURITY.md). Job Radar is free; to
+support it: [GitHub Sponsors](https://github.com/sponsors/m-bonanno) or [Ko-fi](https://ko-fi.com/notsosnake).
