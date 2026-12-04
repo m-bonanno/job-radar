@@ -87,7 +87,7 @@ export function usedMapUrl(r: PlaceReport): string | null {
 }
 
 /** What Stato counts, in a sentence over its table */
-export const NUMBERS_SCOPE = `Annunci valutati da ${PLACE_MIN_SCORE} in su, non nascosti, come li mostrano le schede`;
+export const NUMBERS_SCOPE = `Annunci valutati da ${PLACE_MIN_SCORE} in su, non nascosti né scaduti, come li mostrano le schede`;
 
 /** How long a report looked at is kept */
 export const CLOSED_KEPT = `si tengono ${PLACE_REPORT_KEPT_DAYS} giorni`;
@@ -123,7 +123,7 @@ const pct = (value: number, of: number) => (of ? ` (${Math.round((value / of) * 
  * order, never their names or any place
  */
 export function numbersText(list: PlaceNumbers[]): string {
-  const lines = [`Distances as the cards show them: scored postings from ${PLACE_MIN_SCORE}, not hidden, not remote`];
+  const lines = [`Distances as the cards show them: scored postings from ${PLACE_MIN_SCORE}, not hidden or expired, not remote`];
   list.forEach((n, i) => {
     lines.push('', `Profile ${i + 1} (home point: ${n.home}): ${n.total} postings, ${n.remote} remote left out`);
     lines.push(`- no km on the card: ${n.noDistance}${pct(n.noDistance, n.total)}`);

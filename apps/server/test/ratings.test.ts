@@ -47,6 +47,7 @@ const {
 const { applyTaste, LlmTransientError, quoted, ratedLine, summaryLines, TASTE_CEILING, tasteSection } = await import('../src/scorer.ts');
 const { judgeJob, scoreCap, tasteMove } = await import('../src/judge.ts');
 const { jobMessage } = await import('../src/messages.ts');
+const { addManualJob } = await import('../src/manual.ts');
 
 const app = await buildApp();
 await app.ready();
@@ -159,6 +160,44 @@ describe('rating postings', () => {
     assert.equal(r.rating?.stars, null);
     await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'new' });
     assert.equal(getMatch(id, profile.id)?.rating, null);
+  });
+
+  it('never counts a posting marked as expired as a rating, and drops the weak no of one hidden before', async () => {
+    const id = posting(profile.id, 'r4b', 'Addetto/a reception');
+    const expired = await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'expired' });
+    assert.equal(expired.statusCode, 200, expired.body);
+    assert.equal(expired.json<Match>().userState, 'expired');
+    assert.equal(expired.json<Match>().rating, null);
+    // Hidden first, then found closed: it fitted, it just isn't open any more
+    await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'hidden' });
+    assert.equal(getMatch(id, profile.id)?.rating?.stars, null);
+    await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'expired' });
+    assert.equal(getMatch(id, profile.id)?.rating, null);
+    assert.equal((await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'gone' })).statusCode, 400);
+    // An application keeps its own state
+    const applied = posting(profile.id, 'r4c', 'Impiegato/a amministrativo/a', { state: 'applied' });
+    const refused = await call('PATCH', `/api/matches/${profile.id}/${applied}`, { userState: 'expired' });
+    assert.equal(refused.statusCode, 409);
+    assert.equal(getMatch(applied, profile.id)?.userState, 'applied');
+  });
+
+  it('opens again a posting marked as expired when it is added again by hand', async () => {
+    const id = posting(profile.id, 'r4d', 'Segretario/a di direzione', { company: 'Studio Riaperto', state: 'expired' });
+    const before = answer;
+    answer = JSON.stringify({
+      title: 'Segretario/a di direzione', company: 'Studio Riaperto', location: 'Rho (MI)', contract: null, salary: null, checks: [],
+    });
+    try {
+      const added = await addManualJob(getProfile(profile.id)!, {
+        text: 'Segretario/a di direzione presso Studio Riaperto, Rho (MI). Gestione agenda, posta e telefonate. Tempo pieno.',
+      });
+      assert.ok(typeof added !== 'string', String(added));
+      assert.equal(added.match.jobId, id);
+      assert.equal(added.match.userState, 'new');
+      assert.ok(added.notes.some((n) => n.includes('segnato come scaduto')), added.notes.join(' | '));
+    } finally {
+      answer = before;
+    }
   });
 
   it('outlives the posting the daily clean-up removes, while learning can use it', () => {

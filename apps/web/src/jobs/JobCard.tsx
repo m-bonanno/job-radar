@@ -10,7 +10,7 @@ import { SOURCE_LABEL } from '../lib/constants.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
 import { cardClock, deferredUntil } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
-import { CardActions } from './CardActions.tsx';
+import { CardActions, type StateChange } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
@@ -30,7 +30,7 @@ function siteOf(url: string): string | undefined {
 interface CardProps {
   m: Match;
   profile: Profile;
-  onChange: (m: Match) => void;
+  onChange: StateChange;
   /** A rating was saved («Ti piace?»): like onChange, but it is not «Non mi interessa» (no undo toast) */
   onRated?: (m: Match) => void;
   isNew?: boolean;
@@ -62,6 +62,9 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // What the profile's ratings did to the score (app only: not in the reasons Telegram shows)
   const fromRatings = m.status === 'scored' ? tasteLine(m, profile.name) : null;
   const [open, setOpen] = useState(startOpen ?? false);
+  // The posting was opened from this card: «Segna come scaduto» comes next to «Apri annuncio» (it is always in the
+  // details, so not twice while they are open)
+  const [visited, setVisited] = useState(false);
   // The flag next to the km or the bus time: opens the details with «Posizione sbagliata?» ready
   const [reportSignal, setReportSignal] = useState(0);
   const detailsId = useId();
@@ -136,10 +139,11 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <div className="card-head">
           <h3 className="card-title">
             {/^https?:/.test(m.url) ? (
-              <a href={m.url} target="_blank" rel="noreferrer">{displayTitle(m.title)}</a>
+              <a href={m.url} target="_blank" rel="noreferrer" onClick={() => setVisited(true)} onAuxClick={() => setVisited(true)}>{displayTitle(m.title)}</a>
             ) : displayTitle(m.title)}
           </h3>
           <span className="card-meta">
+            {m.userState === 'expired' && <span className="expired-tag">Scaduto</span>}
             {props.isNew && <span className="new-tag">Nuovo</span>}
             {m.notifiedAt && (
               <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>
@@ -206,7 +210,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <RateRow m={m} onChange={onRated ?? onChange} />
 
         <div className="card-footer">
-          <CardActions m={m} onChange={onChange} />
+          <CardActions m={m} onChange={onChange} visited={visited && !open} onVisit={() => setVisited(true)} />
           <span className="spacer" />
           {level === 'high' && (
             <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}

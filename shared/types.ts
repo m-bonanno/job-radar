@@ -2,7 +2,8 @@
 
 export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'adzuna' | 'manual';
 export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
-export type UserState = 'new' | 'saved' | 'applied' | 'hidden';
+/** Where the user put a posting: «Da vedere», saved, applied, hidden («Non mi interessa»), expired (no longer open) */
+export type UserState = 'new' | 'saved' | 'applied' | 'hidden' | 'expired';
 
 /** Where an application stands: sent and waiting, an answer came, interview, job offered, no */
 export type AppStage = 'sent' | 'reply' | 'interview' | 'offer' | 'no';
@@ -397,8 +398,8 @@ export interface MatchList {
   exclusions: Record<string, number>;
 }
 
-/** The archive's lists: hidden by the user, older than INBOX_DAYS days, discarded by the filters */
-export type ArchiveBucket = 'hidden' | 'old' | 'filtered';
+/** The archive's lists: hidden by the user, marked as expired, older than INBOX_DAYS days, discarded by the filters */
+export type ArchiveBucket = 'hidden' | 'expired' | 'old' | 'filtered';
 
 export type ListSort = 'score' | 'recent' | 'pay' | 'near';
 
@@ -835,7 +836,7 @@ export interface PlaceReport {
   closedAt: string | null;
 }
 
-/** How a profile's distances stand, over its scored postings from 50 that aren't hidden: numbers only, no places */
+/** How a profile's distances stand, over its scored postings from 50 that aren't hidden or expired: numbers only, no places */
 export interface PlaceNumbers {
   profileId: string;
   name: string;

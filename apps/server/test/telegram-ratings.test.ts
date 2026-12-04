@@ -29,7 +29,7 @@ after(async () => {
   globalThis.fetch = realFetch;
 });
 
-const call = (method: 'GET' | 'PUT', url: string, body?: object) => app.inject({
+const call = (method: 'GET' | 'PUT' | 'PATCH', url: string, body?: object) => app.inject({
   method, url, remoteAddress: '127.0.0.1', headers: { host: '127.0.0.1:4317' }, ...(body && { payload: body }),
 });
 
@@ -104,6 +104,25 @@ describe('stars under a Telegram alert', () => {
     assert.equal(answer, 'Voto tolto');
     assert.equal(stars, '☆☆☆☆☆');
     assert.equal(db.getMatch(a.jobId, p.id)?.rating, null);
+  });
+
+  it('show a posting marked as expired on the page, send nothing new, and put it back', async () => {
+    const a = alert(p.id, 'tg-expired');
+    await call('PUT', `/api/matches/${p.id}/${a.jobId}/rating`, { stars: 4 });
+    sent.length = 0;
+    const r = await call('PATCH', `/api/matches/${p.id}/${a.jobId}`, { userState: 'expired' });
+    assert.equal(r.statusCode, 200, r.body);
+    const firstButton = () => {
+      const edit = sent.findLast((s) => s.method === 'editMessageReplyMarkup');
+      return (edit?.body.reply_markup as { inline_keyboard: { text: string }[][] } | undefined)?.inline_keyboard[0]?.[0]?.text;
+    };
+    await waitFor(() => firstButton() === '⌛ Scaduto (ripristina)');
+    assert.equal(starsShown(), '⭐⭐⭐⭐☆');
+    assert.ok(!sent.some((s) => s.method === 'sendMessage'));
+    const { answer } = await press('n', a, p.id);
+    assert.equal(answer, 'Rimesso tra gli annunci da vedere');
+    assert.equal(db.getMatch(a.jobId, p.id)?.userState, 'new');
+    assert.equal(db.getMatch(a.jobId, p.id)?.rating?.stars, 4);
   });
 
   it('follow a rating given on the page', async () => {

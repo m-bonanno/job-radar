@@ -22,7 +22,7 @@ interface Seed {
   status?: 'pending' | 'scored' | 'filtered';
   score?: number;
   trust?: number | null;
-  state?: 'new' | 'saved' | 'applied' | 'hidden';
+  state?: 'new' | 'saved' | 'applied' | 'hidden' | 'expired';
   notified?: boolean;
   track?: string;
   km?: number | null;
@@ -72,13 +72,16 @@ describe('job lists past 1000 postings', () => {
     const old = seedMany(30, 'big', () => ({ age: 30, notified: true }));
     const filtered = seedMany(20, 'big', () => ({ status: 'filtered' }));
     const hidden = seedMany(10, 'big', () => ({ state: 'hidden' }));
+    const expired = seedMany(4, 'big', (i) => ({ state: 'expired', age: i * 10 }));
 
     const listed = new Set(ids(db.listMatches('big')));
     assert.equal(listed.size, 1100 + 5 + 3);
     for (const id of [...inbox, ...saved, ...applied]) assert.ok(listed.has(id), id);
     // Sent to Telegram but older than the window: in the archive's old list, not pinned to the main one
-    for (const id of [...old, ...filtered, ...hidden]) assert.ok(!listed.has(id), id);
-    assert.deepEqual(db.archiveCounts('big'), { hidden: 10, old: 30, filtered: 20 });
+    for (const id of [...old, ...filtered, ...hidden, ...expired]) assert.ok(!listed.has(id), id);
+    assert.deepEqual(db.archiveCounts('big'), { hidden: 10, expired: 4, old: 30, filtered: 20 });
+    // Marked as expired: in their own archive list, however old
+    assert.deepEqual(new Set(ids(page('big', { bucket: 'expired' }).matches)), new Set(expired));
   });
 
   it('pages an archive list: every job once, in the list order, with the total on each page', () => {
@@ -154,18 +157,20 @@ describe('alerts past 1000 postings', () => {
     const best = seed('digest', { score: 95, age: 2 });
     seed('digest', { score: 90, age: 1, notified: true });
     seed('digest', { score: 90, age: 1, state: 'hidden' });
+    seed('digest', { score: 90, age: 1, state: 'expired' });
     seed('digest', { score: 90, age: 1, state: 'saved' });
     seed('digest', { score: 90, age: 6 }); // found before alerts were on
     seed('digest', { status: 'filtered', age: 1 });
     assert.deepEqual(ids(db.alertCandidates('digest', since, 50)), [best, good]);
   });
 
-  it('resends the best recent jobs, sent before or not, never the hidden or suspicious ones', () => {
+  it('resends the best recent jobs, sent before or not, never the hidden, expired or suspicious ones', () => {
     const since = daysAgo(3);
     const sent = seed('resend', { score: 90, notified: true, age: 1 });
     const saved = seed('resend', { score: 80, state: 'saved', age: 1 });
     const fresh = seed('resend', { score: 70, age: 1 });
     seed('resend', { score: 99, state: 'hidden', age: 1 });
+    seed('resend', { score: 99, state: 'expired', notified: true, age: 1 });
     seed('resend', { score: 99, trust: 20, age: 1 });
     seed('resend', { score: 99, age: 5 });
     seed('resend', { score: 40, age: 1 });

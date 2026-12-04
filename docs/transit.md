@@ -77,7 +77,7 @@ lookups go at most one every 15 s (`geo.ts`).
 
 Wrong workplaces, km and bus times are measured and collected (#110, `placeReports.ts`):
 
-- **Stato → «Distanze e posizioni»** (admins) counts the scored postings from 50 that aren't hidden (the ones the
+- **Stato → «Distanze e posizioni»** (admins) counts the scored postings from 50 that aren't hidden or expired (the ones the
   loop places), per profile, as their cards show them: no km (none stored, or hidden by `showDistance`), «circa», by
   workplace source (`manual`, `company`, `posting`, `branch`, the named `place`, only the `town`), and bus times
   missing, slower than walking the straight line (× 1.3 at 4.5 km/h) or over an hour; with how the home's point was

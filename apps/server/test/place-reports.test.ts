@@ -34,7 +34,7 @@ let profile: Profile;
 
 /** A scored posting of the profile (score 80 unless said), with its distance and bus minutes */
 function posting(id: string, o: {
-  score?: number; location?: string; distance?: [number, boolean]; bus?: [number, boolean]; hidden?: boolean;
+  score?: number; location?: string; distance?: [number, boolean]; bus?: [number, boolean]; state?: 'hidden' | 'expired';
 } = {}): string {
   const { row } = db.upsertJob({
     source: 'freehire', sourceId: id, title: `Impiegato/a ${id}`, company: `Ditta ${id}`, location: o.location ?? 'Borgo Prova (MI)',
@@ -42,7 +42,7 @@ function posting(id: string, o: {
   });
   db.createMatch(row.id, profile.id, 'impiegato', null);
   db.db.prepare(`UPDATE matches SET status = 'scored', score = ?, user_state = ? WHERE job_id = ? AND profile_id = ?`)
-    .run(o.score ?? 80, o.hidden ? 'hidden' : 'new', row.id, profile.id);
+    .run(o.score ?? 80, o.state ?? 'new', row.id, profile.id);
   if (o.distance) db.setDistance(row.id, profile.id, o.distance[0], o.distance[1]);
   if (o.bus) db.setBusMinutes(row.id, profile.id, o.bus[0], 'k', o.bus[1]);
   return row.id;
@@ -80,12 +80,13 @@ before(async () => {
   // The centre of the home's own town, 1 km away: the card shows no km for it
   ids.own = posting('own', { distance: [1, false] });
   ids.remote = posting('remote', { location: 'Da remoto' });
-  posting('hidden', { distance: [1, true], hidden: true });
+  posting('hidden', { distance: [1, true], state: 'hidden' });
+  posting('expired', { distance: [1, true], state: 'expired' });
   posting('low', { score: 30, distance: [1, true] });
 });
 
 describe("Stato's distances", () => {
-  it('count the scored postings from 50 not hidden as their cards show them: no km, «circa», where the workplace is', () => {
+  it('count the scored postings from 50 not hidden or expired as their cards show them: no km, «circa», where the workplace is', () => {
     const n = placeNumbers(profile, false);
     assert.equal(n.home, 'street');
     // No km: one never measured, and one to the centre of the home's own town near home

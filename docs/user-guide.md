@@ -55,8 +55,8 @@ The lists:
   (remembered per profile in this browser);
 - **Salvati**: the postings saved with «Salva»;
 - **Candidature**: the applications, with reminders to follow up (the count turns amber when one is due);
-- **Archivio**: «Nascosti da te» («Non mi interessa»), «Più vecchi di 21 giorni», «Scartati dai filtri»
-  (by the profile's zones and words, with the reason).
+- **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto»), «Più vecchi di 21 giorni»,
+  «Scartati dai filtri» (by the profile's zones and words, with the reason).
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima». Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
@@ -67,6 +67,13 @@ estimate from the national agreement); each shows how many postings it would kee
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
 reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved.
+
+**A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
+scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
+nothing from it, unlike «Non mi interessa». The button is in Dettagli, and next to «Apri annuncio» once the posting
+was opened from its card; an application keeps its own state. For a few seconds «Annulla» puts it back where it
+was; later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
+«Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
 
 **«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché?
 (facoltativo)» offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio
@@ -230,7 +237,7 @@ source with how many fitting postings it brought in the last 7 days and its next
 days, the AI, Telegram, the backups, the free limits. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
 
-**Stato → «Distanze e posizioni»** counts, for each profile's scored postings from 50 that aren't hidden and as their
+**Stato → «Distanze e posizioni»** counts, for each profile's scored postings from 50 that aren't hidden or expired, as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
 OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with
 timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo

@@ -31,7 +31,7 @@ mounted).
   one through `duplicate_of`, and gets no match of its own.
 - **Match** (`matches`): a job for one profile, keyed by both ids. It carries everything that depends on the
   person: the rule filters' verdict, the AI's score, trust and reasons, the user's state (`new`, `saved`,
-  `applied`, `hidden`), the application and its follow-up, the cover letter, the distance and bus time from home,
+  `applied`, `hidden`, `expired`), the application and its follow-up, the cover letter, the distance and bus time from home,
   and the Telegram alert. The UI's `Match` type is a match joined with its job and employer
   (`db/matchView.ts`).
 - **Company** (`companies`, `company_info`): what OpenStreetMap says about an employer in a town (or about its shop
@@ -194,7 +194,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `red_flags` | TEXT | JSON array: what to watch out for |
 | `error` | TEXT | Why scoring failed, for `error` |
 | `scored_at` | TEXT | When it was scored |
-| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` |
+| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` («Non mi interessa», a weak low rating), `expired` («Segna come scaduto»: no longer open, not a rating) |
 | `notified_at` | TEXT | When it was sent on Telegram (alone or in a summary) |
 | `created_at` | TEXT, not null | When the match was made |
 | `trust` | INTEGER | How genuine the posting looks, 0-100 |

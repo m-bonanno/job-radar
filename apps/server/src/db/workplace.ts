@@ -70,16 +70,16 @@ export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow 
  */
 export function workplaceCandidates(profileId: string, minScore: number, lookupVersion: number): WorkplaceRow[] {
   return db.prepare(
-    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state != 'hidden'
+    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state NOT IN ('hidden', 'expired')
        AND (m.score >= ? OR (c.found = 1 AND c.lat IS NOT NULL AND c.lookup_v < ?)
          OR (m.distance_precise = 1 AND m.work_lat IS NULL AND j.posting_lat IS NULL AND b.lat IS NULL AND c.lat IS NULL))
      ORDER BY m.score DESC, j.first_seen_at DESC`,
   ).all(profileId, minScore, lookupVersion) as unknown as WorkplaceRow[];
 }
 
-/** Scored matches from `minScore` that aren't hidden, as Stato counts how their distances stand (placeReports.ts) */
+/** Scored matches from `minScore` that aren't hidden or expired, as Stato counts how their distances stand (placeReports.ts) */
 export function placeRows(profileId: string, minScore: number): WorkplaceRow[] {
-  return db.prepare(`${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state != 'hidden' AND m.score >= ?`)
+  return db.prepare(`${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state NOT IN ('hidden', 'expired') AND m.score >= ?`)
     .all(profileId, minScore) as unknown as WorkplaceRow[];
 }
 
