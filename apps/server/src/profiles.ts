@@ -1,16 +1,14 @@
-import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import { config } from './config.ts';
 import { cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
 import type { Commute, HomePrecision, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
+import { PDF_UNREADABLE, pdfText } from './pdf.ts';
 
-const run = promisify(execFile);
 // Profiles already reported as broken (by id and last change): logged once, not on every read
 const reported = new Set<string>();
 
@@ -95,19 +93,28 @@ export function createProfile(body: unknown): Profile | string {
 /** CVs uploaded from the UI go to private/cv/<profile id>/ */
 const cvDir = (profileId: string) => resolve(config.privateDir, 'cv', profileId);
 
-/** A CV's text, read from its file (pdftotext from poppler-utils for a PDF); nothing for a missing file or a path outside private/ */
+/** A CV's text, read from its file (pdf.ts for a PDF); nothing for a missing file or a path outside private/ */
 export async function cvTextFromFile(file: string): Promise<string | undefined> {
   const path = resolve(config.privateDir, file);
   const rel = relative(config.privateDir, path);
   if (!rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(path)) return undefined;
-  return path.endsWith('.pdf')
-    ? (await run('pdftotext', ['-layout', path, '-'], { timeout: 20_000 })).stdout
-    : readFileSync(path, 'utf8');
+  return path.endsWith('.pdf') ? pdfText(readFileSync(path)) : readFileSync(path, 'utf8');
 }
 
-/** Read a CV's text and keep it in the database, so it is read once */
+/**
+ * Read a CV's text and keep it in the database, so it is read once. A PDF that can't be read (damaged, locked by a
+ * password, too slow or too big to read) is kept as no text: not read again for every posting; uploaded again, it is
+ * read again. A failure of the reader itself throws, and the CV is read again next time.
+ */
 async function readCvFile(profileId: string, file: string): Promise<string | undefined> {
-  const text = await cvTextFromFile(file);
+  let text: string | undefined;
+  try {
+    text = await cvTextFromFile(file);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== PDF_UNREADABLE) throw err;
+    logError(`[profiles] a CV couldn't be read: ${(err as Error).message}`);
+    text = '';
+  }
   if (text !== undefined) saveCvText(profileId, file, text);
   return text;
 }

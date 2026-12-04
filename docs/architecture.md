@@ -152,6 +152,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's; while Ollama doesn't answer, the system it is to be installed on |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
+| `pdf.ts`, `pdfWorker.ts` | A PDF's text with pdf.js (through `unpdf`), for the CVs: no program to install, the same on every system. Read in a thread of its own, stopped after 20 s or 256 MB (its JavaScript memory and what pdf.js decodes outside it); its first 20 pages, a damaged page skipped; a PDF that can't be read is kept as no text |
 | `profileImport.ts` | The profile files of older releases (`private/profiles/`) into the database, once, under random ids |
 | `backups.ts` | Daily copy of the profiles and CVs |
 | `export.ts` | Saved jobs and applications as CSV |
@@ -203,6 +204,6 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 - `deploy/`: `llm-router.sh` for the AI container; the systemd user units and `install.sh` are no longer maintained.
 - `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
   (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
-  packages in one file, `dist/server/job-radar.mjs`, with the web page in `dist/server/web`, for the installer of
-  #113; `test/bundle.test.ts` starts it in an empty folder).
+  packages in one file, `dist/server/job-radar.mjs`, with its PDF reader beside it in `pdf-worker.mjs` and the web
+  page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder).
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

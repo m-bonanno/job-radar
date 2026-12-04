@@ -368,8 +368,9 @@ JSON waits 30 days in `private/.deleted/`).
 
 ### `cv_files`
 
-The text read from each CV of a profile, so a PDF is read once (`pdftotext`) and not at every scoring. The PDFs stay in
-`private/`. Only the profile's AI reads the text: the one on this computer, or the AI on the internet the profile chose.
+The text read from each CV of a profile, so a PDF is read once (pdf.js, `pdf.ts`) and not at every scoring; one that
+can't be read is kept as no text (uploaded again, it is read again). The PDFs stay in `private/`. Only the profile's
+AI reads the text: the one on this computer, or the AI on the internet the profile chose.
 
 | Column | Type | Meaning |
 |---|---|---|
