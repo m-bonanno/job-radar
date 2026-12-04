@@ -5,7 +5,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useDirty } from '../lib/dirty.ts';
-import { agreementView, fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
+import { agreementView, examplesText, fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
 
 /** «Quanto il radar ti capisce»: whether the scores agree with the stars, and whether that got better */
 export function AgreementBox({ view }: { view: ReturnType<typeof agreementView> }) {
@@ -153,6 +153,7 @@ export function TasteSection({ profileId, every, onEvery, version }: {
       <StatusText msg={save.msg ?? reset.msg} />
 
       {taste && taste.agreement.rated > 0 && <AgreementBox view={agreementView(taste.agreement)} />}
+      {taste && taste.ratings > 0 && every !== 0 && <p className="hint">{examplesText(taste.examplesBy)}</p>}
 
       <label className="field">
         <span>Riadatta i punteggi ogni N voti</span>

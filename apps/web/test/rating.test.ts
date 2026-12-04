@@ -5,8 +5,8 @@ import { load } from 'cheerio';
 import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
-  agreementView, chipsFor, draftOf, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus, toggleReason, toLines,
-  undoAfterChange, undoAfterRating, withStars,
+  agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus,
+  toggleReason, toLines, undoAfterChange, undoAfterRating, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
@@ -140,7 +140,7 @@ describe('what the ratings did to a score', () => {
 describe('what the AI learned', () => {
   const taste = (t: Partial<Taste>): Taste => ({
     summary: null, builtFrom: 0, updatedAt: null, edited: false, ratings: 0, newSince: 0, learning: false, rescoredAt: null,
-    agreement: { rated: 0, agree: 0, before: null }, ...t,
+    agreement: { rated: 0, agree: 0, before: null }, examplesBy: 'words', ...t,
   });
   const some = { likes: ['Lavoro in ufficio'], dislikes: [], dealBreakers: [] };
 
@@ -233,5 +233,12 @@ describe('the stars on a card, for the keyboard and screen readers', () => {
     // A real toggle: it says whether «Perché?» is open, and names what it opens
     assert.equal($('.rate-why').attr('aria-expanded'), 'false');
     assert.ok($('.rate-why').attr('aria-controls'));
+  });
+});
+
+describe('how the AI\'s examples are picked, in Profilo', () => {
+  it('says by content with the comparing model, else by title and role, and where to get the model', () => {
+    assert.match(examplesText('meaning'), /più simili per contenuto, anche se scritti con altre parole/);
+    assert.match(examplesText('words'), /con un titolo o un ruolo in comune.*«Confronto tra annunci» \(Impostazioni → Modello AI\)/);
   });
 });

@@ -89,16 +89,17 @@ it is not a rating, and an application keeps its state. A posting you take out o
 again by hand) is not moved there again, even one you had marked yourself; one freehire no longer shows at all
 stays where it is.
 
-**«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché?
-(facoltativo)» offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio
-lavoro», «Contratto», «Azienda», «Mi piace il ruolo», «Vicino a casa», «Buono stipendio») and a short note; nothing
-is required, and the panel never blocks the list. «Togli il voto» takes the stars back. «Non mi interessa» counts as
-a mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
-(Profilo, «Cosa ho imparato dai tuoi voti») and uses it, with the rated postings most like each new one, to move
-the scores of the postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or
-a suspicious posting, and lifts the postings already at the top less. A card whose score the ratings moved says so
-(«Dai tuoi voti: …, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert: it is
-the same rating, and the card and the message always show the same stars.
+**«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché? (facoltativo)»
+offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro»,
+«Contratto», «Azienda», «Mi piace il ruolo», «Vicino a casa», «Buono stipendio») and a short note; nothing is
+required, and the panel never blocks the list. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
+mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
+(Profilo, «Cosa ho imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
+say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
+postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
+posting, and lifts the postings already at the top less. A card whose score the ratings moved says so («Dai tuoi voti:
+…, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert: it is the same rating,
+and the card and the message always show the same stars.
 
 - **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
   the reasons it fits (green) and what to watch out for (amber).
@@ -256,10 +257,11 @@ posting is listed and sent once).
 
 ## Gestione: Impostazioni and Stato
 
-**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model; while Ollama doesn't answer, how
-to open it, or install it, on this computer's system, with «Riprova»), Fonti degli annunci (keys and
-switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave
-key and searching companies again), Dal telefono (the address to open from a phone and its warnings), AI su internet
+**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model, and «Confronto tra annunci», the
+small optional model that picks the rated postings most like each new one by what they say; while Ollama doesn't
+answer, how to open it, or install it, on this computer's system, with «Riprova»), Fonti degli annunci (keys and
+switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave key
+and searching companies again), Dal telefono (the address to open from a phone and its warnings), AI su internet
 (below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here wins over the
 `.env` file and is never shown again.
 

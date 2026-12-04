@@ -319,6 +319,11 @@ export interface Taste {
   rescoredAt: string | null;
   /** «Quanto il radar ti capisce» */
   agreement: Agreement;
+  /**
+   * How the rated postings shown to the AI next to a new one are picked: by what the postings say ('meaning': the
+   * comparing model of Impostazioni → Modello AI is installed), or by roles and title words ('words')
+   */
+  examplesBy: 'meaning' | 'words';
 }
 
 /**
@@ -536,6 +541,11 @@ export interface ModelsState {
   models: ModelChoice[];
   /** Model the scorer uses (id), null when none is chosen or installed */
   current: string | null;
+  /**
+   * The small model that compares postings by what they say, to pick the rated ones most like a new posting (#104);
+   * optional, never chosen as the AI. Null while Ollama doesn't answer.
+   */
+  comparer: ModelChoice | null;
   download: { id: string; received: number; total: number; error?: string } | null;
   /** Free space in the models folder, GB (null with Ollama, which keeps its models in its own folder) */
   freeGb: number | null;

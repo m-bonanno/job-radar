@@ -7,10 +7,12 @@ import {
   ratingAgreement, ratingCount, ratingsForLearning, resetTaste, saveEditedTaste, saveLearnedTaste, saveTasteMove, similarRatings,
   syncHiddenRating, tasteRow, tasteSummary, tasteVersion, type JobRow, type RatingInput, type RetasteRow,
 } from './db.ts';
+import { askingVector, embedRatings } from './embeddings.ts';
 import { broadcast } from './events.ts';
 import { describeDistance } from './geo.ts';
 import { nameTheCandidate, tasteMove } from './judge.ts';
 import { log } from './log.ts';
+import { comparerInstalled } from './models.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { askJson, askTaste, LlmTransientError, ratedLine, summaryLines, withProfileLlm } from './scorer.ts';
 import type { Profile, RatedPosting, TastePrompt } from './types.ts';
@@ -18,7 +20,8 @@ import type { Profile, RatedPosting, TastePrompt } from './types.ts';
 // What the local AI learns from a profile's ratings («Ti piace?», and postings hidden with «Non mi interessa»):
 // every `relearnEvery` new ratings it writes again a short summary of likes, dislikes and deal-breakers (the user
 // can correct it or start over in Profilo). Scoring a posting that fits, a short question apart from the fit asks
-// how much the summary and the rated postings most like it move it (tasteFor; judge.ts tasteMove bounds it). When
+// how much the summary and the rated postings most like it move it (tasteFor: most like it in what they say with the
+// comparing model, embeddings.ts, else in roles and title words; judge.ts tasteMove bounds it). When
 // the summary changes, the postings in «Da vedere» and «Salvati» get that question again (retaste), never the whole
 // scoring, and never a Telegram alert. Learning only moves scores: it never hides a posting, and the fixed rules
 // of judge.ts stay on top. With «Riadatta i punteggi» at 0 it is all off. Ratings, reasons and the summary go
@@ -89,33 +92,39 @@ export function tasteView(profileId: string): Taste {
     learning: learning.has(profileId),
     rescoredAt: row?.rescored_at ?? null,
     agreement: ratingAgreement(profileId),
+    examplesBy: comparerInstalled() ? 'meaning' : 'words',
   };
 }
 
 // ---- what the taste question is told ---------------------------------------------------------------
 
 /**
- * The summary and the rated postings most like this job (by roles, title, employer), for the taste question;
- * undefined when the profile has it off («Riadatta i punteggi» at 0)
+ * The summary and the rated postings most like this job, for the taste question: by what they say when the comparing
+ * model is there (embeddings.ts), else by roles, title and employer. Undefined when the profile has it off
+ * («Riadatta i punteggi» at 0).
  */
-export function tasteFor(profile: Profile, job: JobRow): TastePrompt | undefined {
+export async function tasteFor(profile: Profile, job: JobRow): Promise<TastePrompt | undefined> {
   if (relearnEvery(profile) === 0) return undefined;
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
   const { employer, publisher } = employerOf({ company: job.company, facts });
-  const town = (job.location ?? '').split(/[,(]/)[0]!.trim();
+  const town = (job.location ?? '').split(/[,(]/)[0]!.trim() || null;
   const roles = getMatch(job.id, profile.id)?.roles ?? [];
-  return {
-    summary: tasteSummary(profile.id),
-    examples: similarRatings(profile.id, { jobId: job.id, title: job.title, employer: employer ?? publisher ?? job.company, town: town || null, roles }),
-  };
+  const posting = { jobId: job.id, title: job.title, employer: employer ?? publisher ?? job.company, town, roles };
+  // Turned into numbers only when there are rated postings to compare it with
+  const asking = ratingCount(profile.id) > 0 ? await askingVector({ ...posting, description: job.description }) : null;
+  return { summary: tasteSummary(profile.id), examples: similarRatings(profile.id, posting, 5, asking) };
 }
 
 // ---- learning ----------------------------------------------------------------------------------
 
-/** A rating changed (stars, chips, a note, a posting hidden or put back): open pages update, the AI learns when due */
+/**
+ * A rating changed (stars, chips, a note, a posting hidden or put back): open pages update, the AI learns when due,
+ * and a newly rated posting is turned into numbers
+ */
 export function ratingsChanged(profileId: string): void {
   broadcast('taste', { profileId });
   void learnIfDue(profileId);
+  void embedRatings(profileId);
 }
 
 /** A posting's state changed (hidden or put back, from the page or Telegram): it counts as a weak low rating */
@@ -329,7 +338,7 @@ async function retasteRun(profileId: string): Promise<number> {
     if (!profile || tasteVersion(profileId) !== version) return changed;
     const job = getJob(row.job_id);
     if (!job) continue;
-    const taste = tasteFor(profile, job);
+    const taste = await tasteFor(profile, job);
     let asked = null;
     try {
       asked = taste
@@ -350,13 +359,17 @@ async function retasteRun(profileId: string): Promise<number> {
   return changed;
 }
 
-/** Hourly: a summary that failed, or an inbox the daily limit put off, done when due */
+/**
+ * Hourly: a summary that failed, or an inbox the daily limit put off, done when due; rated postings still without
+ * numbers (the comparing model just downloaded, or it didn't answer)
+ */
 export function startLearning(): void {
   const check = () => {
     for (const profile of listProfiles()) {
       if (relearnEvery(profile) === 0) continue;
       void retasteIfDue(profile.id);
       void learnIfDue(profile.id);
+      void embedRatings(profile.id);
     }
   };
   setTimeout(check, 120_000);

@@ -28,6 +28,8 @@ x-llm: &llm
     # GGUF models (the app downloads them here); each one is served by its file name
     - ${LLM_MODELS_DIR:-./models}:/models:ro
     - ./deploy/llm-router.sh:/llm-router.sh:ro
+    # Settings for single models: the comparing model runs on the processor
+    - ./deploy/llm-presets.ini:/llm-presets.ini:ro
   entrypoint: [/bin/sh, /llm-router.sh]
   environment:
     TZ: ${TZ:-Europe/Rome}

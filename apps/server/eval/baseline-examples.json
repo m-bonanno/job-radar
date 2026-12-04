@@ -1,0 +1,15 @@
+{
+ "at": "2026-12-04T19:15:14.401Z",
+ "model": "Qwen3-Embedding-0.6B-Q8_0",
+ "min": 0.5,
+ "metrics": {
+  "precision": 85,
+  "found": 82
+ },
+ "words": {
+  "precision": 40,
+  "found": 20,
+  "wrong": 3,
+  "none": 5
+ }
+}

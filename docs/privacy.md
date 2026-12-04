@@ -11,10 +11,11 @@ page in the same pull request.
   a person's name is not in the app's addresses, logs, folder or file names. Profile files of older releases
   (`private/profiles/`) move into the database at the first start after the update, and wait 30 days in
   `private/.imported/` before they are deleted.
-- **Your ratings** («Ti piace?», the reasons and notes, the postings hidden) and the summary the AI writes from
-  them stay in the database on the computer and go only to the profile's AI. They are never sent to Telegram (nor is the
-  note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies
-  and in the CSV export (stars and why), and are deleted with the profile.
+- **Your ratings** («Ti piace?», the reasons and notes, the postings hidden) and the summary the AI writes from them
+  stay in the database on the computer and go only to the profile's AI (and the rated postings to the comparing model,
+  also on this computer, even for a profile whose AI is on the internet). They are never sent to Telegram (nor is the
+  note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies and
+  in the CSV export (stars and why), and are deleted with the profile.
 - **An AI on the internet** (optional, per profile, off by default): «Quale AI usa» in Profilo → Avanzate can send a
   profile's AI work to **Anthropic (Claude)** instead of the local AI, after a warning, with the person's own API key
   or the household's: one an admin set in Impostazioni → «AI su internet» and lets that profile use.
@@ -65,10 +66,11 @@ page in the same pull request.
   home, each person sees only their own profiles: whoever manages Job Radar sees the others' profiles by name only,
   in «Persone», not their postings, CV or ratings; only the «Posizione sbagliata?» reports people send them, and
   Stato's counts of distances (numbers only).
-- **Hugging Face** receives only the AI model downloads. With Ollama as the AI, Ollama downloads them from its own
-  library (ollama.com) when you press «Scarica»; the app talks only to Ollama. Ollama's cloud models, which run on
-  ollama.com, are never listed or used: the CV would leave the computer. While Ollama doesn't answer, Modello AI links
-  its download page: your browser opens it only when you click, without saying where it came from.
+- **Hugging Face** receives only the AI model downloads (the comparing model of «Confronto tra annunci» included).
+  With Ollama as the AI, Ollama downloads them from its own library (ollama.com) when you press «Scarica»; the app
+  talks only to Ollama. Ollama's cloud models, which run on ollama.com, are never listed or used: the CV would leave
+  the computer. While Ollama doesn't answer, Modello AI links its download page: your browser opens it only when you
+  click, without saying where it came from.
 - **GitHub** is asked once a day (6 hours later when it didn't answer) for the number and date of Job Radar's
   latest release, saying who we are (the
   project User-Agent, with this copy's version): nothing about you, your profiles or your postings goes, though

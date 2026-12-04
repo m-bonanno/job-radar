@@ -563,6 +563,18 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 20,
+    name: 'what each rated posting says, as numbers, to find the rated postings most like a new one',
+    up: (db) => {
+      // vector: the rated posting's text turned into numbers by the comparing model (embeddings.ts), float32 in a
+      // BLOB; vector_model: the model that made them (another model's are made again). Null until made.
+      db.exec(`
+        ALTER TABLE ratings ADD COLUMN vector BLOB;
+        ALTER TABLE ratings ADD COLUMN vector_model TEXT;
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
