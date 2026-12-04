@@ -1,5 +1,7 @@
 import type { SQLInputValue } from 'node:sqlite';
-import { COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, QUICK_FILTERS } from '../../../../shared/rules.ts';
+import {
+  COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
+} from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
 import type {
   AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, QuickFilter,
@@ -98,7 +100,8 @@ export interface ArchiveQuery {
 
 // The UI's orders: "Più adatti prima" (scored by score, then waiting, then the rest; same score: the posting
 // that names its employer first), "Più recenti prima" (posted, else found), "Stipendio più alto prima" and
-// "Più vicini prima" (the ones with no figure last; then as "Più adatti"). The job id keeps pages stable.
+// "Più vicini prima" (the ones with no figure last; then as "Più adatti"), "Più stelle prima" (your stars, the
+// most first; the same or none, as "Più adatti"). The job id keeps pages stable.
 const BY_SCORE = `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) WHEN 'pending' THEN 500 ELSE 0 END DESC,
           jr_named(j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`;
 const PAY_RANK = 'jr_pay_rank(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time)';
@@ -107,6 +110,7 @@ const ARCHIVE_ORDER: Record<ListSort, string> = {
   recent: 'COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id',
   pay: `${PAY_RANK} IS NULL, ${PAY_RANK} DESC, ${BY_SCORE}`,
   near: `m.distance_km IS NULL, m.distance_km ASC, ${BY_SCORE}`,
+  stars: `COALESCE(rt.stars, 0) DESC, ${BY_SCORE}`,
 };
 
 // The quick filters on the columns toView() works the same fields out of (functions.ts): 1 when a job passes
@@ -114,11 +118,15 @@ const QUICK_SQL: Record<QuickFilter, string> = {
   address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address, b.found, b.lat, b.address)',
   employer: 'jr_named(j.company, j.facts)',
   pay: 'jr_pay_written(j.salary, j.facts)',
+  // Your stars (ratings joined as rt): given, or not yet on a scored posting
+  rated: '(rt.stars IS NOT NULL)',
+  unrated: "(m.status = 'scored' AND rt.stars IS NULL)",
 };
 
 /** One page of an archive list with the UI's filters, how many jobs the list has, and its places */
 export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now()): ArchivePage {
-  const from = 'FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key';
+  const from = `FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key
+    LEFT JOIN companies b ON b.key = j.branch_key ${RATING_JOIN}`;
   const [bucketSql, bucketParams] = archiveWhere(q.bucket, at);
   const base = `m.profile_id = ? AND ${bucketSql}`;
   const baseParams: SQLInputValue[] = [profileId, ...bucketParams];
@@ -141,15 +149,22 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
     where.push('instr(jr_search(j.title, j.company, j.location, j.facts), ?) > 0');
     params.push(text);
   }
-  for (const k of QUICK_FILTERS) if (q.quick?.includes(k)) where.push(`${QUICK_SQL[k]} = 1`);
+  // The quick filters on that no other one turns off narrow the rows; the others («Votati da te», «Da votare») are
+  // conditions on them, so each button can count what it would show (quickWith)
+  const on = q.quick ?? [];
+  const paired = (k: QuickFilter) => QUICK_FILTER_EXCLUDES[k] !== undefined;
+  for (const k of QUICK_FILTERS) if (on.includes(k) && !paired(k)) where.push(`${QUICK_SQL[k]} = 1`);
   const filtered = where.join(' AND ');
+  const passing = (ks: readonly QuickFilter[]) => ks.filter(paired).map((k) => `${QUICK_SQL[k]} = 1`).join(' AND ') || '1';
+  const listed = passing(on);
   // How many jobs the list has, and how many of them each quick filter keeps
-  const sums = QUICK_FILTERS.map((k) => `COALESCE(SUM(${QUICK_SQL[k]}), 0) AS ${k}`).join(', ');
-  const { n: total, ...quickCounts } = db.prepare(`SELECT COUNT(*) AS n, ${sums} ${from} WHERE ${filtered}`)
+  const count = (cond: string) => `COALESCE(SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END), 0)`;
+  const sums = QUICK_FILTERS.map((k) => `${count(`${passing(quickWith(on, k))} AND ${QUICK_SQL[k]} = 1`)} AS ${k}`).join(', ');
+  const { n: total, ...quickCounts } = db.prepare(`SELECT ${count(listed)} AS n, ${sums} ${from} WHERE ${filtered}`)
     .get(...params) as { n: number } & Record<QuickFilter, number>;
   // The page's ids first (a narrow sort), then their whole rows
   const ids = q.limit > 0
-    ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} ORDER BY ${ARCHIVE_ORDER[q.sort]} LIMIT ? OFFSET ?`)
+    ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} AND ${listed} ORDER BY ${ARCHIVE_ORDER[q.sort]} LIMIT ? OFFSET ?`)
       .all(...params, q.limit, q.offset) as { job_id: string }[]).map((r) => r.job_id)
     : [];
   const views = new Map(ids.length

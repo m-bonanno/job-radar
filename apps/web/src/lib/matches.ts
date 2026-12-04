@@ -1,5 +1,5 @@
 import {
-  followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, SCORE_GREAT, searchText, TRUST_MIN,
+  followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
 } from '../../../../shared/rules.ts';
 import { payRank } from '../../../../shared/pay.ts';
 import type { ListSort, Match, QuickFilter } from '../api.ts';
@@ -151,6 +151,9 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     : f.sort === 'near'
     // No distance (remote, or the place isn't known): after every job that has one; then the better fit
     ? (a: Match, b: Match) => lastIfNull(a.distanceKm, b.distanceKm, 1) || byScore(a, b)
+    : f.sort === 'stars'
+    // Your stars, the most first; the same stars, or none, as the better fit
+    ? (a: Match, b: Match) => (b.rating?.stars ?? 0) - (a.rating?.stars ?? 0) || byScore(a, b)
     : byScore;
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
   pending.sort(byOrder);
@@ -158,11 +161,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   return { list, pending, fresh, hiddenByScore, hiddenFluff };
 }
 
-/** How many jobs of the list each quick filter keeps, with the ones already on (the archive's: listArchive) */
+/**
+ * How many jobs of the list each quick filter keeps, with the ones already on, but not the one it would turn off
+ * (the archive's: listArchive)
+ */
 export function quickCounts(matches: Match[], f: Filters): Record<QuickFilter, number> {
   const list = filterMatches(matches, { ...f, quick: [] }).list;
   const on = f.quick ?? [];
-  return Object.fromEntries(QUICK_FILTERS.map((k) => [k, list.filter((m) => passesQuick(m, [...on, k])).length])) as
+  return Object.fromEntries(QUICK_FILTERS.map((k) => [k, list.filter((m) => passesQuick(m, quickWith(on, k))).length])) as
     Record<QuickFilter, number>;
 }
 

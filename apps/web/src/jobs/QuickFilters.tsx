@@ -1,11 +1,12 @@
 import type { FocusEvent } from 'react';
-import { QUICK_FILTER_HINT, QUICK_FILTER_LABEL, QUICK_FILTERS } from '../../../../shared/rules.ts';
+import { QUICK_FILTER_HINT, QUICK_FILTER_LABEL, QUICK_FILTERS, toggleQuick } from '../../../../shared/rules.ts';
 import type { QuickFilter } from '../api.ts';
 import { plural } from '../lib/format.ts';
 
 /**
  * The quick filters above the list, always in view: on/off buttons that keep only the postings saying where
- * the job is, who hires or what it pays, each with how many postings of the list it would keep (0 included)
+ * the job is, who hires or what it pays, the ones you rated or still have to rate (one of the two at a time), each
+ * with how many postings of the list it would keep (0 included)
  */
 export function QuickFilters(props: {
   on: readonly QuickFilter[];
@@ -14,8 +15,7 @@ export function QuickFilters(props: {
   onChange: (on: QuickFilter[]) => void;
 }) {
   const { on, counts } = props;
-  // Kept in the order of the buttons: the same filters make the same archive request
-  const toggle = (k: QuickFilter) => props.onChange(QUICK_FILTERS.filter((x) => (x === k ? !on.includes(k) : on.includes(x))));
+  const toggle = (k: QuickFilter) => props.onChange(toggleQuick(on, k));
   // On a phone the row scrolls sideways: a button reached with the keyboard, or tapped half hidden, comes into view
   const reveal = (e: FocusEvent<HTMLButtonElement>) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   return (
