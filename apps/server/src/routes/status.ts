@@ -2,11 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
 import { sessionKey } from '../auth.ts';
 import { addClient } from '../events.ts';
+import { closePlaceReport, placeReportExists } from '../db.ts';
 import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
+import { placeCheck } from '../placeReports.ts';
+import { listProfiles } from '../profiles.ts';
 import { currentStatus } from '../status.ts';
 import { memberStatus, sessionAudience } from '../tenancy.ts';
 
-/** «Stato», a search started by hand, and the live updates (Server-Sent Events) */
+/** «Stato», a search started by hand, the distances and their reports, and the live updates (Server-Sent Events) */
 export function statusRoutes(app: FastifyInstance): void {
   // A member of the household (AUTH_MODE=household) gets what the page needs, not Stato's technical parts
   app.get<ServerRoute<'GET /api/status'>>('/api/status', async (req) => {
@@ -18,6 +21,18 @@ export function statusRoutes(app: FastifyInstance): void {
     const targets = sources.filter((s) => s.enabled() && (!req.body?.source || s.id === req.body.source));
     const skipped = targets.map(triggerPoll).filter((s) => s !== undefined);
     return { started: targets.filter((t) => !skipped.some((s) => s.id === t.id)).map((t) => t.id), skipped };
+  });
+
+  // How the distances stand, and the «Posizione sbagliata?» reports (admins only, access.ts): of every profile, because
+  // a report is addressed to whoever manages Job Radar (the form says so) and the numbers name no posting or place
+  app.get<ServerRoute<'GET /api/place-reports'>>('/api/place-reports', async () => placeCheck(listProfiles()));
+
+  app.put<ServerRoute<'PUT /api/place-reports/:id'>>('/api/place-reports/:id', async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || !placeReportExists(id)) return reply.code(404).send({ error: 'segnalazione non trovata' });
+    if (req.body?.closed !== true) return reply.code(400).send({ error: 'richiesta non valida' });
+    closePlaceReport(id);
+    return { ok: true as const };
   });
 
   // The live updates (Server-Sent Events, events.ts): the events and their data are ServerEvents in shared/api.ts

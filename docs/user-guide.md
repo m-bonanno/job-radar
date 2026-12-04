@@ -142,6 +142,16 @@ day and the working hours; the defaults are the profile's usual hours (Profilo �
 - «Sede:» says where the workplace was found; you can type the address yourself when you know it.
 - «Apri in Google Maps» opens Google Maps in the browser with home and destination: only if you press it.
 
+### «Posizione sbagliata?»
+
+When a workplace, its km or its time to get there look wrong, say so: the small flag at the end of the card's line
+with the km (or the bus time), or «Posizione sbagliata?» in Dettagli, under «Come arrivare» (with or without
+timetables). Tick what is wrong (the place, the km, the time), write the right address if you know it, and anything
+else in a line. The address is looked up on OpenStreetMap and becomes the job's workplace at once, as «Scrivi
+l'indirizzo giusto». The report stays on this computer, with what the card showed then, for whoever manages Job
+Radar (Stato → «Distanze e posizioni»): with sign-in at home too, they see it with the posting's title, the
+workplace and the km, and the form says so. Reporting the same job again adds to the report still open.
+
 ## Profilo
 
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
@@ -217,3 +227,13 @@ never shown again.
 source with how many fitting postings it brought in the last 7 days and its next search, today and the last 7
 days, the AI, Telegram, the backups, the free limits. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
+
+**Stato → «Distanze e posizioni»** counts, for each profile's scored postings from 50 that aren't hidden and as their
+cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
+OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with
+timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo
+come via» means distances can be off by a few hundred metres (Profilo → «Correggi il punto di casa» fixes it).
+«Copia i numeri» copies the numbers alone, without names or places, for a GitHub issue. Below them are the open
+«Posizione sbagliata?» reports, each with what the app used and a link to that point on OpenStreetMap; «Vista»
+closes one (kept 90 days). Signed in at home, admins see every profile's numbers and reports: the reports are sent
+to them.

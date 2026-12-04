@@ -1,7 +1,7 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PollResult, PollSkip, Profile,
-  RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
+  CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
+  PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
 } from './types.ts';
 
 // ---- The JSON API ---------------------------------------------------------------------------------------------
@@ -74,6 +74,11 @@ export interface ApiRoutes {
   'PUT /api/matches/:profileId/:jobId/application': { body: Pick<Application, 'at' | 'stage' | 'notes'>; reply: Match };
   /** The workplace's address typed by the user ('' removes it) */
   'PUT /api/matches/:profileId/:jobId/workplace': { body: { address: string }; reply: Match };
+  /**
+   * «Posizione sbagliata?»: stored here with what the card showed, for Stato (a new report of a job with one open adds
+   * to it). The right address, if given, is saved as the workplace with the call above.
+   */
+  'POST /api/matches/:profileId/:jobId/place-report': { body: PlaceReportInput; reply: { ok: true } };
   /** Bus itineraries home → work and back; the day and times default to the profile's commute */
   'GET /api/route': { query: { profile: string; job: string; day?: TransitDay; start?: string; end?: string }; reply: RouteResult };
 
@@ -103,6 +108,10 @@ export interface ApiRoutes {
   'GET /api/status': { reply: Status };
   /** A search started by hand: one source, or every one that is on */
   'POST /api/poll': { body: { source?: SourceId }; reply: PollResult };
+  /** How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) */
+  'GET /api/place-reports': { reply: PlaceCheck };
+  /** A report looked at: closed, deleted PLACE_REPORT_KEPT_DAYS later */
+  'PUT /api/place-reports/:id': { body: { closed: true }; reply: { ok: true } };
 
   // Signing in, AUTH_MODE=household (routes/auth.ts); the other routes need someone signed in
   /** Who is signed in, and what the sign-in screen asks */

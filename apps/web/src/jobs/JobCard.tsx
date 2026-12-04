@@ -62,6 +62,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // What the profile's ratings did to the score (app only: not in the reasons Telegram shows)
   const fromRatings = m.status === 'scored' ? tasteLine(m, profile.name) : null;
   const [open, setOpen] = useState(startOpen ?? false);
+  // The flag next to the km or the bus time: opens the details with «Posizione sbagliata?» ready
+  const [reportSignal, setReportSignal] = useState(0);
   const detailsId = useId();
   const track = profile.tracks.find((t) => t.id === m.track);
   const date = m.postedAt ?? m.firstSeenAt;
@@ -166,6 +168,17 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         {facts.length > 0 && (
           <p className="card-facts">
             {facts.map((f, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{f}</span>)}
+            {m.status === 'scored' && (distance || bus) && (
+              <button type="button" className="place-flag" aria-label="Posizione sbagliata?" aria-controls={detailsId}
+                title="Sede, km o tempo sbagliati? Segnalalo"
+                onClick={() => {
+                  if (!open) onOpen?.(m.jobId);
+                  setOpen(true);
+                  setReportSignal((n) => n + 1);
+                }}>
+                <Icon d={ICON.flag} />
+              </button>
+            )}
           </p>
         )}
 
@@ -210,13 +223,17 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId}
             onClick={() => {
               if (!open) onOpen?.(m.jobId);
+              // Opened again by hand: the report waits for its own link
+              else setReportSignal(0);
               setOpen(!open);
             }}>
             Dettagli <Icon d={ICON.chevron} />
           </button>
         </div>
 
-        {open && <CardDetails id={detailsId} m={m} profile={profile} track={track?.label} maps={maps} onChange={onChange} />}
+        {open && (
+          <CardDetails id={detailsId} m={m} profile={profile} track={track?.label} maps={maps} onChange={onChange} reportSignal={reportSignal} />
+        )}
       </div>
     </li>
   );

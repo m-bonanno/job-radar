@@ -1,7 +1,7 @@
 import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
 import type {
-  ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, Profile, QuickFilter, SettingsUpdate, SourceId, TasteSummary, TransitDay,
-  UserState,
+  ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
+  TasteSummary, TransitDay, UserState,
 } from '../../../shared/types.ts';
 
 export type * from '../../../shared/types.ts';
@@ -101,6 +101,11 @@ export const api = {
     call('GET /api/route', { query: { profile: m.profileId, job: m.jobId, ...q } }),
   /** Workplace address typed by the user ('' removes it) */
   setWorkplace: (m: Match, address: string) => call('PUT /api/matches/:profileId/:jobId/workplace', { params: job(m), body: { address } }),
+  /** «Posizione sbagliata?» (the right address, if any, is saved with setWorkplace after it) */
+  reportPlace: (m: Match, body: PlaceReportInput) => call('POST /api/matches/:profileId/:jobId/place-report', { params: job(m), body }),
+  /** Stato: how the distances stand, and the open reports */
+  placeCheck: () => call('GET /api/place-reports'),
+  closePlaceReport: (id: number) => call('PUT /api/place-reports/:id', { params: { id: String(id) }, body: { closed: true } }),
   status: () => call('GET /api/status'),
   poll: (source?: SourceId) => call('POST /api/poll', { body: { source } }),
   companyRefreshPlan: () => call('GET /api/companies/refresh'),

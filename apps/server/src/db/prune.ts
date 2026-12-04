@@ -1,5 +1,6 @@
 import { daysAgo } from './clock.ts';
 import { db } from './connection.ts';
+import { prunePlaceReports } from './placeReports.ts';
 import { pruneRatings } from './ratings.ts';
 import { pruneCounters } from './settings.ts';
 import { pruneSessions } from './users.ts';
@@ -25,12 +26,15 @@ export interface Pruned {
   ratings: number;
   /** Sign-in sessions that expired */
   sessions: number;
+  /** «Posizione sbagliata?» reports looked at long ago */
+  placeReports: number;
 }
 
 /**
  * Forget jobs first seen more than KEEP_DAYS ago (their matches go with them), except the ones saved or applied
  * to; lookups as old as that (what is said about an employer only when no job left names it); the counters
- * of past months, weeks and days; the ratings of postings gone that learning no longer uses; expired sessions.
+ * of past months, weeks and days; the ratings of postings gone that learning no longer uses; expired sessions; the
+ * «Posizione sbagliata?» reports looked at long ago.
  */
 export function pruneOld(now = new Date()): Pruned {
   const before = daysAgo(KEEP_DAYS);
@@ -49,6 +53,6 @@ export function pruneOld(now = new Date()): Pruned {
   return {
     jobs: Number(jobs.changes), companies: Number(companies.changes), about: Number(about.changes),
     places: Number(places.changes), areas: Number(areas.changes), counters: pruneCounters(now), ratings: pruneRatings(),
-    sessions: pruneSessions(now.toISOString()),
+    sessions: pruneSessions(now.toISOString()), placeReports: prunePlaceReports(),
   };
 }

@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, showDistance } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, PLACE_MIN_SCORE, showDistance } from '../../../shared/rules.ts';
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
@@ -39,7 +39,7 @@ import type { Profile } from './types.ts';
 export interface ResolvedWorkplace extends Workplace, Coords {}
 
 /** Remote work has no workplace to find */
-const isRemote = (row: { title: string; location: string | null }) =>
+export const isRemote = (row: { title: string; location: string | null }) =>
   REMOTE.test(normalize(row.location ?? '')) || REMOTE.test(normalize(row.title));
 
 /**
@@ -337,7 +337,8 @@ export async function initDistances(): Promise<void> {
 
 // ---- background: workplaces and bus minutes of the good matches ---------------------------
 
-const BACKGROUND_MIN_SCORE = 50;
+/** Scored matches from here get their workplace looked up in the background (and Stato counts how their distances stand) */
+const BACKGROUND_MIN_SCORE = PLACE_MIN_SCORE;
 /** Looked up since the app started: not again until it restarts (a failed lookup leaves nothing stored) */
 const tried = new Set<string>();
 
