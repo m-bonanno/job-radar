@@ -194,7 +194,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `red_flags` | TEXT | JSON array: what to watch out for |
 | `error` | TEXT | Why scoring failed, for `error` |
 | `scored_at` | TEXT | When it was scored |
-| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` |
+| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` («Non mi interessa», a weak low rating), `expired` («Segna come scaduto»: no longer open, not a rating) |
 | `notified_at` | TEXT | When it was sent on Telegram (alone or in a summary) |
 | `created_at` | TEXT, not null | When the match was made |
 | `trust` | INTEGER | How genuine the posting looks, 0-100 |

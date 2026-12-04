@@ -28,7 +28,7 @@ import { geocodeManual, itineraries, resolveWorkplace, updateBusMinutes, updateD
 const ARCHIVE_MAX = 2000;
 const whole = (v: string | undefined, max: number) => Math.min(Math.max(Math.floor(Number(v) || 0), 0), max);
 
-const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
+const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden', 'expired'];
 const TRANSIT_DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday', 'saturday', 'sunday'];
 
 /** The jobs of a profile: lists, the archive, one job, its state, application, letter, workplace, itinerary, place report */
@@ -111,7 +111,7 @@ export function matchRoutes(app: FastifyInstance): void {
         return reply.code(400).send({ error: 'stato non valido' });
       }
       if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
-      // Hidden: a weak low rating (put back: it no longer is)
+      // Hidden: a weak low rating (put back, or marked as expired: it no longer is)
       userStateChanged(getMatch(jobId, profileId));
       const match = getMatch(jobId, profileId);
       broadcast('match', match);

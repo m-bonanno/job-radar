@@ -222,6 +222,11 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
   border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber-text);
 }
+/* A posting marked as no longer open (in the archive's «Scaduti») */
+.expired-tag {
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
+  border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--bad);
+}
 .source-tag {
   font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.6; padding: 0 7px;
   border-radius: var(--radius-sm); background: var(--panel-2); color: var(--muted);

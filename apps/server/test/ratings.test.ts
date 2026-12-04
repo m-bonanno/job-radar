@@ -161,6 +161,20 @@ describe('rating postings', () => {
     assert.equal(getMatch(id, profile.id)?.rating, null);
   });
 
+  it('never counts a posting marked as expired as a rating, and drops the weak no of one hidden before', async () => {
+    const id = posting(profile.id, 'r4b', 'Addetto/a reception');
+    const expired = await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'expired' });
+    assert.equal(expired.statusCode, 200, expired.body);
+    assert.equal(expired.json<Match>().userState, 'expired');
+    assert.equal(expired.json<Match>().rating, null);
+    // Hidden first, then found closed: it fitted, it just isn't open any more
+    await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'hidden' });
+    assert.equal(getMatch(id, profile.id)?.rating?.stars, null);
+    await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'expired' });
+    assert.equal(getMatch(id, profile.id)?.rating, null);
+    assert.equal((await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'gone' })).statusCode, 400);
+  });
+
   it('outlives the posting the daily clean-up removes, while learning can use it', () => {
     const id = posting(profile.id, 'r5', 'Segretario/a', { days: 120 });
     db.prepare(`INSERT INTO ratings (profile_id, job_id, stars, rated_at, title) VALUES (?, ?, 5, ?, 'Segretario/a')`).run(profile.id, id, daysAgo(1));

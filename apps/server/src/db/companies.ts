@@ -112,8 +112,8 @@ export function companyInfosLike(key: string, like: { domains: string[]; wiki?: 
 
 const REFRESH_SCOPE: Record<CompanyRefreshScope, string> = {
   saved: `m.user_state IN ('saved', 'applied')`,
-  good: `m.status = 'scored' AND m.score >= ${SCORE_OK} AND m.user_state <> 'hidden'`,
-  all: `m.status = 'scored' AND m.user_state <> 'hidden'`,
+  good: `m.status = 'scored' AND m.score >= ${SCORE_OK} AND m.user_state NOT IN ('hidden', 'expired')`,
+  all: `m.status = 'scored' AND m.user_state NOT IN ('hidden', 'expired')`,
 };
 
 /**

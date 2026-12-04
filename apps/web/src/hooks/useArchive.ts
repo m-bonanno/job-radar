@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ARCHIVE_BUCKETS } from '../../../../shared/rules.ts';
 import { api, type ArchiveBucket, type ArchivePage, type ListSort, type Match, type QuickFilter } from '../api.ts';
 import { keyOf, reuse } from '../lib/lists.ts';
 import { bucket } from '../lib/matches.ts';
@@ -87,7 +88,7 @@ export function useArchive(
       }
       // A job scored into "Da vedere" doesn't change the archive
       const b = bucket(m);
-      if (!shown && b !== 'hidden' && b !== 'old' && b !== 'filtered') return;
+      if (!shown && !(ARCHIVE_BUCKETS as readonly string[]).includes(b)) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const gen = generation.current;

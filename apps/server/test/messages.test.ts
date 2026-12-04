@@ -22,7 +22,7 @@ const profile = (notify: Partial<Profile['notify']> = {}) => ({
 
 describe('jobKeyboard', () => {
   it('fits Telegram\'s 64-byte button data, with a long row number', () => {
-    for (const state of ['new', 'saved', 'applied', 'hidden'] as const) {
+    for (const state of ['new', 'saved', 'applied', 'hidden', 'expired'] as const) {
       for (const row of jobKeyboard('9999999999:ab12cd', state).inline_keyboard.flat()) {
         assert.ok(Buffer.byteLength(row.callback_data) <= 64, row.callback_data);
         assert.match(row.callback_data, /^jr:[shani1-5]:9999999999:ab12cd$/);
@@ -37,6 +37,7 @@ describe('jobKeyboard', () => {
     assert.deepEqual(labels('saved'), ['n', 'h', 'a', ...stars]);
     assert.deepEqual(labels('applied'), ['i', ...stars]);
     assert.deepEqual(labels('hidden'), ['n', ...stars]);
+    assert.deepEqual(labels('expired'), ['n', ...stars]);
   });
 
   it('fills as many stars as the posting was given', () => {

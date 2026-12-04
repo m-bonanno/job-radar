@@ -59,7 +59,7 @@ export const INBOX_DAYS = 21;
 /** Jobs first seen before this (ISO) are in the archive's "Più vecchi" list, not in "Da vedere" */
 export const inboxCutoff = (now: number): string => new Date(now - INBOX_DAYS * 86_400_000).toISOString();
 /** The archive's lists, paged by the server */
-export const ARCHIVE_BUCKETS: readonly ArchiveBucket[] = ['hidden', 'old', 'filtered'];
+export const ARCHIVE_BUCKETS: readonly ArchiveBucket[] = ['hidden', 'expired', 'old', 'filtered'];
 
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export function placeName(location: string | null): string {

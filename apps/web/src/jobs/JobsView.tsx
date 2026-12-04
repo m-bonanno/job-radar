@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
-import { api, type Match, type Profile, type QuickFilter } from '../api.ts';
+import { api, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
@@ -21,7 +21,6 @@ import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
-type ArchiveView = 'hidden' | 'old' | 'filtered';
 
 /** Now, to the minute */
 const thisMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
@@ -45,7 +44,7 @@ export function JobsView(props: {
 }) {
   const { profile, matches, onChange } = props;
   const [view, setView] = useState<View>('inbox');
-  const [archive, setArchive] = useState<ArchiveView>('hidden');
+  const [archive, setArchive] = useState<ArchiveBucket>('hidden');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULTS);
   const [sentOnly, setSentOnly] = useState(false);
@@ -105,11 +104,15 @@ export function JobsView(props: {
     });
   };
 
-  // "Non mi interessa" can be taken back for a few seconds
+  // «Non mi interessa» and «Segna come scaduto» can be taken back for a few seconds: the posting goes back to the
+  // list it came from (a saved one to «Salvati»)
   const [undo, setUndo] = useState<Match | null>(null);
-  const change = useCallback((m: Match) => {
+  const undoTo = useRef<UserState>('new');
+  const change = useCallback((m: Match, before?: UserState) => {
     onChange(m);
-    setUndo(m.userState === 'hidden' ? m : null);
+    const gone = m.userState === 'hidden' || m.userState === 'expired';
+    if (gone) undoTo.current = before === 'saved' ? 'saved' : 'new';
+    setUndo(gone ? m : null);
   }, [onChange]);
   // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
   const rated = useCallback((m: Match) => {
@@ -129,7 +132,7 @@ export function JobsView(props: {
     setUndo(null);
     // «Annulla» leaves with the toast: the focus goes to the posting once it is back in the list
     restored.current = undo.jobId;
-    onChange(await api.setState(undo, 'new'));
+    onChange(await api.setState(undo, undoTo.current));
   };
 
   const inArchive = view === 'archive';
@@ -299,8 +302,9 @@ export function JobsView(props: {
         </p>
       )}
       {view === 'archive' && (
-        <Segmented label="Archivio" className="sub" value={archive} onChange={setArchive} options={[
+        <Segmented label="Archivio" className="sub wrap" value={archive} onChange={setArchive} options={[
           { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
+          { id: 'expired', label: `Scaduti${counted(archived.counts?.expired)}` },
           { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counted(archived.counts?.old)}` },
           { id: 'filtered', label: `Scartati dai filtri${counted(archived.counts?.filtered)}` },
         ]} />
@@ -373,13 +377,13 @@ export function JobsView(props: {
       )}
 
       {/* Always in the page, so screen readers read what is put in it (the toast itself comes and goes) */}
-      <p className="sr-only" role="status">{undo ? hiddenText(undo) : ''}</p>
+      <p className="sr-only" role="status">{undo ? goneText(undo) : ''}</p>
       {undo && (
         <div className="toast" onMouseEnter={() => setPausedFor(undo.jobId)} onMouseLeave={() => setPausedFor(null)}
           onFocus={() => setPausedFor(undo.jobId)} onBlur={() => setPausedFor(null)}>
-          <span aria-hidden="true">{hiddenText(undo)}</span>
+          <span aria-hidden="true">{goneText(undo)}</span>
           <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
-          <HideWhy m={undo} onChange={rated} />
+          {undo.userState === 'hidden' && <HideWhy m={undo} onChange={rated} />}
         </div>
       )}
 
@@ -415,8 +419,10 @@ function ApplicationsSummary({ matches }: { matches: Match[] }) {
   return <p className="summary"><b>{plural(total, 'candidatura', 'candidature')}</b>{parts.length > 0 && ` · ${parts.join(' · ')}`}</p>;
 }
 
-/** The toast after «Non mi interessa» */
-const hiddenText = (m: Match) => `«${m.title.slice(0, 60)}» nascosto: lo trovi nell'archivio.`;
+/** The toast after «Non mi interessa» or «Segna come scaduto» */
+const goneText = (m: Match) => m.userState === 'expired'
+  ? `«${m.title.slice(0, 60)}» scaduto: lo trovi nell'archivio.`
+  : `«${m.title.slice(0, 60)}» nascosto: lo trovi nell'archivio.`;
 
 /** " (12)" after an archive list's name, once its count is known and not zero */
 const counted = (n: number | undefined) => (n ? ` (${n})` : '');
@@ -426,6 +432,7 @@ const EMPTY: Record<Bucket, string> = {
   saved: 'Nessun annuncio salvato.',
   applied: 'Nessuna candidatura segnata. Quando mandi il CV per un annuncio, premi «Ho inviato la candidatura» (anche dal pulsante su Telegram): qui ne segui lo stato e Job Radar ti ricorda di sollecitare.',
   hidden: 'Nessun annuncio nascosto.',
+  expired: "Nessun annuncio scaduto. Quando apri un annuncio che non c'è più, premi «Segna come scaduto»: lo togli dalla lista senza che conti come «Non mi interessa».",
   filtered: 'Nessun annuncio scartato dai filtri.',
   old: `Nessun annuncio più vecchio di ${INBOX_DAYS} giorni: quelli che non salvi né nascondi finiscono qui.`,
 };
