@@ -19,7 +19,7 @@ RUN npm run build -w apps/web
 
 # ---- runtime ----------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim
-# pdftotext reads the CVs and the bus timetables
+# pdftotext reads the Perugia bus timetables (npm run transit:import); the CVs are read with pdf.js (pdf.ts)
 RUN apt-get update \
   && apt-get install -y --no-install-recommends poppler-utils \
   && rm -rf /var/lib/apt/lists/*

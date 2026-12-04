@@ -1,12 +1,13 @@
 // The server in one file, for the installer (#113): apps/server/src/index.ts and its packages bundled into
-// dist/server/job-radar.mjs, with the built web page beside it in dist/server/web, LICENSE and licenses.txt (the
-// libraries inside the file, whose notices the bundle drops). It runs on Node 24.7 or later:
+// dist/server/job-radar.mjs, with its PDF reader beside it (pdf-worker.mjs, run in a thread of its own), the built web
+// page in dist/server/web, LICENSE and licenses.txt (the libraries inside the files, whose notices the bundle drops).
+// It runs on Node 24.7 or later:
 //   JOB_RADAR_HOME=<folder for .env, data, private and models> node dist/server/job-radar.mjs
 // Vite (already here for the web page) does the bundling: nothing is downloaded. The version is written into the
 // file: APP_VERSION, else the latest release tag (no tag, no build). Options: --out <folder> (default
 // dist/server; only this script's own files there are replaced), --no-web (the server only, as the smoke test does).
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
@@ -16,6 +17,8 @@ const { values } = parseArgs({ options: { out: { type: 'string' }, 'no-web': { t
 const out = resolve(values.out ?? resolve(ROOT, 'dist/server'));
 const webDist = resolve(ROOT, 'apps/web/dist');
 const FILE = 'job-radar.mjs';
+/** pdf.js's thread (apps/server/src/pdfWorker.ts), a file of its own beside the server's: pdf.ts finds it there */
+const PDF_WORKER = 'pdf-worker.mjs';
 
 /** APP_VERSION if given, else the latest release tag; null when neither says which release this is */
 function version(): string | null {
@@ -44,8 +47,8 @@ if (!values['no-web'] && !existsSync(resolve(webDist, 'index.html'))) {
 // mode, the web page beside it, and where the person's files are (an installed app passes JOB_RADAR_HOME; the
 // repository's root means nothing to a copied file). NODE_ENV and WEB_DIST come from the environment, not the .env.
 const banner = [
-  `// Job Radar ${v}: the server in one file (scripts/bundle-server.ts). Run: JOB_RADAR_HOME=<folder> node ${FILE}`,
-  '// Licences of the libraries inside it: licenses.txt beside it.',
+  `// Job Radar ${v}: the server in one file (scripts/bundle-server.ts), its PDF reader beside it in ${PDF_WORKER}.`,
+  `// Run: JOB_RADAR_HOME=<folder> node ${FILE}. Licences of the libraries inside them: licenses.txt beside it.`,
   "import { fileURLToPath as webPath } from 'node:url';",
   `process.env.APP_VERSION = ${JSON.stringify(v)};`,
   // As in the Docker image: the Vite dev server's port is not trusted (access.ts)
@@ -59,9 +62,10 @@ const banner = [
 
 // Only this script's own files are replaced: --out may name a folder with other things in it
 mkdirSync(out, { recursive: true });
-for (const name of [FILE, 'web', 'licenses.txt', 'LICENSE']) rmSync(join(out, name), { recursive: true, force: true });
+for (const name of [FILE, PDF_WORKER, 'web', 'licenses.txt', 'LICENSE']) rmSync(join(out, name), { recursive: true, force: true });
 
-const result = await build({
+/** One source file and everything it imports, in one file of `out` */
+const bundle = (entry: string, file: string, top?: string) => build({
   configFile: false,
   root: ROOT,
   // The repository's .env holds keys: the build has no use for them
@@ -69,21 +73,25 @@ const result = await build({
   logLevel: 'warn',
   publicDir: false,
   build: {
-    ssr: resolve(ROOT, 'apps/server/src/index.ts'),
+    ssr: resolve(ROOT, entry),
     outDir: out,
     emptyOutDir: false,
     target: 'node24',
     minify: false,
     rolldownOptions: {
-      output: { format: 'es', entryFileNames: FILE, codeSplitting: false, banner },
+      output: { format: 'es', entryFileNames: file, codeSplitting: false, ...(top && { banner: top }) },
     },
   },
   // Every package goes into the file; Node's own modules (node:sqlite included) stay imports
   ssr: { noExternal: true, target: 'node' },
 });
+const results = [
+  await bundle('apps/server/src/index.ts', FILE, banner),
+  await bundle('apps/server/src/pdfWorker.ts', PDF_WORKER, `// Job Radar ${v}: the server's PDF reader (pdf.js), started by ${FILE}.`),
+];
 
-// The packages that ended up in the file, from the modules it was made of: their licences beside it
-const outputs = (Array.isArray(result) ? result : [result]) as { output: { type: string; moduleIds?: string[] }[] }[];
+// The packages that ended up in the files, from the modules they were made of: their licences beside them
+const outputs = results.flatMap((r) => (Array.isArray(r) ? r : [r])) as { output: { type: string; moduleIds?: string[] }[] }[];
 const ids = outputs.flatMap((o) => o.output.flatMap((c) => (c.type === 'chunk' ? c.moduleIds ?? [] : [])));
 const NM = `${sep}node_modules${sep}`;
 const packages = new Map<string, { name: string; version: string; license: string; text: string }>();
@@ -95,7 +103,13 @@ for (const id of ids) {
   if (packages.has(dir)) continue;
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; version: string; license?: string };
   const file = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'LICENCE'].map((f) => join(dir, f)).find(existsSync);
-  packages.set(dir, { name: pkg.name, version: pkg.version, license: pkg.license ?? 'see its text', text: file ? readFileSync(file, 'utf8').trim() : '' });
+  // A package that carries other libraries keeps their licences in a folder of its own (unpdf: pdf.js's, Apache 2.0)
+  const carried = ['licenses', join('dist', 'licenses')].map((d) => join(dir, d)).filter(existsSync)
+    .flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name).sort()
+      .map((f) => `--- ${f} ---\n${readFileSync(join(d, f), 'utf8').trim()}`));
+  const text = [file ? readFileSync(file, 'utf8').trim() : '', ...carried].filter(Boolean).join('\n\n');
+  const license = `${pkg.license ?? 'see its text'}${carried.length ? '; carries other libraries, their licences below' : ''}`;
+  packages.set(dir, { name: pkg.name, version: pkg.version, license, text });
 }
 if (!packages.size) {
   console.error('No library found in the bundle: the licences could not be listed.');
@@ -104,11 +118,11 @@ if (!packages.size) {
 const list = [...packages.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 writeFileSync(join(out, 'licenses.txt'), `${[
   `Job Radar ${v}: MIT licence, see LICENSE beside this file.`,
-  `Libraries included in ${FILE}, with their licences (the web page's are in web/licenses.txt):`,
+  `Libraries included in ${FILE} and ${PDF_WORKER}, with their licences (the web page's are in web/licenses.txt):`,
   '',
   ...list.flatMap((p) => [`${'='.repeat(78)}\n${p.name} ${p.version} (${p.license})\n${'='.repeat(78)}`, p.text, '']),
 ].join('\n')}\n`);
 copyFileSync(resolve(ROOT, 'LICENSE'), join(out, 'LICENSE'));
 
 if (!values['no-web']) cpSync(webDist, join(out, 'web'), { recursive: true });
-console.log(`${join(out, FILE)} (version ${v}, ${list.length} libraries in licenses.txt)${values['no-web'] ? '' : ', web page in web/'}`);
+console.log(`${join(out, FILE)} and ${PDF_WORKER} (version ${v}, ${list.length} libraries in licenses.txt)${values['no-web'] ? '' : ', web page in web/'}`);

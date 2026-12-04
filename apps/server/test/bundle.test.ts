@@ -5,11 +5,13 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { makePdf } from './pdfs.ts';
 
 // The server in one file (scripts/bundle-server.ts, for the installer: #113) runs from an empty folder, in
 // production mode as installed: it makes data/, private/ and models/ under JOB_RADAR_HOME, opens a new database,
-// answers with the version written into it and serves the web page. Offline: a new folder has no profiles (nothing
-// to search), and the map, freehire and the AI are pointed away. The .env it reads is the empty folder's.
+// answers with the version written into it, serves the web page and reads a CV's PDF with its own PDF reader. Offline:
+// the profile it gets has no source to search (no keys, freehire off), and the map and the AI are pointed away. The
+// .env it reads is the empty folder's.
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const scratch = mkdtempSync(join(tmpdir(), 'job-radar-bundle-'));
@@ -47,6 +49,9 @@ describe('the server in one file', () => {
   it('comes with the licences of the libraries inside it', () => {
     const text = readFileSync(join(out, 'licenses.txt'), 'utf8');
     for (const name of ['fastify', 'cheerio', '@fastify/static']) assert.match(text, new RegExp(`^${name} \\S+ \\(MIT\\)$`, 'm'));
+    assert.match(text, /^unpdf \S+ \(MIT; carries other libraries, their licences below\)$/m);
+    // The libraries unpdf carries: pdf.js (Apache 2.0) and its image decoders
+    assert.match(text, /--- LICENSE_PDFJS ---\n[\s\S]*Apache License/);
     assert.ok(existsSync(join(out, 'LICENSE')));
   });
 
@@ -72,6 +77,16 @@ describe('the server in one file', () => {
       for (const dir of ['data', 'private', 'models']) assert.ok(existsSync(join(home, dir)), dir);
       assert.ok(existsSync(join(home, 'data', 'job-radar.db')));
       assert.match(await fetch(`http://127.0.0.1:${port}/`).then((r) => r.text()), /Pagina di prova/);
+      // A CV's PDF is read inside the file too (pdf.js bundled in): no program to install
+      const post = (path: string, body: unknown) => fetch(`http://127.0.0.1:${port}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }).then(async (r) => ({ status: r.status, body: await r.json() as Record<string, unknown> }));
+      const profile = await post('/api/profiles', { name: 'Alex Rossi', town: 'Borgo Inventato', queries: ['segretario/a'] });
+      assert.equal(profile.status, 200, JSON.stringify(profile.body));
+      const pdf = Buffer.from(makePdf([['Alex Rossi', 'Segretario/a amministrativo/a']])).toString('base64');
+      const cv = await post(`/api/profiles/${String(profile.body.id)}/cv`, { fileName: 'cv.pdf', data: pdf });
+      assert.equal(cv.status, 200, JSON.stringify(cv.body));
+      assert.equal(cv.body.chars, 'Alex Rossi Segretario/a amministrativo/a'.length);
       assert.doesNotMatch(output, /error/i);
     } finally {
       child.kill();
