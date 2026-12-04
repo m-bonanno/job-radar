@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Un'AI sul tuo computer confronta gli annunci di lavoro con il tuo CV e ti manda i migliori su Telegram",
+  "description": "Job alerts for Italy: an AI on your own computer compares job postings with your CV and sends the best ones to Telegram",
   "workspaces": [
     "apps/server",
     "apps/web"
