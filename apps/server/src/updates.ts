@@ -144,8 +144,9 @@ export async function checkForUpdate(now = Date.now(), ask: Ask = fetch): Promis
   }
 }
 
-/** How this kind of install is updated: a command in its folder, a new download, or the guide */
-const HOW = { docker: 'script', image: 'guide', bundle: 'download', source: 'guide' } as const;
+/** How this kind of install is updated: a command in its folder, a new download (the desktop app too, until it
+ * updates itself: #113), or the guide */
+const HOW = { docker: 'script', image: 'guide', bundle: 'download', desktop: 'download', source: 'guide' } as const;
 
 /** What Stato shows */
 export function updateStatus(): UpdateStatus {

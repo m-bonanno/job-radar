@@ -1,0 +1,29 @@
+[package]
+name = "job-radar"
+# The real version is the release's: scripts/build-desktop.ts gives it to `tauri build`
+version = "0.0.0"
+description = "Job Radar: job alerts for Italy, with an AI on your own computer"
+license = "MIT"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = ["tray-icon"] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+
+# Already used by Tauri on Linux: the tray's name comes from GLib's application name
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -19,9 +19,11 @@ update. The process for outside contributors (issue templates, labels, the check
    `main` directly, the maintainer included: the bypass works only when merging a pull request. Outside
    contributors work on a fork, and the first time their checks start once the maintainer approves the run.
 5. **A release, by hand** (#143): Actions → Release → «Run workflow» on `main`, when the maintainer decides
-   (one branch, no develop; the release job runs only when the repository's owner started it, #146). semantic-release reads every commit since the last release, creates the next
-   `vX.Y.Z` tag and GitHub release (`fix` → patch, `feat` → minor) and publishes the Docker image. The app shows
-   the latest tag as its version; `package.json` versions are not bumped.
+   (one branch, no develop; the release job runs only when the repository's owner started it, #146).
+   semantic-release reads every commit since the last release, creates the next `vX.Y.Z` tag and GitHub release
+   (`fix` → patch, `feat` → minor), publishes the Docker image and attaches the desktop app's installers for
+   Windows, Mac and Linux (`desktop.yml`; if one system's build fails, run its job again and the installers are
+   attached once more). The app shows the latest tag as its version; `package.json` versions are not bumped.
 
 ## Commits
 
@@ -75,6 +77,7 @@ A change updates its docs page in the same pull request:
 | The scoring prompt, `judge.ts`, `rater.ts`, `facts.ts` | [Scoring](scoring.md); `PROMPT_VERSION`; `npm run eval` |
 | Something the user sees (a tab, a list, a button, a message) | [User guide](user-guide.md), with the UI's words |
 | Install, `.env`, Docker, backups | [Install](install.md) |
+| The desktop app (`apps/desktop`, `scripts/build-desktop.ts`) | [Install](install.md#the-desktop-app-being-built-113), [Architecture](architecture.md) |
 | A new module, loop or folder | [Architecture](architecture.md) |
 | Timetables, routing, the workplace order | [Transit](transit.md) |
 
