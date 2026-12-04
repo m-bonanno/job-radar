@@ -202,11 +202,18 @@ export function homeMoveText(meters: number | null): string | null {
 }
 
 /**
- * The distance from home as people read it, on the card and in Telegram: a straight line, not the trip, and «circa»
- * when the workplace is only the town's or the district's centre. The AI gets its own line (describeDistance).
+ * The distance from home as people read it, on the card and in Telegram: a straight line, not the trip; «circa»
+ * when the workplace is a guess, and «fino al centro» when it was measured to the centre of the job's town (written
+ * just before it) or of the district the posting names: most postings name only the town, and the km aren't to the
+ * workplace. `fromHome`: Telegram says «da casa». The AI gets its own line (describeDistance).
  */
-export function homeDistanceText(km: number, precise: boolean): string {
-  return `${precise ? '' : 'circa '}${formatKm(km)} in linea d'aria`;
+export function homeDistanceText(
+  km: number, m: Pick<Match, 'distancePrecise' | 'workSource' | 'workArea'>, fromHome = false,
+): string {
+  const centre = !m.distancePrecise && m.workSource === 'area'
+    ? `${fromHome ? ' da casa al' : ' fino al'} centro${m.workArea ? ` di ${m.workArea}` : ''}`
+    : null;
+  return `${m.distancePrecise ? '' : 'circa '}${formatKm(km)} in linea d'aria${centre ?? (fromHome ? ' da casa' : '')}`;
 }
 
 /** Google Maps search (no API key needed) */

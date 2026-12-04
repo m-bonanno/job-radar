@@ -132,8 +132,10 @@ day and the working hours; the defaults are the profile's usual hours (Profilo �
 
 - The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
   and walking minutes follow the real route.
-- A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and
-  for your own when home is 3 km or more from its centre (an outlying village).
+- A posting that names only the town gets «circa» the distance and the bus to its centre, and says so: «circa 6 km
+  in linea d'aria fino al centro» (in Telegram «da casa al centro»), «fino al centro di …» for a district the posting
+  names. It is shown for another town, and for your own when home is 3 km or more from its centre (an outlying
+  village). Most postings name only the town: agencies often don't say who hires, and the address is rarely written.
 - When walking all the way (up to 2 km) beats the buses, it is the recommended way and the card says «🚶 13 min a
   piedi»: near home, a bus trip may otherwise go through the centre and back.
 - A posting that names a district or a nearby village (one of the areas suggested in the filters) is placed there;

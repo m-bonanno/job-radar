@@ -78,7 +78,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const km = showDistance(m, profile) ? m.distanceKm : null;
   const distance = km !== null && (
     <Tip tabbable={false} key="km" text={`In linea d'aria da casa ${distanceTo(m)}: la strada da fare è più lunga.`}>
-      {homeDistanceText(km, m.distancePrecise)}
+      {homeDistanceText(km, m)}
     </Tip>
   );
   // Rough times by car or bike, worked out here from the distance (the home position isn't sent anywhere)

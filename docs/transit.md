@@ -64,7 +64,9 @@ the background, scored matches from 50 get their door-to-door minutes with those
 5. **area**: the centre of that district or village, else the centre of the job's town (approximate: «circa»).
 
 A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and for
-the home's own town when home is 3 km or more from its centre (an outlying village). Original pages are read once, saying who we are, and
+the home's own town when home is 3 km or more from its centre (an outlying village). The card then says «circa 6 km in
+linea d'aria fino al centro» (the town is written just before it; «… fino al centro di Borgo» for a district the
+posting names), and Telegram «… da casa al centro» (`homeDistanceText`). Original pages are read once, saying who we are, and
 never from LinkedIn, Jooble, freehire or Adzuna (`NOT_READ`). Only workplace addresses, company names, place names
 and the job's own URL go out; the home position never does ([Privacy](privacy.md)).
 
@@ -84,3 +86,10 @@ Wrong workplaces, km and bus times are measured and collected (#110, `placeRepor
   the workplace (`workplaceOf`, from what is stored: no lookup, nothing written) and its lookup version, the stored
   km and minutes, how home was placed. The right address, if given, is saved as the job's workplace by its own
   call, after the report. Each case is meant to be grouped by cause and fixed with a test on invented places.
+
+The first numbers (Dec 2026, one profile, about 150 postings) showed why most cards say only «circa … fino al
+centro», and that it is mostly the postings, not a bug: three in four come from staffing agencies or job sites that
+don't name the employer (their office isn't the workplace, so the town is all there is); most of the businesses that
+are named aren't on OpenStreetMap under that name (small firms, consultancies) or are chains with several shops in the
+town; and no posting text had a street address, three in four being only the beginning of the posting from sources
+whose pages are never read (`NOT_READ`).
