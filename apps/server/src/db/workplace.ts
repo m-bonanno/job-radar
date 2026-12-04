@@ -77,6 +77,12 @@ export function workplaceCandidates(profileId: string, minScore: number, lookupV
   ).all(profileId, minScore, lookupVersion) as unknown as WorkplaceRow[];
 }
 
+/** Scored matches from `minScore` that aren't hidden, as Stato counts how their distances stand (placeReports.ts) */
+export function placeRows(profileId: string, minScore: number): WorkplaceRow[] {
+  return db.prepare(`${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'scored' AND m.user_state != 'hidden' AND m.score >= ?`)
+    .all(profileId, minScore) as unknown as WorkplaceRow[];
+}
+
 /** The district or village of the area the posting names (null: none), for the workplace and the lists */
 export function setJobPlace(jobId: string, place: { name: string; lat: number; lon: number } | null): void {
   db.prepare('UPDATE jobs SET place_name = ?, place_lat = ?, place_lon = ? WHERE id = ?')

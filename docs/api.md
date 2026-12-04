@@ -24,8 +24,9 @@ not a public API and may change in any release. The tables below are **generated
   client uses HTTP Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords. With
   `AUTH_MODE=household` there is no Basic auth: every route but the sign-in screen's needs the session cookie
   (401 with `signIn: true` without it), the household's password goes in the sign-in body from other devices, and
-  settings, models, the employers' refresh, `POST /api/poll`, `/api/users` and a profile's owner answer 403 to
-  members (`adminOnly` in `access.ts`). Each person reaches only their own profiles (admins also nobody's): a route
+  settings, models, the employers' refresh, `POST /api/poll`, `/api/users`, a profile's owner and Stato's
+  `/api/place-reports` (every profile's: the reports are sent to admins) answer 403 to members (`ADMIN_ROUTES` in
+  `access.ts`). Each person reaches only their own profiles (admins also nobody's): a route
   that names a profile (`/api/profiles/:id…`, `:profileId`, `?profile=`, a body's `profileId`) answers 404 for
   someone else's, as for one that doesn't exist (`profileHook` in `tenancy.ts`); `GET /api/profiles` lists only
   theirs, `GET /api/status` leaves Stato's technical parts empty for members, and `/api/events` sends each page only
@@ -80,6 +81,7 @@ not a public API and may change in any release. The tables below are **generated
 | `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
 | `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |
 | `PUT /api/matches/:profileId/:jobId/workplace` | — | `address: string` | `Match` | The workplace's address typed by the user ('' removes it) |
+| `POST /api/matches/:profileId/:jobId/place-report` | — | `PlaceReportInput` | `{ ok: true }` | «Posizione sbagliata?»: stored here with what the card showed, for Stato (a new report of a job with one open adds to it). The right address, if given, is saved as the workplace with the call above. |
 | `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute |
 
 ### Impostazioni (routes/settings.ts)
@@ -110,6 +112,8 @@ not a public API and may change in any release. The tables below are **generated
 |---|---|---|---|---|
 | `GET /api/status` | — | — | `Status` | — |
 | `POST /api/poll` | — | `source?: SourceId` | `PollResult` | A search started by hand: one source, or every one that is on |
+| `GET /api/place-reports` | — | — | `PlaceCheck` | How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) |
+| `PUT /api/place-reports/:id` | — | `closed: true` | `{ ok: true }` | A report looked at: closed, deleted PLACE_REPORT_KEPT_DAYS later |
 
 ### Signing in, AUTH_MODE=household (routes/auth.ts); the other routes need someone signed in
 

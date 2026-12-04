@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
-import { ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, QUICK_FILTERS, SORTS } from '../../../../shared/rules.ts';
+import {
+  ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, PLACE_REPORT_LIMITS, QUICK_FILTERS, SORTS,
+} from '../../../../shared/rules.ts';
 import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
-import type { ArchiveBucket, TransitDay } from '../../../../shared/types.ts';
+import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
@@ -13,6 +15,7 @@ import { matchesCsv } from '../export.ts';
 import { MAPS_DOWN } from '../geo.ts';
 import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
 import { log } from '../log.ts';
+import { reportPlace } from '../placeReports.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
 import { llmHealthy, withLlm } from '../scorer.ts';
 import { ratingInput, ratingsChanged, userStateChanged } from '../taste.ts';
@@ -28,7 +31,7 @@ const whole = (v: string | undefined, max: number) => Math.min(Math.max(Math.flo
 const USER_STATES: readonly UserState[] = ['new', 'saved', 'applied', 'hidden'];
 const TRANSIT_DAYS: readonly TransitDay[] = ['weekday-school', 'weekday-holiday', 'saturday', 'sunday'];
 
-/** The jobs of a profile: lists, the archive, one job, its state, application, letter, workplace and itinerary */
+/** The jobs of a profile: lists, the archive, one job, its state, application, letter, workplace, itinerary, place report */
 export function matchRoutes(app: FastifyInstance): void {
   // Saved jobs and applications as a CSV download (?states=saved,applied)
   app.get<{ Querystring: Partial<ExportQuery> }>('/api/export.csv', async (req, reply) => {
@@ -242,6 +245,27 @@ export function matchRoutes(app: FastifyInstance): void {
       const match = getMatch(jobId, profileId);
       broadcast('match', match);
       return match;
+    },
+  );
+
+  // «Posizione sbagliata?»: what is wrong, with what the app used, for Stato. The right address, if any, the page
+  // saves right after with the route above (the immediate fix), so the report keeps what was there before.
+  app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/place-report'>>(
+    '/api/matches/:profileId/:jobId/place-report',
+    async (req, reply) => {
+      const profile = getProfile(req.params.profileId);
+      if (!profile) return reply.code(404).send({ error: 'non trovato' });
+      const b = (req.body ?? {}) as Partial<Record<keyof PlaceReportInput, unknown>>;
+      const { address = '', note = '' } = b;
+      if (typeof address !== 'string' || typeof note !== 'string') return reply.code(400).send({ error: 'segnalazione non valida' });
+      const input: PlaceReportInput = {
+        place: b.place === true, km: b.km === true, bus: b.bus === true,
+        address: address.trim().slice(0, PLACE_REPORT_LIMITS.address), note: note.trim().slice(0, PLACE_REPORT_LIMITS.note),
+      };
+      if (!input.place && !input.km && !input.bus) return reply.code(400).send({ error: 'Scegli cosa non torna' });
+      if (!reportPlace(profile, req.params.jobId, input)) return reply.code(404).send({ error: 'non trovato' });
+      log(`[place] ${profile.id}: report on ${req.params.jobId}`);
+      return { ok: true as const };
     },
   );
 }

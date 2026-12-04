@@ -701,6 +701,15 @@ export const relearnEvery = (profile: { relearnEvery?: number }): number => prof
 /** «Cosa ho imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
 export const TASTE_LIMITS = { likes: 5, dislikes: 5, dealBreakers: 3, length: 160 } as const;
 
+// ---- Places: «Posizione sbagliata?» and Stato's distances (#110) ------------------------------------------
+
+/** Scored postings from here get their workplace looked up in the background, and Stato counts how their distances stand */
+export const PLACE_MIN_SCORE = 50;
+/** Longest right address and note of a «Posizione sbagliata?» report, in characters */
+export const PLACE_REPORT_LIMITS = { address: 200, note: 500 } as const;
+/** A report looked at in Stato is kept this long */
+export const PLACE_REPORT_KEPT_DAYS = 90;
+
 // ---- Signing in (AUTH_MODE=household) ----------------------------------------------------------------
 
 /** A PIN: 4 to 8 digits */

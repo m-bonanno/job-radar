@@ -453,6 +453,44 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 16,
+    name: 'reports of a wrong workplace, distance or bus time, with what the app used',
+    up: (db) => {
+      // «Posizione sbagliata?» (#110). The posting's title, company and town, and what the app used, are copied:
+      // a report outlives the posting, so each case can be reviewed later. The home's position is never copied.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS place_reports (
+          id               INTEGER PRIMARY KEY AUTOINCREMENT,
+          profile_id       TEXT NOT NULL,
+          job_id           TEXT NOT NULL,
+          created_at       TEXT NOT NULL,
+          wrong_place      INTEGER NOT NULL DEFAULT 0,
+          wrong_km         INTEGER NOT NULL DEFAULT 0,
+          wrong_bus        INTEGER NOT NULL DEFAULT 0,
+          right_address    TEXT,
+          note             TEXT,
+          title            TEXT NOT NULL,
+          company          TEXT,
+          location         TEXT,
+          work_source      TEXT,
+          work_address     TEXT,
+          work_lat         REAL,
+          work_lon         REAL,
+          work_approximate INTEGER,
+          place_name       TEXT,
+          lookup_v         INTEGER,
+          distance_km      REAL,
+          distance_precise INTEGER,
+          bus_minutes      INTEGER,
+          bus_walk         INTEGER,
+          home_point       TEXT,
+          closed_at        TEXT
+        );
+        CREATE INDEX IF NOT EXISTS place_reports_profile ON place_reports (profile_id, job_id);
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

@@ -209,13 +209,14 @@ const OPEN_ROUTES = new Set([
 
 /**
  * Only admins: Impostazioni (settings, models, the employers' refresh), searching the sources now, «Persone» and
- * whose a profile is. Stato's page is hidden from the others, but its data drives the strip under the header.
+ * whose a profile is, Stato's distances and «Posizione sbagliata?» reports. Stato's page is hidden from the others, but its data drives the strip under the header.
  * Keyed as in ApiRoutes (shared/api.ts): the method and the route's pattern.
  */
 export const ADMIN_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/settings', 'PUT /api/settings', 'GET /api/companies/refresh', 'POST /api/companies/refresh',
   'GET /api/models', 'POST /api/models/download', 'POST /api/models/cancel', 'POST /api/models/select', 'POST /api/models/remove',
   'POST /api/poll', 'GET /api/users', 'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'PUT /api/profiles/:id/owner',
+  'GET /api/place-reports', 'PUT /api/place-reports/:id',
 ]);
 
 /**
