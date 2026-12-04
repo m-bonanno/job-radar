@@ -17,11 +17,12 @@ under each table and the «Meaning» column are written by hand, and the script 
 | Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
 | CV copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles' CVs, once a day, the last 7 (the profiles are in the database copies) |
 | Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
-| AI models | `models/` (or `LLM_MODELS_DIR`) | GGUF files downloaded from the app |
+| AI models | `models/` (Docker: `LLM_MODELS_DIR`; without Docker: `MODELS_DIR`) | GGUF files downloaded from the app |
 | Keys and secrets | `.env`, and the `settings` table for keys set in the app | Never sent back to the browser |
 
 `private/`, `data/`, `models/` and `.env` are git-ignored and are never copied into the Docker image (they are
-mounted).
+mounted). They are in the project folder, or all in `JOB_RADAR_HOME` when it is set (an installed app's own folder;
+`DATA_DIR`, `PRIVATE_DIR` and `MODELS_DIR` move one each): [Install → The `.env` file](install.md#the-env-file).
 
 ## The entities
 
@@ -31,7 +32,7 @@ mounted).
   one through `duplicate_of`, and gets no match of its own.
 - **Match** (`matches`): a job for one profile, keyed by both ids. It carries everything that depends on the
   person: the rule filters' verdict, the AI's score, trust and reasons, the user's state (`new`, `saved`,
-  `applied`, `hidden`), the application and its follow-up, the cover letter, the distance and bus time from home,
+  `applied`, `hidden`, `expired`), the application and its follow-up, the cover letter, the distance and bus time from home,
   and the Telegram alert. The UI's `Match` type is a match joined with its job and employer
   (`db/matchView.ts`).
 - **Company** (`companies`, `company_info`): what OpenStreetMap says about an employer in a town (or about its shop
@@ -67,6 +68,7 @@ One row per key, value as text. The keys fall into a few families:
 | `jooble:cooldown`, `linkedin:cooldown` | A source's pause after it asked to slow down: survives restarts |
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
 | `scorer:samples` | How long the last scorings took, for the progress bar's estimate |
+| `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama (`models.ts`, `llmServer.ts`) |
 | `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
 
@@ -195,7 +197,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `red_flags` | TEXT | JSON array: what to watch out for |
 | `error` | TEXT | Why scoring failed, for `error` |
 | `scored_at` | TEXT | When it was scored |
-| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` |
+| `user_state` | TEXT, not null, default 'new' | `new`, `saved`, `applied`, `hidden` («Non mi interessa», a weak low rating), `expired` («Segna come scaduto»: no longer open, not a rating) |
 | `notified_at` | TEXT | When it was sent on Telegram (alone or in a summary) |
 | `created_at` | TEXT, not null | When the match was made |
 | `trust` | INTEGER | How genuine the posting looks, 0-100 |

@@ -96,7 +96,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
 | `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
-| `config.ts` | `.env` and defaults; the version (from `APP_VERSION` or the latest git tag) |
+| `config.ts` | `.env` and defaults; where the files are (`JOB_RADAR_HOME`, else the repository); the version (from `APP_VERSION` or the latest git tag) |
 | `pipeline.ts` | Polling, the scorer loop, alerts, daily maintenance, the activity strip |
 | `progress.ts` | The AI's rounds, for the progress bar (pure) |
 | `status.ts` | What «Stato» shows |
@@ -118,6 +118,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
 | `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
+| `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
 | `cloudAi.ts` | A profile's AI on the internet: where its requests go, whether they can go now (paused after a key error), the calls and their cost |
 | `claude.ts` | Claude through the official `@anthropic-ai/sdk`: the request (structured outputs, prompt cache, no reasoning pass where it can), its answer and errors, the key check |
 | `aiErrors.ts` | The AI's errors: passing (`LlmTransientError`) and the key's (`CloudKeyError`) |
@@ -145,7 +146,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `applications.ts` | Applications and their follow-up reminders |
 | `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons (the stars included); buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
-| `models.ts` | AI models downloaded from the app |
+| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
 | `profileImport.ts` | The profile files of older releases (`private/profiles/`) into the database, once, under random ids |
@@ -198,5 +199,7 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 
 - `deploy/`: `llm-router.sh` for the AI container; the systemd user units and `install.sh` are no longer maintained.
 - `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
-  (pre-commit and CI), `docs.ts` (`npm run docs`).
+  (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
+  packages in one file, `dist/server/job-radar.mjs`, with the web page in `dist/server/web`, for the installer of
+  #113; `test/bundle.test.ts` starts it in an empty folder).
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

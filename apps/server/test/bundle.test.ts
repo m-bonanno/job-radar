@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+// The server in one file (scripts/bundle-server.ts, for the installer: #113) runs from an empty folder, in
+// production mode as installed: it makes data/, private/ and models/ under JOB_RADAR_HOME, opens a new database,
+// answers with the version written into it and serves the web page. Offline: a new folder has no profiles (nothing
+// to search), and the map, freehire and the AI are pointed away. The .env it reads is the empty folder's.
+
+const ROOT = resolve(import.meta.dirname, '../../..');
+const scratch = mkdtempSync(join(tmpdir(), 'job-radar-bundle-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+/** A port nothing listens on now */
+function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const s = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = s.address() as { port: number };
+      s.close(() => done(port));
+    }).on('error', fail);
+  });
+}
+
+/** The bundle run with only what it needs: not this test's environment (NODE_ENV, its folders, any key) */
+function run(file: string, env: Record<string, string>) {
+  return spawn(process.execPath, [file], {
+    cwd: scratch,
+    env: {
+      PATH: process.env.PATH ?? '', HOST: '127.0.0.1', FREEHIRE_ENABLED: 'false', NOMINATIM_ENABLED: 'false',
+      LLM_BASE_URL: 'http://127.0.0.1:9/v1', ...env,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+describe('the server in one file', () => {
+  const out = join(scratch, 'bundle');
+  const file = join(out, 'job-radar.mjs');
+  execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/bundle-server.ts', '--out', out, '--no-web'], {
+    cwd: ROOT, env: { ...process.env, APP_VERSION: 'v9.8.7' }, stdio: 'ignore',
+  });
+
+  it('comes with the licences of the libraries inside it', () => {
+    const text = readFileSync(join(out, 'licenses.txt'), 'utf8');
+    for (const name of ['fastify', 'cheerio', '@fastify/static']) assert.match(text, new RegExp(`^${name} \\S+ \\(MIT\\)$`, 'm'));
+    assert.ok(existsSync(join(out, 'LICENSE')));
+  });
+
+  it('starts in an empty folder, makes its own, answers with its version and serves the web page', async () => {
+    const home = join(scratch, 'home');
+    const web = join(scratch, 'web');
+    mkdirSync(web);
+    writeFileSync(join(web, 'index.html'), '<!doctype html><title>Pagina di prova</title>');
+    const port = await freePort();
+    const child = run(file, { JOB_RADAR_HOME: home, PORT: String(port), WEB_DIST: web });
+    let output = '';
+    child.stdout.on('data', (d: Buffer) => { output += d; });
+    child.stderr.on('data', (d: Buffer) => { output += d; });
+    try {
+      const deadline = Date.now() + 20_000;
+      while (!output.includes('listening on')) {
+        assert.ok(Date.now() < deadline, `not listening after 20 s:\n${output}`);
+        assert.equal(child.exitCode, null, `stopped:\n${output}`);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const status = await fetch(`http://127.0.0.1:${port}/api/status`).then((r) => r.json()) as { version: string };
+      assert.equal(status.version, '9.8.7');
+      for (const dir of ['data', 'private', 'models']) assert.ok(existsSync(join(home, dir)), dir);
+      assert.ok(existsSync(join(home, 'data', 'job-radar.db')));
+      assert.match(await fetch(`http://127.0.0.1:${port}/`).then((r) => r.text()), /Pagina di prova/);
+      assert.doesNotMatch(output, /error/i);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it('refuses to start without JOB_RADAR_HOME: a copied file has no repository around it', async () => {
+    const child = run(file, { PORT: String(await freePort()) });
+    let errors = '';
+    child.stderr.on('data', (d: Buffer) => { errors += d; });
+    const code = await new Promise((done) => child.on('exit', done));
+    assert.equal(code, 1);
+    assert.match(errors, /JOB_RADAR_HOME is not set/);
+  });
+});

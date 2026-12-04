@@ -41,6 +41,8 @@ type EvalItem = import('./dataset.ts').EvalItem;
 type JobRow = import('../src/db.ts').JobRow;
 type JobFacts = import('../../../shared/types.ts').JobFacts;
 
+const { llmServer, ollamaModels } = await import('../src/llmServer.ts');
+
 // --cloud: a model on the internet, with the key in ANTHROPIC_API_KEY (each run costs money: see the cost at the end).
 // Its results are compared with its own baseline (baseline-<model>.json) once saved, until then with the local one.
 if (args.cloud) {
@@ -50,9 +52,10 @@ if (args.cloud) {
   if (!key) throw new Error('Manca ANTHROPIC_API_KEY: la chiave della tua API Anthropic');
   sendEveryRequestTo({ profileId: 'eval', provider: chosen.provider, model: chosen.id, key });
 } else if (!process.env.LLM_MODEL) {
-  // The model: --model, else LLM_MODEL, else the first one the server lists
-  const list = (await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] };
-  const id = list.data?.[0]?.id;
+  // The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama)
+  const id = (await llmServer()) === 'ollama'
+    ? (await ollamaModels())?.[0]?.name
+    : ((await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] }).data?.[0]?.id;
   if (!id) throw new Error('Nessun modello sul server AI: usa --model');
   config.llm.model = id;
 }

@@ -20,6 +20,8 @@ let gate: Promise<void> | null = null;
 /** The question (JSON schema name) the fake LLM answers as a server that is down, if any */
 let downFor: string | null = null;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+  // The app asks which AI server it is (llmServer.ts): llama-server, which has no such page
+  if (String(url).endsWith('/api/version')) return new Response('', { status: 404 });
   if (!String(url).endsWith('/chat/completions')) {
     outside.push(String(url));
     throw new Error(`no network in tests: ${String(url)}`);
@@ -47,7 +49,11 @@ const {
 const { applyTaste, LlmTransientError, quoted, ratedLine, summaryLines, TASTE_CEILING, tasteSection } = await import('../src/scorer.ts');
 const { judgeJob, scoreCap, tasteMove } = await import('../src/judge.ts');
 const { jobMessage } = await import('../src/messages.ts');
+const { addManualJob } = await import('../src/manual.ts');
 
+/** Node's warnings while the app is built and runs (Fastify's deprecations among them) */
+const warnings: string[] = [];
+process.on('warning', (w) => warnings.push(`${(w as { code?: string }).code ?? w.name}: ${w.message}`));
 const app = await buildApp();
 await app.ready();
 after(async () => {
@@ -118,6 +124,21 @@ describe('rating postings', () => {
     assert.equal(getMatch(id, profile.id)?.rating?.stars, 2);
   });
 
+  it('reaches a posting with a long id: freehire\'s slugs often pass Fastify\'s 100 characters', async () => {
+    const slug = `${'senior-fullstack-entwickler-in-m-w-d-100-remote-'.repeat(5)}studio-prova`;
+    const id = posting(profile.id, slug, 'Sviluppatore/trice');
+    assert.ok(id.length > 250);
+    const r = await call('PUT', `/api/matches/${profile.id}/${encodeURIComponent(id)}/rating`, { stars: 4 });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json<Match>().rating?.stars, 4);
+    // Taken back, so the counts below stay as they were
+    const back = await call('DELETE', `/api/matches/${profile.id}/${encodeURIComponent(id)}/rating`);
+    assert.equal(back.statusCode, 200, back.body);
+    assert.equal(back.json<Match>().rating, null);
+    // Set where Fastify 6 still reads it: no deprecation warning
+    assert.deepEqual(warnings.filter((w) => w.startsWith('FST')), []);
+  });
+
   it('refuses stars out of 1-5, an unknown chip, a long note, and no stars on a posting that is not hidden', async () => {
     const id = posting(profile.id, 'r2', 'Receptionist');
     for (const body of [{ stars: 6 }, { stars: 2.5 }, { stars: 3, reasons: ['boh'] }, { stars: 3, note: 'x'.repeat(201) }, { stars: null }]) {
@@ -146,6 +167,44 @@ describe('rating postings', () => {
     assert.equal(r.rating?.stars, null);
     await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'new' });
     assert.equal(getMatch(id, profile.id)?.rating, null);
+  });
+
+  it('never counts a posting marked as expired as a rating, and drops the weak no of one hidden before', async () => {
+    const id = posting(profile.id, 'r4b', 'Addetto/a reception');
+    const expired = await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'expired' });
+    assert.equal(expired.statusCode, 200, expired.body);
+    assert.equal(expired.json<Match>().userState, 'expired');
+    assert.equal(expired.json<Match>().rating, null);
+    // Hidden first, then found closed: it fitted, it just isn't open any more
+    await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'hidden' });
+    assert.equal(getMatch(id, profile.id)?.rating?.stars, null);
+    await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'expired' });
+    assert.equal(getMatch(id, profile.id)?.rating, null);
+    assert.equal((await call('PATCH', `/api/matches/${profile.id}/${id}`, { userState: 'gone' })).statusCode, 400);
+    // An application keeps its own state
+    const applied = posting(profile.id, 'r4c', 'Impiegato/a amministrativo/a', { state: 'applied' });
+    const refused = await call('PATCH', `/api/matches/${profile.id}/${applied}`, { userState: 'expired' });
+    assert.equal(refused.statusCode, 409);
+    assert.equal(getMatch(applied, profile.id)?.userState, 'applied');
+  });
+
+  it('opens again a posting marked as expired when it is added again by hand', async () => {
+    const id = posting(profile.id, 'r4d', 'Segretario/a di direzione', { company: 'Studio Riaperto', state: 'expired' });
+    const before = answer;
+    answer = JSON.stringify({
+      title: 'Segretario/a di direzione', company: 'Studio Riaperto', location: 'Rho (MI)', contract: null, salary: null, checks: [],
+    });
+    try {
+      const added = await addManualJob(getProfile(profile.id)!, {
+        text: 'Segretario/a di direzione presso Studio Riaperto, Rho (MI). Gestione agenda, posta e telefonate. Tempo pieno.',
+      });
+      assert.ok(typeof added !== 'string', String(added));
+      assert.equal(added.match.jobId, id);
+      assert.equal(added.match.userState, 'new');
+      assert.ok(added.notes.some((n) => n.includes('segnato come scaduto')), added.notes.join(' | '));
+    } finally {
+      answer = before;
+    }
   });
 
   it('outlives the posting the daily clean-up removes, while learning can use it', () => {

@@ -55,6 +55,8 @@ export function jobKeyboard(ref: string, state: UserState, stars: number | null 
       return { inline_keyboard: [[b('✅ Candidatura inviata', 'i')], rate] };
     case 'hidden':
       return { inline_keyboard: [[b('🙈 Nascosto (ripristina)', 'n')], rate] };
+    case 'expired':
+      return { inline_keyboard: [[b('⌛ Scaduto (ripristina)', 'n')], rate] };
     default:
       return { inline_keyboard: [[b('💾 Salva', 's'), b('🙈 Non mi interessa', 'h')], [applied], rate] };
   }
@@ -124,7 +126,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     `🆕 <b>${esc(displayTitle(match.title))}</b>`,
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     companyLine(match),
-    match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match.distancePrecise)} da casa` : ''}`
+    match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match, true)}` : ''}`
       + travelText(match) : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`

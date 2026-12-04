@@ -5,7 +5,7 @@ import { payRank } from '../../../../shared/pay.ts';
 import type { ListSort, Match, QuickFilter } from '../api.ts';
 import { timeAgo } from './format.ts';
 
-export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'filtered' | 'old';
+export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
 /** Jobs found before this leave "Da vedere" for the archive (a list passes one `now` to every job: worked out once) */
 let cutoff = { now: Number.NaN, iso: '' };

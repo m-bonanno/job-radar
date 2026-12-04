@@ -61,7 +61,7 @@ export function listMatches(profileId: string, at = Date.now()): MatchView[] {
 
 /** One archive list in SQL, as the UI's bucket() files a match */
 function archiveWhere(bucket: ArchiveBucket, at: number): [string, SQLInputValue[]] {
-  if (bucket === 'hidden') return [`m.user_state = 'hidden'`, []];
+  if (bucket === 'hidden' || bucket === 'expired') return [`m.user_state = ?`, [bucket]];
   if (bucket === 'filtered') return [`m.user_state = 'new' AND m.status = 'filtered'`, []];
   return [`m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at < ?`, [inboxCutoff(at)]];
 }
@@ -70,11 +70,12 @@ function archiveWhere(bucket: ArchiveBucket, at: number): [string, SQLInputValue
 export function archiveCounts(profileId: string, at = Date.now()): Record<ArchiveBucket, number> {
   const r = db.prepare(
     `SELECT COALESCE(SUM(m.user_state = 'hidden'), 0) AS hidden,
+            COALESCE(SUM(m.user_state = 'expired'), 0) AS expired,
             COALESCE(SUM(m.user_state = 'new' AND m.status = 'filtered'), 0) AS filtered,
             COALESCE(SUM(m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at < ?), 0) AS old
      FROM matches m JOIN jobs j ON j.id = m.job_id WHERE m.profile_id = ?`,
   ).get(inboxCutoff(at), profileId) as Record<ArchiveBucket, number>;
-  return { hidden: r.hidden, old: r.old, filtered: r.filtered };
+  return { hidden: r.hidden, expired: r.expired, old: r.old, filtered: r.filtered };
 }
 
 export interface ArchiveQuery {
@@ -198,10 +199,10 @@ export function alertCandidates(profileId: string, since: string, minScore: numb
   );
 }
 
-/** The best scored jobs found since `since`, sent before or not (resending to a cleaned-up channel), not hidden */
+/** The best scored jobs found since `since`, sent before or not (resending to a cleaned-up channel), not hidden or expired */
 export function bestScored(profileId: string, since: string, minScore: number, trustMin: number, limit: number): MatchView[] {
   return selectViews(
-    `m.profile_id = ? AND m.status = 'scored' AND m.user_state <> 'hidden' AND j.first_seen_at >= ?
+    `m.profile_id = ? AND m.status = 'scored' AND m.user_state NOT IN ('hidden', 'expired') AND j.first_seen_at >= ?
        AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`,
     'ORDER BY m.score DESC, j.first_seen_at DESC LIMIT ?',
     [profileId, since, minScore, trustMin, limit],

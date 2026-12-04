@@ -99,7 +99,7 @@ export function reportPlace(profile: Profile, jobId: string, input: PlaceReportI
 const walkingMinutes = (km: number) => walkMinutes(km * DETOUR);
 
 /**
- * How a profile's distances stand, over its scored postings from PLACE_MIN_SCORE that aren't hidden (the ones whose
+ * How a profile's distances stand, over its scored postings from PLACE_MIN_SCORE that aren't hidden or expired (the ones whose
  * workplace is looked up), as their cards show them: no km, «circa», where the workplace comes from, and the bus
  * times missing or unlikely
  */

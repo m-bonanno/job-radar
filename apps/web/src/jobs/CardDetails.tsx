@@ -7,6 +7,7 @@ import { useAction } from '../hooks/useAction.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
+import { canExpire, EXPIRED_HINT, type StateChange } from './CardActions.tsx';
 import { JobChips } from './JobChips.tsx';
 import { PlaceReport } from './PlaceReport.tsx';
 import { PostingText } from './PostingText.tsx';
@@ -25,7 +26,7 @@ const hostOf = (url: string) => {
  * text, who the employer is, how to get there, the application; then the secondary actions
  */
 export function CardDetails(props: {
-  id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void;
+  id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: StateChange;
   /** Goes up when the card's «Posizione sbagliata?» flag is pressed: the report opens */
   reportSignal?: number;
 }) {
@@ -128,7 +129,7 @@ export function CardDetails(props: {
 
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
 
-      {(sentHere || m.status === 'scored' || maps) && (
+      {(sentHere || canExpire(m) || (m.status === 'scored' && m.userState !== 'expired') || maps) && (
         <div className="card-actions">
           {sentHere && (
             <button type="button" className="btn" disabled={state.busy}
@@ -136,7 +137,7 @@ export function CardDetails(props: {
               <Icon d={ICON.check} /> Ho inviato la candidatura
             </button>
           )}
-          {m.status === 'scored' && (
+          {m.status === 'scored' && m.userState !== 'expired' && (
             <button type="button" className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram"
               onClick={() => send.run(async () => {
                 const r = await api.resend(m.profileId, { jobId: m.jobId });
@@ -147,6 +148,12 @@ export function CardDetails(props: {
           )}
           {maps && (
             <a className="btn" href={maps} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Mappa</a>
+          )}
+          {canExpire(m) && (
+            <button type="button" className="btn" disabled={state.busy} title={EXPIRED_HINT}
+              onClick={() => state.run(async () => onChange(await api.setState(m, 'expired'), m.userState))}>
+              <Icon d={ICON.clock} /> Segna come scaduto
+            </button>
           )}
           <StatusText msg={send.msg ?? state.msg} />
         </div>

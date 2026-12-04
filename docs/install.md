@@ -65,8 +65,10 @@ bot and choose it in «Avvisi tecnici a»: the technical warnings come to you, n
   needs `UI_PASSWORD` too; add its name to `ALLOWED_HOSTS`. See [SECURITY.md](../SECURITY.md).
 - Ready-made images: `ghcr.io/m-bonanno/job-radar` (see `docker-compose.image.yml`).
 - Logs: `docker compose logs -f app` (rotated, 3 × 10 MB). Times are in `TZ` (default Europe/Rome).
-- Another OpenAI-compatible server (Ollama, LM Studio): `PROFILE=none`, `LLM_BASE_URL`, `LLM_MODEL` and, if it
-  wants a token, `LLM_API_KEY`.
+- Ollama instead of the AI container: `PROFILE=none` and `LLM_BASE_URL=http://127.0.0.1:11434`. Job Radar
+  recognises it by itself; download the model in Impostazioni → Modello AI (Ollama fetches it from its library).
+- Another OpenAI-compatible server (LM Studio): `PROFILE=none`, `LLM_BASE_URL`, `LLM_MODEL` and, if it wants a
+  token, `LLM_API_KEY`.
 - The systemd units in `deploy/` are no longer maintained. Never run them next to Docker (same ports).
 
 ## Updating
@@ -98,17 +100,19 @@ been tried yet**: if you try one, tell us how it went with an
 Docker on a Mac can't use the graphics card: run the AI outside Docker with [Ollama](https://ollama.com), which uses
 the Mac's GPU.
 
-1. Install Ollama and download a 9B Qwen3.5 model (the exact name is on ollama.com, e.g. `qwen3.5:9b`).
+1. Install Ollama.
 2. Install Docker Desktop (4.34+) and turn on «Enable host networking».
-3. In the `.env` file: `LLM_BASE_URL=http://host.docker.internal:11434/v1` and `LLM_MODEL=` with the model's name.
+3. In the `.env` file: `LLM_BASE_URL=http://host.docker.internal:11434`.
 4. `PROFILE=none ./scripts/start.sh` (only the app, without the AI container).
+5. In Impostazioni → Modello AI, download «Consigliato»: Ollama fetches it.
 
 ## Without Docker
 
 1. Node 24.7 or newer (for its argon2) and `poppler-utils` (`pdftotext`); `npm install`.
 2. `cp .env.example .env` and fill in the keys (and an `LLM_API_KEY` of your choice).
 3. A local LLM server, e.g. llama.cpp:
-   `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.
+   `llama-server -m <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`;
+   or Ollama, with `LLM_BASE_URL=http://127.0.0.1:11434` in `.env`.
 4. `npm run build` (web UI), then `npm start` and open http://127.0.0.1:4317.
 
 ## From a phone
@@ -159,13 +163,15 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `BRAVE_API_KEY` | Brave Search, to look employers up on the web (optional) |
 | `LINKEDIN_ENABLED`, `FREEHIRE_ENABLED` | Sources switched on or off (LinkedIn off, freehire on by default; Impostazioni wins) |
 | `POLL_MINUTES`, `JOOBLE_POLL_MINUTES`, `LINKEDIN_POLL_MINUTES` | How often the sources are searched ([Sources](sources.md)) |
-| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address, model name (for servers other than llama.cpp), key, requests at a time |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address (Ollama is recognised by itself), model name (for servers other than llama.cpp and Ollama), key, requests at a time |
 | `LLM_PROFILE`, `LLM_MODELS_DIR` | Which AI container `start.sh` starts, and where models are kept |
 | `HOST`, `PORT`, `UI_PASSWORD`, `ALLOWED_HOSTS` | Where the web page listens, the password for other devices, extra names (Tailscale) |
 | `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
 | `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
 | `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |
+| `JOB_RADAR_HOME` | Without Docker: one folder for `.env`, `data/`, `private/` and `models/` (default: the project folder). Set it in the environment, not in `.env`, which is inside it |
+| `DATA_DIR`, `PRIVATE_DIR`, `MODELS_DIR`, `WEB_DIST` | Without Docker: one of those folders elsewhere, or the built web page (the one-file server of `npm run bundle:server` finds it beside itself; there `WEB_DIST` comes from the environment only) |
 
 ## Backups and moving
 

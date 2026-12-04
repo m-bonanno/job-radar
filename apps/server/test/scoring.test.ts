@@ -57,7 +57,7 @@ describe('which scored jobs go to Telegram (alertWanted)', () => {
 
   it('sends a job once, and not one the user already acted on', () => {
     assert.equal(alertWanted(match({ notifiedAt: now }), profile()), false);
-    for (const userState of ['saved', 'hidden', 'applied'] as const) assert.equal(alertWanted(match({ userState }), profile()), false);
+    for (const userState of ['saved', 'hidden', 'applied', 'expired'] as const) assert.equal(alertWanted(match({ userState }), profile()), false);
   });
 
   it('sends nothing with alerts off, without a channel, or before they were ever switched on', () => {

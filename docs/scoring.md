@@ -8,14 +8,26 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 
 - **Server:** llama.cpp's `llama-server` in a container (`llm`, `llm-vulkan` or `llm-cpu`), in router mode: every
   GGUF in `models/` can be used by its file name. It listens on `127.0.0.1:8080`, wants `LLM_API_KEY`, and unloads
-  the model after 5 idle minutes. Any OpenAI-compatible server works too (Ollama, LM Studio): `LLM_BASE_URL`,
-  `LLM_MODEL`, and `LLM_API_KEY` if it wants a token ([Install](install.md#docker-details)).
+  the model after 5 idle minutes. Any OpenAI-compatible server works too (LM Studio): `LLM_BASE_URL`, `LLM_MODEL`,
+  and `LLM_API_KEY` if it wants a token ([Install](install.md#docker-details)).
+- **Ollama** (`llmServer.ts`): when `LLM_BASE_URL` points at it (`http://127.0.0.1:11434`, with or without `/v1`),
+  the app recognises it by its `/api/version` and uses Ollama's own `/api/chat`.
+  - The server is asked again at most once a minute while it answers. The last answer is kept in the settings, so
+    Ollama still off after a restart is still Ollama; before it ever answered, port 11434 counts as Ollama.
+  - Only `/api/chat` lets a request set the context: 8192 tokens, as llama-server's `-c`. Ollama's default, 4096,
+    would cut the prompts without saying so. A prompt that doesn't fit is an error (`truncate: false`), as with
+    llama-server, and thinking is switched off (`think: false`).
+  - Models are listed, downloaded and deleted through Ollama. Its other models are used only when chosen, and only
+    the catalog's are deleted from the app; its cloud models, which run on ollama.com, are never listed.
 - **Models** (Impostazioni → Modello AI, `models.ts`): Qwen3.5 only, as the prompt relies on its chat template with
   thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5) and «Preciso» (9B Q8), downloaded from Hugging Face,
-  pinned to a revision and checked by size and sha256.
+  pinned to a revision and checked by size and sha256. With Ollama, the same models from Ollama's library
+  (`qwen3.5:4b-q4_K_M`, `qwen3.5:9b-q4_K_M`, `qwen3.5:9b-q8_0`, `qwen3.5:27b-q4_K_M`), which Ollama checks itself.
+  Its library has no Q5, so «Consigliato» is Q4 there; the eval's numbers are for llama-server's files.
 - **Requests** (`scorer.ts`): OpenAI chat completions with a JSON schema (the server's grammar makes the answer
-  valid JSON), `temperature: 0` and a fixed seed, so the same posting gets the same answer; a later attempt on the
-  same match uses another seed. A cut-off or malformed answer is retried once at once.
+  valid JSON; Ollama gets the same fields in its own names), `temperature: 0` and a fixed seed, so the same posting
+  gets the same answer; a later attempt on the same match uses another seed. A cut-off or malformed answer is
+  retried once at once.
 - **One queue:** every request waits in the app's queue: what a page waits for first, then scoring, then background
   work; `LLM_PARALLEL` requests at a time ([Architecture](architecture.md#the-ais-queue)).
 - **Failures:** the AI down, restarting or answering badly puts the match back for 5 minutes, up to 3 attempts,

@@ -110,9 +110,12 @@ describe('the postings the background loop works on', () => {
     db.setDistance(orphan, 'loop', 0.8, true);
     const estimate = posting('loop-estimate', 20, { lat: null, v: LOOKUP_VERSION });
     db.setDistance(estimate, 'loop', 6.7, false);
+    // Marked as no longer open: no itinerary for it
+    const closed = posting('loop-closed', 90, null);
+    db.setUserState(closed, 'loop', 'expired');
     const ids = db.workplaceCandidates('loop', 50, LOOKUP_VERSION).map((r) => r.job_id);
     assert.deepEqual(ids, [good, stale, orphan]);
-    for (const id of [low, current, unplaced, estimate]) assert.ok(!ids.includes(id));
+    for (const id of [low, current, unplaced, estimate, closed]) assert.ok(!ids.includes(id));
   });
 });
 
