@@ -12,9 +12,12 @@ update. The process for outside contributors (issue templates, labels, the check
 3. **A pull request** that closes the issue (`Closes #12`), with the issue's labels and the same assignee. Its
    title follows [Conventional Commits](https://www.conventionalcommits.org/) in lower case: the pull request is
    merged as one commit with that title.
-4. **Review and merge** by the maintainer. Merging to `main` runs the checks, then semantic-release creates the
-   next `vX.Y.Z` tag and GitHub release (`fix` → patch, `feat` → minor) and publishes the Docker image. The app
-   shows the latest tag as its version; `package.json` versions are not bumped. Nobody pushes to `main` directly.
+4. **Review and merge** by the maintainer. Merging to `main` runs the checks again; nobody pushes to `main`
+   directly (a ruleset allows only pull requests whose checks pass).
+5. **A release, by hand** (#143): Actions → Release → «Run workflow» on `main`, when the maintainer decides
+   (one branch, no develop). semantic-release reads every commit since the last release, creates the next
+   `vX.Y.Z` tag and GitHub release (`fix` → patch, `feat` → minor) and publishes the Docker image. The app shows
+   the latest tag as its version; `package.json` versions are not bumped.
 
 ## Commits
 
