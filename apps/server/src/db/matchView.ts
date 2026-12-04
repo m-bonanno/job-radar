@@ -3,6 +3,7 @@ import {
   COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
 } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
+import { listedApplyBy, listedClosedAt } from './expiry.ts';
 import type {
   AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, QuickFilter,
 } from '../../../../shared/types.ts';
@@ -16,7 +17,9 @@ import { ratingOfRow } from './ratings.ts';
 // it is read in: "Da vedere", saved jobs and applications, the archive page by page, alerts
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
+// (the last day to apply and when it closed are read through the posting's copies: db/expiry.ts)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
+  ${listedApplyBy()} AS apply_by, ${listedClosedAt()} AS closed_at,
   j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len`;
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
@@ -264,6 +267,8 @@ function toView(r: Record<string, unknown>): MatchView {
     salary: r.salary as string | null,
     contract: r.contract as string | null,
     firstSeenAt: r.first_seen_at as string,
+    applyBy: (r.apply_by as string | null) ?? null,
+    closedAt: (r.closed_at as string | null) ?? null,
     status: r.status as MatchStatus,
     // Worded now from the rule (a reason stored before rules had kinds keeps its text)
     filterReason: typeof r.filter_kind === 'string'

@@ -18,6 +18,24 @@ export interface FreehireJob {
   posted_at?: string | null;
   created_at?: string | null;
   enrichment?: { employment_type?: string | null } | null;
+  /** The last day to apply, inclusive, when the source states one (YYYY-MM-DD) */
+  application_deadline?: string | null;
+  /** Set once the posting is no longer open: only the single posting's answer (GET /jobs/{slug}) has it */
+  closed_at?: string | null;
+}
+
+/** A calendar day as freehire writes it (YYYY-MM-DD), else undefined */
+export function freehireDay(v: string | null | undefined): string | undefined {
+  const day = /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(v?.trim() ?? '')?.[1];
+  const at = day ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  // A real day of the calendar (not 31 June)
+  return day && !Number.isNaN(at) && new Date(at).toISOString().startsWith(day) ? day : undefined;
+}
+
+/** When freehire says the posting closed (ISO), else undefined (open, or a value it doesn't send) */
+export function freehireClosedAt(j: Pick<FreehireJob, 'closed_at'>): string | undefined {
+  const at = j.closed_at ? Date.parse(j.closed_at) : NaN;
+  return Number.isNaN(at) ? undefined : new Date(at).toISOString();
 }
 
 const EMPLOYMENT: Record<string, string> = {
@@ -72,6 +90,7 @@ export function freehireToRaw(j: FreehireJob): RawJob | undefined {
     contract: EMPLOYMENT[j.enrichment?.employment_type ?? ''],
     // The agent search serves the whole description, not the search preview
     fullText: description !== undefined,
+    applyBy: freehireDay(j.application_deadline),
   };
 }
 

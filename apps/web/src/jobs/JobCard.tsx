@@ -7,6 +7,7 @@ import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
+import { deadlineTag, expiredTag } from '../lib/expiry.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
 import { cardClock, deferredUntil } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
@@ -76,6 +77,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // A suspicious posting says so under its score (ScoreRing), «Affidabile» and «Azienda non indicata» sit in the footer
   const level = m.trust !== null ? trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) : null;
   const preferred = track?.priority === 1 && m.status === 'scored';
+  const expired = expiredTag(m, now);
+  const deadline = deadlineTag(m, now);
   const deferred = deferredUntil(m, now)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   // Distance only where it means something (not the centre of Milano for someone living near it)
   const km = showDistance(m, profile) ? m.distanceKm : null;
@@ -143,7 +146,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
             ) : displayTitle(m.title)}
           </h3>
           <span className="card-meta">
-            {m.userState === 'expired' && <span className="expired-tag">Scaduto</span>}
+            {expired && <span className="expired-tag" title={expired.title}>{expired.text}</span>}
+            {deadline && <span className="deadline-tag" title={deadline.title}>{deadline.text}</span>}
             {props.isNew && <span className="new-tag">Nuovo</span>}
             {m.notifiedAt && (
               <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>

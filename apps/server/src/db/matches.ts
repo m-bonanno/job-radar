@@ -169,13 +169,16 @@ export function saveFilter(jobId: string, profileId: string, filter: FilterResul
 }
 
 export function setUserState(jobId: string, profileId: string, state: UserState): boolean {
-  // Marked as applied: the application starts today (unless it was already dated)
+  // Marked as applied: the application starts today (unless it was already dated). Taken out of «Scaduti» (put
+  // back, saved, added again by hand): the user says it is open, so Job Radar no longer moves it there (expiry.ts)
+  const at = now();
   const r = db.prepare(
     `UPDATE matches SET user_state = ?,
        applied_at = CASE WHEN ? = 'applied' THEN COALESCE(applied_at, ?) ELSE applied_at END,
-       app_stage = CASE WHEN ? = 'applied' THEN COALESCE(app_stage, 'sent') ELSE app_stage END
+       app_stage = CASE WHEN ? = 'applied' THEN COALESCE(app_stage, 'sent') ELSE app_stage END,
+       reopened_at = CASE WHEN user_state = 'expired' AND ? <> 'expired' THEN ? ELSE reopened_at END
      WHERE job_id = ? AND profile_id = ?`,
-  ).run(state, state, now(), state, jobId, profileId);
+  ).run(state, state, at, state, state, at, jobId, profileId);
   return Number(r.changes) > 0;
 }
 

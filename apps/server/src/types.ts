@@ -16,6 +16,8 @@ export interface RawJob {
   contract?: string;
   /** The description is the whole posting, not a preview (the source said so) */
   fullText?: boolean;
+  /** The last day to apply, inclusive, when the source states one (YYYY-MM-DD) */
+  applyBy?: string;
 }
 
 /** A job source's searching side (its name and terms for people: SOURCES in shared/sources.ts) */

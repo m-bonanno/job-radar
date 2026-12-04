@@ -57,3 +57,39 @@ describe('a posting marked as expired', () => {
     assert.ok(!expired.includes('Invia sul canale') && !expired.includes('Segna come scaduto'), expired.join(', '));
   });
 });
+
+describe('a posting that closed by itself, and the last day to apply', async () => {
+  const { deadlineTag, expiredTag, today } = await import('../src/lib/expiry.ts');
+  // Noon of 10 December on this device's clock
+  const now = new Date(2026, 11, 10, 12).getTime();
+
+  it('reads today on this device as the last day is written', () => {
+    assert.equal(today(now), '2026-12-10');
+  });
+
+  it('says until when a posting still to decide on takes applications', () => {
+    assert.deepEqual(deadlineTag(match({ applyBy: '2026-12-24' }), now),
+      { text: 'Candidati entro il 24 dic', title: "L'annuncio accetta candidature fino al 24 dicembre" });
+    assert.equal(deadlineTag(match({ applyBy: '2026-12-10', userState: 'saved' }), now)?.text, 'Ultimo giorno per candidarti');
+    // Put back by the user after its last day
+    assert.deepEqual(deadlineTag(match({ applyBy: '2026-12-01' }), now),
+      { text: 'Termine passato: 1 dic', title: "L'annuncio accettava candidature fino all'1 dicembre" });
+    // «l'8», «all'11»: the article before uno, otto, undici
+    assert.equal(deadlineTag(match({ applyBy: '2027-01-08' }), now)?.text, "Candidati entro l'8 gen");
+    assert.equal(deadlineTag(match({ applyBy: '2026-12-11' }), now)?.title, "L'annuncio accetta candidature fino all'11 dicembre");
+    // No day stated; already applied for; in «Scaduti», whose own tag says it
+    assert.equal(deadlineTag(match({}), now), null);
+    assert.equal(deadlineTag(match({ applyBy: '2026-12-24', userState: 'applied' }), now), null);
+    assert.equal(deadlineTag(match({ applyBy: '2026-12-01', userState: 'expired' }), now), null);
+  });
+
+  it('says in «Scaduti» why a posting is there: closed at its source, its last day past, or marked as such', () => {
+    assert.deepEqual(expiredTag(match({ userState: 'expired', closedAt: new Date(2026, 11, 3, 9).toISOString() }), now),
+      { text: 'Chiuso il 3 dic', title: 'Il sito che lo pubblicava lo dà per chiuso dal 3 dicembre' });
+    assert.equal(expiredTag(match({ userState: 'expired', applyBy: '2026-12-05' }), now)?.text, 'Scaduto il 5 dic');
+    assert.deepEqual(expiredTag(match({ userState: 'expired', closedAt: new Date(2026, 11, 8, 9).toISOString() }), now),
+      { text: "Chiuso l'8 dic", title: "Il sito che lo pubblicava lo dà per chiuso dall'8 dicembre" });
+    assert.deepEqual(expiredTag(match({ userState: 'expired', applyBy: '2026-12-24' }), now), { text: 'Scaduto', title: 'Segnato come scaduto' });
+    assert.equal(expiredTag(match({ userState: 'new', closedAt: new Date(2026, 11, 3).toISOString() }), now), null);
+  });
+});

@@ -3,6 +3,7 @@ import {
 } from '../../../../shared/rules.ts';
 import { payRank } from '../../../../shared/pay.ts';
 import type { ListSort, Match, QuickFilter } from '../api.ts';
+import { today } from './expiry.ts';
 import { timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
@@ -50,9 +51,12 @@ export function deferredUntil(m: Match, now = Date.now()): Date | undefined {
   return at.getTime() > now ? at : undefined;
 }
 
-/** What the clock changes on a card: how long ago it was posted and whether it waits for a retry (JobCard redraws on a tick only when this does) */
+/**
+ * What the clock changes on a card: how long ago it was posted, whether it waits for a retry, and the day for a
+ * posting with a last day to apply (JobCard redraws on a tick only when this does)
+ */
 export const cardClock = (m: Match, now: number): string =>
-  `${timeAgo(m.postedAt ?? m.firstSeenAt, now)}|${deferredUntil(m, now)?.getTime() ?? ''}`;
+  `${timeAgo(m.postedAt ?? m.firstSeenAt, now)}|${deferredUntil(m, now)?.getTime() ?? ''}|${m.applyBy ? today(now) : ''}`;
 
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export const placeOf = (m: Match): string => placeName(m.location);

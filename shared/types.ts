@@ -192,6 +192,10 @@ export interface Match {
   salary: string | null;
   contract: string | null;
   firstSeenAt: string;
+  /** The last day to apply, inclusive, when the source states one (YYYY-MM-DD) */
+  applyBy: string | null;
+  /** When the source says the posting closed (ISO): it was then moved to «Scaduti» by itself, unless put back */
+  closedAt: string | null;
   status: MatchStatus;
   filterReason: string | null;
   score: number | null;

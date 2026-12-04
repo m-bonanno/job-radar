@@ -291,6 +291,11 @@ describe('the lists over time', () => {
     assert.equal(cardClock(hoursOld, t), cardClock(hoursOld, t + 60_000));
     const fresh = match({ firstSeenAt: new Date(t - 5 * 60_000).toISOString() });
     assert.notEqual(cardClock(fresh, t), cardClock(fresh, t + 60_000));
+    // A last day to apply: «Candidati entro…» becomes «Ultimo giorno…» at midnight, on a page left open
+    const days = match({ firstSeenAt: new Date(2026, 10, 1).toISOString(), applyBy: '2026-12-11' });
+    const lateNight = new Date(2026, 11, 10, 23, 59, 30).getTime();
+    assert.notEqual(cardClock(days, lateNight), cardClock(days, lateNight + 60_000));
+    assert.equal(cardClock({ ...days, applyBy: null }, lateNight), cardClock({ ...days, applyBy: null }, lateNight + 60_000));
   });
 });
 

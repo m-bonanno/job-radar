@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { asRemote, freehireCities, freehireLink, freehireRemoteGeo, freehireToRaw, type FreehireJob } from '../src/sources/freehire-map.ts';
+import {
+  asRemote, freehireCities, freehireClosedAt, freehireDay, freehireLink, freehireRemoteGeo, freehireToRaw, type FreehireJob,
+} from '../src/sources/freehire-map.ts';
 import { link } from '../src/messages.ts';
 import type { Profile } from '../../../shared/types.ts';
 
@@ -36,6 +38,22 @@ describe('freehireToRaw', () => {
   it('drops postings freehire took from LinkedIn; without a redirect it links the posting on freehire', () => {
     assert.equal(freehireToRaw(job({ source: 'linkedin' })), undefined);
     assert.equal(freehireToRaw(job({ url: '', apply_url: '' }))?.url, 'https://freehire.me/jobs/segretario-a-di-direzione-abc123');
+  });
+});
+
+describe('whether a freehire posting is still open', () => {
+  it('keeps the last day to apply its search states, a real day only', () => {
+    assert.equal(freehireToRaw(job({ application_deadline: '2027-01-15' }))?.applyBy, '2027-01-15');
+    assert.equal(freehireToRaw(job({}))?.applyBy, undefined);
+    assert.equal(freehireDay('2027-01-15T00:00:00Z'), '2027-01-15');
+    for (const v of ['2027-06-31', '2027-13-01', '15/01/2027', '', null, undefined]) assert.equal(freehireDay(v), undefined);
+  });
+
+  it('reads when it closed, and nothing from a posting still open or a date it cannot read', () => {
+    assert.equal(freehireClosedAt({ closed_at: '2026-12-01T08:00:00+01:00' }), '2026-12-01T07:00:00.000Z');
+    assert.equal(freehireClosedAt({ closed_at: null }), undefined);
+    assert.equal(freehireClosedAt({}), undefined);
+    assert.equal(freehireClosedAt({ closed_at: 'presto' }), undefined);
   });
 });
 

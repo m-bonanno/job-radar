@@ -7,7 +7,7 @@ const now = new Date().toISOString();
 /** A scored posting in "Da vedere", found just now; `m` overrides any field */
 export const match = (m: Partial<Match>): Match => ({
   jobId: 'j1', profileId: 'p', source: 'freehire', title: 'Segretario/a', company: 'Rossi srl', location: 'Rho',
-  url: 'https://example.com/1', postedAt: null, salary: null, contract: null, firstSeenAt: now, status: 'scored',
+  url: 'https://example.com/1', postedAt: null, salary: null, contract: null, firstSeenAt: now, applyBy: null, closedAt: null, status: 'scored',
   filterReason: null, score: 80, track: 'main', reasons: [], redFlags: [], error: null, userState: 'new', application: null,
   notifiedAt: null, trust: 75, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null,
   companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null, retryAfter: null,

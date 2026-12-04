@@ -46,7 +46,9 @@ page in the same pull request.
   seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks, and the ones you wait for
   (the home address, «Come arrivare», an address typed on a job) at most one a second; `NOMINATIM_ENABLED=false`
   turns them off. `NOMINATIM_EMAIL` is an optional contact sent with them.
-- **The sources** (Jooble, freehire, Adzuna, and LinkedIn when on) receive the searches: jobs and towns.
+- **The sources** (Jooble, freehire, Adzuna, and LinkedIn when on) receive the searches: jobs and towns. freehire
+  is also asked, at most once a day, whether each of its postings still in «Da vedere» or «Salvati» is still open:
+  only the posting's id goes, saying who we are.
 - **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
   the workplace's address. Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
   for the employers: a program would count fake ones).

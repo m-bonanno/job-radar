@@ -2,6 +2,7 @@ import { listensOnNetwork } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
 import { config, VERSION } from './config.ts';
+import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
 import { llmOrigin, llmServer, ollamaModels } from './llmServer.ts';
@@ -13,7 +14,7 @@ import { startLearning } from './taste.ts';
 import { initDistances, startWorkplaces } from './workplace.ts';
 
 // The server's start: the web server (app.ts) listens, then the background work begins (searches, the AI's
-// queue, Telegram, health checks, daily maintenance, what the ratings teach, workplaces).
+// queue, Telegram, health checks, daily maintenance, what the ratings teach, workplaces, postings that closed).
 
 if (listensOnNetwork && !config.uiPassword) {
   console.error(`HOST=${config.host} apre Job Radar agli altri dispositivi della rete: scrivi una password in UI_PASSWORD nel file .env, oppure rimetti HOST=127.0.0.1.`);
@@ -45,6 +46,7 @@ startBot();
 startHealth();
 startLearning();
 startWorkplaces(listProfiles, () => scorerState === 'scoring' || !llmIdle());
+startExpiryChecks();
 // The rules may have changed with this version: apply them to the jobs already found
 for (const profile of listProfiles()) {
   refilterMatches(profile);

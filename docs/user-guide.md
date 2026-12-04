@@ -56,8 +56,8 @@ The lists:
   (remembered per profile in this browser);
 - **Salvati**: the postings saved with «Salva»;
 - **Candidature**: the applications, with reminders to follow up (the count turns amber when one is due);
-- **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto»), «Più vecchi di 21 giorni»,
-  «Scartati dai filtri» (by the profile's zones and words, with the reason).
+- **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto», or closed by itself),
+  «Più vecchi di 21 giorni», «Scartati dai filtri» (by the profile's zones and words, with the reason).
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
@@ -78,6 +78,14 @@ nothing from it, unlike «Non mi interessa». The button is in Dettagli, and nex
 was opened from its card; an application keeps its own state. For a few seconds «Annulla» puts it back where it
 was; later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
 «Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
+
+**Found by itself.** Job Radar asks freehire once a day whether its postings still in «Da vedere» or «Salvati» are
+open, and moves to «Scaduti» the ones it says have closed; the card there reads «Chiuso il 3 dic». When a posting
+states its last day to apply (freehire often does), the card shows «Candidati entro il 24 dic» («Ultimo giorno per
+candidarti» on the day), and the day after it goes to «Scaduti» by itself («Scaduto il 24 dic»). Like the button,
+it is not a rating, and an application keeps its state. A posting you take out of «Scaduti» («Ripristina», or added
+again by hand) is not moved there again, even one you had marked yourself; one freehire no longer shows at all
+stays where it is.
 
 **«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché?
 (facoltativo)» offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio
