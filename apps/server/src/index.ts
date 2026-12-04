@@ -4,6 +4,7 @@ import { startBot } from './bot.ts';
 import { config, VERSION } from './config.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
+import { llmOrigin, llmServer, ollamaModels } from './llmServer.ts';
 import { refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
 import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
@@ -24,6 +25,12 @@ await importProfileFiles();
 const app = await buildApp();
 await app.listen({ host: config.host, port: config.port });
 log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);
+// Which AI server answers: Ollama gets its own API, and its models are listed before the first request (llmServer.ts)
+void llmServer().then(async (server) => {
+  if (server !== 'ollama') return;
+  const models = await ollamaModels();
+  log(`[llm] Ollama at ${llmOrigin()}: ${models ? `${models.length} models` : 'not answering'}`);
+});
 // Settings that leave a door open: said once at startup, where the person who installed it looks
 if (!config.llm.apiKey && /\/\/(127\.0\.0\.1|localhost):8080\b/.test(config.llm.baseUrl)) {
   log('WARNING: LLM_API_KEY is empty: the local AI server accepts requests from any program. Run ./scripts/start.sh again to add one.');

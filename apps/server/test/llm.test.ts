@@ -17,10 +17,13 @@ after(() => {
   globalThis.fetch = realFetch;
 });
 
-/** Fetch replaced by a fake LLM server: answers in order, each request waits for `gate` if given */
+/** Fetch replaced by a fake llama-server: answers in order, each request waits for `gate` if given */
 function fakeLlm(answers: { content?: string; finish?: string }[], gate?: Promise<void>) {
   const bodies: LlmRequest[] = [];
-  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    // Not Ollama: llama-server has no /api/version (llmServer.ts)
+    if (String(url).endsWith('/api/version')) return new Response('', { status: 404 });
+    assert.equal(String(url), 'http://127.0.0.1:8080/v1/chat/completions');
     bodies.push(JSON.parse(String(init?.body)) as LlmRequest);
     const answer = answers[bodies.length - 1] ?? answers.at(-1)!;
     if (gate) await gate;
@@ -119,6 +122,8 @@ describe('asking again after a bad answer', () => {
     const bodies = fakeLlm([{ content: '{"a":', finish: 'length' }, { content: '{"a":1}' }]);
     assert.deepEqual(await askJson('s', 'u', 'x', { type: 'object' }, 300), { a: 1 });
     assert.equal(bodies[1]!.max_tokens, 450);
+    // llama-server gets the OpenAI request as it is: none of Ollama's fields (llmServer.ts)
+    assert.deepEqual(Object.keys(bodies[0]!).sort(), ['chat_template_kwargs', 'max_tokens', 'messages', 'model', 'response_format', 'temperature']);
     const again = fakeLlm([{ content: 'not json' }, { content: '{"a":2}' }]);
     assert.deepEqual(await askJson('s', 'u', 'x', { type: 'object' }, 300), { a: 2 });
     assert.equal(again[0]!.temperature, 0);

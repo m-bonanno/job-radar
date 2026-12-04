@@ -220,7 +220,9 @@ describe('the evidence about the employer (describeCheck)', () => {
 describe('judgeJob', () => {
   it('tells the model about an unauthorized publisher, then applies the rule', async () => {
     const bodies: { messages: { content: string }[] }[] = [];
-    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      // The app asks which AI server it is (llmServer.ts): llama-server, which has no such page
+      if (String(url).endsWith('/api/version')) return new Response('', { status: 404 });
       bodies.push(JSON.parse(String(init?.body)));
       const content = JSON.stringify({ ...answer({ trustNotes: ['Agenzia affidabile.'] }) });
       return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }), { status: 200 });
@@ -303,6 +305,8 @@ describe('who the employer is (about.ts)', () => {
           return new Response(JSON.stringify({ web: { results: [result] } }), { status: 200 });
         }
         if (u.includes('wikipedia.org')) return new Response(JSON.stringify({ query: { search: [] } }), { status: 200 });
+        // The app asks which AI server it is (llmServer.ts): llama-server, which has no such page
+        if (u.endsWith('/api/version')) return new Response('', { status: 404 });
         if (u.endsWith('/chat/completions')) {
           prompts.push(String(init?.body));
           return llm();

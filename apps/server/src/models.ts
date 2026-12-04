@@ -6,11 +6,13 @@ import { pipeline } from 'node:stream/promises';
 import type { ModelChoice, ModelsState } from '../../../shared/types.ts';
 import { config } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
+import { llmServer, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull } from './llmServer.ts';
 import { log } from './log.ts';
 
-// AI models chosen and downloaded from the app (Stato → Modello AI). Files go to models/, which the
-// llm container serves in router mode (deploy/llm-router.sh): every GGUF there is usable by its file
-// name. Downloads come from Hugging Face; nothing personal is sent.
+// AI models chosen and downloaded from the app (Impostazioni → Modello AI). With llama-server, files go to models/,
+// which the llm container serves in router mode (deploy/llm-router.sh): every GGUF there is usable by its file name;
+// downloads come from Hugging Face. With Ollama (llmServer.ts), Ollama downloads them from its own library and
+// keeps them. Nothing personal is sent either way.
 
 interface CatalogEntry {
   id: string;
@@ -24,6 +26,11 @@ interface CatalogEntry {
   description: string;
   sizeGb: number;
   recommended?: boolean;
+  /**
+   * The same model in Ollama's library, and its download size. Ollama checks what it downloads; its library has
+   * Q4_K_M and Q8_0 only, so the 9B is Q4 there.
+   */
+  ollama: { name: string; sizeGb: number };
 }
 
 /** Qwen3.5 only: the scoring prompt relies on its chat template (thinking switched off) */
@@ -32,33 +39,43 @@ export const CATALOG: CatalogEntry[] = [
     id: 'Qwen3.5-4B-Q4_K_M', repo: 'unsloth/Qwen3.5-4B-GGUF', label: 'Leggero (Qwen3.5 4B)', sizeGb: 2.7,
     revision: 'e87f176479d0855a907a41277aca2f8ee7a09523', bytes: 2740937888,
     sha256: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+    ollama: { name: 'qwen3.5:4b-q4_K_M', sizeGb: 3.3 },
     description: 'Per schede video da 4 GB o per computer senza scheda video (più lento). Giudizi meno precisi.',
   },
   {
     id: 'Qwen3.5-9B-Q5_K_M', repo: 'unsloth/Qwen3.5-9B-GGUF', label: 'Consigliato (Qwen3.5 9B)', sizeGb: 6.6,
     revision: '3885219b6810b007914f3a7950a8d1b469d598a5', bytes: 6577841376,
     sha256: 'dc2a39aef291f91a9116ad214058da0d86eb648743a124bd8c333787c4b9c91c',
+    ollama: { name: 'qwen3.5:9b-q4_K_M', sizeGb: 6.6 },
     description: 'Per schede video da 8 GB. Buon equilibrio tra velocità e qualità.', recommended: true,
   },
   {
     id: 'Qwen3.5-9B-Q8_0', repo: 'unsloth/Qwen3.5-9B-GGUF', label: 'Preciso (Qwen3.5 9B, alta qualità)', sizeGb: 9.5,
     revision: '3885219b6810b007914f3a7950a8d1b469d598a5', bytes: 9527502048,
     sha256: '809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4',
+    ollama: { name: 'qwen3.5:9b-q8_0', sizeGb: 10 },
     description: 'Per schede video da 12 GB. Un po\' più accurato del consigliato.',
   },
   {
     id: 'Qwen3.5-27B-Q4_K_M', repo: 'unsloth/Qwen3.5-27B-GGUF', label: 'Grande (Qwen3.5 27B)', sizeGb: 16.7,
     revision: '3221f178a6b842d04f1fb42f1c413534adcc0a6a', bytes: 16740812704,
     sha256: '84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806',
+    ollama: { name: 'qwen3.5:27b-q4_K_M', sizeGb: 17 },
     description: 'Per schede video da 20 GB o più. Il più accurato, ma lento.',
   },
 ];
 
-const SETTING = 'llm:model';
+/** The model chosen in the app, one for each kind of server: going back to the other finds its choice still there */
+const setting = () => (ollamaInUse() ? 'llm:model:ollama' : 'llm:model');
 const RESCAN = () => resolve(config.modelsDir, '.rescan');
 const fileOf = (id: string) => resolve(config.modelsDir, `${id}.gguf`);
+/** A catalog model's name on the server in use: its file name for llama-server, its library name for Ollama */
+const idOf = (c: CatalogEntry) => (ollamaInUse() ? c.ollama.name : c.id);
+const gbOf = (bytes: number) => Math.round((bytes / 1e9) * 10) / 10;
 
+/** The models the server can use: Ollama's (as last listed), or the GGUF files in models/ */
 function installed(): string[] {
+  if (ollamaInUse()) return ollamaModelNames();
   try {
     return readdirSync(config.modelsDir).filter((f) => f.endsWith('.gguf')).map((f) => f.slice(0, -5)).sort();
   } catch {
@@ -66,21 +83,22 @@ function installed(): string[] {
   }
 }
 
+/** The model's name for people: its catalog label, else its file or Ollama name */
+export const modelLabel = (id: string): string => CATALOG.find((c) => c.id === id || c.ollama.name === id)?.label ?? id;
+
 /**
  * Model name sent to the LLM server: the one chosen in the app, else LLM_MODEL from .env, else an
- * installed one (the recommended first, then in catalog order). A server with a single model (-m)
- * ignores the name.
+ * installed one (the recommended first, then in catalog order; with llama-server, then any GGUF in the
+ * folder). A server with a single model (-m) ignores the name. Ollama's other models are used only when
+ * chosen: they may be anything (an embedding model, another family).
  */
-/** The model's name for people: its catalog label, else the file name */
-export const modelLabel = (id: string): string => CATALOG.find((c) => c.id === id)?.label ?? id;
-
 export function currentModel(): string {
-  const chosen = getSetting(SETTING);
+  const chosen = getSetting(setting());
   const list = installed();
   if (chosen && list.includes(chosen)) return chosen;
   if (config.llm.model !== 'local') return config.llm.model;
   const preferred = [...CATALOG].sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)));
-  return preferred.find((c) => list.includes(c.id))?.id ?? list[0] ?? config.llm.model;
+  return preferred.map(idOf).find((id) => list.includes(id)) ?? (ollamaInUse() ? undefined : list[0]) ?? config.llm.model;
 }
 
 /** Ask the llm container to scan the folder again (it restarts llama-server) */
@@ -96,41 +114,85 @@ function rescan(): void {
 
 let download: { id: string; received: number; total: number; error?: string; abort: AbortController } | null = null;
 
-export function modelsState(): ModelsState {
-  const list = installed();
-  const models: ModelChoice[] = CATALOG.map((c) => ({
-    id: c.id, label: c.label, description: c.description, sizeGb: c.sizeGb, installed: list.includes(c.id),
-    ...(c.recommended && { recommended: true }),
-  }));
-  for (const id of list) {
-    if (CATALOG.some((c) => c.id === id)) continue;
-    const gb = Math.round((statSync(fileOf(id)).size / 1e9) * 10) / 10;
-    models.push({ id, label: id, description: 'Aggiunto a mano nella cartella dei modelli.', sizeGb: gb, installed: true, custom: true });
+/** Said when Ollama is the AI server and doesn't answer (it lists the models) */
+export const OLLAMA_DOWN = 'Ollama non risponde: controlla che sia acceso, poi riprova.';
+
+/** Ollama is the AI server and doesn't answer: the models can't be listed */
+export class OllamaDownError extends Error {
+  constructor() {
+    super(OLLAMA_DOWN);
   }
-  let freeGb: number | null = null;
-  try {
-    const s = statfsSync(config.modelsDir);
-    freeGb = Math.round(((s.bavail * s.bsize) / 1e9) * 10) / 10;
-  } catch {
-    // unknown
-  }
-  const current = list.length || config.llm.model !== 'local' ? currentModel() : null;
-  const dl = download && { id: download.id, received: download.received, total: download.total, ...(download.error && { error: download.error }) };
-  return { models, current, download: dl, freeGb };
 }
 
-export function selectModel(id: unknown): string | undefined {
+/** Free space for llama-server's models folder, GB (Ollama keeps its models where it likes: unknown) */
+function freeGb(): number | null {
+  if (ollamaInUse()) return null;
+  try {
+    const s = statfsSync(config.modelsDir);
+    return gbOf(s.bavail * s.bsize);
+  } catch {
+    return null;
+  }
+}
+
+/** Ollama's models listed again (null when it doesn't answer); nothing to do for llama-server's folder */
+async function refresh(): Promise<boolean> {
+  return (await llmServer()) !== 'ollama' || (await ollamaModels()) !== null;
+}
+
+/** The catalog, what is installed, the model in use and the download; OllamaDownError when Ollama doesn't answer */
+export async function modelsState(): Promise<ModelsState> {
+  const ollama = (await llmServer()) === 'ollama';
+  const sizes = new Map<string, number>();
+  if (ollama) {
+    const listed = await ollamaModels();
+    if (!listed) throw new OllamaDownError();
+    for (const m of listed) sizes.set(m.name, m.size);
+  }
+  const list = installed();
+  const models: ModelChoice[] = CATALOG.map((c) => ({
+    id: idOf(c), label: c.label, description: c.description, sizeGb: ollama ? c.ollama.sizeGb : c.sizeGb,
+    installed: list.includes(idOf(c)), ...(c.recommended && { recommended: true }),
+  }));
+  for (const id of list) {
+    if (models.some((m) => m.id === id)) continue;
+    models.push({
+      id, label: id, sizeGb: gbOf(ollama ? sizes.get(id) ?? 0 : statSync(fileOf(id)).size), installed: true, custom: true,
+      description: ollama ? 'Scaricato a mano in Ollama.' : 'Aggiunto a mano nella cartella dei modelli.',
+    });
+  }
+  // None: nothing installed, or with Ollama only models of its own, none chosen
+  const model = currentModel();
+  const current = list.includes(model) || config.llm.model !== 'local' ? model : null;
+  const dl = download && { id: download.id, received: download.received, total: download.total, ...(download.error && { error: download.error }) };
+  return { server: ollama ? 'ollama' : 'llama', models, current, download: dl, freeGb: freeGb() };
+}
+
+export async function selectModel(id: unknown): Promise<string | undefined> {
+  if (!(await refresh())) return OLLAMA_DOWN;
   if (typeof id !== 'string' || !installed().includes(id)) return 'Modello non installato';
-  setSetting(SETTING, id);
+  setSetting(setting(), id);
   log(`[models] using ${id}`);
   return undefined;
 }
 
-export function removeModel(id: unknown): string | undefined {
+export async function removeModel(id: unknown): Promise<string | undefined> {
+  if (!(await refresh())) return OLLAMA_DOWN;
   if (typeof id !== 'string' || !installed().includes(id)) return 'Modello non installato';
   if (id === currentModel() && installed().length > 1) return 'Prima scegli un altro modello da usare';
-  unlinkSync(fileOf(id));
-  rescan();
+  // Ollama's library is shared with other programs: only the catalog's models are deleted from here
+  if (ollamaInUse() && !CATALOG.some((c) => c.ollama.name === id)) return 'Questo modello si elimina da Ollama, non da qui';
+  if (ollamaInUse()) {
+    try {
+      await ollamaDelete(id);
+    } catch (err) {
+      return `Ollama non ha eliminato il modello: ${err instanceof Error ? err.message : err}`;
+    }
+    await ollamaModels();
+  } else {
+    unlinkSync(fileOf(id));
+    rescan();
+  }
   log(`[models] removed ${id}`);
   return undefined;
 }
@@ -139,18 +201,43 @@ export function cancelDownload(): void {
   download?.abort.abort();
 }
 
-/** Start downloading a catalog model in the background (resumes a partial file) */
-export function startDownload(id: unknown): string | undefined {
-  const entry = CATALOG.find((c) => c.id === id);
+/** Start downloading a catalog model in the background (resumes a partial file; Ollama resumes its own) */
+export async function startDownload(id: unknown): Promise<string | undefined> {
+  if (!(await refresh())) return OLLAMA_DOWN;
+  const entry = CATALOG.find((c) => idOf(c) === id);
   if (!entry) return 'Modello sconosciuto';
-  if (installed().includes(entry.id)) return 'Già scaricato';
+  if (installed().includes(idOf(entry))) return 'Già scaricato';
   if (download && !download.error) return 'Un altro download è in corso';
-  const free = modelsState().freeGb;
+  const free = freeGb();
   if (free !== null && free < entry.sizeGb + 1) return `Spazio insufficiente: servono ${entry.sizeGb + 1} GB, liberi ${free} GB`;
   const abort = new AbortController();
-  download = { id: entry.id, received: 0, total: Math.round(entry.sizeGb * 1e9), abort };
-  void run(entry, download).catch(() => undefined);
+  const ollama = ollamaInUse();
+  download = { id: idOf(entry), received: 0, total: Math.round((ollama ? entry.ollama.sizeGb : entry.sizeGb) * 1e9), abort };
+  void (ollama ? pull(entry, download) : run(entry, download)).catch(() => undefined);
   return undefined;
+}
+
+/** Ollama downloads it from its library: the first model is used right away, as with llama-server */
+async function pull(entry: CatalogEntry, state: NonNullable<typeof download>): Promise<void> {
+  const firstModel = installed().length === 0;
+  try {
+    // Ollama announces its parts one after the other: the expected size keeps the bar from filling too early
+    const expected = state.total;
+    await ollamaPull(entry.ollama.name, (received, total) => {
+      state.received = received;
+      state.total = Math.max(total, expected);
+    }, state.abort.signal);
+    await ollamaModels();
+    log(`[models] Ollama downloaded ${entry.ollama.name}`);
+    if (firstModel) setSetting('llm:model:ollama', entry.ollama.name);
+    download = null;
+  } catch (err) {
+    // Ollama keeps what it got, cancelled or not: a later download goes on from there (llmServer.ts ollamaPull)
+    const cancelled = state.abort.signal.aborted;
+    state.error = cancelled ? 'Download annullato' : `Download non riuscito: ${err instanceof Error ? err.message : err}`;
+    log(`[models] ${entry.ollama.name}: ${state.error}`);
+    if (cancelled) download = null;
+  }
 }
 
 async function sha256Of(path: string): Promise<string> {
@@ -188,7 +275,7 @@ async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Pr
     renameSync(part, fileOf(entry.id));
     log(`[models] downloaded ${entry.id}`);
     // The first model is used right away; later ones only when chosen with "Usa questo"
-    if (firstModel) setSetting(SETTING, entry.id);
+    if (firstModel) setSetting('llm:model', entry.id);
     rescan();
     download = null;
   } catch (err) {

@@ -49,7 +49,9 @@ page in the same pull request.
   home, each person sees only their own profiles: whoever manages Job Radar sees the others' profiles by name only,
   in «Persone», not their postings, CV or ratings; only the «Posizione sbagliata?» reports people send them, and
   Stato's counts of distances (numbers only).
-- **Hugging Face** receives only the AI model downloads.
+- **Hugging Face** receives only the AI model downloads. With Ollama as the AI, Ollama downloads them from its own
+  library (ollama.com) when you press «Scarica»; the app talks only to Ollama. Ollama's cloud models, which run on
+  ollama.com, are never listed or used: the CV would leave the computer.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With
