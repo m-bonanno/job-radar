@@ -231,7 +231,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `fit_score` | INTEGER | The fit: the AI's score after the fixed rules, before the profile's ratings moved it (`score` = `fit_score` + `taste_shift`); the inbox's scores follow a new summary from it (`taste.ts` retaste) |
 | `taste_shift` | INTEGER | Points the profile's ratings added or took (`judge.ts` tasteMove: at most 15, up less near the top, never up for a suspicious posting); NULL: none |
 | `taste_note` | TEXT | Why, in a short Italian sentence: shown on the card only, never in the reasons Telegram sends; NULL without a shift |
-| `model` | TEXT | The model that gave the score: the local model's file or a model on the internet (`claude-opus-5-5`, …), so scores from different models can be told apart; NULL: scored before the column existed, always by the local model |
+| `model` | TEXT | The model that gave the score: the local model's file or a model on the internet (`claude-haiku-5-5`, …), so scores from different models can be told apart; NULL: scored before the column existed, always by the local model |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 

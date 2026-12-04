@@ -60,9 +60,11 @@ A profile can use Claude instead of the local AI («Quale AI usa» in Profilo �
   safety check marks that posting `error`. What a request made with an older key met is not kept, and a failure on
   a posting's details never marks them unreadable for the other profiles. When a fallback model answered, each
   attempt is counted at its own model's price (one not in the list at the chosen model's).
-- **Models and prices** (`shared/cloudAi.ts`): Claude Opus 5.5 (the default), Sonnet 5.5 and Haiku 5.5, with
+- **Models and prices** (`shared/cloudAi.ts`): Claude Haiku 5.5 (the default), Sonnet 5.5 and Opus 5.5, with
   Anthropic's list prices. Profilo shows a month's estimate (60 postings a day, scoring only); each call's tokens and
-  cost are counted in `ai_usage`. Which models are offered, and the default, follow the eval.
+  cost are counted in `ai_usage`. Which models are offered, and the default, follow the eval: on 4 Dec 2026 Haiku
+  matched the local model's baseline on every quality metric (roles and the reasons' wording a little better), for
+  about $0.02 a run of 92 requests. Sonnet and Opus weren't run: Haiku left nothing for them to improve on.
 
 ## What is judged
 

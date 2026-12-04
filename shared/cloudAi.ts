@@ -18,11 +18,14 @@ export interface CloudModel {
   price: { input: number; output: number; cacheRead: number; cacheWrite: number };
 }
 
-/** The models offered, the default first. Which ones, and the default, follow the eval (npm run eval -- --cloud …) */
+/**
+ * The models offered, the default first. Which ones, and the default, follow the eval (npm run eval -- --cloud …):
+ * Haiku matched the local model's baseline on every quality metric (4 Dec 2026), at a fortieth of Opus's price.
+ */
 export const CLOUD_MODELS: readonly CloudModel[] = [
-  { id: 'claude-opus-5-5', provider: 'anthropic', label: 'Claude Opus 5.5', price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 } },
-  { id: 'claude-sonnet-5-5', provider: 'anthropic', label: 'Claude Sonnet 5.5', price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 } },
   { id: 'claude-haiku-5-5', provider: 'anthropic', label: 'Claude Haiku 5.5', price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 } },
+  { id: 'claude-sonnet-5-5', provider: 'anthropic', label: 'Claude Sonnet 5.5', price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 } },
+  { id: 'claude-opus-5-5', provider: 'anthropic', label: 'Claude Opus 5.5', price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 } },
 ];
 
 export const DEFAULT_CLOUD_MODEL = CLOUD_MODELS[0]!.id;

@@ -14,9 +14,9 @@ describe('the AI on the internet, as Profilo and Stato say it', () => {
 
   it('offers each model with what a month of scoring costs, the default first', () => {
     const options = modelOptions();
-    assert.deepEqual(options.map((o) => o.id), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
-    assert.equal(options[0]!.label, 'Claude Opus 5.5: circa 20,23 $ al mese');
-    assert.match(options[2]!.label, /^Claude Haiku 5\.5: circa 0,54 \$ al mese$/);
+    assert.deepEqual(options.map((o) => o.id), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+    assert.match(options[0]!.label, /^Claude Haiku 5\.5: circa 0,54 \$ al mese$/);
+    assert.equal(options[2]!.label, 'Claude Opus 5.5: circa 20,23 $ al mese');
     assert.equal(modelName('claude-sonnet-5-5'), 'Claude Sonnet 5.5');
     assert.equal(modelName('claude-old-1'), 'claude-old-1');
   });
