@@ -124,7 +124,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     `🆕 <b>${esc(displayTitle(match.title))}</b>`,
     match.roles.length ? `👔 ${esc(match.roles.join(' · '))}` : '',
     companyLine(match),
-    match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match.distancePrecise)} da casa` : ''}`
+    match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match, true)}` : ''}`
       + travelText(match) : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
