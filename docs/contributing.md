@@ -15,9 +15,9 @@ update. The process for outside contributors (issue templates, labels, the check
 4. **Review and merge** by the maintainer alone (#146). A ruleset lets `main` take only pull requests whose checks
    pass and that a code owner, the maintainer, approved; a commit pushed after the approval dismisses it. The
    maintainer's own pull requests, which their author can't approve, are merged with the admin bypass once the
-   checks pass (`gh pr merge <n> --squash --admin`). Merging to `main` runs the checks again; nobody pushes to
-   `main` directly. Outside contributors work on a fork, and the first time their checks start once the
-   maintainer approves the run.
+   checks pass (`gh pr merge <n> --squash --admin`). Merging to `main` runs the checks again. Nobody pushes to
+   `main` directly, the maintainer included: the bypass works only when merging a pull request. Outside
+   contributors work on a fork, and the first time their checks start once the maintainer approves the run.
 5. **A release, by hand** (#143): Actions → Release → «Run workflow» on `main`, when the maintainer decides
    (one branch, no develop; the release job runs only when the repository's owner started it, #146). semantic-release reads every commit since the last release, creates the next
    `vX.Y.Z` tag and GitHub release (`fix` → patch, `feat` → minor) and publishes the Docker image. The app shows
