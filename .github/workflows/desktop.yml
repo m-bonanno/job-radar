@@ -4,7 +4,7 @@ name: Desktop app
 # - when a pull request changes it or the one-file server it runs, and by hand from the Actions tab: the installers stay
 #   a week as the run's artifacts, to be tried. Not a required check: most pull requests don't touch the app;
 # - for each release (release.yml calls it with the new tag): the installers are attached to the GitHub release, named
-#   for the system they are for.
+#   for the system they are for. By hand with a release's tag, its installers are built and attached again.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -17,6 +17,11 @@ on:
       - scripts/release-version.ts
       - .github/workflows/desktop.yml
   workflow_dispatch:
+    inputs:
+      tag:
+        description: A release (vX.Y.Z) to build again and attach the installers to; empty to only build them
+        type: string
+        required: false
   workflow_call:
     inputs:
       tag:
@@ -97,10 +102,11 @@ jobs:
           retention-days: 7
 
   attach:
-    name: Installers attached to the release
+    name: Installers for the release
     needs: build
-    # Only for a release; what was built is attached even when one system failed (its job can be run again)
-    if: ${{ !cancelled() && inputs.tag }}
+    # For a release, what was built is attached even when one system failed (its job can be run again); elsewhere
+    # the installers are only named, which checks that all four are there
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -112,15 +118,17 @@ jobs:
           path: built
           merge-multiple: true
       # Named for the person downloading them: which system, not which processor
-      - name: Attach
+      - name: Name them
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          # A pull request's run has no release: a stand-in version
+          TAG: ${{ inputs.tag || 'v0.0.0-test' }}
         run: |
           version="${TAG#v}"
           mkdir out
-          for file in built/*; do
+          # Each artifact keeps the bundle's folders (deb/, appimage/, nsis/, dmg/)
+          shopt -s globstar nullglob
+          for file in built/**/*; do
+            [ -f "$file" ] || continue
             case "$file" in
               *.exe) name="Job-Radar-$version-Windows.exe" ;;
               *.dmg) name="Job-Radar-$version-Mac.dmg" ;;
@@ -130,8 +138,16 @@ jobs:
             esac
             cp "$file" "out/$name"
           done
+          echo "Downloaded:"; find built -type f
           ls -l out
           count=$(ls out | wc -l)
           if [ "$count" -eq 0 ]; then echo "::error::No installer was built for $TAG"; exit 1; fi
           if [ "$count" -lt 4 ]; then echo "::warning::$count installers of 4 for $TAG: run the failed system's job again"; fi
-          gh release upload "$TAG" out/* --clobber --repo "$REPO"
+      # Only the repository's owner adds files to a release (#146), as only they make one
+      - name: Attach
+        if: inputs.tag && github.triggering_actor == github.repository_owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" out/* --clobber --repo "$REPO"
