@@ -24,6 +24,8 @@ const env: Record<string, string> = {
   FREEHIRE_ENABLED: 'false', LINKEDIN_ENABLED: 'false', NOMINATIM_ENABLED: 'false', UPDATE_CHECK: 'false',
   JOOBLE_API_KEY: '', ADZUNA_APP_ID: '', ADZUNA_APP_KEY: '', BRAVE_API_KEY: '', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '',
   UI_PASSWORD: '', ALLOWED_HOSTS: '',
+  // No sign-in, whatever this computer's .env says: AUTH_MODE=household npm run demo tries it
+  AUTH_MODE: process.env.AUTH_MODE?.trim() || 'none',
 };
 Object.assign(process.env, env);
 

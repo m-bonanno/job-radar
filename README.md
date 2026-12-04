@@ -1,4 +1,9 @@
-# Job Radar
+# <img src="apps/web/public/icon.svg" width="40" height="40" alt=""> Job Radar
+
+<p>
+  <a href="https://github.com/m-bonanno/job-radar/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/m-bonanno/job-radar?sort=semver&label=release"></a> <a href="https://github.com/m-bonanno/job-radar/actions/workflows/release.yml"><img alt="Checks and release on main" src="https://img.shields.io/github/actions/workflow/status/m-bonanno/job-radar/release.yml?branch=main&label=build"></a> <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/github/license/m-bonanno/job-radar?label=licence"></a>
+  <a href="https://github.com/sponsors/m-bonanno"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/sponsor-on%20GitHub-ea4aaa?logo=githubsponsors"></a> <a href="https://ko-fi.com/notsosnake"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/support-on%20Ko--fi-ff5e5b?logo=kofi&logoColor=white"></a>
+</p>
 
 **The right job postings, not all of them.** Job Radar reads the new job postings of your area every day and
 compares them with your CV using an AI that runs **on your own computer**. It tells you how well each posting fits
@@ -7,7 +12,9 @@ the national collective agreement) and how far it is from home, and learns from 
 The best ones reach you on Telegram, with the buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura».
 
 Free and open source (MIT). No telemetry: the CV never leaves the computer (unless a profile chooses an AI on the
-internet), and nothing reaches the people who wrote the program. The interface is in Italian: it is made for job seekers in Italy.
+internet), and nothing reaches the people who wrote the program. The interface is in Italian: it is made for job
+seekers in Italy. If it helps you, support it on [GitHub Sponsors](https://github.com/sponsors/m-bonanno) or
+[Ko-fi](https://ko-fi.com/notsosnake).
 
 <p>
   <picture>
