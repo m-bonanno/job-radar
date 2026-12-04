@@ -43,5 +43,6 @@ for theme in light dark; do
   shot "details$s.png" "$APP&theme=$theme&open=$OPEN#annunci" 1280,1000 "li[data-job='$OPEN']" clip
   shot "telegram$s.png" "file://$WORK/telegram.html?theme=$theme" 390,844 '.post'
 done
-# The repository's preview on GitHub and when its link is shared (Settings → Social preview, uploaded by hand)
-shot "social-preview.png" "$APP&theme=light#annunci" 1280,640 '.cards > li'
+# The repository's preview on GitHub and when its link is shared (Settings → Social preview, uploaded by hand):
+# a page of its own, not the app (docs/screenshots/social-preview.html)
+shot "social-preview.png" "file://$PWD/docs/screenshots/social-preview.html" 1280,640 'h1'
