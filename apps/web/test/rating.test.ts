@@ -6,7 +6,7 @@ import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
   agreementView, chipsFor, draftOf, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus, toggleReason, toLines,
-  undoAfterRating, withStars,
+  undoAfterChange, undoAfterRating, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
@@ -106,12 +106,25 @@ describe('sending ratings', () => {
   });
 
   it('leaves the «Non mi interessa» toast alone, showing the new chips only for its own posting', () => {
-    const hidden = match({ jobId: 'a', userState: 'hidden' });
+    const hidden = { m: match({ jobId: 'a', userState: 'hidden' }), to: 'new' as const };
     const ratedOther = match({ jobId: 'b', rating: { stars: 4, reasons: [], note: '', at: '2026-12-01T10:00:00Z' } });
     assert.equal(undoAfterRating(hidden, ratedOther), hidden);
     assert.equal(undoAfterRating(null, ratedOther), null);
-    const why = { ...hidden, rating: { stars: null, reasons: ['far' as const], note: '', at: '2026-12-01T10:00:00Z' } };
-    assert.equal(undoAfterRating(hidden, why), why);
+    const why = { ...hidden.m, rating: { stars: null, reasons: ['far' as const], note: '', at: '2026-12-01T10:00:00Z' } };
+    assert.deepEqual(undoAfterRating(hidden, why), { m: why, to: 'new' });
+  });
+
+  it('offers «Annulla» when a posting leaves the list, back to where it was, and only then', () => {
+    const expired = match({ userState: 'expired' });
+    assert.deepEqual(undoAfterChange(expired, 'saved'), { m: expired, to: 'saved' });
+    assert.deepEqual(undoAfterChange(expired, 'new'), { m: expired, to: 'new' });
+    const hidden = match({ userState: 'hidden' });
+    assert.deepEqual(undoAfterChange(hidden, 'new'), { m: hidden, to: 'new' });
+    // Something else changed on a card already in «Scaduti» or «Nascosti da te» (its workplace, a place report)
+    assert.equal(undoAfterChange(expired, undefined), null);
+    assert.equal(undoAfterChange(expired, 'expired'), null);
+    // Saved, applied, put back: nothing to take back
+    for (const userState of ['saved', 'applied', 'new'] as const) assert.equal(undoAfterChange(match({ userState }), 'new'), null);
   });
 });
 

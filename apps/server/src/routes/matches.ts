@@ -110,6 +110,10 @@ export function matchRoutes(app: FastifyInstance): void {
       if (typeof state !== 'string' || !USER_STATES.includes(state as UserState)) {
         return reply.code(400).send({ error: 'stato non valido' });
       }
+      // An application keeps its own state: its timeline and reminders matter more than the posting being closed
+      if (state === 'expired' && getMatch(jobId, profileId)?.userState === 'applied') {
+        return reply.code(409).send({ error: 'Una candidatura non si segna come scaduta' });
+      }
       if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
       // Hidden: a weak low rating (put back, or marked as expired: it no longer is)
       userStateChanged(getMatch(jobId, profileId));

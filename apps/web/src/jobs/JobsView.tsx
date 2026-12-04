@@ -16,7 +16,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
-import { undoAfterRating } from '../lib/rating.ts';
+import { undoAfterChange, undoAfterRating, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 
@@ -106,13 +106,10 @@ export function JobsView(props: {
 
   // «Non mi interessa» and «Segna come scaduto» can be taken back for a few seconds: the posting goes back to the
   // list it came from (a saved one to «Salvati»)
-  const [undo, setUndo] = useState<Match | null>(null);
-  const undoTo = useRef<UserState>('new');
+  const [undo, setUndo] = useState<Undo | null>(null);
   const change = useCallback((m: Match, before?: UserState) => {
     onChange(m);
-    const gone = m.userState === 'hidden' || m.userState === 'expired';
-    if (gone) undoTo.current = before === 'saved' ? 'saved' : 'new';
-    setUndo(gone ? m : null);
+    setUndo(undoAfterChange(m, before));
   }, [onChange]);
   // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
   const rated = useCallback((m: Match) => {
@@ -121,7 +118,7 @@ export function JobsView(props: {
   }, [onChange]);
   // The toast waits while the pointer or the focus is on it
   const [pausedFor, setPausedFor] = useState<string | null>(null);
-  const paused = undo !== null && pausedFor === undo.jobId;
+  const paused = undo !== null && pausedFor === undo.m.jobId;
   useEffect(() => {
     if (!undo || paused) return;
     const t = setTimeout(() => setUndo(null), 7000);
@@ -131,8 +128,8 @@ export function JobsView(props: {
     if (!undo) return;
     setUndo(null);
     // «Annulla» leaves with the toast: the focus goes to the posting once it is back in the list
-    restored.current = undo.jobId;
-    onChange(await api.setState(undo, undoTo.current));
+    restored.current = undo.m.jobId;
+    onChange(await api.setState(undo.m, undo.to));
   };
 
   const inArchive = view === 'archive';
@@ -377,13 +374,13 @@ export function JobsView(props: {
       )}
 
       {/* Always in the page, so screen readers read what is put in it (the toast itself comes and goes) */}
-      <p className="sr-only" role="status">{undo ? goneText(undo) : ''}</p>
+      <p className="sr-only" role="status">{undo ? goneText(undo.m) : ''}</p>
       {undo && (
-        <div className="toast" onMouseEnter={() => setPausedFor(undo.jobId)} onMouseLeave={() => setPausedFor(null)}
-          onFocus={() => setPausedFor(undo.jobId)} onBlur={() => setPausedFor(null)}>
-          <span aria-hidden="true">{goneText(undo)}</span>
+        <div className="toast" onMouseEnter={() => setPausedFor(undo.m.jobId)} onMouseLeave={() => setPausedFor(null)}
+          onFocus={() => setPausedFor(undo.m.jobId)} onBlur={() => setPausedFor(null)}>
+          <span aria-hidden="true">{goneText(undo.m)}</span>
           <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
-          {undo.userState === 'hidden' && <HideWhy m={undo} onChange={rated} />}
+          {undo.m.userState === 'hidden' && <HideWhy m={undo.m} onChange={rated} />}
         </div>
       )}
 

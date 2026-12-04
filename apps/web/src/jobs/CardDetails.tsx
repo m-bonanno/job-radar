@@ -129,7 +129,7 @@ export function CardDetails(props: {
 
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
 
-      {(sentHere || canExpire(m) || m.status === 'scored' || maps) && (
+      {(sentHere || canExpire(m) || (m.status === 'scored' && m.userState !== 'expired') || maps) && (
         <div className="card-actions">
           {sentHere && (
             <button type="button" className="btn" disabled={state.busy}
@@ -137,7 +137,7 @@ export function CardDetails(props: {
               <Icon d={ICON.check} /> Ho inviato la candidatura
             </button>
           )}
-          {m.status === 'scored' && (
+          {m.status === 'scored' && m.userState !== 'expired' && (
             <button type="button" className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram"
               onClick={() => send.run(async () => {
                 const r = await api.resend(m.profileId, { jobId: m.jobId });

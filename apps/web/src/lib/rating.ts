@@ -1,5 +1,5 @@
 import { AGREEMENT_MIN, personalize, RATING_REASONS, reasonsFor, SCORE_LABEL, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
-import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary } from '../api.ts';
+import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary, UserState } from '../api.ts';
 import { plural } from './format.ts';
 
 // «Ti piace?» on the cards and «Cosa ho imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
@@ -65,12 +65,28 @@ export function latestOnly<T>(post: (wish: T) => Promise<void>, idle: (error?: u
   };
 }
 
+/** The toast with «Annulla»: the posting that left the list, and the state «Annulla» gives it back */
+export interface Undo {
+  m: Match;
+  to: UserState;
+}
+
 /**
- * The «Non mi interessa» toast after a rating was saved: it stays as it is (the rating doesn't hide anything), and
- * shows the new chips when it is about the same posting
+ * After a card's state changed from `before` (undefined: something else on the card changed, like its workplace):
+ * the toast when the posting left the list with «Non mi interessa» or «Segna come scaduto», else null. «Annulla»
+ * puts a saved posting back in «Salvati», any other in «Da vedere».
  */
-export const undoAfterRating = (undo: Match | null, m: Match): Match | null =>
-  (undo && undo.jobId === m.jobId && undo.profileId === m.profileId ? m : undo);
+export function undoAfterChange(m: Match, before: UserState | undefined): Undo | null {
+  if (before === undefined || before === m.userState || (m.userState !== 'hidden' && m.userState !== 'expired')) return null;
+  return { m, to: before === 'saved' ? 'saved' : 'new' };
+}
+
+/**
+ * The toast after a rating was saved: it stays as it is (the rating doesn't hide anything), and shows the new
+ * chips when it is about the same posting
+ */
+export const undoAfterRating = (undo: Undo | null, m: Match): Undo | null =>
+  (undo && undo.m.jobId === m.jobId && undo.m.profileId === m.profileId ? { ...undo, m } : undo);
 
 /** The same rating (nothing to send) */
 export const sameDraft = (a: RatingDraft, b: RatingDraft) =>

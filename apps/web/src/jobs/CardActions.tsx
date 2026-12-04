@@ -29,7 +29,7 @@ export function CardActions({ m, onChange, visited, onVisit }: {
   return (
     <div className="card-actions">
       {/^https?:/.test(m.url) && (
-        <a className={`btn ${great ? 'primary' : ''}`} href={m.url} target="_blank" rel="noreferrer" onClick={onVisit}>
+        <a className={`btn ${great ? 'primary' : ''}`} href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
           Apri annuncio <Icon d={ICON.external} />
         </a>
       )}

@@ -31,7 +31,7 @@ mounted).
   one through `duplicate_of`, and gets no match of its own.
 - **Match** (`matches`): a job for one profile, keyed by both ids. It carries everything that depends on the
   person: the rule filters' verdict, the AI's score, trust and reasons, the user's state (`new`, `saved`,
-  `applied`, `hidden`), the application and its follow-up, the cover letter, the distance and bus time from home,
+  `applied`, `hidden`, `expired`), the application and its follow-up, the cover letter, the distance and bus time from home,
   and the Telegram alert. The UI's `Match` type is a match joined with its job and employer
   (`db/matchView.ts`).
 - **Company** (`companies`, `company_info`): what OpenStreetMap says about an employer in a town (or about its shop

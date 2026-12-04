@@ -71,8 +71,9 @@ reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho
 **A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
 scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
 nothing from it, unlike «Non mi interessa». The button is in Dettagli, and next to «Apri annuncio» once the posting
-was opened from its card; an application keeps its own state. A few seconds' «Annulla», or «Ripristina» in the
-archive, puts it back; under a Telegram alert the buttons become «Scaduto (ripristina)».
+was opened from its card; an application keeps its own state. For a few seconds «Annulla» puts it back where it
+was; later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
+«Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
 
 **«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché?
 (facoltativo)» offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio

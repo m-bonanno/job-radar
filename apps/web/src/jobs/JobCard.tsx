@@ -139,7 +139,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <div className="card-head">
           <h3 className="card-title">
             {/^https?:/.test(m.url) ? (
-              <a href={m.url} target="_blank" rel="noreferrer" onClick={() => setVisited(true)}>{displayTitle(m.title)}</a>
+              <a href={m.url} target="_blank" rel="noreferrer" onClick={() => setVisited(true)} onAuxClick={() => setVisited(true)}>{displayTitle(m.title)}</a>
             ) : displayTitle(m.title)}
           </h3>
           <span className="card-meta">

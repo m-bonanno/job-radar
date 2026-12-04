@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { VERSION } from './config.ts';
-import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, upsertJob, type MatchView } from './db.ts';
+import { syncButtons } from './bot.ts';
+import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, setUserState, upsertJob, type MatchView } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { BlockedUrlError, readCapped, safeFetch } from './net.ts';
@@ -129,6 +130,12 @@ export async function addManualJob(profile: Profile, body: unknown): Promise<Man
   if (getMatch(job.id, profile.id)?.status === 'filtered') {
     chooseMatch(job.id, profile.id);
     notes.push('I filtri lo avevano scartato: ora lo valuta l\'AI, perché l\'hai scelto tu.');
+  }
+  // Marked as expired, and added again: it is open again, so back in «Da vedere»
+  if (getMatch(job.id, profile.id)?.userState === 'expired') {
+    setUserState(job.id, profile.id, 'new');
+    void syncButtons(job.id, profile.id);
+    notes.push('L\'avevi segnato come scaduto: ora è di nuovo tra gli annunci da vedere.');
   }
   wakeScorer();
   broadcast('jobs', { profileId: profile.id });

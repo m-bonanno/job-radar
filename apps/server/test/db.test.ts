@@ -195,6 +195,7 @@ describe('database', () => {
     mk(501, 'alfa|rho', 40);
     mk(502, 'beta|rho', 30, 'saved');
     mk(503, 'gamma|rho', 90, 'hidden');
+    mk(505, 'epsilon|rho', 90, 'expired');
     mk(504, 'delta|rho', 70);
     db.saveCompanyInfo('delta|rho', { checkedAt: '2026-12-01T00:00:00Z', braveAt: '2026-12-01T00:00:00Z' });
     const keys = (s: 'saved' | 'good' | 'all') => db.companiesToRefresh(s).filter((c) => c.key.endsWith('|rho')).map((c) => c.key);

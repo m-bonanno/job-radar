@@ -836,7 +836,7 @@ export interface PlaceReport {
   closedAt: string | null;
 }
 
-/** How a profile's distances stand, over its scored postings from 50 that aren't hidden: numbers only, no places */
+/** How a profile's distances stand, over its scored postings from 50 that aren't hidden or expired: numbers only, no places */
 export interface PlaceNumbers {
   profileId: string;
   name: string;
