@@ -1,21 +1,12 @@
-# Regole di comportamento
+# Code of conduct
 
-Job Radar nasce per aiutare persone che cercano lavoro, spesso in un momento difficile. Chi partecipa al progetto
-(issue, discussioni, pull request) si impegna a:
+Job Radar exists to help people looking for work, often at a hard time. Everyone who takes part in the project
+(issues, discussions, pull requests) agrees to:
 
-- essere gentile e paziente, anche con chi non è esperto di computer;
-- criticare le idee e il codice, mai le persone;
-- non pubblicare dati personali di altri (CV, indirizzi, contatti, messaggi privati);
-- non usare linguaggio offensivo, discriminatorio o molesto.
+- be kind and patient, also with people who aren't at ease with computers;
+- criticize ideas and code, never people;
+- never post other people's personal data (CVs, addresses, contacts, private messages);
+- use no offensive, discriminatory or harassing language.
 
-Chi non rispetta queste regole può vedere i propri messaggi modificati o rimossi ed essere escluso dal progetto.
-Le segnalazioni vanno fatte in privato a chi mantiene il progetto, come indicato in [SECURITY.md](SECURITY.md).
-
----
-
-## Code of conduct
-
-Be kind and patient, also with people who aren't technical; criticize ideas and code, never people; never post
-other people's personal data; no offensive, discriminatory or harassing language. Messages that break these rules
-can be edited or removed and their authors excluded. Report problems privately, as described in
-[SECURITY.md](SECURITY.md).
+Messages that break these rules can be edited or removed, and their authors excluded from the project. Report
+problems privately to the maintainer, as described in [SECURITY.md](SECURITY.md).
