@@ -17,7 +17,9 @@ import { profileHook } from './tenancy.ts';
  * starts the background work (index.ts does both), so tests can call its routes with inject().
  */
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
+  // A posting's id is in its routes' paths (source:id): freehire's come from a slug of the title and company, often
+  // longer than Fastify's 100 characters, which would answer «Bad Request». No route has a pattern to protect.
+  const app = Fastify({ logger: false, maxParamLength: 1000 });
 
   // This machine gets in freely; any other device on the network needs the password (HTTP Basic auth, the
   // browser shows its own login box), or with AUTH_MODE=household a person signed in. Host, Origin and body type

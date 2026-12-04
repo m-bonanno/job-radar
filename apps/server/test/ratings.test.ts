@@ -118,6 +118,19 @@ describe('rating postings', () => {
     assert.equal(getMatch(id, profile.id)?.rating?.stars, 2);
   });
 
+  it('reaches a posting with a long id: freehire\'s slugs often pass Fastify\'s 100 characters', async () => {
+    const slug = `${'senior-fullstack-entwickler-in-m-w-d-100-remote-'.repeat(5)}studio-prova`;
+    const id = posting(profile.id, slug, 'Sviluppatore/trice');
+    assert.ok(id.length > 250);
+    const r = await call('PUT', `/api/matches/${profile.id}/${encodeURIComponent(id)}/rating`, { stars: 4 });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(r.json<Match>().rating?.stars, 4);
+    // Taken back, so the counts below stay as they were
+    const back = await call('DELETE', `/api/matches/${profile.id}/${encodeURIComponent(id)}/rating`);
+    assert.equal(back.statusCode, 200, back.body);
+    assert.equal(back.json<Match>().rating, null);
+  });
+
   it('refuses stars out of 1-5, an unknown chip, a long note, and no stars on a posting that is not hidden', async () => {
     const id = posting(profile.id, 'r2', 'Receptionist');
     for (const body of [{ stars: 6 }, { stars: 2.5 }, { stars: 3, reasons: ['boh'] }, { stars: 3, note: 'x'.repeat(201) }, { stars: null }]) {
