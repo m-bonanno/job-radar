@@ -275,6 +275,13 @@ source with how many fitting postings it brought in the last 7 days and its next
 days, the AI, Telegram, the backups, the free limits. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
 
+**Stato → «Aggiornamenti»** says whether this is the newest Job Radar: once a day it asks GitHub the number of the
+latest release ([Privacy](privacy.md)). When a newer one is out it says when it came out, links «Cosa cambia» (the
+release notes) and says how to update: the command `./scripts/update.sh` with Docker, else the guide
+([Install → Updating](install.md#updating)) or the download page. On Mondays the technical warnings chat («Avvisi tecnici a») hears of it too, once; without that chat, the
+weekly summary gets one line saying the page Stato tells whoever installed Job Radar how to update it. After a month
+without updating, it becomes a problem in «Cosa non funziona».
+
 **Stato → «Distanze e posizioni»** counts, for each profile's scored postings from 50 that aren't hidden or expired, as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
 OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with

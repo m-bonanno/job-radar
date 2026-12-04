@@ -111,6 +111,9 @@ export const config = {
     // Requests sent to it at a time (its slots: llama-server -np); the others wait in the app, most urgent first
     parallel: intEnv('LLM_PARALLEL', 1, 1, 16),
   },
+  // The latest release's number asked of GitHub once a day, 6 hours later after a failure (updates.ts). Off = Stato
+  // doesn't say when there's a new one
+  updateCheck: env('UPDATE_CHECK') !== 'false',
   // OpenStreetMap services (positions of towns and workplaces, zones around a town). Off = no distances.
   osm: {
     enabled: env('NOMINATIM_ENABLED') !== 'false',
@@ -122,8 +125,19 @@ export const config = {
   },
 };
 
+/** The project's GitHub repository (owner/name): its page, its releases */
+export const REPOSITORY = 'm-bonanno/job-radar';
+export const PROJECT_URL = `https://github.com/${REPOSITORY}`;
+
 /** Sent with every request to public services, so they know who is asking */
-export const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
+export const USER_AGENT = `job-radar/${VERSION} (+${PROJECT_URL})`;
+
+/**
+ * How this copy was installed, so Stato can say how to update it: the Docker image built here (scripts/start.sh), a
+ * ready-made image (docker-compose.image.yml), the one-file server (scripts/bundle-server.ts), each of which sets
+ * JOB_RADAR_PACKAGE, or else the repository run by Node
+ */
+export const PACKAGE = (['docker', 'image', 'bundle'] as const).find((p) => p === env('JOB_RADAR_PACKAGE')) ?? 'source';
 
 /**
  * What to do when a folder can't be written. Docker creates missing bind-mounted folders as root while the app runs

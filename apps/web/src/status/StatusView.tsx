@@ -1,17 +1,20 @@
 import { modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
 import { activityLines, aiState } from '../../../../shared/activity.ts';
-import { api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status } from '../api.ts';
+import {
+  api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status, type UpdateStatus,
+} from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
+import { updateView } from '../lib/updates.ts';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
 // What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits,
-// and how the distances stand with the «Posizione sbagliata?» reports (PlaceCheck).
+// whether this is the newest Job Radar, and how the distances stand with the «Posizione sbagliata?» reports (PlaceCheck).
 
 /** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
 function when(iso: string): string {
@@ -108,6 +111,32 @@ function Meter({ label, used, max, hint, over }: { label: string; used: number; 
       <p className="small"><b>{label}:</b> {used} di {max}</p>
       <span className={`meter${share >= 0.8 ? ' warn' : ''}`} aria-hidden="true"><span style={{ width: `${Math.min(100, share * 100)}%` }} /></span>
       <p className={`small ${used >= max ? 'mid' : 'muted'}`}>{used >= max ? over : hint}</p>
+    </div>
+  );
+}
+
+/** «Aggiornamenti»: the newest version, its notes and how to update this copy */
+export function Updates({ update, version }: { update: UpdateStatus; version: string }) {
+  const view = updateView(update, version);
+  return (
+    <div className="section">
+      <h3>Aggiornamenti</h3>
+      <p className="small"><span className={`dot ${view.tone}`} aria-hidden="true" /> {view.text}</p>
+      {view.notes && (
+        <p className="small"><a href={view.notes.url} target="_blank" rel="noreferrer">{view.notes.label}</a></p>
+      )}
+      {view.command && <p className="small">Per aggiornare, dal terminale nella cartella di Job Radar: <code>{view.command}</code></p>}
+      {view.download && (
+        <p className="small">
+          La nuova versione si scarica dalla <a href={view.download} target="_blank" rel="noreferrer">pagina delle versioni</a>.
+        </p>
+      )}
+      {view.guide && (
+        <p className="small">
+          Per aggiornare, segui la <a href={view.guide} target="_blank" rel="noreferrer">guida all'aggiornamento</a>.
+        </p>
+      )}
+      {view.note && <p className="small muted">{view.note}</p>}
     </div>
   );
 }
@@ -274,6 +303,8 @@ export function StatusView(props: {
             </p>
             <p className="small muted">Ogni tanto copiale su una chiavetta: se il disco si rompe, restano quelle.</p>
           </div>
+
+          <Updates update={status.update} version={status.version} />
 
           {(status.usage.brave || status.usage.adzuna) && (
             <div className="section">

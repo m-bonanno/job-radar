@@ -87,6 +87,8 @@ web page **from a phone** (Tailscale or Wi-Fi): [Install and run](docs/install.m
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
   names; **the sources** receive the searches (jobs and towns), and freehire the ids of its postings you still have
   to look at, to know which have closed.
+- **GitHub** is asked once a day (again 6 hours later after a failure) for the latest release's number, to say
+  when a new version is out (`UPDATE_CHECK=false` turns it off).
 - **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.
 - Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
   backups too.

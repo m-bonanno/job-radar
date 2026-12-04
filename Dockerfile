@@ -41,8 +41,9 @@ LABEL org.opencontainers.image.title="job-radar" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.source="https://github.com/m-bonanno/job-radar" \
       org.opencontainers.image.version="${APP_VERSION}"
-# TZ: the daily summary, reminders and times on screen are in Italian time unless set otherwise
-ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false TZ=Europe/Rome
+# TZ: the daily summary, reminders and times on screen are in Italian time unless set otherwise. JOB_RADAR_PACKAGE: how
+# this copy is updated (Stato → «Aggiornamenti»; docker-compose.image.yml says a ready-made image)
+ENV APP_VERSION=${APP_VERSION} NODE_ENV=production NPM_CONFIG_UPDATE_NOTIFIER=false TZ=Europe/Rome JOB_RADAR_PACKAGE=docker
 USER node
 # Docker marks the container unhealthy when the app stops answering (scripts/start.sh waits with the same check)
 HEALTHCHECK --interval=1m --timeout=15s --start-period=1m --retries=3 \

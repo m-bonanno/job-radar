@@ -32,7 +32,7 @@ function run(file: string, env: Record<string, string>) {
   return spawn(process.execPath, [file], {
     cwd: scratch,
     env: {
-      PATH: process.env.PATH ?? '', HOST: '127.0.0.1', FREEHIRE_ENABLED: 'false', NOMINATIM_ENABLED: 'false',
+      PATH: process.env.PATH ?? '', HOST: '127.0.0.1', FREEHIRE_ENABLED: 'false', NOMINATIM_ENABLED: 'false', UPDATE_CHECK: 'false',
       LLM_BASE_URL: 'http://127.0.0.1:9/v1', ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -72,8 +72,12 @@ describe('the server in one file', () => {
         assert.equal(child.exitCode, null, `stopped:\n${output}`);
         await new Promise((r) => setTimeout(r, 100));
       }
-      const status = await fetch(`http://127.0.0.1:${port}/api/status`).then((r) => r.json()) as { version: string };
+      const status = await fetch(`http://127.0.0.1:${port}/api/status`).then((r) => r.json()) as {
+        version: string; update: { enabled: boolean; how: string };
+      };
       assert.equal(status.version, '9.8.7');
+      // A new version is a new download; the check is off in this test (UPDATE_CHECK=false: offline)
+      assert.deepEqual([status.update.how, status.update.enabled], ['download', false]);
       for (const dir of ['data', 'private', 'models']) assert.ok(existsSync(join(home, dir)), dir);
       assert.ok(existsSync(join(home, 'data', 'job-radar.db')));
       assert.match(await fetch(`http://127.0.0.1:${port}/`).then((r) => r.text()), /Pagina di prova/);

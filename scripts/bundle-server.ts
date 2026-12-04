@@ -53,6 +53,8 @@ const banner = [
   `process.env.APP_VERSION = ${JSON.stringify(v)};`,
   // As in the Docker image: the Vite dev server's port is not trusted (access.ts)
   "process.env.NODE_ENV ||= 'production';",
+  // Stato → «Aggiornamenti» points to the releases page: a new version is a new download
+  "process.env.JOB_RADAR_PACKAGE ||= 'bundle';",
   "process.env.WEB_DIST ||= webPath(new URL('./web', import.meta.url));",
   'if (!process.env.JOB_RADAR_HOME?.trim()) {',
   "  console.error('JOB_RADAR_HOME is not set: the folder for .env, data/, private/ and models/');",

@@ -79,6 +79,15 @@ waits until it answers; if the new version doesn't start, the previous one is st
 first starts, Job Radar makes a copy of its database. Then the old versions' images are removed, as they take
 gigabytes.
 
+With the **ready-made image** (`docker-compose.image.yml`): set `APP_VERSION` to the new release (or leave
+`latest`), then run `docker compose -f docker-compose.yml -f docker-compose.image.yml --profile llm pull` and the same
+with `up -d`. **Without Docker:** `git fetch --tags`, `git checkout` the newest `vX.Y.Z` tag, `npm install`,
+`npm run build`, then start it again. **The one-file server** (for the installer, #113): download the new release.
+
+Stato → «Aggiornamenti» says when a new version is out, and how to update this kind of install. Job Radar asks GitHub
+once a day; `UPDATE_CHECK=false` in `.env` turns that off. On Mondays the technical warnings chat hears of it too, when
+one is set in Impostazioni → Telegram; otherwise the weekly summary gets a line.
+
 ## Windows and Mac (guides not tried yet)
 
 Job Radar is developed and used on Linux. On Windows and Mac it should work as below, but **these paths haven't
@@ -171,6 +180,8 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `HOST`, `PORT`, `UI_PASSWORD`, `ALLOWED_HOSTS` | Where the web page listens, the password for other devices, extra names (Tailscale) |
 | `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
+| `UPDATE_CHECK` | `false`: GitHub isn't asked about new versions ([Updating](#updating)) |
+| `JOB_RADAR_PACKAGE` | Set by the Docker image, `docker-compose.image.yml` and the one-file server, not by hand: how this copy is updated, for Stato |
 | `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
 | `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |
 | `JOB_RADAR_HOME` | Without Docker: one folder for `.env`, `data/`, `private/` and `models/` (default: the project folder). Set it in the environment, not in `.env`, which is inside it. When a folder can't be written, the app stops with a message: the `chown` command in the project folder, plain words with `JOB_RADAR_HOME` and on Windows |

@@ -16,7 +16,8 @@ import { listProfiles } from './profiles.ts';
 import { botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
 import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
 import type { Source } from './types.ts';
-import { localDay, localHour, localMidnight, localTime, TIME_ZONE } from './time.ts';
+import { isMonday, localDay, localHour, localMidnight, localTime, TIME_ZONE } from './time.ts';
+import { tellUpdate, updateProblem, weeklyUpdateLine } from './updates.ts';
 
 // Is the radar working? What stopped and since when, for the status page; a Telegram warning once a day
 // per problem to whoever installed it, and one line to the person looking for work when alerts stop (they
@@ -191,6 +192,8 @@ export function currentProblems(now = Date.now()): Problem[] {
     });
   }
   problems.push(...storageProblems(backupInfo(), freeBytes(), now));
+  const behind = updateProblem(now);
+  if (behind) problems.push(behind);
   if (telegramToken()) {
     if (telegramProblem) problems.push({ key: 'telegram', text: telegramProblem, telegram: false });
     const failed = lastNotifyError();
@@ -325,8 +328,6 @@ export async function tellStopped(now = Date.now()): Promise<void> {
   }
 }
 
-const isMonday = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'short' }).format(d) === 'Mon';
-
 /**
  * Monday's summary of the past week, for each profile with alerts on (at the digest hour, else at 9). It is
  * about the job search, so it goes to the job seeker's channel: technical problems are left out, only whether
@@ -348,6 +349,8 @@ export async function sendWeekly(now = new Date()): Promise<void> {
       `Candidature inviate: ${w.applied} · in attesa di risposta: ${w.waiting} · colloqui o proposte: ${w.interviews}`,
       ...(due ? [`⏰ Da sollecitare: ${due}`] : []),
       stop === null ? '✅ Il radar funziona.' : stoppedMessage(ago(now.getTime() - stop), warnChat() !== undefined),
+      // A newer Job Radar, here only when there is no technical warnings chat to tell it (often: one person's install)
+      ...(warnChat() ? [] : [weeklyUpdateLine()].filter((l) => l !== undefined)),
     ];
     try {
       await sendTelegram(lines.join('\n'), undefined, chatOf(profile));
@@ -438,6 +441,7 @@ export function startHealth(): void {
       await sendWarnings();
       await tellStopped();
       await sendWeekly();
+      await tellUpdate(warnChat());
       await sendQuietDay();
       broadcast('status', {});
     } catch (err) {
