@@ -20,6 +20,8 @@ const ollama = {
   pulls: new Map<string, string[]>(),
   /** Pulls the app gave up */
   aborted: [] as string[],
+  /** What /api/embed was asked */
+  embeds: [] as Record<string, unknown>[],
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -69,6 +71,9 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
       if (lines.some((l) => l.includes('success'))) ollama.models.push({ name, size: 3.3e9 });
       return new Response(stream(lines, init?.signal, () => ollama.aborted.push(name)), { status: 200 });
     }
+    case 'POST /api/embed':
+      ollama.embeds.push(body);
+      return json({ model: body.model, embeddings: (body.input as string[]).map((_, i) => [3, 4 + i]) });
     case 'DELETE /api/delete':
       ollama.deleted.push(String(body.model));
       ollama.models = ollama.models.filter((m) => m.name !== body.model);
@@ -80,6 +85,7 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
 const { askJson, LlmTransientError, llmHealthy } = await import('../src/scorer.ts');
 const { llmServer, ollamaName, ollamaPull } = await import('../src/llmServer.ts');
 const { hostOs, OLLAMA_DOWN } = await import('../src/models.ts');
+const { embed } = await import('../src/embeddings.ts');
 const { db, getSetting, setSetting } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -201,6 +207,17 @@ describe('Ollama as the AI server', () => {
     assert.deepEqual(ollama.deleted, []);
   });
 
+  it('has the comparing model under Ollama\'s name, asked through /api/embed on the processor, never as the AI', async () => {
+    ollama.models.push({ name: 'qwen3-embedding:0.6b', size: 0.64e9 });
+    const state = await models();
+    assert.deepEqual([state.comparer?.id, state.comparer?.installed, state.comparer?.sizeGb], ['qwen3-embedding:0.6b', true, 0.6]);
+    assert.ok(!state.models.some((m) => m.id === 'qwen3-embedding:0.6b'), 'not among the AI\'s models');
+    const [vector] = await embed(['Commesso/a']);
+    assert.deepEqual(ollama.embeds.at(-1), { model: 'qwen3-embedding:0.6b', input: ['Commesso/a'], truncate: true, options: { num_gpu: 0 } });
+    assert.deepEqual([...vector!], [0.6000000238418579, 0.800000011920929]);
+    ollama.models = ollama.models.filter((m) => m.name !== 'qwen3-embedding:0.6b');
+  });
+
   it('has Ollama download a model, with its progress, and says why one failed', async () => {
     const lines = [
       '{"status":"pulling manifest"}',
@@ -260,7 +277,7 @@ describe('Ollama as the AI server', () => {
       const state = r.json<ModelsState>();
       // It answered before (the tests above): installed, now closed
       assert.deepEqual({ ...state, os: undefined }, {
-        server: 'ollama', off: true, answered: true, os: undefined, models: [], current: null, download: null, freeGb: null,
+        server: 'ollama', off: true, answered: true, os: undefined, models: [], current: null, comparer: null, download: null, freeGb: null,
       });
       assert.ok([null, 'windows', 'mac', 'linux'].includes(state.os));
       // The actions can't be done: they say why; «Annulla» has nothing to stop and shows the page as it is

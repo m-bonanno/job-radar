@@ -30,6 +30,13 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
   pinned to a revision and checked by size and sha256. With Ollama, the same models from Ollama's library
   (`qwen3.5:4b-q4_K_M`, `qwen3.5:9b-q4_K_M`, `qwen3.5:9b-q8_0`, `qwen3.5:27b-q4_K_M`), which Ollama checks itself.
   Its library has no Q5, so «Consigliato» is Q4 there; the eval's numbers are for llama-server's files.
+- **The comparing model** (`COMPARER` in `models.ts`, optional, #104): Qwen3-Embedding 0.6B (Q8_0, 0.6 GB, Apache-2.0),
+  offered apart in Modello AI («Confronto tra annunci»), downloaded the same way (`qwen3-embedding:0.6b` with
+  Ollama), never chosen as the AI. It only turns postings into numbers, to pick the taste question's examples (below).
+  It runs on the processor, leaving the graphics card to the AI: `deploy/llm-presets.ini` gives llama-server's router
+  `device = none` and the embedding options for it, and Ollama is asked with `num_gpu: 0`. About half a second a
+  posting on the processor. The router holds two models at a time (`--models-max 2`, the AI and this one; a second
+  AI model loads only if it fits next to the first, `--models-memory-margin`).
 - **Requests** (`scorer.ts`): OpenAI chat completions with a JSON schema (the server's grammar makes the answer
   valid JSON; Ollama gets the same fields in its own names), `temperature: 0` and a fixed seed, so the same posting
   gets the same answer; a later attempt on the same match uses another seed. A cut-off or malformed answer is
@@ -144,8 +151,8 @@ once a profile has ratings («Ti piace?», postings hidden with «Non mi interes
 prompt above, unchanged, and the fixed rules below are applied to it: that is the **fit** (`matches.fit_score`). Only
 for a posting whose fit is at least «Adatto» (50), a second, short question gives the AI the posting and a
 `PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa ho imparato dai tuoi voti»)
-and up to 5 rated postings most like this one (same roles first, then words of the title, the employer, the town),
-each with its stars, reasons and note. It answers with a short note and a shift from -15 to +15; being unlike the
+and up to 5 rated postings most like this one (see «Which rated postings are the examples» below), each with its
+stars, reasons and note. It answers with a short note and a shift from -15 to +15; being unlike the
 liked postings is never a reason to go down (only resembling the disliked or hidden ones, or a dislike). The code
 bounds it (`applyTaste`): down in full; up only when the trust after the rules is at least «Da verificare» (a posting
 the rules make «Sospetto», such as a publisher collecting CVs, is never lifted), and less and less near the top: the
@@ -166,6 +173,19 @@ last 21 days whose fit is at least «Adatto» get **only the taste question** ag
 and the score becomes the stored fit moved by the new answer. The fit is not asked again, the archive is left alone,
 and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Riadatta» at 0
 (off: the ratings don't change the scores) put every score back to its fit at once, without the AI.
+
+**Which rated postings are the examples** (`embeddings.ts`; `similarRatings` in `db/ratings.ts`): with the comparing
+model, by what they say. Each rated posting is turned into 1024 numbers once, in the background after it is rated
+(and every hour for those still without), from its title, employer, town and the first 1000 characters of its
+description (`ratings.vector`; only the title line once the posting is gone). The posting being scored gets its own,
+worded as a question (Qwen3-Embedding's instruction, which separates the kinds of job more clearly), each time the
+taste question needs them. The rated postings whose numbers point closest are the examples, closest first, down to a
+similarity of 0.5 (`MEANING_MIN`, set with the examples eval below): below it they are about other jobs, and an
+unrelated example would only mislead. Rated postings still without numbers come after them, compared by words.
+Without the comparing model, or for 5 minutes after it failed, all are compared by words (`likeness`): same roles
+first, then words of the title, the employer, the town. Profilo says which («examplesBy»). Words fall into traps that
+meaning avoids: «Addetto/a vendite punto vendita» shares «vendite» with a call center, and «Addetto/a front office
+poliambulatorio» no word with «Segretario/a studio medico». The prompt is the same either way.
 
 **Ratings from Telegram** (`rateFromTelegram` in `bot.ts`): the five stars under an alert save the same `ratings` row
 as the card, keeping its chips that still fit the new stars and its note; pressing the stars already given takes them
@@ -237,3 +257,12 @@ local model's until there is one. Which models Profilo offers, and the default, 
 
 Run it before changing the scoring prompt, `judge.ts`, `rater.ts`, `facts.ts`, the company summary or the model,
 and say in the pull request how the metrics moved.
+
+**The examples eval** (`npm run eval:examples`, `eval/examples.ts`): which rated postings the taste question gets as
+examples, by words and by meaning, for 10 invented new postings among 18 rated ones of 8 kinds of job; several
+share words with another kind, or none with their own. It needs the comparing model on the AI server, and prints
+each posting's examples, the totals and how the threshold changes them. By meaning (0.5) 85% of the examples are of
+the posting's kind and 82% of its kind's rated postings are found, against 40% and 20% by words, and no posting is
+left without a right example (5 of 10 by words). Meaning must stay at least as good as words, and as
+`eval/baseline-examples.json` (`-- --save-baseline` writes it). Run it before changing `embeddings.ts`, the examples'
+picking or the comparing model.

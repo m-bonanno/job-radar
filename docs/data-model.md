@@ -131,6 +131,7 @@ To change the schema, or to update stored rows once:
 | 17 | the AI on the internet a profile can choose, its calls, and the model behind each score |
 | 18 | a household key for the AI on the internet, and the profiles an admin lets use it |
 | 19 | whether a posting is still open: its last day to apply, when its source closed it, and postings put back |
+| 20 | what each rated posting says, as numbers, to find the rated postings most like a new one |
 
 <!-- end generated:migrations -->
 
@@ -316,7 +317,7 @@ What public pages say about an employer (`about.ts`), by the same key as `compan
 
 ### `ratings`
 
-The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`): once the posting is gone it stays only among the profile's newest 400 and if given after the last reset (`pruneRatings`). Only the local AI reads them.
+The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`): once the posting is gone it stays only among the profile's newest 400 and if given after the last reset (`pruneRatings`). Only the local AI and the comparing model (`vector`) read them.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -334,6 +335,8 @@ The stars a profile gave a posting («Ti piace?») and why, and the postings it 
 | `pay` | TEXT | Copy: the pay as the card showed it |
 | `distance_km` | REAL | Copy: the distance from home |
 | `score` | INTEGER | Copy: the AI's score when it was rated («Quanto il radar ti capisce» compares it with the stars) |
+| `vector` | BLOB | What the rated posting says, as numbers: 1024 float32 made by the comparing model from its title, employer, town and the start of its description (`embeddings.ts`); null until made |
+| `vector_model` | TEXT | The comparing model that made `vector`; another model's numbers are made again |
 
 Indexes: `ratings_rated_at` (profile_id, rated_at).
 

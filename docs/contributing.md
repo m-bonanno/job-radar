@@ -64,6 +64,8 @@ npm run dev:web             # Vite on :5173, proxies /api
   exist (`apps/server/test/docs.test.ts`).
 - `npm run eval` scores invented postings with the real prompt and model: run it before changing the scoring
   prompt, `judge.ts`, `rater.ts`, `facts.ts`, the company summary or the model ([Scoring](scoring.md#the-eval)).
+  `npm run eval:examples` checks which rated postings the taste question gets as examples: run it before changing
+  `embeddings.ts`, how the examples are picked or the comparing model.
 
 ## Keeping the docs current
 
@@ -76,6 +78,7 @@ A change updates its docs page in the same pull request:
 | A new outbound request (a service, a page read) | [Privacy](privacy.md), and the README's privacy summary if it changes |
 | A source, its limits or its etiquette | [Sources](sources.md), `.env.example`, CLAUDE.md («Sources etiquette») |
 | The scoring prompt, `judge.ts`, `rater.ts`, `facts.ts` | [Scoring](scoring.md); `PROMPT_VERSION`; `npm run eval` |
+| `embeddings.ts`, the examples of the taste question, the comparing model | [Scoring](scoring.md); `npm run eval:examples` |
 | Something the user sees (a tab, a list, a button, a message) | [User guide](user-guide.md), with the UI's words |
 | Install, `.env`, Docker, backups | [Install](install.md) |
 | The desktop app (`apps/desktop`, `scripts/build-desktop.ts`) | [Install](install.md#the-desktop-app), [Architecture](architecture.md) |

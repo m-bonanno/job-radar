@@ -3,6 +3,7 @@ import { AGREEMENT_MIN, AGREEMENT_WINDOW, RATING_REASONS, scoreLevel, starsLevel
 import type { Agreement, Match, Rating, RatingReason, TasteSummary } from '../../../../shared/types.ts';
 import { normalize } from '../text.ts';
 import type { RatedPosting } from '../types.ts';
+import { fromBlob, similarity } from '../vectors.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
 
@@ -105,6 +106,9 @@ interface RatingRow {
   roles: string;
   pay: string | null;
   distance_km: number | null;
+  /** What the posting says, as numbers (embeddings.ts), and the model that made them */
+  vector: Uint8Array | null;
+  vector_model: string | null;
 }
 
 const toPosting = (r: RatingRow): RatedPosting => ({
@@ -190,16 +194,63 @@ export function likeness(a: Pick<RatedPosting, 'title' | 'employer' | 'town' | '
 /** How many of a profile's newest ratings are compared with a posting being scored (and kept once their posting is gone) */
 export const RATINGS_KEPT = 400;
 
-/** The rated postings most like this one (never itself), most alike first, then the newest; at most `limit` */
-export function similarRatings(profileId: string, posting: Scoring, limit = 5): RatedPosting[] {
+/**
+ * How alike two postings' numbers must be for a rated one to be an example (embeddings.ts): below it they are about
+ * other jobs. Set with npm run eval:examples (eval/examples.ts).
+ */
+export const MEANING_MIN = 0.5;
+
+/** The posting being scored as numbers, and the model that made them (rated postings by another model don't compare) */
+export interface Asking {
+  vector: Float32Array;
+  model: string;
+}
+
+/**
+ * The rated postings most like this one (never itself), at most `limit`. With the posting's numbers (`asking`): those
+ * whose numbers are close enough (MEANING_MIN), closest first, then the ones still without numbers, compared as
+ * below. Without: by roles, title words and employer (likeness), most alike first, then the newest.
+ */
+export function similarRatings(profileId: string, posting: Scoring, limit = 5, asking: Asking | null = null): RatedPosting[] {
   const rows = db.prepare(`SELECT * FROM ratings WHERE ${COUNTS} AND job_id <> ? ORDER BY rated_at DESC LIMIT ?`)
     .all(profileId, profileId, posting.jobId, RATINGS_KEPT) as unknown as RatingRow[];
-  return rows
+  const byWords = (list: RatingRow[]) => list
     .map((r, i) => ({ posting: toPosting(r), alike: likeness(toPosting(r), posting), i }))
     .filter((x) => x.alike > 0)
     .sort((a, b) => b.alike - a.alike || a.i - b.i)
-    .slice(0, limit)
     .map((x) => x.posting);
+  if (!asking) return byWords(rows).slice(0, limit);
+  const compared = (r: RatingRow) => r.vector !== null && r.vector_model === asking.model;
+  const near = rows.filter(compared)
+    .map((r) => ({ posting: toPosting(r), alike: similarity(asking.vector, fromBlob(r.vector!)) }))
+    .filter((x) => x.alike >= MEANING_MIN)
+    .sort((a, b) => b.alike - a.alike)
+    .map((x) => x.posting);
+  return [...near, ...byWords(rows.filter((r) => !compared(r)))].slice(0, limit);
+}
+
+/** What the comparing model reads of a rated posting: its posting's text while the posting is still here */
+export interface RatedText {
+  jobId: string;
+  title: string;
+  employer: string | null;
+  town: string | null;
+  description: string | null;
+}
+
+/** Rated postings whose numbers this model hasn't made, among the newest RATINGS_KEPT that count; at most `limit` */
+export function ratingsWithoutVector(profileId: string, model: string, limit: number): RatedText[] {
+  return db.prepare(
+    `SELECT r.job_id AS jobId, r.title, r.employer, r.town, j.description
+     FROM (SELECT * FROM ratings WHERE ${COUNTS} ORDER BY rated_at DESC LIMIT ?) r LEFT JOIN jobs j ON j.id = r.job_id
+     WHERE r.vector IS NULL OR r.vector_model IS NOT ?
+     LIMIT ?`,
+  ).all(profileId, profileId, RATINGS_KEPT, model, limit) as unknown as RatedText[];
+}
+
+/** A rated posting's numbers, made by `model` */
+export function saveRatingVector(profileId: string, jobId: string, model: string, vector: Uint8Array): void {
+  db.prepare('UPDATE ratings SET vector = ?, vector_model = ? WHERE profile_id = ? AND job_id = ?').run(vector, model, profileId, jobId);
 }
 
 // ---- the taste row ------------------------------------------------------------------------------------

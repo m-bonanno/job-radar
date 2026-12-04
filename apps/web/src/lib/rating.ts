@@ -158,3 +158,16 @@ export function agreementView(a: Agreement): AgreementView {
   }
   return { share: `${tenths(a)} volte su 10`, text, before };
 }
+
+/**
+ * How the AI's examples are picked, for Profilo: by what the rated postings say (the comparing model is installed), or
+ * by title and role, with where the comparing model is
+ */
+export function examplesText(by: Taste['examplesBy']): string {
+  return by === 'meaning'
+    ? 'Per ogni nuovo annuncio l\'AI guarda gli annunci che hai votato più simili per contenuto, anche se scritti con '
+      + 'altre parole.'
+    : 'Per ogni nuovo annuncio l\'AI guarda gli annunci che hai votato con un titolo o un ruolo in comune. Con il '
+      + 'modello «Confronto tra annunci» (Impostazioni → Modello AI) li sceglie per contenuto, anche se scritti con altre '
+      + 'parole.';
+}

@@ -13,7 +13,7 @@ import { log } from './log.ts';
 // AI models chosen and downloaded from the app (Impostazioni → Modello AI). With llama-server, files go to models/,
 // which the llm container serves in router mode (deploy/llm-router.sh): every GGUF there is usable by its file name;
 // downloads come from Hugging Face. With Ollama (llmServer.ts), Ollama downloads them from its own library and
-// keeps them. Nothing personal is sent either way.
+// keeps them. Nothing personal is sent either way. Besides the AI, the optional comparing model (COMPARER).
 
 interface CatalogEntry {
   id: string;
@@ -66,6 +66,21 @@ export const CATALOG: CatalogEntry[] = [
   },
 ];
 
+/**
+ * The small model that turns a posting's text into numbers, so that postings saying the same thing are found even
+ * in other words (embeddings.ts, #104): the rated postings most like a new one are the examples the AI is shown.
+ * Optional (without it they are compared by roles and title words), never the AI, and run on the processor
+ * (deploy/llm-presets.ini; with Ollama, embeddings.ts asks for it), leaving the graphics card to the AI.
+ */
+export const COMPARER: CatalogEntry = {
+  id: 'Qwen3-Embedding-0.6B-Q8_0', repo: 'Qwen/Qwen3-Embedding-0.6B-GGUF', label: 'Confronto tra annunci (Qwen3-Embedding 0.6B)',
+  sizeGb: 0.6, revision: '370f27d7550e0def9b39c1f16d3fbaa13aa67728', bytes: 639150592,
+  sha256: '06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439',
+  ollama: { name: 'qwen3-embedding:0.6b', sizeGb: 0.6 },
+  description: 'Facoltativo. Sceglie, tra gli annunci che hai votato, quelli che somigliano davvero a ogni nuovo annuncio, '
+    + 'anche se scritti con altre parole, e li mostra all\'AI come esempi. Gira sul processore, senza occupare la scheda video.',
+};
+
 /** The model chosen in the app, one for each kind of server: going back to the other finds its choice still there */
 const setting = () => (ollamaInUse() ? 'llm:model:ollama' : 'llm:model');
 const RESCAN = () => resolve(config.modelsDir, '.rescan');
@@ -74,7 +89,7 @@ const fileOf = (id: string) => resolve(config.modelsDir, `${id}.gguf`);
 const idOf = (c: CatalogEntry) => (ollamaInUse() ? c.ollama.name : c.id);
 const gbOf = (bytes: number) => Math.round((bytes / 1e9) * 10) / 10;
 
-/** The models the server can use: Ollama's (as last listed), or the GGUF files in models/ */
+/** The models the server has: Ollama's (as last listed), or the GGUF files in models/ */
 function installed(): string[] {
   if (ollamaInUse()) return ollamaModelNames();
   try {
@@ -83,6 +98,15 @@ function installed(): string[] {
     return [];
   }
 }
+
+/** The comparing model's name on the server in use */
+export const comparerId = (): string => idOf(COMPARER);
+
+/** The models that can be the AI: all but the comparing model */
+const aiModels = (): string[] => installed().filter((id) => id !== comparerId());
+
+/** The comparing model is there (Ollama's list as last read) */
+export const comparerInstalled = (): boolean => installed().includes(comparerId());
 
 /** The model's name for people: its catalog label, else its file or Ollama name */
 export const modelLabel = (id: string): string => CATALOG.find((c) => c.id === id || c.ollama.name === id)?.label ?? id;
@@ -95,7 +119,7 @@ export const modelLabel = (id: string): string => CATALOG.find((c) => c.id === i
  */
 export function currentModel(): string {
   const chosen = getSetting(setting());
-  const list = installed();
+  const list = aiModels();
   if (chosen && list.includes(chosen)) return chosen;
   if (config.llm.model !== 'local') return config.llm.model;
   const preferred = [...CATALOG].sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)));
@@ -158,11 +182,13 @@ export async function modelsState(): Promise<ModelsState> {
   if (ollama) {
     const listed = await ollamaModels();
     if (!listed) {
-      return { server: 'ollama', off: true, answered: ollamaAnswered(), os, models: [], current: null, download: dl, freeGb: null };
+      return {
+        server: 'ollama', off: true, answered: ollamaAnswered(), os, models: [], current: null, comparer: null, download: dl, freeGb: null,
+      };
     }
     for (const m of listed) sizes.set(m.name, m.size);
   }
-  const list = installed();
+  const list = aiModels();
   const models: ModelChoice[] = CATALOG.map((c) => ({
     id: idOf(c), label: c.label, description: c.description, sizeGb: ollama ? c.ollama.sizeGb : c.sizeGb,
     installed: list.includes(idOf(c)), ...(c.recommended && { recommended: true }),
@@ -177,12 +203,17 @@ export async function modelsState(): Promise<ModelsState> {
   // None: nothing installed, or with Ollama only models of its own, none chosen
   const model = currentModel();
   const current = list.includes(model) || config.llm.model !== 'local' ? model : null;
-  return { server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, download: dl, freeGb: freeGb() };
+  const comparer: ModelChoice = {
+    id: comparerId(), label: COMPARER.label, description: COMPARER.description,
+    sizeGb: ollama ? COMPARER.ollama.sizeGb : COMPARER.sizeGb, installed: comparerInstalled(),
+  };
+  return { server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, comparer, download: dl, freeGb: freeGb() };
 }
 
 export async function selectModel(id: unknown): Promise<string | undefined> {
   if (!(await refresh())) return OLLAMA_DOWN;
-  if (typeof id !== 'string' || !installed().includes(id)) return 'Modello non installato';
+  if (id === comparerId()) return 'Questo modello serve solo a confrontare gli annunci: non può valutarli';
+  if (typeof id !== 'string' || !aiModels().includes(id)) return 'Modello non installato';
   setSetting(setting(), id);
   log(`[models] using ${id}`);
   return undefined;
@@ -191,9 +222,9 @@ export async function selectModel(id: unknown): Promise<string | undefined> {
 export async function removeModel(id: unknown): Promise<string | undefined> {
   if (!(await refresh())) return OLLAMA_DOWN;
   if (typeof id !== 'string' || !installed().includes(id)) return 'Modello non installato';
-  if (id === currentModel() && installed().length > 1) return 'Prima scegli un altro modello da usare';
+  if (id === currentModel() && aiModels().length > 1) return 'Prima scegli un altro modello da usare';
   // Ollama's library is shared with other programs: only the catalog's models are deleted from here
-  if (ollamaInUse() && !CATALOG.some((c) => c.ollama.name === id)) return 'Questo modello si elimina da Ollama, non da qui';
+  if (ollamaInUse() && ![...CATALOG, COMPARER].some((c) => c.ollama.name === id)) return 'Questo modello si elimina da Ollama, non da qui';
   if (ollamaInUse()) {
     try {
       await ollamaDelete(id);
@@ -216,7 +247,7 @@ export function cancelDownload(): void {
 /** Start downloading a catalog model in the background (resumes a partial file; Ollama resumes its own) */
 export async function startDownload(id: unknown): Promise<string | undefined> {
   if (!(await refresh())) return OLLAMA_DOWN;
-  const entry = CATALOG.find((c) => idOf(c) === id);
+  const entry = [...CATALOG, COMPARER].find((c) => idOf(c) === id);
   if (!entry) return 'Modello sconosciuto';
   if (installed().includes(idOf(entry))) return 'Già scaricato';
   if (download && !download.error) return 'Un altro download è in corso';
@@ -231,7 +262,7 @@ export async function startDownload(id: unknown): Promise<string | undefined> {
 
 /** Ollama downloads it from its library: the first model is used right away, as with llama-server */
 async function pull(entry: CatalogEntry, state: NonNullable<typeof download>): Promise<void> {
-  const firstModel = installed().length === 0;
+  const firstModel = entry !== COMPARER && aiModels().length === 0;
   try {
     // Ollama announces its parts one after the other: the expected size keeps the bar from filling too early
     const expected = state.total;
@@ -260,7 +291,7 @@ async function sha256Of(path: string): Promise<string> {
 
 async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Promise<void> {
   const part = `${fileOf(entry.id)}.part`;
-  const firstModel = installed().length === 0;
+  const firstModel = entry !== COMPARER && aiModels().length === 0;
   const already = existsSync(part) ? statSync(part).size : 0;
   try {
     const res = await fetch(`https://huggingface.co/${entry.repo}/resolve/${entry.revision}/${entry.id}.gguf`, {

@@ -72,7 +72,7 @@ then:
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
 | Newer version | `startUpdateChecks` (`updates.ts`) | Hourly, from 3 minutes after the start: GitHub asked for the latest release a day after the last answer, 6 hours after none (off with `UPDATE_CHECK=false`); the Monday line goes with the health checks |
 | Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day; the closed ones and the ones past their last day to apply go to «Scaduti» |
-| What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change |
+| What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change; rated postings turned into numbers by the comparing model (`embeddings.ts`) |
 
 At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
 
@@ -128,7 +128,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `secretBox.ts` | Secrets sealed in the database (AES-256-GCM) by a key file in `private/` |
 | `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) = the fit; then what the ratings taught, under the rules (`tasteMove`) |
 | `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
-| `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI (the user's own items kept), picks what the taste question reads, the inbox following it (`retaste`) |
+| `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI (the user's own items kept), picks what the taste question reads (the examples by meaning when the comparing model is there), the inbox following it (`retaste`) |
 | `facts.ts` | Pay, CCNL, contract, hours, perks read from the posting |
 | `filters.ts` | The profile's rule filters |
 | `company.ts` | Company check: OpenStreetMap, its other postings, the branch near a named place |
@@ -151,7 +151,8 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `applications.ts` | Applications and their follow-up reminders |
 | `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons (the stars included); buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
-| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's; while Ollama doesn't answer, the system it is to be installed on |
+| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's, and the optional comparing model (never the AI); while Ollama doesn't answer, the system it is to be installed on |
+| `embeddings.ts`, `vectors.ts` | The comparing model: rated postings turned into numbers in the background, the posting being scored as a question, so the taste question's examples are the rated postings that say the same (#104); the numbers kept as BLOBs and compared by their angle |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
 | `pdf.ts`, `pdfWorker.ts` | A PDF's text with pdf.js (through `unpdf`), for the CVs: no program to install, the same on every system. Read in a thread of its own, stopped after 20 s or 256 MB (its JavaScript memory and what pdf.js decodes outside it); its first 20 pages, a damaged page skipped; a PDF that can't be read is kept as no text |
@@ -161,8 +162,8 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `time.ts` | Local time (`TZ`) |
 | `text.ts`, `log.ts`, `healthcheck.ts` | Text helpers (no side effects); logging; Docker's health check |
 
-`apps/server/eval/` holds the scoring eval ([Scoring](scoring.md#the-eval)); `apps/server/demo/` the demo on
-invented data.
+`apps/server/eval/` holds the scoring eval and the examples eval ([Scoring](scoring.md#the-eval)); `apps/server/demo/`
+the demo on invented data.
 
 ### `apps/web/src`
 
@@ -203,7 +204,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 
 ### Elsewhere
 
-- `deploy/`: `llm-router.sh` for the AI container; the systemd user units and `install.sh` are no longer maintained.
+- `deploy/`: `llm-router.sh` and `llm-presets.ini` (settings for single models) for the AI container; the systemd user
+  units and `install.sh` are no longer maintained.
 - `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
   (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
   packages in one file, `dist/server/job-radar.mjs`, with its PDF reader beside it in `pdf-worker.mjs` and the web

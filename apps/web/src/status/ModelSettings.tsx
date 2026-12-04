@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, type ModelsState } from '../api.ts';
+import { api, type ModelChoice, type ModelsState } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -131,6 +131,56 @@ export function ModelSettings() {
   }
   const dl = state.download;
 
+  /**
+   * A model and its buttons. The AI's models can be chosen («Usa questo»); the comparing model is only downloaded or
+   * deleted: once there, it is used.
+   */
+  const row = (m: ModelChoice, ai: boolean) => {
+    const inUse = ai ? m.id === state.current : m.installed;
+    const thisDl = dl?.id === m.id ? dl : null;
+    return (
+      <li key={m.id} className={inUse ? 'in-use' : ''}>
+        <div className="model-info">
+          <div>
+            <strong>{m.label}</strong>
+            {inUse && <span className="model-tag">in uso</span>}
+            {m.recommended && !inUse && <span className="model-tag soft">consigliato</span>}
+          </div>
+          <p className="muted small">{m.description} {gb(m.sizeGb)}.</p>
+          {thisDl && !thisDl.error && (
+            <div className="progress" role="progressbar" aria-label={`Download di ${m.label}`} aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={Math.round((thisDl.received / thisDl.total) * 100)}
+              aria-valuetext={`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`}>
+              <span style={{ width: `${Math.min(100, (thisDl.received / thisDl.total) * 100)}%` }} />
+              <small>{gb(thisDl.received / 1e9)} di {gb(thisDl.total / 1e9)}</small>
+            </div>
+          )}
+          {thisDl?.error && <p className="status-text bad">{thisDl.error}</p>}
+        </div>
+        <div className="model-actions">
+          {m.installed ? (
+            <>
+              {ai && !inUse && (
+                <button type="button" className="btn" disabled={action.busy}
+                  onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`)}>Usa questo</button>
+              )}
+              {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
+              {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (
+                <button type="button" className="btn ghost" disabled={action.busy}
+                  onClick={() => act(() => api.removeModel(m.id), 'Modello eliminato.')}>Elimina</button>
+              )}
+            </>
+          ) : thisDl && !thisDl.error ? (
+            <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload)}>Annulla</button>
+          ) : (
+            <button type="button" className="btn" disabled={action.busy || Boolean(downloading)}
+              onClick={() => act(() => api.downloadModel(m.id))}>{thisDl?.error ? 'Riprova' : 'Scarica'}</button>
+          )}
+        </div>
+      </li>
+    );
+  };
+
   return (
     <div className="stack">
       <p className="hint">
@@ -145,53 +195,13 @@ export function ModelSettings() {
             : 'Nessun modello installato: scaricane uno per iniziare.'}
         </p>
       )}
-      <ul className="model-list">
-        {state.models.map((m) => {
-          const inUse = m.id === state.current;
-          const thisDl = dl?.id === m.id ? dl : null;
-          return (
-            <li key={m.id} className={inUse ? 'in-use' : ''}>
-              <div className="model-info">
-                <div>
-                  <strong>{m.label}</strong>
-                  {inUse && <span className="model-tag">in uso</span>}
-                  {m.recommended && !inUse && <span className="model-tag soft">consigliato</span>}
-                </div>
-                <p className="muted small">{m.description} {gb(m.sizeGb)}.</p>
-                {thisDl && !thisDl.error && (
-                  <div className="progress" role="progressbar" aria-label={`Download di ${m.label}`} aria-valuemin={0} aria-valuemax={100}
-                    aria-valuenow={Math.round((thisDl.received / thisDl.total) * 100)}
-                    aria-valuetext={`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`}>
-                    <span style={{ width: `${Math.min(100, (thisDl.received / thisDl.total) * 100)}%` }} />
-                    <small>{gb(thisDl.received / 1e9)} di {gb(thisDl.total / 1e9)}</small>
-                  </div>
-                )}
-                {thisDl?.error && <p className="status-text bad">{thisDl.error}</p>}
-              </div>
-              <div className="model-actions">
-                {m.installed ? (
-                  <>
-                    {!inUse && (
-                      <button type="button" className="btn" disabled={action.busy}
-                        onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`)}>Usa questo</button>
-                    )}
-                    {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
-                    {!inUse && !(state.server === 'ollama' && m.custom) && (
-                      <button type="button" className="btn ghost" disabled={action.busy}
-                        onClick={() => act(() => api.removeModel(m.id), 'Modello eliminato.')}>Elimina</button>
-                    )}
-                  </>
-                ) : thisDl && !thisDl.error ? (
-                  <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload)}>Annulla</button>
-                ) : (
-                  <button type="button" className="btn" disabled={action.busy || Boolean(downloading)}
-                    onClick={() => act(() => api.downloadModel(m.id))}>{thisDl?.error ? 'Riprova' : 'Scarica'}</button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <ul className="model-list">{state.models.map((m) => row(m, true))}</ul>
+      {state.comparer && (
+        <>
+          <h3 className="model-subhead">Per confrontare gli annunci</h3>
+          <ul className="model-list">{row(state.comparer, false)}</ul>
+        </>
+      )}
       <StatusText msg={action.msg} />
     </div>
   );

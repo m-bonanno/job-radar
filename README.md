@@ -128,5 +128,5 @@ Index: [docs/README.md](docs/README.md). [Contributing](CONTRIBUTING.md), [secur
 
 ## License
 
-[MIT](LICENSE). Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; the Qwen3.5 models are
-Apache-2.0; llama.cpp is MIT; Brave's logo is a trademark of Brave Software.
+[MIT](LICENSE). Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; the Qwen3.5 and
+Qwen3-Embedding models are Apache-2.0; llama.cpp is MIT; Brave's logo is a trademark of Brave Software.

@@ -460,7 +460,7 @@ export async function judgeMatch(job: JobRow, profile: Profile): Promise<Score> 
   // The workplace the card shows (the company with one site, the shop near the place the posting names, …)
   const distance = await storedDistance(job, profile);
   setDistance(job.id, profile.id, distance?.km ?? null, distance?.precise ?? false);
-  const taste = tasteFor(profile, getJob(job.id) ?? job);
+  const taste = await tasteFor(profile, getJob(job.id) ?? job);
   const judge = (c: CompanyCheck | null) => judgeJob(getJob(job.id) ?? job, profile, c, describeDistance(distance), undefined, taste);
   const score = await judge(check);
   const fits = score.score >= SCORE_OK && score.trust >= TRUST_MIN;

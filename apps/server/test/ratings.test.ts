@@ -418,9 +418,9 @@ describe('learning from the ratings', () => {
       { likes: ['Studi medici', 'A', 'B', 'C', 'D'], dislikes: [], dealBreakers: ['Sera', 'X', 'Y'] });
   });
 
-  it('gives the taste question the summary and the rated postings like this one, never its own rating', () => {
+  it('gives the taste question the summary and the rated postings like this one, never its own rating', async () => {
     const job = db.prepare('SELECT * FROM jobs WHERE id = ?').get('freehire:l2') as never;
-    const t = tasteFor(getProfile(profile.id)!, job)!;
+    const t = (await tasteFor(getProfile(profile.id)!, job))!;
     assert.ok(t.summary);
     assert.ok(!t.examples.some((e) => e.title === 'Commesso/a'));
   });
@@ -435,7 +435,7 @@ describe('learning from the ratings', () => {
     });
     asked.length = 0;
     const plain = await judgeJob(job, getProfile(profile.id)!, null, 'Distanza: 3 km', 'CV di prova');
-    const learned = await judgeJob(job, getProfile(profile.id)!, null, 'Distanza: 3 km', 'CV di prova', tasteFor(getProfile(profile.id)!, job));
+    const learned = await judgeJob(job, getProfile(profile.id)!, null, 'Distanza: 3 km', 'CV di prova', await tasteFor(getProfile(profile.id)!, job));
     answer = before;
     assert.equal(plain.score, 70);
     assert.deepEqual(plain.redFlags, []);
@@ -466,7 +466,7 @@ describe('learning from the ratings', () => {
       roles: ['Segretario/a'], reasons: [], redFlags: [], score: 82, track: 'office', trustNotes: [], trust: 80, tasteNote: 'Simile', taste: 15,
     });
     asked.length = 0;
-    const s = await judgeJob(job, getProfile(profile.id)!, harvest, 'Distanza: 3 km', 'CV', tasteFor(getProfile(profile.id)!, job));
+    const s = await judgeJob(job, getProfile(profile.id)!, harvest, 'Distanza: 3 km', 'CV', await tasteFor(getProfile(profile.id)!, job));
     answer = before;
     assert.ok(s.trust < 40);
     assert.deepEqual([s.score, s.fit, s.tasteShift, s.tasteNote], [82, 82, 0, '']);
@@ -478,15 +478,15 @@ describe('learning from the ratings', () => {
     const before = answer;
     answer = JSON.stringify({ roles: [], reasons: [], redFlags: [], score: 45, track: 'other', trustNotes: [], trust: 80, taste: 15 });
     asked.length = 0;
-    const low = await judgeJob(job, prof, null, 'Distanza: 3 km', 'CV', tasteFor(prof, job));
+    const low = await judgeJob(job, prof, null, 'Distanza: 3 km', 'CV', await tasteFor(prof, job));
     assert.deepEqual([low.score, asked.length], [45, 1]);
     // The taste question answers badly: the fit stands
     answer = JSON.stringify({ roles: [], reasons: [], redFlags: [], score: 70, track: 'other', trustNotes: [], trust: 80, taste: 'tanto' });
-    const bad = await judgeJob(job, prof, null, 'Distanza: 3 km', 'CV', tasteFor(prof, job));
+    const bad = await judgeJob(job, prof, null, 'Distanza: 3 km', 'CV', await tasteFor(prof, job));
     assert.equal(bad.score, 70);
     // The AI is down when the taste question goes: the whole judgement fails, to be tried again (not saved without it)
     downFor = 'taste_shift';
-    await assert.rejects(judgeJob(job, prof, null, 'Distanza: 3 km', 'CV', tasteFor(prof, job)), LlmTransientError);
+    await assert.rejects(judgeJob(job, prof, null, 'Distanza: 3 km', 'CV', await tasteFor(prof, job)), LlmTransientError);
     downFor = null;
     answer = before;
   });
@@ -553,7 +553,7 @@ describe('learning from the ratings', () => {
     assert.equal(relearnChanged(on, off), true);
     assert.deepEqual([getMatch(id, profile.id)?.score, getMatch(id, profile.id)?.tasteShift], [70, 0]);
     const job = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as never;
-    assert.equal(tasteFor(off, job), undefined);
+    assert.equal(await tasteFor(off, job), undefined);
     for (const z of ['z1', 'z2', 'z3']) {
       await call('PUT', `/api/matches/${profile.id}/${posting(profile.id, z, 'Barista')}/rating`, { stars: 2, reasons: [], note: '' });
     }

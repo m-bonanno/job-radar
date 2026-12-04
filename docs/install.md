@@ -127,7 +127,8 @@ bot and choose it in «Avvisi tecnici a»: the technical warnings come to you, n
   `LLM_MODELS_DIR`); downloads are pinned to a revision and checked by size and sha256.
 - The `llm` service runs a pinned llama.cpp build in router mode (`deploy/llm-router.sh`) as your user with no
   capabilities, behind `LLM_API_KEY` and without CORS for other sites, so a web page can't use it. It unloads the
-  model after 5 idle minutes.
+  model after 5 idle minutes. It holds two models at a time, the AI and the optional comparing model («Confronto tra
+  annunci» in Modello AI), which runs on the processor (`deploy/llm-presets.ini`).
 - Host networking: the app sees your browser as `127.0.0.1`, and only the browser on this computer opening
   `127.0.0.1` or `localhost` skips the password. With `HOST=0.0.0.0`, other devices need `UI_PASSWORD`. A forwarder
   on this computer (e.g. `tailscale serve --bg 4317` for HTTPS, which makes the web app installable on a phone)
