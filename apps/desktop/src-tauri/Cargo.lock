@@ -1885,6 +1885,7 @@ dependencies = [
 name = "job-radar"
 version = "0.0.0"
 dependencies = [
+ "gtk",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

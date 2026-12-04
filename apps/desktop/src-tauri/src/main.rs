@@ -290,6 +290,9 @@ fn port_taken(port: u16) -> bool {
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    // The tray's name on Linux (shown on hover), otherwise the program's file name
+    #[cfg(target_os = "linux")]
+    gtk::glib::set_application_name("Job Radar");
 
     let handle = app.handle().clone();
     let home = app.path().app_data_dir()?;
