@@ -19,13 +19,15 @@ function stop(text: string): never {
   process.exit(1);
 }
 
+// npm is npm.cmd on Windows, which only starts through the shell (its arguments here need no quoting)
 const run = (command: string, args: string[], cwd = ROOT, env: NodeJS.ProcessEnv = process.env) =>
-  execFileSync(command, args, { cwd, env, stdio: 'inherit', shell: windows });
+  execFileSync(command, args, { cwd, env, stdio: 'inherit', shell: windows && command === 'npm' });
 
 const version = releaseVersion(ROOT) ?? stop('No version: set APP_VERSION (e.g. v1.2.3) or fetch the release tags (git fetch --tags).');
 const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
 if (major < 24 || (major === 24 && minor < 7)) stop(`Node ${process.versions.node}: the app's server needs Node 24.7 or later.`);
-const cli = join(DESKTOP, 'node_modules', '.bin', windows ? 'tauri.cmd' : 'tauri');
+// The CLI's own script, run by this Node: no shell, so the JSON given to it keeps its quotes on Windows too
+const cli = join(DESKTOP, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
 if (!existsSync(cli)) stop('The Tauri CLI is missing: npm ci --prefix apps/desktop');
 
 // The Rust target the app is built for: Tauri looks for the Node binary under that name
@@ -54,7 +56,7 @@ copyFileSync(process.execPath, node);
 if (!windows) chmodSync(node, 0o755);
 
 // The version comes from the release; the rest from tauri.conf.json
-run(cli, ['build', '--config', JSON.stringify({ version }), ...process.argv.slice(2)], DESKTOP);
+run(process.execPath, [cli, 'build', '--config', JSON.stringify({ version }), ...process.argv.slice(2)], DESKTOP);
 
 const bundles = join(TAURI, 'target', process.argv.includes('--debug') ? 'debug' : 'release', 'bundle');
 if (existsSync(bundles)) {

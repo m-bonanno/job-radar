@@ -7,7 +7,7 @@
 // file: APP_VERSION, else the latest release tag (no tag, no build). Options: --out <folder> (default
 // dist/server; only this script's own files there are replaced), --no-web (the server only, as the smoke test does).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
 import { releaseVersion } from './release-version.ts';
@@ -83,13 +83,14 @@ const results = [
 // The packages that ended up in the files, from the modules they were made of: their licences beside them
 const outputs = results.flatMap((r) => (Array.isArray(r) ? r : [r])) as { output: { type: string; moduleIds?: string[] }[] }[];
 const ids = outputs.flatMap((o) => o.output.flatMap((c) => (c.type === 'chunk' ? c.moduleIds ?? [] : [])));
-const NM = `${sep}node_modules${sep}`;
+// The bundler writes module paths with / on Windows too
+const NM = '/node_modules/';
 const packages = new Map<string, { name: string; version: string; license: string; text: string }>();
-for (const id of ids) {
+for (const id of ids.map((i) => i.replaceAll('\\', '/'))) {
   const at = id.lastIndexOf(NM);
   if (at < 0) continue;
-  const parts = id.slice(at + NM.length).split(sep);
-  const dir = id.slice(0, at + NM.length) + parts.slice(0, parts[0]!.startsWith('@') ? 2 : 1).join(sep);
+  const parts = id.slice(at + NM.length).split('/');
+  const dir = id.slice(0, at + NM.length) + parts.slice(0, parts[0]!.startsWith('@') ? 2 : 1).join('/');
   if (packages.has(dir)) continue;
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; version: string; license?: string };
   const file = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'LICENCE'].map((f) => join(dir, f)).find(existsSync);
