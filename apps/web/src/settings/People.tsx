@@ -59,7 +59,7 @@ export function People({ me }: { me: Person }) {
                 <span className="add-row">
                   <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
                     setRemoving(undefined);
-                    void change(() => api.removeUser(p.id), `${p.name} non può più entrare. I suoi profili restano, senza nessuno.`);
+                    void change(() => api.removeUser(p.id), `${p.name} non può più entrare. I suoi profili restano, senza nessuno, con l'AI di questo computer.`);
                   }}>Sì, rimuovi</button>
                   <button type="button" className="btn ghost" onClick={() => setRemoving(undefined)}>Annulla</button>
                 </span>
@@ -95,9 +95,9 @@ export function People({ me }: { me: Person }) {
                 <span>{pr.name}</span>
                 <select aria-label={`Di chi è il profilo ${pr.name}`} value={ownerOfProfile(people, pr.id)} disabled={action.busy}
                   onChange={(e) => void action.run(async () => {
-                    const { aiKeyDeleted } = await api.setOwner(pr.id, e.target.value || null);
+                    const { aiOff } = await api.setOwner(pr.id, e.target.value || null);
                     await reload();
-                    return ownerSaved(pr.name, aiKeyDeleted === true);
+                    return ownerSaved(pr.name, aiOff);
                   })}>
                   <option value="">Nessuno (lo vede chi amministra)</option>
                   {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

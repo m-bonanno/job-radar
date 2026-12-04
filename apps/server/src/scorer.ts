@@ -2,8 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   ageRange, formatKm, isExcerptText, JOB_ROLES, RATING_REASON_LABEL, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
-import { CloudBusyError, CloudKeyError, LlmTransientError } from './aiErrors.ts';
-import { askCloud, cloudBusy, cloudReady, cloudRoute, usesCloud, type CloudRoute } from './cloudAi.ts';
+import { CloudBusyError, CloudChangedError, CloudKeyError, LlmTransientError } from './aiErrors.ts';
+import { askCloud, cloudBusy, cloudReady, cloudRoute, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
@@ -529,10 +529,17 @@ function parseAnswer<T>(content: string | undefined, truncated: boolean): T {
   }
 }
 
-/** The same request to the profile's AI on the internet */
+/**
+ * The same request to the profile's AI on the internet. The profile's choice is taken once for a piece of work, so
+ * before each request (after its wait in the queue) it must still be the profile's: a key changed, the household's
+ * taken away or the AI on this computer chosen meanwhile, nothing more goes (the eval's route is no profile's)
+ */
 async function completeCloud<T>(route: CloudRoute, request: LlmRequest, priority: LlmPriority): Promise<T> {
   const release = await cloudQueue.acquire(priority);
   try {
+    if (route !== everyRequest && !stillSaved(route)) {
+      throw new CloudChangedError("l'AI su internet di questo profilo è cambiata mentre lavorava: riprovo con quella scelta ora");
+    }
     const answer = await askCloud(route, {
       system: request.messages.find((m) => m.role === 'system')?.content ?? '',
       user: request.messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n\n'),

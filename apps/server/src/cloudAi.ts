@@ -1,13 +1,16 @@
-import { cloudModel, costOf, type CloudProvider, type ProfileAi } from '../../../shared/cloudAi.ts';
+import { cloudModel, costOf, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
 import type { CloudAiStatus } from '../../../shared/types.ts';
 import { CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import { askClaude, claude, type ClaudeAnswer, type ClaudeQuestion } from './claude.ts';
-import { addAiUsage, aiUsageOf, profileAiRow, setProfileAiProblem } from './db.ts';
+import {
+  addAiUsage, aiUsageOf, householdAiRow, householdGranted, householdGrants, profileAiRow, setProfileAiProblem, type ProfileAiRow,
+} from './db.ts';
 import { open } from './secretBox.ts';
 import { localDay } from './time.ts';
 
 // A profile that chose the AI on the internet (#17): where its AI requests go, whether they can go now, and what
-// they cost. Without a choice a profile uses the AI on this computer and nothing here is involved.
+// they cost. Without a choice a profile uses the AI on this computer and nothing here is involved. Its key is its
+// own, or the household's (#133): set by an admin, for the profiles the admin lets use it.
 
 /** Where a profile's AI requests go */
 export interface CloudRoute {
@@ -24,6 +27,7 @@ export const KEY_PAUSE_MS = 30 * 60_000;
 export const BUSY_PAUSE_MS = 5 * 60_000;
 
 const KEY_LOST = 'La chiave salvata non si può leggere su questo computer: inseriscila di nuovo';
+const HOUSEHOLD_KEY_LOST = 'La chiave di casa non si può leggere su questo computer: chi amministra Job Radar la deve inserire di nuovo in Impostazioni';
 
 /** Until when each profile's work waits because Anthropic was busy (in memory: a restart tries again at once) */
 const busyUntil = new Map<string, number>();
@@ -31,11 +35,21 @@ const busyUntil = new Map<string, number>();
 /** The profile chose the AI on the internet (whether or not it works now) */
 export const usesCloud = (profileId: string): boolean => profileAiRow(profileId) !== undefined;
 
+/** The household's key for a provider, when the profile may use it (undefined: none, not allowed, or unreadable) */
+export function householdKeyFor(profileId: string, provider: CloudProvider): string | undefined {
+  const row = householdAiRow(provider);
+  return row && householdGranted(profileId) ? open(row.key_sealed) : undefined;
+}
+
+/** The key a profile's choice goes with: its own, or the household's while it may use it */
+const keyOf = (row: ProfileAiRow): string | undefined =>
+  (row.key_from === 'household' ? householdKeyFor(row.profile_id, row.provider as CloudProvider) : open(row.key_sealed));
+
 /** Where the profile's AI requests go (undefined: the AI on this computer, or a key that can't be read) */
 export function cloudRoute(profileId: string): CloudRoute | undefined {
   const row = profileAiRow(profileId);
   if (!row) return undefined;
-  const key = open(row.key_sealed);
+  const key = keyOf(row);
   if (key === undefined) return undefined;
   return { profileId, provider: row.provider as CloudProvider, model: row.model, key };
 }
@@ -50,24 +64,42 @@ export const cloudBusy = (profileId: string, at = Date.now()): boolean => (busyU
  */
 export function cloudReady(profileId: string, at = Date.now()): boolean {
   const row = profileAiRow(profileId);
-  if (!row || open(row.key_sealed) === undefined || cloudBusy(profileId, at)) return false;
+  if (!row || keyOf(row) === undefined || cloudBusy(profileId, at)) return false;
   return !row.problem || !row.problem_at || at - Date.parse(row.problem_at) >= KEY_PAUSE_MS;
 }
 
 /** What Profilo shows of a profile's AI: never the key, only its last characters */
 export function profileAiView(profileId: string, at = new Date()): ProfileAi {
   const row = profileAiRow(profileId);
+  const household = householdAiRow('anthropic');
   const monthStart = `${localDay(at).slice(0, 7)}-01`;
+  const fromHousehold = row?.key_from === 'household';
   return {
     cloud: row
       ? {
           provider: row.provider as CloudProvider,
           model: row.model,
-          keyHint: row.key_hint,
-          problem: open(row.key_sealed) === undefined ? KEY_LOST : row.problem,
+          keyFrom: fromHousehold ? 'household' : 'own',
+          keyHint: fromHousehold ? household?.key_hint ?? '' : row.key_hint,
+          problem: keyOf(row) === undefined ? (fromHousehold ? HOUSEHOLD_KEY_LOST : KEY_LOST) : row.problem,
         }
       : null,
+    household: household !== undefined && householdGranted(profileId),
     usage: { month: aiUsageOf(profileId, monthStart), total: aiUsageOf(profileId) },
+  };
+}
+
+/** Impostazioni → «AI su internet»: the household's key (never itself) and every profile, by name, with its leave */
+export function householdAiView(profiles: readonly { id: string; name: string }[]): HouseholdAi {
+  const row = householdAiRow('anthropic');
+  const grants = householdGrants();
+  return {
+    key: row
+      ? { provider: 'anthropic', keyHint: row.key_hint, problem: open(row.key_sealed) === undefined ? HOUSEHOLD_KEY_LOST : null }
+      : null,
+    profiles: profiles.map((p) => ({
+      id: p.id, name: p.name, granted: grants.has(p.id), using: profileAiRow(p.id)?.key_from === 'household',
+    })),
   };
 }
 
@@ -75,17 +107,19 @@ export function profileAiView(profileId: string, at = new Date()): ProfileAi {
 export function cloudAiStatus(profiles: readonly { id: string; name: string }[], at = new Date()): CloudAiStatus[] {
   return profiles.flatMap((p) => {
     const { cloud, usage } = profileAiView(p.id, at);
-    return cloud ? [{ profileId: p.id, name: p.name, model: cloud.model, ...usage, problem: cloud.problem }] : [];
+    return cloud
+      ? [{ profileId: p.id, name: p.name, model: cloud.model, household: cloud.keyFrom === 'household', ...usage, problem: cloud.problem }]
+      : [];
   });
 }
 
 /** The last 4 characters of a key, to recognise it in Profilo */
 export const keyHint = (key: string): string => `…${key.slice(-4)}`;
 
-/** The key a request went with is still the one saved for the profile (not changed nor removed meanwhile) */
-function stillSaved(route: CloudRoute): boolean {
+/** The key a request goes with is still the one the profile goes with (not changed nor removed meanwhile) */
+export function stillSaved(route: CloudRoute): boolean {
   const row = profileAiRow(route.profileId);
-  return row !== undefined && open(row.key_sealed) === route.key;
+  return row !== undefined && keyOf(row) === route.key;
 }
 
 /**

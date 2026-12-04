@@ -3,9 +3,9 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
-import type { ProfileAi } from '../../../shared/cloudAi.ts';
+import type { HouseholdAi, ProfileAi } from '../../../shared/cloudAi.ts';
 import { costOf, monthlyEstimate } from '../../../shared/cloudAi.ts';
-import type { Profile } from '../../../shared/types.ts';
+import type { Profile, Status } from '../../../shared/types.ts';
 
 // The AI on the internet a profile can choose (#17): the sealed key, the requests Claude gets, its errors, the
 // routes of «Quale AI usa», and the profile's work going to it. Claude is always a fake: no request leaves the
@@ -21,7 +21,7 @@ const { config } = await import('../src/config.ts');
 const { open, seal } = await import('../src/secretBox.ts');
 const { askClaude, claude, claudeError, claudeRequest, claudeSchema } = await import('../src/claude.ts');
 type ClaudeClient = import('../src/claude.ts').ClaudeClient;
-const { CloudBusyError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
+const { CloudBusyError, CloudChangedError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
 const { BUSY_PAUSE_MS, cloudReady, cloudRoute, KEY_PAUSE_MS } = await import('../src/cloudAi.ts');
 const { aiNotReady, askJson, scoreJob, withLlm, withProfileLlm } = await import('../src/scorer.ts');
 const db = await import('../src/db.ts');
@@ -241,7 +241,7 @@ describe('«Quale AI usa» in Profilo', async () => {
   it('starts with the AI on this computer', async () => {
     const r = await ai('GET');
     assert.equal(r.statusCode, 200);
-    assert.deepEqual(r.json<ProfileAi>(), { cloud: null, usage: { month: { calls: 0, cost: 0 }, total: { calls: 0, cost: 0 } } });
+    assert.deepEqual(r.json<ProfileAi>(), { cloud: null, household: false, usage: { month: { calls: 0, cost: 0 }, total: { calls: 0, cost: 0 } } });
   });
 
   it('refuses a model not in the list, a missing key and one that does not look like Anthropic\'s', async () => {
@@ -266,7 +266,7 @@ describe('«Quale AI usa» in Profilo', async () => {
     const r = await ai('PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: `  ${KEY}  ` });
     assert.equal(r.statusCode, 200);
     assert.ok(!r.body.includes(KEY));
-    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyHint: '…Wxyz', problem: null });
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyFrom: 'own', keyHint: '…Wxyz', problem: null });
     const row = db.profileAiRow(id)!;
     assert.ok(!row.key_sealed.includes(KEY));
     assert.equal(open(row.key_sealed), KEY);
@@ -411,6 +411,195 @@ describe('when the AI on the internet fails, or a fallback model answers', async
     // Sonnet at its price; a model not in the list at the chosen one's (Haiku)
     const expected = costOf('claude-sonnet-5-5', tokens) + costOf('claude-haiku-5-5', tokens);
     assert.ok(Math.abs(total.cost - before.cost - expected) < 1e-9, `${total.cost - before.cost} vs ${expected}`);
+  });
+});
+
+describe('the household\'s key (#133): set by an admin, for the profiles the admin lets use it', async () => {
+  const make = async (name: string) =>
+    (await local({ method: 'POST', url: '/api/profiles', payload: { name, town: 'Borgo di Prova', queries: ['segretario'] } })).json<Profile>().id;
+  const bea = await make('Bea Prova');
+  const cris = await make('Cris Prova');
+  const HOUSE_KEY = `sk-ant-api03-${'h'.repeat(40)}Casa`;
+  const NEW_HOUSE_KEY = `sk-ant-api03-${'n'.repeat(40)}Nuov`;
+  const household = (method: 'GET' | 'PUT' | 'DELETE', payload?: object) =>
+    local({ method, url: '/api/household-ai', ...(payload && { payload }) });
+  const grant = async (id: string, granted: boolean) =>
+    (await local({ method: 'PUT', url: `/api/household-ai/profiles/${id}`, payload: { granted } })).json<HouseholdAi>();
+  const ai = (id: string, method: 'GET' | 'PUT' | 'DELETE', payload?: object) =>
+    local({ method, url: `/api/profiles/${id}/ai`, ...(payload && { payload }) });
+  const useHousehold = (id: string) => ai(id, 'PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', household: true });
+  const ask = (id: string) => withProfileLlm(id, { priority: 'user' }, () => askJson('s', 'u', 'x', { type: 'object' }));
+
+  it('starts with none, and lists every profile by name, none allowed', async () => {
+    const v = (await household('GET')).json<HouseholdAi>();
+    assert.equal(v.key, null);
+    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: false });
+  });
+
+  it('is checked with Anthropic, kept sealed, and shown only by its last characters', async () => {
+    const { seen, failCheck } = fakeClaude();
+    assert.equal((await household('PUT', { provider: 'anthropic', key: 'abc123' })).statusCode, 400);
+    failCheck(authError());
+    assert.match((await household('PUT', { provider: 'anthropic', key: HOUSE_KEY })).json<{ error: string }>().error, /non accetta la chiave/);
+    assert.equal(db.householdAiRow('anthropic'), undefined);
+    failCheck(undefined);
+    const r = await household('PUT', { provider: 'anthropic', key: ` ${HOUSE_KEY} ` });
+    assert.equal(r.statusCode, 200);
+    assert.ok(!r.body.includes(HOUSE_KEY));
+    assert.deepEqual(r.json<HouseholdAi>().key, { provider: 'anthropic', keyHint: '…Casa', problem: null });
+    assert.ok(!db.householdAiRow('anthropic')!.key_sealed.includes(HOUSE_KEY));
+    assert.equal(open(db.householdAiRow('anthropic')!.key_sealed), HOUSE_KEY);
+    assert.deepEqual(seen.checked, ['Casa:claude-haiku-5-5', 'Casa:claude-haiku-5-5']);
+  });
+
+  it('is offered in Profilo only to the profiles the admin lets use it', async () => {
+    fakeClaude();
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, false);
+    const refused = await useHousehold(bea);
+    assert.equal(refused.statusCode, 400);
+    assert.match(refused.json<{ error: string }>().error, /chiave di casa/);
+    assert.equal(db.profileAiRow(bea), undefined);
+    assert.equal((await grant(bea, true)).profiles.find((p) => p.id === bea)?.granted, true);
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, true);
+    assert.equal((await ai(cris, 'GET')).json<ProfileAi>().household, false);
+    // Allowed is not chosen: the profile still uses the AI on this computer
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().cloud, null);
+  });
+
+  it('chosen by a profile, carries its work and is counted for it; changing the model keeps it', async () => {
+    const { seen } = fakeClaude();
+    const r = await useHousehold(bea);
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyFrom: 'household', keyHint: '…Casa', problem: null });
+    assert.equal(db.profileAiRow(bea)!.key_sealed, '', 'the profile keeps no copy of the household\'s key');
+    await ask(bea);
+    assert.deepEqual(seen.keys, [HOUSE_KEY]);
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().usage.total.calls, 1);
+    const sonnet = await ai(bea, 'PUT', { provider: 'anthropic', model: 'claude-sonnet-5-5' });
+    assert.equal(sonnet.json<ProfileAi>().cloud?.keyFrom, 'household');
+    assert.equal(sonnet.json<ProfileAi>().cloud?.model, 'claude-sonnet-5-5');
+    // Stato and Impostazioni say whose key
+    const status = (await local({ method: 'GET', url: '/api/status' })).json<Status>();
+    assert.equal(status.cloudAi.find((c) => c.profileId === bea)?.household, true);
+    assert.equal((await household('GET')).json<HouseholdAi>().profiles.find((p) => p.id === bea)?.using, true);
+  });
+
+  it('a new household key carries the work at once, and forgets what the old one met', async () => {
+    fakeClaude(() => authError());
+    await assert.rejects(ask(bea), CloudKeyError);
+    assert.match((await ai(bea, 'GET')).json<ProfileAi>().cloud?.problem ?? '', /non accetta la chiave/);
+    assert.equal(cloudReady(bea), false);
+    const { seen } = fakeClaude();
+    await household('PUT', { provider: 'anthropic', key: NEW_HOUSE_KEY });
+    assert.equal(cloudReady(bea), true);
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().cloud?.problem, null);
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().cloud?.keyHint, '…Nuov');
+    await ask(bea);
+    assert.deepEqual(seen.keys, [NEW_HOUSE_KEY]);
+  });
+
+  it('a profile can go to a key of its own and back; leaving Claude keeps the household\'s key', async () => {
+    fakeClaude();
+    const own = await ai(bea, 'PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: KEY });
+    assert.equal(own.json<ProfileAi>().cloud?.keyFrom, 'own');
+    assert.equal(open(db.profileAiRow(bea)!.key_sealed), KEY);
+    const back = await useHousehold(bea);
+    assert.equal(back.json<ProfileAi>().cloud?.keyFrom, 'household');
+    assert.equal(db.profileAiRow(bea)!.key_sealed, '', 'its own key is gone');
+    await ai(bea, 'DELETE');
+    assert.equal(db.profileAiRow(bea), undefined);
+    assert.ok(db.householdAiRow('anthropic'));
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, true);
+  });
+
+  it('taking the leave away puts a profile that used it back on the AI on this computer; an own key stays', async () => {
+    fakeClaude();
+    await useHousehold(bea);
+    await grant(cris, true);
+    await ai(cris, 'PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: OTHER_KEY });
+    const v = await grant(bea, false);
+    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: false });
+    assert.equal(db.profileAiRow(bea), undefined);
+    assert.equal(cloudRoute(bea), undefined);
+    await grant(cris, false);
+    assert.equal(cloudRoute(cris)?.key, OTHER_KEY);
+    assert.equal((await local({ method: 'PUT', url: '/api/household-ai/profiles/nessuno00001', payload: { granted: true } })).statusCode, 404);
+    assert.equal((await local({ method: 'PUT', url: `/api/household-ai/profiles/${bea}`, payload: { granted: 'sì' } })).statusCode, 400);
+  });
+
+  it('removing it puts every profile that used it back on the AI on this computer', async () => {
+    fakeClaude();
+    await grant(bea, true);
+    await useHousehold(bea);
+    const r = (await household('DELETE')).json<HouseholdAi>();
+    assert.equal(r.key, null);
+    assert.equal(db.householdAiRow('anthropic'), undefined);
+    assert.equal(db.profileAiRow(bea), undefined);
+    assert.equal(db.profileAiRow(cris)?.key_from, 'own');
+    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, false, 'the leave stays, but there is no key');
+  });
+
+  it('says when it can\'t be read on this computer, and is then not used', async () => {
+    db.saveHouseholdAi('anthropic', 'v1.AAAA.BBBB.CCCC', '…Rott');
+    db.saveProfileAi(bea, 'anthropic', 'claude-haiku-5-5', 'household');
+    assert.match((await household('GET')).json<HouseholdAi>().key?.problem ?? '', /non si può leggere/);
+    assert.match((await ai(bea, 'GET')).json<ProfileAi>().cloud?.problem ?? '', /chiave di casa non si può leggere/);
+    assert.equal(cloudRoute(bea), undefined);
+    assert.equal(cloudReady(bea), false);
+    assert.equal((await ai(bea, 'PUT', { provider: 'anthropic', model: 'claude-opus-5-5' })).statusCode, 400);
+    await household('DELETE');
+  });
+
+  it('is not saved when the leave goes while Anthropic checks it, and work under way then sends nothing more', async () => {
+    fakeClaude();
+    await household('PUT', { provider: 'anthropic', key: HOUSE_KEY });
+    await grant(bea, true);
+    // The check takes a moment: the admin takes the leave away meanwhile
+    let reached!: () => void;
+    let release!: () => void;
+    const atCheck = new Promise<void>((r) => {
+      reached = r;
+    });
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const base = claude.client;
+    claude.client = (key) => {
+      const c = base(key);
+      return {
+        ...c,
+        models: {
+          retrieve: async (model) => {
+            reached();
+            await gate;
+            return c.models.retrieve(model);
+          },
+        },
+      };
+    };
+    const pending = useHousehold(bea);
+    await atCheck;
+    await grant(bea, false);
+    release();
+    const r = await pending;
+    assert.equal(r.statusCode, 409);
+    assert.equal(db.profileAiRow(bea), undefined, 'the leave taken away stays taken away');
+    // A posting being judged when the leave goes: its next request doesn't leave
+    fakeClaude();
+    await grant(bea, true);
+    await useHousehold(bea);
+    const { seen } = fakeClaude();
+    await assert.rejects(withProfileLlm(bea, { priority: 'user' }, async () => {
+      await grant(bea, false);
+      return askJson('s', 'u', 'x', { type: 'object' });
+    }), CloudChangedError);
+    assert.equal(seen.requests.length, 0);
+  });
+
+  it('a deleted profile takes its leave with it', async () => {
+    await grant(cris, true);
+    assert.equal((await local({ method: 'DELETE', url: `/api/profiles/${cris}` })).statusCode, 200);
+    assert.equal(db.householdGranted(cris), false);
   });
 });
 

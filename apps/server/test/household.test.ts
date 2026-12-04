@@ -196,6 +196,8 @@ describe('people and what they may do', () => {
     for (const [method, url] of [
       ['GET', '/api/settings'], ['PUT', '/api/settings'], ['GET', '/api/models'], ['POST', '/api/models/download'], ['POST', '/api/poll'],
       ['GET', '/api/companies/refresh'], ['GET', '/api/users'], ['PUT', `/api/users/${admin.id}`], ['PUT', '/api/profiles/aaa000000001/owner'],
+      ['GET', '/api/household-ai'], ['PUT', '/api/household-ai'], ['DELETE', '/api/household-ai'],
+      ['PUT', '/api/household-ai/profiles/aaa000000001'],
     ] as [Method, string][]) {
       const r = await call(method, url, { cookie: memberCookie, body: method === 'GET' ? undefined : {} });
       assert.equal(r.statusCode, 403, `${method} ${url}`);
@@ -214,7 +216,7 @@ describe('people and what they may do', () => {
     assert.ok(people.find((p) => p.id === admin.id)!.profileIds.includes(id));
   });
 
-  it('deletes the key of the AI on the internet when a profile changes hands, not when it stays', async () => {
+  it('puts a profile back on the AI on this computer when it changes hands, not when it stays', async () => {
     const r = await call('POST', '/api/profiles', { body: { name: 'Noa Prova', town: 'Rho', queries: ['commesso'] }, cookie: memberCookie });
     const id = r.json<Profile>().id;
     db.saveProfileAi(id, 'anthropic', 'claude-haiku-5-5', { sealed: 'v1.a.b.c', hint: '…Wxyz' });
@@ -223,7 +225,25 @@ describe('people and what they may do', () => {
     assert.ok(db.profileAiRow(id));
     // The key was the member's, paid with their credit: it doesn't pass to the admin with the profile
     const moved = await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: admin.id }, cookie: adminCookie });
-    assert.deepEqual(moved.json(), { ok: true, aiKeyDeleted: true });
+    assert.deepEqual(moved.json(), { ok: true, aiOff: 'own' });
+    assert.equal(db.profileAiRow(id), undefined);
+    // With the household's key: the choice was the previous person's, for this CV. The leave to use it stays.
+    db.setHouseholdGrant(id, true);
+    db.saveProfileAi(id, 'anthropic', 'claude-haiku-5-5', 'household');
+    const back = await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: member.id }, cookie: adminCookie });
+    assert.deepEqual(back.json(), { ok: true, aiOff: 'household' });
+    assert.equal(db.profileAiRow(id), undefined);
+    assert.equal(db.householdGranted(id), true);
+  });
+
+  it('puts the profiles of a person removed back on the AI on this computer', async () => {
+    const ivo = (await call('POST', '/api/users', { body: { name: 'Ivo Prova', role: 'member' }, cookie: adminCookie })).json<Person>();
+    const id = (await call('POST', '/api/profiles', { body: { name: 'Ivo Prova', town: 'Rho', queries: ['commesso'] }, cookie: adminCookie }))
+      .json<Profile>().id;
+    await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: ivo.id }, cookie: adminCookie });
+    db.saveProfileAi(id, 'anthropic', 'claude-haiku-5-5', { sealed: 'v1.a.b.c', hint: '…Wxyz' });
+    assert.equal((await call('DELETE', `/api/users/${ivo.id}`, { cookie: adminCookie })).statusCode, 200);
+    assert.equal(db.ownerOf(id), null);
     assert.equal(db.profileAiRow(id), undefined);
   });
 

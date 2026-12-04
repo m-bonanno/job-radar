@@ -26,8 +26,8 @@ export function visibleProfiles(person: Person | undefined, profiles: Profile[])
   return profiles.filter((p) => mine.has(p.id));
 }
 
-/** Admins only (access.ts), and about any profile: whose it is */
-const ANY_PROFILE = new Set(['PUT /api/profiles/:id/owner']);
+/** Admins only (access.ts), and about any profile: whose it is, and whether it may use the household's key */
+const ANY_PROFILE = new Set(['PUT /api/profiles/:id/owner', 'PUT /api/household-ai/profiles/:profileId']);
 
 /** The values a request gives for a profile, wherever it names one (a value may be of any type: it comes from outside) */
 function namedProfiles(req: FastifyRequest): unknown[] {

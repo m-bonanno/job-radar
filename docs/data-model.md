@@ -128,6 +128,7 @@ To change the schema, or to update stored rows once:
 | 15 | the people of the household, their sessions and whose each profile is |
 | 16 | reports of a wrong workplace, distance or bus time, with what the app used |
 | 17 | the AI on the internet a profile can choose, its calls, and the model behind each score |
+| 18 | a household key for the AI on the internet, and the profiles an admin lets use it |
 
 <!-- end generated:migrations -->
 
@@ -448,11 +449,12 @@ Indexes: `place_reports_profile` (profile_id, job_id).
 | `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | A profile that chose the AI on the internet (`cloudAi.ts`); a profile without a row uses the AI on this computer |
 | `provider` | TEXT, not null | Whose AI: `anthropic` (Claude) |
 | `model` | TEXT, not null | The model chosen, one of `CLOUD_MODELS` in [`shared/cloudAi.ts`](../shared/cloudAi.ts) |
-| `key_sealed` | TEXT, not null | The person's API key, sealed with AES-256-GCM (`secretBox.ts`) by a key kept in `private/.secret-box.key`, never in the database or its copies; never sent to the browser |
-| `key_hint` | TEXT, not null | The key's last 4 characters, to recognise it in Profilo |
+| `key_sealed` | TEXT, not null | The person's API key, sealed with AES-256-GCM (`secretBox.ts`) by a key kept in `private/.secret-box.key`, never in the database or its copies; never sent to the browser. Empty with the household's key |
+| `key_hint` | TEXT, not null | The key's last 4 characters, to recognise it in Profilo (empty with the household's key: Profilo shows that one's) |
 | `problem` | TEXT | Why the last call failed because of the key, the credit or the model (Italian, shown in Profilo and Stato); the profile's work waits 30 minutes before one more try. NULL: it works |
 | `problem_at` | TEXT | When that happened |
 | `updated_at` | TEXT, not null | When the model or the key last changed |
+| `key_from` | TEXT, not null, default 'own' | Whose key the requests go with: `own` (the one in `key_sealed`) or `household` (the one in `household_ai`, while the profile is in `household_ai_grants`) |
 
 ### `ai_usage`
 
@@ -470,5 +472,27 @@ AI on this computer, and go with the profile.
 | `cache_read` | INTEGER, not null, default 0 | Input tokens read from the prompt cache (the instructions, the profile and the CV, sent again for each posting) |
 | `cache_write` | INTEGER, not null, default 0 | Input tokens written to the prompt cache |
 | `cost` | REAL, not null, default 0 | What they cost in US dollars, at the list prices in `shared/cloudAi.ts` |
+
+### `household_ai`
+
+The household's key for the AI on the internet, set by an admin in Impostazioni → «AI su internet» (#133). Deleted,
+the profiles that used it go back to the AI on this computer.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `provider` | TEXT, primary key | Whose AI the key is for: `anthropic` (Claude) |
+| `key_sealed` | TEXT, not null | The key, sealed as in `profile_ai`; never sent to the browser |
+| `key_hint` | TEXT, not null | Its last 4 characters, shown in Impostazioni and in the Profilo of the profiles that use it |
+| `updated_at` | TEXT, not null | When it was last set |
+
+### `household_ai_grants`
+
+The profiles an admin lets use the household's key. Allowed is not chosen: each profile still chooses it in Profilo.
+Taken away, a profile that used it goes back to the AI on this computer.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | The profile allowed; deleted with it |
+| `granted_at` | TEXT, not null | When the admin allowed it |
 
 <!-- end generated:schema -->

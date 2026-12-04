@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dollars, keyError, modelName, modelOptions, ownerSaved, usageLine } from '../src/lib/cloudAi.ts';
+import {
+  dollars, grantSaved, householdRemoveText, keyError, keyText, modelName, modelOptions, namesText, ownerSaved, usageLine,
+} from '../src/lib/cloudAi.ts';
 
-// «Quale AI usa» in Profilo and «AI su internet» in Stato: the words and numbers shown. Invented keys only.
+// «Quale AI usa» in Profilo, «AI su internet» in Stato and Impostazioni: the words and numbers shown. Invented keys only.
 
 describe('the AI on the internet, as Profilo and Stato say it', () => {
   it('writes dollars as Italians do, and a tiny cost as such', () => {
@@ -35,8 +37,37 @@ describe('the AI on the internet, as Profilo and Stato say it', () => {
       'Questo mese 120 richieste, circa 1,23 $ (in tutto 300 richieste, circa 3,10 $).');
   });
 
-  it('says when a profile that changed hands lost its key', () => {
-    assert.equal(ownerSaved('Profilo Prova', false), 'Salvato.');
-    assert.match(ownerSaved('Profilo Prova', true), /^Salvato\. Il profilo Profilo Prova usava l'AI su internet .*la chiave è cancellata/);
+  it('says when a profile that changed hands went back to the AI on this computer', () => {
+    assert.equal(ownerSaved('Profilo Prova', undefined), 'Salvato.');
+    assert.match(ownerSaved('Profilo Prova', 'own'), /^Salvato\. Il profilo Profilo Prova usava l'AI su internet .*la chiave è cancellata/);
+    const household = ownerSaved('Profilo Prova', 'household');
+    assert.match(household, /con la chiave di casa: ora valuta l'AI di questo computer/);
+    assert.doesNotMatch(household, /cancellata/);
+  });
+
+  it('says whose key a profile uses', () => {
+    assert.equal(keyText({ keyFrom: 'own', keyHint: '…Wxyz' }), 'con la chiave …Wxyz');
+    assert.equal(keyText({ keyFrom: 'household', keyHint: '…Casa' }), 'con la chiave di casa (…Casa)');
+  });
+});
+
+describe('the household\'s key, as Impostazioni says it', () => {
+  it('names the profiles as Italians list them', () => {
+    assert.equal(namesText([]), '');
+    assert.equal(namesText(['Alex']), 'Alex');
+    assert.equal(namesText(['Alex', 'Bea']), 'Alex e Bea');
+    assert.equal(namesText(['Alex', 'Bea', 'Cris']), 'Alex, Bea e Cris');
+  });
+
+  it('asks before removing it, naming the profiles that go back to the AI on this computer', () => {
+    assert.equal(householdRemoveText([]), 'La chiave di casa viene cancellata da questo computer. Sicuro?');
+    assert.match(householdRemoveText(['Alex Prova']), /e il profilo Alex Prova torna all'AI di questo computer\. Sicuro\?$/);
+    assert.match(householdRemoveText(['Alex Prova', 'Bea Prova']), /e i profili Alex Prova e Bea Prova tornano all'AI/);
+  });
+
+  it('says what a profile may do once allowed, and what happens when the leave goes', () => {
+    assert.match(grantSaved('Alex Prova', true, false), /ora può scegliere la chiave di casa, in Profilo/);
+    assert.equal(grantSaved('Alex Prova', false, false), 'Il profilo Alex Prova non può più usare la chiave di casa.');
+    assert.match(grantSaved('Alex Prova', false, true), /ora valuta l'AI di questo computer\.$/);
   });
 });

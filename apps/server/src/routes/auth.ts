@@ -174,7 +174,17 @@ export function authRoutes(app: FastifyInstance): void {
     const off = offUnlessHousehold(reply);
     if (off) return off;
     if (!person(req.params.id)) return reply.code(404).send({ error: 'Persona non trovata' });
+    const theirs = peopleWithProfiles().find((p) => p.id === req.params.id)?.profileIds ?? [];
     if (!removePerson(req.params.id)) return reply.code(409).send({ error: 'Serve almeno una persona che amministra Job Radar' });
+    // Their profiles become nobody's: the AI on the internet was their choice (and their own key, their credit), so
+    // the profiles go back to the AI on this computer, as when a profile changes hands
+    const backHome = theirs.filter((id) => profileAiRow(id) !== undefined);
+    for (const id of backHome) clearProfileAi(id);
+    if (backHome.length) {
+      log(`[ai] person removed: ${backHome.length} profile(s) back on the AI of this computer`);
+      wakeScorer();
+      broadcast('status', {});
+    }
     return { ok: true as const };
   });
 
@@ -187,14 +197,17 @@ export function authRoutes(app: FastifyInstance): void {
     if (userId !== null && typeof userId !== 'string') return reply.code(400).send({ error: 'Persona non valida' });
     const before = ownerOf(req.params.id);
     if (!setOwner(req.params.id, userId)) return reply.code(400).send({ error: 'Persona non trovata' });
-    // The key of the AI on the internet is the person's who entered it, paid with their credit: it doesn't pass
-    // with the profile. The profile goes back to the AI on this computer until the new person enters their own.
-    if (before !== userId && profileAiRow(req.params.id)) {
+    // The AI on the internet was the previous person's choice for this profile's CV, and its own key is theirs, paid
+    // with their credit: neither passes with the profile. It goes back to the AI on this computer until the new person
+    // chooses (the household's key stays, and so does the admin's leave to use it).
+    const ai = before !== userId ? profileAiRow(req.params.id) : undefined;
+    if (ai) {
       clearProfileAi(req.params.id);
-      log(`[ai] profile ${req.params.id} changed hands: its key of the AI on the internet deleted`);
+      const from = ai.key_from === 'household' ? 'household' as const : 'own' as const;
+      log(`[ai] profile ${req.params.id} changed hands: back on the AI of this computer${from === 'own' ? ', its key deleted' : ''}`);
       wakeScorer();
       broadcast('status', {});
-      return { ok: true as const, aiKeyDeleted: true as const };
+      return { ok: true as const, aiOff: from };
     }
     return { ok: true as const };
   });

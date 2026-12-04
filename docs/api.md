@@ -67,8 +67,12 @@ not a public API and may change in any release. The tables below are **generated
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
 | `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
-| `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed |
-| `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: the key is deleted |
+| `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed; or the household's key, when an admin lets the profile use it |
+| `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: its own key is deleted (the household's stays) |
+| `GET /api/household-ai` | — | — | `HouseholdAi` | Impostazioni → «AI su internet» (admins only): the household's key (never itself) and every profile's leave |
+| `PUT /api/household-ai` | — | `provider: CloudProvider; key: string` | `HouseholdAi` | The household's key, checked with the provider, then kept sealed; it replaces the one before |
+| `DELETE /api/household-ai` | — | — | `HouseholdAi` | The household's key deleted: the profiles that used it go back to the AI on this computer |
+| `PUT /api/household-ai/profiles/:profileId` | — | `granted: boolean` | `HouseholdAi` | Let a profile use the household's key, or no longer (admins only, any profile): then it goes back to the AI on this computer |
 
 ### Jobs (routes/matches.ts)
 
@@ -131,8 +135,8 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/users` | — | — | `Household` | «Persone» (admins only): everyone with the profiles that are theirs, and every profile's name |
 | `POST /api/users` | — | `name: string; role: UserRole` | `PersonDetail` | — |
 | `PUT /api/users/:id` | — | `name?: string; role?: UserRole; clearPin?: boolean` | `PersonDetail` | clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one |
-| `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's (the last admin can't be removed) |
-| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true; aiKeyDeleted?: true }` | aiKeyDeleted: the profile used the AI on the internet, and the key (the previous person's) was deleted |
+| `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's and use the AI on this computer (the last admin can't be removed) |
+| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true; aiOff?: CloudKeyFrom }` | aiOff: the profile used the AI on the internet and went back to the AI on this computer, as the new person didn't choose it: with its own key ('own', the previous person's, deleted) or the household's |
 
 <!-- end generated:api-routes -->
 
