@@ -93,7 +93,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
 | `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
-| `config.ts` | `.env` and defaults; the version (from `APP_VERSION` or the latest git tag) |
+| `config.ts` | `.env` and defaults; where the files are (`JOB_RADAR_HOME`, else the repository); the version (from `APP_VERSION` or the latest git tag) |
 | `pipeline.ts` | Polling, the scorer loop, alerts, daily maintenance, the activity strip |
 | `progress.ts` | The AI's rounds, for the progress bar (pure) |
 | `status.ts` | What «Stato» shows |
@@ -189,5 +189,7 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 
 - `deploy/`: `llm-router.sh` for the AI container; the systemd user units and `install.sh` are no longer maintained.
 - `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
-  (pre-commit and CI), `docs.ts` (`npm run docs`).
+  (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
+  packages in one file, `dist/server/job-radar.mjs`, with the web page in `dist/server/web`, for the installer of
+  #113; `test/bundle.test.ts` starts it in an empty folder).
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

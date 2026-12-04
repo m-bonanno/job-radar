@@ -17,11 +17,12 @@ under each table and the «Meaning» column are written by hand, and the script 
 | Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
 | CV copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles' CVs, once a day, the last 7 (the profiles are in the database copies) |
 | Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
-| AI models | `models/` (or `LLM_MODELS_DIR`) | GGUF files downloaded from the app |
+| AI models | `models/` (Docker: `LLM_MODELS_DIR`; without Docker: `MODELS_DIR`) | GGUF files downloaded from the app |
 | Keys and secrets | `.env`, and the `settings` table for keys set in the app | Never sent back to the browser |
 
 `private/`, `data/`, `models/` and `.env` are git-ignored and are never copied into the Docker image (they are
-mounted).
+mounted). They are in the project folder, or all in `JOB_RADAR_HOME` when it is set (an installed app's own folder;
+`DATA_DIR`, `PRIVATE_DIR` and `MODELS_DIR` move one each): [Install → The `.env` file](install.md#the-env-file).
 
 ## The entities
 

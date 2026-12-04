@@ -161,6 +161,8 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
 | `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
 | `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |
+| `JOB_RADAR_HOME` | Without Docker: one folder for `.env`, `data/`, `private/` and `models/` (default: the project folder). Set it in the environment, not in `.env`, which is inside it |
+| `DATA_DIR`, `PRIVATE_DIR`, `MODELS_DIR`, `WEB_DIST` | Without Docker: one of those folders elsewhere, or the built web page (the one-file server of `npm run bundle:server` finds it beside itself; there `WEB_DIST` comes from the environment only) |
 
 ## Backups and moving
 

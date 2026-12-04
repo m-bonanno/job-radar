@@ -14,11 +14,18 @@ if (process.env.NODE_TEST_CONTEXT && process.env.NODE_ENV !== 'test') {
   throw new Error('Test run without test/setup.ts: use npm test, or node --import ./test/setup.ts --test <file>');
 }
 
-const envFile = resolve(ROOT, '.env');
+const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
+
+/**
+ * The folder the app keeps its own files in: `.env`, `data/`, `private/` and `models/`. JOB_RADAR_HOME moves them
+ * all (an installed app keeps them in the person's app-data folder, #113); DATA_DIR, PRIVATE_DIR and MODELS_DIR
+ * move one. Without it, the repository's root, as always. Only from the environment: the .env is inside it.
+ */
+export const HOME = env('JOB_RADAR_HOME') ? resolve(env('JOB_RADAR_HOME')!) : ROOT;
+
+const envFile = resolve(HOME, '.env');
 // Tests (NODE_ENV=test, set by test/setup.ts) never read the real keys
 if (process.env.NODE_ENV !== 'test' && existsSync(envFile)) process.loadEnvFile(envFile);
-
-const env = (key: string): string | undefined => process.env[key]?.trim() || undefined;
 
 /** Integer setting: the default when missing or not a number, then clamped to [min, max] */
 function intEnv(key: string, fallback: number, min: number, max: number): number {
@@ -55,14 +62,15 @@ export const config = {
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
   allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   // PRIVATE_DIR: another folder for CVs (the demo uses a scratch one)
-  privateDir: env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(ROOT, 'private'),
+  privateDir: env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(HOME, 'private'),
   // Where older releases kept the profiles, one file each: read once, at the start, to move them into the database
-  profilesDir: resolve(env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(ROOT, 'private'), 'profiles'),
+  profilesDir: resolve(env('PRIVATE_DIR') ? resolve(env('PRIVATE_DIR')!) : resolve(HOME, 'private'), 'profiles'),
   // DATA_DIR: another database folder (the eval and tests use a scratch one)
-  dataDir: env('DATA_DIR') ? resolve(env('DATA_DIR')!) : resolve(ROOT, 'data'),
-  // GGUF models downloaded from the app, served by llama-server in router mode (Docker setup)
-  modelsDir: resolve(ROOT, 'models'),
-  webDist: resolve(ROOT, 'apps/web/dist'),
+  dataDir: env('DATA_DIR') ? resolve(env('DATA_DIR')!) : resolve(HOME, 'data'),
+  // GGUF models downloaded from the app, served by llama-server in router mode (Docker setup); MODELS_DIR: elsewhere
+  modelsDir: env('MODELS_DIR') ? resolve(env('MODELS_DIR')!) : resolve(HOME, 'models'),
+  // The built web page; WEB_DIST: elsewhere (the one-file server, scripts/bundle-server.ts, ships it beside itself)
+  webDist: env('WEB_DIST') ? resolve(env('WEB_DIST')!) : resolve(ROOT, 'apps/web/dist'),
   // How often the API sources are polled (hourly by default, to stay within the free quotas);
   // LinkedIn is never polled more than once an hour
   pollMinutes: intEnv('POLL_MINUTES', 60, 5, 24 * 60),

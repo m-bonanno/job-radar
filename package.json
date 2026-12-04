@@ -21,7 +21,8 @@
     "test": "npm test --workspaces",
     "eval": "npm run eval -w apps/server --",
     "demo": "npm run demo -w apps/server --",
-    "docs": "node --disable-warning=ExperimentalWarning scripts/docs.ts"
+    "docs": "node --disable-warning=ExperimentalWarning scripts/docs.ts",
+    "bundle:server": "node --disable-warning=ExperimentalWarning scripts/bundle-server.ts"
   },
   "engines": {
     "node": ">=24.7"
