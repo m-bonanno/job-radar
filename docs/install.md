@@ -150,6 +150,10 @@ stay a week among that run's artifacts.
   of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
 - **Updating:** a new version is a new download for now, as Stato says: install it over the old one, and the files
   above stay. One-click updates are the next step of #113.
+- **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
+  and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
+  and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the
+  files stay in their folder.
 - **Not signed:** Windows SmartScreen asks first («Ulteriori informazioni» → «Esegui comunque»), and so does macOS
   (System Settings → Privacy & Security → «Apri comunque»).
 
