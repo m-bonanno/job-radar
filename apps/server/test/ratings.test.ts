@@ -49,6 +49,9 @@ const { judgeJob, scoreCap, tasteMove } = await import('../src/judge.ts');
 const { jobMessage } = await import('../src/messages.ts');
 const { addManualJob } = await import('../src/manual.ts');
 
+/** Node's warnings while the app is built and runs (Fastify's deprecations among them) */
+const warnings: string[] = [];
+process.on('warning', (w) => warnings.push(`${(w as { code?: string }).code ?? w.name}: ${w.message}`));
 const app = await buildApp();
 await app.ready();
 after(async () => {
@@ -130,6 +133,8 @@ describe('rating postings', () => {
     const back = await call('DELETE', `/api/matches/${profile.id}/${encodeURIComponent(id)}/rating`);
     assert.equal(back.statusCode, 200, back.body);
     assert.equal(back.json<Match>().rating, null);
+    // Set where Fastify 6 still reads it: no deprecation warning
+    assert.deepEqual(warnings.filter((w) => w.startsWith('FST')), []);
   });
 
   it('refuses stars out of 1-5, an unknown chip, a long note, and no stars on a posting that is not hidden', async () => {
