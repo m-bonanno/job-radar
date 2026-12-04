@@ -38,6 +38,26 @@ describe('onboarding steps', () => {
     assert.equal(off.text, 'Ricevi gli annunci su Telegram');
   });
 
+  it('ask to install Ollama while it never answered, to open it once it did, then to download the model', () => {
+    const install = step(state({ model: false, ollamaOff: 'install' }), 'model');
+    assert.deepEqual(
+      [install.done, install.optional, install.text, install.tab, install.section],
+      [false, false, 'Installa e apri Ollama', 'settings', 'modello'],
+    );
+    assert.match(install.hint, /i passi per questo computer/);
+    const open = step(state({ model: false, ollamaOff: 'open' }), 'model');
+    assert.deepEqual([open.done, open.text], [false, 'Apri Ollama']);
+    assert.match(open.hint, /forse è chiuso/);
+    assert.deepEqual([step(state({ model: false }), 'model').done, step(state({ model: false }), 'model').text], [false, 'Scarica il modello AI']);
+  });
+
+  it('need no model for a profile on the AI on the internet, with or without Ollama', () => {
+    assert.equal(step(state({ model: false, cloudAi: true }), 'model').done, true);
+    assert.equal(step(state({ model: false, cloudAi: true, ollamaOff: 'install' }), 'model').done, true);
+    const steps = onboardingSteps(state({ model: false, cloudAi: true }));
+    assert.equal(onboardingView(steps, false), null, 'nothing left to do');
+  });
+
   it('leave Impostazioni to whoever manages Job Radar: a member sees only the steps in their own Profilo', () => {
     const member = (s: OnboardingState) => onboardingSteps(s, false).map((x) => x.id);
     assert.deepEqual(member(state({ model: false, source: false, telegram: { token: false } })), ['cv', 'home']);

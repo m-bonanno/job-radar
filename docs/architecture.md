@@ -149,7 +149,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `applications.ts` | Applications and their follow-up reminders |
 | `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons (the stars included); buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
-| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's |
+| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's; while Ollama doesn't answer, the system it is to be installed on |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
 | `profileImport.ts` | The profile files of older releases (`private/profiles/`) into the database, once, under random ids |
@@ -175,7 +175,7 @@ invented data.
 | `settings/` | Impostazioni, «Persone» and «AI su internet» (the household's key) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding, sign-in, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding, the steps to install Ollama (`ollama.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

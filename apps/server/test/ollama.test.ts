@@ -79,8 +79,8 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
 
 const { askJson, LlmTransientError, llmHealthy } = await import('../src/scorer.ts');
 const { llmServer, ollamaName, ollamaPull } = await import('../src/llmServer.ts');
-const { OLLAMA_DOWN } = await import('../src/models.ts');
-const { db, getSetting } = await import('../src/db.ts');
+const { hostOs, OLLAMA_DOWN } = await import('../src/models.ts');
+const { db, getSetting, setSetting } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { buildApp } = await import('../src/app.ts');
 type ModelsState = import('../../../shared/types.ts').ModelsState;
@@ -250,15 +250,67 @@ describe('Ollama as the AI server', () => {
     assert.deepEqual(ollama.aborted, ['qwen3.5:9b-q8_0']);
   });
 
-  it('when Ollama is off: not ready, and Modello AI says so instead of «no model»', async () => {
+  it('when Ollama is off (not installed yet, or not open): not ready, and Modello AI says so, for its install steps', async () => {
+    const before = await models();
     ollama.up = false;
-    assert.equal(await llmHealthy(), false);
-    const r = await call('GET', '/api/models');
-    assert.equal(r.statusCode, 503);
-    assert.equal(r.json<{ error: string }>().error, OLLAMA_DOWN);
-    const download = await call('POST', '/api/models/download', { id: 'qwen3.5:9b-q8_0' });
-    assert.equal(download.statusCode, 503);
-    ollama.up = true;
+    try {
+      assert.equal(await llmHealthy(), false);
+      const r = await call('GET', '/api/models');
+      assert.equal(r.statusCode, 200);
+      const state = r.json<ModelsState>();
+      // It answered before (the tests above): installed, now closed
+      assert.deepEqual({ ...state, os: undefined }, {
+        server: 'ollama', off: true, answered: true, os: undefined, models: [], current: null, download: null, freeGb: null,
+      });
+      assert.ok([null, 'windows', 'mac', 'linux'].includes(state.os));
+      // The actions can't be done: they say why; «Annulla» has nothing to stop and shows the page as it is
+      for (const [url, body] of [['/api/models/download', { id: 'qwen3.5:9b-q8_0' }], ['/api/models/select', { id: 'qwen3.5:9b-q8_0' }],
+        ['/api/models/remove', { id: 'qwen3.5:9b-q8_0' }]] as const) {
+        const r = await call('POST', url, body);
+        assert.equal(r.statusCode, 503, url);
+        assert.equal(r.json<{ error: string }>().error, OLLAMA_DOWN, url);
+      }
+      const cancel = await call('POST', '/api/models/cancel');
+      assert.deepEqual([cancel.statusCode, cancel.json<ModelsState>().off], [200, true]);
+      // Never answered here (a new install, Ollama not installed yet)
+      const seen = getSetting('llm:server');
+      db.prepare("DELETE FROM settings WHERE key = 'llm:server'").run();
+      assert.equal((await models()).answered, false);
+      setSetting('llm:server', seen!);
+    } finally {
+      ollama.up = true;
+    }
+    // Open again: «Riprova» finds it at once
+    const back = await models();
+    assert.equal(back.off, false);
+    assert.equal(back.current, before.current);
+    assert.deepEqual(back.models, before.models);
+  });
+
+  it('keeps a download that was running when Ollama went off, so the page can stop it', async () => {
+    await call('POST', '/api/models/download', { id: 'qwen3.5:9b-q8_0' });
+    ollama.up = false;
+    try {
+      const state = await models();
+      assert.deepEqual([state.off, state.download?.id, state.download?.error], [true, 'qwen3.5:9b-q8_0', undefined]);
+      ollama.aborted = [];
+      const cancelled = await call('POST', '/api/models/cancel');
+      assert.equal(cancelled.statusCode, 200);
+      const after = await downloaded();
+      assert.deepEqual([after.off, after.download], [true, null]);
+      assert.deepEqual(ollama.aborted, ['qwen3.5:9b-q8_0']);
+    } finally {
+      ollama.up = true;
+    }
+  });
+
+  it('names the system for the install steps, none inside another (Docker on a Mac runs Linux; WSL)', () => {
+    assert.deepEqual(
+      (['win32', 'darwin', 'linux', 'freebsd'] as const).map((p) => hostOs(p, false)),
+      ['windows', 'mac', 'linux', null],
+    );
+    assert.equal(hostOs('linux', true), null);
+    assert.equal(hostOs('darwin', true), null);
   });
 
   it('is still Ollama at the next start while Ollama is off, and on Ollama\'s port before it ever answered', async () => {

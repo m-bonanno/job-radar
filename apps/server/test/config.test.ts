@@ -51,3 +51,17 @@ describe('where the app keeps its files', () => {
     assert.equal(ROOT, resolve(import.meta.dirname, '../../..'));
   });
 });
+
+describe('a folder that can\'t be written', () => {
+  it('gets the chown command in the project folder, plain words in an installed app and on Windows', async () => {
+    const { folderAdvice } = await load('advice');
+    const project = folderAdvice('/srv/job-radar/data', { installed: false, platform: 'linux', uid: 1000 });
+    assert.match(project, /cartella \/srv\/job-radar\/data\./);
+    assert.match(project, /sudo chown -R 1000:1000 data private models/);
+    for (const how of [{ installed: true, platform: 'linux' }, { installed: true, platform: 'darwin' }, { installed: false, platform: 'win32' }] as const) {
+      const words = folderAdvice('C:\\Users\\x\\data', { ...how, uid: 1000 });
+      assert.doesNotMatch(words, /sudo|chown|terminale/);
+      assert.match(words, /il permesso di scrivere in quella cartella, poi riavvia Job Radar/);
+    }
+  });
+});

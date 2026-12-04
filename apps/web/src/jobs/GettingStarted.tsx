@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Profile, type Status } from '../api.ts';
-import { onboardingSteps, onboardingView } from '../lib/onboarding.ts';
+import { onboardingSteps, onboardingView, type OnboardingState } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
 
 // «Nascondi» on the optional steps, per profile, in this browser only
@@ -27,22 +27,38 @@ function hide(profileId: string): void {
  */
 export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: Go; manage: boolean }) {
   const { profile, status, go, manage } = props;
-  const [hasModel, setHasModel] = useState<boolean>();
+  // The AI on this computer: a model chosen, or Ollama not answering (undefined: not known yet)
+  const [ai, setAi] = useState<Pick<OnboardingState, 'model' | 'ollamaOff'>>();
   // Hidden in this session (also when the browser keeps nothing), by profile
   const [hiddenNow, setHiddenNow] = useState<string[]>([]);
 
-  // Asked again when the AI's state changes (a model downloaded or chosen); a member has no model step
+  // Asked again when the AI's state changes (a model downloaded or chosen), and when the page is back in front: Ollama
+  // installed or opened in another window doesn't change that state yet. A member has no model step.
   useEffect(() => {
     if (!manage) {
-      setHasModel(true);
+      setAi({ model: true });
       return;
     }
-    api.models().then((m) => setHasModel(m.current !== null)).catch(() => setHasModel(undefined));
+    // A failed ask keeps what was known (nothing, the first time: no box)
+    const ask = () => api.models()
+      .then((m) => setAi({ model: m.current !== null, ollamaOff: m.off ? (m.answered ? 'open' : 'install') : undefined }))
+      .catch(() => undefined);
+    const back = () => {
+      if (document.visibilityState === 'visible') void ask();
+    };
+    void ask();
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
+    };
   }, [status?.llm.healthy, manage]);
 
-  if (!status || hasModel === undefined) return null;
+  if (!status || ai === undefined) return null;
   const steps = onboardingSteps({
-    model: hasModel,
+    ...ai,
+    cloudAi: status.cloudAi.some((c) => c.profileId === profile.id),
     source: status.sources.some((s) => s.enabled),
     cv: profile.cvFiles.length > 0,
     home: Boolean(profile.home?.address),

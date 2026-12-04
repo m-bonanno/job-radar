@@ -125,16 +125,25 @@ export const config = {
 /** Sent with every request to public services, so they know who is asking */
 export const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
 
-// The folders the app writes to. Docker creates missing bind-mounted folders as root, and the app runs as
-// an ordinary user: say what to do instead of crashing with EACCES over and over.
+/**
+ * What to do when a folder can't be written. Docker creates missing bind-mounted folders as root while the app runs
+ * as an ordinary user: in the project folder, one command fixes it. An installed app (JOB_RADAR_HOME) keeps its files
+ * in the person's own folder, and Windows has no chown: plain words there.
+ */
+export function folderAdvice(dir: string, how: { installed: boolean; platform: NodeJS.Platform; uid: number }): string {
+  const what = how.installed || how.platform === 'win32'
+    ? 'Controlla che il disco non sia pieno e che tu abbia il permesso di scrivere in quella cartella, poi riavvia Job Radar.'
+    : `Dal terminale, nella cartella del progetto: sudo chown -R ${how.uid}:${how.uid} data private models`;
+  return `\nJob Radar non può scrivere nella cartella ${dir}.\n${what}\n`;
+}
+
+// The folders the app writes to: say what to do instead of crashing with EACCES over and over
 for (const dir of [config.dataDir, config.privateDir, config.modelsDir]) {
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     accessSync(dir, constants.W_OK);
   } catch {
-    const uid = process.getuid?.() ?? 1000;
-    console.error(`\nJob Radar non può scrivere nella cartella ${dir}.`
-      + `\nDal terminale, nella cartella del progetto: sudo chown -R ${uid}:${uid} data private models\n`);
+    console.error(folderAdvice(dir, { installed: HOME !== ROOT, platform: process.platform, uid: process.getuid?.() ?? 1000 }));
     process.exit(78);
   }
 }

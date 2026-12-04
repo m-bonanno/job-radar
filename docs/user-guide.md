@@ -17,9 +17,11 @@ is in Italian: words in «» are the ones on the screen.
 
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
 Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»
-(Profilo → Curriculum). Then **«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi
-l'indirizzo di casa» (Profilo → Dove, for the distance from home) and «Ricevi gli annunci su Telegram». With
-sign-in at home (below), a member sees only the steps in their own Profilo: the rest is for whoever manages Job Radar.
+(Profilo → Curriculum). A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama
+not answering, the first step is «Installa e apri Ollama» instead, or «Apri Ollama» once it has worked here. Then
+**«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi l'indirizzo di casa» (Profilo →
+Dove, for the distance from home) and «Ricevi gli annunci su Telegram». With sign-in at home (below), a member sees
+only the steps in their own Profilo: the rest is for whoever manages Job Radar.
 
 ## Several people at home: «Chi sei?»
 
@@ -254,7 +256,8 @@ posting is listed and sent once).
 
 ## Gestione: Impostazioni and Stato
 
-**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model), Fonti degli annunci (keys and
+**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model; while Ollama doesn't answer, how
+to open it, or install it, on this computer's system, with «Riprova»), Fonti degli annunci (keys and
 switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave
 key and searching companies again), Dal telefono (the address to open from a phone and its warnings), AI su internet
 (below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here wins over the
