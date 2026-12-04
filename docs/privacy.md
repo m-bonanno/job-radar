@@ -69,6 +69,12 @@ page in the same pull request.
   library (ollama.com) when you press «Scarica»; the app talks only to Ollama. Ollama's cloud models, which run on
   ollama.com, are never listed or used: the CV would leave the computer. While Ollama doesn't answer, Modello AI links
   its download page: your browser opens it only when you click, without saying where it came from.
+- **GitHub** is asked once a day (6 hours later when it didn't answer) for the number and date of Job Radar's
+  latest release, saying who we are (the
+  project User-Agent, with this copy's version): nothing about you, your profiles or your postings goes, though
+  GitHub sees the computer's internet address, as for any page. Stato → «Aggiornamenti» says whether a newer version
+  is out, and its «Cosa cambia» link opens the release notes in the browser only when you press it.
+  `UPDATE_CHECK=false` turns the check off.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With

@@ -23,7 +23,7 @@ trap cleanup EXIT
 
 start() {
   docker run -d --name "$1" --network host --user "$(id -u):$(id -g)" \
-    -e FREEHIRE_ENABLED=false -e NOMINATIM_ENABLED=false -e LINKEDIN_ENABLED=false -e PORT="$port" \
+    -e FREEHIRE_ENABLED=false -e NOMINATIM_ENABLED=false -e LINKEDIN_ENABLED=false -e UPDATE_CHECK=false -e PORT="$port" \
     -e LLM_BASE_URL=http://127.0.0.1:9/v1 \
     -v "$dir/data:/app/data" -v "$dir/private:/app/private" -v "$dir/models:/app/models" "$2" >/dev/null
 }

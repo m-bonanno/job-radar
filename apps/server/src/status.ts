@@ -18,8 +18,9 @@ import { adzuna, adzunaUsage } from './sources/adzuna.ts';
 import { telegramConfigured } from './telegram.ts';
 import { dayStart, localDay, localMidnight, nextDay, weekResetAt } from './time.ts';
 import { loadNetwork } from './transit/timetable.ts';
+import { updateStatus } from './updates.ts';
 
-/** Everything «Stato» shows: version, AI, queue, quotas, recent numbers, Telegram, sources, problems, backups */
+/** Everything «Stato» shows: version, AI, queue, quotas, recent numbers, Telegram, sources, problems, backups, updates */
 export async function currentStatus(): Promise<Status> {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -69,6 +70,7 @@ export async function currentStatus(): Promise<Status> {
     lanUrls: lanUrls(),
     activity: currentActivity(),
     cloudAi: cloud,
+    update: updateStatus(),
   };
 }
 

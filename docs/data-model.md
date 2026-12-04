@@ -71,6 +71,7 @@ One row per key, value as text. The keys fall into a few families:
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama (`models.ts`, `llmServer.ts`) |
 | `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
+| `update:latest`, `update:checkedAt`, `update:next`, `update:error`, `update:since`, `update:told` | The update check (`updates.ts`): the newest release's number and date, the last check, the next one and why the last failed, since when this version has been behind, the last Monday a new version was told |
 
 ## Retention
 

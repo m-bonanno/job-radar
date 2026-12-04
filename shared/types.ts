@@ -677,6 +677,30 @@ export interface Status {
   activity: Activity;
   /** The profiles that use the AI on the internet: the model, the calls and their cost (empty for a member) */
   cloudAi: CloudAiStatus[];
+  /** Is there a newer Job Radar? */
+  update: UpdateStatus;
+}
+
+/** The newest release of Job Radar, as GitHub gave it once a day (updates.ts) */
+export interface UpdateStatus {
+  /** The check is on (UPDATE_CHECK isn't false) */
+  enabled: boolean;
+  /** The newest release (url: its notes), null before the first check that worked */
+  latest: { version: string; url: string; publishedAt: string } | null;
+  /** The newest release is newer than this copy (never for a developer's build) */
+  newer: boolean;
+  /** This copy is a developer's build ("dev"), not a release */
+  devBuild: boolean;
+  /** The last check, and why it didn't work (Italian), if it didn't */
+  checkedAt: string | null;
+  error: string | null;
+  /**
+   * How this copy is updated: the script in its folder (the Docker image built here), a new download (the one-file
+   * server), or the guide (a ready-made image, the repository run by Node)
+   */
+  how: 'script' | 'download' | 'guide';
+  /** The releases page for a download, else the guide */
+  howUrl: string;
 }
 
 /** Calls to the AI on the internet and their cost in dollars */

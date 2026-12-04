@@ -21,7 +21,7 @@ mkdirSync(resolve(DIR, 'private'), { recursive: true });
 const env: Record<string, string> = {
   ...process.env as Record<string, string>,
   DATA_DIR: resolve(DIR, 'data'), PRIVATE_DIR: resolve(DIR, 'private'), PORT, HOST: '127.0.0.1',
-  FREEHIRE_ENABLED: 'false', LINKEDIN_ENABLED: 'false', NOMINATIM_ENABLED: 'false',
+  FREEHIRE_ENABLED: 'false', LINKEDIN_ENABLED: 'false', NOMINATIM_ENABLED: 'false', UPDATE_CHECK: 'false',
   JOOBLE_API_KEY: '', ADZUNA_APP_ID: '', ADZUNA_APP_KEY: '', BRAVE_API_KEY: '', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '',
   UI_PASSWORD: '', ALLOWED_HOSTS: '',
 };

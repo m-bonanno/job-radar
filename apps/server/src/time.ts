@@ -17,6 +17,9 @@ export const localDay = (d: Date): string => parts(d).day;
 /** 0–23, in local time */
 export const localHour = (d: Date): number => parts(d).hour;
 
+/** Monday, in local time */
+export const isMonday = (d: Date): boolean => new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'short' }).format(d) === 'Mon';
+
 /** "14:05", in local time */
 export const localTime = (ms: number | Date): string =>
   new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
