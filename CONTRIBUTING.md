@@ -17,16 +17,19 @@ user interface, Telegram messages and the AI's reasons are in Italian (the users
    | Installation report | How installing went on your computer, working or not (Windows and Mac above all) |
 
 2. **Agree on it in the issue** before writing code for anything bigger than a small fix. The maintainer
-   labels it (see below). **To take an issue, assign it to yourself**; an issue without an assignee is free.
-   Unassign yourself if you stop.
-3. **Work on a branch**, named after the issue: `12-strip-count`, never on `main`.
+   labels it (see below). **To take an issue, say so in a comment**, and the maintainer assigns it to you (only
+   people with access to the repository can assign). An issue without an assignee is free; say so if you stop.
+3. **Work on a branch of your fork** (your copy of the repository on GitHub), named after the issue:
+   `12-strip-count`, never on `main`.
 4. **Open a pull request** from the template: `Closes #12` (or `Part of #12` when the issue needs more than
    one), what changes, and the checklist. Its **title follows Conventional Commits** in lower case (`fix: the strip shows the right
    count`): the pull request is merged as one commit with that title, and semantic-release reads it to make
    the next version (`fix` → patch, `feat` → minor) and its release notes. CI checks the title.
-5. **Review.** CI runs the checks below; the maintainer reviews every pull request (CODEOWNERS) and merges
-   it. Nobody pushes to `main` directly: it only takes pull requests whose checks pass. What is merged goes out
-   with the next release, which the maintainer makes by hand.
+5. **Review.** CI runs the checks below; on your first pull request they start once the maintainer approves
+   the run. The maintainer reviews every pull request (CODEOWNERS), and only the maintainer merges: `main`
+   takes only pull requests whose checks pass and that the maintainer approved, and a commit pushed after the
+   approval needs a new one. Nobody pushes to `main` directly. What is merged goes out with the next release,
+   which the maintainer makes by hand.
 
 ## Labels and assignees
 
@@ -46,8 +49,8 @@ Every issue has a **type** and a **priority**; the templates set the type, the m
 | `priority: low` | Nice to have |
 | `good first issue` | Small and self-contained: a good start |
 
-A pull request carries **the same labels as its issue**, and its author is its assignee. Pick free issues
-by priority: `priority: high` first.
+A pull request carries **the same labels as its issue**, and its author is its assignee: the maintainer sets
+them when the author can't. Pick free issues by priority: `priority: high` first.
 
 ## Ground rules
 
