@@ -7,6 +7,7 @@ import {
 } from './db.ts';
 import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
+import { transitImportProgress } from './transit/feedImport.ts';
 import type { Activity, JobFacts } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance } from './geo.ts';
@@ -216,6 +217,7 @@ export function currentActivity(): Activity {
     searching: [...running],
     nextSearchAt: nextSearchAt(),
     companies: companyRefreshProgress(),
+    transit: transitImportProgress(),
   };
 }
 

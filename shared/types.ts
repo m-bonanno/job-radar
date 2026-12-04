@@ -791,6 +791,8 @@ export interface Activity {
   nextSearchAt: string | null;
   /** Companies being looked up again on request (Impostazioni), null when not running */
   companies: { done: number; total: number } | null;
+  /** Bus timetables being downloaded or read (Impostazioni → «Autobus»), null when not running */
+  transit: TransitImport | null;
 }
 
 /** Which jobs' companies to look up again: saved or applied to, from "Adatto" up, or all the visible ones */
@@ -810,6 +812,56 @@ export interface CompanyRefreshPlan {
 
 /** Day the itinerary is for (the timetable has different trips on each) */
 export type TransitDay = 'weekday-school' | 'weekday-holiday' | 'saturday' | 'sunday';
+
+/** A bus timetable (GTFS feed) of the Mobility Database's catalogue, as Impostazioni → «Autobus» lists it */
+export interface TransitFeed {
+  /** The catalogue's id ("mdb-123") */
+  id: string;
+  /** The transport company */
+  provider: string;
+  /** The feed's own name, empty when the catalogue gives none */
+  name: string;
+  /** Where it runs: the town, region and country the catalogue names */
+  area: string;
+  /** The licence's page, null when the catalogue doesn't say */
+  license: string | null;
+  /** No longer updated by its company (the catalogue's "inactive") */
+  inactive: boolean;
+}
+
+/** Downloading and reading the chosen timetables, in the background */
+export interface TransitImport {
+  phase: 'catalog' | 'download' | 'read' | 'done' | 'failed';
+  /** The company whose timetable is being downloaded or read (null: the catalogue, or finished) */
+  feed: string | null;
+  /** Timetables done, and how many there are */
+  done: number;
+  total: number;
+  /** Bytes of the download in progress, and its size when known */
+  received: number;
+  size: number | null;
+  /** Why it failed, in Italian */
+  error: string | null;
+  /** When it finished (ISO) */
+  at: string | null;
+}
+
+/** Impostazioni → «Autobus» */
+export interface TransitFeedsState {
+  /**
+   * The timetable in use: where it comes from, until when, how many trips, and whether it is the feeds chosen here
+   * (false: imported by hand with `npm run transit:import`); null: none, so no «Come arrivare»
+   */
+  current: { sources: string[]; validTo: string; trips: number; byApp: boolean } | null;
+  /** The feeds chosen here, empty when none */
+  chosen: TransitFeed[];
+  /** When they were last checked for a new version (ISO) */
+  checkedAt: string | null;
+  /** The last import: running, done or failed (null: none since the server started) */
+  job: TransitImport | null;
+  /** How many profiles have their home's position: the feeds are found around them */
+  homes: number;
+}
 
 /** Where the workplace position comes from, most reliable first */
 /** How the workplace was found: typed by the user, the company on the map, written in the posting, the employer's

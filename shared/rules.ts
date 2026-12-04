@@ -763,3 +763,6 @@ export function pinInput(raw: unknown): string | null | { error: string } {
   if (typeof raw !== 'string' || !PIN_PATTERN.test(raw)) return { error: 'Il PIN è fatto di 4-8 cifre' };
   return raw;
 }
+
+/** Impostazioni → «Autobus»: at most this many bus timetables at once (a town's buses, the suburban ones, the trains) */
+export const TRANSIT_MAX_FEEDS = 5;

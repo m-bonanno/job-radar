@@ -18,7 +18,7 @@ function network(stops: Record<string, [number, number]>, trips: [string, [strin
       stops: times.map(([stop, t]) => ({ stop, time: hm(t) })),
       source: { file: 'test', page: 1, block: 1, column: i },
     })),
-    sources: ['test'], validFrom: '2026-01-01', validTo: '2026-12-31', version: `test-${++version}`,
+    sources: ['test'], validFrom: '2026-01-01', validTo: '2026-12-31', feeds: null, version: `test-${++version}`,
   };
 }
 

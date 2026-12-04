@@ -75,6 +75,7 @@ button.link {
 
 .status-text { font-size: var(--fs-sm); color: var(--muted); }
 .status-text.bad { color: var(--bad); }
+.status-text.ok { color: var(--good); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -155,9 +155,10 @@ it summed up in one sentence, so the searches go to employers worth applying to.
 
 ## «Come arrivare»: the trip to work
 
-The trip from home to work by bus, from your city's timetables in GTFS format (what most transport companies
-publish) or from Perugia's PDF timetables ([Transit](transit.md)); hidden when there are no timetables. Pick the
-day and the working hours; the defaults are the profile's usual hours (Profilo → Spostamenti).
+The trip from home to work by bus, from your area's timetables in GTFS format (what most transport companies
+publish), chosen in Impostazioni → «Autobus», or from Perugia's PDF timetables ([Transit](transit.md)); hidden when
+there are no timetables. Pick the day and the working hours; the defaults are the profile's usual hours (Profilo →
+Spostamenti).
 
 - The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
   and walking minutes follow the real route.
@@ -268,9 +269,18 @@ posting is listed and sent once).
 small optional model that picks the rated postings most like each new one by what they say; while Ollama doesn't
 answer, how to open it, or install it, on this computer's system, with «Riprova»), Fonti degli annunci (keys and
 switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave key
-and searching companies again), Dal telefono (the address to open from a phone and its warnings), AI su internet
-(below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here wins over the
-`.env` file and is never shown again.
+and searching companies again), Autobus (below), Dal telefono (the address to open from a phone and its warnings),
+AI su internet (below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here
+wins over the `.env` file and is never shown again.
+
+**Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
+the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its
+company, area and licence, «non più aggiornato» when its company stopped updating it. Tick the ones you need (up to
+5: usually the town's buses, then the suburban ones or the trains) and press «Usa gli orari scelti»: they are
+downloaded and read in the background, and the page, the strip under the header and Stato say how far it is. Then
+the page says which timetable is in use and until when; they are checked once a week by themselves, «Aggiorna ora»
+does it at once, and «Non usare più» removes them (after a «Sicuro?»). A timetable imported by hand is named as
+such: the ones chosen here replace it.
 
 **Impostazioni → «AI su internet»** holds an optional household key for Claude, paid with the admin's credit: checked
 with Anthropic, kept sealed, shown only by its last 4 characters. Under it, «Quali profili possono usarla» lists every

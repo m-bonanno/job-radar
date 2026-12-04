@@ -6,13 +6,14 @@ import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
 import { llmOrigin, llmServer, ollamaModels } from './llmServer.ts';
-import { refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
+import { pushActivity, refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
 import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
 import { startLearning } from './taste.ts';
 import { listenToShell, startUpdateChecks } from './updates.ts';
 import { initDistances, startWorkplaces } from './workplace.ts';
+import { startTransitFeeds } from './transit/feedImport.ts';
 
 // The server's start: the web server (app.ts) listens, then the background work begins (searches, the AI's
 // queue, Telegram, health checks, daily maintenance, what the ratings teach, workplaces, postings that closed, and
@@ -62,6 +63,7 @@ startLearning();
 startWorkplaces(listProfiles, () => scorerState === 'scoring' || !llmIdle());
 startExpiryChecks();
 startUpdateChecks();
+startTransitFeeds(pushActivity);
 // The rules may have changed with this version: apply them to the jobs already found
 for (const profile of listProfiles()) {
   refilterMatches(profile);

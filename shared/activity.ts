@@ -1,4 +1,4 @@
-import type { Activity, ActivityQueue } from './types.ts';
+import type { Activity, ActivityQueue, TransitImport } from './types.ts';
 
 // The one line the strip under the header shows about the background work, and every line «Stato» shows (no
 // side effects: the web app draws them, the server tests check them). Plain Italian: no "coda", "scoring" or "LLM".
@@ -11,7 +11,7 @@ export interface ActivityLine {
    * What the line is about, the same while its text changes (a list key: «Stato» keeps the row and its bar
    * instead of drawing them again for every posting evaluated)
    */
-  id: 'offline' | 'queue' | 'companies' | 'search' | 'done' | 'idle' | `wait:${string}`;
+  id: 'offline' | 'queue' | 'companies' | 'transit' | 'search' | 'done' | 'idle' | `wait:${string}`;
   tone: 'busy' | 'bad' | 'paused' | 'quiet' | 'offline';
   text: string;
   /** For narrow screens */
@@ -43,6 +43,27 @@ function sitesText(ids: string[], labels: Record<string, string>): string {
   const names = ids.map((id) => labels[id] ?? id);
   if (names.length <= 2) return names.join(' e ');
   return `${names.length} siti`;
+}
+
+const mb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+
+/**
+ * The bus timetables being imported (Impostazioni → «Autobus»), for the strip, «Stato» and Impostazioni: what it is
+ * doing, the short form, the bar while downloading. Null once it finished (Impostazioni says how it went).
+ */
+export function transitImportText(t: TransitImport): { text: string; short: string; percent: number | null } | null {
+  const which = t.total > 1 ? ` (${t.done + 1} di ${t.total})` : '';
+  if (t.phase === 'catalog') return { text: 'Cerco gli orari degli autobus della zona…', short: 'Orari degli autobus…', percent: null };
+  if (t.phase === 'download') {
+    const size = t.size ? `: ${mb(t.received)} di ${mb(t.size)}` : t.received ? `: ${mb(t.received)}` : '';
+    return {
+      text: `Scarico gli orari degli autobus di ${t.feed}${which}${size}`,
+      short: 'Scarico gli orari degli autobus',
+      percent: t.size ? Math.min(99, Math.floor((t.received / t.size) * 100)) : null,
+    };
+  }
+  if (t.phase === 'read') return { text: `Leggo gli orari degli autobus di ${t.feed}${which}…`, short: 'Leggo gli orari degli autobus…', percent: null };
+  return null;
 }
 
 const line = (id: ActivityLine['id'], tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null,
@@ -86,6 +107,8 @@ export function activityLines(a: Activity | undefined, connected: boolean, label
     const pct = total >= BAR_FROM ? Math.min(99, Math.floor((done / total) * 100)) : null;
     lines.push(line('companies', 'busy', `Cerco informazioni sulle aziende: ${done} di ${total}`, `Aziende: ${done} di ${total}`, pct));
   }
+  const transit = a.transit && transitImportText(a.transit);
+  if (transit) lines.push(line('transit', 'busy', transit.text, transit.short, transit.percent, transit.percent === null));
   // While the AI works the strip already says "cerco su…"; «Stato» lists it on its own line
   if (searching) lines.push(line('search', 'busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true));
   if (q.phase === 'done' && q.done > 0) {

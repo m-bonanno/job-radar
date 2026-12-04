@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activityLine, activityLines, aiState, etaText } from '../../../shared/activity.ts';
-import type { Activity, ActivityQueue } from '../../../shared/types.ts';
+import { activityLine, activityLines, aiState, etaText, transitImportText } from '../../../shared/activity.ts';
+import type { Activity, ActivityQueue, TransitImport } from '../../../shared/types.ts';
 
 const labels = { linkedin: 'LinkedIn', jooble: 'Jooble', freehire: 'freehire' };
 const clock = (iso: string) => iso.slice(11, 16);
 const queue = (q: Partial<ActivityQueue>): ActivityQueue =>
   ({ phase: 'idle', startedAt: null, done: 0, total: 0, ready: 0, etaMs: null, ...q });
 const activity = (a: Partial<Activity>): Activity =>
-  ({ at: 0, queue: queue({}), waiting: [], searching: [], nextSearchAt: null, companies: null, ...a });
+  ({ at: 0, queue: queue({}), waiting: [], searching: [], nextSearchAt: null, companies: null, transit: null, ...a });
 const line = (a: Partial<Activity>, connected = true) => activityLine(activity(a), connected, labels, clock);
 
 describe('activity line', () => {
@@ -41,6 +41,19 @@ describe('activity line', () => {
     assert.equal(l.text, 'Cerco informazioni sulle aziende: 3 di 12');
     assert.equal(l.percent, 25);
     assert.match(line({ companies: { done: 3, total: 12 }, queue: queue({ phase: 'working', done: 1, total: 20, ready: 19 }) })!.text, /^L'AI sta valutando/);
+  });
+
+  it('shows the bus timetables being downloaded and read (Impostazioni → «Autobus»)', () => {
+    const t = (x: Partial<TransitImport>): TransitImport =>
+      ({ phase: 'download', feed: 'Bus di Esempio', done: 0, total: 1, received: 12e6, size: 30e6, error: null, at: null, ...x });
+    const l = line({ transit: t({}) })!;
+    assert.equal(l.text, 'Scarico gli orari degli autobus di Bus di Esempio: 12 MB di 30 MB');
+    assert.equal(l.percent, 40);
+    assert.equal(transitImportText(t({ size: null, received: 0 }))!.percent, null);
+    assert.equal(transitImportText(t({ phase: 'read', done: 1, total: 2 }))!.text, 'Leggo gli orari degli autobus di Bus di Esempio (2 di 2)…');
+    assert.match(transitImportText(t({ phase: 'catalog', feed: null }))!.text, /Cerco gli orari/);
+    assert.equal(transitImportText(t({ phase: 'done' })), null);
+    assert.equal(transitImportText(t({ phase: 'failed', error: 'no' })), null);
   });
 
   it('lists everything at once for «Stato», most important first', () => {

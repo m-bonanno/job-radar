@@ -47,7 +47,7 @@ describe('page title', () => {
 
 describe('activity strip', () => {
   const activity: Activity = {
-    at: 0, waiting: [], searching: [], nextSearchAt: null, companies: null,
+    at: 0, waiting: [], searching: [], nextSearchAt: null, companies: null, transit: null,
     queue: { phase: 'working', startedAt: '2026-12-02T10:00:00.000Z', done: 142, total: 380, ready: 238, etaMs: null },
   };
   const line = activityLine(activity, true, {}, (iso) => iso.slice(11, 16))!;
