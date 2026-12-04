@@ -24,6 +24,12 @@ that refuses automated reads (403) is not worked around and the pasted text is u
   needs to be opened. Its `apply_url` is a click-counting redirect: `src=api` in the app, `src=telegram` in
   messages, and never fetched by the app. It also aggregates LinkedIn: those postings are skipped (LinkedIn is an
   opt-in source of its own). Searched hourly (`POLL_MINUTES`), for the profile's search place and accepted places.
+  Search leaves closed postings out, but `GET /jobs/{slug}` answers for them too, with `closed_at` set:
+  `expiry.ts` asks it once a day about each posting still in «Da vedere» or «Salvati» (at most 200 an hour, spaced
+  like the searches). A 429, a 5xx or no answer stops the run until the next hour; a refusal or an odd answer about
+  one posting makes it wait a day while the others go on. A closed posting, or one whose `application_deadline` (in
+  the search or that answer) is past, goes to «Scaduti». A 404 is not taken as closed, and a repost still open keeps
+  its posting open.
 - **Jooble** (`jooble.ts`). Official API with an Italian key on `it.jooble.org`. Searches are spaced 3-4 s apart: it
   answers 429 to bursts and when the free key's (undocumented) quota is used up. Then: one retry after 30 s, then a
   pause of 2 hours that doubles on each new refusal up to 12; the pause survives restarts and resets after a

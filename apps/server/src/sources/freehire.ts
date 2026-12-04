@@ -12,6 +12,8 @@ import { fetchText, HttpError, throttle } from './http.ts';
 // The agent search: same filters as /jobs/search, but each posting has its whole description instead of
 // the ~1000-character preview, so the AI reads the full text and no posting page needs to be opened
 const SEARCH = 'https://freehire.me/api/v1/agent/jobs/search';
+// One posting by its slug: it answers for closed postings too, with closed_at set (search leaves them out)
+const ONE = 'https://freehire.me/api/v1/jobs/';
 const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar)`;
 /** Postings first seen by freehire in the last days (polled hourly: a week covers restarts and pauses) */
 const OPEN_WITHIN_DAYS = 7;
@@ -47,6 +49,21 @@ function baseParams(query: string): URLSearchParams {
     limit: '100',
     description_format: 'text',
   });
+}
+
+/**
+ * One posting as freehire has it now (expiry.ts asks whether it is still open), undefined when freehire no longer
+ * shows it (404). Spaced like the searches; a 429 or any other failure throws.
+ */
+export async function freehireJob(slug: string): Promise<FreehireJob | undefined> {
+  await wait();
+  try {
+    const raw = await fetchText(`${ONE}${encodeURIComponent(slug)}`, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
+    return (JSON.parse(raw) as { data?: FreehireJob }).data;
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) return undefined;
+    throw err;
+  }
 }
 
 async function run(params: URLSearchParams): Promise<RawJob[]> {

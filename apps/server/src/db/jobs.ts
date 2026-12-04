@@ -36,6 +36,9 @@ export interface JobRow {
   full_text?: number;
   /** The employer's lookups key ("name|town"), set by the company check; null without a named employer */
   company_key?: string | null;
+  /** The last day to apply this copy's source states (YYYY-MM-DD), and when it says this copy closed (expiry.ts) */
+  apply_by?: string | null;
+  closed_at?: string | null;
 }
 
 /**
@@ -49,6 +52,8 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   if (!/^https?:\/\//i.test(job.url)) job = { ...job, url: '' };
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) {
+    // A last day to apply stated now, or moved (each copy keeps its own: expiry.ts reads them together)
+    if (job.applyBy && job.applyBy !== existing.apply_by) db.prepare('UPDATE jobs SET apply_by = ? WHERE id = ?').run(job.applyBy, id);
     if (!job.fullText || existing.full_text === 1) return { row: existing, isNew: false };
     const text = job.description?.trim() ?? '';
     const stored = (existing.description ?? '').trim().length;
@@ -97,10 +102,12 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
     job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
     job.contract ?? null, key, opening, twin?.id ?? null, now(),
   );
-  db.prepare('UPDATE jobs SET part_time = ?, full_text = ? WHERE id = ?')
-    .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0, id);
+  db.prepare('UPDATE jobs SET part_time = ?, full_text = ?, apply_by = ? WHERE id = ?')
+    .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0,
+      job.applyBy ?? null, id);
   return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true, twinUpdated };
 }
+
 
 export function getJob(id: string): JobRow | undefined {
   return db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;

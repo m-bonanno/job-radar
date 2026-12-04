@@ -85,7 +85,8 @@ web page **from a phone** (Tailscale or Wi-Fi): [Install and run](docs/install.m
 - **The home address** is looked up once on OpenStreetMap to find its position; distances and bus routes are
   computed on the computer.
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
-  names; **the sources** receive the searches (jobs and towns).
+  names; **the sources** receive the searches (jobs and towns), and freehire the ids of its postings you still have
+  to look at, to know which have closed.
 - **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.
 - Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
   backups too.

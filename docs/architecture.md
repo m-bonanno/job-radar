@@ -70,6 +70,7 @@ then:
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
+| Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day; the closed ones and the ones past their last day to apply go to «Scaduti» |
 | What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change |
 
 At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
@@ -106,6 +107,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
+| `db/expiry.ts` | Whether postings are still open: the freehire postings to ask about, its answers, the move to «Scaduti» |
 | `db/users.ts` | The `users` and `sessions` tables, and whose each profile is (`profiles.user_id`) |
 | `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
 | `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted |
@@ -140,6 +142,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing ([Transit](transit.md)) |
 | `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |
+| `expiry.ts` | Postings no longer open: freehire asked once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
 | `letter.ts` | Cover letters |
@@ -172,7 +175,7 @@ invented data.
 | `settings/` | Impostazioni, «Persone» and «AI su internet» (the household's key) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, the home point, place reports, onboarding, sign-in, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding, sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

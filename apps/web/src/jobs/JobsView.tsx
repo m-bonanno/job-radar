@@ -429,7 +429,7 @@ const EMPTY: Record<Bucket, string> = {
   saved: 'Nessun annuncio salvato.',
   applied: 'Nessuna candidatura segnata. Quando mandi il CV per un annuncio, premi «Ho inviato la candidatura» (anche dal pulsante su Telegram): qui ne segui lo stato e Job Radar ti ricorda di sollecitare.',
   hidden: 'Nessun annuncio nascosto.',
-  expired: "Nessun annuncio scaduto. Quando apri un annuncio che non c'è più, premi «Segna come scaduto»: lo togli dalla lista senza che conti come «Non mi interessa».",
+  expired: "Nessun annuncio scaduto. Job Radar ci mette da solo gli annunci chiusi su freehire o il cui ultimo giorno per candidarsi è passato. Quando apri un annuncio che non c'è più, premi «Segna come scaduto»: lo togli dalla lista senza che conti come «Non mi interessa».",
   filtered: 'Nessun annuncio scartato dai filtri.',
   old: `Nessun annuncio più vecchio di ${INBOX_DAYS} giorni: quelli che non salvi né nascondi finiscono qui.`,
 };

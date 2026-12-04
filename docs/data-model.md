@@ -129,6 +129,7 @@ To change the schema, or to update stored rows once:
 | 16 | reports of a wrong workplace, distance or bus time, with what the app used |
 | 17 | the AI on the internet a profile can choose, its calls, and the model behind each score |
 | 18 | a household key for the AI on the internet, and the profiles an admin lets use it |
+| 19 | whether a posting is still open: its last day to apply, when its source closed it, and postings put back |
 
 <!-- end generated:migrations -->
 
@@ -177,8 +178,11 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `place_lat` | REAL | Its centre |
 | `place_lon` | REAL | Its centre |
 | `branch_key` | TEXT | Key in `companies` of the employer's shop nearest that place (`findBranch` in `company.ts`), if one was looked for |
+| `apply_by` | TEXT | The last day to apply, inclusive (YYYY-MM-DD), when this copy's source states one (freehire, in its search or when asked). The posting listed shows the latest of its copies' days; the day after, it goes to «Scaduti» by itself (`expiry.ts`) |
+| `closed_at` | TEXT | When freehire says this copy closed, once asked about it. The posting listed counts as closed when a copy is and no freehire copy is still open; then it goes to «Scaduti» by itself |
+| `open_checked_at` | TEXT | When freehire was last asked whether the posting is still open (at most once a day, only while it is in «Da vedere» or «Salvati»); null when never |
 
-Indexes: `jobs_company` (company_norm, first_seen_at); `jobs_dedup` (dedup_key); `jobs_first_seen` (first_seen_at); `jobs_text_key` (text_key).
+Indexes: `jobs_company` (company_norm, first_seen_at); `jobs_dedup` (dedup_key); `jobs_duplicate_of` (duplicate_of); `jobs_first_seen` (first_seen_at); `jobs_text_key` (text_key).
 
 ### `matches`
 
@@ -233,6 +237,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `taste_shift` | INTEGER | Points the profile's ratings added or took (`judge.ts` tasteMove: at most 15, up less near the top, never up for a suspicious posting); NULL: none |
 | `taste_note` | TEXT | Why, in a short Italian sentence: shown on the card only, never in the reasons Telegram sends; NULL without a shift |
 | `model` | TEXT | The model that gave the score: the local model's file or a model on the internet (`claude-haiku-5-5`, …), so scores from different models can be told apart; NULL: scored before the column existed, always by the local model |
+| `reopened_at` | TEXT | When the user took the match out of «Scaduti» (put back, saved, added again by hand): from then on Job Radar no longer moves it there by itself (`expiry.ts`) |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 

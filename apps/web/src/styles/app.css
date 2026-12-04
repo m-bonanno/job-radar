@@ -222,10 +222,14 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
   border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber-text);
 }
-/* A posting marked as no longer open (in the archive's «Scaduti») */
+/* A posting no longer open (in the archive's «Scaduti»), and the last day to apply one still is (lib/expiry.ts) */
 .expired-tag {
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
   border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--bad);
+}
+.deadline-tag {
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
+  border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent);
 }
 .source-tag {
   font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.6; padding: 0 7px;
@@ -764,6 +768,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .star { width: 40px; height: 40px; }
   .reason-chip { min-height: 40px; }
   .card-head { flex-direction: column; gap: 2px; }
+  /* Its tags (a last day to apply, «Nuovo», the source, when) wrap between them rather than run off the card */
+  .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
   .job-facts-grid { gap: var(--s2) var(--s4); }
   .detail-box { padding: var(--s3); }
   .commute-toggle { padding: var(--s3); }

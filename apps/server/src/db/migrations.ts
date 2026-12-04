@@ -546,6 +546,23 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 19,
+    name: 'whether a posting is still open: its last day to apply, when its source closed it, and postings put back',
+    up: (db) => {
+      // Each copy of a posting keeps what its own source said: apply_by, the last day to apply (freehire); closed_at,
+      // when it closed; open_checked_at, when freehire was last asked. matches.reopened_at: when the user took the
+      // match out of «Scaduti», after which Job Radar no longer moves it there by itself (expiry.ts). The index
+      // finds a posting's copies.
+      db.exec(`
+        ALTER TABLE jobs ADD COLUMN apply_by TEXT;
+        ALTER TABLE jobs ADD COLUMN closed_at TEXT;
+        ALTER TABLE jobs ADD COLUMN open_checked_at TEXT;
+        ALTER TABLE matches ADD COLUMN reopened_at TEXT;
+        CREATE INDEX IF NOT EXISTS jobs_duplicate_of ON jobs (duplicate_of) WHERE duplicate_of IS NOT NULL;
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
