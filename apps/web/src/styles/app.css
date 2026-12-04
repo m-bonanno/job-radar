@@ -644,6 +644,19 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .getting-started.later { border-color: var(--border); background: var(--panel); }
 .getting-started.later .gs-mark { border-color: var(--control-border); }
 
+/* «Primi passi»: one step a screen after a new profile */
+.first-steps .section { max-width: 720px; }
+.fs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.fs-head p { margin: 0; }
+.fs-dots { list-style: none; display: flex; gap: var(--s1); margin: 0; padding: 0; }
+.fs-dots li { width: 28px; height: 4px; border-radius: 2px; background: var(--control-border); }
+.fs-dots li.past { background: var(--good); }
+.fs-dots li.now { background: var(--accent); }
+.first-steps h2 { margin: var(--s2) 0 0; }
+.fs-nav { justify-content: flex-end; margin-top: var(--s3); }
+/* The list of what is left, inside the last screen: no box of its own */
+.first-steps .getting-started { margin: 0; }
+
 .btn.danger { background: var(--bad); border-color: var(--bad); color: var(--on-bad); }
 .btn.danger:hover:not(:disabled) { background: var(--bad); border-color: var(--bad); filter: brightness(1.08); }
 

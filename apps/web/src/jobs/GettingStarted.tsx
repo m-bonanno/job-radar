@@ -23,10 +23,11 @@ function hide(profileId: string): void {
 /**
  * What a new install still needs before jobs arrive and get a score, shown above the jobs, each step with
  * a link to where it is done. Once the required steps are done, the optional ones still open stay as
- * «Per completare», until done or hidden.
+ * «Per completare», until done or hidden. `onGuide` opens «Primi passi», the same steps one a screen (not given
+ * inside it).
  */
-export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: Go; manage: boolean }) {
-  const { profile, status, go, manage } = props;
+export function GettingStarted(props: { profile: Profile; status: Status | undefined; go: Go; manage: boolean; onGuide?: () => void }) {
+  const { profile, status, go, manage, onGuide } = props;
   // The AI on this computer: a model chosen, or Ollama not answering (undefined: not known yet)
   const [ai, setAi] = useState<Pick<OnboardingState, 'model' | 'ollamaOff'>>();
   // Hidden in this session (also when the browser keeps nothing), by profile
@@ -84,6 +85,12 @@ export function GettingStarted(props: { profile: Profile; status: Status | undef
         )}
       </div>
       {!view.required && <p className="muted small">Job Radar è pronto. Questi passi sono facoltativi:</p>}
+      {view.required && onGuide && (
+        <p className="small">
+          <button type="button" className="link" onClick={onGuide}>Fai i primi passi guidati</button>
+          <span className="muted">: una cosa alla volta, sempre qui.</span>
+        </p>
+      )}
       <ol>
         {view.steps.map((s) => (
           <li key={s.id} className={s.done ? 'done' : ''}>

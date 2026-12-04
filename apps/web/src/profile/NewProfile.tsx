@@ -22,7 +22,8 @@ export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => v
       }}>
         <h2>{first ? 'Ti diamo il benvenuto in Job Radar' : 'Nuovo profilo'}</h2>
         <p className="hint">
-          {first ? 'Per iniziare servono tre cose. ' : ''}Dopo potrai aggiungere il CV, le zone, gli orari e le preferenze nella scheda Profilo.
+          {first ? 'Per iniziare servono' : 'Servono'} tre cose; poi i primi passi, uno alla volta: il CV, la casa,
+          Telegram. Zone, orari e preferenze si scelgono quando vuoi nella scheda Profilo.
         </p>
         <label className="field">
           <span>Nome di chi cerca lavoro</span>
