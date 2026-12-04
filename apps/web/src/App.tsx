@@ -8,6 +8,7 @@ import { TransitContext } from './lib/transit.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { GettingStarted } from './jobs/GettingStarted.tsx';
 import { NewProfile } from './profile/NewProfile.tsx';
+import { FirstSteps } from './profile/FirstSteps.tsx';
 import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
@@ -40,6 +41,8 @@ export function App({ person = null, onPerson, onSignOut }: {
   const [shownTab, setTabState] = useState<Tab>(() => tabFromHash(window.location.hash));
   const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
+  // «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from «Per iniziare»)
+  const [guide, setGuide] = useState<{ profileId: string; step: number }>();
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
     listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
@@ -173,13 +176,20 @@ export function App({ person = null, onPerson, onSignOut }: {
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             setProfileId(p.id);
             setCreating(false);
-            setTab('profile');
+            setGuide({ profileId: p.id, step: 0 });
+            setTab('jobs');
             void reload();
           }} />
+        ) : tab === 'jobs' && guide?.profileId === profile.id ? (
+          <FirstSteps profile={profile} status={status} manage={manage} step={guide.step} go={go} onSaved={patchProfile}
+            onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => setGuide(undefined)} />
         ) : tab === 'jobs' ? (
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
-            {!SHOT.static && <GettingStarted profile={profile} status={status} go={go} manage={manage} />}
+            {!SHOT.static && (
+              <GettingStarted profile={profile} status={status} go={go} manage={manage}
+                onGuide={() => setGuide({ profileId: profile.id, step: 0 })} />
+            )}
             <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
               listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} />
           </>

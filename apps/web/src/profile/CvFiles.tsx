@@ -42,7 +42,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
   return (
     <div className="stack">
       {profile.cvFiles.length === 0 ? (
-        <p className="muted">Nessun CV. Senza CV l'AI giudica solo dalle preferenze scritte qui sotto.</p>
+        <p className="muted">Nessun CV. Senza CV l'AI giudica solo dalle preferenze scritte nel profilo.</p>
       ) : (
         <ul className="cv-list">
           {profile.cvFiles.map((f) => (

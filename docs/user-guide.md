@@ -15,6 +15,13 @@ is in Italian: words in «» are the ones on the screen.
 
 ## Getting started
 
+**«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
+what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
+model; only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
+(Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). Every screen has
+«Avanti», done or not, and «Chiudi» leaves the guide; the last screen, «Fatto», shows what is still open. «Fai i
+primi passi guidati» in «Per iniziare» opens it again.
+
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
 Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»
 (Profilo → Curriculum). A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama

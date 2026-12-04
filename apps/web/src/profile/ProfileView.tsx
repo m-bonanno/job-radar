@@ -18,6 +18,7 @@ import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
+import { homeText } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
 import { DEFAULT_COMMUTE, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTravel } from '../../../../shared/rules.ts';
 
@@ -378,13 +379,9 @@ export function ProfileView(props: {
 
 /** Under the address: whether the saved address was placed on the map */
 function homeStatus(saved: Profile, draft: Profile, warning: string | undefined) {
-  const home = saved.home;
-  if (!home || draft.home?.address.trim() !== home.address) return null;
-  if (home.lat !== undefined) {
-    const text = home.pinned ? 'Punto di casa messo da te' : home.found ? `Trovato: ${home.found}` : 'Posizione trovata';
-    return <small className="home-status ok">{text}</small>;
-  }
-  return <small className="home-status bad">{warning ?? 'Indirizzo non trovato: controlla via e numero civico'}</small>;
+  const found = homeText(saved.home, warning);
+  if (!found || draft.home?.address.trim() !== saved.home?.address) return null;
+  return <small className={`home-status ${found.ok ? 'ok' : 'bad'}`}>{found.text}</small>;
 }
 
 /** Did a change touch what the AI reads to score (not the search words, alerts or the address)? */

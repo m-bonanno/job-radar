@@ -26,14 +26,18 @@ informazioni» → «Esegui comunque»), and so does the Mac the first time (Sys
 «Apri comunque»). On Windows and Mac nobody has tried it by hand yet: tell us how it went with an
 [installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
 
-**The first time**, the page opens by itself and its **Per iniziare** list says what is left:
+**The first time**, the page opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
+passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings
+keeps what is left and opens the guide again):
 
-1. **Install and open [Ollama](https://ollama.com)**, the free program that runs the AI on this computer: Impostazioni
-   → Modello AI shows the steps for this system. A graphics card makes it much faster (NVIDIA on Windows and Linux;
-   a Mac with Apple Silicon uses its own); without one, choose the «Leggero» model, or Claude on the internet for a
-   profile (see «Without a graphics card» below).
-2. **Download the AI model** in Impostazioni → Modello AI (about 7 GB for «Consigliato»): Ollama fetches it.
-3. **Create the profile and upload the CV**; optionally the Jooble key and Telegram, as with Docker.
+1. **Upload the CV** (PDF): it stays on this computer.
+2. **Install and open [Ollama](https://ollama.com)**, the free program that runs the AI on this computer (the page
+   shows the steps for this system), then **download the AI model** (about 7 GB for «Consigliato»): Ollama fetches
+   it. A graphics card makes it much faster (NVIDIA on Windows and Linux; a Mac with Apple Silicon uses its own);
+   without one, choose the «Leggero» model, or Claude on the internet for a profile (see «Without a graphics card»
+   below).
+3. **The home address** (for the distance of each posting) and **Telegram** (the best postings on the phone), both
+   optional; the Jooble key, also optional, goes in Impostazioni → Fonti, as with Docker.
 
 **Trying it without the real data:** the demo ([README](../README.md#try-it-in-two-minutes)) shows the same page on
 invented postings.
@@ -105,8 +109,8 @@ cd job-radar
 ```
 
 The script checks Docker, prepares the folders and the `.env` file (with a random key for the local AI), picks the
-AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and follow the
-**Per iniziare** list: create the profile, download the AI model, enter the Jooble key, upload the CV.
+AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and create the profile:
+**Primi passi** go through the CV, the AI model, the home and Telegram; enter the Jooble key in Impostazioni → Fonti.
 
 **Telegram:** create a bot with @BotFather and paste its token in Impostazioni → Telegram. Then each person taps
 «Collega Telegram» in Profilo → Avvisi and presses «Avvia» in the chat it opens: the postings arrive in their
