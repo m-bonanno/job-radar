@@ -84,6 +84,10 @@ export const hasAddress = (m: Pick<Match, 'workAddress' | 'workSource'>) => m.wo
 export const namesEmployer = (m: Pick<Match, 'employer'>) => m.employer !== null;
 /** The posting writes the pay (Match.pay is then not estimated from the CCNL) */
 export const writesPay = (m: Pick<Match, 'salary' | 'facts'>) => writtenPay(m) !== null;
+/** You gave the posting stars with «Ti piace?» (hidden with «Non mi interessa» alone is no stars) */
+export const hasStars = (m: Pick<Match, 'rating'>) => (m.rating?.stars ?? null) !== null;
+/** The AI scored the posting and you haven't given it stars yet: rating it teaches the AI */
+export const toRate = (m: Pick<Match, 'status' | 'rating'>) => m.status === 'scored' && !hasStars(m);
 
 /** The orders of the lists, as the sort menu words them (the first is the default) */
 export const SORT_LABEL: Record<ListSort, string> = {
@@ -91,23 +95,42 @@ export const SORT_LABEL: Record<ListSort, string> = {
   recent: 'Più recenti prima',
   pay: 'Stipendio più alto prima',
   near: 'Più vicini prima',
+  stars: 'Più stelle prima',
 };
 export const SORTS = Object.keys(SORT_LABEL) as ListSort[];
 
 /** The quick filters, in the order of their buttons above the list */
-export const QUICK_FILTERS: readonly QuickFilter[] = ['address', 'employer', 'pay'];
+export const QUICK_FILTERS: readonly QuickFilter[] = ['address', 'employer', 'pay', 'rated', 'unrated'];
 export const QUICK_FILTER_TEST: Record<QuickFilter, (m: Match) => boolean> = {
-  address: hasAddress, employer: namesEmployer, pay: writesPay,
+  address: hasAddress, employer: namesEmployer, pay: writesPay, rated: hasStars, unrated: toRate,
 };
 export const QUICK_FILTER_LABEL: Record<QuickFilter, string> = {
-  address: 'Con indirizzo', employer: 'Azienda indicata', pay: 'Stipendio scritto',
+  address: 'Con indirizzo', employer: 'Azienda indicata', pay: 'Stipendio scritto', rated: 'Votati da te', unrated: 'Da votare',
 };
 /** What each one keeps, in a sentence (the button's tooltip) */
 export const QUICK_FILTER_HINT: Record<QuickFilter, string> = {
   address: "Solo gli annunci con l'indirizzo del posto di lavoro (scritto da te, trovato sulla mappa o nell'annuncio), non solo il paese",
   employer: "Solo gli annunci che dicono il nome dell'azienda che assume",
   pay: 'Solo gli annunci che scrivono lo stipendio, non quelli con la stima dal contratto nazionale',
+  rated: 'Solo gli annunci a cui hai dato le stelle con «Ti piace?»',
+  unrated: "Solo gli annunci già valutati dall'AI a cui non hai ancora dato le stelle: votarli insegna all'AI cosa cerchi",
 };
+
+/** Quick filters that can't be on together: turning one on turns the other off */
+export const QUICK_FILTER_EXCLUDES: Partial<Record<QuickFilter, QuickFilter>> = { rated: 'unrated', unrated: 'rated' };
+
+/** The quick filters on after a click on one (kept in the order of the buttons: the same filters, the same request) */
+export function toggleQuick(on: readonly QuickFilter[], k: QuickFilter): QuickFilter[] {
+  const next = on.includes(k) ? on.filter((x) => x !== k) : [...on.filter((x) => x !== QUICK_FILTER_EXCLUDES[k]), k];
+  return QUICK_FILTERS.filter((x) => next.includes(x));
+}
+
+/**
+ * The quick filters that count with `k` in its button's number: the ones on, but not the one `k` would turn off
+ * («Da votare» counts what it would show, even while «Votati da te» is on)
+ */
+export const quickWith = (on: readonly QuickFilter[], k: QuickFilter): QuickFilter[] =>
+  [...on.filter((x) => x !== QUICK_FILTER_EXCLUDES[k]), k];
 
 /** Passes every quick filter that is on */
 export const passesQuick = (m: Match, on: readonly QuickFilter[]) => on.every((k) => QUICK_FILTER_TEST[k](m));

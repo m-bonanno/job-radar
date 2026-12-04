@@ -401,13 +401,14 @@ export interface MatchList {
 /** The archive's lists: hidden by the user, marked as expired, older than INBOX_DAYS days, discarded by the filters */
 export type ArchiveBucket = 'hidden' | 'expired' | 'old' | 'filtered';
 
-export type ListSort = 'score' | 'recent' | 'pay' | 'near';
+/** The lists' orders (SORT_LABEL in rules.ts); 'stars': your own stars of «Ti piace?», the most first */
+export type ListSort = 'score' | 'recent' | 'pay' | 'near' | 'stars';
 
 /**
  * The quick filters above every list (QUICK_FILTER_TEST in rules.ts): the postings that say where the job is,
- * who the employer is, what it pays
+ * who the employer is, what it pays; the ones you gave stars to, and the scored ones you haven't yet
  */
-export type QuickFilter = 'address' | 'employer' | 'pay';
+export type QuickFilter = 'address' | 'employer' | 'pay' | 'rated' | 'unrated';
 
 /** One page of an archive list, with the same filters as the other lists */
 export interface ArchivePage {

@@ -60,11 +60,14 @@ The lists:
   «Scartati dai filtri» (by the profile's zones and words, with the reason).
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
-prima», «Più vicini prima». Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
+prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
+none, as «Più adatti prima»). Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
 «Punteggio minimo», and a search box for words. The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Con indirizzo»: the workplace address, typed by you, found on the map or
 in the posting, not just the town), who hires («Azienda indicata») or what it pays («Stipendio scritto», not the
-estimate from the national agreement); each shows how many postings it would keep.
+estimate from the national agreement), and the ones you gave stars to («Votati da te») or the AI scored and you
+haven't rated yet («Da votare»: rating them teaches the AI). Only one of the last two is on at a time: turning one
+on turns the other off. Each shows how many postings it would keep. They work in every list, the archive's too.
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
 reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved.
