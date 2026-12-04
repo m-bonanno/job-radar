@@ -214,6 +214,6 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   window: it starts the one-file server with `JOB_RADAR_PACKAGE=desktop` and the app-data folder as
   `JOB_RADAR_HOME`, waits for the port, opens the page in the browser, restarts a server that stops after a while,
   and keeps the tray menu. The server stops when the app closes its input (`index.ts`). CI builds it on three
-  systems (`.github/workflows/desktop.yml`); [Install](install.md#the-desktop-app-being-built-113) says how to
-  build it.
+  systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
+  installers; [Install](install.md#the-desktop-app-being-built-113) says how to install and build it.
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

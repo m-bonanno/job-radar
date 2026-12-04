@@ -119,9 +119,18 @@ the Mac's GPU.
 
 ## The desktop app (being built, #113)
 
-A program installed with a double click on Windows, Mac and Linux, for people who don't use a terminal. It isn't on
-the releases page yet: a pull request that changes it builds it on the three systems (the «Desktop app» check), and
-the installers stay a week among that run's artifacts.
+A program installed with a double click on Windows, Mac and Linux, for people who don't use a terminal. Each release
+attaches its installers to the [releases page](https://github.com/m-bonanno/job-radar/releases):
+
+| System | File | Installing |
+|---|---|---|
+| Windows 10 or 11 | `Job-Radar-X.Y.Z-Windows.exe` | Open it. It installs for the current user, without administrator rights. |
+| Mac with Apple Silicon (M1 or later), macOS 11 or later | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications. |
+| Ubuntu, Debian, Mint, Pop!_OS | `Job-Radar-X.Y.Z-Linux.deb` | `sudo apt install ./Job-Radar-X.Y.Z-Linux.deb` |
+| Other Linux (x86-64) | `Job-Radar-X.Y.Z-Linux.AppImage` | `chmod +x` the file, then open it. |
+
+A pull request that changes the app builds it on the three systems too (the «Desktop app» check), and the installers
+stay a week among that run's artifacts.
 
 - **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
   Node, and an icon in the tray (on a Mac, in the menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
@@ -139,7 +148,8 @@ the installers stay a week among that run's artifacts.
   says so and closes; `PORT` in its `.env` moves it.
 - **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
   of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
-- **Updating:** a new version is a new download for now, as Stato says. One-click updates are the next step of #113.
+- **Updating:** a new version is a new download for now, as Stato says: install it over the old one, and the files
+  above stay. One-click updates are the next step of #113.
 - **Not signed:** Windows SmartScreen asks first («Ulteriori informazioni» → «Esegui comunque»), and so does macOS
   (System Settings → Privacy & Security → «Apri comunque»).
 

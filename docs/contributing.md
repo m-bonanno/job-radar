@@ -16,8 +16,10 @@ update. The process for outside contributors (issue templates, labels, the check
    directly (a ruleset allows only pull requests whose checks pass).
 5. **A release, by hand** (#143): Actions → Release → «Run workflow» on `main`, when the maintainer decides
    (one branch, no develop). semantic-release reads every commit since the last release, creates the next
-   `vX.Y.Z` tag and GitHub release (`fix` → patch, `feat` → minor) and publishes the Docker image. The app shows
-   the latest tag as its version; `package.json` versions are not bumped.
+   `vX.Y.Z` tag and GitHub release (`fix` → patch, `feat` → minor), publishes the Docker image and attaches the
+   desktop app's installers for Windows, Mac and Linux (`desktop.yml`; if one system's build fails, run its job
+   again and the installers are attached once more). The app shows the latest tag as its version; `package.json`
+   versions are not bumped.
 
 ## Commits
 
