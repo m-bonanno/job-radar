@@ -77,7 +77,8 @@ export function forgetProfileRows(target: DatabaseSync, profileId: string): void
   const has = (table: string) => target.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
   if (has('profiles')) target.prepare('DELETE FROM profiles WHERE id = ?').run(profileId);
   if (has('cv_files')) target.prepare('DELETE FROM cv_files WHERE profile_id = ?').run(profileId);
-  // The sealed key of the AI on the internet and the calls counted for the profile
+  // The sealed key of the AI on the internet, the calls counted for the profile, and its leave to use the household's key
   if (has('profile_ai')) target.prepare('DELETE FROM profile_ai WHERE profile_id = ?').run(profileId);
   if (has('ai_usage')) target.prepare('DELETE FROM ai_usage WHERE profile_id = ?').run(profileId);
+  if (has('household_ai_grants')) target.prepare('DELETE FROM household_ai_grants WHERE profile_id = ?').run(profileId);
 }

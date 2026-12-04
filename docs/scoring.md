@@ -38,7 +38,9 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 ## The AI on the internet (optional, per profile)
 
 A profile can use Claude instead of the local AI («Quale AI usa» in Profilo → Avanzate; what leaves the computer:
-[Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the recommended choice.
+[Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the recommended choice. The key
+is the person's own, or the household's (Impostazioni → «AI su internet», #133) while an admin lets the profile use
+it: `keyOf` in `cloudAi.ts` picks it for each request.
 
 - **What goes there:** everything done for that profile (`withProfileLlm` in `scorer.ts`): the scoring and what it
   reads first (the posting's details, the workplace, the employer's summary), the ratings' summary and the taste
@@ -54,7 +56,8 @@ A profile can use Claude instead of the local AI («Quale AI usa» in Profilo �
 - **Its own queue**, two requests at a time: it never takes the local server's slots.
 - **Failures** (`claudeError` in `claude.ts`): busy, overloaded, rate limited or offline, after the SDK's own two
   retries, pauses the profile's postings for 5 minutes. A key, credit, monthly spending limit or model error pauses
-  them for 30 minutes, with Profilo and Stato saying why, then one more try; a new key resumes at once. Neither pause
+  them for 30 minutes, with Profilo and Stato saying why, then one more try; a new key resumes at once (a new household
+  key, every profile that uses it). Neither pause
   spends a posting's tries. A request Anthropic refuses (400) pauses the profile the same way, since every posting
   would likely meet it, but spends that posting's try, so one Anthropic never takes ends in `error`. A refusal by the
   safety check marks that posting `error`. What a request made with an older key met is not kept, and a failure on

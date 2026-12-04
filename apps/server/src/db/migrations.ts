@@ -524,6 +524,28 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 18,
+    name: 'a household key for the AI on the internet, and the profiles an admin lets use it',
+    up: (db) => {
+      // household_ai: one key per provider, set by an admin in Impostazioni, sealed like a profile's (secretBox.ts).
+      // household_ai_grants: the profiles that may choose it. profile_ai.key_from says whose key a profile uses: its
+      // own ('own', key_sealed holds it) or the household's ('household', key_sealed and key_hint empty).
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS household_ai (
+          provider   TEXT PRIMARY KEY,
+          key_sealed TEXT NOT NULL,
+          key_hint   TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS household_ai_grants (
+          profile_id TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+          granted_at TEXT NOT NULL
+        );
+        ALTER TABLE profile_ai ADD COLUMN key_from TEXT NOT NULL DEFAULT 'own';
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

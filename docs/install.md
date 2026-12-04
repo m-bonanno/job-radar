@@ -19,7 +19,8 @@ Telegram ([User guide](user-guide.md)).
 graphics card.
 
 **Without a graphics card**, a profile can use Claude on the internet instead, with the person's own Anthropic API
-key, paid by use (Profilo → Avanzate → «Quale AI usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
+key or a household key an admin sets in Impostazioni → «AI su internet», paid by use (Profilo → Avanzate → «Quale AI
+usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
 local AI stays the default and the recommended choice; a few things that are no profile's (the details of older
 postings while idle, «Aggiorna le aziende») still need it.
 
@@ -165,7 +166,7 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `POLL_MINUTES`, `JOOBLE_POLL_MINUTES`, `LINKEDIN_POLL_MINUTES` | How often the sources are searched ([Sources](sources.md)) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address (Ollama is recognised by itself), model name (for servers other than llama.cpp and Ollama), key, requests at a time |
 | `LLM_PROFILE`, `LLM_MODELS_DIR` | Which AI container `start.sh` starts, and where models are kept |
-| `ANTHROPIC_API_KEY` | Only for `npm run eval -- --cloud …` (it costs money); the app never reads it: a profile's Claude key goes in Profilo → «Quale AI usa» |
+| `ANTHROPIC_API_KEY` | Only for `npm run eval -- --cloud …` (it costs money); the app never reads it: a profile's Claude key goes in Profilo → «Quale AI usa», the household's in Impostazioni → «AI su internet» |
 | `HOST`, `PORT`, `UI_PASSWORD`, `ALLOWED_HOSTS` | Where the web page listens, the password for other devices, extra names (Tailscale) |
 | `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |

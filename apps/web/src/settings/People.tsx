@@ -95,9 +95,9 @@ export function People({ me }: { me: Person }) {
                 <span>{pr.name}</span>
                 <select aria-label={`Di chi è il profilo ${pr.name}`} value={ownerOfProfile(people, pr.id)} disabled={action.busy}
                   onChange={(e) => void action.run(async () => {
-                    const { aiKeyDeleted } = await api.setOwner(pr.id, e.target.value || null);
+                    const { aiOff } = await api.setOwner(pr.id, e.target.value || null);
                     await reload();
-                    return ownerSaved(pr.name, aiKeyDeleted === true);
+                    return ownerSaved(pr.name, aiOff);
                   })}>
                   <option value="">Nessuno (lo vede chi amministra)</option>
                   {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

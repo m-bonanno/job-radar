@@ -6,7 +6,7 @@ import type {
 import type { ProfileAiChoice } from '../../../shared/cloudAi.ts';
 
 export type * from '../../../shared/types.ts';
-export type { ProfileAi, ProfileAiChoice } from '../../../shared/cloudAi.ts';
+export type { CloudKeyFrom, HouseholdAi, ProfileAi, ProfileAiChoice } from '../../../shared/cloudAi.ts';
 
 /** The request argument: optional for a route with nothing to send */
 type Args<K extends ApiRoute> = object extends ApiRequest<K> ? [req?: ApiRequest<K>] : [req: ApiRequest<K>];
@@ -98,6 +98,12 @@ export const api = {
   profileAi: (id: string) => call('GET /api/profiles/:id/ai', { params: { id } }),
   chooseCloudAi: (id: string, body: ProfileAiChoice) => call('PUT /api/profiles/:id/ai', { params: { id }, body }),
   useLocalAi: (id: string) => call('DELETE /api/profiles/:id/ai', { params: { id } }),
+  /** Impostazioni → «AI su internet»: the household's key and the profiles that may use it (admins) */
+  householdAi: () => call('GET /api/household-ai'),
+  saveHouseholdKey: (key: string) => call('PUT /api/household-ai', { body: { provider: 'anthropic', key } }),
+  removeHouseholdKey: () => call('DELETE /api/household-ai'),
+  grantHouseholdKey: (profileId: string, granted: boolean) =>
+    call('PUT /api/household-ai/profiles/:profileId', { params: { profileId }, body: { granted } }),
   /** Date, stage and notes of an application */
   setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
     call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),

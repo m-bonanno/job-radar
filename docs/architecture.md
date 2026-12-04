@@ -92,7 +92,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 |---|---|
 | `index.ts` | Start: listens, then the background loops |
 | `app.ts` | `buildApp()`: hooks, security headers, `routes/*.ts`, the built UI; no loops, so tests use `inject` |
-| `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa»), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
+| `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa», the household's key), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
 | `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
@@ -169,7 +169,7 @@ invented data.
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram, which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
-| `settings/` | Impostazioni, «Persone» included |
+| `settings/` | Impostazioni, «Persone» and «AI su internet» (the household's key) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, the home point, place reports, onboarding, sign-in, formatting, theme, navigation |

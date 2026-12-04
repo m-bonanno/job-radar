@@ -3,7 +3,7 @@ import type {
   CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
 } from './types.ts';
-import type { ProfileAi, ProfileAiChoice } from './cloudAi.ts';
+import type { CloudKeyFrom, CloudProvider, HouseholdAi, ProfileAi, ProfileAiChoice } from './cloudAi.ts';
 
 // ---- The JSON API ---------------------------------------------------------------------------------------------
 
@@ -48,10 +48,21 @@ export interface ApiRoutes {
   'DELETE /api/profiles/:id/taste': { reply: Taste };
   /** «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) */
   'GET /api/profiles/:id/ai': { reply: ProfileAi };
-  /** The AI on the internet for the profile: a new key is checked with the provider, then kept sealed */
+  /**
+   * The AI on the internet for the profile: a new key is checked with the provider, then kept sealed; or the
+   * household's key, when an admin lets the profile use it
+   */
   'PUT /api/profiles/:id/ai': { body: ProfileAiChoice; reply: ProfileAi };
-  /** Back to the AI on this computer: the key is deleted */
+  /** Back to the AI on this computer: its own key is deleted (the household's stays) */
   'DELETE /api/profiles/:id/ai': { reply: ProfileAi };
+  /** Impostazioni → «AI su internet» (admins only): the household's key (never itself) and every profile's leave */
+  'GET /api/household-ai': { reply: HouseholdAi };
+  /** The household's key, checked with the provider, then kept sealed; it replaces the one before */
+  'PUT /api/household-ai': { body: { provider: CloudProvider; key: string }; reply: HouseholdAi };
+  /** The household's key deleted: the profiles that used it go back to the AI on this computer */
+  'DELETE /api/household-ai': { reply: HouseholdAi };
+  /** Let a profile use the household's key, or no longer (admins only, any profile): then it goes back to the AI on this computer */
+  'PUT /api/household-ai/profiles/:profileId': { body: { granted: boolean }; reply: HouseholdAi };
 
   // Jobs (routes/matches.ts)
   /** No profile: the first one */
@@ -140,8 +151,11 @@ export interface ApiRoutes {
   /** Their sessions end, their profiles become nobody's (the last admin can't be removed) */
   'DELETE /api/users/:id': { reply: { ok: true } };
   /** Whose a profile is (admins only; null: nobody's) */
-  /** aiKeyDeleted: the profile used the AI on the internet, and the key (the previous person's) was deleted */
-  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true; aiKeyDeleted?: true } };
+  /**
+   * aiOff: the profile used the AI on the internet and went back to the AI on this computer, as the new person didn't
+   * choose it: with its own key ('own', the previous person's, deleted) or the household's
+   */
+  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true; aiOff?: CloudKeyFrom } };
 }
 
 export type ApiRoute = keyof ApiRoutes;

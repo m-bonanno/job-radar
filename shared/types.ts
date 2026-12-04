@@ -676,6 +676,8 @@ export interface CloudAiStatus {
   profileId: string;
   name: string;
   model: string;
+  /** With the household's key, or its own */
+  household: boolean;
   month: CloudUsage;
   total: CloudUsage;
   /** Why its key, credit or model doesn't work now (Italian) */

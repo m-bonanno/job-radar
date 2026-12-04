@@ -60,24 +60,48 @@ export const POSTINGS_PER_DAY = 60;
 /** A month of scoring at POSTINGS_PER_DAY, in dollars: the estimate shown before choosing (details and letters cost apart) */
 export const monthlyEstimate = (model: string): number => costOf(model, SCORING_TOKENS) * POSTINGS_PER_DAY * 30;
 
+/** Whose key a profile's AI on the internet goes with: its own, or the household's (set by an admin) */
+export type CloudKeyFrom = 'own' | 'household';
+
 /** A profile's AI, as Profilo shows it (the key itself never leaves the server) */
 export interface ProfileAi {
   /** null: the AI on this computer */
   cloud: {
     provider: CloudProvider;
     model: string;
-    /** The key's last 4 characters, to recognise it */
+    keyFrom: CloudKeyFrom;
+    /** The key's last 4 characters, to recognise it (the household's too) */
     keyHint: string;
     /** Why the last call failed because of the key, the credit or the model (Italian); null when it works */
     problem: string | null;
   } | null;
+  /** An admin set a household key and lets this profile use it */
+  household: boolean;
   /** Calls to the AI on the internet: this calendar month and since it was first turned on */
   usage: { month: CloudUsage; total: CloudUsage };
 }
 
-/** What Profilo sends to choose the AI on the internet: the key is needed the first time and to change it */
+/**
+ * What Profilo sends to choose the AI on the internet: a key of its own (needed the first time and to change it),
+ * or `household` to use the household's; neither, to change only the model
+ */
 export interface ProfileAiChoice {
   provider: CloudProvider;
   model: string;
   key?: string;
+  household?: boolean;
+}
+
+/** Impostazioni → «AI su internet» (admins only): the household's key and the profiles that may use it */
+export interface HouseholdAi {
+  /** null: none set */
+  key: {
+    provider: CloudProvider;
+    /** Its last 4 characters */
+    keyHint: string;
+    /** It can't be read on this computer (Italian); null when it can */
+    problem: string | null;
+  } | null;
+  /** Every profile, by name only: whether it may use the household's key, and whether it does */
+  profiles: { id: string; name: string; granted: boolean; using: boolean }[];
 }

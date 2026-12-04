@@ -204,7 +204,13 @@ here:
   characters. From then on the profile's new postings are judged by Claude; «Rivaluta tutti gli annunci» has the old
   ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
   working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
-  key, and so does giving the profile to another person in Persone: the key is paid with its owner's credit.
+  key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
+  the key were the previous person's.
+- **The household's key**: when an admin set one in Impostazioni → «AI su internet» and lets the profile use it, the
+  form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
+  chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato. «Usa una chiave tua»
+  and «Usa la chiave di casa» switch between the two; «Torna all'AI di questo computer» leaves the household's key
+  where it is.
 
 **Filters** apply before the AI: accepted and excluded areas, words to avoid, remote jobs abroad, duplicates across
 sources (the same title, company and town however each site writes the province or the legal form, «Rossi S.r.l.»
@@ -237,9 +243,16 @@ posting is listed and sent once).
 
 **Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model), Fonti degli annunci (keys and
 switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave
-key and searching companies again), Dal telefono (the address to open from a phone and its warnings), and with
-sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here wins over the `.env` file and is
-never shown again.
+key and searching companies again), Dal telefono (the address to open from a phone and its warnings), AI su internet
+(below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here wins over the
+`.env` file and is never shown again.
+
+**Impostazioni → «AI su internet»** holds an optional household key for Claude, paid with the admin's credit: checked
+with Anthropic, kept sealed, shown only by its last 4 characters. Under it, «Quali profili possono usarla» lists every
+profile by name, with «la sta usando» next to those that chose it. Allowing a profile only offers the key in its
+Profilo: each profile still chooses, and until then its CV stays on this computer. Unticking a profile that uses the
+key, or «Rimuovi» on the key, puts the profiles that used it back on the AI on this computer (the confirmation names
+them).
 
 **Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is happening now, each
 source with how many fitting postings it brought in the last 7 days and its next search, today and the last 7

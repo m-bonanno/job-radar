@@ -1,19 +1,49 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
-import { ANTHROPIC_KEY, cloudModel } from '../../../../shared/cloudAi.ts';
+import { ANTHROPIC_KEY, cloudModel, DEFAULT_CLOUD_MODEL } from '../../../../shared/cloudAi.ts';
 import { checkClaudeKey, claude } from '../claude.ts';
-import { keyHint, profileAiView } from '../cloudAi.ts';
-import { clearProfileAi, profileAiRow, saveProfileAi } from '../db.ts';
+import { householdAiView, householdKeyFor, keyHint, profileAiView } from '../cloudAi.ts';
+import {
+  clearHouseholdAi, clearProfileAi, householdAiRow, householdKeyUsers, profileAiRow, saveHouseholdAi, saveProfileAi,
+  setHouseholdGrant, setProfileAiProblem,
+} from '../db.ts';
 import { broadcast } from '../events.ts';
 import { log } from '../log.ts';
 import { wakeScorer } from '../pipeline.ts';
-import { getProfile } from '../profiles.ts';
+import { getProfile, listProfiles } from '../profiles.ts';
 import { open, seal } from '../secretBox.ts';
 
+const NO_HOUSEHOLD_KEY = 'Chi amministra Job Radar non ha messo una chiave di casa, o non la concede a questo profilo';
+
+/** A key checked with Anthropic: undefined when it works, else why not (Italian), with the status to answer */
+async function checkKey(key: string, model: string): Promise<{ code: 400 | 502; error: string } | undefined> {
+  try {
+    const problem = await checkClaudeKey(claude.client(key), model);
+    return problem ? { code: 400, error: problem } : undefined;
+  } catch (err) {
+    return { code: 502, error: `Anthropic ha risposto in modo inatteso: ${err instanceof Error ? err.message : err}` };
+  }
+}
+
+/** A key sealed, or undefined (logged) when this computer can't seal it */
+function sealed(key: string, what: string): string | undefined {
+  try {
+    return seal(key);
+  } catch (err) {
+    log(`[ai] ${what}: ${err instanceof Error ? err.message : err}`);
+    return undefined;
+  }
+}
+const CANT_SEAL = 'Non riesco a proteggere la chiave su questo computer: guarda i log di Job Radar';
+
+/** Every profile by name: the household's view needs them all, as «Persone» */
+const allProfiles = () => listProfiles().map((p) => ({ id: p.id, name: p.name }));
+
 /**
- * «Quale AI usa» in Profilo: the AI on this computer or on the internet, with the person's own key. The key is
- * checked with the provider before it is saved, kept sealed (secretBox.ts) and never sent back: only its last
- * characters. Who sees the profile (tenancy.ts) may choose for it.
+ * «Quale AI usa» in Profilo: the AI on this computer or on the internet, with the person's own key or the
+ * household's. A key is checked with the provider before it is saved, kept sealed (secretBox.ts) and never sent
+ * back: only its last characters. Who sees the profile (tenancy.ts) may choose for it. The household's key and who
+ * may use it are set in Impostazioni, by admins (access.ts).
  */
 export function cloudAiRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/profiles/:id/ai'>>('/api/profiles/:id/ai', async (req, reply) => {
@@ -28,29 +58,35 @@ export function cloudAiRoutes(app: FastifyInstance): void {
     const { provider, model } = body;
     const chosen = typeof model === 'string' ? cloudModel(model) : undefined;
     if (!chosen || chosen.provider !== provider) return reply.code(400).send({ error: 'Scegli uno dei modelli della lista' });
+    // The household's key, when an admin set one and lets this profile use it
+    if (body.household === true) {
+      const key = householdKeyFor(id, provider);
+      if (!key) return reply.code(400).send({ error: NO_HOUSEHOLD_KEY });
+      const failed = await checkKey(key, chosen.id);
+      if (failed) return reply.code(failed.code).send({ error: failed.error });
+      saveProfileAi(id, provider, chosen.id, 'household');
+      log(`[ai] profile ${id} uses ${chosen.id} with the household key`);
+      wakeScorer();
+      broadcast('status', {});
+      return profileAiView(id);
+    }
     const typed = typeof body.key === 'string' ? body.key.trim() : '';
     if (typed && !ANTHROPIC_KEY.test(typed)) {
       return reply.code(400).send({ error: 'Non sembra una chiave Anthropic: inizia con «sk-ant-». Copiala di nuovo dalla console di Anthropic' });
     }
-    // Without a new key the saved one stays (to change only the model): it must be there and readable
+    // Without a new key the one it goes with stays (to change only the model): it must be there and readable
     const row = profileAiRow(id);
-    const saved = row && row.provider === provider ? open(row.key_sealed) : undefined;
+    const fromHousehold = !typed && row?.key_from === 'household';
+    const saved = row && row.provider === provider
+      ? (row.key_from === 'household' ? householdKeyFor(id, provider) : open(row.key_sealed))
+      : undefined;
     const key = typed || saved;
-    if (!key) return reply.code(400).send({ error: 'Incolla la chiave della tua API Anthropic' });
-    try {
-      const problem = await checkClaudeKey(claude.client(key), chosen.id);
-      if (problem) return reply.code(400).send({ error: problem });
-    } catch (err) {
-      return reply.code(502).send({ error: `Anthropic ha risposto in modo inatteso: ${err instanceof Error ? err.message : err}` });
-    }
-    let sealed: string | undefined;
-    try {
-      sealed = typed ? seal(typed) : undefined;
-    } catch (err) {
-      log(`[ai] profile ${id}: ${err instanceof Error ? err.message : err}`);
-      return reply.code(500).send({ error: 'Non riesco a proteggere la chiave su questo computer: guarda i log di Job Radar' });
-    }
-    saveProfileAi(id, provider, chosen.id, typed && sealed ? { sealed, hint: keyHint(typed) } : undefined);
+    if (!key) return reply.code(400).send({ error: fromHousehold ? NO_HOUSEHOLD_KEY : 'Incolla la chiave della tua API Anthropic' });
+    const failed = await checkKey(key, chosen.id);
+    if (failed) return reply.code(failed.code).send({ error: failed.error });
+    const sealedKey = typed ? sealed(typed, `profile ${id}`) : undefined;
+    if (typed && !sealedKey) return reply.code(500).send({ error: CANT_SEAL });
+    saveProfileAi(id, provider, chosen.id, typed && sealedKey ? { sealed: sealedKey, hint: keyHint(typed) } : undefined);
     log(`[ai] profile ${id} uses ${chosen.id}${typed ? ' with a new key' : ''}`);
     // Its postings that waited for a working AI can go now
     wakeScorer();
@@ -61,12 +97,61 @@ export function cloudAiRoutes(app: FastifyInstance): void {
   app.delete<ServerRoute<'DELETE /api/profiles/:id/ai'>>('/api/profiles/:id/ai', async (req, reply) => {
     const id = req.params.id;
     if (!getProfile(id)) return reply.code(404).send({ error: 'profilo non trovato' });
-    if (profileAiRow(id)) {
+    const row = profileAiRow(id);
+    if (row) {
       clearProfileAi(id);
-      log(`[ai] profile ${id} is back on the AI of this computer, its key deleted`);
+      log(`[ai] profile ${id} is back on the AI of this computer, ${row.key_from === 'household' ? 'the household key stays' : 'its key deleted'}`);
       wakeScorer();
       broadcast('status', {});
     }
     return profileAiView(id);
+  });
+
+  // ---- the household's key (admins only: access.ts) -----------------------------------------------------
+
+  app.get<ServerRoute<'GET /api/household-ai'>>('/api/household-ai', async () => householdAiView(allProfiles()));
+
+  app.put<ServerRoute<'PUT /api/household-ai'>>('/api/household-ai', { bodyLimit: 4096 }, async (req, reply) => {
+    const body = req.body ?? {};
+    if (body.provider !== 'anthropic') return reply.code(400).send({ error: 'Per ora la chiave di casa è solo di Anthropic' });
+    const typed = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!ANTHROPIC_KEY.test(typed)) {
+      return reply.code(400).send({ error: 'Non sembra una chiave Anthropic: inizia con «sk-ant-». Copiala di nuovo dalla console di Anthropic' });
+    }
+    const failed = await checkKey(typed, DEFAULT_CLOUD_MODEL);
+    if (failed) return reply.code(failed.code).send({ error: failed.error });
+    const sealedKey = sealed(typed, 'household key');
+    if (!sealedKey) return reply.code(500).send({ error: CANT_SEAL });
+    saveHouseholdAi('anthropic', sealedKey, keyHint(typed));
+    // A new key: what the old one met (credit finished, key refused) says nothing about it
+    const users = householdKeyUsers('anthropic');
+    for (const id of users) setProfileAiProblem(id, null);
+    log(`[ai] new household key, used by ${users.length} profile(s)`);
+    wakeScorer();
+    broadcast('status', {});
+    return householdAiView(allProfiles());
+  });
+
+  app.delete<ServerRoute<'DELETE /api/household-ai'>>('/api/household-ai', async () => {
+    if (householdAiRow('anthropic')) {
+      const back = clearHouseholdAi('anthropic');
+      log(`[ai] household key deleted: ${back.length} profile(s) back on the AI of this computer`);
+      wakeScorer();
+      broadcast('status', {});
+    }
+    return householdAiView(allProfiles());
+  });
+
+  app.put<ServerRoute<'PUT /api/household-ai/profiles/:profileId'>>('/api/household-ai/profiles/:profileId', async (req, reply) => {
+    const id = req.params.profileId;
+    if (!getProfile(id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    const granted = req.body?.granted;
+    if (typeof granted !== 'boolean') return reply.code(400).send({ error: 'Dati non validi' });
+    if (setHouseholdGrant(id, granted)) {
+      log(`[ai] profile ${id} may no longer use the household key: back on the AI of this computer`);
+      wakeScorer();
+      broadcast('status', {});
+    }
+    return householdAiView(allProfiles());
   });
 }

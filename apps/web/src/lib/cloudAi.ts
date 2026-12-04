@@ -1,6 +1,9 @@
-import { ANTHROPIC_KEY, cloudModel, CLOUD_MODELS, monthlyEstimate, POSTINGS_PER_DAY, type CloudUsage } from '../../../../shared/cloudAi.ts';
+import {
+  ANTHROPIC_KEY, cloudModel, CLOUD_MODELS, monthlyEstimate, POSTINGS_PER_DAY, type CloudKeyFrom, type CloudUsage,
+} from '../../../../shared/cloudAi.ts';
 
-// «Quale AI usa» in Profilo and «AI su internet» in Stato: the words and numbers, kept out of the components.
+// «Quale AI usa» in Profilo, «AI su internet» in Stato and in Impostazioni: the words and numbers, kept out of the
+// components.
 
 /** Dollars as Italians write them: "0,54 $"; under a cent "meno di 0,01 $" */
 export function dollars(n: number): string {
@@ -36,8 +39,39 @@ export function usageLine(month: CloudUsage, total: CloudUsage): string {
   return month.calls === total.calls ? `Finora ${part(total)}.` : `Questo mese ${part(month)} (in tutto ${part(total)}).`;
 }
 
-/** Said in Persone when a profile changed hands: its key of the AI on the internet doesn't pass with it */
-export const ownerSaved = (profile: string, aiKeyDeleted: boolean): string => (aiKeyDeleted
-  ? `Salvato. Il profilo ${profile} usava l'AI su internet con la chiave della persona di prima: la chiave è cancellata, `
-    + "e ora valuta l'AI di questo computer."
-  : 'Salvato.');
+/** Said in Persone when a profile changed hands: the AI on the internet chosen for it doesn't pass with it */
+export function ownerSaved(profile: string, aiOff: CloudKeyFrom | undefined): string {
+  if (aiOff === 'own') {
+    return `Salvato. Il profilo ${profile} usava l'AI su internet con la chiave della persona di prima: la chiave è cancellata, `
+      + "e ora valuta l'AI di questo computer.";
+  }
+  if (aiOff === 'household') {
+    return `Salvato. Il profilo ${profile} usava l'AI su internet con la chiave di casa: ora valuta l'AI di questo computer, `
+      + 'finché chi lo riceve non la sceglie di nuovo.';
+  }
+  return 'Salvato.';
+}
+
+/** Whose key a profile's AI on the internet goes with, as Profilo says it: "con la chiave …Wxyz" */
+export const keyText = (cloud: { keyFrom: CloudKeyFrom; keyHint: string }): string =>
+  (cloud.keyFrom === 'household' ? `con la chiave di casa (${cloud.keyHint})` : `con la chiave ${cloud.keyHint}`);
+
+/** "Alex", "Alex e Bea", "Alex, Bea e Cris" */
+export function namesText(names: readonly string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
+}
+
+/** Asked in Impostazioni before the household's key goes: the profiles that use it go back to the AI on this computer */
+export function householdRemoveText(using: readonly string[]): string {
+  if (using.length === 0) return 'La chiave di casa viene cancellata da questo computer. Sicuro?';
+  const who = using.length === 1 ? `il profilo ${using[0]} torna` : `i profili ${namesText(using)} tornano`;
+  return `La chiave di casa viene cancellata da questo computer, e ${who} all'AI di questo computer. Sicuro?`;
+}
+
+/** Said in Impostazioni when a profile may use the household's key, or no longer */
+export function grantSaved(profile: string, granted: boolean, wasUsing: boolean): string {
+  if (granted) return `Il profilo ${profile} ora può scegliere la chiave di casa, in Profilo → «Quale AI usa».`;
+  return wasUsing
+    ? `Il profilo ${profile} non può più usare la chiave di casa: ora valuta l'AI di questo computer.`
+    : `Il profilo ${profile} non può più usare la chiave di casa.`;
+}

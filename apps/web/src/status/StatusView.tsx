@@ -232,7 +232,7 @@ export function StatusView(props: {
                 <ul className="small">
                   {status.cloudAi.map((c) => (
                     <li key={c.profileId}>
-                      {c.name}: {modelName(c.model)}. {usageLine(c.month, c.total)}
+                      {c.name}: {modelName(c.model)}{c.household ? ', con la chiave di casa' : ''}. {usageLine(c.month, c.total)}
                     </li>
                   ))}
                 </ul>

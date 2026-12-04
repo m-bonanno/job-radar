@@ -4,6 +4,7 @@ import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type Person, type SettingSource, type SettingsUpdate,
   type TelegramChat,
 } from '../api.ts';
+import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -301,6 +302,11 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
       <div className="section" id="modello">
         <h2>Modello AI</h2>
         <ModelSettings />
+      </div>
+
+      <div className="section" id="ai-internet">
+        <h2>AI su internet</h2>
+        <HouseholdAiSettings />
       </div>
 
       <div className="section" id="fonti">
