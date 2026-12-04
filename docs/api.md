@@ -118,6 +118,7 @@ not a public API and may change in any release. The tables below are **generated
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
 | `GET /api/status` | — | — | `Status` | — |
+| `POST /api/update/install` | — | — | `UpdateStatus` | «Aggiorna ora»: the desktop app updates itself and starts again (409 for other kinds of install) |
 | `POST /api/poll` | — | `source?: SourceId` | `PollResult` | A search started by hand: one source, or every one that is on |
 | `GET /api/place-reports` | — | — | `PlaceCheck` | How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) |
 | `PUT /api/place-reports/:id` | — | `closed: true` | `{ ok: true }` | A report looked at: closed, deleted PLACE_REPORT_KEPT_DAYS later |
@@ -175,5 +176,6 @@ carry no names), and the stream closes once its session has ended.
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
 | `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again |
 | `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
+| `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (Stato → Aggiornamenti) |
 
 <!-- end generated:api-events -->

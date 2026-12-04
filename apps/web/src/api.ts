@@ -118,6 +118,7 @@ export const api = {
   placeCheck: () => call('GET /api/place-reports'),
   closePlaceReport: (id: number) => call('PUT /api/place-reports/:id', { params: { id: String(id) }, body: { closed: true } }),
   status: () => call('GET /api/status'),
+  installUpdate: () => call('POST /api/update/install'),
   poll: (source?: SourceId) => call('POST /api/poll', { body: { source } }),
   companyRefreshPlan: () => call('GET /api/companies/refresh'),
   startCompanyRefresh: (scope: CompanyRefreshScope) => call('POST /api/companies/refresh', { body: { scope } }),

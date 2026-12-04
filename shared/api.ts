@@ -1,7 +1,8 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
   CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
-  PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
+  PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
+  UpdateInstall, UpdateStatus, UserRole, UserState,
 } from './types.ts';
 import type { CloudKeyFrom, CloudProvider, HouseholdAi, ProfileAi, ProfileAiChoice } from './cloudAi.ts';
 
@@ -124,6 +125,8 @@ export interface ApiRoutes {
 
   // «Stato» (routes/status.ts)
   'GET /api/status': { reply: Status };
+  /** «Aggiorna ora»: the desktop app updates itself and starts again (409 for other kinds of install) */
+  'POST /api/update/install': { reply: UpdateStatus };
   /** A search started by hand: one source, or every one that is on */
   'POST /api/poll': { body: { source?: SourceId }; reply: PollResult };
   /** How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) */
@@ -222,6 +225,8 @@ export interface ServerEvents {
   taste: { profileId: string };
   /** A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again */
   profile: { profileId: string };
+  /** How «Aggiorna ora» goes in the desktop app (Stato → Aggiornamenti) */
+  update: UpdateInstall;
 }
 
 export type ServerEvent = keyof ServerEvents;

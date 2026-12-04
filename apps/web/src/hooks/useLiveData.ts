@@ -76,9 +76,16 @@ export function useLiveData() {
     if (a) setActivity((prev) => (!prev || a.at >= prev.at ? a : prev));
   }, []);
 
+  // The desktop app installing a new version (`update` event): once the server is back with it, the page loads again,
+  // for the new version's page
+  const installing = useRef<string | undefined>(undefined);
   const loadStatus = useCallback(async () => {
     try {
       const s = await api.status();
+      if (installing.current !== undefined && s.version !== installing.current) {
+        window.location.reload();
+        return;
+      }
       setStatus(s);
       takeActivity(s.activity);
       phase.current ??= s.activity.queue.phase;
@@ -177,6 +184,14 @@ export function useLiveData() {
       } else {
         debounce('status', 1000, () => void loadStatus());
       }
+    });
+
+    // «Aggiorna ora» in the desktop app: how it goes, into Stato's «Aggiornamenti»
+    onServerEvent(es, 'update', (install) => {
+      setStatus((s) => {
+        if (s && install.state === 'installing') installing.current = s.version;
+        return s ? { ...s, update: { ...s.update, install } } : s;
+      });
     });
 
     return () => {

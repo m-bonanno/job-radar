@@ -1,7 +1,7 @@
 import { listensOnNetwork } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
-import { config, PACKAGE, VERSION } from './config.ts';
+import { config, PACKAGE, SELF_UPDATE, VERSION } from './config.ts';
 import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
@@ -11,7 +11,7 @@ import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
 import { startLearning } from './taste.ts';
-import { startUpdateChecks } from './updates.ts';
+import { listenToShell, startUpdateChecks } from './updates.ts';
 import { initDistances, startWorkplaces } from './workplace.ts';
 
 // The server's start: the web server (app.ts) listens, then the background work begins (searches, the AI's
@@ -23,13 +23,15 @@ if (listensOnNetwork && !config.uiPassword) {
   process.exit(78); // EX_CONFIG: the systemd unit doesn't restart on it
 }
 
-// The desktop app (apps/desktop) starts the server with a pipe as its input and never writes to it: the pipe ends when
-// the app quits or crashes, and the server stops with it instead of staying behind, holding the port
+// The desktop app (apps/desktop) starts the server with a pipe as its input: the pipe ends when the app quits or
+// crashes, and the server stops with it instead of staying behind, holding the port. On it the app also tells how
+// «Aggiorna ora» goes (updates.ts).
 if (PACKAGE === 'desktop') {
   process.stdin.on('end', () => {
     log('the desktop app closed: stopping');
     process.exit(0);
   });
+  if (SELF_UPDATE) listenToShell(process.stdin);
   process.stdin.resume();
 }
 

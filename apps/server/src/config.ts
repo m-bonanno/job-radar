@@ -58,6 +58,9 @@ export const VERSION = (() => {
  */
 export const PACKAGE = (['docker', 'image', 'bundle', 'desktop'] as const).find((p) => p === env('JOB_RADAR_PACKAGE')) ?? 'source';
 
+/** The desktop app's shell updates it when asked (apps/desktop sets JOB_RADAR_UPDATER): Stato offers «Aggiorna ora» */
+export const SELF_UPDATE = PACKAGE === 'desktop' && env('JOB_RADAR_UPDATER') === '1';
+
 /** The local AI when LLM_BASE_URL doesn't say: llama-server (the Docker install), or Ollama for the desktop app */
 const LLM_DEFAULT = PACKAGE === 'desktop' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:8080/v1';
 

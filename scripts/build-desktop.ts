@@ -1,8 +1,10 @@
 // The desktop app (#113): the web page built, the one-file server (scripts/bundle-server.ts) put among the app's
 // resources, the Node that runs this script copied beside the app as its server's Node (it must be an official build of
 // Node 24.7 or later: setup-node in CI, or nodejs.org), then `tauri build` with the release's version. The installers
-// end up in apps/desktop/src-tauri/target/release/bundle. Needs Rust and the Tauri CLI (npm ci --prefix apps/desktop);
-// on Linux also the libraries in docs/install.md.
+// end up in apps/desktop/src-tauri/target/release/bundle. With the project's signing key (TAURI_SIGNING_PRIVATE_KEY and
+// its password, a release in CI) the packages that «Aggiorna ora» installs are made and signed too: each installer's
+// .sig, and the Mac's .app.tar.gz. Needs Rust and the Tauri CLI (npm ci --prefix apps/desktop); on Linux also the
+// libraries in docs/install.md.
 //   npm run build:desktop [-- <tauri build options, e.g. --bundles deb --debug>]
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -56,7 +58,10 @@ copyFileSync(process.execPath, node);
 if (!windows) chmodSync(node, 0o755);
 
 // The version comes from the release; the rest from tauri.conf.json
-run(process.execPath, [cli, 'build', '--config', JSON.stringify({ version }), ...process.argv.slice(2)], DESKTOP);
+const signed = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY);
+console.log(signed ? 'Signed for «Aggiorna ora»' : 'Not signed: no TAURI_SIGNING_PRIVATE_KEY, so no packages for «Aggiorna ora»');
+const settings = { version, ...(signed && { bundle: { createUpdaterArtifacts: true } }) };
+run(process.execPath, [cli, 'build', '--config', JSON.stringify(settings), ...process.argv.slice(2)], DESKTOP);
 
 const bundles = join(TAURI, 'target', process.argv.includes('--debug') ? 'debug' : 'release', 'bundle');
 if (existsSync(bundles)) {

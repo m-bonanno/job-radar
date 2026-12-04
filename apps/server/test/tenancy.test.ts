@@ -115,6 +115,7 @@ const OTHER_ROUTES: Record<string, string> = {
   'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to',
   'GET /api/status': 'without Stato\'s technical parts for members (below)',
   'POST /api/poll': 'admins only',
+  'POST /api/update/install': 'admins only: updating the desktop app, as installing it',
   'GET /api/place-reports': 'admins only: the reports are addressed to them, the numbers name no posting (below)',
   'PUT /api/place-reports/:id': 'admins only: a report looked at',
   'GET /api/auth': 'signing in', 'POST /api/auth/people': 'signing in', 'POST /api/auth/sign-in': 'signing in',

@@ -706,11 +706,27 @@ export interface UpdateStatus {
   error: string | null;
   /**
    * How this copy is updated: the script in its folder (the Docker image built here), a new download (the one-file
-   * server), or the guide (a ready-made image, the repository run by Node)
+   * server, and the first desktop app, 0.53.0), the app itself with «Aggiorna ora» (the desktop app, #113), or the
+   * guide (a ready-made image, the repository run by Node)
    */
-  how: 'script' | 'download' | 'guide';
-  /** The releases page for a download, else the guide */
+  how: 'script' | 'download' | 'app' | 'guide';
+  /** The releases page for a download or the app (when its update fails), else the guide */
   howUrl: string;
+  /** How «Aggiorna ora» goes in the desktop app; null before it is pressed */
+  install: UpdateInstall | null;
+}
+
+/** «Aggiorna ora» in the desktop app (#113), as the app tells the server how it goes (updates.ts) */
+export interface UpdateInstall {
+  /**
+   * checking: the app asks GitHub for the newest version; downloading: `percent` says how far; installing: the server
+   * stops and the app starts again with the new version; none: no newer version for this computer yet (its packages
+   * aren't on the release); failed: `error` says why
+   */
+  state: 'checking' | 'downloading' | 'installing' | 'none' | 'failed';
+  percent: number | null;
+  /** Why it failed, as the app said it (technical, often English) */
+  error: string | null;
 }
 
 /** Calls to the AI on the internet and their cost in dollars */
