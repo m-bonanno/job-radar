@@ -7,9 +7,11 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
+import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
-// What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits.
+// What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits,
+// and how the distances stand with the «Posizione sbagliata?» reports (PlaceCheck).
 
 /** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
 function when(iso: string): string {
@@ -290,6 +292,8 @@ export function StatusView(props: {
           )}
         </div>
       </div>
+
+      <PlaceCheck />
     </section>
   );
 }

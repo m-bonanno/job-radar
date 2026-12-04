@@ -803,6 +803,93 @@ export interface Workplace {
   lon: number;
 }
 
+/** «Posizione sbagliata?»: what the person says is wrong, the right address if they know it, a note */
+export interface PlaceReportInput {
+  /** The workplace itself */
+  place: boolean;
+  /** The km from home */
+  km: boolean;
+  /** The bus (or walking) minutes */
+  bus: boolean;
+  /** The right address ('' when not known): saved as the job's workplace too, as «Scrivi l'indirizzo giusto» */
+  address: string;
+  note: string;
+}
+
+/** How the home's point was placed: by the person (pinned), by the lookup (house, street, area), or not known (an older lookup) */
+export type HomePoint = 'pinned' | HomePrecision | 'unknown';
+
+/** Where a placed workplace comes from, the area split into the district or village the posting names and the town */
+export type PlaceSource = Exclude<WorkplaceSource, 'area'> | 'place' | 'town';
+
+/** A «Posizione sbagliata?» report as Stato lists it, with what the app used when it was made */
+export interface PlaceReport {
+  id: number;
+  profileId: string;
+  profileName: string;
+  createdAt: string;
+  wrong: { place: boolean; km: boolean; bus: boolean };
+  rightAddress: string | null;
+  note: string | null;
+  /** Copies of the posting's: a report outlives it */
+  title: string;
+  company: string | null;
+  location: string | null;
+  /** What the app used: the workplace (source null: it could not place it), the distance, the bus, the home's point */
+  used: {
+    source: PlaceSource | null;
+    address: string | null;
+    lat: number | null;
+    lon: number | null;
+    /** Only the area, or a street without a house number */
+    approximate: boolean;
+    /** The version of the map lookup that placed the company or its branch (company.ts LOOKUP_VERSION) */
+    lookupVersion: number | null;
+    distanceKm: number | null;
+    distancePrecise: boolean;
+    busMinutes: number | null;
+    busWalk: boolean;
+    homePoint: HomePoint | null;
+  };
+  closedAt: string | null;
+}
+
+/** How a profile's distances stand, over its scored postings from 50 that aren't hidden: numbers only, no places */
+export interface PlaceNumbers {
+  profileId: string;
+  name: string;
+  /** How its home's point was placed; none: no home address */
+  home: HomePoint | 'none';
+  /** The postings counted (not remote) */
+  total: number;
+  /** Remote ones, left out of the rest */
+  remote: number;
+  /** With no distance at all */
+  noDistance: number;
+  /** With a distance «circa» (to the centre of a district, village or town) */
+  approximate: number;
+  /** Those with a distance, by where their workplace comes from */
+  bySource: Record<PlaceSource, number>;
+  /** null: no bus for this profile (no timetable, or it doesn't go by bus) */
+  bus: {
+    /** Where the card should show a bus time (a distance is shown) */
+    expected: number;
+    missing: number;
+    /** By bus, yet longer than walking the straight line would take (× 1.3, at 4.5 km/h) */
+    slowerThanWalking: number;
+    overAnHour: number;
+  } | null;
+}
+
+/** GET /api/place-reports */
+export interface PlaceCheck {
+  profiles: PlaceNumbers[];
+  /** Open reports, newest first */
+  reports: PlaceReport[];
+  /** Reports already looked at (kept 90 days) */
+  closed: number;
+}
+
 /** GET /api/route */
 export interface RouteResult {
   workplace: Workplace | null;

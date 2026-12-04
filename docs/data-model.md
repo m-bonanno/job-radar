@@ -43,7 +43,9 @@ mounted).
 - **Settings** (`settings`): a key-value table for everything else that must survive a restart (see below).
 - **Application**: not a table of its own: the `applied_at`, `app_*` columns of a match.
 - **Profile** (`profiles`, `cv_files`): a person looking for work, as JSON under a random id, and the text read from
-  their CVs. Matches, ratings and marks in `settings` carry its id; deleting a profile deletes them all.
+  their CVs. Matches, ratings, place reports and marks in `settings` carry its id; deleting a profile deletes them all.
+- **Place report** (`place_reports`): «Posizione sbagliata?» on a job, with copies of the posting and of what the app
+  used, for Stato.
 
 ```
 jobs 1 ──< matches >── profiles 1 ──< cv_files
@@ -77,6 +79,7 @@ The daily maintenance (`db/prune.ts`, from `startPruning` in `pipeline.ts`) dele
   (`company_info`) only once no remaining job names it;
 - the counters of periods that are over;
 - the sign-in sessions that expired (`AUTH_MODE=household`);
+- the «Posizione sbagliata?» reports looked at in Stato more than 90 days ago (open ones stay);
 - the ratings of postings already gone that learning no longer uses: given before the profile's last reset, or past
   its newest 400 (`pruneRatings` in `db/ratings.ts`);
 - the folders of `private/.deleted/` (deleted profiles) and `private/.imported/` (profile files moved into the
@@ -121,7 +124,8 @@ To change the schema, or to update stored rows once:
 | 13 | ratings and what the AI learns from them |
 | 14 | profiles and the text of their cvs in the database |
 | 15 | the people of the household, their sessions and whose each profile is |
-| 16 | the AI on the internet a profile can choose, its calls, and the model behind each score |
+| 16 | reports of a wrong workplace, distance or bus time, with what the app used |
+| 17 | the AI on the internet a profile can choose, its calls, and the model behind each score |
 
 <!-- end generated:migrations -->
 
@@ -396,6 +400,44 @@ when the person's PIN changes or is taken away (their other devices), when the p
 | `renewed_at` | TEXT, not null | When it was last made to last longer: at most once a day, when the device is used |
 
 Indexes: `idx_sessions_user` (user_id).
+
+### `place_reports`
+
+«Posizione sbagliata?» reports (`db/placeReports.ts`, #110): a person says a workplace, its km or its bus time is
+wrong. Each keeps what the card showed then (from what is stored, as `workplaceOf`), so the cases can be grouped by
+cause; Stato lists the open ones to admins. A new report of a job with one open adds to it: what is wrong adds up, a
+new address or note replaces the old one, what was used stays the first. Only on this computer; the home's position
+is never copied.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | INTEGER, primary key | The report |
+| `profile_id` | TEXT, not null | The profile it was made for (`profiles.id`): deleting the profile deletes its reports |
+| `job_id` | TEXT, not null | The job (`jobs.id`); no foreign key: the report outlives the posting, with copies of what it needs |
+| `created_at` | TEXT, not null | When it was made |
+| `wrong_place` | INTEGER, not null, default 0 | 1: the workplace itself is wrong |
+| `wrong_km` | INTEGER, not null, default 0 | 1: the km from home are wrong |
+| `wrong_bus` | INTEGER, not null, default 0 | 1: the bus (or walking) minutes are wrong |
+| `right_address` | TEXT | The right address, if the person knew it (also saved as the job's `matches.work_address`) |
+| `note` | TEXT | What else the person said, if anything |
+| `title` | TEXT, not null | Copy: the posting's title |
+| `company` | TEXT | Copy: the company as the source named it |
+| `location` | TEXT | Copy: the place as the source wrote it |
+| `work_source` | TEXT | Where the workplace the app used came from: `manual`, `company`, `posting`, `branch`, `place` (the district or village the posting names) or `town` (the town's centre); null: none |
+| `work_address` | TEXT | Its address, or the name of the place for `place` and `town` |
+| `work_lat` | REAL | Its position (a workplace, never the home) |
+| `work_lon` | REAL | Its position |
+| `work_approximate` | INTEGER | 1: only an area, or a street without a house number |
+| `place_name` | TEXT | Copy: the district or village the posting names (`jobs.place_name`), if any |
+| `lookup_v` | INTEGER | The version of the map lookup that placed the company or its branch (`companies.lookup_v`), for those two |
+| `distance_km` | REAL | Copy: the distance stored (`matches.distance_km`); the card hides it for the centre of the home's own town near home |
+| `distance_precise` | INTEGER | Copy: 1 when it was measured to the workplace, 0 to a centre («circa») |
+| `bus_minutes` | INTEGER | Copy: the bus (or walking) minutes the card showed, if any |
+| `bus_walk` | INTEGER | Copy: 1 when those minutes were on foot |
+| `home_point` | TEXT | How the home's point was placed then: `pinned` (by the person), or the lookup's `house`, `street` or `area`, `unknown` for an older lookup; never where |
+| `closed_at` | TEXT | When it was looked at in Stato (null: open); deleted 90 days after |
+
+Indexes: `place_reports_profile` (profile_id, job_id).
 
 ### `profile_ai`
 

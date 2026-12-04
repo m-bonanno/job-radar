@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { after, before, describe, it } from 'node:test';
-import type { AuthState, Household, Match, MatchList, Person, Profile, Status } from '../../../shared/types.ts';
+import type { AuthState, Household, Match, MatchList, Person, PlaceCheck, Profile, Status } from '../../../shared/types.ts';
 
 // Each person sees only their own profiles (AUTH_MODE=household, tenancy.ts): every route of ApiRoutes is called by
 // one person with another's profile and job, and must answer 404 as for a profile that doesn't exist. A new route
@@ -97,6 +97,7 @@ const PROFILE_ROUTES: Record<string, (p: string, job: string) => { url: string; 
   'PUT /api/matches/:profileId/:jobId/letter': (p, j) => ({ url: `/api/matches/${p}/${j}/letter`, body: { subject: 'x', email: '', message: 'x' } }),
   'PUT /api/matches/:profileId/:jobId/application': (p, j) => ({ url: `/api/matches/${p}/${j}/application`, body: { at: null, stage: 'sent', notes: '' } }),
   'PUT /api/matches/:profileId/:jobId/workplace': (p, j) => ({ url: `/api/matches/${p}/${j}/workplace`, body: { address: 'Via Prova 1' } }),
+  'POST /api/matches/:profileId/:jobId/place-report': (p, j) => ({ url: `/api/matches/${p}/${j}/place-report`, body: { place: true, km: false, bus: false, address: '', note: '' } }),
   'GET /api/route': (p, j) => ({ url: `/api/route?profile=${p}&job=${encodeURIComponent(j)}` }),
   'POST /api/telegram/test': (p) => ({ url: '/api/telegram/test', body: { profileId: p } }),
   'POST /api/telegram/resend': (p) => ({ url: '/api/telegram/resend', body: { profileId: p } }),
@@ -114,6 +115,8 @@ const OTHER_ROUTES: Record<string, string> = {
   'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to',
   'GET /api/status': 'without Stato\'s technical parts for members (below)',
   'POST /api/poll': 'admins only',
+  'GET /api/place-reports': 'admins only: the reports are addressed to them, the numbers name no posting (below)',
+  'PUT /api/place-reports/:id': 'admins only: a report looked at',
   'GET /api/auth': 'signing in', 'POST /api/auth/people': 'signing in', 'POST /api/auth/sign-in': 'signing in',
   'POST /api/auth/first-user': 'signing in', 'POST /api/auth/sign-out': 'signing in', 'PUT /api/auth/pin': 'one\'s own PIN',
   'GET /api/users': 'admins only', 'POST /api/users': 'admins only', 'PUT /api/users/:id': 'admins only',
@@ -189,6 +192,20 @@ describe('lists', () => {
     const { profiles } = (await call('GET', '/api/users', who.alex)).json<Household>();
     assert.deepEqual(profiles.map((p) => p.id).sort(), [ids.bea, ids.cris, ids.nobody].sort());
     assert.deepEqual(Object.keys(profiles[0]!).sort(), ['id', 'name']);
+  });
+
+  it('give admins the «Posizione sbagliata?» reports people send them, and Stato\'s numbers, never members', async () => {
+    const sent = await call('POST', `/api/matches/${ids.bea}/${encodeURIComponent(ids.job)}/place-report`, who.bea,
+      { place: true, km: false, bus: false, address: '', note: '' });
+    assert.equal(sent.statusCode, 200);
+    assert.equal((await call('GET', '/api/place-reports', who.bea)).statusCode, 403);
+    const check = (await call('GET', '/api/place-reports', who.alex)).json<PlaceCheck>();
+    assert.deepEqual(check.profiles.map((n) => n.profileId).sort(), [ids.bea, ids.cris, ids.nobody].sort());
+    assert.deepEqual(check.reports.map((r) => [r.profileId, r.title]), [[ids.bea, 'Segretario/a']]);
+    const id = check.reports[0]!.id;
+    assert.equal((await call('PUT', `/api/place-reports/${id}`, who.cris, { closed: true })).statusCode, 403);
+    assert.equal((await call('PUT', `/api/place-reports/${id}`, who.alex, { closed: true })).statusCode, 200);
+    assert.equal(db.openPlaceReports([ids.bea]).length, 0);
   });
 
   it('leave Stato\'s technical parts out for members', async () => {

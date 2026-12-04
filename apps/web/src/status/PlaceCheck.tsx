@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, type PlaceCheck as Check, type PlaceReport } from '../api.ts';
+import { CopyButton } from '../components/CopyButton.tsx';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { StatusText } from '../components/Status.tsx';
+import { useAction } from '../hooks/useAction.ts';
+import { clock } from '../lib/format.ts';
+import {
+  cell, CLOSED_KEPT, HOME_POINT_LABEL, NUMBER_ROWS, NUMBERS_SCOPE, numbersText, usedLine, usedMapUrl, wrongLine,
+} from '../lib/placeReport.ts';
+
+// Stato → «Distanze e posizioni» (#110): how often a workplace, its km or its bus time are missing or a guess, and
+// the cases reported with «Posizione sbagliata?», each with what the app used. Loaded when Stato opens.
+
+const day = (iso: string) => `${new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
+
+function ReportItem({ r, showProfile, onClose }: { r: PlaceReport; showProfile: boolean; onClose: () => Promise<void> }) {
+  const { busy, msg, run } = useAction();
+  const map = usedMapUrl(r);
+  return (
+    <li className="place-item">
+      <p className="small">
+        <b>{r.title}</b>
+        {[r.company, r.location].filter(Boolean).map((t) => ` · ${t}`).join('')}
+      </p>
+      <p className="muted small">
+        {day(r.createdAt)}{showProfile ? ` · ${r.profileName}` : ''} · non torna: {wrongLine(r.wrong).toLowerCase()}
+      </p>
+      <p className="small">L'app usava: {usedLine(r)}</p>
+      {r.rightAddress && <p className="small">Indirizzo giusto: {r.rightAddress}</p>}
+      {r.note && <p className="small">«{r.note}»</p>}
+      <div className="add-row">
+        {map && (
+          <a className="btn ghost" href={map} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Punto usato sulla mappa</a>
+        )}
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(onClose)}>
+          <Icon d={ICON.check} /> Vista
+        </button>
+      </div>
+      <StatusText msg={msg} />
+    </li>
+  );
+}
+
+export function PlaceCheck() {
+  const [data, setData] = useState<Check>();
+  const [error, setError] = useState<string>();
+  const load = useCallback(async () => {
+    try {
+      setData(await api.placeCheck());
+      setError(undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error) return <div className="section"><h3>Distanze e posizioni</h3><p className="status-text bad">{error}</p></div>;
+  if (!data) return null;
+  const many = data.profiles.length > 1;
+  // The bus rows only when some profile goes by bus with the timetables imported
+  const rows = NUMBER_ROWS.filter((r) => data.profiles.some((n) => r.value(n) !== null));
+
+  return (
+    <div className="section place-check">
+      <div className="section-head">
+        <h3>Distanze e posizioni</h3>
+        {data.profiles.length > 0 && <CopyButton text={numbersText(data.profiles)} label="Copia i numeri" className="ghost" />}
+      </div>
+      <p className="muted small">
+        {NUMBERS_SCOPE}: quanti hanno la sede, i km e il tempo per arrivarci. «Copia i numeri» copia solo numeri, senza
+        nomi né luoghi, da incollare su GitHub.
+      </p>
+      {data.profiles.length > 0 && (
+        <table className="recap">
+          <thead>
+            <tr>
+              <th scope="col"><span className="sr-only">Cosa</span></th>
+              {data.profiles.map((n) => <th key={n.profileId} scope="col">{many ? n.name : 'Annunci'}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}</th>
+                {data.profiles.map((n) => <td key={n.profileId}>{cell(r.value(n), r.of?.(n))}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data.profiles.map((n) => (
+        <p key={n.profileId} className="muted small">
+          Casa{many ? ` di ${n.name}` : ''}: {HOME_POINT_LABEL[n.home]}
+          {n.home === 'street' || n.home === 'area' ? ': le distanze possono sbagliare di qualche centinaio di metri (si corregge nel Profilo).' : '.'}
+        </p>
+      ))}
+
+      <h4>Segnalazioni «Posizione sbagliata?»</h4>
+      {data.reports.length ? (
+        <ul className="place-list">
+          {data.reports.map((r) => (
+            <ReportItem key={r.id} r={r} showProfile={many} onClose={async () => {
+              await api.closePlaceReport(r.id);
+              await load();
+            }} />
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">Nessuna segnalazione da guardare. Si fanno dai Dettagli di un annuncio, o con la bandierina accanto ai km.</p>
+      )}
+      {data.closed > 0 && <p className="muted small">Già viste: {data.closed} ({CLOSED_KEPT}).</p>}
+    </div>
+  );
+}

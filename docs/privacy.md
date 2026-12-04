@@ -31,6 +31,12 @@ page in the same pull request.
   by hand («Correggi il punto di casa»: the device's position or pasted coordinates) goes from the browser to this
   computer only, and replaces the lookup's point without a new lookup. A route's «Apri in Google Maps» button opens
   Google Maps in the browser with home and destination: only if you press it.
+- **«Posizione sbagliata?» reports** stay in the database on the computer: what is wrong, the right address and the
+  note if given, copies of the posting's title, company and town and of the workplace, km and bus time used, and how
+  the home was placed (never where). They are for whoever manages Job Radar (Stato), with sign-in at home too, and
+  the form says so. The right address is looked up on OpenStreetMap like any address typed on a job. In Stato,
+  «Punto usato sulla mappa» opens OpenStreetMap in the browser at that workplace's position, only if you press it;
+  «Copia i numeri» copies counts only, without names or places.
 - **OpenStreetMap** (Nominatim; Overpass on overpass-api.de, with overpass.kumi.systems as a fallback) receives
   company names, workplace addresses, names of towns, districts and bus stops (a chain's shop is searched by its
   name within a small box around the district a posting names). Background lookups are at most one every 15
@@ -52,7 +58,8 @@ page in the same pull request.
   sessions' hashes stay in the database. The household's password and the PIN go from the browser to this computer
   only when signing in (over the Wi-Fi as plain HTTP with `HOST=0.0.0.0`, like the rest of the page). Inside the
   home, each person sees only their own profiles: whoever manages Job Radar sees the others' profiles by name only,
-  in «Persone», not their postings, CV or ratings.
+  in «Persone», not their postings, CV or ratings; only the «Posizione sbagliata?» reports people send them, and
+  Stato's counts of distances (numbers only).
 - **Hugging Face** receives only the AI model downloads.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.
@@ -79,11 +86,12 @@ employer, town, roles, pay, distance, score), so the AI can learn from it after 
 its posting does, then only among the profile's newest 400 ratings, and not at all once «Ricomincia da zero»
 (Profilo) has made it stop counting (the daily clean-up deletes it). With sign-in at home, a device's session is
 deleted 60 days after its last use, and a person removed in «Persone» goes at once with their sessions (their
-profiles stay, nobody's). Messages already sent stay in the Telegram channel until you delete
+profiles stay, nobody's). A «Posizione sbagliata?» report stays until it is looked at in Stato, then 90 days.
+Messages already sent stay in the Telegram channel until you delete
 them. Details: [Data model → Retention](data-model.md#retention).
 
 **Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI
-learned from them, applications, notes and letters at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
+learned from them, applications, notes, letters and place reports at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
 other profiles stay) and, with its CVs, from the CV copies. Its JSON and the CVs uploaded for it wait 30 days in
 `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/profiles/` and
 `private/cv/` and restart: it comes back under a new id, its matches don't), then they are deleted. To delete them at once, delete that folder. Copies you made

@@ -5,6 +5,7 @@ import { log } from '../log.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
+import { forgetPlaceReports } from './placeReports.ts';
 import { forgetRatings } from './ratings.ts';
 import { forgetProfileRows } from './profiles.ts';
 import { profileKeys } from './settings.ts';
@@ -310,12 +311,13 @@ export function resetMatches(profileId: string): number {
 
 /**
  * Remove what a profile left in a database (this one or a copy): its matches, i.e. scores, the AI's reasons
- * citing the CV, applications, notes and letters, its ratings and what the AI learned from them, and its
- * settings. The jobs stay for the other profiles.
+ * citing the CV, applications, notes and letters, its ratings and what the AI learned from them, its «Posizione
+ * sbagliata?» reports, and its settings. The jobs stay for the other profiles.
  */
 export function forgetProfile(target: DatabaseSync, profileId: string): void {
   target.prepare('DELETE FROM matches WHERE profile_id = ?').run(profileId);
   forgetRatings(target, profileId);
+  forgetPlaceReports(target, profileId);
   forgetProfileRows(target, profileId);
   const setting = target.prepare('DELETE FROM settings WHERE key = ?');
   for (const key of profileKeys(profileId)) setting.run(key);

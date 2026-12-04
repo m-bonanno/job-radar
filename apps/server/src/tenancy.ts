@@ -5,7 +5,8 @@ import { ownerOf, sessionOf, visibleProfileIds } from './db.ts';
 // Each person sees only their own profiles (AUTH_MODE=household; #107). Without sign-in there is no person and
 // everyone sees everything, as before. An admin also sees the profiles that are nobody's, and manages Job Radar, but
 // not the other people's postings, ratings, CVs or letters: «Persone» shows only the profiles' names, to give them
-// to someone.
+// to someone. The exception is what people send them: the «Posizione sbagliata?» reports, with Stato's counts of
+// distances (routes/status.ts).
 //
 // Every route that names a profile goes through `profileHook` (a preHandler for the whole app): in its path
 // (/api/profiles/:id…, :profileId), its query (?profile=) or its body (profileId). A profile that isn't the person's

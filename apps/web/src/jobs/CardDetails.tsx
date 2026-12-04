@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { COMPANY_WINDOW_DAYS, mapsSearchUrl, usesTravel } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, mapsSearchUrl, showDistance, usesTravel } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -8,6 +8,7 @@ import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
 import { JobChips } from './JobChips.tsx';
+import { PlaceReport } from './PlaceReport.tsx';
 import { PostingText } from './PostingText.tsx';
 import { Reasons } from './Reasons.tsx';
 
@@ -23,9 +24,16 @@ const hostOf = (url: string) => {
  * Everything that is one click away, in reading order: all the reasons, the facts, the posting's own
  * text, who the employer is, how to get there, the application; then the secondary actions
  */
-export function CardDetails(props: { id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void }) {
+export function CardDetails(props: {
+  id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: (m: Match) => void;
+  /** Goes up when the card's «Posizione sbagliata?» flag is pressed: the report opens */
+  reportSignal?: number;
+}) {
   const transit = useContext(TransitContext);
-  const { id, m, profile, track, maps, onChange } = props;
+  const { id, m, profile, track, maps, onChange, reportSignal } = props;
+  const bus = transit && usesTravel(profile, 'bus');
+  // Something placed that can be wrong: a workplace, the km the card shows, a bus time
+  const placed = m.status === 'scored' && (m.workSource !== 'area' || showDistance(m, profile) || m.busMinutes !== null);
   const send = useAction(4000);
   const state = useAction(4000);
   const weeks = Math.round(COMPANY_WINDOW_DAYS / 7);
@@ -114,7 +122,9 @@ export function CardDetails(props: { id: string; m: Match; profile: Profile; tra
         </section>
       )}
 
-      {transit && usesTravel(profile, 'bus') && <Commute m={m} profile={profile} onChange={onChange} />}
+      {bus && <Commute m={m} profile={profile} onChange={onChange} />}
+
+      {placed && <PlaceReport m={m} busShown={bus} openSignal={reportSignal} onChange={onChange} />}
 
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
 

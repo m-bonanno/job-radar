@@ -285,10 +285,10 @@ export function startPruning(): void {
       log('[backup] profiles:', err instanceof Error ? err.message : err);
     }
     try {
-      const { jobs, companies, about, places, areas, counters, ratings } = pruneOld();
-      if (jobs || companies || about || places || areas || counters || ratings) {
+      const { jobs, companies, about, places, areas, counters, ratings, placeReports } = pruneOld();
+      if (jobs || companies || about || places || areas || counters || ratings || placeReports) {
         log(`[prune] removed ${jobs} old jobs, ${companies} company lookups, ${about} company summaries, ${places} place lookups, `
-          + `${areas} area lookups, ${counters} past counters, ${ratings} old ratings`);
+          + `${areas} area lookups, ${counters} past counters, ${ratings} old ratings, ${placeReports} place reports looked at`);
       }
       const retried = requeueErrors();
       if (retried) {

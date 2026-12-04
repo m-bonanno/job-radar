@@ -336,6 +336,18 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .field.compact { gap: 4px; }
 .field.compact select { max-width: 100%; justify-self: start; }
 .time-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+/* «Posizione sbagliata?»: a link under the details' boxes, a small form when open; on the card, a flag after the km */
+.place-report { display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+.place-report > .link { justify-self: start; }
+.place-report-form { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.place-report-form fieldset { display: grid; gap: var(--s1); }
+.place-flag {
+  /* A finger-sized target (24 px) that doesn't make the line taller */
+  display: inline-flex; align-items: center; vertical-align: middle; margin: -5px -5px -5px 3px; padding: 5px; min-height: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted);
+}
+.place-flag:hover { color: var(--text); background: var(--panel-2); }
+.place-flag .icon { width: 13px; height: 13px; }
 .workplace { display: grid; gap: var(--s1); font-size: var(--fs-sm); }
 .workplace .link { justify-self: start; }
 .commute-trips { display: grid; gap: var(--s5); }
@@ -537,6 +549,13 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .meter.warn > span, .now-bar > span { background: var(--amber); }
 .meter-row { display: grid; gap: 4px; }
 .meter-row + .meter-row { margin-top: var(--s2); }
+
+/* Stato → «Distanze e posizioni»: the numbers, then the reports one under the other */
+.place-check { display: grid; gap: var(--s3); }
+.place-check h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); margin-top: var(--s2); }
+.place-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.place-item { display: grid; gap: var(--s1); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.place-item p { margin: 0; }
 
 /* «Oggi e ultimi 7 giorni» */
 .recap { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
