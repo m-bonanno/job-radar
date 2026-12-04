@@ -84,8 +84,11 @@ jobs:
   release:
     name: Semantic release
     needs: [gates, smoke]
-    # Only when asked for, and only from main (semantic-release releases main alone)
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Only when the repository's owner asks for it (#146; a re-run counts as asking), and only from main
+    # (semantic-release releases main alone)
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
