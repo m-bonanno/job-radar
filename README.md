@@ -43,13 +43,45 @@ channel is a mock (nothing was sent).</sub>
 
 - **People looking for a job in Italy**, especially in a local market (offices, shops, services), who want fewer
   anonymous, fake or far-away postings. They use Telegram and, when needed, the web page.
-- **Whoever installs it**: usually a relative or a friend who is handy with computers. Installing takes about half
-  an hour and a terminal; after that, everything is done from the web page.
+- **Whoever installs it**: the job seeker themself, with the desktop app (a download and a double click), or a
+  relative or friend who is handy with computers, with Docker on a Linux computer that stays on.
+
+## Install the desktop app
+
+For Windows 10 or 11, Macs with Apple Silicon (M1 or later) and Linux. No terminal needed.
+
+1. From the [latest release](https://github.com/m-bonanno/job-radar/releases/latest), download the file for your
+   computer: `Job-Radar-X.Y.Z-Windows.exe`, `-Mac.dmg`, `-Linux.deb` (Ubuntu, Debian, Mint) or `-Linux.AppImage`.
+2. Install it: open the `.exe`; drag Job Radar from the `.dmg` into Applications; `sudo apt install ./…deb`, or
+   make the AppImage executable. It isn't signed yet: Windows asks first («Ulteriori informazioni» → «Esegui
+   comunque»), and so does the Mac (System Settings → Privacy & Security → «Apri comunque»).
+3. Open Job Radar: the page opens in the browser, at http://127.0.0.1:4317, and its icon stays in the tray (on a Mac,
+   in the menu bar). Follow the **Per iniziare** list: install [Ollama](https://ollama.com), the free program that
+   runs the AI (the page shows how), download the AI model, create the profile, upload the CV.
+
+It starts with the computer and searches while the computer is on. On Windows and Mac nobody has tried it yet:
+tell us how it went ([installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml)).
+More: [Install → The desktop app](docs/install.md#the-desktop-app).
+
+## Install with Docker
+
+For a computer with **Linux, git and Docker** that stays **on**, with a **graphics card with 8 GB** for the AI
+(NVIDIA, or AMD/Intel with Vulkan; without one it still works, much more slowly, with the «Leggero» model) and about
+**15 GB of disk**. It costs nothing but the electricity: when it has nothing to do, the AI frees the graphics card.
+
+```bash
+git clone https://github.com/m-bonanno/job-radar.git
+cd job-radar
+./scripts/start.sh
+```
+
+Then open http://127.0.0.1:4317 and follow **Per iniziare**. Updating: `./scripts/update.sh`. Telegram, `.env`,
+backups, the page **from a phone**: [Install and run](docs/install.md#from-a-phone).
 
 ## Try it in two minutes
 
-The demo runs the real web page on invented data: no keys, no AI, no Docker. It needs git and
-[Node.js 24](https://nodejs.org).
+Without installing anything for real: the demo runs the real web page on invented data, with no keys, no AI and
+no Docker. It needs git and [Node.js 24](https://nodejs.org).
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
@@ -61,29 +93,6 @@ npm run demo
 
 Then open http://127.0.0.1:4320.
 
-## What you need
-
-- A computer with **Linux, git and Docker** that stays **on** (the radar works while the computer is on).
-- For the AI, a **graphics card with 8 GB** (NVIDIA, or AMD/Intel with Vulkan). Without one it still works, much
-  more slowly, with the «Leggero» model.
-- About **15 GB of disk**: 7 GB for the programs, 7 GB for the AI model.
-- Optional: a free **Jooble key** for more postings (freehire works without a key), and Telegram.
-
-It costs nothing but the electricity of a computer left on: when it has nothing to do, the AI frees the graphics
-card. Details, Windows and Mac: [Install and run](docs/install.md).
-
-## Install
-
-```bash
-git clone https://github.com/m-bonanno/job-radar.git
-cd job-radar
-./scripts/start.sh
-```
-
-Then open http://127.0.0.1:4317 and follow the **Per iniziare** list: create the profile, download the AI model,
-enter the Jooble key, upload the CV. Updating: `./scripts/update.sh`. Telegram, the `.env` file, backups and the
-web page **from a phone** (Tailscale or Wi-Fi): [Install and run](docs/install.md#from-a-phone).
-
 ## Privacy in short
 
 - **The CV** and your ratings go only to the local AI; profiles, CVs and the database stay on the computer and never
@@ -94,8 +103,7 @@ web page **from a phone** (Tailscale or Wi-Fi): [Install and run](docs/install.m
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
   names; **the sources** receive the searches (jobs and towns), and freehire the ids of its postings you still have
   to look at, to know which have closed.
-- **GitHub** is asked once a day (again 6 hours later after a failure) for the latest release's number, to say
-  when a new version is out (`UPDATE_CHECK=false` turns it off).
+- **GitHub** is asked once a day for the latest release's number (`UPDATE_CHECK=false` turns it off).
 - **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.
 - Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
   backups too.
@@ -105,8 +113,7 @@ Every request that leaves the computer, and the rules for installing it for some
 
 ## Documentation
 
-- [Install and run](docs/install.md): Docker, GPU, Windows and Mac, without Docker, from a phone, several people at
-  home, `.env`, updates, backups and moving
+- [Install and run](docs/install.md): the desktop app, Docker, GPU, from a phone, several people, updates, backups
 - [User guide](docs/user-guide.md): Annunci, Profilo, Gestione, Telegram, filters and sorting, «Come arrivare»
 - [Privacy](docs/privacy.md): what leaves the computer, retention, deleting a profile, intended use
 - [Architecture](docs/architecture.md): the pipeline, the background loops, the module map
@@ -117,8 +124,7 @@ Every request that leaves the computer, and the rules for installing it for some
 - [Transit](docs/transit.md): bus timetables, routing, where the work is
 - [Contributing](docs/contributing.md): issue → branch → pull request, commits, tests, keeping the docs current
 
-The index is [docs/README.md](docs/README.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md); security:
-[SECURITY.md](SECURITY.md); help: [SUPPORT.md](SUPPORT.md).
+Index: [docs/README.md](docs/README.md). [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [help](SUPPORT.md).
 
 ## License
 

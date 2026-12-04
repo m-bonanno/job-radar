@@ -1,10 +1,78 @@
 # Install and run
 
-Job Radar runs on a computer of yours that stays on, with Docker Compose: one container for the app and one for
-the local AI. This page is for whoever installs it; the person looking for work only needs the web page and
-Telegram ([User guide](user-guide.md)).
+Job Radar runs on a computer of yours, in one of two ways:
 
-## What you need
+- **[The desktop app](#the-desktop-app)** for Windows, Mac and Linux, installed with a double click: for most people.
+- **Docker Compose** on a Linux computer that stays on, one container for the app and one for the local AI: for whoever
+  is handy with computers (from «With Docker: what you need» on).
+
+This page is for whoever installs it; the person looking for work only needs the web page and Telegram
+([User guide](user-guide.md)).
+
+## The desktop app
+
+A program installed with a double click on Windows, Mac and Linux, for people who don't use a terminal. Each release
+attaches its installers to the [releases page](https://github.com/m-bonanno/job-radar/releases/latest):
+
+| System | File | Installing |
+|---|---|---|
+| Windows 10 or 11 | `Job-Radar-X.Y.Z-Windows.exe` | Open it. It installs for the current user, without administrator rights. |
+| Mac with Apple Silicon (M1 or later), macOS 11 or later | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications. |
+| Ubuntu, Debian, Mint, Pop!_OS | `Job-Radar-X.Y.Z-Linux.deb` | `sudo apt install ./Job-Radar-X.Y.Z-Linux.deb` |
+| Other Linux (x86-64) | `Job-Radar-X.Y.Z-Linux.AppImage` | `chmod +x` the file, then open it. |
+
+Windows and macOS don't know who made it yet (it isn't signed): Windows SmartScreen asks first («Ulteriori
+informazioni» → «Esegui comunque»), and so does the Mac the first time (System Settings → Privacy & Security →
+«Apri comunque»). On Windows and Mac nobody has tried it by hand yet: tell us how it went with an
+[installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
+
+**The first time**, the page opens by itself and its **Per iniziare** list says what is left:
+
+1. **Install and open [Ollama](https://ollama.com)**, the free program that runs the AI on this computer: Impostazioni
+   → Modello AI shows the steps for this system. A graphics card makes it much faster (NVIDIA on Windows and Linux;
+   a Mac with Apple Silicon uses its own); without one, choose the «Leggero» model, or Claude on the internet for a
+   profile (see «Without a graphics card» below).
+2. **Download the AI model** in Impostazioni → Modello AI (about 7 GB for «Consigliato»): Ollama fetches it.
+3. **Create the profile and upload the CV**; optionally the Jooble key and Telegram, as with Docker.
+
+**Trying it without the real data:** the demo ([README](../README.md#try-it-in-two-minutes)) shows the same page on
+invented postings.
+
+A pull request that changes the app builds it on the three systems too (the «Desktop app» check), and the installers
+stay a week among that run's artifacts.
+
+- **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
+  Node, and an icon in the tray (on a Mac, in the menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
+  It has no window: the page opens in the default browser once the server answers, at http://127.0.0.1:4317.
+- **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
+  it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
+- **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
+  `io.github.m-bonanno.job-radar` in `~/.local/share` (Linux), `%APPDATA%` (Windows) or
+  `~/Library/Application Support` (Mac). The server's log, `server.log`, is in its `logs` folder on Linux, in
+  `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and in `~/Library/Logs/io.github.m-bonanno.job-radar`
+  on a Mac.
+- **It starts with the computer** from the first time it is opened, without opening the page: the searches and the
+  alerts need it running. «Avvia con il computer» in the tray turns that off, and the choice stays.
+- **Opened again** while it runs, it opens the page. If the port is taken (by Job Radar in Docker, for instance), it
+  says so and closes; `PORT` in its `.env` moves it.
+- **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
+  of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
+- **Updating:** a new version is a new download for now, as Stato says: install it over the old one, and the files
+  above stay. One-click updates are the next step of #113.
+- **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
+  and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
+  and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the
+  files stay in their folder.
+
+**Building it:** Rust 1.95 or later, Node 24.7 or later (from nodejs.org or a Linux package: its binary goes into the
+app), the Tauri CLI (`npm ci --prefix apps/desktop`) and, on Linux,
+`sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`. Then
+`npm run build:desktop` (options for `tauri build` after `--`, e.g. `-- --bundles deb`): it builds the web page, puts
+the one-file server and the Node running the script among the app's files, and writes the installers in
+`apps/desktop/src-tauri/target/release/bundle/`.
+
+
+## With Docker: what you need
 
 - A computer with **Linux, git and Docker** that stays **on** (the radar works while the computer is on).
 - For the AI, a **graphics card with 8 GB** (NVIDIA, or AMD/Intel with Vulkan). With NVIDIA, Docker also needs the
@@ -24,7 +92,7 @@ usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
 local AI stays the default and the recommended choice; a few things that are no profile's (the details of older
 postings while idle, «Aggiorna le aziende») still need it.
 
-## Install
+## With Docker: install
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
@@ -89,10 +157,10 @@ Stato → «Aggiornamenti» says when a new version is out, and how to update th
 once a day; `UPDATE_CHECK=false` in `.env` turns that off. On Mondays the technical warnings chat hears of it too, when
 one is set in Impostazioni → Telegram; otherwise the weekly summary gets a line.
 
-## Windows and Mac (guides not tried yet)
+## Docker on Windows and Mac (not tried yet)
 
-Job Radar is developed and used on Linux. On Windows and Mac it should work as below, but **these paths haven't
-been tried yet**: if you try one, tell us how it went with an
+On Windows and Mac [the desktop app](#the-desktop-app) is simpler. Docker should work there as below, but **these
+paths haven't been tried yet**: if you try one, tell us how it went with an
 [installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
 
 **Windows 10/11 (WSL2)**
@@ -116,53 +184,6 @@ the Mac's GPU.
 3. In the `.env` file: `LLM_BASE_URL=http://host.docker.internal:11434`.
 4. `PROFILE=none ./scripts/start.sh` (only the app, without the AI container).
 5. In Impostazioni → Modello AI, download «Consigliato»: Ollama fetches it.
-
-## The desktop app (being built, #113)
-
-A program installed with a double click on Windows, Mac and Linux, for people who don't use a terminal. Each release
-attaches its installers to the [releases page](https://github.com/m-bonanno/job-radar/releases):
-
-| System | File | Installing |
-|---|---|---|
-| Windows 10 or 11 | `Job-Radar-X.Y.Z-Windows.exe` | Open it. It installs for the current user, without administrator rights. |
-| Mac with Apple Silicon (M1 or later), macOS 11 or later | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications. |
-| Ubuntu, Debian, Mint, Pop!_OS | `Job-Radar-X.Y.Z-Linux.deb` | `sudo apt install ./Job-Radar-X.Y.Z-Linux.deb` |
-| Other Linux (x86-64) | `Job-Radar-X.Y.Z-Linux.AppImage` | `chmod +x` the file, then open it. |
-
-A pull request that changes the app builds it on the three systems too (the «Desktop app» check), and the installers
-stay a week among that run's artifacts.
-
-- **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
-  Node, and an icon in the tray (on a Mac, in the menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
-  It has no window: the page opens in the default browser once the server answers, at http://127.0.0.1:4317.
-- **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
-  it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
-- **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
-  `io.github.m-bonanno.job-radar` in `~/.local/share` (Linux), `%APPDATA%` (Windows) or
-  `~/Library/Application Support` (Mac). The server's log, `server.log`, is in its `logs` folder on Linux, in
-  `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and in `~/Library/Logs/io.github.m-bonanno.job-radar`
-  on a Mac.
-- **It starts with the computer** from the first time it is opened, without opening the page: the searches and the
-  alerts need it running. «Avvia con il computer» in the tray turns that off, and the choice stays.
-- **Opened again** while it runs, it opens the page. If the port is taken (by Job Radar in Docker, for instance), it
-  says so and closes; `PORT` in its `.env` moves it.
-- **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
-  of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
-- **Updating:** a new version is a new download for now, as Stato says: install it over the old one, and the files
-  above stay. One-click updates are the next step of #113.
-- **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
-  and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
-  and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the
-  files stay in their folder.
-- **Not signed:** Windows SmartScreen asks first («Ulteriori informazioni» → «Esegui comunque»), and so does macOS
-  (System Settings → Privacy & Security → «Apri comunque»).
-
-**Building it:** Rust 1.95 or later, Node 24.7 or later (from nodejs.org or a Linux package: its binary goes into the
-app), the Tauri CLI (`npm ci --prefix apps/desktop`) and, on Linux,
-`sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`. Then
-`npm run build:desktop` (options for `tauri build` after `--`, e.g. `-- --bundles deb`): it builds the web page, puts
-the one-file server and the Node running the script among the app's files, and writes the installers in
-`apps/desktop/src-tauri/target/release/bundle/`.
 
 ## Without Docker
 

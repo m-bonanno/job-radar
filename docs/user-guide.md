@@ -252,7 +252,7 @@ posting is listed and sent once).
   chi l'ha installato è stato avvisato.»
 - **«Messaggi essenziali»** (on by default for new profiles) sends only title, company, place, pay, score and link;
   full messages add the distance, the bus times and the AI's reasons ([Privacy](privacy.md)).
-- Setting it up: [Install → Telegram](install.md#install).
+- Setting it up: [Install → Telegram](install.md#with-docker-install).
 
 ## Gestione: Impostazioni and Stato
 

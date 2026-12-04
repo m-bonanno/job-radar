@@ -94,7 +94,7 @@ Every page named by a posting (its link, its contact's website, a link added by 
 server call the home network, the router or the local AI ([SECURITY.md](../SECURITY.md)). Those pages are
 read with the project User-Agent, which names the repository.
 
-**The desktop app** (#113, being built) adds nothing to this list: it starts the server on the computer and opens
+**The desktop app** adds nothing to this list: it starts the server on the computer and opens
 the page in the browser, and its installers download nothing. Starting with the computer is an entry on the computer
 itself (an autostart file on Linux, the registry's Run key on Windows, a LaunchAgent on macOS).
 
