@@ -4,24 +4,29 @@ import {
 } from '../../../shared/rules.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
+import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
 import { currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
 import { talksToTheRater } from './rater.ts';
 import type { Profile, RatedPosting, Score, TastePrompt } from './types.ts';
 import type { TravelMode } from '../../../shared/types.ts';
 
-// Talks to llama.cpp's llama-server through its OpenAI-compatible API (other OpenAI-compatible servers,
-// e.g. Ollama or LM Studio, work too: LLM_BASE_URL, LLM_MODEL, and LLM_API_KEY when they want a token).
+// Talks to llama.cpp's llama-server through its OpenAI-compatible API (other OpenAI-compatible servers, e.g. LM
+// Studio, work too: LLM_BASE_URL, LLM_MODEL, and LLM_API_KEY when they want a token). Ollama is recognised and
+// gets its own API (llmServer.ts).
 
-/** Authorization for the LLM server (llama-server --api-key, a token-protected server) */
-export const llmHeaders = (): Record<string, string> =>
-  (config.llm.apiKey ? { Authorization: `Bearer ${config.llm.apiKey}` } : {});
+export { llmHeaders } from './llmServer.ts';
 
 export async function llmHealthy(): Promise<boolean> {
+  // Ollama loads a model at its first request: it is ready when it has the one chosen
+  if ((await llmServer()) === 'ollama') {
+    const models = await ollamaModels();
+    return models !== null && ollamaHas(models, currentModel());
+  }
   try {
     const signal = AbortSignal.timeout(3000);
     // llama-server has /health (503 while loading a model); servers without it (404) are checked by their model list
-    const health = await fetch(`${config.llm.baseUrl.replace(/\/v1$/, '')}/health`, { headers: llmHeaders(), signal });
+    const health = await fetch(`${llmOrigin()}/health`, { headers: llmHeaders(), signal });
     if (!health.ok && health.status !== 404) return false;
     const list = await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders(), signal: AbortSignal.timeout(3000) })
       .then((r) => (r.ok ? (r.json() as Promise<{ data?: { id: string; status?: unknown }[] }>) : undefined))
@@ -469,14 +474,15 @@ class BadAnswer extends LlmTransientError {
 async function complete<T>(request: LlmRequest): Promise<T> {
   const release = await queue.acquire(llmCall.getStore()?.priority ?? 'background');
   try {
+    const ollama = (await llmServer()) === 'ollama';
     let res: Response;
     try {
-      res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
+      res = await fetch(ollama ? `${llmOrigin()}/api/chat` : `${config.llm.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...llmHeaders() },
         // From now: the time spent waiting in the queue doesn't count
         signal: AbortSignal.timeout(180_000),
-        body: JSON.stringify(request),
+        body: JSON.stringify(ollama ? ollamaRequest(request) : request),
       });
     } catch (err) {
       // Connection refused, reset, timeout
@@ -485,15 +491,17 @@ async function complete<T>(request: LlmRequest): Promise<T> {
     if (res.status >= 500) throw new LlmTransientError(`LLM HTTP ${res.status}: ${clip(await res.text(), 200)}`);
     if (!res.ok) {
       const text = clip(await res.text(), 200);
-      // Router mode: the chosen model isn't there (yet): wait for it instead of failing the job
-      if (res.status === 400 && /model .* not found/i.test(text)) throw new LlmTransientError(`modello AI non disponibile: ${text}`);
+      // Router mode (400) or Ollama (404): the chosen model isn't there (yet): wait for it instead of failing the job
+      if ((res.status === 400 || res.status === 404) && /model .* not found/i.test(text)) {
+        throw new LlmTransientError(`modello AI non disponibile: ${text}`);
+      }
       throw new Error(`LLM HTTP ${res.status}: ${text}`);
     }
 
     const data = (await res.json().catch(() => undefined)) as
       | { choices?: { finish_reason?: string; message?: { content?: string } }[] }
       | undefined;
-    const choice = data?.choices?.[0];
+    const choice = ollama ? ollamaChoice(data) : data?.choices?.[0];
     if (choice?.finish_reason === 'length') throw new BadAnswer("risposta dell'LLM troncata", true);
     try {
       const parsed = JSON.parse(choice?.message?.content ?? '') as unknown;

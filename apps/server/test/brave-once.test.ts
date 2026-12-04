@@ -41,6 +41,8 @@ before(() => {
       return new Response(JSON.stringify({ web: { results } }), { status: 200 });
     }
     if (u.hostname.endsWith('wikipedia.org')) return new Response(JSON.stringify({ query: { search: [] } }), { status: 200 });
+    // The app asks which AI server it is (llmServer.ts): llama-server, which has no such page
+    if (u.pathname.endsWith('/api/version')) return new Response('', { status: 404 });
     if (u.pathname.endsWith('/chat/completions')) {
       const body = JSON.parse(String(init?.body)) as { response_format: { json_schema: { name: string } }; messages: { content: string }[] };
       let content: object;

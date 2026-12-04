@@ -502,7 +502,7 @@ export interface AreaPlaces {
 
 /** A model the app can download (GET /api/models) */
 export interface ModelChoice {
-  /** File name without .gguf: the name llama-server's router knows it by */
+  /** File name without .gguf (the name llama-server's router knows it by), or Ollama's name for it */
   id: string;
   label: string;
   description: string;
@@ -511,17 +511,19 @@ export interface ModelChoice {
   installed: boolean;
   /** Recommended in the catalog */
   recommended?: boolean;
-  /** Not in the catalog: a GGUF file found in the models folder */
+  /** Not in the catalog: a GGUF file found in the models folder, or a model downloaded by hand in Ollama */
   custom?: boolean;
 }
 
 /** GET /api/models */
 export interface ModelsState {
+  /** The AI server the models are for: llama.cpp's llama-server (files in models/) or Ollama (its own library) */
+  server: 'llama' | 'ollama';
   models: ModelChoice[];
   /** Model the scorer uses (id), null when none is chosen or installed */
   current: string | null;
   download: { id: string; received: number; total: number; error?: string } | null;
-  /** Free space in the models folder, GB */
+  /** Free space in the models folder, GB (null with Ollama, which keeps its models in its own folder) */
   freeGb: number | null;
 }
 

@@ -114,6 +114,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
 | `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue, the taste question (`askTaste`) and its bounds (`applyTaste`) |
+| `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
 | `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) = the fit; then what the ratings taught, under the rules (`tasteMove`) |
 | `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
 | `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI (the user's own items kept), picks what the taste question reads, the inbox following it (`retaste`) |
@@ -137,7 +138,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `applications.ts` | Applications and their follow-up reminders |
 | `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons (the stars included); buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
-| `models.ts` | AI models downloaded from the app |
+| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |
 | `profileImport.ts` | The profile files of older releases (`private/profiles/`) into the database, once, under random ids |

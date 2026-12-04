@@ -68,6 +68,7 @@ One row per key, value as text. The keys fall into a few families:
 | `jooble:cooldown`, `linkedin:cooldown` | A source's pause after it asked to slow down: survives restarts |
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
 | `scorer:samples` | How long the last scorings took, for the progress bar's estimate |
+| `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama (`models.ts`, `llmServer.ts`) |
 | `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
 

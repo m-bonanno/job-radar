@@ -1,9 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
 import { braveUsage } from '../about.ts';
 import { companyRefreshPlan, startCompanyRefresh } from '../companyRefresh.ts';
 import { broadcast } from '../events.ts';
-import { cancelDownload, modelsState, removeModel, selectModel, startDownload } from '../models.ts';
+import { cancelDownload, modelsState, OLLAMA_DOWN, OllamaDownError, removeModel, selectModel, startDownload } from '../models.ts';
 import { pushActivity, reschedule, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { appSettings, updateSettings } from '../settings.ts';
 import { adzunaMinMinutes } from '../sources/adzuna.ts';
@@ -38,24 +38,28 @@ export function settingsRoutes(app: FastifyInstance): void {
     return { started };
   });
 
-  // AI models: catalog, download (in the background, progress in GET), choice, removal
-  app.get<ServerRoute<'GET /api/models'>>('/api/models', async () => modelsState());
-  app.post<ServerRoute<'POST /api/models/download'>>('/api/models/download', async (req, reply) => {
-    const error = startDownload(req.body?.id);
-    return error ? reply.code(400).send({ error }) : modelsState();
-  });
-  app.post<ServerRoute<'POST /api/models/cancel'>>('/api/models/cancel', async () => {
+  // AI models: catalog, download (in the background, progress in GET), choice, removal. With Ollama off, 503.
+  const models = async (reply: FastifyReply, error?: string) => {
+    if (error) return reply.code(error === OLLAMA_DOWN ? 503 : 400).send({ error });
+    try {
+      return await modelsState();
+    } catch (err) {
+      if (err instanceof OllamaDownError) return reply.code(503).send({ error: err.message });
+      throw err;
+    }
+  };
+  app.get<ServerRoute<'GET /api/models'>>('/api/models', async (_req, reply) => models(reply));
+  app.post<ServerRoute<'POST /api/models/download'>>('/api/models/download', async (req, reply) =>
+    models(reply, await startDownload(req.body?.id)));
+  app.post<ServerRoute<'POST /api/models/cancel'>>('/api/models/cancel', async (_req, reply) => {
     cancelDownload();
-    return modelsState();
+    return models(reply);
   });
   app.post<ServerRoute<'POST /api/models/select'>>('/api/models/select', async (req, reply) => {
-    const error = selectModel(req.body?.id);
-    if (error) return reply.code(400).send({ error });
-    wakeScorer();
-    return modelsState();
+    const error = await selectModel(req.body?.id);
+    if (!error) wakeScorer();
+    return models(reply, error);
   });
-  app.post<ServerRoute<'POST /api/models/remove'>>('/api/models/remove', async (req, reply) => {
-    const error = removeModel(req.body?.id);
-    return error ? reply.code(400).send({ error }) : modelsState();
-  });
+  app.post<ServerRoute<'POST /api/models/remove'>>('/api/models/remove', async (req, reply) =>
+    models(reply, await removeModel(req.body?.id)));
 }

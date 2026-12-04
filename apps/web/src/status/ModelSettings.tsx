@@ -6,8 +6,8 @@ import { useAction } from '../hooks/useAction.ts';
 const gb = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GB`;
 
 /**
- * The local AI model: which one is used, and others to download (from Hugging Face, into the
- * models folder served by the llm container). Polls while a download runs.
+ * The local AI model: which one is used, and others to download (from Hugging Face into the models folder served by
+ * the llm container, or by Ollama from its library). Polls while a download runs.
  */
 export function ModelSettings() {
   const [state, setState] = useState<ModelsState>();
@@ -41,10 +41,17 @@ export function ModelSettings() {
   return (
     <div className="stack">
       <p className="hint">
-        L'AI che valuta gli annunci gira su questo computer. Puoi scaricare un modello più leggero o più preciso
-        a seconda della scheda video. {state.freeGb !== null && `Spazio libero: ${gb(state.freeGb)}.`}
+        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}. Puoi scaricare
+        un modello più leggero o più preciso a seconda della scheda video.
+        {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
       </p>
-      {state.current === null && <p className="status-text bad">Nessun modello installato: scaricane uno per iniziare.</p>}
+      {state.current === null && (
+        <p className="status-text bad">
+          {state.models.some((m) => m.installed)
+            ? 'Nessun modello scelto: scarica il consigliato, o premi «Usa questo» su uno dei tuoi.'
+            : 'Nessun modello installato: scaricane uno per iniziare.'}
+        </p>
+      )}
       <ul className="model-list">
         {state.models.map((m) => {
           const inUse = m.id === state.current;
@@ -75,7 +82,8 @@ export function ModelSettings() {
                       <button type="button" className="btn" disabled={action.busy}
                         onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`)}>Usa questo</button>
                     )}
-                    {!inUse && (
+                    {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
+                    {!inUse && !(state.server === 'ollama' && m.custom) && (
                       <button type="button" className="btn ghost" disabled={action.busy}
                         onClick={() => act(() => api.removeModel(m.id), 'Modello eliminato.')}>Elimina</button>
                     )}

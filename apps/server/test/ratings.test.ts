@@ -20,6 +20,8 @@ let gate: Promise<void> | null = null;
 /** The question (JSON schema name) the fake LLM answers as a server that is down, if any */
 let downFor: string | null = null;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+  // The app asks which AI server it is (llmServer.ts): llama-server, which has no such page
+  if (String(url).endsWith('/api/version')) return new Response('', { status: 404 });
   if (!String(url).endsWith('/chat/completions')) {
     outside.push(String(url));
     throw new Error(`no network in tests: ${String(url)}`);

@@ -37,10 +37,13 @@ type EvalItem = import('./dataset.ts').EvalItem;
 type JobRow = import('../src/db.ts').JobRow;
 type JobFacts = import('../../../shared/types.ts').JobFacts;
 
-// The model: --model, else LLM_MODEL, else the first one the server lists
+const { llmServer, ollamaModels } = await import('../src/llmServer.ts');
+
+// The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama)
 if (!process.env.LLM_MODEL) {
-  const list = (await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] };
-  const id = list.data?.[0]?.id;
+  const id = (await llmServer()) === 'ollama'
+    ? (await ollamaModels())?.[0]?.name
+    : ((await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] }).data?.[0]?.id;
   if (!id) throw new Error('Nessun modello sul server AI: usa --model');
   config.llm.model = id;
 }
