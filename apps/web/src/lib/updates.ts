@@ -1,8 +1,8 @@
-import type { UpdateStatus } from '../api.ts';
+import type { UpdateInstall, UpdateStatus } from '../api.ts';
 import { timeAgo } from './format.ts';
 
 // «Aggiornamenti» in Stato (#58): whether this is the newest Job Radar, as the server learnt it from GitHub once a
-// day, and how to update this copy.
+// day, and how to update this copy: the desktop app with one click, «Aggiorna ora» (#113).
 
 /** Updates a copy of the repository run with Docker: the newest release, then the usual start */
 export const UPDATE_COMMAND = './scripts/update.sh';
@@ -17,15 +17,49 @@ export interface UpdateView {
   command: string | null;
   download: string | null;
   guide: string | null;
+  /** The desktop app: «Aggiorna ora» and how it goes */
+  install: InstallView | null;
   /** When it was last asked, or why it didn't work */
   note: string;
+}
+
+/** «Aggiorna ora» in the desktop app */
+export interface InstallView {
+  /** The button is offered: not while an update is under way */
+  button: boolean;
+  /** How it goes or went; '' before the button is pressed */
+  text: string;
+  /** How far the download is, in percent, while downloading */
+  percent: number | null;
+  /** It didn't work: the text is a warning */
+  failed: boolean;
+  /** The releases page is offered, to download the new version by hand */
+  download: boolean;
+}
+
+/** The button and how the update goes, from what the app told the server */
+export function installView(i: UpdateInstall | null): InstallView {
+  const idle = { button: true, text: '', percent: null, failed: false, download: false };
+  if (!i) return idle;
+  switch (i.state) {
+    case 'checking':
+      return { ...idle, button: false, text: 'Cerco la nuova versione…' };
+    case 'downloading':
+      return { ...idle, button: false, text: 'Scarico la nuova versione…', percent: i.percent ?? 0 };
+    case 'installing':
+      return { ...idle, button: false, text: 'Installo la nuova versione: Job Radar si riavvia da solo e questa pagina torna tra poco.' };
+    case 'none':
+      return { ...idle, failed: true, text: 'La nuova versione non è ancora pronta da scaricare per questo computer: riprova tra un po\'.' };
+    case 'failed':
+      return { ...idle, failed: true, download: true, text: `L'aggiornamento non è riuscito${i.error ? ` (${i.error})` : ''}.` };
+  }
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The section's lines, for this copy's version */
 export function updateView(u: UpdateStatus, version: string, now = Date.now()): UpdateView {
-  const none = { notes: null, command: null, download: null, guide: null };
+  const none = { notes: null, command: null, download: null, guide: null, install: null };
   if (!u.enabled) {
     return { ...none, tone: '', text: 'Il controllo degli aggiornamenti è spento (UPDATE_CHECK=false nel file .env).', note: '' };
   }
@@ -49,6 +83,7 @@ export function updateView(u: UpdateStatus, version: string, now = Date.now()): 
     command: u.how === 'script' ? UPDATE_COMMAND : null,
     download: u.how === 'download' ? u.howUrl : null,
     guide: u.how === 'guide' ? u.howUrl : null,
+    install: u.how === 'app' ? installView(u.install) : null,
     note,
   };
 }

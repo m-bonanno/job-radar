@@ -57,5 +57,16 @@
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQwRTU0MkRBRTYxODNGQTQKUldTa1B4am0ya0xsUUI0MWhTK1VPWm5LVjNNcXRJbFdtNGNhNVN4NDFLbVpkV01ocUJYZXhrLzEK",
+      "endpoints": [
+        "https://github.com/m-bonanno/job-radar/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { updateView } from '../src/lib/updates.ts';
-import type { UpdateStatus } from '../src/api.ts';
+import { installView, updateView } from '../src/lib/updates.ts';
+import type { UpdateInstall, UpdateStatus } from '../src/api.ts';
 
 // «Aggiornamenti» in Stato (#58): the newest version, its notes and how to update this copy (lib/updates.ts), and the
-// section rendered to HTML (tsx-loader.ts)
+// section rendered to HTML (tsx-loader.ts); the desktop app's «Aggiorna ora» (#113)
 register('./tsx-loader.ts', import.meta.url);
 
 const NOW = Date.parse('2026-12-07T10:00:00Z');
@@ -22,6 +22,7 @@ const update = (u: Partial<UpdateStatus> = {}): UpdateStatus => ({
   error: null,
   how: 'script',
   howUrl: GUIDE,
+  install: null,
   ...u,
 });
 
@@ -67,12 +68,47 @@ describe('«Aggiornamenti»', () => {
     assert.deepEqual($('a').map((_, a) => $(a).attr('href')).get(), [`${RELEASES}/tag/v1.3.0`, GUIDE]);
   });
 
+  it('offers the desktop app «Aggiorna ora», then says how it goes', async () => {
+    const app = (install: UpdateInstall | null) => update({ how: 'app', howUrl: RELEASES, install });
+    const view = updateView(app(null), '1.2.3', NOW);
+    assert.deepEqual(view.install, { button: true, text: '', percent: null, failed: false, download: false });
+    assert.equal(view.download, null);
+    let $ = await section(app(null));
+    assert.equal($('button').text(), 'Aggiorna ora');
+    assert.match($('p').text(), /Per aggiornare basta un clic: Job Radar scarica la nuova versione, si riavvia e tiene i tuoi dati\./);
+    assert.equal($('[role=progressbar]').length, 0);
+
+    assert.deepEqual(installView({ state: 'checking', percent: null, error: null }),
+      { button: false, text: 'Cerco la nuova versione…', percent: null, failed: false, download: false });
+    $ = await section(app({ state: 'downloading', percent: 40, error: null }));
+    assert.equal($('button').length, 0, 'not pressed twice');
+    assert.equal($('[role=progressbar]').attr('aria-valuenow'), '40');
+    assert.equal($('p[role=status]').text(), 'Scarico la nuova versione…');
+    assert.equal(installView({ state: 'downloading', percent: null, error: null }).percent, 0);
+    assert.equal(installView({ state: 'installing', percent: null, error: null }).text,
+      'Installo la nuova versione: Job Radar si riavvia da solo e questa pagina torna tra poco.');
+  });
+
+  it('says why the desktop app didn\'t update, offers the button again and, when it failed, the releases page', async () => {
+    const none = installView({ state: 'none', percent: null, error: null });
+    assert.equal(none.button, true);
+    assert.equal(none.download, false);
+    assert.equal(none.text, 'La nuova versione non è ancora pronta da scaricare per questo computer: riprova tra un po\'.');
+    const $ = await section(update({ how: 'app', howUrl: RELEASES, install: { state: 'failed', percent: null, error: 'network down' } }));
+    assert.equal($('button').text(), 'Aggiorna ora');
+    assert.equal($('p[role=status]').text(),
+      'L\'aggiornamento non è riuscito (network down). Riprova più tardi, oppure scarica la nuova versione dalla pagina delle versioni.');
+    assert.ok($('p[role=status]').hasClass('bad'));
+    assert.equal($('p[role=status] a').attr('href'), RELEASES);
+  });
+
   it('is green for the newest version, with nothing to do', () => {
     const view = updateView(update({ newer: false, latest: { ...update().latest!, version: '1.2.3' } }), '1.2.3', NOW);
     assert.equal(view.tone, 'good');
     assert.equal(view.text, 'Quella installata è l\'ultima versione (1.2.3).');
     assert.equal(view.notes, null);
     assert.equal(view.command, null);
+    assert.equal(updateView(update({ how: 'app', newer: false }), '1.3.0', NOW).install, null, 'no button without a newer version');
   });
 
   it('says why the last check didn\'t work, keeping what it knew', () => {

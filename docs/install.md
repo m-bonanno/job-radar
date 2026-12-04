@@ -57,8 +57,12 @@ stay a week among that run's artifacts.
   says so and closes; `PORT` in its `.env` moves it.
 - **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
   of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
-- **Updating:** a new version is a new download for now, as Stato says: install it over the old one, and the files
-  above stay. One-click updates are the next step of #113.
+- **Updating:** Stato → «Aggiornamenti» → **«Aggiorna ora»** when a new version is out. The app downloads it from
+  the release, checks that it is signed with the project's key, stops the server, installs it and starts again; the
+  page follows how far it is and comes back by itself, and the files above stay. On Windows the installer shows its
+  progress; installed from the `.deb`, Linux asks for the password. If installing fails, the app starts again with
+  the version it had; if the update can't be done, the page says why and links the releases: install the new
+  download over the old one. The first desktop app, 0.53.0, has no button: install a newer one over it once.
 - **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
   and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
   and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the
@@ -151,8 +155,8 @@ gigabytes.
 With the **ready-made image** (`docker-compose.image.yml`): set `APP_VERSION` to the new release (or leave
 `latest`), then run `docker compose -f docker-compose.yml -f docker-compose.image.yml --profile llm pull` and the same
 with `up -d`. **Without Docker:** `git fetch --tags`, `git checkout` the newest `vX.Y.Z` tag, `npm install`,
-`npm run build`, then start it again. **The one-file server** and **the desktop app** (#113): download the new
-release.
+`npm run build`, then start it again. **The one-file server**: download the new release. **The desktop app**:
+«Aggiorna ora» in Stato ([The desktop app](#the-desktop-app)).
 
 Stato → «Aggiornamenti» says when a new version is out, and how to update this kind of install. Job Radar asks GitHub
 once a day; `UPDATE_CHECK=false` in `.env` turns that off. On Mondays the technical warnings chat hears of it too, when

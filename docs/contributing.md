@@ -24,6 +24,9 @@ update. The process for outside contributors (issue templates, labels, the check
    (`fix` → patch, `feat` → minor), publishes the Docker image and attaches the desktop app's installers for
    Windows, Mac and Linux (`desktop.yml`; if one system's build fails, run its job again and the installers are
    attached once more; Actions → Desktop app → «Run workflow» with a release's tag builds and attaches them again).
+   With them goes `latest.json`, what the app's «Aggiorna ora» installs: the packages are signed with the project's
+   key, the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets (its public half is in
+   `apps/desktop/src-tauri/tauri.conf.json`).
    The app shows the latest tag as its version; `package.json` versions are not bumped.
 
 ## Commits

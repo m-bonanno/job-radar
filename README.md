@@ -59,8 +59,9 @@ For Windows 10 or 11, Macs with Apple Silicon (M1 or later) and Linux. No termin
    in the menu bar). Follow the **Per iniziare** list: install [Ollama](https://ollama.com), the free program that
    runs the AI (the page shows how), download the AI model, create the profile, upload the CV.
 
-It starts with the computer and searches while the computer is on. On Windows and Mac nobody has tried it yet:
-tell us how it went ([installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml)).
+It starts with the computer and searches while it is on; Stato → «Aggiorna ora» updates it. On Windows and Mac
+nobody has tried it yet: tell us how it went
+([installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml)).
 More: [Install → The desktop app](docs/install.md#the-desktop-app).
 
 ## Install with Docker
@@ -103,7 +104,8 @@ Then open http://127.0.0.1:4320.
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
   names; **the sources** receive the searches (jobs and towns), and freehire the ids of its postings you still have
   to look at, to know which have closed.
-- **GitHub** is asked once a day for the latest release's number (`UPDATE_CHECK=false` turns it off).
+- **GitHub** is asked once a day for the latest release's number (`UPDATE_CHECK=false` turns it off), and gives the
+  desktop app its new version when you press «Aggiorna ora».
 - **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.
 - Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
   backups too.

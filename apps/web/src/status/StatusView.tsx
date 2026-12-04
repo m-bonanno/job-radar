@@ -9,7 +9,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
-import { updateView } from '../lib/updates.ts';
+import { type InstallView, updateView } from '../lib/updates.ts';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
@@ -116,6 +116,35 @@ function Meter({ label, used, max, hint, over }: { label: string; used: number; 
   );
 }
 
+/** «Aggiorna ora» in the desktop app: the button, then how it goes (the `update` event), or why it didn't work */
+function Install({ view, releases }: { view: InstallView; releases: string }) {
+  const { busy, msg, run } = useAction();
+  return (
+    <>
+      <p className="small">Per aggiornare basta un clic: Job Radar scarica la nuova versione, si riavvia e tiene i tuoi dati.</p>
+      {view.button && (
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void run(async () => {
+          await api.installUpdate();
+        })}>Aggiorna ora</button>
+      )}
+      {view.percent !== null && (
+        <div className="progress" role="progressbar" aria-label="Download della nuova versione" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={view.percent}>
+          <span style={{ width: `${view.percent}%` }} />
+          <small>{view.percent}%</small>
+        </div>
+      )}
+      <p className={`status-text small ${view.failed ? 'bad' : ''}`} role="status">
+        {view.text}
+        {view.download && (
+          <> Riprova più tardi, oppure scarica la nuova versione dalla <a href={releases} target="_blank" rel="noreferrer">pagina delle versioni</a>.</>
+        )}
+      </p>
+      <StatusText msg={msg} />
+    </>
+  );
+}
+
 /** «Aggiornamenti»: the newest version, its notes and how to update this copy */
 export function Updates({ update, version }: { update: UpdateStatus; version: string }) {
   const view = updateView(update, version);
@@ -132,6 +161,7 @@ export function Updates({ update, version }: { update: UpdateStatus; version: st
           La nuova versione si scarica dalla <a href={view.download} target="_blank" rel="noreferrer">pagina delle versioni</a>.
         </p>
       )}
+      {view.install && <Install view={view.install} releases={update.howUrl} />}
       {view.guide && (
         <p className="small">
           Per aggiornare, segui la <a href={view.guide} target="_blank" rel="noreferrer">guida all'aggiornamento</a>.

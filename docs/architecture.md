@@ -144,7 +144,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |
 | `expiry.ts` | Postings no longer open: freehire asked once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
-| `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day, Stato's «Aggiornamenti» with how to update this kind of install (`JOB_RADAR_PACKAGE`), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
+| `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day, Stato's «Aggiornamenti» with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
 | `letter.ts` | Cover letters |
@@ -215,7 +215,12 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 - `apps/desktop/`: the desktop app (#113), not an npm workspace. `src-tauri/src/main.rs` is a Tauri shell with no
   window: it starts the one-file server with `JOB_RADAR_PACKAGE=desktop` and the app-data folder as
   `JOB_RADAR_HOME`, waits for the port, opens the page in the browser, restarts a server that stops after a while,
-  and keeps the tray menu. The server stops when the app closes its input (`index.ts`). CI builds it on three
-  systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
-  installers; [Install](install.md#the-desktop-app) says how to install and build it.
+  and keeps the tray menu. The server stops when the app closes its input (`index.ts`). «Aggiorna ora» in Stato:
+  the server asks the shell with a line on its output (`@job-radar-shell update`, which the shell keeps out of the
+  log) and the shell tells how it goes with lines on the server's input (`updates.ts`, the `update` event); with
+  tauri-plugin-updater it reads the release's `latest.json`, downloads the package for this system, checks it
+  against the project's public key (`tauri.conf.json`), stops the server, installs it and starts again. CI builds
+  it on three systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
+  installers and, signed with the project's key, `latest.json`; [Install](install.md#the-desktop-app) says how to
+  install and build it.
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

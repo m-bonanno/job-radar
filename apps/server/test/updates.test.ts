@@ -304,6 +304,16 @@ describe('telling it on Telegram', () => {
 });
 
 describe('Stato', () => {
+  it('offers «Aggiorna ora» only to the desktop app', async () => {
+    const { buildApp } = await import('../src/app.ts');
+    const app = await buildApp();
+    const res = await app.inject({ method: 'POST', url: '/api/update/install', remoteAddress: '127.0.0.1', headers: { host: '127.0.0.1:4317' } });
+    await app.close();
+    assert.equal(res.statusCode, 409);
+    assert.match(res.json<{ error: string }>().error, /^Questa copia di Job Radar non si aggiorna da sola/);
+    assert.equal(updateStatus().install, null);
+  });
+
   it('carries the update, and the problem after a month', async () => {
     await found('v1.3.0', Date.now() - 40 * DAY);
     const status = await currentStatus();

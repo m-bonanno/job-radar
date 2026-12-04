@@ -8,6 +8,7 @@ import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
 import { currentStatus } from '../status.ts';
 import { memberStatus, sessionAudience } from '../tenancy.ts';
+import { startInstall, updateStatus } from '../updates.ts';
 
 /** «Stato», a search started by hand, the distances and their reports, and the live updates (Server-Sent Events) */
 export function statusRoutes(app: FastifyInstance): void {
@@ -15,6 +16,12 @@ export function statusRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/status'>>('/api/status', async (req) => {
     const status = await currentStatus();
     return req.person && req.person.role !== 'admin' ? memberStatus(status) : status;
+  });
+
+  // «Aggiorna ora» (the desktop app): asked of the app's shell; how it goes comes as the `update` event
+  app.post<ServerRoute<'POST /api/update/install'>>('/api/update/install', async (_req, reply) => {
+    const error = startInstall();
+    return error ? reply.code(409).send({ error }) : updateStatus();
   });
 
   app.post<ServerRoute<'POST /api/poll'>>('/api/poll', async (req) => {

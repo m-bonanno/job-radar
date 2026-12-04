@@ -75,8 +75,8 @@ page in the same pull request.
   latest release, saying who we are (the
   project User-Agent, with this copy's version): nothing about you, your profiles or your postings goes, though
   GitHub sees the computer's internet address, as for any page. Stato → «Aggiornamenti» says whether a newer version
-  is out, and its «Cosa cambia» link opens the release notes in the browser only when you press it.
-  `UPDATE_CHECK=false` turns the check off.
+  is out, and its «Cosa cambia» link opens the release notes in the browser only when you press it (the desktop
+  app's «Aggiorna ora»: below). `UPDATE_CHECK=false` turns the check off.
 - **«Sostieni Job Radar»** in Stato links GitHub Sponsors and Ko-fi: your browser opens them only when you click,
   without saying where it came from. Job Radar itself sends nothing to them.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
@@ -96,9 +96,12 @@ Every page named by a posting (its link, its contact's website, a link added by 
 server call the home network, the router or the local AI ([SECURITY.md](../SECURITY.md)). Those pages are
 read with the project User-Agent, which names the repository.
 
-**The desktop app** adds nothing to this list: it starts the server on the computer and opens
-the page in the browser, and its installers download nothing. Starting with the computer is an entry on the computer
-itself (an autostart file on Linux, the registry's Run key on Windows, a LaunchAgent on macOS).
+**The desktop app** starts the server on the computer and opens the page in the browser, and its installers
+download nothing. It asks something of the internet itself only when «Aggiorna ora» is pressed in Stato: GitHub for
+the latest release's `latest.json`, then the new version for this computer from that release, saying nothing about
+you (GitHub sees the computer's internet address, as for any page); the download is installed only if it is signed
+with the project's key. Starting with the computer is an entry on the computer itself (an autostart file on Linux, the
+registry's Run key on Windows, a LaunchAgent on macOS).
 
 ## Retention and deletion
 

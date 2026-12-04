@@ -4,7 +4,9 @@ name: Desktop app
 # - when a pull request changes it or the one-file server it runs, and by hand from the Actions tab: the installers stay
 #   a week as the run's artifacts, to be tried. Not a required check: most pull requests don't touch the app;
 # - for each release (release.yml calls it with the new tag): the installers are attached to the GitHub release, named
-#   for the system they are for. By hand with a release's tag, its installers are built and attached again.
+#   for the system they are for, with latest.json: what «Aggiorna ora» in the app downloads, each package signed with
+#   the project's key (the TAURI_SIGNING_PRIVATE_KEY secret and its password; the public key is in tauri.conf.json).
+#   By hand with a release's tag, its installers are built and attached again.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -28,6 +30,11 @@ on:
         description: The release (vX.Y.Z) to build and attach the installers to
         type: string
         required: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
 
 concurrency:
   # A release is never cancelled by another run on main
@@ -84,6 +91,9 @@ jobs:
         env:
           # A release's own version; elsewhere the latest tag's
           APP_VERSION: ${{ inputs.tag }}
+          # Only a release's packages are signed for «Aggiorna ora»
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.tag && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.tag && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: npm run build:desktop -- --bundles ${{ matrix.bundles }}
       # After the build: Tauri needs the Node binary and the server in place to compile at all
       - name: The shell's tests
@@ -98,6 +108,8 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
             apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz
+            apps/desktop/src-tauri/target/release/bundle/*/*.sig
           if-no-files-found: error
           retention-days: 7
 
@@ -117,32 +129,55 @@ jobs:
           pattern: job-radar-*
           path: built
           merge-multiple: true
-      # Named for the person downloading them: which system, not which processor
+      # Named for the person downloading them: which system, not which processor. latest.json says, for each system
+      # (and kind of package on Linux), where the new version is and its signature, as the app's updater reads it.
       - name: Name them
         env:
           # A pull request's run has no release: a stand-in version
           TAG: ${{ inputs.tag || 'v0.0.0-test' }}
+          RELEASE: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
         run: |
           version="${TAG#v}"
-          mkdir out
-          # Each artifact keeps the bundle's folders (deb/, appimage/, nsis/, dmg/)
+          base="https://github.com/$REPO/releases/download/$TAG"
+          mkdir out platforms
+          unsigned=""
+          # Each artifact keeps the bundle's folders (deb/, appimage/, nsis/, dmg/, macos/)
           shopt -s globstar nullglob
           for file in built/**/*; do
             [ -f "$file" ] || continue
             case "$file" in
-              *.exe) name="Job-Radar-$version-Windows.exe" ;;
-              *.dmg) name="Job-Radar-$version-Mac.dmg" ;;
-              *.deb) name="Job-Radar-$version-Linux.deb" ;;
-              *.AppImage) name="Job-Radar-$version-Linux.AppImage" ;;
+              *.sig) continue ;;
+              *.exe) name="Job-Radar-$version-Windows.exe"; targets="windows-x86_64-nsis windows-x86_64" ;;
+              *.dmg) name="Job-Radar-$version-Mac.dmg"; targets="" ;;
+              *.app.tar.gz) name="Job-Radar-$version-Mac-update.app.tar.gz"; targets="darwin-aarch64-app darwin-aarch64" ;;
+              *.deb) name="Job-Radar-$version-Linux.deb"; targets="linux-x86_64-deb" ;;
+              *.AppImage) name="Job-Radar-$version-Linux.AppImage"; targets="linux-x86_64-appimage linux-x86_64" ;;
               *) continue ;;
             esac
             cp "$file" "out/$name"
+            [ -n "$targets" ] || continue
+            if [ ! -f "$file.sig" ]; then unsigned="$unsigned $name"; continue; fi
+            for target in $targets; do
+              jq -n --arg target "$target" --arg url "$base/$name" --rawfile signature "$file.sig" \
+                '{($target): {url: $url, signature: ($signature | rtrimstr("\n"))}}' > "platforms/$target.json"
+            done
           done
           echo "Downloaded:"; find built -type f
+          set -- platforms/*.json
+          if [ $# -gt 0 ]; then
+            jq -s --arg version "$version" --arg notes "https://github.com/$REPO/releases/tag/$TAG" \
+              --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{version: $version, notes: $notes, pub_date: $date, platforms: add}' "$@" > out/latest.json
+            jq '.platforms | keys' out/latest.json
+          fi
           ls -l out
-          count=$(ls out | wc -l)
+          count=$(ls out | grep -cv -e '-update\.' -e '^latest\.json$' || true)
           if [ "$count" -eq 0 ]; then echo "::error::No installer was built for $TAG"; exit 1; fi
           if [ "$count" -lt 4 ]; then echo "::warning::$count installers of 4 for $TAG: run the failed system's job again"; fi
+          if [ -n "$unsigned" ] && [ -n "$RELEASE" ]; then
+            echo "::warning::Not signed, so «Aggiorna ora» won't install them:$unsigned (is the TAURI_SIGNING_PRIVATE_KEY secret set?)"
+          fi
       # Only the repository's owner adds files to a release (#146), as only they make one
       - name: Attach
         if: inputs.tag && github.triggering_actor == github.repository_owner

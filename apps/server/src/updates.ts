@@ -1,6 +1,8 @@
-import type { UpdateStatus } from '../../../shared/types.ts';
-import { config, PACKAGE, PROJECT_URL, REPOSITORY, USER_AGENT, VERSION } from './config.ts';
+import { createInterface } from 'node:readline';
+import type { UpdateInstall, UpdateStatus } from '../../../shared/types.ts';
+import { config, PACKAGE, PROJECT_URL, REPOSITORY, SELF_UPDATE, USER_AGENT, VERSION } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
+import { broadcast } from './events.ts';
 import type { Problem } from './health.ts';
 import { log } from './log.ts';
 import { esc, sendTelegram } from './telegram.ts';
@@ -8,9 +10,9 @@ import { isMonday, localDay, localHour } from './time.ts';
 
 // Is there a newer Job Radar? (#58) Once a day the latest release is asked of GitHub: one request with the project's
 // User-Agent and nothing about the person (GitHub sees the computer's internet address, as for any page). Stato shows
-// the answer and how to update this copy. On Mondays the technical warnings chat hears of a newer version (without
-// one, the weekly summary gets a line), and a month without updating becomes a problem. UPDATE_CHECK=false turns it
-// off.
+// the answer and how to update this copy: the desktop app updates itself with «Aggiorna ora» (#113, below). On
+// Mondays the technical warnings chat hears of a newer version (without one, the weekly summary gets a line), and a
+// month without updating becomes a problem. UPDATE_CHECK=false turns it off.
 
 const HOUR = 3_600_000;
 /** After a check that got an answer (a release, or none to be found), the next one */
@@ -144,9 +146,13 @@ export async function checkForUpdate(now = Date.now(), ask: Ask = fetch): Promis
   }
 }
 
-/** How this kind of install is updated: a command in its folder, a new download (the desktop app too, until it
- * updates itself: #113), or the guide */
-const HOW = { docker: 'script', image: 'guide', bundle: 'download', desktop: 'download', source: 'guide' } as const;
+/**
+ * How this kind of install is updated: a command in its folder, a new download (the one-file server, and the first
+ * desktop app, whose shell couldn't update it), the app itself, or the guide
+ */
+const HOW: Record<typeof PACKAGE, UpdateStatus['how']> = {
+  docker: 'script', image: 'guide', bundle: 'download', desktop: SELF_UPDATE ? 'app' : 'download', source: 'guide',
+};
 
 /** What Stato shows */
 export function updateStatus(): UpdateStatus {
@@ -160,7 +166,8 @@ export function updateStatus(): UpdateStatus {
     checkedAt: getSetting(KEY.checkedAt) || null,
     error: getSetting(KEY.error) || null,
     how,
-    howUrl: how === 'download' ? RELEASES_URL : UPDATE_GUIDE_URL,
+    howUrl: how === 'download' || how === 'app' ? RELEASES_URL : UPDATE_GUIDE_URL,
+    install: install?.state ?? null,
   };
 }
 
@@ -168,6 +175,7 @@ export function updateStatus(): UpdateStatus {
 export function howText(how: UpdateStatus['how']): string {
   if (how === 'script') return 'Per aggiornare, dal terminale nella cartella di Job Radar: ./scripts/update.sh';
   if (how === 'download') return `La nuova versione si scarica da ${RELEASES_URL}`;
+  if (how === 'app') return 'Per aggiornare basta un clic: Stato → Aggiornamenti → «Aggiorna ora».';
   return `Come aggiornare: ${UPDATE_GUIDE_URL}`;
 }
 
@@ -213,6 +221,78 @@ export function weeklyUpdateLine(): string | undefined {
   const status = updateStatus();
   if (!status.enabled || !status.newer) return undefined;
   return `🆕 È disponibile Job Radar ${esc(status.latest!.version)}: la pagina Stato dice a chi l'ha installato come aggiornarlo.`;
+}
+
+// ---- «Aggiorna ora» in the desktop app (#113) -------------------------------------------------------------------
+// The server asks its shell (apps/desktop, main.rs) with a line on its output, which the shell keeps out of the log; the
+// shell tells how it goes with lines on the server's input («update downloading 40»). The page hears each change as
+// the `update` event. Installing stops the server: the app starts again with the new version.
+
+/** The line that asks the shell to update the app */
+export const UPDATE_ASK = '@job-radar-shell update\n';
+/** Without news from the shell for this long, an update under way is taken as lost: «Aggiorna ora» asks again */
+const LOST_MS = 10 * 60_000;
+
+let install: { state: UpdateInstall; at: number } | null = null;
+
+function setInstall(state: UpdateInstall, now = Date.now()): void {
+  install = { state, at: now };
+  broadcast('update', state);
+}
+
+/** An update is under way (asked, downloading, installing) and the shell was heard from lately */
+function underWay(now: number): boolean {
+  return install !== null && ['checking', 'downloading', 'installing'].includes(install.state.state) && now - install.at < LOST_MS;
+}
+
+/** Where the ask goes: the server's output, which the shell reads (tests put their own) */
+export const shell = {
+  ask: (line: string): void => {
+    process.stdout.write(line);
+  },
+};
+
+/** «Aggiorna ora»: asks the shell, unless an update is under way. An Italian error when this copy can't update itself */
+export function startInstall(now = Date.now()): string | undefined {
+  if (!SELF_UPDATE) return 'Questa copia di Job Radar non si aggiorna da sola: la sezione «Aggiornamenti» dice come aggiornarla.';
+  if (underWay(now)) return undefined;
+  setInstall({ state: 'checking', percent: null, error: null }, now);
+  log('[updates] the desktop app is asked to update');
+  shell.ask(UPDATE_ASK);
+  return undefined;
+}
+
+/** A line from the shell: «update checking», «update downloading 40», «update installing», «update none», «update failed <why>» */
+export function shellSaid(line: string, now = Date.now()): void {
+  const [word, state, ...rest] = line.trim().split(/\s+/);
+  if (word !== 'update') return;
+  const plain = { percent: null, error: null };
+  switch (state) {
+    case 'checking':
+    case 'none':
+      setInstall({ state, ...plain }, now);
+      break;
+    case 'installing':
+      log('[updates] installing the new version: the desktop app starts again');
+      setInstall({ state, ...plain }, now);
+      break;
+    case 'downloading': {
+      const percent = Number(rest[0]);
+      setInstall({ state, percent: Number.isFinite(percent) ? Math.min(100, Math.max(0, Math.round(percent))) : null, error: null }, now);
+      break;
+    }
+    case 'failed': {
+      const why = rest.join(' ').slice(0, 300);
+      log(`[updates] the desktop app couldn't update: ${why}`);
+      setInstall({ state, percent: null, error: why || null }, now);
+      break;
+    }
+  }
+}
+
+/** The shell's lines on the server's input (index.ts) */
+export function listenToShell(input: NodeJS.ReadableStream): void {
+  createInterface({ input, crlfDelay: Infinity }).on('line', (line) => shellSaid(line));
 }
 
 /** The check, a few minutes after the start, then each hour (it asks only when due) */

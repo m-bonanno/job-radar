@@ -38,6 +38,11 @@ answer within a week; fixes are released as a new version and credited if you wi
   not meant to stop someone who already knows it from trying them slowly.
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the
   names of this machine (DNS rebinding).
+- The desktop app updates itself only when «Aggiorna ora» is pressed (by an admin, with sign-in at home), from an
+  address built into it (the latest release's `latest.json` on GitHub), and installs a package only if its
+  signature matches the project's public key, also built in (`tauri.conf.json`); the signature also names the
+  version, so an older package can't be passed off as a newer one. The private key is a secret of the release
+  workflow, used only to build a release.
 - Only this computer's own browser skips the password: a request from loopback that asks for a loopback name
   (127.0.0.1, localhost) without proxy headers. A forwarder on the same machine (`tailscale serve`, nginx,
   socat, an SSH tunnel) needs the password whether or not it adds `X-Forwarded-For`, `Forwarded`, `Via`…,

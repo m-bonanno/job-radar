@@ -2,16 +2,18 @@
 // server with the Node binary shipped beside it (nothing to install), keeps the person's files in the app-data folder
 // (JOB_RADAR_HOME: .env, data/, private/, models/), opens the page in the default browser and lives in the tray:
 // «Apri Job Radar», «Avvia con il computer», «Esci». It has no window of its own: the page is the one a phone opens
-// too. The shell itself sends nothing anywhere; the server's own requests are in docs/privacy.md.
+// too. It updates itself when Stato's «Aggiorna ora» asks (the server passes the ask on): the newest release's package,
+// checked against the project's signing key, then the app starts again. Only then does the shell itself ask anything
+// of the internet (GitHub); the server's own requests are in docs/privacy.md.
 
 // No console window on Windows
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
@@ -23,6 +25,7 @@ use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
 
 /// Given to the app when the computer starts it: then the page doesn't open by itself
 const AUTOSTART_ARG: &str = "--autostart";
@@ -37,20 +40,27 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 /// Above this size the server's log starts afresh, the old one kept as server.log.1
 const LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
 /// The person's environment doesn't reach the server for these: the .env in the app-data folder decides
-const NOT_INHERITED: [&str; 11] = [
+const NOT_INHERITED: [&str; 12] = [
     "PORT", "HOST", "NODE_ENV", "NODE_OPTIONS", "WEB_DIST", "DATA_DIR", "PRIVATE_DIR", "MODELS_DIR", "APP_VERSION",
-    "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE",
+    "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE", "JOB_RADAR_UPDATER",
 ];
+/// How a line of the server's output asks the shell for something (updates.ts): such lines don't go to the log
+const ASK_MARK: &[u8] = b"@job-radar-shell ";
+/// How often the page hears how far the download is, in percent
+const PROGRESS_STEP: u64 = 5;
 
 /// The server process and what the shell knows of it
 struct Server {
     child: Mutex<Option<Child>>,
-    /// The server's input, never written to: dropping it tells the server to stop (index.ts)
+    /// The server's input: how an update goes, a line at a time (updates.ts); dropping it tells the server to stop
+    /// (index.ts)
     input: Mutex<Option<ChildStdin>>,
     /// Set when the app quits: the server stopping then is expected
     quitting: AtomicBool,
     /// Set once the page answered: from then on the tray and a second launch open it
     ready: AtomicBool,
+    /// Set while an update is under way: a second ask waits for it
+    updating: AtomicBool,
     home: PathBuf,
     log: PathBuf,
     /// Where the page is, from the .env: http://<host>:<port>/
@@ -142,8 +152,10 @@ fn start_server(app: &AppHandle, server: &Server) -> Result<u64, String> {
         .current_dir(&server.home)
         .env("JOB_RADAR_HOME", &server.home)
         .env("JOB_RADAR_PACKAGE", "desktop")
+        // The server may offer «Aggiorna ora»: this shell does it
+        .env("JOB_RADAR_UPDATER", "1")
         .stdin(Stdio::piped())
-        .stdout(Stdio::from(log))
+        .stdout(Stdio::piped())
         .stderr(Stdio::from(errors));
     #[cfg(windows)]
     {
@@ -152,9 +164,112 @@ fn start_server(app: &AppHandle, server: &Server) -> Result<u64, String> {
         command.creation_flags(0x0800_0000);
     }
     let mut child = command.spawn().map_err(|e| format!("{}: {e}", node.display()))?;
+    if let Some(output) = child.stdout.take() {
+        relay(app.clone(), output, log);
+    }
     *server.input.lock().unwrap() = child.stdin.take();
     *server.child.lock().unwrap() = Some(child);
     Ok(from)
+}
+
+/// Copies the server's output to its log, a line at a time, and does what the lines starting with ASK_MARK ask
+fn relay(app: AppHandle, output: ChildStdout, mut log: File) {
+    thread::spawn(move || {
+        let mut reader = BufReader::new(output);
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            match reader.read_until(b'\n', &mut line) {
+                Ok(0) | Err(_) => return,
+                Ok(_) => {}
+            }
+            match line.strip_prefix(ASK_MARK) {
+                Some(ask) if ask.trim_ascii() == b"update" => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move { update(app).await });
+                }
+                Some(_) => {}
+                None => {
+                    let _ = log.write_all(&line);
+                }
+            }
+        }
+    });
+}
+
+/// A line for the server: how the update goes (updates.ts reads it)
+fn tell(server: &Server, line: &str) {
+    if let Some(input) = server.input.lock().unwrap().as_mut() {
+        let _ = input.write_all(format!("{line}\n").as_bytes()).and_then(|_| input.flush());
+    }
+}
+
+/// An error on one line, for the page
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect()
+}
+
+/// The newest release's package for this system, if newer than this app: downloaded while the server runs (the page
+/// shows how far), checked against the project's key (tauri.conf.json), then the server stops and the package is
+/// installed. Ok(false): nothing newer to install (the release's packages aren't there yet).
+async fn download_and_install(app: &AppHandle, server: &Server) -> Result<bool, String> {
+    use tauri_plugin_updater::Error as Not;
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = match updater.check().await {
+        Ok(Some(update)) => update,
+        // No newer version, no release file yet, or no package for this system in it: a release's packages are
+        // attached some minutes after it is out
+        Ok(None) | Err(Not::ReleaseNotFound | Not::TargetNotFound(_) | Not::TargetsNotFound(_)) => return Ok(false),
+        Err(e) => return Err(e.to_string()),
+    };
+    tell(server, "update downloading 0");
+    let (mut got, mut told) = (0u64, 0u64);
+    let bytes = update
+        .download(
+            |chunk, total| {
+                got += chunk as u64;
+                if let Some(total) = total.filter(|t| *t > 0) {
+                    let percent = (got * 100 / total).min(100);
+                    if percent >= told + PROGRESS_STEP {
+                        told = percent;
+                        tell(server, &format!("update downloading {percent}"));
+                    }
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    tell(server, "update installing");
+    // The new version's files replace the running ones (Node's among them): the server stops first. On Windows the
+    // installer takes over from here and starts the app again itself.
+    stop_server(server);
+    update.install(bytes).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// «Aggiorna ora» in Stato: the update, then the app starts again with the new version. The person's files stay: they
+/// are in the app-data folder, which no package touches. If installing fails once the server stopped, the app starts
+/// again with the version it had.
+async fn update(app: AppHandle) {
+    let server = app.state::<Server>();
+    if server.updating.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tell(&server, "update checking");
+    match download_and_install(&app, &server).await {
+        Ok(true) => app.restart(),
+        Ok(false) => tell(&server, "update none"),
+        Err(e) if server.quitting.load(Ordering::SeqCst) => {
+            let why = one_line(&e);
+            let text = format!("L'aggiornamento non è riuscito ({why}). Job Radar riparte con la versione di prima.");
+            let again = app.clone();
+            app.dialog().message(text).title("Job Radar").kind(MessageDialogKind::Error).show(move |_| again.restart());
+            return;
+        }
+        Err(e) => tell(&server, &format!("update failed {}", one_line(&e))),
+    }
+    server.updating.store(false, Ordering::SeqCst);
 }
 
 /// Whether the server is still running (false once it stopped, or was stopped)
@@ -305,6 +420,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         input: Mutex::new(None),
         quitting: AtomicBool::new(false),
         ready: AtomicBool::new(false),
+        updating: AtomicBool::new(false),
         log: logs.join("server.log"),
         host: page_host(&env),
         port: page_port(&env),
@@ -387,6 +503,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().arg(AUTOSTART_ARG).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .build(tauri::generate_context!())
         .expect("Job Radar could not start")
@@ -422,6 +539,12 @@ mod tests {
     }
 
     #[test]
+    fn an_error_for_the_page_is_one_short_line() {
+        assert_eq!(one_line("a\n  b\tc "), "a b c");
+        assert_eq!(one_line(&"x".repeat(400)).len(), 300);
+    }
+
+    #[test]
     fn keeps_the_last_lines_of_the_log() {
         assert_eq!(last_lines("a\n\nb\nc\n", 2), "b\nc");
         assert_eq!(last_lines("", 5), "");
@@ -430,7 +553,7 @@ mod tests {
 
     #[test]
     fn the_server_gets_its_settings_from_its_own_env_file_only() {
-        for key in ["PORT", "HOST", "NODE_OPTIONS", "WEB_DIST"] {
+        for key in ["PORT", "HOST", "NODE_OPTIONS", "WEB_DIST", "JOB_RADAR_UPDATER"] {
             assert!(NOT_INHERITED.contains(&key), "{key}");
         }
     }
