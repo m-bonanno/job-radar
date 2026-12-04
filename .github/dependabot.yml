@@ -52,3 +52,25 @@ updates:
       # The image runs Node 24 (type stripping, node:sqlite): a new major is moved to by hand
       - dependency-name: node
         update-types: [version-update:semver-major]
+
+  # The desktop app (#113): the Tauri CLI, and the shell's Rust crates
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: cargo
+    directory: /apps/desktop/src-tauri
+    schedule:
+      interval: monthly
+    labels: [dependencies]
+    commit-message:
+      prefix: fix
+      include: scope
+    groups:
+      tauri:
+        patterns: ['*']

@@ -1,0 +1,13 @@
+{
+  "name": "@job-radar/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The desktop app: a Tauri shell that runs the one-file server and opens Job Radar in the browser (#113)",
+  "license": "MIT",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

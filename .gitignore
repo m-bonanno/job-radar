@@ -4,6 +4,11 @@ node_modules/
 # Build output
 dist/
 *.tsbuildinfo
+# The desktop app: Rust's build, and what scripts/build-desktop.ts puts beside it (the server, Node)
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/server/
+apps/desktop/src-tauri/binaries/
 
 # Env & secrets (Telegram bot token, API keys)
 .env

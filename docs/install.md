@@ -82,7 +82,8 @@ gigabytes.
 With the **ready-made image** (`docker-compose.image.yml`): set `APP_VERSION` to the new release (or leave
 `latest`), then run `docker compose -f docker-compose.yml -f docker-compose.image.yml --profile llm pull` and the same
 with `up -d`. **Without Docker:** `git fetch --tags`, `git checkout` the newest `vX.Y.Z` tag, `npm install`,
-`npm run build`, then start it again. **The one-file server** (for the installer, #113): download the new release.
+`npm run build`, then start it again. **The one-file server** and **the desktop app** (#113): download the new
+release.
 
 Stato → «Aggiornamenti» says when a new version is out, and how to update this kind of install. Job Radar asks GitHub
 once a day; `UPDATE_CHECK=false` in `.env` turns that off. On Mondays the technical warnings chat hears of it too, when
@@ -115,6 +116,39 @@ the Mac's GPU.
 3. In the `.env` file: `LLM_BASE_URL=http://host.docker.internal:11434`.
 4. `PROFILE=none ./scripts/start.sh` (only the app, without the AI container).
 5. In Impostazioni → Modello AI, download «Consigliato»: Ollama fetches it.
+
+## The desktop app (being built, #113)
+
+A program installed with a double click on Windows, Mac and Linux, for people who don't use a terminal. It isn't on
+the releases page yet: a pull request that changes it builds it on the three systems (the «Desktop app» check), and
+the installers stay a week among that run's artifacts.
+
+- **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
+  Node, and an icon in the tray (on a Mac, in the menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
+  It has no window: the page opens in the default browser once the server answers, at http://127.0.0.1:4317.
+- **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
+  it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
+- **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
+  `io.github.m-bonanno.job-radar` in `~/.local/share` (Linux), `%APPDATA%` (Windows) or
+  `~/Library/Application Support` (Mac). The server's log, `server.log`, is in its `logs` folder on Linux, in
+  `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and in `~/Library/Logs/io.github.m-bonanno.job-radar`
+  on a Mac.
+- **It starts with the computer** from the first time it is opened, without opening the page: the searches and the
+  alerts need it running. «Avvia con il computer» in the tray turns that off, and the choice stays.
+- **Opened again** while it runs, it opens the page. If the port is taken (by Job Radar in Docker, for instance), it
+  says so and closes; `PORT` in its `.env` moves it.
+- **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
+  of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
+- **Updating:** a new version is a new download for now, as Stato says. One-click updates are the next step of #113.
+- **Not signed:** Windows SmartScreen asks first («Ulteriori informazioni» → «Esegui comunque»), and so does macOS
+  (System Settings → Privacy & Security → «Apri comunque»).
+
+**Building it:** Rust 1.95 or later, Node 24.7 or later (from nodejs.org or a Linux package: its binary goes into the
+app), the Tauri CLI (`npm ci --prefix apps/desktop`) and, on Linux,
+`sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`. Then
+`npm run build:desktop` (options for `tauri build` after `--`, e.g. `-- --bundles deb`): it builds the web page, puts
+the one-file server and the Node running the script among the app's files, and writes the installers in
+`apps/desktop/src-tauri/target/release/bundle/`.
 
 ## Without Docker
 
@@ -181,7 +215,7 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
 | `UPDATE_CHECK` | `false`: GitHub isn't asked about new versions ([Updating](#updating)) |
-| `JOB_RADAR_PACKAGE` | Set by the Docker image, `docker-compose.image.yml` and the one-file server, not by hand: how this copy is updated, for Stato |
+| `JOB_RADAR_PACKAGE` | Set by the Docker image, `docker-compose.image.yml`, the one-file server and the desktop app, not by hand: how this copy is updated, for Stato (the desktop app: Ollama is its AI when `LLM_BASE_URL` isn't set) |
 | `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
 | `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |
 | `JOB_RADAR_HOME` | Without Docker: one folder for `.env`, `data/`, `private/` and `models/` (default: the project folder). Set it in the environment, not in `.env`, which is inside it. When a folder can't be written, the app stops with a message: the `chown` command in the project folder, plain words with `JOB_RADAR_HOME` and on Windows |

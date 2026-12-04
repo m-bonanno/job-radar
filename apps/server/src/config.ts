@@ -51,6 +51,16 @@ export const VERSION = (() => {
   return 'dev';
 })();
 
+/**
+ * How this copy was installed, so Stato can say how to update it: the Docker image built here (scripts/start.sh), a
+ * ready-made image (docker-compose.image.yml), the one-file server (scripts/bundle-server.ts), the desktop app that
+ * runs it (apps/desktop), each of which sets JOB_RADAR_PACKAGE, or else the repository run by Node
+ */
+export const PACKAGE = (['docker', 'image', 'bundle', 'desktop'] as const).find((p) => p === env('JOB_RADAR_PACKAGE')) ?? 'source';
+
+/** The local AI when LLM_BASE_URL doesn't say: llama-server (the Docker install), or Ollama for the desktop app */
+const LLM_DEFAULT = PACKAGE === 'desktop' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:8080/v1';
+
 export const config = {
   host: env('HOST') ?? '127.0.0.1',
   port: intEnv('PORT', 4317, 1, 65535),
@@ -104,7 +114,7 @@ export const config = {
     apiKey: env('BRAVE_API_KEY'),
   },
   llm: {
-    baseUrl: (env('LLM_BASE_URL') ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, ''),
+    baseUrl: (env('LLM_BASE_URL') ?? LLM_DEFAULT).replace(/\/$/, ''),
     model: env('LLM_MODEL') ?? 'local',
     // Sent as "Authorization: Bearer …" (llama-server --api-key, LM Studio, a token-protected server)
     apiKey: env('LLM_API_KEY'),
@@ -131,13 +141,6 @@ export const PROJECT_URL = `https://github.com/${REPOSITORY}`;
 
 /** Sent with every request to public services, so they know who is asking */
 export const USER_AGENT = `job-radar/${VERSION} (+${PROJECT_URL})`;
-
-/**
- * How this copy was installed, so Stato can say how to update it: the Docker image built here (scripts/start.sh), a
- * ready-made image (docker-compose.image.yml), the one-file server (scripts/bundle-server.ts), each of which sets
- * JOB_RADAR_PACKAGE, or else the repository run by Node
- */
-export const PACKAGE = (['docker', 'image', 'bundle'] as const).find((p) => p === env('JOB_RADAR_PACKAGE')) ?? 'source';
 
 /**
  * What to do when a folder can't be written. Docker creates missing bind-mounted folders as root while the app runs

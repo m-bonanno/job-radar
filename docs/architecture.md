@@ -207,5 +207,13 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 - `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
   (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
   packages in one file, `dist/server/job-radar.mjs`, with its PDF reader beside it in `pdf-worker.mjs` and the web
-  page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder).
+  page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder),
+  `build-desktop.ts` (`npm run build:desktop`: the desktop app with that server and a copy of Node) and
+  `release-version.ts` (the release both write into what they build).
+- `apps/desktop/`: the desktop app (#113), not an npm workspace. `src-tauri/src/main.rs` is a Tauri shell with no
+  window: it starts the one-file server with `JOB_RADAR_PACKAGE=desktop` and the app-data folder as
+  `JOB_RADAR_HOME`, waits for the port, opens the page in the browser, restarts a server that stops after a while,
+  and keeps the tray menu. The server stops when the app closes its input (`index.ts`). CI builds it on three
+  systems (`.github/workflows/desktop.yml`); [Install](install.md#the-desktop-app-being-built-113) says how to
+  build it.
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

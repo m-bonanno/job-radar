@@ -68,6 +68,7 @@ A change updates its docs page in the same pull request:
 | The scoring prompt, `judge.ts`, `rater.ts`, `facts.ts` | [Scoring](scoring.md); `PROMPT_VERSION`; `npm run eval` |
 | Something the user sees (a tab, a list, a button, a message) | [User guide](user-guide.md), with the UI's words |
 | Install, `.env`, Docker, backups | [Install](install.md) |
+| The desktop app (`apps/desktop`, `scripts/build-desktop.ts`) | [Install](install.md#the-desktop-app-being-built-113), [Architecture](architecture.md) |
 | A new module, loop or folder | [Architecture](architecture.md) |
 | Timetables, routing, the workplace order | [Transit](transit.md) |
 

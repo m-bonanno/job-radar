@@ -1,7 +1,7 @@
 import { listensOnNetwork } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
-import { config, VERSION } from './config.ts';
+import { config, PACKAGE, VERSION } from './config.ts';
 import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
@@ -21,6 +21,16 @@ import { initDistances, startWorkplaces } from './workplace.ts';
 if (listensOnNetwork && !config.uiPassword) {
   console.error(`HOST=${config.host} apre Job Radar agli altri dispositivi della rete: scrivi una password in UI_PASSWORD nel file .env, oppure rimetti HOST=127.0.0.1.`);
   process.exit(78); // EX_CONFIG: the systemd unit doesn't restart on it
+}
+
+// The desktop app (apps/desktop) starts the server with a pipe as its input and never writes to it: the pipe ends when
+// the app quits or crashes, and the server stops with it instead of staying behind, holding the port
+if (PACKAGE === 'desktop') {
+  process.stdin.on('end', () => {
+    log('the desktop app closed: stopping');
+    process.exit(0);
+  });
+  process.stdin.resume();
 }
 
 // Profile files of older releases come into the database first (once)

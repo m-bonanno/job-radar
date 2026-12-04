@@ -35,7 +35,8 @@ function run(file: string, env: Record<string, string>) {
       PATH: process.env.PATH ?? '', HOST: '127.0.0.1', FREEHIRE_ENABLED: 'false', NOMINATIM_ENABLED: 'false', UPDATE_CHECK: 'false',
       LLM_BASE_URL: 'http://127.0.0.1:9/v1', ...env,
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    // Its input is a pipe, as the desktop app gives it (only that one stops when it closes)
+    stdio: ['pipe', 'pipe', 'pipe'],
   });
 }
 
@@ -92,6 +93,34 @@ describe('the server in one file', () => {
       assert.equal(cv.status, 200, JSON.stringify(cv.body));
       assert.equal(cv.body.chars, 'Alex Rossi Segretario/a amministrativo/a'.length);
       assert.doesNotMatch(output, /error/i);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it('as the desktop app: Ollama is the AI, a new version a download, and it stops when the app closes its input', async () => {
+    const port = await freePort();
+    // LLM_BASE_URL empty: the desktop app's own default
+    const child = run(file, { JOB_RADAR_HOME: join(scratch, 'desktop'), PORT: String(port), JOB_RADAR_PACKAGE: 'desktop', LLM_BASE_URL: '' });
+    let output = '';
+    child.stdout.on('data', (d: Buffer) => { output += d; });
+    child.stderr.on('data', (d: Buffer) => { output += d; });
+    const exited = new Promise<number | null>((done) => child.on('exit', done));
+    try {
+      const deadline = Date.now() + 20_000;
+      // Ollama's own address, asked once the server listens (answering or not: this computer may have it)
+      while (!output.includes('[llm] Ollama at http://127.0.0.1:11434:')) {
+        assert.ok(Date.now() < deadline, `no Ollama line after 20 s:\n${output}`);
+        assert.equal(child.exitCode, null, `stopped:\n${output}`);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const status = await fetch(`http://127.0.0.1:${port}/api/status`).then((r) => r.json()) as { update: { how: string } };
+      assert.equal(status.update.how, 'download');
+      // The app quits (or crashes): its end of the pipe closes
+      child.stdin.end();
+      const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running after 5 s'), 5000))]);
+      assert.equal(code, 0, output);
+      assert.match(output, /the desktop app closed: stopping/);
     } finally {
       child.kill();
     }
