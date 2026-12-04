@@ -17,7 +17,7 @@ import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
 import { log } from '../log.ts';
 import { reportPlace } from '../placeReports.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
-import { llmHealthy, withLlm } from '../scorer.ts';
+import { aiNotReady, aiReadyFor, withProfileLlm } from '../scorer.ts';
 import { ratingInput, ratingsChanged, userStateChanged } from '../taste.ts';
 import { visibleProfiles } from '../tenancy.ts';
 import { loadNetwork } from '../transit/timetable.ts';
@@ -83,9 +83,9 @@ export function matchRoutes(app: FastifyInstance): void {
     const profile = getProfile(profileId);
     const job = getJob(jobId);
     if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
-    if (!(await llmHealthy())) return reply.code(503).send({ error: "L'AI non è pronta: controlla in Stato" });
+    if (!(await aiReadyFor(profileId))) return reply.code(503).send({ error: aiNotReady(profileId) });
     try {
-      const letter = await withLlm({ priority: 'user' }, () => writeLetter(job, profile, letterStyle(req.body)));
+      const letter = await withProfileLlm(profileId, { priority: 'user' }, () => writeLetter(job, profile, letterStyle(req.body)));
       saveLetter(jobId, profileId, letter);
       return letter;
     } catch (err) {

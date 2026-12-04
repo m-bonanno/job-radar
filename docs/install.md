@@ -18,6 +18,11 @@ Telegram ([User guide](user-guide.md)).
 **What it costs:** nothing but the electricity of a computer left on. When it has nothing to do, the AI frees the
 graphics card.
 
+**Without a graphics card**, a profile can use Claude on the internet instead, with the person's own Anthropic API
+key, paid by use (Profilo → Avanzate → «Quale AI usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
+local AI stays the default and the recommended choice; a few things that are no profile's (the details of older
+postings while idle, «Aggiorna le aziende») still need it.
+
 ## Install
 
 ```bash
@@ -160,6 +165,7 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `POLL_MINUTES`, `JOOBLE_POLL_MINUTES`, `LINKEDIN_POLL_MINUTES` | How often the sources are searched ([Sources](sources.md)) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address (Ollama is recognised by itself), model name (for servers other than llama.cpp and Ollama), key, requests at a time |
 | `LLM_PROFILE`, `LLM_MODELS_DIR` | Which AI container `start.sh` starts, and where models are kept |
+| `ANTHROPIC_API_KEY` | Only for `npm run eval -- --cloud …` (it costs money); the app never reads it: a profile's Claude key goes in Profilo → «Quale AI usa» |
 | `HOST`, `PORT`, `UI_PASSWORD`, `ALLOWED_HOSTS` | Where the web page listens, the password for other devices, extra names (Tailscale) |
 | `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
@@ -182,7 +188,9 @@ in `private/.deleted/`: to bring it back, copy its `profiles/<id>.json` into `pr
 folder into `private/cv/`, then restart the app; it comes back under a new id, without its old postings.
 
 **Moving** Job Radar to another computer, or keeping a copy elsewhere: copy `data/`, `private/` and `.env`; the AI
-model is downloaded again.
+model is downloaded again. The keys of an AI on the internet are sealed by `private/.secret-box.key`: without it (a
+database copied alone) each profile that uses one asks for its key again. Job Radar never replaces that file when
+it is damaged: put back a copy, or delete it and enter the keys again.
 
 **Going back to a copy:** stop the app (`docker compose stop app`), replace `data/job-radar.db` with the one in
 `data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if they exist, then

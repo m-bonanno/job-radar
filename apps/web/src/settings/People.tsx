@@ -3,6 +3,7 @@ import { api, type Household, type Person, type UserRole } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
+import { ownerSaved } from '../lib/cloudAi.ts';
 
 const ROLES: UserRole[] = ['member', 'admin'];
 
@@ -93,7 +94,11 @@ export function People({ me }: { me: Person }) {
               <li key={pr.id} className="person-row">
                 <span>{pr.name}</span>
                 <select aria-label={`Di chi è il profilo ${pr.name}`} value={ownerOfProfile(people, pr.id)} disabled={action.busy}
-                  onChange={(e) => void change(() => api.setOwner(pr.id, e.target.value || null), 'Salvato.')}>
+                  onChange={(e) => void action.run(async () => {
+                    const { aiKeyDeleted } = await api.setOwner(pr.id, e.target.value || null);
+                    await reload();
+                    return ownerSaved(pr.name, aiKeyDeleted === true);
+                  })}>
                   <option value="">Nessuno (lo vede chi amministra)</option>
                   {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>

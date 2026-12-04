@@ -20,7 +20,10 @@ import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
-import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, PROMPT_VERSION, withLlm } from './scorer.ts';
+import { CloudBusyError, CloudKeyError } from './aiErrors.ts';
+import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
+import { cloudReady, cloudRoute, usesCloud } from './cloudAi.ts';
+import { currentModel } from './models.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
@@ -376,20 +379,24 @@ export async function runScorer(): Promise<never> {
   setInterval(() => void sweepAlerts().catch((err) => log('[telegram]', err)), 5 * 60_000);
   for (;;) {
     pushActivity();
-    const next = nextPendingMatch();
+    // The profiles whose AI can't answer now wait: the local one is down, or their key on the internet failed
+    const localUp = await llmHealthy();
+    const next = nextPendingMatch(profilesWaitingForAi(localUp));
     if (!next) {
+      // Postings of profiles that use the AI on this computer wait for it
+      const cloudProfiles = listProfiles().filter((p) => usesCloud(p.id)).map((p) => p.id);
+      if (!localUp && nextPendingMatch(cloudProfiles)) {
+        if (scorerState !== 'llm-down') broadcast('status', {});
+        scorerState = 'llm-down';
+        downSince ??= Date.now();
+        await sleep(30_000);
+        continue;
+      }
       scorerState = 'idle';
       downSince = null;
       // Nothing to score: read the details of older jobs that don't have them yet
       if (await backfillFacts()) continue;
-      await sleep(60_000);
-      continue;
-    }
-    if (!(await llmHealthy())) {
-      if (scorerState !== 'llm-down') broadcast('status', {});
-      scorerState = 'llm-down';
-      downSince ??= Date.now();
-      await sleep(30_000);
+      await sleep(pendingCount() > 0 ? 30_000 : 60_000);
       continue;
     }
     scorerState = 'scoring';
@@ -421,16 +428,24 @@ export interface MatchDeps {
   judge(job: JobRow, profile: Profile, next: PendingMatch): Promise<Score>;
   /** A score was saved: the alert, if wanted, goes out in the background */
   notify(jobId: string, profile: Profile): void;
+  /** The model that judges the profile's postings (saved with each score) */
+  model(profileId: string): string;
 }
 
 const scorerDeps: MatchDeps = {
   getProfile,
   source: (id) => sources.find((s) => s.id === id),
-  // Its LLM requests go before background work's; a later attempt on this match starts from another seed
-  judge: (job, profile, next) => withLlm({ priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
+  // Its LLM requests go before background work's, to the profile's AI; a later attempt starts from another seed
+  judge: (job, profile, next) => withProfileLlm(profile.id, { priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
   // The alert is sent in the background: a slow Telegram doesn't hold up the next job
   notify: (jobId, profile) => void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err)),
+  model: (profileId) => cloudRoute(profileId)?.model ?? currentModel(),
 };
+
+/** The profiles whose AI can't answer now: the AI on this computer is down, or their key on the internet failed */
+function profilesWaitingForAi(localUp: boolean): string[] {
+  return listProfiles().filter((p) => (usesCloud(p.id) ? !cloudReady(p.id) : !localUp)).map((p) => p.id);
+}
 
 /**
  * The AI's judgement of a job for a profile: its details, the company check, the distance, what the profile's
@@ -502,11 +517,18 @@ export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise
     } else {
       const score = await deps.judge(job, profile, next);
       // Dropped when the profile was saved or a rescore started while scoring
-      if (saveScore(next, score, PROMPT_VERSION)) deps.notify(job.id, profile);
+      if (saveScore(next, score, PROMPT_VERSION, deps.model(profile.id))) deps.notify(job.id, profile);
       else log(`[scorer] ${job.id}: profile changed while scoring, result dropped`);
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    // The profile's AI on the internet can't work now (its key, its credit, Anthropic busy): the profile is paused
+    // (cloudAi.ts) and the posting waits for it without spending a try
+    if (err instanceof CloudKeyError || err instanceof CloudBusyError) {
+      log(`[scorer] ${job.id}: ${message} (waiting for the AI on the internet)`);
+      deferMatch(next, 60_000);
+      return 'deferred';
+    }
     // LLM restarting, reloading the model or answering badly: try again in 5 minutes,
     // and only give up after LLM_MAX_ATTEMPTS
     const attempts = err instanceof LlmTransientError ? deferAttempt(next, 5 * 60_000) : undefined;
@@ -524,7 +546,9 @@ async function readFacts(job: JobRow): Promise<void> {
     saveFacts(job.id, await extractFacts(job, others, forOthers), FACTS_VERSION);
   } catch (err) {
     log(`[facts] ${job.id}: ${err instanceof Error ? err.message : err}`);
-    if (!(err instanceof LlmTransientError)) saveFacts(job.id, null, FACTS_VERSION);
+    // The details are the job's, for every profile: a profile's AI on the internet failing on them (a refusal, its
+    // key) doesn't mark them unreadable, the AI on this computer may still read them
+    if (!(err instanceof LlmTransientError) && !onCloud()) saveFacts(job.id, null, FACTS_VERSION);
   }
 }
 

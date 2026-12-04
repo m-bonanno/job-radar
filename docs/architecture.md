@@ -80,6 +80,9 @@ Every request to the LLM waits in one queue in the app (`scorer.ts`): what a pag
 added by hand, «Come arrivare») first, then the scoring of new postings, then background work (the summary of the
 ratings, the taste question asked again of the inbox). `LLM_PARALLEL` (default 1) is how
 many go at once: the server's slots (`-np`). The AI's progress for the bar is counted in rounds (`progress.ts`).
+Requests for a profile that chose the AI on the internet wait in a queue of their own instead, two at a time, by the
+same priorities ([Scoring](scoring.md#the-ai-on-the-internet-optional-per-profile)): the scorer skips the postings
+of a profile whose AI can't answer now, and goes on with the others.
 
 ## Module map
 
@@ -89,7 +92,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 |---|---|
 | `index.ts` | Start: listens, then the background loops |
 | `app.ts` | `buildApp()`: hooks, security headers, `routes/*.ts`, the built UI; no loops, so tests use `inject` |
-| `routes/` | The API by area: `profiles.ts`, `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
+| `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa»), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
 | `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
@@ -105,6 +108,7 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
 | `db/users.ts` | The `users` and `sessions` tables, and whose each profile is (`profiles.user_id`) |
 | `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
+| `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted |
 | `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept, how often the scores agree with the stars |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
@@ -113,8 +117,12 @@ many go at once: the server's slots (`-np`). The AI's progress for the bar is co
 | `db/sources.ts`, `db/stats.ts` | Source runs; counts for health, Stato and the weekly summary |
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
-| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queue, the taste question (`askTaste`) and its bounds (`applyTaste`) |
+| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
 | `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
+| `cloudAi.ts` | A profile's AI on the internet: where its requests go, whether they can go now (paused after a key error), the calls and their cost |
+| `claude.ts` | Claude through the official `@anthropic-ai/sdk`: the request (structured outputs, prompt cache, no reasoning pass where it can), its answer and errors, the key check |
+| `aiErrors.ts` | The AI's errors: passing (`LlmTransientError`) and the key's (`CloudKeyError`) |
+| `secretBox.ts` | Secrets sealed in the database (AES-256-GCM) by a key file in `private/` |
 | `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) = the fit; then what the ratings taught, under the rules (`tasteMove`) |
 | `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
 | `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI (the user's own items kept), picks what the taste question reads, the inbox following it (`retaste`) |
@@ -159,7 +167,7 @@ invented data.
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
 | `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus` |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
-| `profile/` | Profilo: CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram |
+| `profile/` | Profilo: CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram, which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
 | `settings/` | Impostazioni, «Persone» included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
@@ -180,6 +188,7 @@ stubs the browser global it needs, and `tsx-loader.ts` renders a component to HT
 | `agencies.ts` | Generated by `npm run albo:update`: the Albo snapshot `isAuthorizedAgency` reads |
 | `pay.ts` | Pay as written, or estimated from the CCNL minimums |
 | `sources.ts` | Sources as people see them: names, the attribution their terms ask for |
+| `cloudAi.ts` | The models on the internet a profile can choose, their prices, the cost of tokens and the month's estimate |
 | `activity.ts` | The strip's line and Stato's lines |
 | `contacts.ts` | Emails and Italian phone numbers in a posting |
 | `suggestions.ts` | Curated suggestions for the profile forms |

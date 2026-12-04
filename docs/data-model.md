@@ -127,6 +127,7 @@ To change the schema, or to update stored rows once:
 | 14 | profiles and the text of their cvs in the database |
 | 15 | the people of the household, their sessions and whose each profile is |
 | 16 | reports of a wrong workplace, distance or bus time, with what the app used |
+| 17 | the AI on the internet a profile can choose, its calls, and the model behind each score |
 
 <!-- end generated:migrations -->
 
@@ -230,6 +231,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `fit_score` | INTEGER | The fit: the AI's score after the fixed rules, before the profile's ratings moved it (`score` = `fit_score` + `taste_shift`); the inbox's scores follow a new summary from it (`taste.ts` retaste) |
 | `taste_shift` | INTEGER | Points the profile's ratings added or took (`judge.ts` tasteMove: at most 15, up less near the top, never up for a suspicious posting); NULL: none |
 | `taste_note` | TEXT | Why, in a short Italian sentence: shown on the card only, never in the reasons Telegram sends; NULL without a shift |
+| `model` | TEXT | The model that gave the score: the local model's file or a model on the internet (`claude-haiku-5-5`, …), so scores from different models can be told apart; NULL: scored before the column existed, always by the local model |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 
@@ -361,7 +363,7 @@ JSON waits 30 days in `private/.deleted/`).
 ### `cv_files`
 
 The text read from each CV of a profile, so a PDF is read once (`pdftotext`) and not at every scoring. The PDFs stay in
-`private/`. Only the local AI reads the text.
+`private/`. Only the profile's AI reads the text: the one on this computer, or the AI on the internet the profile chose.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -438,5 +440,35 @@ is never copied.
 | `closed_at` | TEXT | When it was looked at in Stato (null: open); deleted 90 days after |
 
 Indexes: `place_reports_profile` (profile_id, job_id).
+
+### `profile_ai`
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | A profile that chose the AI on the internet (`cloudAi.ts`); a profile without a row uses the AI on this computer |
+| `provider` | TEXT, not null | Whose AI: `anthropic` (Claude) |
+| `model` | TEXT, not null | The model chosen, one of `CLOUD_MODELS` in [`shared/cloudAi.ts`](../shared/cloudAi.ts) |
+| `key_sealed` | TEXT, not null | The person's API key, sealed with AES-256-GCM (`secretBox.ts`) by a key kept in `private/.secret-box.key`, never in the database or its copies; never sent to the browser |
+| `key_hint` | TEXT, not null | The key's last 4 characters, to recognise it in Profilo |
+| `problem` | TEXT | Why the last call failed because of the key, the credit or the model (Italian, shown in Profilo and Stato); the profile's work waits 30 minutes before one more try. NULL: it works |
+| `problem_at` | TEXT | When that happened |
+| `updated_at` | TEXT, not null | When the model or the key last changed |
+
+### `ai_usage`
+
+The calls to the AI on the internet, counted for Profilo and Stato. They stay when the profile goes back to the
+AI on this computer, and go with the profile.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `day` | TEXT, part of the primary key | The local day (YYYY-MM-DD) |
+| `profile_id` | TEXT, part of the primary key | The profile the calls were for |
+| `model` | TEXT, part of the primary key | The model asked |
+| `calls` | INTEGER, not null, default 0 | Answers received that day, refused ones included |
+| `input` | INTEGER, not null, default 0 | Input tokens at the full price |
+| `output` | INTEGER, not null, default 0 | Output tokens (any reasoning included) |
+| `cache_read` | INTEGER, not null, default 0 | Input tokens read from the prompt cache (the instructions, the profile and the CV, sent again for each posting) |
+| `cache_write` | INTEGER, not null, default 0 | Input tokens written to the prompt cache |
+| `cost` | REAL, not null, default 0 | What they cost in US dollars, at the list prices in `shared/cloudAi.ts` |
 
 <!-- end generated:schema -->

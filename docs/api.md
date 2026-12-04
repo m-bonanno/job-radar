@@ -66,6 +66,9 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa ho imparato dai tuoi voti» |
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
+| `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
+| `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed |
+| `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: the key is deleted |
 
 ### Jobs (routes/matches.ts)
 
@@ -129,7 +132,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/users` | — | `name: string; role: UserRole` | `PersonDetail` | — |
 | `PUT /api/users/:id` | — | `name?: string; role?: UserRole; clearPin?: boolean` | `PersonDetail` | clearPin: a forgotten PIN taken away (the person sets a new one); the last admin stays one |
 | `DELETE /api/users/:id` | — | — | `{ ok: true }` | Their sessions end, their profiles become nobody's (the last admin can't be removed) |
-| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true }` | Whose a profile is (admins only; null: nobody's) |
+| `PUT /api/profiles/:id/owner` | — | `userId: string \| null` | `{ ok: true; aiKeyDeleted?: true }` | aiKeyDeleted: the profile used the AI on the internet, and the key (the previous person's) was deleted |
 
 <!-- end generated:api-routes -->
 

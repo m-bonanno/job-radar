@@ -7,6 +7,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { skippedText } from '../lib/constants.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { AreaPicker } from './AreaPicker.tsx';
+import { CloudAiSettings } from './CloudAiSettings.tsx';
 import { TasteSection } from './TasteSection.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
@@ -282,6 +283,7 @@ export function ProfileView(props: {
       <details className="section disclosure">
         <summary>Avanzate</summary>
         <div className="stack">
+          <CloudAiSettings profileId={profile.id} name={profile.name} />
           <div className="field">
             <span>Rivaluta tutti gli annunci</span>
             <small className="hint">L'AI ridà il punteggio a tutti gli annunci già trovati. Può richiedere tempo.</small>

@@ -1,4 +1,5 @@
 // npm run eval [-- --repeat 3] [-- --only fit-dental,scam-anon] [-- --model Qwen3.5-9B-Q5_K_M] [-- --save-baseline]
+// npm run eval -- --cloud claude-haiku-5-5   (the AI on the internet, with ANTHROPIC_API_KEY: it costs money)
 //
 // Scores the invented postings of dataset.ts with the real prompt and model (LLM_BASE_URL, LLM_API_KEY from
 // .env), checks them against the expected answers and compares with eval/baseline.json; also reads the facts of
@@ -19,6 +20,7 @@ const { values: args } = parseArgs({
     repeat: { type: 'string', default: '1' },
     only: { type: 'string' },
     model: { type: 'string' },
+    cloud: { type: 'string' },
     'save-baseline': { type: 'boolean', default: false },
   },
 });
@@ -31,7 +33,9 @@ const { extractFacts } = await import('../src/facts.ts');
 const { summarize } = await import('../src/about.ts');
 const { describeDistance } = await import('../src/geo.ts');
 const { config } = await import('../src/config.ts');
-const { askTaste, llmHeaders, PROMPT_VERSION, TASTE_CEILING } = await import('../src/scorer.ts');
+const { askTaste, llmHeaders, PROMPT_VERSION, sendEveryRequestTo, TASTE_CEILING } = await import('../src/scorer.ts');
+const { cloudModel } = await import('../../../shared/cloudAi.ts');
+const { aiUsageOf } = await import('../src/db.ts');
 type Score = import('../src/types.ts').Score;
 type EvalItem = import('./dataset.ts').EvalItem;
 type JobRow = import('../src/db.ts').JobRow;
@@ -39,8 +43,16 @@ type JobFacts = import('../../../shared/types.ts').JobFacts;
 
 const { llmServer, ollamaModels } = await import('../src/llmServer.ts');
 
-// The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama)
-if (!process.env.LLM_MODEL) {
+// --cloud: a model on the internet, with the key in ANTHROPIC_API_KEY (each run costs money: see the cost at the end).
+// Its results are compared with its own baseline (baseline-<model>.json) once saved, until then with the local one.
+if (args.cloud) {
+  const chosen = cloudModel(args.cloud);
+  if (!chosen) throw new Error(`Modello sconosciuto: ${args.cloud} (vedi CLOUD_MODELS in shared/cloudAi.ts)`);
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error('Manca ANTHROPIC_API_KEY: la chiave della tua API Anthropic');
+  sendEveryRequestTo({ profileId: 'eval', provider: chosen.provider, model: chosen.id, key });
+} else if (!process.env.LLM_MODEL) {
+  // The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama)
   const id = (await llmServer()) === 'ollama'
     ? (await ollamaModels())?.[0]?.name
     : ((await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] }).data?.[0]?.id;
@@ -268,7 +280,8 @@ const QUALITY = [
 ] as const;
 
 console.log('\nMetriche (%):', JSON.stringify(metrics));
-const baselinePath = resolve(import.meta.dirname, 'baseline.json');
+const ownBaseline = resolve(import.meta.dirname, args.cloud ? `baseline-${args.cloud}.json` : 'baseline.json');
+const baselinePath = existsSync(ownBaseline) ? ownBaseline : resolve(import.meta.dirname, 'baseline.json');
 const worse: string[] = [];
 if (existsSync(baselinePath)) {
   const base = JSON.parse(readFileSync(baselinePath, 'utf8')) as { metrics: Record<string, number | null>; promptVersion: number; model: string };
@@ -282,7 +295,7 @@ if (existsSync(baselinePath)) {
 }
 
 const report = {
-  at: new Date().toISOString(), promptVersion: PROMPT_VERSION, model: process.env.LLM_MODEL ?? config.llm.model, repeat, metrics,
+  at: new Date().toISOString(), promptVersion: PROMPT_VERSION, model: args.cloud ?? process.env.LLM_MODEL ?? config.llm.model, repeat, metrics,
   items: Object.fromEntries([...results].map(([id, runs]) => [id, runs])),
 };
 const outDir = resolve(import.meta.dirname, 'results');
@@ -290,9 +303,13 @@ mkdirSync(outDir, { recursive: true });
 const out = resolve(outDir, `${report.at.replace(/[:.]/g, '-')}.json`);
 writeFileSync(out, `${JSON.stringify(report, null, 1)}\n`);
 console.log(`\nRisultati: ${out}`);
+if (args.cloud) {
+  const { calls, cost } = aiUsageOf('eval');
+  console.log(`\n${args.cloud}: ${calls} richieste, circa ${cost.toFixed(2)} $`);
+}
 if (args['save-baseline']) {
-  writeFileSync(baselinePath, `${JSON.stringify({ at: report.at, promptVersion: report.promptVersion, model: report.model, metrics }, null, 1)}\n`);
-  console.log('Baseline aggiornata: eval/baseline.json');
+  writeFileSync(ownBaseline, `${JSON.stringify({ at: report.at, promptVersion: report.promptVersion, model: report.model, metrics }, null, 1)}\n`);
+  console.log(`Baseline aggiornata: eval/${ownBaseline.split('/').at(-1)}`);
 } else if (!only && worse.length) {
   console.log(`\nPeggio della baseline: ${worse.join(', ')}`);
   process.exitCode = 1;

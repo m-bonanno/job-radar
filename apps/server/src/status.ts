@@ -11,6 +11,8 @@ import { currentProblems, sourceHealth } from './health.ts';
 import { currentModel, modelLabel } from './models.ts';
 import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
 import { llmHealthy } from './scorer.ts';
+import { cloudAiStatus } from './cloudAi.ts';
+import { listProfiles } from './profiles.ts';
 import { braveKey, telegramToken } from './settings.ts';
 import { adzuna, adzunaUsage } from './sources/adzuna.ts';
 import { telegramConfigured } from './telegram.ts';
@@ -23,6 +25,7 @@ export async function currentStatus(): Promise<Status> {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const fits = fitsBySource(weekAgo, SCORE_OK, TRUST_MIN);
   const today = localDay(new Date());
+  const cloud = cloudAiStatus(listProfiles());
   return {
     version: VERSION,
     llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
@@ -58,10 +61,14 @@ export async function currentStatus(): Promise<Status> {
         health: sourceHealth(s, row, { running: isRunning(s.id), nextRunAt: next }),
       };
     }),
-    problems: currentProblems().map((p) => p.text),
+    problems: [
+      ...currentProblems().map((p) => p.text),
+      ...cloud.flatMap((c) => (c.problem ? [`AI su internet di ${c.name}: ${c.problem}`] : [])),
+    ],
     backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),
     lanUrls: lanUrls(),
     activity: currentActivity(),
+    cloudAi: cloud,
   };
 }
 

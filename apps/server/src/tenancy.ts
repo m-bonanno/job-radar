@@ -80,5 +80,7 @@ export function memberStatus(status: Status): Status {
     problems: [],
     backup: { lastAt: null, count: 0 },
     lanUrls: [],
+    // Each person sees their own profile's calls in Profilo
+    cloudAi: [],
   };
 }

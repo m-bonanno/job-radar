@@ -214,6 +214,19 @@ describe('people and what they may do', () => {
     assert.ok(people.find((p) => p.id === admin.id)!.profileIds.includes(id));
   });
 
+  it('deletes the key of the AI on the internet when a profile changes hands, not when it stays', async () => {
+    const r = await call('POST', '/api/profiles', { body: { name: 'Noa Prova', town: 'Rho', queries: ['commesso'] }, cookie: memberCookie });
+    const id = r.json<Profile>().id;
+    db.saveProfileAi(id, 'anthropic', 'claude-haiku-5-5', { sealed: 'v1.a.b.c', hint: '…Wxyz' });
+    const same = await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: member.id }, cookie: adminCookie });
+    assert.deepEqual(same.json(), { ok: true });
+    assert.ok(db.profileAiRow(id));
+    // The key was the member's, paid with their credit: it doesn't pass to the admin with the profile
+    const moved = await call('PUT', `/api/profiles/${id}/owner`, { body: { userId: admin.id }, cookie: adminCookie });
+    assert.deepEqual(moved.json(), { ok: true, aiKeyDeleted: true });
+    assert.equal(db.profileAiRow(id), undefined);
+  });
+
   it('refuses an admin without a PIN from another device (the household\'s password alone would open Impostazioni)', async () => {
     const r = await call('POST', '/api/users', { body: { name: 'Eli Prova', role: 'admin' }, cookie: adminCookie });
     const other = r.json<PersonDetail>();

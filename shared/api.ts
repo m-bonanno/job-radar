@@ -3,6 +3,7 @@ import type {
   CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay, UserRole, UserState,
 } from './types.ts';
+import type { ProfileAi, ProfileAiChoice } from './cloudAi.ts';
 
 // ---- The JSON API ---------------------------------------------------------------------------------------------
 
@@ -45,6 +46,12 @@ export interface ApiRoutes {
   'PUT /api/profiles/:id/taste': { body: TasteSummary; reply: Taste };
   /** «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) */
   'DELETE /api/profiles/:id/taste': { reply: Taste };
+  /** «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) */
+  'GET /api/profiles/:id/ai': { reply: ProfileAi };
+  /** The AI on the internet for the profile: a new key is checked with the provider, then kept sealed */
+  'PUT /api/profiles/:id/ai': { body: ProfileAiChoice; reply: ProfileAi };
+  /** Back to the AI on this computer: the key is deleted */
+  'DELETE /api/profiles/:id/ai': { reply: ProfileAi };
 
   // Jobs (routes/matches.ts)
   /** No profile: the first one */
@@ -133,7 +140,8 @@ export interface ApiRoutes {
   /** Their sessions end, their profiles become nobody's (the last admin can't be removed) */
   'DELETE /api/users/:id': { reply: { ok: true } };
   /** Whose a profile is (admins only; null: nobody's) */
-  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true } };
+  /** aiKeyDeleted: the profile used the AI on the internet, and the key (the previous person's) was deleted */
+  'PUT /api/profiles/:id/owner': { body: { userId: string | null }; reply: { ok: true; aiKeyDeleted?: true } };
 }
 
 export type ApiRoute = keyof ApiRoutes;

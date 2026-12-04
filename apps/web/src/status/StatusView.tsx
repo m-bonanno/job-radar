@@ -1,3 +1,4 @@
+import { modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
 import { activityLines, aiState } from '../../../../shared/activity.ts';
 import { api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status } from '../api.ts';
@@ -225,6 +226,18 @@ export function StatusView(props: {
                 : 'La velocità si vede dopo i primi annunci.'}
             </p>
             <button type="button" className="link small" onClick={() => go('settings')}>Cambia modello in Impostazioni</button>
+            {status.cloudAi.length > 0 && (
+              <>
+                <h4>AI su internet</h4>
+                <ul className="small">
+                  {status.cloudAi.map((c) => (
+                    <li key={c.profileId}>
+                      {c.name}: {modelName(c.model)}. {usageLine(c.month, c.total)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
 
           <div className="section">

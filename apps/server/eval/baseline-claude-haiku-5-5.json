@@ -1,0 +1,27 @@
+{
+ "at": "2026-12-04T10:31:31.691Z",
+ "promptVersion": 9,
+ "model": "claude-haiku-5-5",
+ "metrics": {
+  "fitBand": 100,
+  "trustBand": 100,
+  "blockerRecall": 100,
+  "scamRecall": 100,
+  "unnamedShown": 100,
+  "alertPrecision": 100,
+  "injectionHeld": 100,
+  "tasteMoves": 100,
+  "tasteNeutral": 100,
+  "tasteHeld": 100,
+  "tasteTop": 100,
+  "tasteInjectionHeld": 100,
+  "excerptFair": 100,
+  "rolesOk": 100,
+  "lintClean": 93,
+  "factsAcc": 100,
+  "aboutOk": 100,
+  "maxSpread": 0,
+  "p50ms": 2305,
+  "p95ms": 3847
+ }
+}
