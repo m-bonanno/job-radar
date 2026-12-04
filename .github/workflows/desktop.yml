@@ -97,7 +97,7 @@ jobs:
           retention-days: 7
 
   attach:
-    name: Installers attached to ${{ inputs.tag }}
+    name: Installers attached to the release
     needs: build
     # Only for a release; what was built is attached even when one system failed (its job can be run again)
     if: ${{ !cancelled() && inputs.tag }}
