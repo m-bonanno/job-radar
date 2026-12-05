@@ -1974,6 +1974,7 @@ dependencies = [
 name = "job-radar"
 version = "0.0.0"
 dependencies = [
+ "getrandom 0.3.4",
  "gtk",
  "serde_json",
  "tauri",

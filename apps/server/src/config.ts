@@ -61,6 +61,12 @@ export const PACKAGE = (['docker', 'image', 'bundle', 'desktop'] as const).find(
 /** The desktop app's shell updates it when asked (apps/desktop sets JOB_RADAR_UPDATER): Stato offers «Aggiorna ora» */
 export const SELF_UPDATE = PACKAGE === 'desktop' && env('JOB_RADAR_UPDATER') === '1';
 
+/**
+ * The desktop app's secret for this launch (#168): its shell makes a new one at each start and opens its window with
+ * it, so only that window is let in without a password. 127.0.0.1 is shared by every account of the computer
+ */
+const LOCAL_TOKEN = PACKAGE === 'desktop' ? env('JOB_RADAR_LOCAL_TOKEN') : undefined;
+
 /** The local AI when LLM_BASE_URL doesn't say: llama-server (the Docker install), or Ollama for the desktop app */
 const LLM_DEFAULT = PACKAGE === 'desktop' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:8080/v1';
 
@@ -72,6 +78,8 @@ export const config = {
   uiPassword: env('UI_PASSWORD'),
   // household: each person signs in («Chi sei?», an optional PIN, sessions: auth.ts); none (default): as before
   authMode: (env('AUTH_MODE') === 'household' ? 'household' : 'none') as AuthMode,
+  // Set: «this computer» is the desktop window that showed it (access.ts), not anyone reaching 127.0.0.1
+  localToken: LOCAL_TOKEN && LOCAL_TOKEN.length >= 32 ? LOCAL_TOKEN : undefined,
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
   allowedHosts: (env('ALLOWED_HOSTS') ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   // PRIVATE_DIR: another folder for CVs (the demo uses a scratch one)

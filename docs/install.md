@@ -45,6 +45,10 @@ keeps what is left and opens the guide at the next step):
 3. **The home address** (for the distance of each posting) and **Telegram** (the best postings on the phone), both
    optional; the Jooble key, also optional, goes in Impostazioni → Fonti, as with Docker.
 
+**Only its window opens without a password.** Every account of a computer reaches `127.0.0.1`, so the app gives its
+window a new secret at each start ([SECURITY.md](../SECURITY.md)). A browser on the same computer needs `UI_PASSWORD`
+in the `.env`, as a phone does.
+
 **Trying it without the real data:** the demo ([README](../README.md#try-it-in-two-minutes)) shows the same page on
 invented postings.
 
@@ -291,6 +295,7 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `AUTH_MODE` | `none` (default): no sign-in; `household`: each person signs in with their name and PIN ([above](#several-people-at-home)) |
 | `NOMINATIM_ENABLED`, `NOMINATIM_URL`, `NOMINATIM_EMAIL`, `OVERPASS_URL` | OpenStreetMap lookups ([Privacy](privacy.md)) |
 | `UPDATE_CHECK` | `false`: GitHub isn't asked about new versions ([Updating](#updating)) |
+| `JOB_RADAR_LOCAL_TOKEN` | Set by the desktop app at each start, not by hand: only its window counts as this computer, needing no password ([SECURITY.md](../SECURITY.md)) |
 | `JOB_RADAR_PACKAGE` | Set by the Docker image, `docker-compose.image.yml`, the one-file server and the desktop app, not by hand: how this copy is updated, for Stato (the desktop app: Ollama is its AI when `LLM_BASE_URL` isn't set) |
 | `TZ` | Time zone for summaries, reminders and the times shown (default Europe/Rome) |
 | `JOB_RADAR_DATA`, `JOB_RADAR_PRIVATE`, `UID`, `GID` | Docker: the data folders and the user the containers run as |

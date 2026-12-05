@@ -17,9 +17,14 @@ answer within a week; fixes are released as a new version and credited if you wi
   still lets it start (a household may already use it), but the log warns and Stato asks for a longer one. Wrong
   passwords lock out the address after 5 in 10 minutes, every proxied request after 20, and every other device
   after 50, whatever addresses a guesser uses; this computer is never locked out.
-- Every account of the computer reaches `127.0.0.1`: on a computer shared by several accounts, any of them opens
-  Job Radar without the password (with `AUTH_MODE=household`, as any person who has no PIN). Use household
-  sign-in with PINs there, or keep Job Radar on a computer of your own. The script also refuses to run as
+- Every account of the computer reaches `127.0.0.1`. With Docker or the repository, on a computer shared by
+  several accounts, any of them opens Job Radar without the password (with `AUTH_MODE=household`, as any person
+  who has no PIN): use household sign-in with PINs there, or keep Job Radar on a computer of your own. The desktop
+  app closes this gap (#168): its shell makes a 256-bit secret at each launch and passes it to the server in its
+  environment (readable only by the same account), and opens its window at `/?local=<secret>`; the server answers
+  with an `HttpOnly`, `SameSite=Strict` cookie and sends the window on to the address without it. Only a request
+  with that cookie counts as this computer, so a browser on the same computer, from any account, needs
+  `UI_PASSWORD` like another device. The script also refuses to run as
   root, and the containers run as the user who installed Job Radar, without Linux capabilities.
 - `HOST=0.0.0.0` serves plain HTTP on every network of the computer, VPN tunnels included: on the Wi-Fi the
   password and the pages can be read by others there, and Impostazioni → Dal telefono says so (its addresses
@@ -51,7 +56,7 @@ answer within a week; fixes are released as a new version and credited if you wi
   version, so an older package can't be passed off as a newer one. The private key is a secret of the release
   workflow, used only to build a release.
 - Only this computer's own browser skips the password: a request from loopback that asks for a loopback name
-  (127.0.0.1, localhost) without proxy headers. A forwarder on the same machine (`tailscale serve`, nginx,
+  (127.0.0.1, localhost) without proxy headers (with the desktop app, only its window: see above). A forwarder on the same machine (`tailscale serve`, nginx,
   socat, an SSH tunnel) needs the password whether or not it adds `X-Forwarded-For`, `Forwarded`, `Via`…,
   because it asks for another name. The lockout of proxied requests keys on the address the nearest proxy
   added, with a shared cap of 20 wrong passwords. There is no `trustProxy`.
