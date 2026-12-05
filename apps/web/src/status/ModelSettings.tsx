@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type ModelChoice, type ModelsState } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { type DownloadSample, downloadDone, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
 import { type InstallStep, OLLAMA_DOWNLOAD, ollamaSteps, openStep, retryMessage } from '../lib/ollama.ts';
 
 const gb = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GB`;
@@ -101,6 +102,31 @@ export function ModelSettings() {
     return () => window.clearInterval(t);
   }, [downloading, load]);
 
+  // The download's speed, for «circa N min», and what is said once it is over
+  const previous = useRef<ModelsState | undefined>(undefined);
+  const sample = useRef<DownloadSample | null>(null);
+  const [speed, setSpeed] = useState<number | null>(null);
+  const [finished, setFinished] = useState<string>();
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = state;
+    if (!state) return;
+    const said = before ? downloadDone(before, state) : null;
+    if (said) setFinished(said);
+    const d = state.download;
+    if (!d || d.error) {
+      sample.current = null;
+      setSpeed(null);
+      return;
+    }
+    // A new download: what was said about the one before goes
+    if (said === null && !before?.download) setFinished(undefined);
+    const now = { received: d.received, at: Date.now() };
+    const last = sample.current;
+    if (last) setSpeed((s) => nextSpeed(s, last, now));
+    sample.current = now;
+  }, [state]);
+
   // A failed action (Ollama turned off meanwhile, say) shows the page as it is now, with its message
   const act = (fn: () => Promise<ModelsState>, done?: string) => action.run(async () => {
     try {
@@ -154,8 +180,14 @@ export function ModelSettings() {
               aria-valuenow={Math.round((thisDl.received / thisDl.total) * 100)}
               aria-valuetext={`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`}>
               <span style={{ width: `${Math.min(100, (thisDl.received / thisDl.total) * 100)}%` }} />
-              <small>{gb(thisDl.received / 1e9)} di {gb(thisDl.total / 1e9)}</small>
+              <small>
+                {gb(thisDl.received / 1e9)} di {gb(thisDl.total / 1e9)}
+                {timeLeftText(thisDl.received, thisDl.total, speed) && ` · ${timeLeftText(thisDl.received, thisDl.total, speed)}`}
+              </small>
             </div>
+          )}
+          {thisDl && !thisDl.error && (
+            <p className="hint">Puoi andare avanti: il download continua da solo, anche chiudendo questa pagina.</p>
           )}
           {thisDl?.error && <p className="status-text bad">{thisDl.error}</p>}
         </div>
@@ -205,6 +237,7 @@ export function ModelSettings() {
             : 'Nessun modello installato: scaricane uno per iniziare.'}
         </p>
       )}
+      {finished && <p className="status-text ok" role="status">{finished}</p>}
       <ul className="model-list">{state.models.map((m) => row(m, true))}</ul>
       {state.comparer && (
         <>

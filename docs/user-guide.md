@@ -26,7 +26,7 @@ is in Italian: words in «» are the ones on the screen.
 
 **«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
 what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
-model; only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
+model, whose download says about how long it still takes and goes on by itself; only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
 (Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). Every screen has
 «Avanti», done or not (an address typed and not saved yet is saved first), and «Chiudi» leaves the guide; the last
 screen, «Fatto», shows what is still open. «Fai i primi passi guidati» in «Per iniziare» opens it again.
@@ -216,7 +216,7 @@ here:
 
 - **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
   internet: «Avanzate»).
-- **Cosa cerca**: the tracks (kinds of job), each with its search words; the preferred track gets a few points more
+- **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more
   at equal fit. Suggestions come from well-scored postings and a curated list.
 - **Cosa ho imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
   («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.
