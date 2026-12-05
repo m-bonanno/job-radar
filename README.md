@@ -48,7 +48,8 @@ channel is a mock (nothing was sent).</sub>
 
 ## Install the desktop app
 
-For Windows 10 or 11, Macs with Apple Silicon (M1 or later) and Linux. No terminal needed.
+For Windows 10 or 11, Macs with Apple Silicon (M1 or later; the AI on the computer, Ollama, needs macOS 14) and Linux.
+No terminal needed.
 
 1. From the [latest release](https://github.com/m-bonanno/job-radar/releases/latest), download the file for your
    computer: `Job-Radar-X.Y.Z-Windows.exe`, `-Mac.dmg`, `-Linux.deb` (Ubuntu, Debian, Mint) or `-Linux.AppImage`.

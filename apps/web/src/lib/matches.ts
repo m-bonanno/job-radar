@@ -2,11 +2,26 @@ import {
   followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
 } from '../../../../shared/rules.ts';
 import { payRank } from '../../../../shared/pay.ts';
-import type { ListSort, Match, QuickFilter } from '../api.ts';
+import type { Activity, ListSort, Match, QuickFilter } from '../api.ts';
 import { today } from './expiry.ts';
-import { timeAgo } from './format.ts';
+import { clock, timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
+
+/**
+ * What an empty «Da vedere» says, from the live activity (#159): a search running (a new profile's first one starts at
+ * once), when the next one is, or that no source is on, so Job Radar isn't searching at all. Without the activity yet,
+ * just that there is nothing
+ */
+export function emptyInbox(a: Activity | undefined, now = Date.now()): { text: string; noSource: boolean } {
+  if (!a) return { text: 'Nessun annuncio da vedere per ora.', noSource: false };
+  if (a.searching.length > 0) return { text: 'Sto cercando annunci adesso: compaiono qui appena arrivano.', noSource: false };
+  if (a.nextSearchAt) {
+    const soon = Date.parse(a.nextSearchAt) - now < 60_000;
+    return { text: `Nessun annuncio da vedere per ora. Prossima ricerca ${soon ? 'tra poco' : `alle ${clock(a.nextSearchAt)}`}.`, noSource: false };
+  }
+  return { text: 'Nessuna fonte di annunci è accesa, quindi Job Radar non sta cercando.', noSource: true };
+}
 
 /** Jobs found before this leave "Da vedere" for the archive (a list passes one `now` to every job: worked out once) */
 let cutoff = { now: Number.NaN, iso: '' };

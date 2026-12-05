@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bucket, cardClock, dateOf, deferredUntil, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, summarize, tabCounts,
+  bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, summarize, tabCounts,
   trusted, unfoldPending,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
-import type { Match } from '../../../shared/types.ts';
+import type { Activity, Match } from '../../../shared/types.ts';
 import { filters, match } from './fixtures.ts';
 
 // The list logic of the web UI ("Da vedere")
@@ -357,5 +357,34 @@ describe('foldPublishers', () => {
     assert.deepEqual(folded.map((i) => i.m.jobId), ['a1', 'named']);
     assert.equal(folded[0]!.more?.count, 2);
     assert.equal(foldPublishers(list, new Set(['atlas'])).length, 4);
+  });
+});
+
+describe('an empty «Da vedere» (#159)', () => {
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  const activity = (a: Partial<Activity>): Activity => ({
+    at: now, queue: { phase: 'idle', startedAt: null, done: 0, total: 0, ready: 0, etaMs: null }, waiting: [], searching: [],
+    nextSearchAt: null, companies: null, transit: null, ...a,
+  });
+
+  it('says a search is running, as for a new profile', () => {
+    const e = emptyInbox(activity({ searching: ['freehire'], nextSearchAt: '2026-12-05T11:00:00Z' }), now);
+    assert.match(e.text, /Sto cercando annunci adesso/);
+    assert.equal(e.noSource, false);
+  });
+
+  it('says when the next search is, or that it is about to start', () => {
+    assert.match(emptyInbox(activity({ nextSearchAt: '2026-12-05T11:00:00Z' }), now).text, /Prossima ricerca alle \d\d:\d\d\.$/);
+    assert.match(emptyInbox(activity({ nextSearchAt: '2026-12-05T10:00:30Z' }), now).text, /Prossima ricerca tra poco\.$/);
+  });
+
+  it('says no source is on, so nothing is searched', () => {
+    const e = emptyInbox(activity({}), now);
+    assert.equal(e.noSource, true);
+    assert.match(e.text, /Nessuna fonte di annunci è accesa/);
+  });
+
+  it('only says there is nothing while the activity is not known yet', () => {
+    assert.deepEqual(emptyInbox(undefined, now), { text: 'Nessun annuncio da vedere per ora.', noSource: false });
   });
 });

@@ -1,12 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
-import { api, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
+import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  bucket, filterMatches, foldPublishers, placeOf, quickCounts, summarize, tabCounts, unfoldPending, type Bucket, type Filters,
+  bucket, emptyInbox, filterMatches, foldPublishers, placeOf, quickCounts, summarize, tabCounts, unfoldPending, type Bucket, type Filters,
   type ListItem,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
@@ -19,6 +19,7 @@ import { startVisit, touchVisit } from '../lib/visits.ts';
 import { undoAfterChange, undoAfterRating, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import type { Go } from '../lib/sections.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
 
@@ -41,6 +42,11 @@ export function JobsView(props: {
   onChange: (m: Match) => void;
   /** A posting opened from the start (the screenshot view's ?open=), kept in the list like one opened by hand */
   open?: string | null;
+  /** The live activity: an empty «Da vedere» says whether a search is running, when the next is, or that none is on */
+  activity?: Activity;
+  /** Whoever manages Job Radar can switch a source on from there (go: Impostazioni → Fonti); a member is told to ask */
+  manage?: boolean;
+  go?: Go;
 }) {
   const { profile, matches, onChange } = props;
   const [view, setView] = useState<View>('inbox');
@@ -269,6 +275,7 @@ export function JobsView(props: {
         filters={active} defaults={DEFAULTS} onFilters={setFilters}
         profile={profile} places={places} inbox={current === 'inbox'}
         quick={quick} quickCounts={chipCounts} onQuick={setQuick}
+        quickShown={!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0)}
       >
         <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
       </JobsToolbar>
@@ -327,7 +334,7 @@ export function JobsView(props: {
       ) : (
         <div className="empty">
           <img src="/icon.svg" alt="" />
-          <p>{EMPTY[current]}</p>
+          {current === 'inbox' ? <EmptyInbox activity={props.activity} manage={props.manage ?? false} go={props.go} /> : <p>{EMPTY[current]}</p>}
         </div>
       ))}
 
@@ -424,9 +431,22 @@ const goneText = (m: Match) => m.userState === 'expired'
 /** " (12)" after an archive list's name, once its count is known and not zero */
 const counted = (n: number | undefined) => (n ? ` (${n})` : '');
 
+/** An empty «Da vedere»: what Job Radar is doing about it, and a way to switch a source on when none is */
+function EmptyInbox({ activity, manage, go }: { activity?: Activity; manage: boolean; go?: Go }) {
+  const { text, noSource } = emptyInbox(activity);
+  return (
+    <>
+      <p role="status">{text}</p>
+      {noSource && (manage && go
+        ? <p><button type="button" className="btn" onClick={() => go('settings', 'fonti')}>Accendi una fonte in Impostazioni</button></p>
+        : <p className="muted">Chiedi a chi gestisce Job Radar di accenderne una.</p>)}
+    </>
+  );
+}
+
 const EMPTY: Record<Bucket, string> = {
-  inbox: 'Nessun annuncio da vedere per ora. Il radar continua a cercare.',
-  saved: 'Nessun annuncio salvato.',
+  inbox: 'Nessun annuncio da vedere per ora.',
+  saved: 'Nessun annuncio salvato. Premi «Salva» su un annuncio per ritrovarlo qui.',
   applied: 'Nessuna candidatura segnata. Quando mandi il CV per un annuncio, premi «Ho inviato la candidatura» (anche dal pulsante su Telegram): qui ne segui lo stato e Job Radar ti ricorda di sollecitare.',
   hidden: 'Nessun annuncio nascosto.',
   expired: "Nessun annuncio scaduto. Job Radar ci mette da solo gli annunci chiusi su freehire o il cui ultimo giorno per candidarsi è passato. Quando apri un annuncio che non c'è più, premi «Segna come scaduto»: lo togli dalla lista senza che conti come «Non mi interessa».",

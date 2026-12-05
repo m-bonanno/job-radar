@@ -62,7 +62,7 @@ then:
 
 | Loop | Where | How often |
 |---|---|---|
-| Source polling | `startPolling` (`pipeline.ts`) | Per source: freehire hourly (`POLL_MINUTES`), Jooble every 4 hours (`JOOBLE_POLL_MINUTES`), LinkedIn hourly at most, Adzuna as its free limit allows or the slider says. Resumes from the last run after a restart; sources start staggered |
+| Source polling | `startPolling` (`pipeline.ts`) | Per source: freehire hourly (`POLL_MINUTES`), Jooble every 4 hours (`JOOBLE_POLL_MINUTES`), LinkedIn hourly at most, Adzuna as its free limit allows or the slider says. Resumes from the last run after a restart; sources start staggered. A new profile is searched at once (`pollForNewProfile`); a run with no profile yet isn't recorded, so it doesn't put the first search off |
 | Scorer | `runScorer` (`pipeline.ts`) | Continuously: the next pending match; idle, it reads the facts of older jobs, then sleeps a minute; with the AI down, checks every 30 s |
 | Failed alerts and the hourly «Altri N» message | `sweepAlerts` (`pipeline.ts`) | Every 5 minutes |
 | Daily maintenance | `startPruning` (`pipeline.ts`) | Checked hourly: daily backup of the database and profiles, clean-up of old rows, deleted profiles after 30 days, another try for failed scores |

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isPrivateChat, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -29,6 +29,16 @@ export function FirstSteps(props: {
   const index = Math.min(Math.max(0, step), steps.length - 1);
   const current = steps[index]!;
   const last = index === steps.length - 1;
+  // A screen's work not saved yet (the home address typed but not saved): «Avanti» saves it first, and stays on the
+  // screen when that fails, so its message shows
+  const flush = useRef<(() => Promise<boolean>) | null>(null);
+  const [moving, setMoving] = useState(false);
+  const next = async () => {
+    setMoving(true);
+    const ok = flush.current ? await flush.current() : true;
+    setMoving(false);
+    if (ok) onStep(index + 1);
+  };
   // Each screen starts at the top (the AI's is long). A block: scrollTo returns a promise in newer browsers, which
   // React would take for the cleanup
   useEffect(() => {
@@ -57,36 +67,55 @@ export function FirstSteps(props: {
             </p>
           </>
         )}
-        {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} />}
+        {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} go={go} />}
         {current.id === 'done' && <GettingStarted profile={profile} status={status} go={go} manage={manage} />}
         <div className="add-row fs-nav">
           {index > 0 && <button type="button" className="btn ghost" onClick={() => onStep(index - 1)}>Indietro</button>}
           {last
             ? <button type="button" className="btn primary" onClick={onClose}>Vai agli annunci</button>
-            : <button type="button" className="btn primary" onClick={() => onStep(index + 1)}>Avanti</button>}
+            : <button type="button" className="btn primary" disabled={moving} onClick={() => void next()}>{moving ? 'Salvo…' : 'Avanti'}</button>}
         </div>
       </div>
     </section>
   );
 }
 
-/** The home address: saved alone, looked up once on OpenStreetMap, and whether it was found */
-function HomeStep({ profile, onSaved }: { profile: Profile; onSaved: (p: Profile) => void }) {
+/**
+ * The home address: saved alone, looked up once on OpenStreetMap, and whether it was found. An address typed and not
+ * saved is saved by the guide's «Avanti» too (flush), so it isn't lost
+ */
+function HomeStep({ profile, onSaved, flush }: {
+  profile: Profile; onSaved: (p: Profile) => void; flush: { current: (() => Promise<boolean>) | null };
+}) {
   const [address, setAddress] = useState(profile.home?.address ?? '');
   const [warning, setWarning] = useState<string>();
   const save = useAction();
   const saved = profile.home?.address ?? '';
   const found = address.trim() === saved ? homeText(profile.home, warning) : null;
+  // Resolves true when saved and found (or nothing new to save); false when saving failed or the address wasn't found:
+  // the guide stays on this screen once, so its message is seen (a second «Avanti» goes on)
+  const store = (): Promise<boolean> => {
+    if (!address.trim() || address.trim() === saved) return Promise.resolve(true);
+    let ok = false;
+    return save.run(async () => {
+      const { searchStarted, skipped, homeWarning, ...updated } = await api.saveProfile({ ...profile, home: { address: address.trim() } });
+      setWarning(homeWarning);
+      onSaved(updated);
+      ok = updated.home?.lat !== undefined;
+    }).then(() => ok);
+  };
+  useEffect(() => {
+    flush.current = store;
+    return () => {
+      flush.current = null;
+    };
+  });
 
   return (
     <form className="stack" onSubmit={(e) => {
       e.preventDefault();
-      void save.run(async () => {
-        const { searchStarted, skipped, homeWarning, ...updated } = await api.saveProfile({ ...profile, home: { address: address.trim() } });
-        setWarning(homeWarning);
-        onSaved(updated);
-      });
+      void store();
     }}>
       <label className="field">
         <span>Indirizzo di casa</span>
