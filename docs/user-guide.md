@@ -26,7 +26,9 @@ is in Italian: words in «» are the ones on the screen.
 
 **«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
 what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
-model, whose download says about how long it still takes and goes on by itself; only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
+model: «Scarica il consigliato» first, the others folded; its download says about how long it still takes and goes on
+by itself; without a graphics card, «Usa Claude su internet» opens Profilo → Avanzate; only for whoever manages Job
+Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
 (Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). Every screen has
 «Avanti», done or not (an address typed and not saved yet is saved first), and «Chiudi» leaves the guide; the last
 screen, «Fatto», shows what is still open. «Fai i primi passi guidati» in «Per iniziare» opens it again.
@@ -299,9 +301,10 @@ posting is listed and sent once).
 ## Gestione: Impostazioni and Stato
 
 **Impostazioni**: Modello AI (download and choose the AI model, and «Confronto tra annunci», the small optional model
-that picks the rated postings most like each new one by what they say; while Ollama doesn't answer, how to open it,
-or install it, on this computer's system, with «Riprova»; «Elimina» asks first, since the model must be downloaded
-again), Fonti degli annunci (freehire first, as it needs no key; the others' keys and switches, Adzuna's
+that picks the rated postings most like each new one by what they say; before any model is there, «Consigliato»
+comes first with «Scarica il consigliato · 6,6 GB» and the others wait under «Altri modelli»; while Ollama doesn't
+answer, how to open it, or install it, on this computer's system, with «Riprova», and it asks again by itself when
+you come back to the page; «Elimina» asks first, since the model must be downloaded again), Fonti degli annunci (freehire first, as it needs no key; the others' keys and switches, Adzuna's
 frequency), Telegram (bot, channel, «Avvisi tecnici a»), then the optional ones: AI su internet (below), Informazioni
 sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the address to open from
 a phone and its warnings), with sign-in at home Persone ([above](#several-people-at-home-chi-sei)), and Aspetto

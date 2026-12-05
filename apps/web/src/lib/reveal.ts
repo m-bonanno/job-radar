@@ -5,7 +5,8 @@ const MAX_WAIT_MS = 2000;
 /**
  * Scroll to an element of the tab just opened, by id. The tab renders after the click and its sections
  * often after their data loads (which also moves the ones below), so this waits until the page stops
- * changing, or two seconds at most. Focus moves there too, for the keyboard and screen readers.
+ * changing, or two seconds at most. Focus moves there too, for the keyboard and screen readers. A section inside a
+ * closed <details> opens it.
  */
 export function revealSection(id: string): void {
   let quiet: number | undefined;
@@ -21,6 +22,9 @@ export function revealSection(id: string): void {
     window.clearTimeout(limit);
     const el = document.getElementById(id);
     if (!el) return;
+    // A folded part (Profilo → «Avanzate») opens first
+    const folded = el.closest('details');
+    if (folded && !folded.open) folded.open = true;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');

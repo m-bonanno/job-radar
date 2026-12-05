@@ -7,7 +7,7 @@ export type SectionId =
   // Impostazioni
   | 'modello' | 'fonti' | 'telegram' | 'autobus'
   // Profilo
-  | 'curriculum' | 'gusti' | 'dove' | 'avvisi';
+  | 'curriculum' | 'gusti' | 'dove' | 'avvisi' | 'avanzate';
 
 /** Open a tab and, when given, scroll to one of its sections */
 export type Go = (tab: SectionTab, section?: SectionId) => void;

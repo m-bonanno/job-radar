@@ -44,7 +44,7 @@ export function HouseholdAiSettings() {
     <>
       <p className="hint">
         Di solito ogni profilo usa l&apos;AI di questo computer. Chi vuole Claude, l&apos;AI di Anthropic su internet, lo
-        sceglie in Profilo → «Quale AI usa» con una chiave sua. Qui puoi mettere una <strong>chiave di casa</strong>, pagata
+        sceglie in Profilo → Avanzate → «Quale AI usa» con una chiave sua. Qui puoi mettere una <strong>chiave di casa</strong>, pagata
         con il tuo credito, e dire quali profili possono usarla. Ogni profilo decide comunque da sé: finché non la sceglie,
         il suo CV resta su questo computer.
       </p>

@@ -309,7 +309,7 @@ export function ProfileView(props: {
           onChange={(notify) => set('notify', notify)} />
       </div>
 
-      <details className="section disclosure">
+      <details className="section disclosure" id="avanzate">
         <summary>Avanzate</summary>
         <div className="stack">
           <CloudAiSettings profileId={profile.id} name={profile.name} />
