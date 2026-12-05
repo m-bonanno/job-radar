@@ -15,6 +15,7 @@ under each table and the «Meaning» column are written by hand, and the script 
 | Imported profile files | `private/.imported/` | The files of `private/profiles/` after the import, for 30 days |
 | Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
 | Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
+| A damaged database | `data/job-radar-damaged-<when>.db` | The file a copy replaced when the desktop app put one back after a failed start (#163), with its `-wal`; kept, never removed by the app |
 | CV copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles' CVs, once a day, the last 7 (the profiles are in the database copies) |
 | Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the GTFS feeds chosen in Impostazioni (`feeds/`) or the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
 | AI models | `models/` (Docker: `LLM_MODELS_DIR`; without Docker: `MODELS_DIR`) | GGUF files downloaded from the app |

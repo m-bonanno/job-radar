@@ -85,6 +85,9 @@ page in the same pull request.
   app's «Aggiorna ora»: below). `UPDATE_CHECK=false` turns the check off.
 - **«Sostieni Job Radar»** in Stato links GitHub Sponsors and Ko-fi: your browser opens them only when you click,
   without saying where it came from. Job Radar itself sends nothing to them.
+- **When the desktop app can't start**, its message may offer «Scarica la versione precedente» (the release page on
+  GitHub) and «Segnala il problema» (a new issue on GitHub, with only the version and the system filled in): the
+  browser opens them only when you press them, and what you paste there is up to you.
 - **The ministry's Albo informatico** is read only by `npm run albo:update`, run by hand to refresh the list of
   authorised agencies: the app itself never contacts it, and nothing about you is sent.
 - **Telegram** (optional): messages go through Telegram's servers, which don't encrypt them end to end. With

@@ -610,7 +610,10 @@ export function migrate(db: DatabaseSync, beforeFirst: () => void): void {
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');
-      throw new Error(`Database migration ${m.version} (${m.name}) failed: ${err instanceof Error ? err.message : err}`);
+      // Named, with what failed as its cause: the desktop app tells a failed step from a damaged file (connection.ts)
+      const failed = new Error(`Database migration ${m.version} (${m.name}) failed: ${err instanceof Error ? err.message : err}`, { cause: err });
+      failed.name = 'MigrationError';
+      throw failed;
     }
   }
 }

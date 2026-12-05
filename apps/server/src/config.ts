@@ -78,6 +78,9 @@ export const config = {
   uiPassword: env('UI_PASSWORD'),
   // household: each person signs in («Chi sei?», an optional PIN, sessions: auth.ts); none (default): as before
   authMode: (env('AUTH_MODE') === 'household' ? 'household' : 'none') as AuthMode,
+  // The desktop app's shell, once the person chose it after a failed start (#163): the copy of the database to put back
+  // before opening it (connection.ts), a file name in data/backups
+  restoreCopy: PACKAGE === 'desktop' ? env('JOB_RADAR_RESTORE') : undefined,
   // Set: «this computer» is the desktop window that showed it (access.ts), not anyone reaching 127.0.0.1
   localToken: LOCAL_TOKEN && LOCAL_TOKEN.length >= 32 ? LOCAL_TOKEN : undefined,
   // Extra names the UI is reached by (e.g. "myhost.lan" or "myhost.lan:4317"), comma separated
