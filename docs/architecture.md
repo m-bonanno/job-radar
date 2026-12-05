@@ -174,14 +174,14 @@ the demo on invented data.
 | `main.tsx`, `App.tsx` | Start, theme before the first paint; the page, its tabs and the screenshot view |
 | `api.ts` | `api('METHOD /path', …)`: every call by its key in `ApiRoutes` |
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
-| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useCloudAi` (whether a profile uses Claude on the internet, for the privacy hints) |
+| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useCloudAi` (whether a profile uses Claude on the internet, for the privacy hints) |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram, which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`) |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), sign-in, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

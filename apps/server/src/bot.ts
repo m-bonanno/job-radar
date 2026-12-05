@@ -1,4 +1,4 @@
-import { reasonsFor, RESEND_MAX, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
+import { reasonsFor, RESEND_MAX, SNOOZE_DAYS, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
@@ -146,11 +146,10 @@ const ACTION_REPLY: Record<Exclude<ButtonAction, StarAction>, string> = {
   r: 'Segnato: ti hanno risposto 👍',
   c: 'Segnato: colloquio fissato. In bocca al lupo! 🍀',
   x: 'Segnato: non è andata. Avanti con le prossime 💪',
-  l: 'Va bene: te lo ricordo tra 4 giorni',
+  l: `Va bene: te lo ricordo tra ${SNOOZE_DAYS} giorni`,
 };
 /** Follow-up reminder buttons: the application's new stage */
 const ACTION_STAGE: Partial<Record<ButtonAction, AppStage>> = { r: 'reply', c: 'interview', x: 'no' };
-const SNOOZE_DAYS = 4;
 
 export interface CallbackQuery {
   id: string;

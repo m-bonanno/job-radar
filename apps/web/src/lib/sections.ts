@@ -7,7 +7,7 @@ export type SectionId =
   // Impostazioni
   | 'modello' | 'fonti' | 'telegram' | 'autobus'
   // Profilo
-  | 'curriculum' | 'gusti' | 'dove' | 'avvisi'
+  | 'curriculum' | 'gusti' | 'dove' | 'avvisi' | 'avanzate'
   // Stato
   | 'aggiornamenti';
 

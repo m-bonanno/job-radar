@@ -217,6 +217,19 @@ export function snoozeReminder(jobId: string, profileId: string, days: number): 
     .run(new Date(Date.now() + days * 86_400_000).toISOString(), jobId, profileId);
 }
 
+/**
+ * A follow-up put off from Candidature («Ho sollecitato», «Ricordamelo tra 4 giorni»): no nudge for `days` days, and
+ * Telegram's first reminder counts as given, so it comes only then too. False: no application waiting for an answer.
+ */
+export function putOffFollowUp(jobId: string, profileId: string, days: number): boolean {
+  const at = new Date();
+  const r = db.prepare(
+    `UPDATE matches SET app_reminded_at = COALESCE(app_reminded_at, ?), app_remind_after = ?
+     WHERE job_id = ? AND profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'`,
+  ).run(at.toISOString(), new Date(at.getTime() + days * 86_400_000).toISOString(), jobId, profileId);
+  return Number(r.changes) > 0;
+}
+
 /** Where an application stands, from a Telegram button */
 export function setAppStage(jobId: string, profileId: string, stage: AppStage): boolean {
   const r = db.prepare(`UPDATE matches SET app_stage = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ? AND user_state = 'applied'`)

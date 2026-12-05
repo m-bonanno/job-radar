@@ -25,7 +25,7 @@ describe('matchesCsv', () => {
   it('adds the application date, stage and notes', () => {
     const applied = match({
       userState: 'applied',
-      application: { at: '2026-11-25T10:00:00Z', stage: 'interview', notes: 'Colloquio lunedì', remindedAt: null },
+      application: { at: '2026-11-25T10:00:00Z', stage: 'interview', notes: 'Colloquio lunedì', remindedAt: null, remindAfter: null },
     });
     const [header, row] = lines(matchesCsv([applied], ['applied']));
     assert.match(header!, /;Candidatura inviata il;Stato candidatura;Note$/);

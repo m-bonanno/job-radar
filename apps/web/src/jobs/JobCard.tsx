@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
-import { ScoreRing } from '../components/ScoreRing.tsx';
+import { ScoreRing, scoreSpoken } from '../components/ScoreRing.tsx';
 import { TechDetails } from '../components/Status.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { deadlineTag, expiredTag } from '../lib/expiry.ts';
@@ -38,6 +38,8 @@ interface CardProps {
   onRated?: (m: Match) => void;
   isNew?: boolean;
   onOpen?: (jobId: string) => void;
+  /** An application was followed up or put off from its nudge («Ho sollecitato», «Ricordamelo…») */
+  onFollowedUp?: (jobId: string) => void;
   /** The list's clock, to the minute: "3 h fa" and the retry times follow it */
   now: number;
   /** Details open from the start (the screenshot view's ?open=) */
@@ -63,7 +65,7 @@ function distanceTo(m: Match): string {
 }
 
 export const JobCard = memo(function JobCard(props: CardProps) {
-  const { m, profile, onChange, onRated, onOpen, now, startOpen } = props;
+  const { m, profile, onChange, onRated, onOpen, onFollowedUp, now, startOpen } = props;
   // What the profile's ratings did to the score (app only: not in the reasons Telegram shows)
   const fromRatings = m.status === 'scored' ? tasteLine(m, profile.name) : null;
   const [open, setOpen] = useState(startOpen ?? false);
@@ -160,6 +162,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
               <a href={m.url} target="_blank" rel="noreferrer" onClick={() => setVisited(true)} onAuxClick={() => setVisited(true)}>{displayTitle(m.title)}</a>
             ) : displayTitle(m.title)}
           </h3>
+          {/* The score column, as screen readers hear it: after the title, where a move by headings lands (#166) */}
+          <span className="sr-only">{scoreSpoken(m, now)}</span>
           <span className="card-meta">
             {expired && <span className="expired-tag" title={expired.title}>{expired.text}</span>}
             {deadline && <span className="deadline-tag" title={deadline.title}>{deadline.text}</span>}
@@ -208,7 +212,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <JobFactLine m={m} />
 
         {m.userState === 'applied' && (
-          <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange} />
+          <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}
+            onFollowedUp={onFollowedUp} />
         )}
 
         {/* With details open and more to say, the full list is shown there instead */}
@@ -231,7 +236,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </div>
         )}
 
-        <RateRow m={m} onChange={onRated ?? onChange} />
+        <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
 
         <div className="card-footer">
           <CardActions m={m} onChange={onChange} strong={props.strong ?? false} visited={visited && !open} onVisit={() => setVisited(true)} />

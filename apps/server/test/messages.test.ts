@@ -135,7 +135,7 @@ describe('digestMessage', () => {
 
 describe('followUpDue', () => {
   const now = Date.parse('2026-12-10T12:00:00Z');
-  const app = (at: string, stage: 'sent' | 'reply' = 'sent') => ({ at, stage, notes: '', remindedAt: null });
+  const app = (at: string, stage: 'sent' | 'reply' = 'sent') => ({ at, stage, notes: '', remindedAt: null, remindAfter: null });
   it('is due after the given days without an answer', () => {
     assert.equal(followUpDue(app('2026-12-01T12:00:00Z'), 7, now), 9);
     assert.equal(followUpDue(app('2026-12-05T12:00:00Z'), 7, now), null);
@@ -143,5 +143,10 @@ describe('followUpDue', () => {
   it('is never due once they answered, or with reminders off', () => {
     assert.equal(followUpDue(app('2026-11-01T12:00:00Z', 'reply'), 7, now), null);
     assert.equal(followUpDue(app('2026-11-01T12:00:00Z'), 0, now), null);
+  });
+  it('waits while it is put off («Ho sollecitato», «Ricordamelo tra 4 giorni»), then counts from the day sent', () => {
+    const putOff = (until: string) => ({ ...app('2026-12-01T12:00:00Z'), remindedAt: '2026-12-08T12:00:00Z', remindAfter: until });
+    assert.equal(followUpDue(putOff('2026-12-12T12:00:00Z'), 7, now), null);
+    assert.equal(followUpDue(putOff('2026-12-10T11:00:00Z'), 7, now), 9);
   });
 });

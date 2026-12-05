@@ -23,8 +23,7 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
   },
   ai: {
     title: "L'AI che valuta gli annunci",
-    intro: 'Si scarica una volta, poi gira su questo computer, gratis: il CV non esce da qui. Il modello si sceglie in '
-      + 'base alla scheda video.',
+    intro: 'Si scarica una volta, poi gira su questo computer, gratis: il CV non esce da qui.',
   },
   home: {
     title: 'Casa',

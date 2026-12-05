@@ -495,10 +495,12 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .application-row .field { gap: 2px; }
 .application-age { padding-bottom: 8px; }
 .application-nudge {
-  margin: 0; display: flex; gap: var(--s2); align-items: flex-start; font-size: var(--fs-sm);
+  display: grid; gap: var(--s2); font-size: var(--fs-sm);
   color: var(--amber-text); background: var(--amber-soft); padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
 }
+.application-nudge > p { margin: 0; display: flex; gap: var(--s2); align-items: flex-start; }
 .application-nudge .icon { flex: none; margin-top: 2px; }
+.application-nudge .btn.ghost { color: var(--amber-text); }
 .application-notes { margin: 0; white-space: pre-wrap; font-size: var(--fs-sm); }
 .application > .link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
 .application.stage-offer { border-color: var(--good); }
@@ -531,6 +533,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .rate-reasons { display: inline-block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .rate-panel { display: grid; gap: var(--s2); padding: var(--s3); border-radius: var(--radius-sm); background: var(--panel-2); }
 .rate-panel-title { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+/* «Salvalo?» after many stars on a posting not saved yet */
+.rate-save { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .reason-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .reason-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px; border-radius: var(--radius-pill);
@@ -671,6 +675,11 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel);
 }
 .model-list li.in-use { border-color: var(--accent); }
+/* Nothing downloaded yet: the recommended model, the first step */
+.model-list li.first { border: 2px solid var(--accent); }
+.model-detail { margin-left: var(--s2); }
+.model-more > summary { cursor: pointer; font-weight: var(--fw-semibold); }
+.model-more > .stack { margin-top: var(--s2); }
 .model-info { flex: 1 1 260px; min-width: 0; display: grid; gap: var(--s1); }
 .model-info p { margin: 0; }
 .model-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
@@ -799,6 +808,9 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .toast { flex-wrap: wrap; width: max-content; }
 /* Two lines if needed: where the posting went is at the end of the sentence */
 .toast > span[aria-hidden] { flex: 1 1 0; min-width: 0; }
+/* Reached from the keyboard: how to go back to the list without undoing */
+.toast-keys { display: none; font-size: var(--fs-xs); opacity: 0.8; }
+.toast:has(:focus-visible) .toast-keys { display: inline; }
 /* «Perché?» after «Non mi interessa», under the text and «Annulla» */
 .hide-why { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s1); }
 .hide-why .hint { color: inherit; opacity: 0.8; }
@@ -874,6 +886,10 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .reason-chip { min-height: 40px; }
   .suggestion { min-height: 44px; }
   .brand select { min-height: 40px; }
+  /* A link on its own (not inside a sentence) is a button for a finger too (#166): «Perché?», «Chiudi», «Altri
+     suggerimenti», «Togli il voto» */
+  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer) > button.link { min-height: 44px; }
+  .fs-head { align-items: center; }
   .card-head { flex-direction: column; gap: 2px; }
   /* Its tags (a last day to apply, «Nuovo», the source, when) wrap between them rather than run off the card */
   .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }

@@ -122,6 +122,8 @@ export const api = {
   /** Date, stage and notes of an application */
   setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
     call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),
+  /** Under the nudge to follow up: «Ho sollecitato» (done) or «Ricordamelo tra 4 giorni» (later) */
+  followUp: (m: Match, action: 'done' | 'later') => call('POST /api/matches/:profileId/:jobId/follow-up', { params: job(m), body: { action } }),
   /** Bus itineraries home → work and back (computed on the server, on this PC) */
   route: (m: Match, q: { day: TransitDay; start: string; end: string }) =>
     call('GET /api/route', { query: { profile: m.profileId, job: m.jobId, ...q } }),

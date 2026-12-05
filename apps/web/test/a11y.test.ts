@@ -2,12 +2,31 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { focusLost, nextInList, pageTitle } from '../src/lib/a11y.ts';
+import { focusLost, focusTarget, nextInList, pageTitle } from '../src/lib/a11y.ts';
 import { activityLine } from '../../../shared/activity.ts';
 import type { Activity } from '../../../shared/types.ts';
 
 // Accessibility of the web UI: its pure helpers, and the activity strip rendered to HTML (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
+
+describe('focus after a chip, a suggestion or a CV removed itself (#166)', () => {
+  // A stand-in for the part of the page: the elements marked data-term, as the browser would list them
+  const el = (term: string) => ({ term, getAttribute: (name: string) => (name === 'data-term' ? term : null) });
+  const root = (terms: string[]) => ({
+    querySelectorAll: (selector: string) => (selector === '[data-term]' ? terms.map(el) : []),
+  }) as unknown as ParentNode;
+
+  it('finds the next one by its key, quotes and all, and nothing without a key or a match', () => {
+    const terms = ['segretario/a', 'receptionist "junior"', 'back office'];
+    const before = [...terms, 'impiegato/a'];
+    const next = nextInList(before, terms, 'impiegato/a');
+    assert.equal(next, 'back office');
+    assert.equal((focusTarget(root(terms), 'term', 'receptionist "junior"') as unknown as { term: string }).term, 'receptionist "junior"');
+    assert.equal(focusTarget(root(terms), 'term', undefined), undefined);
+    assert.equal(focusTarget(root(terms), 'term', 'cassiere/a'), undefined);
+    assert.equal(focusTarget(null, 'term', 'back office'), undefined);
+  });
+});
 
 describe('focus after a card leaves the list', () => {
   const before = ['a', 'b', 'c', 'd'];

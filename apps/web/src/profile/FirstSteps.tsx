@@ -40,10 +40,13 @@ export function FirstSteps(props: {
     setMoving(false);
     if (ok) onStep(index + 1);
   };
-  // Each screen starts at the top (the AI's is long). A block: scrollTo returns a promise in newer browsers, which
-  // React would take for the cleanup
+  // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
+  // keyboard goes on from there rather than from «Avanti» at the bottom (#166). A block: scrollTo returns a promise
+  // in newer browsers, which React would take for the cleanup
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
   }, [index]);
 
   return (
@@ -56,15 +59,16 @@ export function FirstSteps(props: {
         <ol className="fs-dots" aria-hidden="true">
           {steps.map((s, i) => <li key={s.id} className={i === index ? 'now' : i < index ? 'past' : ''} />)}
         </ol>
-        <h2>{current.title}</h2>
+        <h2 ref={title} tabIndex={-1}>{current.title}</h2>
         <p className="hint">{current.intro}</p>
         {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} />}
         {current.id === 'ai' && (
           <>
             <ModelSettings />
-            <p className="muted small">
-              Senza una scheda grafica l'AI su questo computer è lenta: scegli il modello «Leggero», oppure, per questo
-              profilo, Claude su internet (Profilo → Avanzate → «Quale AI usa»).
+            <p className="hint">
+              Senza una scheda video l&apos;AI su questo computer è lenta: scegli «Leggero» tra gli altri modelli, oppure
+              usa Claude, l&apos;AI di Anthropic su internet, per questo profilo (a pagamento, con una chiave).{' '}
+              <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>Usa Claude su internet</button>
             </p>
           </>
         )}

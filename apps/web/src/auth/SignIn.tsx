@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PIN_PATTERN } from '../../../../shared/rules.ts';
 import { api, type AuthState, type Person } from '../api.ts';
 import { afterPick, firstStep, typedPin, type SignInStep } from '../lib/auth.ts';
@@ -19,6 +19,13 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // A wrong PIN: the field gets the focus back with its digits selected, to type again at once (#166)
+  const pinField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!error || step.kind !== 'pin') return;
+    pinField.current?.focus();
+    pinField.current?.select();
+  }, [error, step.kind]);
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -137,7 +144,8 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             <h2>{step.person.name}</h2>
             <label className="field">
               <span>PIN</span>
-              <input {...PIN_FIELD} value={pin} onChange={(e) => setPin(e.target.value)} required autoFocus />
+              <input {...PIN_FIELD} ref={pinField} value={pin} onChange={(e) => setPin(e.target.value)} required autoFocus
+                aria-invalid={error ? true : undefined} aria-describedby={error ? 'sign-in-error' : undefined} />
             </label>
             <div className="add-row">
               <button type="submit" className="btn primary" disabled={busy}>Entra</button>
@@ -149,7 +157,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
           </form>
         )}
 
-        {error && <p className="status-text bad" role="alert">{error}</p>}
+        {error && <p className="status-text bad" role="alert" id="sign-in-error">{error}</p>}
       </div>
     </main>
   );

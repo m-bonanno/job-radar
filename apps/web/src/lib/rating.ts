@@ -110,6 +110,27 @@ export const undoAfterRating = (undo: Undo | null, m: Match): Undo | null =>
   (undo && undo.m.jobId === m.jobId && undo.m.profileId === m.profileId ? { ...undo, m } : undo);
 
 /** The same rating (nothing to send) */
+/** Stars that say «I like it»: on a posting not saved yet, the «Perché?» panel offers to save it (#162) */
+export const OFFER_SAVE_FROM = 4;
+
+/** Rating a posting doesn't save it: after OFFER_SAVE_FROM stars on one still in «Da vedere», the panel asks */
+export const offersSave = (m: Pick<Match, 'userState'>, stars: number | null): boolean =>
+  m.userState === 'new' && stars !== null && stars >= OFFER_SAVE_FROM;
+
+let openPanel: { id: string; close: () => void } | null = null;
+
+/**
+ * One «Perché?» panel open at a time: opening one closes the one open on another card (#162). Returns what to
+ * call when this one closes.
+ */
+export function panelOpened(id: string, close: () => void): () => void {
+  if (openPanel && openPanel.id !== id) openPanel.close();
+  openPanel = { id, close };
+  return () => {
+    if (openPanel?.id === id) openPanel = null;
+  };
+}
+
 export const sameDraft = (a: RatingDraft, b: RatingDraft) =>
   a.stars === b.stars && a.note.trim() === b.note.trim() && a.reasons.join() === b.reasons.join();
 
