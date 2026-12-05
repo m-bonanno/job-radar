@@ -5,7 +5,7 @@ import {
   type TelegramChat,
 } from '../api.ts';
 import { BusSettings } from './BusSettings.tsx';
-import { DesktopAppSettings, PhoneAccess } from './DesktopApp.tsx';
+import { DesktopAppSettings, HouseholdSwitch, PhoneAccess } from './DesktopApp.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -265,7 +265,10 @@ function useTelegramChats(enabled: boolean) {
 }
 
 /** Keys and switches: the AI model, job sources, Telegram, companies */
-/** `me`: who is signed in (AUTH_MODE=household; then «Persone» is here too), null without sign-in */
+/**
+ * `me`: who is signed in (AUTH_MODE=household; then «Persone» is here too), null without sign-in; in the desktop app's
+ * window «Persone» is there anyway, to turn sign-in on
+ */
 export function SettingsView(props: {
   lanUrls: string[]; onChanged: () => void; go: Go; me?: Person | null; desktop?: DesktopApp | null;
 }) {
@@ -522,7 +525,12 @@ export function SettingsView(props: {
         {desktop && <PhoneAccess desktop={desktop} />}
       </div>
 
-      {props.me && <People me={props.me} />}
+      {props.me ? <People me={props.me} desktop={Boolean(desktop)} /> : desktop && (
+        <div className="section" id="persone">
+          <h2>Persone</h2>
+          <HouseholdSwitch on={false} />
+        </div>
+      )}
 
       {desktop && <DesktopAppSettings desktop={desktop} />}
 

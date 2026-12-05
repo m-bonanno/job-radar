@@ -21,7 +21,7 @@ export interface IndexEntry {
 
 /**
  * Impostazioni's index (#164), pinned under the header: every section in the page's order, the basics first. «Persone»
- * only with sign-in at home, «App sul computer» only in the desktop app's window
+ * only with sign-in at home or in the desktop app's window (where it is turned on), «App sul computer» only there
  */
 export function settingsIndex(household: boolean, desktopApp = false): IndexEntry[] {
   const all: IndexEntry[] = [
@@ -36,7 +36,7 @@ export function settingsIndex(household: boolean, desktopApp = false): IndexEntr
     { id: 'app', label: 'App sul computer' },
     { id: 'aspetto', label: 'Aspetto' },
   ];
-  return all.filter((e) => (e.id !== 'persone' || household) && (e.id !== 'app' || desktopApp));
+  return all.filter((e) => (e.id !== 'persone' || household || desktopApp) && (e.id !== 'app' || desktopApp));
 }
 
 /**

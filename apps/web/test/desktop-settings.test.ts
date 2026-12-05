@@ -50,7 +50,7 @@ describe('«App sul computer» in Impostazioni', () => {
   it('opens the data folder, where the .env explains the advanced settings', async () => {
     const $ = await section(app(true));
     assert.equal($('button:contains("Apri la cartella dei dati")').length, 1);
-    assert.match($('#app').text(), /file \.env delle impostazioni\s+avanzate \(più persone in casa/);
+    assert.match($('#app').text(), /file \.env delle impostazioni\s+avanzate \(un.altra porta/);
   });
 });
 
@@ -87,6 +87,45 @@ describe('«Dal telefono» in the desktop app', () => {
     assert.equal($('button:contains("Cambia la password")').prop('disabled'), true, 'until a new one is typed');
     assert.equal($('button:contains("Chiudi l\'accesso dal telefono")').prop('disabled'), false);
     assert.doesNotMatch($.text(), /Lasciala vuota/);
+  });
+});
+
+async function household(on: boolean) {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { HouseholdSwitch } = await import('../src/settings/DesktopApp.tsx');
+  return load(renderToStaticMarkup(createElement(HouseholdSwitch, { on })));
+}
+
+describe('«Più persone in casa» in the desktop app', () => {
+  it('says what turning it on does, and who manages Job Radar after, without naming a setting', async () => {
+    const $ = await household(false);
+    assert.equal($('button:contains("Accendi «Più persone in casa»")').prop('disabled'), false);
+    assert.match($.text(), /ognuna entra con il proprio nome e, se lo sceglie, un PIN/);
+    assert.match($.text(), /Chi lo accende entra per primo, da questo computer: gestisce Job Radar/);
+    assert.match($.text(), /Job Radar si riavvia per qualche secondo/);
+    assert.doesNotMatch($.text(), /AUTH_MODE|\.env/);
+  });
+
+  it('once on, goes back to one person (asked first, in the page)', async () => {
+    const $ = await household(true);
+    assert.equal($('button:contains("Accendi")').length, 0);
+    assert.equal($('button:contains("Torna a una persona sola")').length, 1);
+    assert.match($.text(), /Le persone restano qui, per la prossima volta/);
+    assert.equal($('[role=dialog], dialog').length, 0, 'the question comes when the button is pressed');
+  });
+
+  it('is at the end of «Persone», whose password is the one of «Dal telefono»', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { People } = await import('../src/settings/People.tsx');
+    const me = { id: 'a1', name: 'Alex Prova', role: 'admin' as const, hasPin: true };
+    const $ = load(renderToStaticMarkup(createElement(People, { me, desktop: true })));
+    assert.match($.text(), /con la password scelta in «Dal telefono» più il PIN/);
+    assert.doesNotMatch($.text(), /UI_PASSWORD/);
+    assert.equal($('button:contains("Torna a una persona sola")').length, 1);
+    const plain = load(renderToStaticMarkup(createElement(People, { me })));
+    assert.equal(plain('button:contains("Torna a una persona sola")').length, 0, 'not outside the desktop app');
   });
 });
 

@@ -4,7 +4,7 @@ import { fromThisComputer } from '../access.ts';
 import { sessionKey } from '../auth.ts';
 import { addClient } from '../events.ts';
 import { closePlaceReport, placeReportExists } from '../db.ts';
-import { askAutostart, askOpen, askQuit, setPhoneAccess } from '../desktop.ts';
+import { askAutostart, askOpen, askQuit, setHousehold, setPhoneAccess } from '../desktop.ts';
 import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
 import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
@@ -48,6 +48,15 @@ export function statusRoutes(app: FastifyInstance): void {
     if (!valid) return reply.code(400).send({ error: 'Richiesta non valida.' });
     if (!fromThisComputer(req)) return reply.code(403).send({ error: "L'accesso dal telefono si cambia solo dal computer di Job Radar." });
     const failed = setPhoneAccess(on, password === '' ? undefined : password);
+    return failed ? reply.code(failed.status).send({ error: failed.error }) : { restarting: true as const };
+  });
+
+  // From the computer it runs on only, as «Dal telefono»: who signs in is decided where Job Radar runs
+  app.put<ServerRoute<'PUT /api/desktop/household'>>('/api/desktop/household', async (req, reply) => {
+    const on = req.body?.on;
+    if (typeof on !== 'boolean') return reply.code(400).send({ error: 'Richiesta non valida.' });
+    if (!fromThisComputer(req)) return reply.code(403).send({ error: '«Più persone in casa» si cambia solo dal computer di Job Radar.' });
+    const failed = setHousehold(on);
     return failed ? reply.code(failed.status).send({ error: failed.error }) : { restarting: true as const };
   });
 

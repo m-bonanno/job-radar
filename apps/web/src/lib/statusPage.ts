@@ -49,9 +49,12 @@ const STEP_TEXT: Record<AiSetup, string> = {
 
 /**
  * «Da completare» at the top of «Stato»: the steps still to take before Job Radar works, each with its button. Not
- * problems (nothing broke): the AI to install, and every source switched off (nothing is searched).
+ * problems (nothing broke): the AI to install, and every source switched off (nothing is searched). `desktop`: the
+ * desktop app, seen in its window or from another device (a short password is changed in its «Dal telefono»)
  */
-export function steps(state: AiState, setup: AiSetup | null, sourcesOn: boolean, weakPassword = false): StatusLine[] {
+export function steps(
+  state: AiState, setup: AiSetup | null, sourcesOn: boolean, weakPassword = false, desktop: 'window' | 'elsewhere' | null = null,
+): StatusLine[] {
   const list: StatusLine[] = [];
   if (state === 'setup' && setup) list.push({ tone: 'mid', text: STEP_TEXT[setup], action: aiLine(state, setup).action });
   if (!sourcesOn) {
@@ -60,8 +63,14 @@ export function steps(state: AiState, setup: AiSetup | null, sourcesOn: boolean,
       action: { label: 'Accendi una fonte', tab: 'settings', section: 'fonti' },
     });
   }
-  // Set in the .env file, not in a page: no button, the sentence says where
-  if (weakPassword) {
+  // The desktop app changes it in Impostazioni → «Dal telefono» (#163), from its own window only
+  if (weakPassword && desktop) {
+    const short = `La password per entrare dal telefono è corta: scegline una di almeno ${UI_PASSWORD_MIN} caratteri`;
+    list.push(desktop === 'window'
+      ? { tone: 'mid', text: `${short}.`, action: { label: 'Cambiala', tab: 'settings', section: 'telefono' } }
+      : { tone: 'mid', text: `${short} dal computer di Job Radar, in Impostazioni → Dal telefono.` });
+  } else if (weakPassword) {
+    // Set in the .env file, not in a page: no button, the sentence says where
     list.push({
       tone: 'mid',
       text: `La password per entrare dagli altri dispositivi è corta: scrivine una di almeno ${UI_PASSWORD_MIN} caratteri in `

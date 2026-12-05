@@ -140,6 +140,8 @@ export const api = {
   quitDesktop: () => call('POST /api/desktop/quit'),
   /** «Dal telefono» in the desktop app: Job Radar restarts with it on (this password, or the one set before) or off */
   desktopPhone: (on: boolean, password?: string) => call('PUT /api/desktop/phone', { body: { on, password } }),
+  /** «Più persone in casa» in the desktop app: Job Radar restarts with sign-in by name and PIN, or without */
+  desktopHousehold: (on: boolean) => call('PUT /api/desktop/household', { body: { on } }),
   openDesktopFolder: (folder: DesktopFolder) => call('POST /api/desktop/open', { body: { folder } }),
   poll: (source?: SourceId) => call('POST /api/poll', { body: { source } }),
   companyRefreshPlan: () => call('GET /api/companies/refresh'),

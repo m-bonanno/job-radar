@@ -156,6 +156,11 @@ export interface ApiRoutes {
    * can't take; 409 for other installs)
    */
   'PUT /api/desktop/phone': { body: { on: boolean; password?: string }; reply: { restarting: true } };
+  /**
+   * «Più persone in casa» in the desktop app: each person signs in with their name and PIN, or nobody does again; the
+   * app's .env is written and Job Radar restarts (only from this computer; 409 for other installs)
+   */
+  'PUT /api/desktop/household': { body: { on: boolean }; reply: { restarting: true } };
   /** «Apri la cartella dei dati» or «… delle copie» in the desktop app: the app shows it (only from this computer; 409 for other installs) */
   'POST /api/desktop/open': { body: { folder: DesktopFolder }; reply: { ok: true } };
   /** A search started by hand: one source, or every one that is on */

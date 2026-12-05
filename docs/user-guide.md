@@ -55,8 +55,8 @@ at home (below), a member sees only the steps in their own Profilo: the rest is 
 
 ## Several people at home: «Chi sei?»
 
-With `AUTH_MODE=household` in the `.env` file ([Install](install.md#several-people-at-home)), each person of the
-home taps their name before entering, and types their PIN if they chose one. Without it (the default) everyone
+With `AUTH_MODE=household` in the `.env` file ([Install](install.md#several-people-at-home)), or in the desktop app
+with Impostazioni → Persone → «Accendi «Più persone in casa»», each person of the home taps their name before entering, and types their PIN if they chose one. Without it (the default) everyone
 enters straight away, as before.
 
 - **The first time**, on the computer where Job Radar runs, «Prima volta qui» asks for a name and an optional PIN
@@ -329,7 +329,9 @@ Telegram (without a bot, how to make one with @BotFather in five numbered steps;
 to the profile; a channel and «Avvisi tecnici a» folded under «Altre opzioni»), then the optional ones: AI su internet
 (below), Informazioni sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the
 address to open from a phone and its warnings), with sign-in at home Persone
-([above](#several-people-at-home-chi-sei)), in the desktop app's window App sul computer («Avvia con il computer»,
+([above](#several-people-at-home-chi-sei); in the desktop app's window always, where «Accendi «Più persone in
+casa»» turns sign-in on and «Torna a una persona sola», asked first, turns it off: the people stay for next time,
+Job Radar restarts and the page loads again by itself), in the desktop app's window App sul computer («Avvia con il computer»,
 as the app says, «Apri la cartella dei dati», whose `.env` explains the advanced settings in Italian, and «Spegni Job
 Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme). In the desktop app Dal telefono
 names no settings: «Apri al telefono» with a password of at least 10 characters opens it to the same Wi-Fi (the
@@ -365,7 +367,8 @@ the steps that are not breakdowns, each with its button: the AI still to install
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
 source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
 a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
-file, so that step has no button; and a newer Job Radar («È uscita la versione…», «Aggiorna» goes to
+file, so that step has no button (in the desktop app's window «Cambiala» goes to Dal telefono; from another device
+the step says to change it on the computer); and a newer Job Radar («È uscita la versione…», «Aggiorna» goes to
 «Aggiornamenti»), which is no breakdown, so «Tutto funziona» still shows with it. Elsewhere too a failed action
 says what happened in plain words, with the error as it came under «Dettagli tecnici»: a test message Telegram
 refused, a letter the AI didn't write, a posting the AI couldn't score («L'AI non è riuscita a valutare questo

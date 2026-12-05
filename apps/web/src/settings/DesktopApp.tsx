@@ -4,6 +4,7 @@ import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { backIn } from '../lib/auth.ts';
 
 /**
  * The desktop app's own settings (#163), in its window only: whether it starts with the computer, and how to stop it.
@@ -53,8 +54,8 @@ export function DesktopAppSettings(props: { desktop: DesktopApp }) {
         <span>Cartella dei dati</span>
         <small className="hint">
           Qui ci sono i CV, i profili, gli annunci con le loro copie di sicurezza e il file .env delle impostazioni
-          avanzate (più persone in casa, un'altra porta): aprilo con un editor di testo come il Blocco note, spiega
-          ogni riga.
+          avanzate (un'altra porta, il controllo degli aggiornamenti): aprilo con un editor di testo come il Blocco
+          note, spiega ogni riga.
         </small>
         <OpenFolder folder="data" />
       </div>
@@ -130,6 +131,70 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
       </div>
       <small className="hint">Job Radar si riavvia per qualche secondo.</small>
       <StatusText msg={change.msg} />
+    </div>
+  );
+}
+
+/**
+ * «Più persone in casa» in the desktop app (#163), in «Persone»: each person enters with their name and, if they choose,
+ * a PIN, and sees only their own profiles; or everyone enters straight away again. The app writes it in its .env and
+ * starts again; once Job Radar is back the new way the page loads again, and then asks «Chi sei?» or not
+ */
+export function HouseholdSwitch(props: { on: boolean }) {
+  const change = useAction();
+  const [asking, setAsking] = useState(false);
+  // Asked and restarting: the buttons wait for the page to load again, or say it didn't come back
+  const [waiting, setWaiting] = useState<'restarting' | 'stuck'>();
+  const send = (on: boolean) => void change.run(async () => {
+    await api.desktopHousehold(on);
+    setWaiting('restarting');
+    void backIn(on ? 'household' : 'none', api.auth, (ms) => new Promise((done) => setTimeout(done, ms)))
+      .then((back) => (back ? window.location.reload() : setWaiting('stuck')));
+    return 'Job Radar si sta riavviando: la pagina si ricarica da sola tra qualche secondo.';
+  });
+  const busy = change.busy || waiting === 'restarting';
+  const msg = waiting === 'stuck' ? { ok: false, text: 'Job Radar non è tornato: chiudilo e riaprilo.' } : change.msg;
+  if (!props.on) {
+    return (
+      <div className="stack">
+        <p className="hint">
+          Se Job Radar cerca lavoro per più persone di casa, ognuna entra con il proprio nome e, se lo sceglie, un PIN,
+          e vede solo i propri profili.
+        </p>
+        <p className="hint">
+          Chi lo accende entra per primo, da questo computer: gestisce Job Radar, e i profili che ci sono già diventano
+          suoi. Le altre persone si aggiungono poi qui.
+        </p>
+        <div className="add-row">
+          <button type="button" className="btn" disabled={busy} onClick={() => send(true)}>
+            Accendi «Più persone in casa»
+          </button>
+        </div>
+        <small className="hint">Job Radar si riavvia per qualche secondo.</small>
+        <StatusText msg={msg} />
+      </div>
+    );
+  }
+  return (
+    <div className="field">
+      <div>
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(true)}>
+          Torna a una persona sola
+        </button>
+      </div>
+      <small className="hint">Si entra di nuovo senza nome né PIN. Le persone restano qui, per la prossima volta.</small>
+      <StatusText msg={msg} />
+      {asking && (
+        <ConfirmDialog
+          title="Tornare a una persona sola?"
+          text="Chi apre Job Radar, anche dal telefono con la password, vedrà tutti i profili, gli annunci e le Impostazioni. Job Radar si riavvia per qualche secondo."
+          confirm="Torna a una persona sola" cancel="Annulla"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            send(false);
+          }} />
+      )}
     </div>
   );
 }

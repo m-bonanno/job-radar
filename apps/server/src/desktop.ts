@@ -94,6 +94,19 @@ export function setPhoneAccess(on: boolean, password: string | undefined): { sta
   return undefined;
 }
 
+/**
+ * «Più persone in casa» in the desktop app (#163): each person signs in with their name and, if they choose, a PIN
+ * (AUTH_MODE=household), or nobody signs in again; the people stay in the database for next time. Written in the
+ * app's .env, then the shell starts this server again, which reads it
+ */
+export function setHousehold(on: boolean): { status: 409; error: string } | undefined {
+  if (!SELF_UPDATE) return { status: 409, error: NO_SHELL };
+  writeSettings({ AUTH_MODE: on ? 'household' : null });
+  log(`[desktop] several people at home ${on ? 'on' : 'off'}: restarting`);
+  shell.ask(RESTART_ASK);
+  return undefined;
+}
+
 /** «Spegni Job Radar» in Impostazioni: the shell quits and stops this server */
 export function askQuit(): string | undefined {
   if (!SELF_UPDATE) return NO_SHELL;
