@@ -1,6 +1,7 @@
 import { telegramChatId, telegramToken } from './settings.ts';
 import { RESEND_SPACING_S } from '../../../shared/rules.ts';
 import type { Keyboard } from './messages.ts';
+import { PlainError } from './plainError.ts';
 
 export { digestMessage, esc, jobKeyboard, jobMessage, link, type ButtonAction, type Keyboard } from './messages.ts';
 
@@ -35,7 +36,7 @@ export async function botCall<T>(
   const chatId = opts.chatId ?? telegramChatId();
   // Calls that don't write to a channel only need the token
   if (!telegramToken() || (opts.chat !== false && !chatId)) {
-    throw new Error('Telegram non configurato (token del bot e ID del canale in Impostazioni)');
+    throw new PlainError('Telegram non è impostato: servono il token del bot e l\'ID del canale in Impostazioni → Telegram.');
   }
   const res = await fetch(`https://api.telegram.org/bot${telegramToken()}/${method}`, {
     method: 'POST',

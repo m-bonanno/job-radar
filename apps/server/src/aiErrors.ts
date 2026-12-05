@@ -29,8 +29,5 @@ export class CloudBusyError extends LlmTransientError {}
  */
 export class CloudChangedError extends LlmTransientError {}
 
-/**
- * A posting's error when Claude refused to answer about it: asked again it would refuse again, and every call is
- * paid, so the daily retry of failed scores leaves it (requeueErrors)
- */
-export const CLOUD_REFUSED = 'Claude non ha voluto rispondere su questo annuncio';
+// A posting's error when Claude refused to answer about it: in shared/, where the card tells it apart
+export { CLOUD_REFUSED } from '../../../shared/cloudAi.ts';

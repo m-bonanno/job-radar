@@ -319,6 +319,6 @@ describe('Stato', () => {
     const status = await currentStatus();
     assert.equal(status.update.newer, true);
     assert.equal(status.update.howUrl, GUIDE);
-    assert.ok(status.problems.some((p) => p.startsWith('Job Radar non è aggiornato da più di un mese')), status.problems.join('\n'));
+    assert.ok(status.problems.some((p) => p.text.startsWith('Job Radar non è aggiornato da più di un mese')), status.problems.map((p) => p.text).join('\n'));
   });
 });
