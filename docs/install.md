@@ -25,6 +25,8 @@ Windows and macOS don't know who made it yet (it isn't signed): Windows SmartScr
 informazioni» → «Esegui comunque»), and so does the Mac the first time (System Settings → Privacy & Security →
 «Apri comunque»). On Windows and Mac nobody has tried it by hand yet: tell us how it went with an
 [installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
+The 0.53.0 `.deb` doesn't install on a computer that already has Node from a package («trying to overwrite
+'/usr/bin/node'»): take that release's AppImage, or a newer `.deb`.
 
 **The first time**, the page opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
 passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings
@@ -46,8 +48,9 @@ A pull request that changes the app builds it on the three systems too (the «De
 stay a week among that run's artifacts.
 
 - **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
-  Node, and an icon in the tray (on a Mac, in the menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
-  It has no window: the page opens in the default browser once the server answers, at http://127.0.0.1:4317.
+  Node (`job-radar-node`, beside the app; in `/usr/bin` from the `.deb`), and an icon in the tray (on a Mac, in the
+  menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci». It has no window: the page opens in the
+  default browser once the server answers, at http://127.0.0.1:4317.
 - **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
   it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
 - **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
@@ -76,8 +79,8 @@ stay a week among that run's artifacts.
 app), the Tauri CLI (`npm ci --prefix apps/desktop`) and, on Linux,
 `sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`. Then
 `npm run build:desktop` (options for `tauri build` after `--`, e.g. `-- --bundles deb`): it builds the web page, puts
-the one-file server and the Node running the script among the app's files, and writes the installers in
-`apps/desktop/src-tauri/target/release/bundle/`.
+the one-file server and the Node running the script (as `job-radar-node`, the name in `tauri.conf.json`) among the
+app's files, and writes the installers in `apps/desktop/src-tauri/target/release/bundle/`.
 
 
 ## With Docker: what you need

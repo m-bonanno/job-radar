@@ -223,4 +223,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   it on three systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
   installers and, signed with the project's key, `latest.json`; [Install](install.md#the-desktop-app) says how to
   install and build it.
+  The Node it runs is `job-radar-node` (`externalBin` in `tauri.conf.json`, which `build-desktop.ts` reads;
+  `NODE_BINARY` in `main.rs`, whose test checks the two agree): the `.deb` puts it in `/usr/bin`, where `node` would
+  clash with the system's Node. The Windows installer deletes the `node.exe` of 0.53.0, which an update would leave
+  behind (`src-tauri/windows/hooks.nsh`).
 - `docker-compose.yml`, `docker-compose.image.yml`, `Dockerfile`: [Install](install.md).

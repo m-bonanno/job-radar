@@ -7,7 +7,7 @@
 // libraries in docs/install.md.
 //   npm run build:desktop [-- <tauri build options, e.g. --bundles deb --debug>]
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { releaseVersion } from './release-version.ts';
 
@@ -32,8 +32,13 @@ if (major < 24 || (major === 24 && minor < 7)) stop(`Node ${process.versions.nod
 const cli = join(DESKTOP, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
 if (!existsSync(cli)) stop('The Tauri CLI is missing: npm ci --prefix apps/desktop');
 
-// The Rust target the app is built for: Tauri looks for the Node binary under that name
+// The Rust target the app is built for: Tauri looks for the Node binary under its name with that target after it
 const target = /^host: (\S+)$/m.exec(execFileSync('rustc', ['-vV']).toString())?.[1] ?? stop('rustc -vV did not say its target.');
+// The Node binary's name, from tauri.conf.json (externalBin): the app's own, not «node», because the .deb puts it in
+// /usr/bin, where a computer with Node installed has its own. It goes in binaries/, which git ignores
+const config: { bundle: { externalBin?: string[] } } = JSON.parse(readFileSync(join(TAURI, 'tauri.conf.json'), 'utf8'));
+const sidecar = config.bundle.externalBin?.[0] ?? '';
+if (dirname(sidecar) !== 'binaries') stop('tauri.conf.json: externalBin should name the Node binary in binaries/.');
 
 // Node's own licence, shipped with its binary: beside it (Windows), one folder up (nodejs.org's archives, setup-node)
 // or in the system's docs (Linux packages)
@@ -53,7 +58,7 @@ copyFileSync(nodeLicence, join(TAURI, 'server', 'node-LICENSE.txt'));
 const binaries = join(TAURI, 'binaries');
 rmSync(binaries, { recursive: true, force: true });
 mkdirSync(binaries);
-const node = join(binaries, `node-${target}${windows ? '.exe' : ''}`);
+const node = join(TAURI, `${sidecar}-${target}${windows ? '.exe' : ''}`);
 copyFileSync(process.execPath, node);
 if (!windows) chmodSync(node, 0o755);
 
