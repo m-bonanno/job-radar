@@ -587,7 +587,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .disclosure > summary::before { content: '›'; display: inline-block; width: 12px; color: var(--muted); transition: rotate 0.15s; }
 .disclosure[open] > summary::before { rotate: 90deg; }
 .disclosure[open] > summary { margin-bottom: var(--s3); }
-/* Optional settings folded inside a section («Altre opzioni») */
+/* Optional parts folded inside a section («Altre opzioni», «Altri modelli») */
 .more-options > summary { cursor: pointer; font-weight: var(--fw-semibold); }
 .more-options > .stack { margin-top: var(--s3); }
 details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
@@ -678,8 +678,6 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 /* Nothing downloaded yet: the recommended model, the first step */
 .model-list li.first { border: 2px solid var(--accent); }
 .model-detail { margin-left: var(--s2); }
-.model-more > summary { cursor: pointer; font-weight: var(--fw-semibold); }
-.model-more > .stack { margin-top: var(--s2); }
 .model-info { flex: 1 1 260px; min-width: 0; display: grid; gap: var(--s1); }
 .model-info p { margin: 0; }
 .model-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
