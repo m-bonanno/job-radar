@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { api, type Contacts, type CoverLetter, type LetterStyle, type Match } from '../api.ts';
 import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
 import { CopyButton } from '../components/CopyButton.tsx';
@@ -73,6 +74,9 @@ export function ApplyPanel(props: {
     keepStyle(s);
   };
   const write = useAction();
+  // «Riscrivi» over the person's own edits asks first, in place; «Annulla» gives the focus back to it
+  const [askRewrite, setAskRewrite] = useState(false);
+  const rewriteButton = useReturnFocus(askRewrite);
   const save = useAction(4000);
   const sent = useAction(4000);
   // The posting is loaded again when it gets scored: its letter replaces the one on screen only when
@@ -170,15 +174,27 @@ export function ApplyPanel(props: {
             <summary>Riscrivi con un altro tono o lunghezza</summary>
             <StyleChoice style={style} onChange={chooseStyle} />
           </details>
-          <div className="add-row">
-            <span className="spacer" />
-            <button type="button" className="btn ghost" disabled={write.busy}
-              onClick={() => {
-                if (!letter?.edited || window.confirm('Riscrivere la lettera? Le tue modifiche andranno perse.')) void generate();
-              }}>
-              <Icon d={ICON.refresh} /> {write.busy ? 'Sto riscrivendo…' : 'Riscrivi'}
-            </button>
-          </div>
+          {askRewrite ? (
+            <div className="field">
+              <span>Riscrivere la lettera?</span>
+              <small className="hint">Le correzioni che hai fatto si perdono: l&apos;AI ne scrive una nuova dal CV.</small>
+              <div className="add-row">
+                <button type="button" className="btn danger" onClick={() => {
+                  setAskRewrite(false);
+                  void generate();
+                }}>Sì, riscrivi</button>
+                <button type="button" className="btn ghost" autoFocus onClick={() => setAskRewrite(false)}>Annulla</button>
+              </div>
+            </div>
+          ) : (
+            <div className="add-row">
+              <span className="spacer" />
+              <button type="button" className="btn ghost" ref={rewriteButton} disabled={write.busy}
+                onClick={() => (letter?.edited || dirty ? setAskRewrite(true) : void generate())}>
+                <Icon d={ICON.refresh} /> {write.busy ? 'Sto riscrivendo…' : 'Riscrivi'}
+              </button>
+            </div>
+          )}
           <StatusText msg={save.msg} />
         </div>
       )}

@@ -969,3 +969,12 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .segmented button[aria-pressed='true'], .quick-filter[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; }
   .dot, .activity-dot { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
+
+/* A question before going on (unsaved edits): a dialog of the page, not the browser's */
+.confirm-dialog {
+  border: none; border-radius: var(--radius-lg); padding: var(--s5); max-width: min(420px, calc(100vw - 32px));
+  background: var(--panel); color: var(--text); box-shadow: var(--shadow-pop);
+}
+.confirm-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.confirm-dialog h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
+.confirm-dialog p { margin: 0 0 var(--s4); color: var(--muted); }
