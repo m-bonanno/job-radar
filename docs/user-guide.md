@@ -155,8 +155,9 @@ it summed up in one sentence, so the searches go to employers worth applying to.
 
 ## «Come arrivare»: the trip to work
 
-The trip from home to work by bus, from your area's timetables in GTFS format (what most transport companies
-publish), chosen in Impostazioni → «Autobus», or from Perugia's PDF timetables ([Transit](transit.md)); hidden when
+The trip from home to work by bus (or train, tram, metro, when the timetables have them: each ride says which), from
+your area's timetables in GTFS format (what most transport companies publish), chosen in Impostazioni → «Autobus»,
+or from Perugia's PDF timetables ([Transit](transit.md)); shown to profiles that go by bus or train, hidden when
 there are no timetables. Pick the day and the working hours; the defaults are the profile's usual hours (Profilo →
 Spostamenti).
 
@@ -276,7 +277,9 @@ wins over the `.env` file and is never shown again.
 **Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
 the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its
 company, area and licence, «non più aggiornato» when its company stopped updating it. Tick the ones you need (up to
-5: usually the town's buses, then the suburban ones or the trains) and press «Usa gli orari scelti»: they are
+5: usually the town's buses, then the suburban ones or the trains; the country's long-distance networks come last,
+and companies abroad aren't listed; if the town's buses are missing, their company hasn't published them in the
+catalogue) and press «Usa gli orari scelti»: they are
 downloaded and read in the background, and the page, the strip under the header and Stato say how far it is. Then
 the page says which timetable is in use and until when; they are checked once a week by themselves, «Aggiorna ora»
 does it at once, and «Non usare più» removes them (after a «Sicuro?»). A timetable imported by hand is named as

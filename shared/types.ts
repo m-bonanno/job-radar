@@ -877,8 +877,13 @@ export interface WalkLeg {
   meters: number;
 }
 
+/** The vehicle of a ride: the PDF timetables are buses, a GTFS feed says it per line */
+export type TransitMode = 'bus' | 'train' | 'tram' | 'metro' | 'funicular' | 'cable' | 'ferry';
+
+/** A ride on a bus, a train or another vehicle (`mode`) */
 export interface BusLeg {
   kind: 'bus';
+  mode: TransitMode;
   line: string;
   /** Route as printed in the timetable header ("Girasole_(G5/S.Mariano)-P.Italia") */
   route: string;
@@ -893,7 +898,7 @@ export interface BusLeg {
   stops: number;
   /** Stops in between where the bus stops */
   intermediate: string[];
-  /** Where to read it in the PDF ("orario urbano p. 24") */
+  /** Where to read it: the page of the PDF ("orario urbano p. 24"), or whose timetable it is ("orari di Trenord") */
   source: string;
   /** Positions of the two stops are only indicative */
   fromApproximate: boolean;

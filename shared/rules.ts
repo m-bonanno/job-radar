@@ -460,6 +460,11 @@ export function usesTravel(profile: Pick<import('./types.ts').Profile, 'travel'>
   return profile.travel ? profile.travel.modes.includes(mode) : mode === 'bus';
 }
 
+/** By bus or train: «Come arrivare» and the card's minutes come from the timetables, which can have both */
+export function usesTransit(profile: Pick<import('./types.ts').Profile, 'travel'>): boolean {
+  return usesTravel(profile, 'bus') || usesTravel(profile, 'train');
+}
+
 const plainPlace = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Town of a job's location: its first part ("Rho (MI), Lombardia" -> "rho") */

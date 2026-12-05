@@ -20,7 +20,7 @@ import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
 import { homeText } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
-import { DEFAULT_COMMUTE, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTravel } from '../../../../shared/rules.ts';
+import { DEFAULT_COMMUTE, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
 
 /**
  * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
@@ -258,9 +258,9 @@ export function ProfileView(props: {
           onRemoteArea={(remoteArea) => setDraft((d) => ({ ...d, location: { ...d.location, remoteArea } }))} />
       </div>
 
-      {transit && usesTravel(draft, 'bus') && <div className="section">
+      {transit && usesTransit(draft) && <div className="section">
         <h2>Spostamenti</h2>
-        <p className="hint">Orari di lavoro usati per calcolare gli autobus di ogni annuncio (in Dettagli, «Come arrivare»). Puoi cambiarli annuncio per annuncio.</p>
+        <p className="hint">Orari di lavoro usati per calcolare autobus e treni di ogni annuncio (in Dettagli, «Come arrivare»). Puoi cambiarli annuncio per annuncio.</p>
         <CommuteSettings commute={draft.commute ?? DEFAULT_COMMUTE} onChange={(commute) => set('commute', commute)} />
       </div>}
 

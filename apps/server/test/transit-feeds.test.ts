@@ -37,13 +37,16 @@ const catalogCsv = [HEAD,
   row({ id: 'mdb-7', box: [NaN, NaN, NaN, NaN] }),
   row({ id: 'mdb-8', provider: 'Vecchie corriere', status: 'inactive', box: [45.69, 45.71, 9.66, 9.68] }),
   row({ id: 'mdb-9', country: 'FR', region: 'Auvergne-Rhône-Alpes', town: 'Lyon', provider: 'TCL', box: [45.7, 45.8, 4.8, 4.9] }),
+  // The country's long-distance trains, and a coach company abroad whose tours reach the town
+  row({ id: 'mdb-10', provider: 'Treni nazionali', region: '', town: '', box: [37, 47, 7, 18] }),
+  row({ id: 'mdb-11', country: 'DE', region: 'Bayern', town: '', provider: 'Reisebus', box: [45, 55, 6, 13] }),
 ].join('\n');
 
 describe('the Mobility Database catalogue', () => {
   const feeds = parseCatalog(catalogCsv);
 
   it('keeps the timetables that can be downloaded from the Mobility Database without a key', () => {
-    assert.deepEqual(feeds.map((f) => f.id), ['mdb-1', 'mdb-2', 'mdb-8', 'mdb-9']);
+    assert.deepEqual(feeds.map((f) => f.id), ['mdb-1', 'mdb-2', 'mdb-8', 'mdb-9', 'mdb-10', 'mdb-11']);
     const f = feeds[0]!;
     assert.equal(f.provider, 'Bus di Esempio, urbano');
     assert.equal(f.area, 'Borgo, Lombardia');
@@ -56,9 +59,12 @@ describe('the Mobility Database catalogue', () => {
 
   it('lists the feeds around the homes, the most local first and the ones no longer updated last', () => {
     const home = { lat: 45.701, lon: 9.671 };
-    assert.deepEqual(feedsNear(feeds, [home]).map((f) => f.id), ['mdb-1', 'mdb-2', 'mdb-8']);
+    assert.deepEqual(feedsNear(feeds, [home]).map((f) => f.id), ['mdb-1', 'mdb-2', 'mdb-10', 'mdb-8']);
+    // Abroad, the wide networks of that country only (none here): not the Italian trains
     assert.deepEqual(feedsNear(feeds, [{ lat: 45.75, lon: 4.85 }]).map((f) => f.id), ['mdb-9']);
-    assert.deepEqual(feedsNear(feeds, [{ lat: 41.9, lon: 12.5 }]), []);
+    // With no local feed, the country's trains (Job Radar's homes are in Italy)
+    assert.deepEqual(feedsNear(feeds, [{ lat: 41.9, lon: 12.5 }]).map((f) => f.id), ['mdb-10']);
+    assert.deepEqual(feedsNear(feeds, [{ lat: 60, lon: 25 }]), []);
     // A home just outside a feed's area, a short walk from its stops
     assert.equal(covers(feeds[0]!.box, { lat: 45.82, lon: 9.7 }), true);
     assert.equal(covers(feeds[0]!.box, { lat: 45.9, lon: 9.7 }), false);
@@ -103,7 +109,7 @@ describe('Impostazioni → «Autobus»', async () => {
     saveProfile({ ...p, home: { address: 'Via Inventata 1, Borgo', lat: 45.701, lon: 9.671 } });
 
     const list = await call('GET', '/api/transit/catalog');
-    assert.deepEqual(list.json().feeds.map((f: { id: string }) => f.id), ['mdb-1', 'mdb-2', 'mdb-8']);
+    assert.deepEqual(list.json().feeds.map((f: { id: string }) => f.id), ['mdb-1', 'mdb-2', 'mdb-10', 'mdb-8']);
     assert.equal(list.json().feeds[0].url, undefined, 'the page gets no addresses');
     // Only the catalogue was asked for, and it says nothing about where home is
     assert.deepEqual(asked.map((a) => a.url), [CATALOG_URL]);

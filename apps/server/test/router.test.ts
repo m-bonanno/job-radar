@@ -49,6 +49,15 @@ describe('bus itineraries', () => {
     const { itineraries } = arriveBy9(net, [45, 9], [45.012, 9]);
     const best = itineraries.find((it) => it.best);
     assert.ok(best?.legs.some((l) => l.kind === 'bus'));
+    const ride = best!.legs.find((l) => l.kind === 'bus');
+    assert.deepEqual(ride && [ride.mode, ride.source], ['bus', 'orario linee notturne, pag. 1']);
+  });
+
+  it('says which vehicle a ride is and whose timetable it comes from (GTFS)', () => {
+    const net = network({ Angolo: [45.0005, 9], Porta: [45.0115, 9] }, [['R4', [['Angolo', '08:40'], ['Porta', '08:45']]]]);
+    net.trips[0] = { ...net.trips[0]!, mode: 'train', operator: 'Treni di Esempio', source: { file: 'gtfs', page: 0, block: 0, column: 0 } };
+    const ride = arriveBy9(net, [45, 9], [45.012, 9]).itineraries.find((it) => it.best)!.legs.find((l) => l.kind === 'bus');
+    assert.deepEqual(ride && [ride.mode, ride.source], ['train', 'orari di Treni di Esempio']);
   });
 
   it('offers the walk when no bus runs that day', () => {

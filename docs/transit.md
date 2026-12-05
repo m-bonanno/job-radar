@@ -14,7 +14,11 @@ when the files change (`transit/timetable.ts`).
 **Any area, from Impostazioni → «Autobus»** (#111, `transit/feeds.ts`, `transit/feedImport.ts`). «Cerca gli orari
 della zona» downloads the [Mobility Database](https://mobilitydatabase.org)'s catalogue (one CSV of every public
 transport feed it knows, by MobilityData, CC0; no account or key) and keeps, here, the GTFS feeds whose area covers
-a profile's home (widened by 3 km), the smallest areas first: the home's position never leaves the computer. Only
+a profile's home (widened by 3 km), the smallest areas first: the home's position never leaves the computer. A feed
+whose area is wider than 600 km across is a country's trains and coaches, or a company abroad with a few trips
+reaching here (coach tours, night trains): those are listed only from the home's country, the country of the
+smallest local feed covering it (Italy when there is none). Some towns' buses aren't in the catalogue at all (in
+December 2026 Bergamo's weren't), and the page says so. Only
 feeds the Mobility Database keeps a copy of, needing no key, are listed, with their company, area and licence
 (most Italian feeds give none in the catalogue: it is on the company's site). Up to 5 can be chosen (a town's buses,
 the suburban ones, the trains): they are downloaded from `files.mobilitydatabase.org` only (at most 400 MB each,
@@ -33,8 +37,11 @@ files). For one the catalogue doesn't have, download it and run
 `npm run transit:import -- --gtfs <feed.zip>` (Docker: put it in `data/` and run
 `docker compose run --rm app npm run transit:import -- --gtfs data/<feed.zip>`). Stops come with their positions;
 the kinds of day the app asks about (school or holiday weekday, Saturday, Sunday) are matched to real dates of the
-feed: a trip runs on that kind of day when its service runs on that date (`transit/gtfs.ts`). Check the feed's
-licence before using it.
+feed, from today to its end, then back from today when a kind has no date left (a feed in its last week whose only
+Tuesday is a holiday): a trip runs on that kind of day when its service runs on that date (`transit/gtfs.ts`). Each
+line's vehicle comes from its `route_type` (bus, train, tram, metro, funicular, cable car, ferry) and its company
+from `agency.txt`: «Come arrivare» shows a train as a train, with whose timetable it is. Check the feed's licence
+before using it.
 
 **Perugia (PDF).** Without a GTFS feed, the importer reads Busitalia's timetable PDFs:
 

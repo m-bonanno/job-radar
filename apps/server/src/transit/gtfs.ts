@@ -3,6 +3,7 @@ import { open } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { createInflateRaw, inflateRawSync } from 'node:zlib';
+import type { TransitMode } from '../../../../shared/types.ts';
 import type { ServiceDay, Trip } from './parse.ts';
 import type { StopLocation } from './stops.ts';
 
@@ -251,7 +252,7 @@ export function inSchoolPeriod(iso: string): boolean {
   return !(md >= '12-23' || md <= '01-06');
 }
 
-interface Service {
+export interface Service {
   weekdays: boolean[];
   start: string;
   end: string;
@@ -295,10 +296,33 @@ function runs(s: Service, iso: string): boolean {
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** The vehicle of a GTFS route_type, basic or extended; a bus when unknown (trolleybuses and coaches too) */
+export function modeOf(type: string | undefined): TransitMode {
+  const n = Number(type || NaN);
+  if (n === 2 || (n >= 100 && n < 200)) return 'train';
+  if (n === 0 || n === 5 || (n >= 900 && n < 1000)) return 'tram';
+  if (n === 1 || n === 12 || (n >= 400 && n < 500)) return 'metro';
+  if (n === 4 || n === 1000 || n === 1200) return 'ferry';
+  if (n === 7 || n === 1400) return 'funicular';
+  if (n === 6 || n === 1300) return 'cable';
+  return 'bus';
+}
+
+/** The kind of day a date is; null for a national holiday on a weekday (Sunday's service, but not a Sunday) */
+function kindOf(d: string): ServiceDay | null {
+  const md = d.slice(5);
+  const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+  if (SPECIAL.includes(md)) return 'HX';
+  if (wd === 0) return 'H';
+  if (HOLIDAYS.includes(md)) return null;
+  return `${inSchoolPeriod(d) ? 'S' : 'N'}${wd}` as ServiceDay;
+}
+
 /**
  * A real date of the feed for each kind of day: school and holiday weekdays (Monday to Saturday), Sundays,
- * the special holidays. Looked for from `today` (or the feed's start) over the feed's validity; a kind with
- * no such date in it uses the other period's date (a feed for winter only has no summer weekdays).
+ * the special holidays. Looked for from `today` (or the feed's start) over the feed's validity, then back from
+ * `today` (a feed in its last days: the only Tuesday left may be a holiday); a kind with no such date in it uses
+ * the other period's date (a feed for winter only has no summer weekdays).
  */
 export function referenceDates(all: Map<string, Service>, today: string): Map<ServiceDay, string> {
   const feedStart = [...all.values()].map((s) => s.start).sort()[0] ?? today;
@@ -307,18 +331,12 @@ export function referenceDates(all: Map<string, Service>, today: string): Map<Se
   const from = today < feedStart || today > to ? feedStart : today;
   const ref = new Map<ServiceDay, string>();
   for (let d = from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) {
-    const md = d.slice(5);
-    const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
-    if (SPECIAL.includes(md)) {
-      if (!ref.has('HX')) ref.set('HX', d);
-      continue;
-    }
-    if (wd === 0 || HOLIDAYS.includes(md)) {
-      if (wd === 0 && !ref.has('H')) ref.set('H', d);
-      continue;
-    }
-    const kind = `${inSchoolPeriod(d) ? 'S' : 'N'}${wd}` as ServiceDay;
-    if (!ref.has(kind)) ref.set(kind, d);
+    const kind = kindOf(d);
+    if (kind && !ref.has(kind)) ref.set(kind, d);
+  }
+  for (let d = addDays(from, -1), n = 0; d >= feedStart && n < 400; d = addDays(d, -1), n++) {
+    const kind = kindOf(d);
+    if (kind && !ref.has(kind)) ref.set(kind, d);
   }
   for (let wd = 1; wd <= 6; wd++) {
     const s = `S${wd}` as ServiceDay;
@@ -436,8 +454,13 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
       stops.push({ id: s.stop_id, name: (s.stop_name ?? '').trim() || s.stop_id, lat, lon });
     }
 
-    const routes = new Map<string, { short: string; long: string }>();
-    for await (const r of files.rows('routes.txt')) routes.set(r.route_id!, { short: r.route_short_name ?? '', long: r.route_long_name ?? '' });
+    const agency = await collect(files.rows('agency.txt'));
+    const agencyName = new Map(agency.map((a) => [a.agency_id ?? '', (a.agency_name ?? '').trim()]));
+    const routes = new Map<string, { short: string; long: string; mode: TransitMode; operator: string }>();
+    for await (const r of files.rows('routes.txt')) {
+      const operator = agencyName.get(r.agency_id ?? '') || (agency.length === 1 ? (agency[0]!.agency_name ?? '').trim() : '');
+      routes.set(r.route_id!, { short: r.route_short_name ?? '', long: r.route_long_name ?? '', mode: modeOf(r.route_type), operator });
+    }
     const prefix = feeds.length > 1 ? `gtfs:${id}:` : 'gtfs:';
     const trips = new Map<string, Trip>();
     for await (const t of files.rows('trips.txt')) {
@@ -452,6 +475,8 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
         days,
         validUntil: all.get(t.service_id!)?.end,
         stops: [],
+        ...(r && r.mode !== 'bus' ? { mode: r.mode } : {}),
+        ...(r?.operator ? { operator: r.operator } : {}),
         source: { file: 'gtfs', page: 0, block: 0, column: 0 },
       });
     }
@@ -469,7 +494,6 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
       times.set(st.trip_id!, list);
       if (++kept > MAX_STOP_TIMES) throw new Error('Questi orari sono troppo grandi per questo computer: scegline di più piccoli');
     }
-    const agency = await collect(files.rows('agency.txt'));
     parts.push({
       name: agency.map((a) => a.agency_name).filter(Boolean).join(', ') || 'feed GTFS',
       trips: [...trips].flatMap(([tripId, trip]) => (times.has(tripId) ? [{ trip, flat: times.get(tripId)! }] : [])),

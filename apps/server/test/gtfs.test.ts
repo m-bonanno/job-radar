@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
-import { gtfsNetwork, gtfsNetworks, inSchoolPeriod, memoryFeed, parseCsv, readFeed, zipFeed } from '../src/transit/gtfs.ts';
+import { gtfsNetwork, gtfsNetworks, inSchoolPeriod, memoryFeed, modeOf, parseCsv, readFeed, referenceDates, zipFeed } from '../src/transit/gtfs.ts';
 
 // An invented feed: one line, weekday and Sunday services, a night trip past midnight
 const dir = fileURLToPath(new URL('./fixtures/gtfs', import.meta.url));
@@ -72,6 +72,15 @@ describe('GTFS import', () => {
     assert.equal(trip('T1').validUntil, '2027-06-30');
   });
 
+  it('finds every kind of day in a feed about to end, back in the weeks it already ran', () => {
+    // Monday to Friday until Saturday 12 December 2026: its only Tuesday left is 8 December, a holiday
+    const weekdays = { weekdays: [false, true, true, true, true, true, false], start: '2026-07-26', end: '2026-12-12', added: new Set<string>(), removed: new Set<string>() };
+    const ref = referenceDates(new Map([['WK', weekdays]]), '2026-12-05');
+    assert.equal(ref.get('S1'), '2026-12-07');
+    assert.equal(ref.get('S2'), '2026-12-01');
+    assert.equal(ref.get('N2'), '2026-09-08', 'a summer Tuesday, not a school one');
+  });
+
   it('keeps stop times in order, past midnight, without stops it only passes', () => {
     assert.deepEqual(trip('T1').stops.map((s) => s.stop), ['Stazione', 'Piazza Roma', 'Via Roma (S3)']);
     assert.deepEqual(trip('T3').stops.map((s) => s.time), [23 * 60 + 50, 24 * 60 + 5, 24 * 60 + 30]);
@@ -117,6 +126,18 @@ describe('GTFS import', () => {
     assert.ok(two.trips.some((t) => t.id === 'gtfs:a:T1') && two.trips.some((t) => t.id === 'gtfs:b:T1'));
     assert.deepEqual(Object.keys(two.stops).sort(), Object.keys(net.stops).sort());
     assert.equal(two.sources.length, 2);
+  });
+
+  it('knows each line\'s vehicle and company: trains are not buses', async () => {
+    assert.equal(trip('T1').mode, undefined, 'a bus, as in the PDF timetables');
+    assert.equal(trip('T1').operator, 'Bus di Esempio, linee urbane');
+    const files = readFeed(dir);
+    files.set('agency.txt', 'agency_id,agency_name,agency_url,agency_timezone\nA1,Bus di Esempio,https://bus.example,Europe/Rome\nA2,Treni di Esempio,https://treni.example,Europe/Rome\n');
+    files.set('routes.txt', 'route_id,agency_id,route_short_name,route_long_name,route_type\nR1,A2,R4,Stazione - Via Roma,2\n');
+    const trains = await gtfsNetwork(memoryFeed(files), '2026-12-02');
+    assert.deepEqual([trains.trips[0]!.mode, trains.trips[0]!.operator], ['train', 'Treni di Esempio']);
+    assert.deepEqual(['0', '1', '2', '3', '4', '7', '11', '109', '401', '700', '900', '1400', '', 'x'].map(modeOf),
+      ['tram', 'metro', 'train', 'bus', 'ferry', 'funicular', 'bus', 'train', 'metro', 'bus', 'tram', 'funicular', 'bus', 'bus']);
   });
 
   it('says what is missing from a feed', async () => {

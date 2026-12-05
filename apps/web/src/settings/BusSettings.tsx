@@ -137,7 +137,8 @@ export function BusSettings({ go }: { go: Go }) {
           <legend>Orari che passano vicino a casa</legend>
           <small className="hint">
             Scegli quelli che servono (al massimo {MAX_FEEDS}): di solito gli autobus della città, poi quelli extraurbani
-            o i treni. In cima i più vicini.
+            o i treni. In cima i più vicini. Se l'azienda degli autobus della città non c'è, non ha messo i suoi orari
+            nel catalogo.
           </small>
           <ul className="feed-list">
             {found.map((f) => (

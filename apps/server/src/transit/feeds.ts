@@ -13,11 +13,21 @@ export const FEED_HOST = 'files.mobilitydatabase.org';
 export const MARGIN_KM = 3;
 /** At most this many feeds are listed, the most local first */
 export const MAX_LISTED = 40;
+/**
+ * A feed whose area is at most this wide (its diagonal) is a town's or a region's network. Wider ones are a
+ * country's trains and coaches, or a company abroad whose few trips reach here (a coach tour, a night train):
+ * those are listed only from the home's own country
+ */
+export const LOCAL_KM = 600;
+/** The home's country when no local feed tells it: Job Radar is for job seekers in Italy */
+const HOME_COUNTRY = 'IT';
 
 export interface CatalogFeed extends TransitFeed {
   /** The Mobility Database's copy of its latest version */
   url: string;
   box: { minLat: number; maxLat: number; minLon: number; maxLon: number };
+  /** ISO code, "" when the catalogue doesn't say */
+  country: string;
 }
 
 /** "IT" → "Italia", in Italian; the code itself when unknown */
@@ -65,6 +75,7 @@ export function parseCatalog(csv: string): CatalogFeed[] {
       inactive: r.status === 'inactive',
       url: url.href,
       box,
+      country,
     });
   }
   return feeds;
@@ -77,12 +88,27 @@ export function covers(box: CatalogFeed['box'], p: { lat: number; lon: number },
   return p.lat >= box.minLat - dLat && p.lat <= box.maxLat + dLat && p.lon >= box.minLon - dLon && p.lon <= box.maxLon + dLon;
 }
 
-/** The feeds whose area covers one of the homes, the smallest areas first (a town's buses before a region's trains) */
+/** How wide a feed's area is, in km (its diagonal) */
+export function boxKm(b: CatalogFeed['box']): number {
+  const h = (b.maxLat - b.minLat) * 111;
+  const w = (b.maxLon - b.minLon) * 111 * Math.cos((((b.minLat + b.maxLat) / 2) * Math.PI) / 180);
+  return Math.hypot(h, w);
+}
+
+/**
+ * The feeds whose area covers one of the homes, the smallest areas first (a town's buses before a region's
+ * trains): the local ones from anywhere (a home near a border), the wide ones only from the home's country, which
+ * is the smallest local feed's
+ */
 export function feedsNear(feeds: CatalogFeed[], homes: { lat: number; lon: number }[]): CatalogFeed[] {
-  const size = (b: CatalogFeed['box']) => (b.maxLat - b.minLat) * (b.maxLon - b.minLon);
-  return feeds
-    .filter((f) => homes.some((h) => covers(f.box, h)))
-    .sort((a, b) => Number(a.inactive) - Number(b.inactive) || size(a.box) - size(b.box))
+  const kept = new Set<CatalogFeed>();
+  for (const home of homes) {
+    const around = feeds.filter((f) => covers(f.box, home)).sort((a, b) => boxKm(a.box) - boxKm(b.box));
+    const country = around.find((f) => f.country && boxKm(f.box) <= LOCAL_KM)?.country ?? HOME_COUNTRY;
+    for (const f of around) if (boxKm(f.box) <= LOCAL_KM || f.country === country) kept.add(f);
+  }
+  return [...kept]
+    .sort((a, b) => Number(a.inactive) - Number(b.inactive) || boxKm(a.box) - boxKm(b.box))
     .slice(0, MAX_LISTED);
 }
 
