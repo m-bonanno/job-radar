@@ -1,14 +1,17 @@
 import { Icon, ICON } from './Icon.tsx';
 import {
-  isManage, MANAGE_LABEL, MANAGE_TABS, SEEKER_TABS, TAB_LABEL, TROUBLE_TEXT,
+  isManage, MANAGE_LABEL, MANAGE_TABS, SEEKER_TABS, TAB_LABEL, TROUBLE_TEXT, troubleTone,
   type ManageTab, type Tab, type Trouble,
 } from '../lib/nav.ts';
 
-/** The red dot of a problem; screen readers hear it as part of the tab's name ("Gestione: AI non raggiungibile") */
+/**
+ * The dot of a problem (red) or of a step still to take (amber); screen readers hear it as part of the tab's name
+ * ("Gestione: AI non raggiungibile")
+ */
 function TroubleDot({ trouble, title }: { trouble: Trouble; title?: string }) {
   const text = TROUBLE_TEXT[trouble];
   return (
-    <span className="dot bad" title={title ?? text}>
+    <span className={`dot ${troubleTone(trouble)}`} title={title ?? text}>
       <span className="sr-only">: {text}</span>
     </span>
   );
@@ -33,7 +36,10 @@ export function MainNav(props: { tab: Tab; trouble: Trouble | null; onOpen: (tab
           title={`${TAB_LABEL.settings} e ${TAB_LABEL.status}`} onClick={onManage}>
           <Icon d={ICON.gear} />
           <span className="label-wide">{MANAGE_LABEL}</span>
-          {trouble && <TroubleDot trouble={trouble} title={`${TROUBLE_TEXT[trouble]}: vedi ${TAB_LABEL.status}`} />}
+          {trouble && (
+            <TroubleDot trouble={trouble}
+              title={`${TROUBLE_TEXT[trouble]}: vedi ${troubleTone(trouble) === 'mid' ? TAB_LABEL.settings : TAB_LABEL.status}`} />
+          )}
         </button>
       )}
     </nav>
@@ -48,7 +54,8 @@ export function ManageNav(props: { tab: ManageTab; trouble: Trouble | null; onOp
       {MANAGE_TABS.map((t) => (
         <button key={t} type="button" className="tab" aria-current={tab === t ? 'page' : undefined} onClick={() => onOpen(t)}>
           {TAB_LABEL[t]}
-          {t === 'status' && trouble && <TroubleDot trouble={trouble} />}
+          {/* On the page where it is dealt with: Stato for a problem, Impostazioni for a step to take */}
+          {trouble && t === (troubleTone(trouble) === 'mid' ? 'settings' : 'status') && <TroubleDot trouble={trouble} />}
         </button>
       ))}
     </nav>

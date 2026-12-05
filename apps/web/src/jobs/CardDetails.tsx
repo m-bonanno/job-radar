@@ -4,6 +4,7 @@ import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { moreReasons } from '../lib/matches.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
@@ -60,7 +61,7 @@ export function CardDetails(props: {
 
   return (
     <div className="card-details" id={id}>
-      {(m.reasons.length > 2 || m.redFlags.length > 1) && (
+      {moreReasons(m) && (
         <Reasons name={profile.name} pros={m.reasons} cons={m.redFlags} />
       )}
 

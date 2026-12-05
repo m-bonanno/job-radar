@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SORT_LABEL, SORTS, TRUST_MIN } from '../../../../shared/rules.ts';
 import type { Profile, QuickFilter } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -17,6 +17,8 @@ export interface ToolbarFilters {
 }
 
 const MAX_KM = [5, 10, 15, 20, 30];
+/** «Candidature» has one order: the newest application first (byOrder in lib/matches.ts) */
+const BY_DATE = 'Prima le candidature più recenti';
 
 export interface Tab {
   id: View;
@@ -58,6 +60,27 @@ export function JobsToolbar(props: {
     props.inbox && f.minScore !== d.minScore,
     props.inbox && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
+  const byDate = props.view === 'applied';
+  // On a narrow phone the lists' tabs scroll sideways: the row's end fades while more of it is hidden there
+  const tabsRow = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = tabsRow.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+  useEffect(() => {
+    const el = tabsRow.current;
+    if (!el) return;
+    el.addEventListener('scroll', measure, { passive: true });
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      resized.disconnect();
+    };
+  }, [measure]);
+  // The counts change the tabs' width
+  useEffect(measure);
   const sortSelect = (
     <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
       {SORTS.map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
@@ -66,7 +89,7 @@ export function JobsToolbar(props: {
 
   return (
     <div className="toolbar">
-      <nav className="tabs" aria-label="Elenchi">
+      <nav ref={tabsRow} className={`tabs${more ? ' more' : ''}`} aria-label="Elenchi">
         {props.tabs.map((t) => (
           <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}
             aria-label={t.due && t.count ? `${t.label}, ${t.due}` : undefined}>
@@ -83,18 +106,27 @@ export function JobsToolbar(props: {
             value={props.query} onChange={(e) => props.onQuery(e.target.value)} />
         </label>
 
-        {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row */}
-        <label className="sort">
-          <span className="sr-only">Ordina</span>
-          {sortSelect}
-        </label>
+        {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row. Applications are in
+            the order they were sent, whatever is chosen: said instead of a menu that would do nothing */}
+        {byDate ? (
+          <span className="sort sort-fixed muted small">{BY_DATE}</span>
+        ) : (
+          <label className="sort">
+            <span className="sr-only">Ordina</span>
+            {sortSelect}
+          </label>
+        )}
 
         <Popover className="filters" buttonLabel={changed ? `Filtri, ${changed} attivi` : 'Filtri'}
           button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="badge">{changed}</span>}</>}>
-          <label className="field sort-field">
-            <span>Ordina</span>
-            {sortSelect}
-          </label>
+          {byDate ? (
+            <p className="field sort-field muted small">{BY_DATE}</p>
+          ) : (
+            <label className="field sort-field">
+              <span>Ordina</span>
+              {sortSelect}
+            </label>
+          )}
           <label className="field">
             <span>Tipo di lavoro</span>
             <select value={f.track} onChange={(e) => set({ track: e.target.value })}>

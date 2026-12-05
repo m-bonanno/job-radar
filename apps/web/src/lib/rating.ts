@@ -1,6 +1,7 @@
 import { AGREEMENT_MIN, personalize, RATING_REASONS, reasonsFor, SCORE_LABEL, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
 import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary, UserState } from '../api.ts';
 import { plural } from './format.ts';
+import { bucket } from './matches.ts';
 
 // «Ti piace?» on the cards and «Cosa ho imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
 // the components so it can be tested
@@ -73,12 +74,32 @@ export interface Undo {
 
 /**
  * After a card's state changed from `before` (undefined: something else on the card changed, like its workplace):
- * the toast when the posting left the list with «Non mi interessa» or «Segna come scaduto», else null. «Annulla»
- * puts a saved posting back in «Salvati», any other in «Da vedere».
+ * the toast, since every change of state takes the posting out of the list it was in (saved, applied, hidden,
+ * expired, put back), with «Annulla» to put it back where it was; null when the state stayed. An application put
+ * back and then restored keeps its date and stage (the server keeps them).
  */
 export function undoAfterChange(m: Match, before: UserState | undefined): Undo | null {
-  if (before === undefined || before === m.userState || (m.userState !== 'hidden' && m.userState !== 'expired')) return null;
-  return { m, to: before === 'saved' ? 'saved' : 'new' };
+  if (before === undefined || before === m.userState) return null;
+  return { m, to: before };
+}
+
+/** What the posting stopped being, once put back among the postings to look at */
+const LEFT: Record<UserState, string> = {
+  new: 'rimesso tra gli annunci', saved: 'tolto dai salvati', applied: 'tolto dalle candidature', hidden: 'non più nascosto',
+  expired: 'non più tra gli scaduti',
+};
+
+/** The toast's sentence (and the screen readers'): what happened to the posting, and where it is now */
+export function undoText(u: Undo, now = Date.now()): string {
+  const title = `«${u.m.title.slice(0, 60)}»`;
+  switch (u.m.userState) {
+    case 'hidden': return `${title} nascosto: lo trovi nell'archivio.`;
+    case 'expired': return `${title} scaduto: lo trovi nell'archivio.`;
+    case 'saved': return `${title} salvato: lo trovi in «Salvati».`;
+    case 'applied': return `${title} segnato tra le candidature: lo trovi in «Candidature».`;
+    default:
+      return `${title} ${LEFT[u.to]}: ${bucket(u.m, now) === 'inbox' ? 'è di nuovo in «Da vedere».' : "lo trovi nell'archivio."}`;
+  }
 }
 
 /**

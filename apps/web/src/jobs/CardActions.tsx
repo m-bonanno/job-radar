@@ -16,7 +16,9 @@ export const EXPIRED_HINT =
 
 /**
  * The actions always visible on a card: open, save, not interested (or restore); applied once saved. Once the
- * posting was opened from here (`visited`), «Segna come scaduto» for one that turned out closed.
+ * posting was opened from here (`visited`), «Ho inviato la candidatura» (as on Telegram: the step after opening it)
+ * and «Segna come scaduto» for one that turned out closed. The same words on a phone: the help texts and Telegram
+ * name them, and a voice command says what it sees.
  */
 export function CardActions({ m, onChange, visited, onVisit }: {
   m: Match; onChange: StateChange; visited: boolean; onVisit: () => void;
@@ -40,9 +42,14 @@ export function CardActions({ m, onChange, visited, onVisit }: {
           </button>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('hidden')}
             title="Non lo vedrai più tra gli annunci da vedere (lo trovi nell'archivio)">
-            <Icon d={ICON.hide} /> <span className="label-wide">Non mi interessa</span>
-            <span className="label-short" aria-hidden="true">Nascondi</span>
+            <Icon d={ICON.hide} /> Non mi interessa
           </button>
+          {visited && (
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('applied')}
+              title="Lo segui in «Candidature», e Job Radar ti ricorda di sollecitare">
+              <Icon d={ICON.check} /> Ho inviato la candidatura
+            </button>
+          )}
         </>
       ) : m.userState === 'saved' ? (
         <>
@@ -51,9 +58,15 @@ export function CardActions({ m, onChange, visited, onVisit }: {
           </button>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('new')}
             title="Togli dai salvati e rimetti tra gli annunci da vedere">
-            <Icon d={ICON.undo} /> <span className="label-wide">Togli dai salvati</span>
+            <Icon d={ICON.undo} /> Togli dai salvati
           </button>
         </>
+      ) : m.userState === 'applied' ? (
+        // Rarely needed (a mistaken click): the way an application ends is «A che punto è» → «Non è andata»
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('new')}
+          title="Toglila dalle candidature e rimetti l'annuncio tra quelli da vedere">
+          <Icon d={ICON.undo} /> Non era una candidatura
+        </button>
       ) : (
         <button type="button" className="btn" disabled={busy} onClick={() => setState('new')}
           title="Rimetti tra gli annunci da vedere">
@@ -62,8 +75,7 @@ export function CardActions({ m, onChange, visited, onVisit }: {
       )}
       {visited && canExpire(m) && (
         <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
-          <Icon d={ICON.clock} /> <span className="label-wide">Segna come scaduto</span>
-          <span className="label-short" aria-hidden="true">Scaduto?</span>
+          <Icon d={ICON.clock} /> Segna come scaduto
         </button>
       )}
       <StatusText msg={msg} />

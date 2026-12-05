@@ -9,6 +9,12 @@ import { clock, timeAgo } from './format.ts';
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
 /**
+ * More reasons or warnings than the card's first one of each: then «Dettagli» shows the whole list in their place
+ * (JobCard hides its own while open, CardDetails shows them). One rule for both, so no reason is ever left out
+ */
+export const moreReasons = (m: Pick<Match, 'reasons' | 'redFlags'>): boolean => m.reasons.length > 1 || m.redFlags.length > 1;
+
+/**
  * What an empty «Da vedere» says, from the live activity (#159): a search running (a new profile's first one starts at
  * once), when the next one is, or that no source is on, so Job Radar isn't searching at all. Without the activity yet,
  * just that there is nothing

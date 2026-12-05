@@ -71,6 +71,29 @@ describe('activity line', () => {
       'Niente in corso. Prossima ricerca alle 12:56.');
   });
 
+  it('says in amber, not red, that the AI is still to install, first, and opens where it is installed', () => {
+    const waits = line({ queue: queue({ phase: 'llm-down', total: 3, ready: 3 }), nextSearchAt: '2026-12-02T15:40:00.000Z' })!;
+    assert.equal(waits.tone, 'bad');
+    const setup = activityLine(activity({ queue: queue({ phase: 'llm-down', total: 3, ready: 3 }), searching: ['jooble'] }), true, labels, clock, 'no-ollama')!;
+    assert.deepEqual([setup.id, setup.tone, setup.text], ['setup', 'setup', "L'AI non è ancora installata: 3 annunci aspettano"]);
+    assert.match(setup.detail, /manca Ollama.*Impostazioni → «Modello AI»/);
+    // Nothing waiting yet (the first search hasn't run): still the first thing to say, never «Tutto aggiornato»
+    const first = activityLine(activity({ nextSearchAt: '2026-12-02T15:40:00.000Z' }), true, labels, clock, 'no-model')!;
+    assert.equal(first.text, "L'AI non è ancora installata");
+    assert.match(first.detail, /manca il modello/);
+    // «Stato» lists the rest after it, and no "doesn't answer" line
+    const all = activityLines(activity({ queue: queue({ phase: 'llm-down', ready: 1 }), searching: ['jooble'] }), true, labels, clock, 'no-model');
+    assert.deepEqual(all.map((l) => l.id), ['setup', 'search']);
+    // Working means it was installed since the status was read
+    assert.equal(activityLine(activity({ queue: queue({ phase: 'working', ready: 2, total: 2 }) }), true, labels, clock, 'no-model')!.id, 'queue');
+  });
+
+  it('never says all is up to date when every source is off: nothing would happen by itself', () => {
+    const off = line({ nextSearchAt: null })!;
+    assert.deepEqual([off.id, off.tone, off.text], ['nosource', 'setup', 'Nessuna fonte accesa: non cerco annunci']);
+    assert.match(off.detail, /Impostazioni → «Fonti degli annunci»/);
+  });
+
   it('says when the page lost the server, and nothing before the first data', () => {
     assert.equal(line({}, false)!.tone, 'offline');
     assert.equal(activityLine(undefined, true, labels, clock), null);
@@ -103,7 +126,7 @@ describe('activity line', () => {
     // The AI's line is the same row whether it works or stops answering
     assert.equal(line({ queue: queue({ phase: 'llm-down', total: 40, ready: 35, done: 5 }) })!.id, 'queue');
     assert.equal(line({ queue: queue({ phase: 'done', done: 40, total: 40 }) })!.id, 'done');
-    assert.equal(line({})!.id, 'idle');
+    assert.equal(line({ nextSearchAt: '2026-12-02T13:40:00.000Z' })!.id, 'idle');
     assert.equal(line({}, false)!.id, 'offline');
     const all = activityLines(activity({
       queue: queue({ phase: 'done', done: 3, total: 3 }), searching: ['jooble', 'linkedin'], companies: { done: 1, total: 2 },
@@ -121,6 +144,13 @@ describe('aiState', () => {
     assert.equal(aiState(undefined, false), 'down');
     assert.equal(aiState('working', true), 'working');
     for (const phase of ['idle', 'waiting', 'done', undefined] as const) assert.equal(aiState(phase, true), 'ready');
+  });
+
+  it('tells the AI still to install apart from a breakdown, unless the live queue shows it working', () => {
+    assert.equal(aiState('llm-down', false, 'no-ollama'), 'setup');
+    assert.equal(aiState(undefined, false, 'no-model'), 'setup');
+    assert.equal(aiState('working', true, 'no-model'), 'working');
+    assert.equal(aiState('llm-down', false, null), 'down');
   });
 });
 

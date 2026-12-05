@@ -7,9 +7,12 @@ is in Italian: words in «» are the ones on the screen.
 
 - **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
   they look for). **Impostazioni** and **Stato**, for whoever installed Job Radar, sit behind the **«Gestione»**
-  gear, which shows a red dot when something stops working.
+  gear, which shows a red dot when something stops working (it opens Stato), and an amber one for a step still to
+  take, the AI to install or every source switched off (it opens that part of Impostazioni).
 - **The strip under the header** says in one line what is running in the background (searching a source, the AI
-  reading postings, with a bar while a round of postings is evaluated). **Stato** shows everything.
+  reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «L'AI non
+  è ancora installata», «Nessuna fonte accesa». A click opens Stato, or the place in Impostazioni where that is done.
+  **Stato** shows everything.
 - **Theme:** light or dark in Impostazioni → Aspetto (per device; «auto» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
@@ -80,7 +83,8 @@ The lists:
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
-none, as «Più adatti prima»). Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
+none, as «Più adatti prima»). «Candidature» has one order, the newest application first: it says so in place of
+the menu. Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
 «Punteggio minimo», and a search box for words. The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Con indirizzo»: the workplace address, typed by you, found on the map or
 in the posting, not just the town), who hires («Azienda indicata») or what it pays («Stipendio scritto», not the
@@ -89,13 +93,18 @@ haven't rated yet («Da votare»: rating them teaches the AI). Only one of the l
 on turns the other off. Each shows how many postings it would keep. They work in every list, the archive's too.
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
-reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved.
+reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
+once the posting was opened from its card (as under a Telegram alert); on an application, «Non era una
+candidatura» puts it back among the postings (the way an application ends is «A che punto è» → «Non è andata»).
+They read the same on a phone. Every move between lists (saved, applied, hidden, expired, put back) is said at the
+bottom of the screen, with where the posting is now, and «Annulla» puts it back where it was for 20 seconds (longer
+while the pointer or the focus is on it); if that fails, the message stays and says to try again.
 
 **A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
 scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
 nothing from it, unlike «Non mi interessa». The button is in Dettagli, and next to «Apri annuncio» once the posting
-was opened from its card; an application keeps its own state. For a few seconds «Annulla» puts it back where it
-was; later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
+was opened from its card; an application keeps its own state. For a while «Annulla» puts it back where it was;
+later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
 «Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
 
 **Found by itself.** Job Radar asks freehire once a day whether its postings still in «Da vedere» or «Salvati» are
@@ -302,9 +311,14 @@ Profilo: each profile still chooses, and until then its CV stays on this compute
 key, or «Rimuovi» on the key, puts the profiles that used it back on the AI on this computer (the confirmation names
 them).
 
-**Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is happening now, each
-source with how many fitting postings it brought in the last 7 days and its next search, today and the last 7
-days, the AI, Telegram, the backups, the free limits. Start here when something seems off; then the logs
+**Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is still to do («Da
+completare»), what is happening now, each source with how many fitting postings it brought in the last 7 days and
+its next search, today and the last 7 days, the AI, Telegram, the backups, the free limits. «Da completare» holds
+the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
+there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
+source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»).
+Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
+missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
 
 **Stato → «Aggiornamenti»** says whether this is the newest Job Radar: once a day it asks GitHub the number of the

@@ -636,6 +636,12 @@ export interface SourceHealth {
 
 export type ScorerState = 'idle' | 'scoring' | 'llm-down';
 
+/**
+ * The AI isn't set up yet, which is not a breakdown: Ollama never answered here ('no-ollama': not installed, or never
+ * opened), or the AI server answers without a model to evaluate with ('no-model')
+ */
+export type AiSetup = 'no-ollama' | 'no-model';
+
 /** A source a manual search did not start, and why (Italian, shown in the UI) */
 export interface PollSkip {
   id: SourceId;
@@ -651,8 +657,12 @@ export interface PollResult {
 /** GET /api/status */
 export interface Status {
   version: string;
-  /** model: the model's name (catalog label or file); msPerPosting: median time per posting, null before 3 */
-  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null };
+  /**
+   * model: the model's name (catalog label or file), null when none is set up; msPerPosting: median time per
+   * posting, null before 3; setup: what is still to install before the AI can work (null: installed, though it
+   * may be down)
+   */
+  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null; setup: AiSetup | null };
   pending: number;
   /**
    * Limited free services: used and maximum (Brave this month, with this week's share; Adzuna today); null

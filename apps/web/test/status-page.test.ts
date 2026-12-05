@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { aiLine, steps, telegramLine } from '../src/lib/statusPage.ts';
+
+// «Stato»: the AI still to install is a step with its button, not a breakdown; Telegram is connected when the profile's
+// alerts have somewhere to go, the private chat with the bot included
+
+const profile = (chatId?: string) => ({ name: 'Alex Prova', notify: { telegram: true, minScore: 60, ...(chatId && { chatId }) } });
+
+describe('the AI in Stato', () => {
+  it('is a step to take, amber, with the way to Impostazioni → «Modello AI»', () => {
+    const ollama = aiLine('setup', 'no-ollama');
+    assert.equal(ollama.tone, 'mid');
+    assert.match(ollama.text, /^Da installare: manca Ollama/);
+    assert.deepEqual(ollama.action, { label: "Installa l'AI", tab: 'settings', section: 'modello' });
+    const model = aiLine('setup', 'no-model');
+    assert.match(model.text, /manca il modello/);
+    assert.equal(model.action?.label, 'Scarica il modello');
+  });
+
+  it('is red only when it stopped answering, with no button (it retries by itself)', () => {
+    assert.deepEqual(aiLine('down', null), { tone: 'bad', text: 'Non risponde: riprovo da solo' });
+    assert.equal(aiLine('ready', null).tone, 'good');
+    assert.equal(aiLine('working', null).tone, 'mid');
+  });
+});
+
+describe('«Da completare» at the top of Stato', () => {
+  it('lists the AI to install and every source off as steps, each with its button, and nothing once done', () => {
+    const both = steps('setup', 'no-ollama', false);
+    assert.deepEqual(both.map((l) => l.action?.section), ['modello', 'fonti']);
+    assert.match(both[0]!.text, /senza AI gli annunci si trovano ma non si valutano/);
+    assert.equal(both[1]!.text, 'Nessuna fonte di annunci è accesa, quindi Job Radar non cerca niente.');
+    assert.deepEqual(steps('ready', null, true), []);
+    // Down after it was installed is a problem («Cosa non funziona»), not a step
+    assert.deepEqual(steps('down', null, true), []);
+  });
+});
+
+describe('Telegram in Stato', () => {
+  const t = (token: boolean, configured: boolean) => ({ token, configured });
+
+  it('is connected when the alerts go to the private chat with the bot, without a channel in Impostazioni', () => {
+    const line = telegramLine(t(true, false), profile('123456789'));
+    assert.equal(line.tone, 'good');
+    assert.equal(line.text, 'Collegato: gli avvisi di Alex Prova arrivano nella chat privata con il bot.');
+    assert.equal(telegramLine(t(true, false), profile('@canale_prova')).text, 'Collegato: gli avvisi di Alex Prova arrivano nel canale scelto nel Profilo.');
+    assert.deepEqual(telegramLine(t(true, true), profile()), { tone: 'good', text: 'Collegato' });
+  });
+
+  it('says what is missing, with the way there: the bot in Impostazioni, the chat in the Profilo', () => {
+    const none = telegramLine(t(false, false), profile());
+    assert.deepEqual([none.tone, none.action?.section], ['', 'telegram']);
+    const nowhere = telegramLine(t(true, false), profile());
+    assert.equal(nowhere.tone, 'mid');
+    assert.deepEqual(nowhere.action, { label: 'Scegli dove nel Profilo', tab: 'profile', section: 'avvisi' });
+    assert.deepEqual(telegramLine(t(true, false)).action?.section, 'telegram');
+  });
+});

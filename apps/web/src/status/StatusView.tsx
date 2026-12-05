@@ -9,6 +9,8 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
+import type { Go } from '../lib/sections.ts';
+import { aiLine, steps, telegramLine, type StatusLine } from '../lib/statusPage.ts';
 import { type InstallView, updateView } from '../lib/updates.ts';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
@@ -52,20 +54,28 @@ const STATE_DOT: Record<SourceHealth['state'], string> = {
 /** The note's colour: amber for a pause or a partial run, red for a source that fails */
 const NOTE_TONE: Partial<Record<SourceHealth['state'], string>> = { paused: 'mid', partial: 'mid', failing: 'bad' };
 
-/** The AI's line and dot, the same rule as the strip's (the live queue first) */
-const AI_TEXT: Record<ReturnType<typeof aiState>, string> = {
-  down: 'Non risponde: riprovo da solo', working: 'Sta valutando gli annunci', ready: 'Pronta',
-};
-const AI_DOT: Record<ReturnType<typeof aiState>, string> = { down: 'bad', working: 'mid', ready: 'good' };
+/** A line of «Stato» with its dot, and the button to where its step is taken */
+function Line({ line, go }: { line: StatusLine; go: Go }) {
+  return (
+    <p className="small">
+      <span className={`dot ${line.tone}`} aria-hidden="true" /> {line.text}
+      {line.action && (
+        <>
+          {' '}<button type="button" className="link" onClick={() => go(line.action!.tab, line.action!.section)}>{line.action.label}</button>
+        </>
+      )}
+    </p>
+  );
+}
 
-function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll: () => void }) {
+function SourceRow({ s, busy, onPoll, go }: { s: SourceStatus; busy: boolean; onPoll: () => void; go: Go }) {
   const { state, label, note } = s.health;
   // Whether a source is worth keeping on: the postings it brought lately that fit, not how many it finds
   const fits = `Adatti negli ultimi 7 giorni: ${s.fitsWeek}`;
   // A source searching now says so in its label («Sta cercando…»); one switched off only when it brought some
+  const settings = state === 'off' || state === 'nokey';
   const facts = state === 'searching' ? fits
-    : state === 'off' ? `Spenta: si accende in Impostazioni.${s.fitsWeek ? ` ${fits}.` : ''}`
-    : state === 'nokey' ? `Manca la chiave: si mette in Impostazioni.${s.fitsWeek ? ` ${fits}.` : ''}`
+    : settings ? (s.fitsWeek ? `${fits}.` : '')
     : s.lastRunAt
       ? `${fits} · ultima ricerca ${timeAgo(s.lastRunAt)}`
         + `${s.nextRunAt ? ` · prossima ${when(s.nextRunAt)}` : ''} (${every(s.pollMinutes)})`
@@ -77,6 +87,14 @@ function SourceRow({ s, busy, onPoll }: { s: SourceStatus; busy: boolean; onPoll
         <span className={`dot ${STATE_DOT[state]}`} aria-hidden="true" />
         <span className="small">{label}</span>
       </div>
+      {settings && (
+        // The label beside the name already says off or without its key: here the way to change it
+        <p className="small source-facts">
+          <button type="button" className="link" onClick={() => go('settings', 'fonti')}>
+            {state === 'off' ? 'Si accende in Impostazioni' : 'La chiave si mette in Impostazioni'}
+          </button>
+        </p>
+      )}
       {facts && <p className="muted small source-facts">{facts}</p>}
       {note && (
         <div className={`source-note ${NOTE_TONE[state] ?? ''} small`}>
@@ -194,7 +212,7 @@ export function StatusView(props: {
   profile?: Profile;
   profilesCount: number;
   onRefresh: () => void;
-  go: (tab: 'settings' | 'profile') => void;
+  go: Go;
 }) {
   const { status, activity, live, profile, profilesCount, onRefresh, go } = props;
   const { busy, msg, run } = useAction();
@@ -219,11 +237,14 @@ export function StatusView(props: {
   });
 
   const current = activity ?? status.activity;
-  const now = activityLines(current, live, SOURCE_LABEL, clock);
+  const setup = status.llm.setup;
+  const now = activityLines(current, live, SOURCE_LABEL, clock, setup);
   const { today, week } = status.recent;
   const quietToday = today.found === 0 && today.evaluated === 0;
   const notify = profile?.notify;
-  const ai = aiState(current.queue.phase, status.llm.healthy);
+  const ai = aiState(current.queue.phase, status.llm.healthy, setup);
+  const aiNow = aiLine(ai, setup);
+  const todo = steps(ai, setup, status.sources.some((s) => s.enabled));
 
   return (
     <section className="status" aria-labelledby="status-title">
@@ -231,12 +252,31 @@ export function StatusView(props: {
         <h2 id="status-title">Stato</h2>
       </div>
 
-      {status.problems.length > 0 ? (
+      {status.problems.length > 0 && (
         <div className="problems" role="alert">
           <h3>Cosa non funziona</h3>
           <ul>{status.problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
-      ) : ai !== 'down' && (
+      )}
+      {todo.length > 0 && (
+        // Steps still to take, not breakdowns: each with the way to where it is done
+        <div className="steps">
+          <h3>Da completare</h3>
+          <ul>
+            {todo.map((l) => (
+              <li key={l.text}>
+                {l.text}
+                {l.action && (
+                  <>
+                    {' '}<button type="button" className="btn" onClick={() => go(l.action!.tab, l.action!.section)}>{l.action.label}</button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {status.problems.length === 0 && todo.length === 0 && ai !== 'down' && (
         // The AI is a problem only after half an hour with postings waiting; until then its section says it
         <p className="all-good"><span className="dot good" aria-hidden="true" /> Tutto funziona: fonti, AI e avvisi rispondono.</p>
       )}
@@ -267,7 +307,7 @@ export function StatusView(props: {
             </div>
             <StatusText msg={msg} />
             <ul className="sources">
-              {status.sources.map((s) => <SourceRow key={s.id} s={s} busy={busy} onPoll={() => void poll(s.id)} />)}
+              {status.sources.map((s) => <SourceRow key={s.id} s={s} busy={busy} onPoll={() => void poll(s.id)} go={go} />)}
             </ul>
           </div>
         </div>
@@ -293,14 +333,18 @@ export function StatusView(props: {
 
           <div className="section">
             <h3>AI</h3>
-            <p className="small"><span className={`dot ${AI_DOT[ai]}`} aria-hidden="true" /> {AI_TEXT[ai]}</p>
+            <Line line={aiNow} go={go} />
             {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}
-            <p className="small muted">
-              {status.llm.msPerPosting !== null
-                ? `Circa ${Math.max(1, Math.round(status.llm.msPerPosting / 1000))} secondi per annuncio.`
-                : 'La velocità si vede dopo i primi annunci.'}
-            </p>
-            <button type="button" className="link small" onClick={() => go('settings')}>Cambia modello in Impostazioni</button>
+            {ai !== 'setup' && (
+              <>
+                <p className="small muted">
+                  {status.llm.msPerPosting !== null
+                    ? `Circa ${Math.max(1, Math.round(status.llm.msPerPosting / 1000))} secondi per annuncio.`
+                    : 'La velocità si vede dopo i primi annunci.'}
+                </p>
+                <button type="button" className="link small" onClick={() => go('settings', 'modello')}>Cambia modello in Impostazioni</button>
+              </>
+            )}
             {status.cloudAi.length > 0 && (
               <>
                 <h4>AI su internet</h4>
@@ -317,10 +361,7 @@ export function StatusView(props: {
 
           <div className="section">
             <h3>Telegram</h3>
-            <p className="small">
-              <span className={`dot ${status.telegram.configured ? 'good' : ''}`} aria-hidden="true" />{' '}
-              {status.telegram.configured ? 'Collegato' : 'Non collegato: token e canale si mettono in Impostazioni.'}
-            </p>
+            <Line line={telegramLine(status.telegram, profile)} go={go} />
             {profile && notify && (notify.telegram ? (
               <>
                 <p className="small">
@@ -334,7 +375,7 @@ export function StatusView(props: {
             ) : (
               <p className="small muted">
                 Avvisi spenti per {profile.name}:{' '}
-                <button type="button" className="link" onClick={() => go('profile')}>si accendono nel Profilo</button>.
+                <button type="button" className="link" onClick={() => go('profile', 'avvisi')}>si accendono nel Profilo</button>.
               </p>
             ))}
             {status.telegram.buttonsNote && <p className="small mid">{status.telegram.buttonsNote}</p>}

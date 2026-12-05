@@ -63,7 +63,9 @@ stay a week among that run's artifacts.
   on a Mac, WebKitGTK on Linux (a dependency of the `.deb`, inside the AppImage). If the window can't be made, the
   page opens in the browser instead. The window has no title bar of the system's: the page's header is it, with the
   Mac's three buttons at its left, or, on Windows and Linux, the page's own buttons at its right (in the theme of
-  Impostazioni → Aspetto); the header moves the window, and on Windows and Linux the window's edges resize it.
+  Impostazioni → Aspetto); the header moves the window, and on Windows and Linux the window's edges resize it. The
+  text grows and shrinks as in a browser: Ctrl + and Ctrl − (Cmd on a Mac), or Ctrl and the mouse wheel; Ctrl 0 goes
+  back to normal. The page also follows the text size chosen in the system.
 - **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
   it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
 - **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
@@ -73,8 +75,11 @@ stay a week among that run's artifacts.
   `server.log`, is in its `logs` folder on Linux, in `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and
   in `~/Library/Logs/io.github.m-bonanno.job-radar` on a Mac.
 - **It starts with the computer** from the first time it is opened, without opening the window: the searches and the
-  alerts need it running. «Avvia con il computer» in the tray turns that off, and the choice stays.
-- **Opened again** while it runs, it brings its window forward. If the port is taken (by Job Radar in Docker, for
+  alerts need it running. «Avvia con il computer» in the tray turns that off, and the choice stays. While it is on,
+  the entry is written again at every start, so it names the app where it is now (first opened from the Mac's disk
+  image, or an AppImage moved since).
+- **Opened again** while it runs, it brings its window forward; asked for while the server is still starting (the
+  tray, opening it again), the window opens as soon as the server answers. If the port is taken (by Job Radar in Docker, for
   instance), it says so and closes; `PORT` in its `.env` moves it.
 - **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
   of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
@@ -87,7 +92,16 @@ stay a week among that run's artifacts.
 - **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
   and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
   and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the
-  files stay in their folder.
+  files stay in their folder. They are personal: the CVs, the profiles with the home's position, the database and
+  its copies, the `.env` with the Telegram token and the keys, and the sealed keys with the file that opens them. To
+  remove them too, after uninstalling:
+  - Linux: `rm -rf ~/.local/share/io.github.m-bonanno.job-radar ~/.config/io.github.m-bonanno.job-radar`
+  - Mac: `rm -rf ~/Library/Application\ Support/io.github.m-bonanno.job-radar ~/Library/Logs/io.github.m-bonanno.job-radar`
+    (and the window's storage, `~/Library/WebKit/io.github.m-bonanno.job-radar`)
+  - Windows: delete the `io.github.m-bonanno.job-radar` folders in `%APPDATA%` and `%LOCALAPPDATA%`
+
+  Ollama and its models are a program of their own: `ollama rm <model>` deletes a model (`ollama list` names them),
+  and Ollama is uninstalled like any program.
 
 **Building it:** Rust 1.95 or later, Node 24.7 or later (from nodejs.org or a Linux package: its binary goes into the
 app), the Tauri CLI (`npm ci --prefix apps/desktop`) and, on Linux,
