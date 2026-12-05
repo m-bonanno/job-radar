@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
-  api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type Person, type SettingSource, type SettingsUpdate,
+  api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type DesktopApp, type Person, type SettingSource, type SettingsUpdate,
   type TelegramChat,
 } from '../api.ts';
 import { BusSettings } from './BusSettings.tsx';
+import { DesktopAppSettings } from './DesktopApp.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -13,6 +14,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
 import { SectionIndex } from '../components/SectionIndex.tsx';
+import { inAppWindow } from '../lib/desktopWindow.ts';
 import { settingsIndex, type Go } from '../lib/sections.ts';
 
 /** «qui», «nel file .env», or both when the parts of a key come from different places */
@@ -263,8 +265,12 @@ function useTelegramChats(enabled: boolean) {
 
 /** Keys and switches: the AI model, job sources, Telegram, companies */
 /** `me`: who is signed in (AUTH_MODE=household; then «Persone» is here too), null without sign-in */
-export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; go: Go; me?: Person | null }) {
+export function SettingsView(props: {
+  lanUrls: string[]; onChanged: () => void; go: Go; me?: Person | null; desktop?: DesktopApp | null;
+}) {
   const { lanUrls, onChanged, go } = props;
+  // Only in the app's own window: from a phone the app can't be started again
+  const desktop = inAppWindow() ? (props.desktop ?? null) : null;
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
   const freehire = useAction(6000);
@@ -287,7 +293,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
 
   return (
     <div className="indexed">
-    <SectionIndex entries={settingsIndex(Boolean(props.me))} label="Sezioni di Impostazioni" />
+    <SectionIndex entries={settingsIndex(Boolean(props.me), Boolean(desktop))} label="Sezioni di Impostazioni" />
     <section className="page" aria-label="Impostazioni">
       <div className="section" id="modello">
         <h2>Modello AI</h2>
@@ -506,6 +512,8 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
       </div>
 
       {props.me && <People me={props.me} />}
+
+      {desktop && <DesktopAppSettings desktop={desktop} />}
 
       <ThemeChoice />
     </section>
