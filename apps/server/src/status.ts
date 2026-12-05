@@ -69,8 +69,8 @@ export async function currentStatus(): Promise<Status> {
       };
     }),
     problems: [
-      ...currentProblems(Date.now(), setup).map((p) => p.text),
-      ...cloud.flatMap((c) => (c.problem ? [`AI su internet di ${c.name}: ${c.problem}`] : [])),
+      ...currentProblems(Date.now(), setup).map(({ text, detail, action }) => ({ text, ...(detail && { detail }), ...(action && { action }) })),
+      ...cloud.flatMap((c) => (c.problem ? [{ text: `AI su internet di ${c.name}: ${c.problem}` }] : [])),
     ],
     backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),
     lanUrls: lanUrls(),

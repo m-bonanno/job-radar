@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { installView, updateView } from '../src/lib/updates.ts';
+import { installView, newerVersion, updateView } from '../src/lib/updates.ts';
 import type { UpdateInstall, UpdateStatus } from '../src/api.ts';
 
 // «Aggiornamenti» in Stato (#58): the newest version, its notes and how to update this copy (lib/updates.ts), and the
@@ -32,6 +32,16 @@ async function section(u: UpdateStatus, version = '1.2.3') {
   const { Updates } = await import('../src/status/StatusView.tsx');
   return load(renderToStaticMarkup(createElement(Updates, { update: u, version })));
 }
+
+describe('a newer version to install (the gear and the top of Stato, #160)', () => {
+  it('is the latest one when newer, never for a development build or with the check off', () => {
+    assert.equal(newerVersion(update()), '1.3.0');
+    assert.equal(newerVersion(update({ newer: false })), null);
+    assert.equal(newerVersion(update({ devBuild: true })), null);
+    assert.equal(newerVersion(update({ enabled: false })), null);
+    assert.equal(newerVersion(update({ latest: null, newer: false })), null);
+  });
+});
 
 describe('«Aggiornamenti»', () => {
   it('says a newer version is out, links its notes and gives the command to update', async () => {

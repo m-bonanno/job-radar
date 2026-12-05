@@ -179,7 +179,10 @@ export type ApiRoute = keyof ApiRoutes;
 
 /** What a failed call answers, in Italian for the UI */
 export interface ApiError {
+  /** What went wrong, in plain words (Italian) */
   error: string;
+  /** The error as it came (the AI's, Telegram's): behind «Dettagli tecnici», for whoever reports it */
+  detail?: string;
   /** AUTH_MODE=household: nobody is signed in (or the session ended): the sign-in screen comes back */
   signIn?: true;
 }

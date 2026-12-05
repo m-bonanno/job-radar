@@ -71,6 +71,15 @@ export function steps(state: AiState, setup: AiSetup | null, sourcesOn: boolean,
   return list;
 }
 
+/** A newer Job Radar out (newerVersion): a step at the top of «Stato», to its «Aggiornamenti» (#160) */
+export function updateStep(version: string | null): StatusLine | null {
+  if (!version) return null;
+  return {
+    tone: 'mid', text: `È uscita la versione ${version} di Job Radar.`,
+    action: { label: 'Aggiorna', tab: 'status', section: 'aggiornamenti' },
+  };
+}
+
 /**
  * Telegram in «Stato», for the profile on screen: connected when its alerts have somewhere to go (its own chat or
  * channel, else the channel of Impostazioni), and what is missing otherwise

@@ -103,7 +103,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `pipeline.ts` | Polling, the scorer loop, alerts, daily maintenance, the activity strip |
 | `progress.ts` | The AI's rounds, for the progress bar (pure) |
 | `status.ts` | What «Stato» shows |
-| `health.ts` | Problems for Stato, Telegram warnings, the off period, weekly summary |
+| `health.ts` | Problems for Stato (in plain words, with the raw error and the button to where each is fixed), Telegram warnings, the off period, weekly summary |
 | `events.ts` | Server-Sent Events: `broadcast()` to every open page that may know (each person only about their own profiles) |
 | `db.ts` | Re-exports `db/` |
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
@@ -126,6 +126,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `cloudAi.ts` | A profile's AI on the internet: where its requests go, whether they can go now (paused after a key error), the calls and their cost |
 | `claude.ts` | Claude through the official `@anthropic-ai/sdk`: the request (structured outputs, prompt cache, no reasoning pass where it can), its answer and errors, the key check |
 | `aiErrors.ts` | The AI's errors: passing (`LlmTransientError`) and the key's (`CloudKeyError`) |
+| `plainError.ts` | A failed action in plain words for the reply (`failure`, `telegramPlain`), the error as it came in `detail` |
 | `secretBox.ts` | Secrets sealed in the database (AES-256-GCM) by a key file in `private/` |
 | `judge.ts` | Evidence + LLM + fixed rules (anonymous postings, apprenticeships, text aimed at the AI) = the fit; then what the ratings taught, under the rules (`tasteMove`) |
 | `rater.ts` | Recognizes text in a posting aimed at an automatic rater |
@@ -178,7 +179,7 @@ the demo on invented data.
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram, which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
-| `status/` | Stato («Distanze e posizioni» included) and the AI model |
+| `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
