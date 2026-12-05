@@ -131,6 +131,9 @@ struct Server {
     input: Mutex<Option<ChildStdin>>,
     /// Set when the app quits: the server stopping then is expected
     quitting: AtomicBool,
+    /// Set when the page asked for the server to start again (a setting of the .env changed, #163): it stopping then
+    /// is expected, and it starts again at once
+    restarting: AtomicBool,
     /// Set once the page answered: from then on the tray and a second launch open it
     ready: AtomicBool,
     /// Set while an update is under way: a second ask waits for it
@@ -289,6 +292,8 @@ enum Ask {
     Update,
     Autostart(bool),
     Quit,
+    /// Start the server again: Impostazioni changed its .env («Dal telefono»)
+    Restart,
     Open(Folder),
     /// Why its database couldn't be opened, said before it stops (#163)
     Failed(Failure),
@@ -354,6 +359,7 @@ fn ask_of(line: &[u8]) -> Option<Ask> {
         b"autostart on" => Ask::Autostart(true),
         b"autostart off" => Ask::Autostart(false),
         b"quit" => Ask::Quit,
+        b"restart" => Ask::Restart,
         b"open data" => Ask::Open(Folder::Data),
         b"open backups" => Ask::Open(Folder::Backups),
         _ => Ask::Unknown,
@@ -381,6 +387,11 @@ fn relay(app: AppHandle, output: ChildStdout, mut log: File) {
                 Some(Ask::Quit) => {
                     let app = app.clone();
                     thread::spawn(move || quit_app(&app));
+                }
+                // On a thread of its own, as quitting: stopping the server waits for it
+                Some(Ask::Restart) => {
+                    let app = app.clone();
+                    thread::spawn(move || restart_server(&app));
                 }
                 Some(Ask::Open(folder)) => open_folder(&app, &folder),
                 Some(Ask::Failed(failure)) => {
@@ -554,16 +565,36 @@ fn running(server: &Server) -> bool {
     }
 }
 
-/// Stops the server: its input closes and it stops by itself (index.ts), or it is stopped after STOP_TIMEOUT
+/// Stops the server for good: the app quits
 fn stop_server(server: &Server) {
     server.quitting.store(true, Ordering::SeqCst);
+    stop_child(server);
+}
+
+/// The page changed the .env («Dal telefono»): the server stops, and supervise starts it again, which reads it afresh
+fn restart_server(app: &AppHandle) {
+    let Some(server) = app.try_state::<Server>() else { return };
+    if !server.restarting.swap(true, Ordering::SeqCst) {
+        stop_child(&server);
+    }
+}
+
+/// The server's input closes and it stops by itself (index.ts), or it is stopped after STOP_TIMEOUT. Only the server
+/// running now: after a restart supervise may start the next one before this sees the first one gone, and that one
+/// is left alone
+fn stop_child(server: &Server) {
+    let Some(pid) = server.child.lock().unwrap().as_ref().map(|c| c.id()) else { return };
     drop(server.input.lock().unwrap().take());
+    let same = || server.child.lock().unwrap().as_ref().is_some_and(|c| c.id() == pid);
     let deadline = Instant::now() + STOP_TIMEOUT;
-    while running(server) {
+    while same() && running(server) {
         if Instant::now() >= deadline {
-            if let Some(mut child) = server.child.lock().unwrap().take() {
-                let _ = child.kill();
-                let _ = child.wait();
+            let mut child = server.child.lock().unwrap();
+            if child.as_ref().is_some_and(|c| c.id() == pid) {
+                if let Some(mut child) = child.take() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
             }
             return;
         }
@@ -1082,6 +1113,7 @@ fn supervise(app: AppHandle, open_when_ready: bool) {
                         }
                     }
                     Start::Stopped if server.quitting.load(Ordering::SeqCst) => return,
+                    Start::Stopped if server.restarting.swap(false, Ordering::SeqCst) => continue,
                     Start::Stopped => {
                         if start_failed(&app, &server, "Job Radar si è fermato mentre partiva.", from) {
                             continue;
@@ -1099,6 +1131,10 @@ fn supervise(app: AppHandle, open_when_ready: bool) {
             }
             if server.quitting.load(Ordering::SeqCst) {
                 return;
+            }
+            // Asked by the page: started again at once, the window left as it is (the page comes back by itself)
+            if server.restarting.swap(false, Ordering::SeqCst) {
+                continue;
             }
             if started.elapsed() < RESTART_AFTER {
                 if start_failed(&app, &server, "Job Radar si è fermato poco dopo essere partito.", from) {
@@ -1134,6 +1170,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         child: Mutex::new(None),
         input: Mutex::new(None),
         quitting: AtomicBool::new(false),
+        restarting: AtomicBool::new(false),
         ready: AtomicBool::new(false),
         updating: AtomicBool::new(false),
         opening: AtomicBool::new(false),
@@ -1423,6 +1460,7 @@ mod tests {
         assert_eq!(ask_of(b"@job-radar-shell autostart on\n"), Some(Ask::Autostart(true)));
         assert_eq!(ask_of(b"@job-radar-shell autostart off\r\n"), Some(Ask::Autostart(false)));
         assert_eq!(ask_of(b"@job-radar-shell quit\n"), Some(Ask::Quit));
+        assert_eq!(ask_of(b"@job-radar-shell restart\n"), Some(Ask::Restart));
         assert_eq!(ask_of(b"@job-radar-shell open data\n"), Some(Ask::Open(Folder::Data)));
         assert_eq!(ask_of(b"@job-radar-shell open backups\n"), Some(Ask::Open(Folder::Backups)));
         assert_eq!(ask_of(b"@job-radar-shell open /etc\n"), Some(Ask::Unknown));

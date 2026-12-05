@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
+import { dirname } from 'node:path';
+import { parseEnv } from 'node:util';
 import { PassThrough } from 'node:stream';
 import { after, describe, it } from 'node:test';
 
@@ -15,7 +18,9 @@ process.env.UI_PASSWORD = 'prova-segreta-lunga';
 const { buildApp } = await import('../src/app.ts');
 const { addClient } = await import('../src/events.ts');
 const { shell, shellSaid, listenToShell } = await import('../src/updates.ts');
-const { autostartAsk, desktopApp, desktopSaid, openAsk, QUIT_ASK } = await import('../src/desktop.ts');
+const { autostartAsk, desktopApp, desktopSaid, handPickedHost, openAsk, QUIT_ASK, RESTART_ASK } = await import('../src/desktop.ts');
+const { ENV_FILE } = await import('../src/config.ts');
+const { envValue, withSettings } = await import('../src/envFile.ts');
 
 const asked: string[] = [];
 shell.ask = (line) => void asked.push(line);
@@ -44,7 +49,7 @@ after(() => closePage());
 
 describe('«Avvia con il computer» in Impostazioni', () => {
   it('is unknown until the app says', () => {
-    assert.deepEqual(desktopApp(), { startsWithComputer: null });
+    assert.deepEqual(desktopApp(), { startsWithComputer: null, phone: false, phonePassword: true });
   });
 
   it('asks the app on a line of its own', async () => {
@@ -65,16 +70,16 @@ describe('«Avvia con il computer» in Impostazioni', () => {
     heard.length = 0;
     input.write('autostart on\r\n');
     await new Promise((r) => setImmediate(r));
-    assert.deepEqual(desktopApp(), { startsWithComputer: true });
+    assert.deepEqual(desktopApp(), { startsWithComputer: true, phone: false, phonePassword: true });
     assert.deepEqual(heard, ['status']);
     // The same again changes nothing; lines that aren't its own are left to the others
     input.write('autostart on\nautostart maybe\nautostart off now\nupdate none\n');
     await new Promise((r) => setImmediate(r));
-    assert.deepEqual(desktopApp(), { startsWithComputer: true });
+    assert.deepEqual(desktopApp(), { startsWithComputer: true, phone: false, phonePassword: true });
     assert.deepEqual(heard, ['status', 'update']);
     input.write('autostart off\n');
     await new Promise((r) => setImmediate(r));
-    assert.deepEqual(desktopApp(), { startsWithComputer: false });
+    assert.deepEqual(desktopApp(), { startsWithComputer: false, phone: false, phonePassword: true });
     input.end();
   });
 });
@@ -114,5 +119,82 @@ describe('«Apri la cartella dei dati» and «… delle copie»', () => {
     });
     assert.equal(phone.statusCode, 403);
     assert.equal(asked.length, 2);
+  });
+});
+
+describe('«Dal telefono» in the desktop app', () => {
+  it('writes a password so the .env reads it back the same, whatever it holds', () => {
+    for (const password of ['semplice-e-lunga', 'con # e spazi in mezzo', `l'apostrofo`, 'le "virgolette"', 'il `segno`',
+      String.raw`una \n che non va a capo`, `l'apostrofo e le "virgolette"`, `l'apostrofo e il ${'`'}segno${'`'}`, '=uguale=']) {
+      const value = envValue(password);
+      assert.ok(value, password);
+      assert.equal(parseEnv(withSettings('#UI_PASSWORD=\n', { UI_PASSWORD: value })).UI_PASSWORD, password);
+    }
+    assert.equal(envValue('tutti e tre: \' " `'), null);
+    assert.equal(envValue('a\ncapo'), null);
+  });
+
+  it('changes only its lines: on under its explanation, off behind a #, the rest as it was', () => {
+    const template = '# Impostazioni avanzate\n\n# --- Dal telefono ---\n#HOST=0.0.0.0\n#UI_PASSWORD=\n\n#PORT=4318\nLLM_BASE_URL=http://127.0.0.1:11434\n';
+    const on = withSettings(template, { HOST: "'0.0.0.0'", UI_PASSWORD: "'una-password-lunga'" });
+    assert.equal(on, "# Impostazioni avanzate\n\n# --- Dal telefono ---\nHOST='0.0.0.0'\nUI_PASSWORD='una-password-lunga'\n\n#PORT=4318\nLLM_BASE_URL=http://127.0.0.1:11434\n");
+    const off = withSettings(on, { HOST: null });
+    assert.match(off, /^#HOST='0\.0\.0\.0'$/m);
+    assert.match(off, /^UI_PASSWORD='una-password-lunga'$/m, 'the password stays for next time');
+    assert.deepEqual(parseEnv(off), { UI_PASSWORD: 'una-password-lunga', LLM_BASE_URL: 'http://127.0.0.1:11434' });
+    // A key set twice keeps one line; a key nowhere comes at the end; an empty file gets its line
+    assert.equal(withSettings('HOST=a\nHOST=b\n', { HOST: 'c' }), 'HOST=c\n#HOST=b\n');
+    assert.equal(withSettings('PORT=4318\n', { HOST: 'x' }), 'PORT=4318\nHOST=x\n');
+    assert.equal(withSettings('', { HOST: 'x' }), 'HOST=x\n');
+    assert.equal(withSettings('HOSTNAME=pc\n', { HOST: null }), 'HOSTNAME=pc\n');
+  });
+
+  it('leaves an address written by hand alone: the app\'s window goes there', () => {
+    for (const host of ['0.0.0.0', '::', '127.0.0.1', '::1', 'localhost']) assert.equal(handPickedHost(host), false, host);
+    assert.equal(handPickedHost('192.168.1.20'), true);
+  });
+
+  it('opens Job Radar to the phone with a password, and the app starts it again', async () => {
+    assert.equal(dirname(ENV_FILE), process.env.JOB_RADAR_HOME, 'a scratch .env, never the repository\'s');
+    mkdirSync(dirname(ENV_FILE), { recursive: true });
+    writeFileSync(ENV_FILE, '# --- Dal telefono ---\n#HOST=0.0.0.0\n#UI_PASSWORD=\n');
+    asked.length = 0;
+    const short = await app.inject({ method: 'PUT', url: '/api/desktop/phone', payload: { on: true, password: 'corta' }, ...local });
+    assert.equal(short.statusCode, 400);
+    assert.match(short.json<{ error: string }>().error, /almeno 10 caratteri/);
+    const spaced = await app.inject({ method: 'PUT', url: '/api/desktop/phone', payload: { on: true, password: ' con uno spazio' }, ...local });
+    assert.equal(spaced.statusCode, 400);
+    assert.deepEqual(asked, [], 'nothing written, nothing restarted');
+
+    const on = await app.inject({ method: 'PUT', url: '/api/desktop/phone', payload: { on: true, password: "l'altra password" }, ...local });
+    assert.equal(on.statusCode, 200, on.body);
+    assert.deepEqual(on.json(), { restarting: true });
+    assert.deepEqual(asked, [RESTART_ASK]);
+    assert.equal(RESTART_ASK, '@job-radar-shell restart\n');
+    assert.deepEqual(parseEnv(readFileSync(ENV_FILE, 'utf8')), { HOST: '0.0.0.0', UI_PASSWORD: "l'altra password" });
+    if (process.platform !== 'win32') assert.equal(statSync(ENV_FILE).mode & 0o777, 0o600);
+    assert.equal(existsSync(`${ENV_FILE}.new`), false);
+
+    // Off: the network closed, the password kept; on again without one: the one set before (UI_PASSWORD here)
+    const off = await app.inject({ method: 'PUT', url: '/api/desktop/phone', payload: { on: false }, ...local });
+    assert.equal(off.statusCode, 200, off.body);
+    assert.deepEqual(parseEnv(readFileSync(ENV_FILE, 'utf8')), { UI_PASSWORD: "l'altra password" });
+    const again = await app.inject({ method: 'PUT', url: '/api/desktop/phone', payload: { on: true, password: '' }, ...local });
+    assert.equal(again.statusCode, 200, again.body);
+    assert.deepEqual(parseEnv(readFileSync(ENV_FILE, 'utf8')), { HOST: '0.0.0.0', UI_PASSWORD: "l'altra password" });
+    assert.equal(asked.length, 3);
+  });
+
+  it('is changed only from this computer, never from the phone it opens to', async () => {
+    asked.length = 0;
+    const phone = await app.inject({
+      method: 'PUT', url: '/api/desktop/phone', payload: { on: false }, remoteAddress: '192.168.1.50',
+      headers: { host: '127.0.0.1:4317', authorization: `Basic ${Buffer.from('chiunque:prova-segreta-lunga').toString('base64')}` },
+    });
+    assert.equal(phone.statusCode, 403);
+    assert.match(phone.json<{ error: string }>().error, /solo dal computer di Job Radar/);
+    const wrong = await app.inject({ method: 'PUT', url: '/api/desktop/phone', payload: { on: 'yes' }, ...local });
+    assert.equal(wrong.statusCode, 400);
+    assert.deepEqual(asked, []);
   });
 });

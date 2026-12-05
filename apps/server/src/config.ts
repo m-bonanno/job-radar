@@ -23,9 +23,10 @@ const env = (key: string): string | undefined => process.env[key]?.trim() || und
  */
 export const HOME = env('JOB_RADAR_HOME') ? resolve(env('JOB_RADAR_HOME')!) : ROOT;
 
-const envFile = resolve(HOME, '.env');
+/** The settings file in HOME; the desktop app's Impostazioni write it too («Dal telefono», envFile.ts) */
+export const ENV_FILE = resolve(HOME, '.env');
 // Tests (NODE_ENV=test, set by test/setup.ts) never read the real keys
-if (process.env.NODE_ENV !== 'test' && existsSync(envFile)) process.loadEnvFile(envFile);
+if (process.env.NODE_ENV !== 'test' && existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 /** Integer setting: the default when missing or not a number, then clamped to [min, max] */
 function intEnv(key: string, fallback: number, min: number, max: number): number {

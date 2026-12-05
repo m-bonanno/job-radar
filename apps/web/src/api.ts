@@ -138,6 +138,8 @@ export const api = {
   installUpdate: () => call('POST /api/update/install'),
   desktopAutostart: (startsWithComputer: boolean) => call('PUT /api/desktop', { body: { startsWithComputer } }),
   quitDesktop: () => call('POST /api/desktop/quit'),
+  /** «Dal telefono» in the desktop app: Job Radar restarts with it on (this password, or the one set before) or off */
+  desktopPhone: (on: boolean, password?: string) => call('PUT /api/desktop/phone', { body: { on, password } }),
   openDesktopFolder: (folder: DesktopFolder) => call('POST /api/desktop/open', { body: { folder } }),
   poll: (source?: SourceId) => call('POST /api/poll', { body: { source } }),
   companyRefreshPlan: () => call('GET /api/companies/refresh'),

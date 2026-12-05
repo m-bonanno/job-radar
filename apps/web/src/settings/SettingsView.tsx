@@ -5,7 +5,7 @@ import {
   type TelegramChat,
 } from '../api.ts';
 import { BusSettings } from './BusSettings.tsx';
-import { DesktopAppSettings, OpenFolder } from './DesktopApp.tsx';
+import { DesktopAppSettings, PhoneAccess } from './DesktopApp.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -497,7 +497,7 @@ export function SettingsView(props: {
             <p className="hint">
               Con il telefono collegato allo stesso Wi-Fi di questo computer, apri{' '}
               {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta
-              {desktop ? ' nel file .env' : ' in UI_PASSWORD'} (il nome utente non conta). Puoi aggiungerlo alla schermata
+              {desktop ? ' scelta qui sotto' : ' in UI_PASSWORD'} (il nome utente non conta). Puoi aggiungerlo alla schermata
               Home dal menu del browser.
             </p>
             <p className="caution">
@@ -506,15 +506,11 @@ export function SettingsView(props: {
             </p>
           </>
         ) : desktop ? (
-          <>
-            <p className="hint">
-              Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
-              dispositivi lo raggiungono (<a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a>, in
-              inglese). In alternativa, sullo stesso Wi-Fi: apri la cartella dei dati, nel file .env accendi le due righe
-              della parte «Dal telefono» scegliendo una password, poi spegni e riapri Job Radar.
-            </p>
-            <OpenFolder folder="data" />
-          </>
+          <p className="hint">
+            Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
+            dispositivi lo raggiungono (<a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a>, in
+            inglese). In alternativa, sullo stesso Wi-Fi di questo computer, apri Job Radar al telefono con una password.
+          </p>
         ) : (
           <p className="hint">
             Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
@@ -523,6 +519,7 @@ export function SettingsView(props: {
             (in inglese).
           </p>
         )}
+        {desktop && <PhoneAccess desktop={desktop} />}
       </div>
 
       {props.me && <People me={props.me} />}

@@ -147,7 +147,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `manual.ts` | Postings added by hand |
 | `expiry.ts` | Postings no longer open: freehire asked once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
 | `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day, Stato's «Aggiornamenti» with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
-| `desktop.ts` | The desktop app's settings in Impostazioni (#163): whether it starts with the computer, as its shell says on the server's input, and the asks to change that or to quit, on the server's output |
+| `desktop.ts` | The desktop app's settings in Impostazioni (#163): whether it starts with the computer, as its shell says on the server's input, and the asks to change that or to quit, on the server's output; «Dal telefono», which writes the `.env` (`envFile.ts`: only its lines change, values quoted to read back the same) and asks the shell to start the server again |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
 | `letter.ts` | Cover letters |
@@ -230,7 +230,9 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   [<version>]` or `failed disk` (`failureLine` in `db/connection.ts`), and the shell shows an Italian message with
   what can be done (`failure_message`); a copy the person chose is put back at the next start (`JOB_RADAR_RESTORE`,
   `restoreCopy`). The shell writes a commented
-  `.env` (`ENV_TEMPLATE`) the first time. CI builds
+  `.env` (`ENV_TEMPLATE`) the first time; Impostazioni → «Dal telefono» changes its `HOST` and `UI_PASSWORD`
+  (`envFile.ts`, which keeps the comments) and asks `@job-radar-shell restart`: the shell stops the server and starts
+  it again at once (`restart_server`), which reads the `.env` afresh. CI builds
   it on three systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
   installers and, signed with the project's key, `latest.json`; [Install](install.md#the-desktop-app) says how to
   install and build it.
