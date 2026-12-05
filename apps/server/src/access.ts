@@ -69,10 +69,21 @@ export const fromThisComputer = (req: FastifyRequest) => isLoopback(req.ip) && l
  */
 const PUBLIC_FILES = new Set(['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png']);
 
-/** The last for= of an RFC 7239 Forwarded header (the one the nearest proxy added) */
-function lastForwardedFor(header: unknown): string {
-  const all = [...String(header ?? '').matchAll(/for=("?)([^;,"]+)\1/gi)];
-  return all.at(-1)?.[2]?.trim() ?? '';
+/**
+ * The last for= of an RFC 7239 Forwarded header (the one the nearest proxy added). Split by hand: the header is the
+ * client's to write, and a regex over all of it could be made slow
+ */
+export function lastForwardedFor(header: unknown): string {
+  let last = '';
+  for (const element of String(header ?? '').split(',')) {
+    for (const pair of element.split(';')) {
+      const eq = pair.indexOf('=');
+      if (eq < 0 || pair.slice(0, eq).trim().toLowerCase() !== 'for') continue;
+      const value = pair.slice(eq + 1).trim().replace(/^"(.*)"$/, '$1').trim();
+      if (value) last = value;
+    }
+  }
+  return last;
 }
 
 /**
