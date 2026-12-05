@@ -58,7 +58,7 @@ export async function profileHook(req: FastifyRequest, reply: FastifyReply) {
   const person = req.person;
   if (!person || ANY_PROFILE.has(`${req.method} ${req.routeOptions.url}`)) return;
   for (const id of namedProfiles(req)) {
-    if (typeof id !== 'string' || !canSee(person, id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (typeof id !== 'string' || !canSee(person, id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
   }
 }
 

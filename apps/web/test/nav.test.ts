@@ -50,6 +50,14 @@ describe('the dot on «Gestione»', () => {
     assert.equal(troubleOf('setup', 1, false, false), 'problems');
   });
 
+  it('is amber for a newer version to install, after every other trouble (#160)', () => {
+    assert.equal(troubleOf('ready', 0, true, false, true), 'update');
+    assert.equal(troubleTone('update'), 'mid');
+    assert.equal(troubleOf('ready', 0, false, false, true), 'nosource');
+    assert.equal(troubleOf('ready', 1, true, false, true), 'problems');
+    assert.equal(troubleOf('ready', 0, true, true, true), null);
+  });
+
   it('never shows in the screenshot view (the demo has no AI server)', () => {
     assert.equal(troubleOf('down', 3, true, true), null);
     assert.equal(troubleOf('setup', 0, false, true), null);
@@ -65,6 +73,10 @@ describe('where «Gestione» opens', () => {
   it('opens Impostazioni where a step is taken: «Modello AI» for the AI to install, the sources when all are off', () => {
     assert.deepEqual(manageTarget('setup', 'status'), { tab: 'settings', section: 'modello' });
     assert.deepEqual(manageTarget('nosource', 'status'), { tab: 'settings', section: 'fonti' });
+  });
+
+  it('opens Stato\'s «Aggiornamenti» for a newer version', () => {
+    assert.deepEqual(manageTarget('update', 'settings'), { tab: 'status', section: 'aggiornamenti' });
   });
 
   it('otherwise goes back to the page of the two seen last, Impostazioni the first time', () => {

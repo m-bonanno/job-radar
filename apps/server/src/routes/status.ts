@@ -36,8 +36,8 @@ export function statusRoutes(app: FastifyInstance): void {
 
   app.put<ServerRoute<'PUT /api/place-reports/:id'>>('/api/place-reports/:id', async (req, reply) => {
     const id = Number(req.params.id);
-    if (!Number.isSafeInteger(id) || !placeReportExists(id)) return reply.code(404).send({ error: 'segnalazione non trovata' });
-    if (req.body?.closed !== true) return reply.code(400).send({ error: 'richiesta non valida' });
+    if (!Number.isSafeInteger(id) || !placeReportExists(id)) return reply.code(404).send({ error: 'Segnalazione non trovata.' });
+    if (req.body?.closed !== true) return reply.code(400).send({ error: 'Richiesta non valida.' });
     closePlaceReport(id);
     return { ok: true as const };
   });

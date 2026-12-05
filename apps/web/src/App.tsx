@@ -24,6 +24,7 @@ import { pageTitle } from './lib/a11y.ts';
 import { hashOf, isManage, manageTarget, TAB_LABEL, tabFromHash, troubleOf, type ManageTab, type Tab } from './lib/nav.ts';
 import type { SectionId } from './lib/sections.ts';
 import { readShot } from './lib/shot.ts';
+import { newerVersion } from './lib/updates.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
@@ -116,7 +117,8 @@ export function App({ person = null, onPerson, onSignOut }: {
   const setup = status?.llm.setup ?? null;
   const ai = status ? aiState(activity?.queue.phase, status.llm.healthy, setup) : 'ready';
   // The dot on «Gestione»: red for a problem, amber for a step (the AI to install, every source off)
-  const trouble = troubleOf(ai, status?.problems.length ?? 0, status?.sources.some((s) => s.enabled) ?? true, SHOT.static);
+  const trouble = troubleOf(ai, status?.problems.length ?? 0, status?.sources.some((s) => s.enabled) ?? true, SHOT.static,
+    status ? newerVersion(status.update) !== null : false);
   // On one of its pages the gear keeps it, like any tab already open
   const openManage = () => {
     if (isManage(tab)) return open(tab);

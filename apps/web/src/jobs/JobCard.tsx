@@ -1,4 +1,5 @@
 import { attributionOf } from '../../../../shared/sources.ts';
+import { CLOUD_REFUSED } from '../../../../shared/cloudAi.ts';
 import { memo, useId, useState } from 'react';
 import {
   ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, homeDistanceText, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
@@ -6,10 +7,11 @@ import {
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing } from '../components/ScoreRing.tsx';
+import { TechDetails } from '../components/Status.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { deadlineTag, expiredTag } from '../lib/expiry.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
-import { cardClock, deferredUntil, moreReasons } from '../lib/matches.ts';
+import { cardClock, deferredUntil, moreReasons, scoreErrorText } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
 import { CardActions, type StateChange } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
@@ -209,7 +211,12 @@ export const JobCard = memo(function JobCard(props: CardProps) {
               : `In attesa: riprovo alle ${deferred}`}
           </p>
         )}
-        {m.status === 'error' && <p className="card-note bad">Valutazione non riuscita: {m.error}</p>}
+        {m.status === 'error' && (
+          <div className="card-note bad">
+            <p>{scoreErrorText(m)}</p>
+            {m.error && m.error !== CLOUD_REFUSED && <TechDetails text={m.error} />}
+          </div>
+        )}
 
         <RateRow m={m} onChange={onRated ?? onChange} />
 

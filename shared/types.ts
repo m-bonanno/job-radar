@@ -655,6 +655,16 @@ export interface PollResult {
   skipped: PollSkip[];
 }
 
+/** A problem «Stato» lists (#160) */
+export interface StatusProblem {
+  /** What is wrong, in plain words (Italian) */
+  text: string;
+  /** The error as it came (a site's, Telegram's): behind «Dettagli tecnici» */
+  detail?: string;
+  /** The button to where it is fixed: its words and the section of Impostazioni */
+  action?: { label: string; section: 'modello' | 'fonti' | 'telegram' };
+}
+
 /** GET /api/status */
 export interface Status {
   version: string;
@@ -688,8 +698,8 @@ export interface Status {
   /** Bus timetables imported (npm run transit:import): "Come arrivare" and the bus times are shown */
   transit: { available: boolean };
   sources: SourceStatus[];
-  /** What isn't working right now (Italian sentences); empty when all is well */
-  problems: string[];
+  /** What isn't working right now; empty when all is well */
+  problems: StatusProblem[];
   /** Copies of the database in data/backups: when the newest was made (null: none yet) and how many there are */
   backup: { lastAt: string | null; count: number };
   /** Addresses to open Job Radar from a phone on the same network (empty: only from this computer) */
