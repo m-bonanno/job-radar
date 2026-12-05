@@ -154,7 +154,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   if (kind === 'bot') {
     return (
       <>
-        <p>Prima serve il bot di Job Radar: si crea una volta sola, con il telefono, in pochi minuti.</p>
+        <p>Prima serve il bot di Job Radar: si crea una volta sola, in pochi minuti, seguendo i passi in Impostazioni.</p>
         <div>
           <button type="button" className="btn" onClick={() => go('settings', 'telegram')}>Crea il bot in Impostazioni → Telegram</button>
         </div>
