@@ -215,8 +215,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder),
   `build-desktop.ts` (`npm run build:desktop`: the desktop app with that server and a copy of Node) and
   `release-version.ts` (the release both write into what they build).
-- `apps/desktop/`: the desktop app (#113), not an npm workspace. `src-tauri/src/main.rs` is a Tauri shell with no
-  window: it starts the one-file server with `JOB_RADAR_PACKAGE=desktop` and the app-data folder as
+- `apps/desktop/`: the desktop app (#113), not an npm workspace. `src-tauri/src/main.rs` is a Tauri shell whose
+  only page of its own is `splash/index.html`, the small «Si sta avviando…» window (`show_starting`): it starts the one-file server with `JOB_RADAR_PACKAGE=desktop` and the app-data folder as
   `JOB_RADAR_HOME`, waits for the port, shows the page in its window, restarts a server that stops after a while,
   and keeps the tray menu. The server stops when the app closes its input (`index.ts`). «Aggiorna ora» in Stato:
   the server asks the shell with a line on its output (`@job-radar-shell update`, which the shell keeps out of the

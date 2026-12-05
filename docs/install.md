@@ -93,7 +93,8 @@ stay a week among that run's artifacts.
   the entry is written again at every start, so it names the app where it is now (first opened from the Mac's disk
   image, or an AppImage moved since).
 - **Opened again** while it runs, it brings its window forward; asked for while the server is still starting (the
-  tray, opening it again), the window opens as soon as the server answers. If the port is taken (by Job Radar in Docker, for
+  first start, the tray, opening it again), a small «Job Radar · Si sta avviando…» window shows until the server
+  answers, then the app's window opens in its place. If the port is taken (by Job Radar in Docker, for
   instance), it says so and closes; `PORT` in its `.env` moves it.
 - **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
   of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
