@@ -4,14 +4,16 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
 import { ownerChangeWarning, ownerSaved } from '../lib/cloudAi.ts';
+import { HouseholdSwitch } from './DesktopApp.tsx';
 
 const ROLES: UserRole[] = ['member', 'admin'];
 
 /**
  * Impostazioni → «Persone» (AUTH_MODE=household, admins only): who can enter, what they may do, a forgotten PIN
- * taken away, and whose each profile is (every profile by name: an admin doesn't see the others' postings)
+ * taken away, and whose each profile is (every profile by name: an admin doesn't see the others' postings). In the
+ * desktop app's window (`desktop`) the password is the one of «Dal telefono», and sign-in can be turned off here
  */
-export function People({ me }: { me: Person }) {
+export function People({ me, desktop = false }: { me: Person; desktop?: boolean }) {
   const [household, setHousehold] = useState<Household>();
   const people = household?.people;
   const profiles = household?.profiles ?? [];
@@ -40,7 +42,7 @@ export function People({ me }: { me: Person }) {
       <p className="hint">
         Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN, e vede solo i
         propri profili; chi amministra vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la password
-        di casa (UI_PASSWORD) più il PIN.
+        {desktop ? ' scelta in «Dal telefono»' : ' di casa (UI_PASSWORD)'} più il PIN.
       </p>
       {people && (
         <ul className="people-list">
@@ -132,6 +134,7 @@ export function People({ me }: { me: Person }) {
         </div>
       )}
       <StatusText msg={action.msg} />
+      {desktop && <HouseholdSwitch on />}
     </div>
   );
 }

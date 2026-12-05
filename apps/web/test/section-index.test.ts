@@ -12,8 +12,8 @@ describe('the index of Impostazioni', () => {
     const ids = settingsIndex(false).map((e) => e.id);
     assert.deepEqual(ids, ['modello', 'fonti', 'telegram', 'ai-internet', 'aziende', 'autobus', 'telefono', 'aspetto']);
     assert.ok(settingsIndex(true).some((e) => e.id === 'persone'));
-    // «App sul computer» in the desktop app's window, before «Aspetto»
-    assert.deepEqual(settingsIndex(false, true).map((e) => e.id).slice(-2), ['app', 'aspetto']);
+    // «App sul computer» in the desktop app's window, before «Aspetto»; «Persone» there too, to turn sign-in on
+    assert.deepEqual(settingsIndex(false, true).map((e) => e.id).slice(-4), ['telefono', 'persone', 'app', 'aspetto']);
   });
 
   it('names a section that exists in the page for each entry', async () => {

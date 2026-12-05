@@ -198,3 +198,32 @@ describe('«Dal telefono» in the desktop app', () => {
     assert.deepEqual(asked, []);
   });
 });
+
+describe('«Più persone in casa» in the desktop app', () => {
+  it('turns sign-in by name and PIN on and off in the .env, and the app starts Job Radar again', async () => {
+    mkdirSync(dirname(ENV_FILE), { recursive: true });
+    const template = '# --- Più persone in casa ---\n#AUTH_MODE=household\n\n#PORT=4318\n';
+    writeFileSync(ENV_FILE, template);
+    asked.length = 0;
+    const on = await app.inject({ method: 'PUT', url: '/api/desktop/household', payload: { on: true }, ...local });
+    assert.equal(on.statusCode, 200, on.body);
+    assert.deepEqual(on.json(), { restarting: true });
+    assert.equal(readFileSync(ENV_FILE, 'utf8'), '# --- Più persone in casa ---\nAUTH_MODE=household\n\n#PORT=4318\n');
+    const off = await app.inject({ method: 'PUT', url: '/api/desktop/household', payload: { on: false }, ...local });
+    assert.equal(off.statusCode, 200, off.body);
+    assert.equal(readFileSync(ENV_FILE, 'utf8'), template);
+    assert.deepEqual(asked, [RESTART_ASK, RESTART_ASK]);
+  });
+
+  it('is changed only from this computer', async () => {
+    asked.length = 0;
+    const phone = await app.inject({
+      method: 'PUT', url: '/api/desktop/household', payload: { on: true }, remoteAddress: '192.168.1.50',
+      headers: { host: '127.0.0.1:4317', authorization: `Basic ${Buffer.from('chiunque:prova-segreta-lunga').toString('base64')}` },
+    });
+    assert.equal(phone.statusCode, 403);
+    const wrong = await app.inject({ method: 'PUT', url: '/api/desktop/household', payload: {}, ...local });
+    assert.equal(wrong.statusCode, 400);
+    assert.deepEqual(asked, []);
+  });
+});

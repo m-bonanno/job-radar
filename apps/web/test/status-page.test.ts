@@ -80,6 +80,16 @@ describe('a short password for the other devices (#168)', () => {
     assert.equal(step?.action, undefined);
     assert.deepEqual(steps('ready', null, true), []);
   });
+
+  it('in the desktop app, names no setting: «Dal telefono», a button in its window, the computer elsewhere', () => {
+    const [step] = steps('ready', null, true, true, 'window');
+    assert.equal(step?.text, 'La password per entrare dal telefono è corta: scegline una di almeno 10 caratteri.');
+    assert.deepEqual(step?.action, { label: 'Cambiala', tab: 'settings', section: 'telefono' });
+    const [phone] = steps('ready', null, true, true, 'elsewhere');
+    assert.match(phone!.text, /dal computer di Job Radar, in Impostazioni → Dal telefono\.$/);
+    assert.equal(phone?.action, undefined);
+    for (const s of [step, phone]) assert.doesNotMatch(s!.text, /UI_PASSWORD|\.env/);
+  });
 });
 
 describe('«Cosa non funziona» (#160)', () => {

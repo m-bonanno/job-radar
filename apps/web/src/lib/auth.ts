@@ -1,5 +1,5 @@
 import { pinInput } from '../../../../shared/rules.ts';
-import type { AuthState, Person, PersonDetail, Profile, UserRole } from '../api.ts';
+import type { AuthMode, AuthState, Person, PersonDetail, Profile, UserRole } from '../api.ts';
 
 // Signing in at home (AUTH_MODE=household): the steps of «Chi sei?», who may open «Gestione», and «Persone». No
 // DOM here: tested in Node (apps/web/test).
@@ -24,6 +24,24 @@ export function firstStep(state: AuthState): SignInStep {
 /** A name tapped: its PIN next, or straight in */
 export const afterPick = (person: Person, people: Person[]): SignInStep | 'sign-in' =>
   (person.hasPin ? { kind: 'pin', person, people } : 'sign-in');
+
+/**
+ * «Più persone in casa» changed in the desktop app (#163): whether Job Radar came back signing in the way asked, asked
+ * every `everyMs` up to `tries` times. The old server may still answer for a moment, then none does while it restarts
+ */
+export async function backIn(
+  mode: AuthMode, ask: () => Promise<AuthState>, wait: (ms: number) => Promise<unknown>, tries = 60, everyMs = 1500,
+): Promise<boolean> {
+  for (let i = 0; i < tries; i++) {
+    await wait(everyMs);
+    try {
+      if ((await ask()).mode === mode) return true;
+    } catch {
+      // Restarting: no answer yet
+    }
+  }
+  return false;
+}
 
 /** Impostazioni and Stato: for admins, and for everyone when nobody signs in */
 export const canManage = (person: Person | null) => person === null || person.role === 'admin';

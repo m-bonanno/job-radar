@@ -270,7 +270,8 @@ export function StatusView(props: {
   const notify = profile?.notify;
   const ai = aiState(current.queue.phase, status.llm.healthy, setup);
   const aiNow = aiLine(ai, setup);
-  const blocking = steps(ai, setup, status.sources.some((s) => s.enabled), status.weakPassword);
+  const desktop = status.desktop ? (inAppWindow() ? 'window' : 'elsewhere') : null;
+  const blocking = steps(ai, setup, status.sources.some((s) => s.enabled), status.weakPassword, desktop);
   // A newer version is a step too, but nothing is broken: «Tutto funziona» still shows with it
   const update = updateStep(newerVersion(status.update));
   const todo = update ? [...blocking, update] : blocking;

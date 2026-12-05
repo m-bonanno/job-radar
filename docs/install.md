@@ -288,7 +288,8 @@ it as an app needs HTTPS. Never open ports on the router.
 ## Several people at home
 
 Job Radar can serve more than one person looking for work. With `AUTH_MODE=household` in the `.env` file (then
-restart with `./scripts/start.sh`), the page asks «Chi sei?»: each person taps their name and, if they chose one,
+restart with `./scripts/start.sh`; in the desktop app Impostazioni → Persone → «Accendi «Più persone in casa»» does
+it), the page asks «Chi sei?»: each person taps their name and, if they chose one,
 types a PIN. The first person is created on this computer and manages Job Radar (Impostazioni, Stato, «Persone»);
 the others are added in Impostazioni → Persone, as admins or as people who only see Annunci and Profilo. From
 another device the household's password (`UI_PASSWORD`) is asked once at sign-in, instead of the browser's own box,

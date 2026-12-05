@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { AuthState, Person, PersonDetail } from '../src/api.ts';
-import { afterPick, canManage, firstStep, orphanProfiles, ownerOfProfile, typedPin } from '../src/lib/auth.ts';
+import { afterPick, backIn, canManage, firstStep, orphanProfiles, ownerOfProfile, typedPin } from '../src/lib/auth.ts';
 
 // Signing in at home (AUTH_MODE=household): «Chi sei?», who gets «Gestione», «Persone». Invented names only.
 register('./tsx-loader.ts', import.meta.url);
@@ -34,6 +34,30 @@ describe('the steps of «Chi sei?»', () => {
     assert.equal(typedPin(' 2468 '), '2468');
     assert.equal(typedPin(''), null);
     assert.deepEqual(typedPin('12a4'), { error: 'Il PIN è fatto di 4-8 cifre' });
+  });
+});
+
+describe('«Più persone in casa» turned on or off in the desktop app', () => {
+  it('waits for Job Radar to come back signing in the new way: the old one may answer first, then none does', async () => {
+    const answers: (AuthState | Error)[] = [state({ mode: 'none' }), new Error('offline'), new Error('offline'), state({})];
+    const waited: number[] = [];
+    const ask = async () => {
+      const next = answers.shift()!;
+      if (next instanceof Error) throw next;
+      return next;
+    };
+    assert.equal(await backIn('household', ask, async (ms) => waited.push(ms)), true);
+    assert.deepEqual(waited, [1500, 1500, 1500, 1500]);
+  });
+
+  it('gives up after its tries, so the page can say so', async () => {
+    let asked = 0;
+    const offline = async (): Promise<AuthState> => {
+      asked++;
+      throw new Error('offline');
+    };
+    assert.equal(await backIn('none', offline, async () => undefined, 5), false);
+    assert.equal(asked, 5);
   });
 });
 
