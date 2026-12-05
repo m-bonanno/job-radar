@@ -22,7 +22,7 @@ import { mayHaveStreet, namedPlace, STREET, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
-import { loadNetwork } from './transit/timetable.ts';
+import { loadNetwork, type Network } from './transit/timetable.ts';
 import type { Profile } from './types.ts';
 
 // Where the work is, for "Come arrivare", most reliable first:
@@ -221,15 +221,34 @@ export interface Trip2Work {
   backNote?: string;
 }
 
-/** Itineraries both ways for a day and hours; null when the timetable isn't imported */
-export function itineraries(profile: Profile, work: Coords, day: TransitDay, start: number, end: number): Trip2Work | null {
+/**
+ * Itineraries both ways for a day and hours; null when the timetable isn't imported. `outboundOnly`: to work only,
+ * for the card's minutes (the way back is for «Come arrivare»)
+ */
+export function itineraries(
+  profile: Profile, work: Coords, day: TransitDay, start: number, end: number, outboundOnly = false,
+): Trip2Work | null {
   const net = loadNetwork();
   const home = homeCoords(profile);
   if (!net || !home) return null;
   const date = today();
   const there = route(net, { from: { ...home, label: 'casa' }, to: { ...work, label: 'lavoro' }, day, time: start, mode: 'arrive', date });
+  if (outboundOnly) return { outbound: there.itineraries, back: [], outboundNote: there.note };
   const back = route(net, { from: { ...work, label: 'lavoro' }, to: { ...home, label: 'casa' }, day, time: end, mode: 'depart', date });
   return { outbound: there.itineraries, back: back.itineraries, outboundNote: there.note, backNote: back.note };
+}
+
+let expired: { key: string; count: number } | undefined;
+
+/**
+ * How many of the network's trips have run out by `date` (some lines run only until a day): the only way the date
+ * changes an itinerary (router.ts), so the card's bus minutes are worked out again only when it changes, not at
+ * every midnight
+ */
+export function expiredTrips(net: Pick<Network, 'version' | 'trips'>, date: string): number {
+  const key = `${net.version}|${date}`;
+  if (expired?.key !== key) expired = { key, count: net.trips.filter((t) => t.validUntil !== undefined && t.validUntil < date).length };
+  return expired.count;
 }
 
 /** What the card's "🚌 N min" was computed for: changes when anything it depends on changes */
@@ -239,11 +258,22 @@ function busKey(profile: Profile, work: Coords, partTime: boolean): string | nul
   if (!net || !home) return null;
   const shift = assumedShift(profile.commute, partTime);
   const day = profile.commute?.day ?? DEFAULT_COMMUTE.day;
-  return [net.version, day, shift.start, shift.end, home.lat, home.lon, work.lat.toFixed(5), work.lon.toFixed(5), today()].join('|');
+  return [
+    net.version, day, shift.start, shift.end, home.lat, home.lon, work.lat.toFixed(5), work.lon.toFixed(5), `x${expiredTrips(net, today())}`,
+  ].join('|');
 }
 
-/** Minutes of the recommended outbound itinerary with the usual hours, stored for the card */
-export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace): void {
+/** A match whose card changed: said at once (the background loop collects them, tellChanged) */
+type Changed = (jobId: string) => void;
+
+/**
+ * Minutes of the recommended outbound itinerary with the usual hours, stored for the card. `changed` hears of the
+ * cards that changed (each is sent to the pages at once by default)
+ */
+export function updateBusMinutes(
+  profile: Profile, row: WorkplaceRow, work: ResolvedWorkplace,
+  changed: Changed = (jobId) => broadcast('match', getMatch(jobId, profile.id)),
+): void {
   // Without an address, the centre of the district the posting names or of another town is a fair estimate ("circa");
   // the centre of the candidate's own town too when home is far from it (showDistance), else it says nothing
   const area = work.source === 'area';
@@ -252,7 +282,7 @@ export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: Reso
   if (area && !showDistance({ distanceKm: centreKm, distancePrecise: false, location: row.location, workArea: row.place_name }, profile)) {
     if (row.bus_minutes !== null) {
       setBusMinutes(row.job_id, profile.id, null, null);
-      broadcast('match', getMatch(row.job_id, profile.id));
+      changed(row.job_id);
     }
     return;
   }
@@ -260,12 +290,12 @@ export function updateBusMinutes(profile: Profile, row: WorkplaceRow, work: Reso
   const key = exact && area ? `area|${exact}` : exact;
   if (!key || key === row.bus_key) return;
   const shift = assumedShift(profile.commute, row.part_time === 1);
-  const r = itineraries(profile, work, profile.commute?.day ?? DEFAULT_COMMUTE.day, parseHHMM(shift.start)!, parseHHMM(shift.end)!);
+  const r = itineraries(profile, work, profile.commute?.day ?? DEFAULT_COMMUTE.day, parseHHMM(shift.start)!, parseHHMM(shift.end)!, true);
   const best = r?.outbound.find((it) => it.best) ?? r?.outbound[0];
   // Walking all the way can be the recommended way (a short walk beats a bus detour): the card says so
   const walk = best ? best.legs.every((l) => l.kind === 'walk') : false;
   setBusMinutes(row.job_id, profile.id, best?.minutes ?? null, key, walk);
-  broadcast('match', getMatch(row.job_id, profile.id));
+  changed(row.job_id);
 }
 
 /** Distance from home to a workplace: precise unless it is only the area (a town's or district's centre) */
@@ -374,30 +404,49 @@ export function startWorkplaces(profiles: () => Profile[], busy: () => boolean):
   setTimeout(tick, 90_000);
 }
 
+/** Up to this many cards changed in one pass are sent one by one; more, and the pages load the list again */
+export const EACH_MAX = 10;
+
+/** The cards a pass changed, told to the pages: each, or the whole list of the profile when they are many */
+export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): void {
+  if (jobIds.size > EACH_MAX) broadcast('jobs', { profileId });
+  else for (const jobId of jobIds) broadcast('match', getMatch(jobId, profileId));
+}
+
+/** Lets the server answer requests between two rows: a route can take a while, and a pass can have hundreds */
+const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
+
 async function step(profiles: Profile[]): Promise<void> {
   for (const profile of profiles) {
     if (!homeCoords(profile)) continue;
-    for (const listed of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION)) {
-      const id = `${profile.id}|${listed.job_id}`;
-      const known = await resolveWorkplace(listed, profile, false);
-      // (it may have just stored the place the posting names)
-      const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
-      if (!needsLookup(row) || tried.has(id)) {
-        if (known) {
-          // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»)
-          updateDistance(profile, row, known);
-          updateBusMinutes(profile, row, known);
+    const changed = new Set<string>();
+    const note = (jobId: string) => changed.add(jobId);
+    try {
+      for (const listed of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION)) {
+        const id = `${profile.id}|${listed.job_id}`;
+        const known = await resolveWorkplace(listed, profile, false);
+        // (it may have just stored the place the posting names)
+        const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
+        if (!needsLookup(row) || tried.has(id)) {
+          if (known) {
+            // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»)
+            updateDistance(profile, row, known);
+            updateBusMinutes(profile, row, known, note);
+          }
+          await yieldToServer();
+          continue;
         }
-        continue;
+        tried.add(id);
+        const work = await resolveWorkplace(row, profile, 'background');
+        if (work) {
+          const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
+          updateDistance(profile, fresh, work);
+          updateBusMinutes(profile, fresh, work, note);
+        }
+        return; // one lookup per tick
       }
-      tried.add(id);
-      const work = await resolveWorkplace(row, profile, 'background');
-      if (work) {
-        const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
-        updateDistance(profile, fresh, work);
-        updateBusMinutes(profile, fresh, work);
-      }
-      return; // one lookup per tick
+    } finally {
+      tellChanged(profile.id, changed);
     }
   }
 }

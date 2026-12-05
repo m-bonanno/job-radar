@@ -223,7 +223,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `work_lat` | REAL | Its position |
 | `work_lon` | REAL | Its position |
 | `bus_minutes` | INTEGER | Door-to-door minutes with the profile's usual hours (by bus, or on foot when `bus_walk`) |
-| `bus_key` | TEXT | What `bus_minutes` was computed for (timetable, day and hours, home, workplace, date): any change computes it again |
+| `bus_key` | TEXT | What `bus_minutes` was computed for (timetable, day and hours, home, workplace, how many lines had run out that day): any change computes it again |
 | `letter` | TEXT | The cover letter written for this job (JSON `CoverLetter`) |
 | `telegram_buttons` | INTEGER, not null, default 0 | 1 when its Telegram message has its own buttons (not a daily summary or an old message) |
 | `applied_at` | TEXT | The day the application was sent |

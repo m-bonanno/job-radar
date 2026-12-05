@@ -40,11 +40,11 @@ describe('jobKeyboard', () => {
     assert.deepEqual(labels('expired'), ['n', ...stars]);
   });
 
-  it('fills as many stars as the posting was given', () => {
-    const row = (stars: number | null) => jobKeyboard('1:aaaaaa', 'new', stars).inline_keyboard.at(-1)!.map((b) => b.text).join('');
-    assert.equal(row(null), '☆☆☆☆☆');
-    assert.equal(row(3), '⭐⭐⭐☆☆');
-    assert.equal(row(5), '⭐⭐⭐⭐⭐');
+  it('numbers the stars and fills as many as the posting was given', () => {
+    const row = (stars: number | null) => jobKeyboard('1:aaaaaa', 'new', stars).inline_keyboard.at(-1)!.map((b) => b.text).join(' ');
+    assert.equal(row(null), '1☆ 2☆ 3☆ 4☆ 5☆');
+    assert.equal(row(3), '1⭐ 2⭐ 3⭐ 4☆ 5☆');
+    assert.equal(row(5), '1⭐ 2⭐ 3⭐ 4⭐ 5⭐');
   });
 });
 
@@ -66,7 +66,7 @@ describe('jobMessage', () => {
   it('says the pay in the brief version, never the distance from home or the bus', () => {
     const near = { distanceKm: 3.2, distancePrecise: true, busMinutes: 25 };
     const text = jobMessage(match({ ...near, pay: pay(false) }), profile({ brief: true }));
-    assert.match(text, /📍 Rho\n💶 1\.400–1\.600 € lordi al mese\n⭐/);
+    assert.match(text, /📍 Rho\n💶 1\.400–1\.600 € lordi al mese\n🎯/);
     assert.doesNotMatch(text, /km|casa|🚌|min\b/);
     assert.match(jobMessage(match({ pay: pay(true) }), profile({ brief: true })), /💶 circa 25\.000 € lordi l'anno \(stima\)\n/);
     assert.doesNotMatch(jobMessage(match({}), profile({ brief: true })), /💶/);
@@ -128,7 +128,7 @@ describe('digestMessage', () => {
 
   it('says the pay in the brief version too, marking the estimates', () => {
     const text = digestMessage([match({ pay: pay(false) }), match({ jobId: '2', pay: pay(true) })], profile({ brief: true }));
-    assert.match(text, /⭐ Molto adatto \(82\/100\) · 💶 netto circa 1\.450 €\/mese · <a/);
+    assert.match(text, /🎯 Molto adatto \(82\/100\) · 💶 netto circa 1\.450 €\/mese · <a/);
     assert.match(text, /💶 netto circa 1\.450 €\/mese \(stima\) · <a/);
   });
 });

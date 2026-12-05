@@ -1,5 +1,5 @@
 import { attributionOf } from '../../../../shared/sources.ts';
-import { memo, useId, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
   ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, homeDistanceText, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
 } from '../../../../shared/rules.ts';
@@ -42,6 +42,8 @@ interface CardProps {
   now: number;
   /** Details open from the start (the screenshot view's ?open=) */
   startOpen?: boolean;
+  /** The one card with the strong «Apri annuncio»: the list's first very good match */
+  strong?: boolean;
 }
 
 /** A tick of the clock redraws only the cards whose time text changes (every other prop compared as memo does) */
@@ -71,6 +73,17 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // The flag next to the km or the bus time: opens the details with «Posizione sbagliata?» ready
   const [reportSignal, setReportSignal] = useState(0);
   const detailsId = useId();
+  // «Chiudi dettagli» at the end of the details: once they fold, the card's head comes back into view with the
+  // focus on «Dettagli» (the button pressed is gone)
+  const card = useRef<HTMLLIElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closedFromEnd = useRef(false);
+  useEffect(() => {
+    if (open || !closedFromEnd.current) return;
+    closedFromEnd.current = false;
+    toggle.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
   const track = profile.tracks.find((t) => t.id === m.track);
   const date = m.postedAt ?? m.firstSeenAt;
   const maps = jobMapsUrl(m);
@@ -138,7 +151,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   ].filter(Boolean);
 
   return (
-    <li className={`card is-${m.status}`} data-job={m.jobId}>
+    <li className={`card is-${m.status}`} data-job={m.jobId} ref={card}>
       <ScoreRing m={m} now={now} />
       <div className="card-body">
         <div className="card-head">
@@ -217,7 +230,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
 
         <div className="card-footer">
-          <CardActions m={m} onChange={onChange} visited={visited && !open} onVisit={() => setVisited(true)} />
+          <CardActions m={m} onChange={onChange} strong={props.strong ?? false} visited={visited && !open} onVisit={() => setVisited(true)} />
           <span className="spacer" />
           {level === 'high' && (
             <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
@@ -231,7 +244,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
               <Icon d={ICON.building} /> {TRUST_LABEL.unnamed}
             </Tip>
           )}
-          <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId}
+          <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId} ref={toggle}
             onClick={() => {
               if (!open) onOpen?.(m.jobId);
               // Opened again by hand: the report waits for its own link
@@ -242,10 +255,17 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </button>
         </div>
 
-        {open && (
-          <CardDetails id={detailsId} m={m} profile={profile} track={track?.label} maps={maps} onChange={onChange} reportSignal={reportSignal} />
-        )}
       </div>
+
+      {/* Below the score and the body, the whole width of the card */}
+      {open && (
+        <CardDetails id={detailsId} m={m} profile={profile} track={track?.label} maps={maps} onChange={onChange} reportSignal={reportSignal}
+          onClose={() => {
+            closedFromEnd.current = true;
+            setReportSignal(0);
+            setOpen(false);
+          }} />
+      )}
     </li>
   );
 }, sameCard);

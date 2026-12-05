@@ -153,7 +153,7 @@ export function TelegramSettings(props: {
           {notify.digestHour === undefined && (
             <p className="hint">
               Sotto ogni annuncio ci sono i pulsanti «Salva», «Non mi interessa» e «Ho inviato la candidatura»: Job Radar
-              si aggiorna da solo (quando è acceso).
+              si aggiorna da solo (quando è acceso). Ti piace? Tocca le stelle: Job Radar impara dai tuoi voti.
             </p>
           )}
           {props.note && <p className="hint bad">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</p>}

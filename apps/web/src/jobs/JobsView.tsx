@@ -6,7 +6,7 @@ import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  bucket, emptyInbox, filterMatches, foldPublishers, placeOf, quickCounts, summarize, tabCounts, unfoldPending, type Bucket, type Filters,
+  bucket, emptyInbox, filterMatches, foldPublishers, placeOf, quickCounts, strongCard, summarize, tabCounts, unfoldPending, type Bucket, type Filters,
   type ListItem,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
@@ -239,6 +239,8 @@ export function JobsView(props: {
     [list, current, unfolded],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
+  // The strong «Apri annuncio» on one card only
+  const strong = useMemo(() => strongCard(items.map((i) => i.m)), [items]);
   // After every drawing, with the cards' order of the one before: a lost focus goes to a posting brought back
   // with «Annulla»; when the focused card left, to the next card still there (scored or in valutazione, past
   // the line of the folded ones), else the one before, else the list's tab
@@ -283,7 +285,7 @@ export function JobsView(props: {
     <Fragment key={m.jobId}>
       {before}
       <JobCard m={m} profile={profile} onChange={change} onRated={rated} isNew={isNew(m)} onOpen={keep} now={now}
-        onFollowedUp={holdDue} startOpen={m.jobId === props.open} />
+        onFollowedUp={holdDue} startOpen={m.jobId === props.open} strong={m.jobId === strong} />
       {after}
     </Fragment>
   );
