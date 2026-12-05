@@ -38,23 +38,27 @@ describe('a posting marked as expired', () => {
     assert.deepEqual(await actions({ m: match({ userState: 'expired' }), visited: true }), ['Ripristina']);
   });
 
-  it('is always offered in Dettagli for a new or saved posting; an expired one is not sent to the channel again', async () => {
-    const buttons = async (userState: UserState) => {
+  it('is always offered in Dettagli for a new or saved posting; an expired one is not sent to Telegram again', async () => {
+    const buttons = async (userState: UserState, telegram = { token: true, configured: true }) => {
       const { createElement } = await import('react');
       const { renderToStaticMarkup } = await import('react-dom/server');
       const { CardDetails } = await import('../src/jobs/CardDetails.tsx');
+      const { TelegramContext } = await import('../src/lib/telegramReach.ts');
       const profile = { name: 'Alex Prova', tracks: [], notify: { telegram: false, minScore: 60 } };
-      const html = renderToStaticMarkup(createElement(CardDetails, {
+      const html = renderToStaticMarkup(createElement(TelegramContext.Provider, { value: telegram }, createElement(CardDetails, {
         id: 'd', m: match({ userState, status: 'scored', score: 80 }), profile, onChange: () => undefined,
-      } as never));
+      } as never)));
       return load(html)('button').map((_, b) => load(b).text().trim()).get();
     };
     assert.ok((await buttons('new')).includes('Segna come scaduto'));
     assert.ok((await buttons('saved')).includes('Segna come scaduto'));
     assert.ok(!(await buttons('applied')).includes('Segna come scaduto'));
-    assert.ok((await buttons('new')).includes('Invia sul canale'));
+    assert.ok((await buttons('new')).includes('Manda su Telegram'));
     const expired = await buttons('expired');
-    assert.ok(!expired.includes('Invia sul canale') && !expired.includes('Segna come scaduto'), expired.join(', '));
+    assert.ok(!expired.includes('Manda su Telegram') && !expired.includes('Segna come scaduto'), expired.join(', '));
+    // Without a bot, or without a chat for the profile, it could only answer with an error: not shown (#162)
+    assert.ok(!(await buttons('new', { token: false, configured: false })).includes('Manda su Telegram'));
+    assert.ok(!(await buttons('new', { token: true, configured: false })).includes('Manda su Telegram'));
   });
 });
 

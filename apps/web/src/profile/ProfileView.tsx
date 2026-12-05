@@ -339,7 +339,7 @@ export function ProfileView(props: {
             <button type="button" className="btn primary" disabled={sendBest.busy} onClick={() => sendBest.run(async () => {
               const { count, alreadyThere } = await api.resend(profile.id, { days: 3, limit: RESEND_MAX });
               setSendBestHint(false);
-              return count ? `Invio di ${count} annunci in corso.` : alreadyThere ? 'Sono già tutti sul canale.' : 'Niente da inviare per ora.';
+              return count ? `Invio di ${count} annunci in corso.` : alreadyThere ? 'Sono già tutti su Telegram.' : 'Niente da inviare per ora.';
             })}>Manda ora i migliori</button>
             <button type="button" className="btn ghost" onClick={() => setSendBestHint(false)}>Non ora</button>
             <StatusText msg={sendBest.msg} />
