@@ -169,7 +169,8 @@ bot and choose it in «Avvisi tecnici a»: the technical warnings come to you, n
   model after 5 idle minutes. It holds two models at a time, the AI and the optional comparing model («Confronto tra
   annunci» in Modello AI), which runs on the processor (`deploy/llm-presets.ini`).
 - Host networking: the app sees your browser as `127.0.0.1`, and only the browser on this computer opening
-  `127.0.0.1` or `localhost` skips the password. With `HOST=0.0.0.0`, other devices need `UI_PASSWORD`. A forwarder
+  `127.0.0.1` or `localhost` skips the password. With `HOST=0.0.0.0`, other devices need `UI_PASSWORD`, of at least
+  10 characters (a shorter one works, but Stato asks for a longer one). A forwarder
   on this computer (e.g. `tailscale serve --bg 4317` for HTTPS, which makes the web app installable on a phone)
   needs `UI_PASSWORD` too; add its name to `ALLOWED_HOSTS`. See [SECURITY.md](../SECURITY.md).
 - Ready-made images: `ghcr.io/m-bonanno/job-radar` (see `docker-compose.image.yml`).

@@ -112,7 +112,7 @@ const OTHER_ROUTES: Record<string, string> = {
   'GET /api/companies/refresh': 'admins only', 'POST /api/companies/refresh': 'admins only',
   'GET /api/models': 'admins only', 'POST /api/models/download': 'admins only', 'POST /api/models/cancel': 'admins only',
   'POST /api/models/select': 'admins only', 'POST /api/models/remove': 'admins only',
-  'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to',
+  'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to; private chats only one\'s own (visibleChats)',
   'GET /api/status': 'without Stato\'s technical parts for members (below)',
   'POST /api/poll': 'admins only',
   'POST /api/update/install': 'admins only: updating the desktop app, as installing it',

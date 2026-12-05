@@ -6,7 +6,9 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useDirty } from '../lib/dirty.ts';
 import { isDirty, syncLetter } from '../lib/letter.ts';
+import { letterHint } from '../lib/privacyHints.ts';
 import { useAction } from '../hooks/useAction.ts';
+import { useCloudAi } from '../hooks/useCloudAi.ts';
 
 type Kind = 'email' | 'message';
 
@@ -60,6 +62,8 @@ export function ApplyPanel(props: {
   onChange: (m: Match) => void;
 }) {
   const { m, contacts, onChange } = props;
+  // Written by this computer's AI or by Claude on the internet, as the profile chose: the hint says which (#168)
+  const cloud = useCloudAi(m.profileId);
   const [letter, setLetter] = useState<CoverLetter | null>(props.letter ?? null);
   const [draft, setDraft] = useState(props.letter ?? null);
   const [kind, setKind] = useState<Kind>('email');
@@ -123,10 +127,7 @@ export function ApplyPanel(props: {
 
       {!draft ? (
         <div className="stack">
-          <p className="hint">
-            L'AI scrive una lettera di presentazione partendo dal CV, da questo annuncio e da quello che si sa
-            dell'azienda, sul tuo computer. Usa solo quello che c'è nel CV: rileggila sempre prima di inviarla.
-          </p>
+          <p className="hint">{letterHint(cloud)}</p>
           <StyleChoice style={style} onChange={chooseStyle} />
           <div>
             <button type="button" className="btn primary" disabled={write.busy} onClick={generate}>

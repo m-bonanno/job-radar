@@ -57,3 +57,13 @@ describe('Telegram in Stato', () => {
     assert.deepEqual(telegramLine(t(true, false)).action?.section, 'telegram');
   });
 });
+
+describe('a short password for the other devices (#168)', () => {
+  it('is a step to take, with where to change it and no button (it is in the .env file)', () => {
+    const [step] = steps('ready', null, true, true);
+    assert.equal(step?.tone, 'mid');
+    assert.match(step!.text, /almeno 10 caratteri in UI_PASSWORD, nel file \.env/);
+    assert.equal(step?.action, undefined);
+    assert.deepEqual(steps('ready', null, true), []);
+  });
+});

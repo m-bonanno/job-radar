@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Person, Profile, Status } from '../../../shared/types.ts';
+import type { Person, Profile, Status, TelegramChat } from '../../../shared/types.ts';
 import { ownerOf, sessionOf, visibleProfileIds } from './db.ts';
 
 // Each person sees only their own profiles (AUTH_MODE=household; #107). Without sign-in there is no person and
@@ -24,6 +24,16 @@ export function visibleProfiles(person: Person | undefined, profiles: Profile[])
   if (!person) return profiles;
   const mine = visibleProfileIds(person);
   return profiles.filter((p) => mine.has(p.id));
+}
+
+/**
+ * The chats the bot has seen, as a person may see them: the channels and groups to everyone; a private chat (titled
+ * with someone's name or @username) only to an admin, or to the person whose profile (`own`) it is linked to (#168)
+ */
+export function visibleChats(person: Person | undefined, chats: TelegramChat[], own: Profile[]): TelegramChat[] {
+  if (!person || person.role === 'admin') return chats;
+  const linked = new Set(own.map((p) => p.notify.chatId).filter(Boolean));
+  return chats.filter((c) => c.type !== 'private' || linked.has(c.id));
 }
 
 /** Admins only (access.ts), and about any profile: whose it is, and whether it may use the household's key */
@@ -80,6 +90,7 @@ export function memberStatus(status: Status): Status {
     problems: [],
     backup: { lastAt: null, count: 0 },
     lanUrls: [],
+    weakPassword: false,
     // Each person sees their own profile's calls in Profilo
     cloudAi: [],
   };

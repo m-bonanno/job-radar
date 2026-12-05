@@ -317,7 +317,9 @@ completare»), what is happening now, each source with how many fitting postings
 its next search, today and the last 7 days, the AI, Telegram, the backups, the free limits. «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
-source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»).
+source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
+and a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
+file, so that step has no button.
 Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).

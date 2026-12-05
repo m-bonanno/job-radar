@@ -3,7 +3,7 @@ import { SCORE_OK, TRUST_MIN } from '../../../shared/rules.ts';
 import { SOURCES } from '../../../shared/sources.ts';
 import type { Status } from '../../../shared/types.ts';
 import { braveUsage } from './about.ts';
-import { lanAddresses, listensOnNetwork } from './access.ts';
+import { lanAddresses, listensOnNetwork, weakPassword } from './access.ts';
 import { buttonsNote } from './bot.ts';
 import { config, VERSION } from './config.ts';
 import { backupInfo, fitsBySource, pendingCount, recap, sourceStatuses } from './db.ts';
@@ -74,6 +74,7 @@ export async function currentStatus(): Promise<Status> {
     ],
     backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),
     lanUrls: lanUrls(),
+    weakPassword: weakPassword(),
     activity: currentActivity(),
     cloudAi: cloud,
     update: updateStatus(),

@@ -56,6 +56,9 @@ export const COMPANY_WINDOW_DAYS = 21;
 
 /** Days a job stays in "Da vedere" before moving to the archive (unless saved or acted on) */
 export const INBOX_DAYS = 21;
+
+/** UI_PASSWORD's least length when other devices reach Job Radar with it (shorter: a step in Stato, #168) */
+export const UI_PASSWORD_MIN = 10;
 /** Jobs first seen before this (ISO) are in the archive's "Più vecchi" list, not in "Da vedere" */
 export const inboxCutoff = (now: number): string => new Date(now - INBOX_DAYS * 86_400_000).toISOString();
 /** The archive's lists, paged by the server */
