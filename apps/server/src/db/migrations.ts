@@ -575,6 +575,22 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 21,
+    name: 'part-time read again: in a description only a week of hours counts, not a shift or a course',
+    up: (db) => {
+      // isPartTime since #169: «turni di 12 ore» or «corso di 20 ore» no longer make a posting part-time,
+      // which moved its assumed shift (Come arrivare) and its pay reading
+      const jobs = db.prepare('SELECT id, title, contract, description, part_time FROM jobs').all() as {
+        id: string; title: string; contract: string | null; description: string | null; part_time: number | null;
+      }[];
+      const set = db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?');
+      for (const r of jobs) {
+        const now = isPartTime(r) ? 1 : 0;
+        if (now !== r.part_time) set.run(now, r.id);
+      }
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

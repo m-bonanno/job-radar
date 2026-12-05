@@ -13,7 +13,8 @@ is in Italian: words in «» are the ones on the screen.
   reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «L'AI non
   è ancora installata», «Nessuna fonte accesa». A click opens Stato, or the place in Impostazioni where that is done.
   **Stato** shows everything.
-- **Theme:** light or dark in Impostazioni → Aspetto (per device; «auto» follows the system).
+- **Theme:** light or dark in Impostazioni → Aspetto, and with sign-in at home in the menu under the person's name
+  (per device; «Automatico» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
   a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it. Links to other sites open in
@@ -37,7 +38,7 @@ below the minimum score or looks doubtful: those are counted under it, each with
 filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
-Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»
+Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; freehire needs no key), «Carica il CV»
 (Profilo → Curriculum). A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama
 not answering, the first step is «Installa e apri Ollama» instead, or «Apri Ollama» once it has worked here. Then
 **«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi l'indirizzo di casa» (Profilo →
@@ -56,18 +57,21 @@ enters straight away, as before.
   Whoever manages Job Radar needs a PIN to enter from another device. A device stays signed in for 60 days after it
   was last used.
 - **The name at the top right** opens «Il tuo PIN» (set, change or remove it: the person's other devices then sign
-  in again) and «Esci».
+  in again), the theme and «Esci». After 5 wrong PINs or passwords the screen says how many minutes to wait.
 - **Each person sees only their own profiles**: their postings, CVs, ratings, applications and letters, and the
   live updates about them. A new profile is whoever made it. A profile that is nobody's (its person was removed)
   is seen by whoever manages Job Radar.
 - **Who can do what.** «Amministra» also has «Gestione» (Impostazioni and Stato). «Usa Job Radar» has Annunci and
   Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what
   is running).
-- **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
-  forgot theirs (their devices sign in again; they can choose a new one in «Il tuo PIN»), «Rimuovi» someone (their
-  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only. A profile given to
-  someone else, or left by a person removed, goes back to the AI on this computer if it used one on the internet
-  (its own key is deleted; the household's stays). Two people can't have the same name.
+- **Impostazioni → Persone** (admins only): add a person with a role, change the role (not one's own: another admin
+  does it), «Togli il PIN» when someone forgot theirs (asked first; their devices sign in again; they can choose a new
+  one in «Il tuo PIN»), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni profilo», which lists
+  every profile by name only. A profile given to someone else, or left by a person removed, goes back to the AI on
+  this computer if it used one on the internet (its own key is deleted; the household's stays): giving it away asks
+  first. Two people can't have the same name.
+- **A person who doesn't manage Job Radar** reads, where a step is someone else's (Telegram's bot, the AI not
+  ready), that whoever manages Job Radar does it, instead of the steps in Impostazioni they can't open.
 - **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
   removed, they sign in again elsewhere once they have one. From another device an admin can't remove their PIN.
 
@@ -239,14 +243,15 @@ here:
   common ones to tick and how many postings each has discarded.
 - **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
   «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
-- **Avanzate**: «Quale AI usa», «Rivaluta tutti gli annunci» (every posting goes back to the AI) and «Elimina il
+- **Avanzate**: «Quale AI usa», «Rivaluta gli annunci» (the postings still to see,
+  from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores) and «Elimina il
   profilo» ([what it deletes](privacy.md#retention-and-deletion)). «Quale AI usa» is the AI on this computer
   unless you choose otherwise: «Usa un'AI su internet…» explains that the CV, the profile and the postings then go to
   Anthropic, asks for a model (with what a month of scoring would cost), your own Anthropic API key (from
   [console.anthropic.com](https://console.anthropic.com/settings/keys), with credit you top up there) and a tick on
   «Ho capito». The key is checked with Anthropic before it is saved and is never shown again, only its last 4
-  characters. From then on the profile's new postings are judged by Claude; «Rivaluta tutti gli annunci» has the old
-  ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
+  characters. From then on the profile's new postings are judged by Claude; «Rivaluta gli annunci» has the
+  current ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
   working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
   key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
   the key were the previous person's.
@@ -272,7 +277,7 @@ posting is listed and sent once).
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
   given on the card), or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
-  hour: the rest are counted in one «Altri N annunci adatti» message.
+  hour to each chat: the rest are counted in one «Altri N annunci adatti» message.
 - **Something arrives every day**: with a message per posting, a line at 20:00 when nothing was sent; after the
   computer was off for more than 6 hours a message says from when to when. A whole day of silence means the radar
   is stopped.
@@ -280,19 +285,23 @@ posting is listed and sent once).
   tecnici a» in Impostazioni → Telegram, usually the private chat with the bot of whoever installed it; without one
   they show only on Stato. The channel with the postings hears only when alerts stop: «Il radar è fermo da 26 ore:
   chi l'ha installato è stato avvisato.»
+- **«Manda su Telegram»** in a card's Dettagli sends that posting now; it shows only when the profile can get
+  messages (a bot, and its chat or the channel). A card already sent has a small arrow, «Arrivato su Telegram».
 - **«Messaggi essenziali»** (on by default for new profiles) sends only title, company, place, pay, score and link;
   full messages add the distance, the bus times and the AI's reasons ([Privacy](privacy.md)).
 - Setting it up: [Install → Telegram](install.md#with-docker-install).
 
 ## Gestione: Impostazioni and Stato
 
-**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model, and «Confronto tra annunci», the
-small optional model that picks the rated postings most like each new one by what they say; while Ollama doesn't
-answer, how to open it, or install it, on this computer's system, with «Riprova»), Fonti degli annunci (keys and
-switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave key
-and searching companies again), Autobus (below), Dal telefono (the address to open from a phone and its warnings),
-AI su internet (below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here
-wins over the `.env` file and is never shown again.
+**Impostazioni**: Modello AI (download and choose the AI model, and «Confronto tra annunci», the small optional model
+that picks the rated postings most like each new one by what they say; while Ollama doesn't answer, how to open it,
+or install it, on this computer's system, with «Riprova»; «Elimina» asks first, since the model must be downloaded
+again), Fonti degli annunci (freehire first, as it needs no key; the others' keys and switches, Adzuna's
+frequency), Telegram (bot, channel, «Avvisi tecnici a»), then the optional ones: AI su internet (below), Informazioni
+sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the address to open from
+a phone and its warnings), with sign-in at home Persone ([above](#several-people-at-home-chi-sei)), and Aspetto
+(theme). A key set here wins over the `.env` file and is never shown again; ids that aren't secret (Adzuna's App ID,
+Telegram's chats) stay visible. A good result's message fades after a while; an error stays until the next try.
 
 **Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
 the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its
@@ -317,7 +326,9 @@ completare»), what is happening now, each source with how many fitting postings
 its next search, today and the last 7 days, the AI, Telegram, the backups, the free limits. «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
-source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»).
+source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
+and a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
+file, so that step has no button.
 Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).

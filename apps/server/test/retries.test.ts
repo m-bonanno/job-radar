@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createMatch, db, requeueErrors, setSetting, setUserState, upsertJob } from '../src/db.ts';
+import { createMatch, db, requeueErrors, resetMatches, setSetting, setUserState, upsertJob } from '../src/db.ts';
 import { CLOUD_REFUSED } from '../src/aiErrors.ts';
-import { retryFailedScores } from '../src/pipeline.ts';
+import { alertRoom, alertSent, retryFailedScores } from '../src/pipeline.ts';
 
-// The daily retry of failed scores (#169), on the scratch database of test/setup.ts
+// The daily retry of failed scores and «Rivaluta» (#169), on the scratch database of test/setup.ts
 
 const DAY = 86_400_000;
 const profile = 'retry-p';
@@ -56,5 +56,32 @@ describe('the daily maintenance (retryFailedScores)', () => {
 
     assert.ok(retryFailedScores(new Date(at.getTime() + DAY)) >= 1);
     assert.equal(status(first), 'pending');
+  });
+});
+
+describe('«Rivaluta» (resetMatches)', () => {
+  it('re-queues the postings still to see and the saved ones, not the whole history', () => {
+    const fresh = failed('rescore-fresh');
+    const savedLongAgo = failed('rescore-saved', { state: 'saved', daysAgo: 40 });
+    const old = failed('rescore-old', { daysAgo: 30 });
+    const hidden = failed('rescore-hidden', { state: 'hidden' });
+    const applied = failed('rescore-applied', { state: 'applied' });
+    const expired = failed('rescore-expired', { state: 'expired' });
+
+    assert.ok(resetMatches(profile) >= 2);
+    assert.equal(status(fresh), 'pending');
+    assert.equal(status(savedLongAgo), 'pending');
+    for (const id of [old, hidden, applied, expired]) assert.equal(status(id), 'error', id);
+  });
+});
+
+describe('the hourly cap on Telegram alerts', () => {
+  it('counts each chat apart: a profile with its own channel does not wait for another\'s', () => {
+    const at = Date.now();
+    for (let i = 0; i < 10; i++) alertSent('chat-a', at);
+    assert.equal(alertRoom('chat-a', at), false);
+    assert.equal(alertRoom('chat-b', at), true);
+    // An hour later the first chat has room again
+    assert.equal(alertRoom('chat-a', at + 3_600_001), true);
   });
 });

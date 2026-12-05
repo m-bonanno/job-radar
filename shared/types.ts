@@ -366,7 +366,8 @@ export interface PersonDetail extends Person {
  */
 export interface Household {
   people: PersonDetail[];
-  profiles: { id: string; name: string }[];
+  /** cloud: the AI on the internet the profile uses, by whose key (null: this computer's); it stops when it changes hands */
+  profiles: { id: string; name: string; cloud: 'own' | 'household' | null }[];
 }
 
 /** GET /api/auth: who is signed in, and what the sign-in screen asks */
@@ -693,6 +694,8 @@ export interface Status {
   backup: { lastAt: string | null; count: number };
   /** Addresses to open Job Radar from a phone on the same network (empty: only from this computer) */
   lanUrls: string[];
+  /** UI_PASSWORD lets other devices in and is shorter than UI_PASSWORD_MIN: a step in Stato (always false for a member) */
+  weakPassword: boolean;
   /** What is happening in the background (the strip under the header) */
   activity: Activity;
   /** The profiles that use the AI on the internet: the model, the calls and their cost (empty for a member) */

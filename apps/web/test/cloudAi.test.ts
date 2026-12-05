@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  dollars, grantSaved, householdRemoveText, keyError, keyText, modelName, modelOptions, namesText, ownerSaved, usageLine,
+  dollars, grantSaved, householdRemoveText, keyError, keyText, modelName, modelOptions, namesText, ownerChangeWarning, ownerSaved,
+  usageLine,
 } from '../src/lib/cloudAi.ts';
 
 // «Quale AI usa» in Profilo, «AI su internet» in Stato and Impostazioni: the words and numbers shown. Invented keys only.
@@ -63,6 +64,13 @@ describe('the household\'s key, as Impostazioni says it', () => {
     assert.equal(householdRemoveText([]), 'Rimuovere la chiave di casa? Viene cancellata da questo computer.');
     assert.match(householdRemoveText(['Alex Prova']), /e il profilo Alex Prova torna all'AI di questo computer\.$/);
     assert.match(householdRemoveText(['Alex Prova', 'Bea Prova']), /e i profili Alex Prova e Bea Prova tornano all'AI/);
+  });
+
+  it('warns before a profile changes hands, by whose key it uses (Persone)', () => {
+    assert.match(ownerChangeWarning('Alex Prova', 'own'), /^Il profilo Alex Prova usa l'AI su internet con la chiave della persona/);
+    assert.match(ownerChangeWarning('Alex Prova', 'own'), /la chiave viene cancellata/);
+    assert.match(ownerChangeWarning('Alex Prova', 'household'), /chiave di casa: cambiando persona torna all'AI di questo computer/);
+    assert.doesNotMatch(ownerChangeWarning('Alex Prova', 'household'), /cancellata/);
   });
 
   it('says what a profile may do once allowed, and what happens when the leave goes', () => {

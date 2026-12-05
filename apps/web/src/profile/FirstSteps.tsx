@@ -3,6 +3,7 @@ import { isPrivateChat, PROFILE_LIMITS as LIMITS } from '../../../../shared/rule
 import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { GettingStarted } from '../jobs/GettingStarted.tsx';
 import { firstSteps, homeText, stepLabel, telegramStep } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
@@ -25,7 +26,7 @@ export function FirstSteps(props: {
   go: Go;
 }) {
   const { profile, status, manage, step, onStep, onSaved, onClose, go } = props;
-  const steps = firstSteps(manage);
+  const steps = firstSteps(manage, useCloudAi(profile.id));
   const index = Math.min(Math.max(0, step), steps.length - 1);
   const current = steps[index]!;
   const last = index === steps.length - 1;

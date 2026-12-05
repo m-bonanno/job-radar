@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { hostname, networkInterfaces } from 'node:os';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { signedIn } from './auth.ts';
+import { UI_PASSWORD_MIN } from '../../../shared/rules.ts';
 import { config } from './config.ts';
 
 // Who may talk to the server.
@@ -28,6 +29,14 @@ export const isLoopback = (ip: string) => ip === '127.0.0.1' || ip === '::1' || 
 
 /** HOST opens the UI to the other devices of the network (it then needs UI_PASSWORD) */
 export const listensOnNetwork = !isLoopback(config.host) && config.host !== 'localhost';
+
+/**
+ * UI_PASSWORD guards Job Radar (other devices on the network, or a forwarder's names in ALLOWED_HOSTS) and is shorter
+ * than UI_PASSWORD_MIN: Job Radar still starts (a household already uses it), and Stato asks for a longer one
+ */
+export function weakPassword(password = config.uiPassword, guards = listensOnNetwork || config.allowedHosts.length > 0): boolean {
+  return guards && Boolean(password) && password!.length < UI_PASSWORD_MIN;
+}
 
 /** VPN tunnels (tun, tap, wg, Tailscale, NordLynx, macOS utun…): their addresses are not the home network's */
 const VPN_INTERFACE = /^(tun|tap|wg|utun|ppp|ipsec|zt|tailscale|nordlynx|proton)|vpn|wireguard|mullvad|zerotier/i;
@@ -167,6 +176,12 @@ const LOCK_MS = 10 * 60_000;
 /** All wrong passwords through a proxy together: past this, every proxied request waits (headers can't be trusted) */
 const PROXY_MAX_FAILURES = 20;
 const PROXY_KEY = 'proxy:*';
+/**
+ * All wrong passwords and PINs from other devices together: one guesser using many addresses waits too (#168). Ten
+ * locked-out devices' worth, so a mistyped PIN in the household never reaches it
+ */
+const NETWORK_MAX_FAILURES = 50;
+const NETWORK_KEY = 'network:*';
 const failures = new Map<string, { count: number; since: number; lockedUntil: number }>();
 
 function lockedUntil(ip: string): number {
@@ -190,13 +205,15 @@ function recordFailure(ip: string, max = MAX_FAILURES): void {
 export function wrongGuess(req: FastifyRequest, alsoKey?: string, alsoMax?: number): void {
   recordFailure(clientKey(req));
   if (isLoopback(req.ip) && !fromThisComputer(req)) recordFailure(PROXY_KEY, PROXY_MAX_FAILURES);
+  if (!isLoopback(req.ip)) recordFailure(NETWORK_KEY, NETWORK_MAX_FAILURES);
   if (alsoKey) recordFailure(alsoKey, alsoMax);
 }
 
 /** Until when this request may not guess again (0: it may), `alsoKey` too (a person's PIN) */
 export function guessLock(req: FastifyRequest, alsoKey?: string): number {
   const proxied = isLoopback(req.ip) && !fromThisComputer(req);
-  return lockedUntil(clientKey(req)) || (proxied ? lockedUntil(PROXY_KEY) : 0) || (alsoKey ? lockedUntil(alsoKey) : 0);
+  return lockedUntil(clientKey(req)) || (proxied ? lockedUntil(PROXY_KEY) : 0) || (!isLoopback(req.ip) ? lockedUntil(NETWORK_KEY) : 0)
+    || (alsoKey ? lockedUntil(alsoKey) : 0);
 }
 
 /** A right password or PIN: this address starts counting again (`alsoKey` too) */
@@ -205,10 +222,16 @@ export function rightGuess(req: FastifyRequest, alsoKey?: string): void {
   if (alsoKey) failures.delete(alsoKey);
 }
 
-/** Tell a request that guessed too often to wait */
+/** «riprova tra 7 minuti»: how long a locked request still waits, in whole minutes (at least one) */
+export function waitText(until: number, now = Date.now()): string {
+  const minutes = Math.max(1, Math.ceil((until - now) / 60_000));
+  return minutes === 1 ? 'riprova tra un minuto' : `riprova tra ${minutes} minuti`;
+}
+
+/** Tell a request that guessed too often to wait, and for how long (the sign-in screen shows the text) */
 export function tooManyGuesses(reply: FastifyReply, until: number) {
   reply.header('Retry-After', String(Math.ceil((until - Date.now()) / 1000)));
-  return reply.code(429).send({ error: 'troppi tentativi, riprova più tardi' });
+  return reply.code(429).send({ error: `Troppi tentativi: ${waitText(until)}.` });
 }
 
 // ---- household sign-in (AUTH_MODE=household) ------------------------------------------------
@@ -281,23 +304,16 @@ export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
         error: 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.',
       });
     }
-    const who = clientKey(req);
-    const proxied = isLoopback(req.ip);
-    const locked = lockedUntil(who) || (proxied ? lockedUntil(PROXY_KEY) : 0);
-    if (locked) {
-      reply.header('Retry-After', String(Math.ceil((locked - Date.now()) / 1000)));
-      return reply.code(429).send({ error: 'troppi tentativi, riprova più tardi' });
-    }
+    // The same lockout as the household's sign-in: by address, through a proxy, and from other devices together
+    const locked = guessLock(req);
+    if (locked) return tooManyGuesses(reply, locked);
     if (!passwordOk(req.headers.authorization)) {
       // A first request without credentials is normal (the browser then asks): only wrong ones count
-      if (req.headers.authorization) {
-        recordFailure(who);
-        if (proxied) recordFailure(PROXY_KEY, PROXY_MAX_FAILURES);
-      }
+      if (req.headers.authorization) wrongGuess(req);
       reply.header('WWW-Authenticate', 'Basic realm="Job Radar", charset="UTF-8"');
       return reply.code(401).send({ error: 'password richiesta' });
     }
-    failures.delete(who);
+    rightGuess(req);
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {

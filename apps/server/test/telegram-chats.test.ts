@@ -9,6 +9,7 @@ process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const { setSetting } = await import('../src/db.ts');
 const { appSettings, updateSettings } = await import('../src/settings.ts');
 const { remember, seenChats } = await import('../src/bot.ts');
+const { visibleChats } = await import('../src/tenancy.ts');
 
 describe('chats the bot has seen', () => {
   it('mark the one set in Impostazioni, so the UI names it by its title', () => {
@@ -41,5 +42,26 @@ describe('chats the bot has seen', () => {
     assert.match(updateSettings({ telegramWarnChatId: 'la mia chat' })!, /non sembra valido/);
     assert.equal(updateSettings({ telegramWarnChatId: '' }), undefined);
     assert.equal(appSettings(1, { used: 0, monthly: 900, week: 0, weekly: 200 }).telegram.warnChatId, null);
+  });
+});
+
+describe('the chats a person may see (household)', () => {
+  const chats = [
+    { id: '-100111', title: 'Lavoro ufficio', type: 'channel', current: true, warnings: false },
+    { id: '-100222', title: 'Famiglia', type: 'group', current: false, warnings: false },
+    { id: '111', title: 'Alex', type: 'private', current: false, warnings: true },
+    { id: '222', title: '@sam_b', type: 'private', current: false, warnings: false },
+  ];
+  const person = (role: 'admin' | 'member') => ({ id: 'u1', name: 'Sam Prova', role, hasPin: false }) as never;
+  const ownProfile = (chatId?: string) => ({ id: 'p1', notify: { telegram: true, minScore: 60, ...(chatId && { chatId }) } }) as never;
+
+  it('a member: the channels and groups, and only the private chat linked to their own profile', () => {
+    assert.deepEqual(visibleChats(person('member'), chats, [ownProfile('222')]).map((c) => c.title), ['Lavoro ufficio', 'Famiglia', '@sam_b']);
+    assert.deepEqual(visibleChats(person('member'), chats, [ownProfile()]).map((c) => c.title), ['Lavoro ufficio', 'Famiglia']);
+  });
+
+  it('an admin, or nobody signed in: every chat (the one for technical warnings included)', () => {
+    assert.equal(visibleChats(person('admin'), chats, []).length, 4);
+    assert.equal(visibleChats(undefined, chats, []).length, 4);
   });
 });

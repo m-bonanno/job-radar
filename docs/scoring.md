@@ -200,7 +200,8 @@ shows the trend. Postings hidden without stars are left out; ratings given befor
 measure is about the scores, not the summary). Nothing is asked of the AI.
 
 **Changing it:** bump `PROMPT_VERSION` (stored with every score), run the eval (below), and only then, if needed,
-rescore («Rivaluta tutti gli annunci»): it queues every job of the profile on the AI again.
+rescore («Rivaluta gli annunci»): it queues the profile's postings still to see (last 21 days) and the saved ones
+on the AI again; the archive keeps its scores.
 
 ## Fixed rules (`judge.ts`)
 

@@ -244,7 +244,7 @@ export function StatusView(props: {
   const notify = profile?.notify;
   const ai = aiState(current.queue.phase, status.llm.healthy, setup);
   const aiNow = aiLine(ai, setup);
-  const todo = steps(ai, setup, status.sources.some((s) => s.enabled));
+  const todo = steps(ai, setup, status.sources.some((s) => s.enabled), status.weakPassword);
 
   return (
     <section className="status" aria-labelledby="status-title">

@@ -6,8 +6,15 @@ export interface ActionMessage {
 }
 
 /**
+ * How long a message stays: a good result goes after `clearAfter` (ms), when given; an error stays until the next
+ * try, so a long one («CV salvato, ma non contiene testo leggibile…») can be read to the end (#164)
+ */
+export const fadesAfter = (msg: ActionMessage | undefined, clearAfter?: number): number | undefined =>
+  (msg?.ok ? clearAfter : undefined);
+
+/**
  * Runs one async action at a time: a busy flag (no double-fires), plus the result
- * message or the error. Pass `clearAfter` (ms) to hide the message after a while.
+ * message or the error. Pass `clearAfter` (ms) to hide a good result after a while (errors stay).
  */
 export function useAction(clearAfter?: number) {
   const [busy, setBusy] = useState(false);
@@ -24,15 +31,18 @@ export function useAction(clearAfter?: number) {
       setBusy(true);
       setMsg(undefined);
       window.clearTimeout(timer.current);
+      let result: ActionMessage | undefined;
       try {
         const text = await fn();
-        if (text) setMsg({ ok: true, text });
+        if (text) result = { ok: true, text };
       } catch (err) {
-        setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+        result = { ok: false, text: err instanceof Error ? err.message : String(err) };
       } finally {
         running.current = false;
         setBusy(false);
-        if (clearAfter) timer.current = window.setTimeout(() => setMsg(undefined), clearAfter);
+        setMsg(result);
+        const fade = fadesAfter(result, clearAfter);
+        if (fade) timer.current = window.setTimeout(() => setMsg(undefined), fade);
       }
     },
     [clearAfter],

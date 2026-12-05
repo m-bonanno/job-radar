@@ -1,4 +1,5 @@
 import type { Profile } from '../api.ts';
+import { cvWhere, HOME_HINT, type CloudChoice } from './privacyHints.ts';
 
 // «Primi passi» (#113): right after a profile is created, a short guide through what Job Radar needs, one thing a
 // screen: the CV, the AI (for whoever manages Job Radar), the home address, Telegram, then what is left. Every step
@@ -18,7 +19,7 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
   cv: {
     title: 'Il curriculum',
     intro: "L'AI legge il CV per capire quanto ogni annuncio è adatto. Caricalo in PDF (se è in Word: File → Salva con "
-      + 'nome → PDF). Resta solo su questo computer.',
+      + 'nome → PDF).',
   },
   ai: {
     title: "L'AI che valuta gli annunci",
@@ -27,8 +28,7 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
   },
   home: {
     title: 'Casa',
-    intro: "Per sapere quanto è lontano ogni annuncio. L'indirizzo viene cercato una volta sola su OpenStreetMap; poi "
-      + 'resta solo la posizione, su questo computer.',
+    intro: `Per sapere quanto è lontano ogni annuncio. ${HOME_HINT}`,
   },
   telegram: {
     title: 'Gli annunci sul telefono',
@@ -41,10 +41,16 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
   },
 };
 
-/** The steps, in order: the AI only for whoever manages Job Radar (a member's AI is set up for them) */
-export function firstSteps(manage: boolean): FirstStep[] {
-  const ids: FirstStepId[] = manage ? ['cv', 'ai', 'home', 'telegram', 'done'] : ['cv', 'home', 'telegram', 'done'];
-  return ids.map((id) => ({ id, ...STEPS[id] }));
+/**
+ * The steps, in order: the AI only for whoever manages Job Radar (a member's AI is set up for them), and not for a
+ * profile that uses Claude on the internet (nothing to download for it). The CV step says where the CV goes (#168)
+ */
+export function firstSteps(manage: boolean, cloud?: CloudChoice): FirstStep[] {
+  const ids: FirstStepId[] = manage && cloud !== true ? ['cv', 'ai', 'home', 'telegram', 'done'] : ['cv', 'home', 'telegram', 'done'];
+  return ids.map((id) => {
+    const step = { id, ...STEPS[id] };
+    return id === 'cv' ? { ...step, intro: [step.intro, cvWhere(cloud)].filter(Boolean).join(' ') } : step;
+  });
 }
 
 /** «Passo 2 di 4»: the last screen, «Fatto», isn't counted */

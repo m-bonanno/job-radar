@@ -6,7 +6,7 @@ import Fastify from 'fastify';
 process.env.PORT = '4317';
 process.env.UI_PASSWORD = 'prova-segreta';
 process.env.ALLOWED_HOSTS = 'pc.tail1234.ts.net';
-const { accessHook, lanAddresses, lastForwardedFor } = await import('../src/access.ts');
+const { accessHook, lanAddresses, lastForwardedFor, weakPassword } = await import('../src/access.ts');
 
 const app = Fastify();
 app.addHook('onRequest', accessHook);
@@ -115,6 +115,26 @@ describe('access', () => {
       headers: { host: '127.0.0.1:4317', origin: 'http://127.0.0.1:4317', 'content-type': 'application/json' }, ...local,
     });
     assert.equal(json.statusCode, 200);
+  });
+
+  // Last: it locks every other device out for the rest of this file
+  it('stops all guessing from other devices after 50 wrong passwords, whatever addresses they use (#168)', async () => {
+    for (let i = 0; i < 50; i++) {
+      await app.inject({ method: 'GET', url: '/api/x', headers: { host: '127.0.0.1:4317', authorization: basic('sbagliata') }, remoteAddress: `10.0.${i}.9` });
+    }
+    const r = await app.inject({ method: 'GET', url: '/api/x', headers: { host: '127.0.0.1:4317', authorization: basic('prova-segreta') }, remoteAddress: '10.9.9.9' });
+    assert.equal(r.statusCode, 429);
+    const me = await app.inject({ method: 'GET', url: '/api/x', headers: { host: '127.0.0.1:4317' }, ...local });
+    assert.equal(me.statusCode, 200);
+  });
+});
+
+describe('a short UI_PASSWORD (#168)', () => {
+  it('is weak only when it lets other devices in: Job Radar starts anyway, and Stato asks for a longer one', () => {
+    assert.equal(weakPassword('corta', true), true);
+    assert.equal(weakPassword('abbastanza-lunga', true), false);
+    assert.equal(weakPassword('corta', false), false);
+    assert.equal(weakPassword(undefined, true), false);
   });
 });
 

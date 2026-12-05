@@ -57,6 +57,9 @@ export const COMPANY_WINDOW_DAYS = 21;
 
 /** Days a job stays in "Da vedere" before moving to the archive (unless saved or acted on) */
 export const INBOX_DAYS = 21;
+
+/** UI_PASSWORD's least length when other devices reach Job Radar with it (shorter: a step in Stato, #168) */
+export const UI_PASSWORD_MIN = 10;
 /** Jobs first seen before this (ISO) are in the archive's "Più vecchi" list, not in "Da vedere" */
 export const inboxCutoff = (now: number): string => new Date(now - INBOX_DAYS * 86_400_000).toISOString();
 /** The archive's lists, paged by the server */
@@ -255,19 +258,29 @@ export function jobMapsUrl(m: Pick<Match, 'companyAddress' | 'company' | 'locati
 const plain = (s: string | null | undefined) =>
   (s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-const PART_TIME = /(?:^| )(?:part ?time|parttime|pt|(?:1\d|2\d|3[0-4]) ore(?! su 24)(?! 24))(?: |$)/;
+/** Hours of a part-time week: 10 to 34 */
+const WEEK_HOURS = '(?:1\\d|2\\d|3[0-4])';
+/** The contract field and the title are short: «PT» or «20 ore» there is the week ("24 ore su 24" is a service) */
+const PART_TIME = new RegExp(`(?:^| )(?:part ?time|parttime|tempo parziale|pt|${WEEK_HOURS} ore(?! su 24)(?! 24))(?: |$)`);
+/**
+ * In a description «20 ore» alone may be a shift or a course («turni di 12 ore», «corso di 20 ore») and «PT» a
+ * personal trainer: there the week has to be said («20 ore settimanali», «30 h/settimana», «contratto di 20 ore»)
+ */
+const PART_TIME_TEXT = new RegExp(
+  `(?:^| )(?:part ?time|parttime|tempo parziale|${WEEK_HOURS} (?:ore|h) (?:settimanali|settimana|sett|a settimana|alla settimana`
+  + `|per settimana)|(?:contratto|orario) (?:di |da )?${WEEK_HOURS} ore)(?: |$)`,
+);
 const FULL_TIME = /(?:^| )(?:full ?time|fulltime|tempo pieno|40 ore)(?: |$)/;
 
 /**
  * Is it a part-time job? From the contract field or the title; from the description only when
- * it doesn't also speak of full time. Whole words: "part-time", "part time", "PT", "20 ore"...
- * ("24 ore su 24" is round-the-clock service, not a part-time week).
+ * it doesn't also speak of full time. Whole words: "part-time", "part time", "tempo parziale", "PT", "20 ore"...
  */
 export function isPartTime(job: { contract?: string | null; title?: string | null; description?: string | null }): boolean {
   if (PART_TIME.test(plain(job.contract)) || PART_TIME.test(plain(job.title))) return true;
   if (FULL_TIME.test(plain(job.contract)) || FULL_TIME.test(plain(job.title))) return false;
   const d = plain(job.description);
-  return PART_TIME.test(d) && !FULL_TIME.test(d);
+  return PART_TIME_TEXT.test(d) && !FULL_TIME.test(d);
 }
 
 // Staffing agencies and aggregators: real companies, but the employer is someone else (their office isn't the

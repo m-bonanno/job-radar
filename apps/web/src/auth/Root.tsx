@@ -19,7 +19,8 @@ export function Root() {
     return () => whenSignInNeeded(undefined);
   }, [load]);
 
-  if (state === undefined) return null;
+  // A moment, the time to ask the server: the logo rather than a blank page
+  if (state === undefined) return <main className="sign-in loading" aria-busy="true"><img className="logo" src="/icon.svg" alt="Job Radar" /></main>;
   if (state !== 'unknown' && state.mode === 'household' && !state.user) return <SignIn state={state} onSignedIn={setState} />;
   const user = state === 'unknown' ? null : state.user;
   return (

@@ -3,6 +3,7 @@ import { DEFAULT_CLOUD_MODEL } from '../../../../shared/cloudAi.ts';
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { cloudAiChanged } from '../hooks/useCloudAi.ts';
 import { ESTIMATE_NOTE, keyError, keyText, modelName, modelOptions, usageLine } from '../lib/cloudAi.ts';
 
 /**
@@ -24,6 +25,10 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
       stale = true;
     };
   }, [profileId]);
+  // The privacy hints elsewhere in Profilo follow the choice at once
+  useEffect(() => {
+    if (view) cloudAiChanged(profileId, view.cloud !== null);
+  }, [view, profileId]);
 
   // The form: to turn it on (the warning, a model, a key) or to change the key
   const [form, setForm] = useState<null | 'on' | 'key'>(null);
@@ -54,7 +59,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
     setView(next);
     close();
     if (turningOn) {
-      return `Da adesso i nuovi annunci li valuta ${modelName(chosen)}. Per rivalutare quelli già trovati usa «Rivaluta tutti gli annunci» qui sotto.`;
+      return `Da adesso i nuovi annunci li valuta ${modelName(chosen)}. Per rivalutare quelli già trovati usa «Rivaluta gli annunci» qui sotto.`;
     }
     if (how === 'household') return 'Ora usa la chiave di casa.';
     if (how) return wasHousehold ? 'Ora usa la tua chiave.' : 'Chiave cambiata.';

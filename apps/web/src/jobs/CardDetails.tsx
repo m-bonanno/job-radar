@@ -6,6 +6,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { moreReasons } from '../lib/matches.ts';
 import { TransitContext } from '../lib/transit.ts';
+import { canSendTo, TelegramContext } from '../lib/telegramReach.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
 import { canExpire, EXPIRED_HINT, type StateChange } from './CardActions.tsx';
@@ -34,6 +35,7 @@ export function CardDetails(props: {
   const transit = useContext(TransitContext);
   const { id, m, profile, track, maps, onChange, reportSignal } = props;
   const bus = transit && usesTransit(profile);
+  const telegram = canSendTo(useContext(TelegramContext), profile.notify);
   // Something placed that can be wrong: a workplace, the km the card shows, a bus time
   const placed = m.status === 'scored' && (m.workSource !== 'area' || showDistance(m, profile) || m.busMinutes !== null);
   const send = useAction(4000);
@@ -130,7 +132,7 @@ export function CardDetails(props: {
 
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
 
-      {(sentHere || canExpire(m) || (m.status === 'scored' && m.userState !== 'expired') || maps) && (
+      {(sentHere || canExpire(m) || (telegram && m.status === 'scored' && m.userState !== 'expired') || maps) && (
         <div className="card-actions">
           {sentHere && (
             <button type="button" className="btn" disabled={state.busy}
@@ -138,13 +140,13 @@ export function CardDetails(props: {
               <Icon d={ICON.check} /> Ho inviato la candidatura
             </button>
           )}
-          {m.status === 'scored' && m.userState !== 'expired' && (
-            <button type="button" className="btn" disabled={send.busy} title="Invia questo annuncio sul canale Telegram"
+          {telegram && m.status === 'scored' && m.userState !== 'expired' && (
+            <button type="button" className="btn" disabled={send.busy} title="Manda questo annuncio su Telegram"
               onClick={() => send.run(async () => {
                 const r = await api.resend(m.profileId, { jobId: m.jobId });
-                return r.alreadyThere ? 'Già sul canale.' : 'Inviato.';
+                return r.alreadyThere ? 'Già su Telegram.' : 'Mandato su Telegram.';
               })}>
-              <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Invia sul canale'}
+              <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Manda su Telegram'}
             </button>
           )}
           {maps && (

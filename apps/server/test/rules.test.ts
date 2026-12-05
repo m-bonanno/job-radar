@@ -55,6 +55,34 @@ describe('isPartTime', () => {
     assert.ok(isPartTime({ title: 'Commessa part time' }));
     assert.ok(!isPartTime({ title: 'Impiegata amministrativa', contract: 'Tempo pieno' }));
   });
+
+  it('reads hours as the week in the contract or the title', () => {
+    assert.ok(isPartTime({ title: 'Commesso/a 20 ore' }));
+    assert.ok(isPartTime({ title: 'Addetto/a vendite PT' }));
+    assert.ok(isPartTime({ contract: 'Tempo parziale' }));
+    assert.ok(!isPartTime({ title: 'Portiere/a 24 ore su 24' }));
+  });
+
+  it('in the description, only when the week is said', () => {
+    for (const description of [
+      'Contratto part-time verticale.',
+      'Orario: 30 ore settimanali, dal lunedì al venerdì.',
+      'Si offre contratto di 20 ore, mattina.',
+      'Impegno di 24 h/settimana.',
+      'Lavoro a tempo parziale.',
+    ]) assert.ok(isPartTime({ title: 'Segretario/a', description }), description);
+  });
+
+  it('not a shift, a course, a personal trainer or a round-the-clock service in the description', () => {
+    for (const description of [
+      'Turni di 12 ore, anche notturni.',
+      'Al termine di un corso di 20 ore sulla sicurezza.',
+      'Cerchiamo un PT (personal trainer) per la palestra.',
+      'Servizio attivo 24 ore su 24.',
+      'Contratto di 20 ore settimanali, poi tempo pieno.',
+      'Disponibilità 7 giorni su 7, in turni da 8 ore.',
+    ]) assert.ok(!isPartTime({ title: 'Segretario/a', description }), description);
+  });
 });
 
 describe('personalize', () => {

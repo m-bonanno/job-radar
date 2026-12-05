@@ -83,7 +83,7 @@ export function matchRoutes(app: FastifyInstance): void {
     const profile = getProfile(profileId);
     const job = getJob(jobId);
     if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
-    if (!(await aiReadyFor(profileId))) return reply.code(503).send({ error: aiNotReady(profileId) });
+    if (!(await aiReadyFor(profileId))) return reply.code(503).send({ error: aiNotReady(profileId, req.person?.role !== 'member') });
     try {
       const letter = await withProfileLlm(profileId, { priority: 'user' }, () => writeLetter(job, profile, letterStyle(req.body)));
       saveLetter(jobId, profileId, letter);

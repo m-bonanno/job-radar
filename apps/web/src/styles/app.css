@@ -442,7 +442,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .stops-list ol { margin: var(--s1) 0 0; padding-left: 20px; color: var(--muted); }
 
 /* ---- pages of sections: Profilo, Impostazioni ---- */
-.page { max-width: 720px; margin: var(--s5) auto 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+/* Aligned left, like the list and the tabs above it, so the left edge doesn't move between pages */
+.page { max-width: 720px; margin: var(--s5) 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .section {
   display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
@@ -545,6 +546,9 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .terms.excluded .chip { color: var(--muted); background: var(--bad-soft); border-color: transparent; }
 .terms { display: grid; gap: var(--s3); }
 .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+/* An inline «Sì, …» / «Annulla» with what it costs: on a line of its own, the sentence above the buttons */
+.add-row.confirm { flex-basis: 100%; }
+.add-row.confirm > span { flex-basis: 100%; }
 /* Text fields grow in their row; a checkbox and a narrow field (the birth year) keep their own size */
 .add-row input:not([type='checkbox'], [type='radio'], .narrow) { flex: 1; min-width: 0; max-width: 360px; }
 
@@ -923,6 +927,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 
 /* ---- signing in (AUTH_MODE=household): «Chi sei?», the account menu, «Persone» ---- */
 .sign-in { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); background: var(--bg); }
+/* While the page asks the server who is signed in: the logo, only if it takes more than a moment */
+.sign-in.loading .logo { width: 56px; height: 56px; animation: tip-in 0.3s 0.4s both; }
 .sign-in-card {
   width: min(380px, 100%); display: grid; gap: var(--s4); padding: var(--s5);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
@@ -935,7 +941,13 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   background: transparent; color: var(--header-text); border-color: rgb(255 255 255 / 0.28); min-height: 32px;
   max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* On the dark header: the light hover of .btn would hide its white name */
+.account > .btn:hover:not(:disabled), .account > .btn[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.45);
+}
 .topbar .popover-panel { color: var(--text); }
+/* The theme apart from the PIN form above it */
+.account .popover-panel > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
 .people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .person-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .person-row > :first-child { min-width: 9em; }

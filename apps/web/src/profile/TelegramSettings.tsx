@@ -20,9 +20,11 @@ export function TelegramSettings(props: {
   note?: string;
   /** Unsaved changes: the resend would use the old threshold */
   dirty: boolean;
+  /** Whoever manages Job Radar sets the bot up in Impostazioni; a member is told who does */
+  manage: boolean;
   go: Go;
 }) {
-  const { profileId, notify, onChange, configured, hasToken, dirty, go } = props;
+  const { profileId, notify, onChange, configured, hasToken, dirty, manage, go } = props;
   const followUp = notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const { busy, msg, run } = useAction();
   const [days, setDays] = useState(3);
@@ -47,12 +49,14 @@ export function TelegramSettings(props: {
 
   return (
     <div className="stack">
-      {!hasToken && (
+      {!hasToken && (manage ? (
         <p className="muted">
           Telegram non è collegato: il bot si imposta in{' '}
           <button type="button" className="link" onClick={() => go('settings', 'telegram')}>Impostazioni → Telegram</button>.
         </p>
-      )}
+      ) : (
+        <p className="muted">Telegram non è collegato: il bot di Job Radar lo imposta chi lo gestisce. Quando c&apos;è, la chat si collega qui.</p>
+      ))}
       {hasToken && (
         <div className="field">
           <span>Chat privata con il bot</span>
@@ -192,7 +196,7 @@ export function TelegramSettings(props: {
                 title={dirty ? 'Salva prima le modifiche' : undefined}
                 onClick={() => run(async () => {
                   const { count, alreadyThere } = await api.resend(profileId, { days, limit: RESEND_MAX });
-                  const there = alreadyThere ? ` ${alreadyThere} già sul canale, saltati.` : '';
+                  const there = alreadyThere ? ` ${alreadyThere} già su Telegram, saltati.` : '';
                   return count
                     ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
                     : `Niente da inviare negli ultimi ${days === 1 ? 'giorno' : `${days} giorni`}.${there}`;

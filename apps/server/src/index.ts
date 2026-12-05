@@ -1,4 +1,5 @@
-import { listensOnNetwork } from './access.ts';
+import { UI_PASSWORD_MIN } from '../../../shared/rules.ts';
+import { listensOnNetwork, weakPassword } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
 import { config, PACKAGE, SELF_UPDATE, VERSION } from './config.ts';
@@ -50,6 +51,9 @@ void llmServer().then(async (server) => {
 // Settings that leave a door open: said once at startup, where the person who installed it looks
 if (!config.llm.apiKey && /\/\/(127\.0\.0\.1|localhost):8080\b/.test(config.llm.baseUrl)) {
   log('WARNING: LLM_API_KEY is empty: the local AI server accepts requests from any program. Run ./scripts/start.sh again to add one.');
+}
+if (weakPassword()) {
+  log(`WARNING: UI_PASSWORD is shorter than ${UI_PASSWORD_MIN} characters: other devices reach Job Radar with it. Write a longer one in .env.`);
 }
 if (!config.uiPassword && config.allowedHosts.length && !listensOnNetwork) {
   log('WARNING: ALLOWED_HOSTS is set but UI_PASSWORD is empty: requests through those names are refused until you set one in .env.');

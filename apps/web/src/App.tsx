@@ -5,6 +5,7 @@ import { aiState, type ActivityLine } from '../../../shared/activity.ts';
 import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { TransitContext } from './lib/transit.ts';
+import { TelegramContext } from './lib/telegramReach.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { GettingStarted } from './jobs/GettingStarted.tsx';
 import { NewProfile } from './profile/NewProfile.tsx';
@@ -129,6 +130,10 @@ export function App({ person = null, onPerson, onSignOut }: {
     else if (line === 'nosource') go('settings', 'fonti');
     else open('status');
   };
+  // What Telegram can do here: «Manda su Telegram» shows on the cards only for a profile that can get messages
+  const tgToken = status?.telegram.token ?? false;
+  const tgConfigured = status?.telegram.configured ?? false;
+  const telegramReach = useMemo(() => ({ token: tgToken, configured: tgConfigured }), [tgToken, tgConfigured]);
   // The browser tab's title names the section on screen (on load, on a click and on a change of address)
   const tabLabel = TAB_LABEL[tab];
   useEffect(() => {
@@ -177,6 +182,7 @@ export function App({ person = null, onPerson, onSignOut }: {
       )}
 
       <TransitContext.Provider value={status?.transit.available ?? false}>
+      <TelegramContext.Provider value={telegramReach}>
       <main>
         {isManage(tab) && <ManageNav tab={tab} trouble={trouble} onOpen={open} />}
         {!profiles ? (
@@ -207,7 +213,7 @@ export function App({ person = null, onPerson, onSignOut }: {
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token ?? false}
-            telegramNote={status?.telegram.buttonsNote} go={go} tasteVersion={tasteVersion}
+            telegramNote={status?.telegram.buttonsNote} go={go} tasteVersion={tasteVersion} manage={manage}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               setTab('jobs');
@@ -218,6 +224,7 @@ export function App({ person = null, onPerson, onSignOut }: {
             onRefresh={loadStatus} go={go} />
         )}
       </main>
+      </TelegramContext.Provider>
       </TransitContext.Provider>
 
       {status && (

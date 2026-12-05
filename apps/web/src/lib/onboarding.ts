@@ -95,7 +95,7 @@ export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
     { id: 'model', optional: false, tab: 'settings', section: 'modello', ...modelStep(s) },
     {
       id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', text: 'Attiva almeno una fonte di annunci',
-      hint: 'Impostazioni → Fonti: la chiave Jooble è gratuita.',
+      hint: 'Impostazioni → Fonti: freehire non chiede nessuna chiave.',
     },
     {
       id: 'cv', done: s.cv, optional: false, tab: 'profile', section: 'curriculum', text: 'Carica il CV',

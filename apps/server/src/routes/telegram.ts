@@ -3,14 +3,18 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import { resendJobs, seenChats } from '../bot.ts';
 import { getMatch } from '../db.ts';
-import { getProfile } from '../profiles.ts';
+import { getProfile, listProfiles } from '../profiles.ts';
 import { chatOf, jobMessage, sendTelegram, telegramReady } from '../telegram.ts';
+import { visibleChats, visibleProfiles } from '../tenancy.ts';
 import { newLink } from '../telegramLink.ts';
 
 /** Telegram from the UI: the channels the bot is in, a private chat's link, a test message, sending jobs again */
 export function telegramRoutes(app: FastifyInstance): void {
-  // Channels and groups the bot was added to (to pick the channel without typing its id)
-  app.get<ServerRoute<'GET /api/telegram/chats'>>('/api/telegram/chats', async () => seenChats());
+  // Channels and groups the bot was added to (to pick the channel without typing its id); private chats only for an
+  // admin or their own profile's person (tenancy.ts)
+  app.get<ServerRoute<'GET /api/telegram/chats'>>('/api/telegram/chats', async (req) => (
+    visibleChats(req.person, seenChats(), visibleProfiles(req.person, listProfiles()))
+  ));
 
   app.post<ServerRoute<'POST /api/telegram/test'>>('/api/telegram/test', async (req, reply) => {
     const { profileId, jobId } = req.body ?? {};

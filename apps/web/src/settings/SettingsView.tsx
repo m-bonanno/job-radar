@@ -11,9 +11,8 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
-import { readTheme, saveTheme, type Theme } from '../lib/theme.ts';
+import { ThemeField } from '../components/ThemeField.tsx';
 import type { Go } from '../lib/sections.ts';
-import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
 
 /** «qui», «nel file .env», or both when the parts of a key come from different places */
 function whereText(sources: SettingSource[]): string {
@@ -27,6 +26,8 @@ interface SecretInput {
   label: string;
   placeholder: string;
   source: SettingSource;
+  /** false for what isn't a secret (a chat's or channel's ID, Adzuna's App ID): typed in plain sight */
+  secret?: boolean;
 }
 
 /**
@@ -83,7 +84,7 @@ function SecretField(props: {
 
   const fields = inputs.map((input, i) => {
     const el = (
-      <input key={input.label} type="password" autoComplete="off" value={values[i]} autoFocus={open && i === 0}
+      <input key={input.label} type={input.secret === false ? 'text' : 'password'} autoComplete="off" value={values[i]} autoFocus={open && i === 0}
         placeholder={input.source ? 'Sostituisci…' : input.placeholder} aria-label={pair ? undefined : input.label}
         aria-describedby={hintId}
         onChange={(e) => {
@@ -128,26 +129,12 @@ function SecretField(props: {
   );
 }
 
-const THEMES: SegmentedOption<Theme>[] = [
-  { id: 'auto', label: 'Automatico' },
-  { id: 'light', label: 'Chiaro' },
-  { id: 'dark', label: 'Scuro' },
-];
-
-/** Light or dark for this device (kept in the browser); automatic follows the phone or computer */
+/** Light or dark for this device: the same field as in the account menu */
 function ThemeChoice() {
-  const [theme, setTheme] = useState<Theme>(readTheme);
   return (
     <div className="section">
       <h2>Aspetto</h2>
-      <div className="field">
-        <span>Tema</span>
-        <Segmented label="Tema" options={THEMES} value={theme} onChange={(t) => {
-          setTheme(t);
-          saveTheme(t);
-        }} />
-        <small className="hint">Vale solo per questo dispositivo. «Automatico» segue il telefono o il computer.</small>
-      </div>
+      <ThemeField />
     </div>
   );
 }
@@ -305,20 +292,36 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
         <ModelSettings />
       </div>
 
-      <div className="section" id="ai-internet">
-        <h2>AI su internet</h2>
-        <HouseholdAiSettings />
-      </div>
-
       <div className="section" id="fonti">
         <h2>Fonti degli annunci</h2>
-        <SecretField label="Chiave Jooble"
+        {/* The one that needs no key first: the others are optional */}
+        <div className="field">
+          <span>freehire</span>
+          <small className="hint">
+            Raccoglie gli annunci dalle pagine «lavora con noi» delle aziende. Gratuito e senza chiave, per uso
+            personale (<a href="https://freehire.me/terms" target="_blank" rel="noreferrer">termini</a>). Gli annunci che
+            freehire prende da LinkedIn sono esclusi.
+          </small>
+          <label className="check">
+            <input type="checkbox" checked={settings.freehire.enabled} disabled={freehire.busy}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                void freehire.run(async () => {
+                  await update({ freehireEnabled: enabled });
+                  return enabled ? 'freehire attivato.' : 'freehire spento.';
+                });
+              }} />
+            Cerca su freehire
+          </label>
+          <StatusText msg={freehire.msg} />
+        </div>
+        <SecretField label="Chiave Jooble (facoltativa)"
           inputs={[{ label: 'Chiave Jooble', placeholder: 'Incolla la chiave', source: settings.jooble.source }]}
           hint={<>Gratuita: chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>. Jooble raccoglie gli annunci di molti siti.</>}
           onSave={([key]) => update({ joobleKey: key })} />
         <SecretField label="Chiavi Adzuna (facoltative)" setWord="impostate"
           inputs={[
-            { label: 'App ID', placeholder: "Incolla l'App ID", source: settings.adzuna.appId },
+            { label: 'App ID', placeholder: "Incolla l'App ID", source: settings.adzuna.appId, secret: false },
             { label: 'App Key', placeholder: "Incolla l'App Key", source: settings.adzuna.appKey },
           ]}
           hint={<>Adzuna è un altro aggregatore di annunci. Le chiavi sono gratuite per la ricerca di lavoro personale: le
@@ -335,26 +338,6 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
           <AdzunaFrequency minHours={settings.adzuna.minHours} everyHours={settings.adzuna.everyHours}
             onSave={(h) => update({ adzunaEveryHours: h })} />
         )}
-        <div className="field">
-          <span>freehire</span>
-          <small className="hint">
-            Raccoglie gli annunci dalle pagine &quot;lavora con noi&quot; delle aziende. Gratuito e senza chiave, per uso
-            personale (<a href="https://freehire.me/terms" target="_blank" rel="noreferrer">termini</a>). Gli annunci che
-            freehire prende da LinkedIn sono esclusi.
-          </small>
-          <label className="check">
-            <input type="checkbox" checked={settings.freehire.enabled} disabled={freehire.busy}
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                void freehire.run(async () => {
-                  await update({ freehireEnabled: enabled });
-                  return enabled ? 'freehire attivato.' : 'freehire spento.';
-                });
-              }} />
-            Cerca anche su freehire
-          </label>
-          <StatusText msg={freehire.msg} />
-        </div>
         <div className="field">
           <span>LinkedIn</span>
           <small className="hint">
@@ -397,7 +380,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
           inputs={[{ label: 'Token del bot', placeholder: '123456789:AAE…', source: settings.telegram.token }]}
           hint="Lo dà @BotFather quando crei il bot." onSave={([token]) => update({ telegramToken: token })} />
         <SecretField label="Canale" setWord="impostato" value={chats?.find((c) => c.current)?.title}
-          inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: settings.telegram.chatId }]}
+          inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: settings.telegram.chatId, secret: false }]}
           hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
           onSave={async ([id]) => {
             await update({ telegramChatId: id });
@@ -407,7 +390,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
             ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
             : undefined} />
         <SecretField label="Avvisi tecnici a" value={chats?.find((c) => c.warnings)?.title}
-          inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: settings.telegram.warnChatId }]}
+          inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: settings.telegram.warnChatId, secret: false }]}
           hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l'AI ferma, il disco quasi pieno, il computer
             rimasto spento. Di solito è la chat privata con il bot di chi ha installato Job Radar: apri il bot su Telegram,
             premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella pagina Stato. Sul
@@ -419,6 +402,12 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
           more={settings.telegram.token
             ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
             : undefined} />
+      </div>
+
+      {/* The basics come first (model, sources, Telegram), then what is optional or costs money */}
+      <div className="section" id="ai-internet">
+        <h2>AI su internet</h2>
+        <HouseholdAiSettings />
       </div>
 
       <div className="section">

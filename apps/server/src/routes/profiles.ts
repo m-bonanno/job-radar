@@ -165,7 +165,7 @@ export function profileRoutes(app: FastifyInstance): void {
   app.post<ServerRoute<'POST /api/profiles/:id/jobs'>>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-    if (!(await aiReadyFor(profile.id))) return reply.code(503).send({ error: aiNotReady(profile.id) });
+    if (!(await aiReadyFor(profile.id))) return reply.code(503).send({ error: aiNotReady(profile.id, req.person?.role !== 'member') });
     try {
       // Someone is waiting: the AI reads it before the scorer's queue
       const result = await withProfileLlm(profile.id, { priority: 'user' }, () => addManualJob(profile, req.body));

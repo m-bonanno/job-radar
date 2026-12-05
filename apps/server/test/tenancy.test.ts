@@ -112,7 +112,7 @@ const OTHER_ROUTES: Record<string, string> = {
   'GET /api/companies/refresh': 'admins only', 'POST /api/companies/refresh': 'admins only',
   'GET /api/models': 'admins only', 'POST /api/models/download': 'admins only', 'POST /api/models/cancel': 'admins only',
   'POST /api/models/select': 'admins only', 'POST /api/models/remove': 'admins only',
-  'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to',
+  'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to; private chats only one\'s own (visibleChats)',
   'GET /api/status': 'without Stato\'s technical parts for members (below)',
   'POST /api/poll': 'admins only',
   'POST /api/update/install': 'admins only: updating the desktop app, as installing it',
@@ -200,7 +200,9 @@ describe('lists', () => {
   it('show an admin every profile by name only in «Persone», to say whose it is', async () => {
     const { profiles } = (await call('GET', '/api/users', who.alex)).json<Household>();
     assert.deepEqual(profiles.map((p) => p.id).sort(), [ids.bea, ids.cris, ids.nobody].sort());
-    assert.deepEqual(Object.keys(profiles[0]!).sort(), ['id', 'name']);
+    // Plus which AI key it uses, if one on the internet: giving it away asks first, as that choice doesn't pass
+    assert.deepEqual(Object.keys(profiles[0]!).sort(), ['cloud', 'id', 'name']);
+    assert.deepEqual(profiles.map((p) => p.cloud), [null, null, null]);
   });
 
   it('give admins the «Posizione sbagliata?» reports people send them, and Stato\'s numbers, never members', async () => {

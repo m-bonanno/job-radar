@@ -3,8 +3,10 @@ import { PROFILE_LIMITS as LIMITS, RELEARN_EVERY, TASTE_LIMITS } from '../../../
 import { api, type Taste, type TasteSummary } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useDirty } from '../lib/dirty.ts';
+import { tasteHint } from '../lib/privacyHints.ts';
 import { agreementView, examplesText, fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
 
 /** «Quanto il radar ti capisce»: whether the scores agree with the stars, and whether that got better */
@@ -38,6 +40,7 @@ export function TasteSection({ profileId, every, onEvery, version }: {
   /** Bumped when the ratings or the summary change (live event): read again */
   version: number;
 }) {
+  const cloud = useCloudAi(profileId);
   const [taste, setTaste] = useState<Taste>();
   const [loadError, setLoadError] = useState<string>();
   useEffect(() => {
@@ -77,11 +80,7 @@ export function TasteSection({ profileId, every, onEvery, version }: {
   return (
     <div className="section" id="gusti">
       <h2>Cosa Job Radar ha imparato dai tuoi voti</h2>
-      <p className="hint">
-        Quando dai le stelle a un annuncio («Ti piace?») o premi «Non mi interessa», l'AI impara cosa ti piace e cosa
-        no, e alza o abbassa i punteggi di qualche punto. Non nasconde mai un annuncio. Voti e riassunto restano su
-        questo computer.
-      </p>
+      <p className="hint">{tasteHint(cloud)}</p>
       {loadError && <p className="status-text bad" role="alert">{loadError}</p>}
       {taste && <p className="taste-status" role="status">{tasteStatus(taste, n)}</p>}
 

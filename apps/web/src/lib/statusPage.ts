@@ -1,5 +1,5 @@
 import type { AiState } from '../../../../shared/activity.ts';
-import { isPrivateChat } from '../../../../shared/rules.ts';
+import { isPrivateChat, UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import type { AiSetup, Profile, Status } from '../api.ts';
 import type { SectionId, SectionTab } from './sections.ts';
 
@@ -51,13 +51,21 @@ const STEP_TEXT: Record<AiSetup, string> = {
  * «Da completare» at the top of «Stato»: the steps still to take before Job Radar works, each with its button. Not
  * problems (nothing broke): the AI to install, and every source switched off (nothing is searched).
  */
-export function steps(state: AiState, setup: AiSetup | null, sourcesOn: boolean): StatusLine[] {
+export function steps(state: AiState, setup: AiSetup | null, sourcesOn: boolean, weakPassword = false): StatusLine[] {
   const list: StatusLine[] = [];
   if (state === 'setup' && setup) list.push({ tone: 'mid', text: STEP_TEXT[setup], action: aiLine(state, setup).action });
   if (!sourcesOn) {
     list.push({
       tone: 'mid', text: 'Nessuna fonte di annunci è accesa, quindi Job Radar non cerca niente.',
       action: { label: 'Accendi una fonte', tab: 'settings', section: 'fonti' },
+    });
+  }
+  // Set in the .env file, not in a page: no button, the sentence says where
+  if (weakPassword) {
+    list.push({
+      tone: 'mid',
+      text: `La password per entrare dagli altri dispositivi è corta: scrivine una di almeno ${UI_PASSWORD_MIN} caratteri in `
+        + 'UI_PASSWORD, nel file .env, poi riavvia Job Radar.',
     });
   }
   return list;

@@ -306,15 +306,17 @@ export function clearNotifyError(jobId: string, profileId: string): void {
 }
 
 /**
- * Put every match of a profile back in the queue (after the profile changed). Matches
+ * Put a profile's matches back in the queue after it changed («Rivaluta»): the postings still to see (found within
+ * INBOX_DAYS) and the saved ones, not the whole history, which would keep the AI busy for hours (#169). Matches
  * already pending are re-queued too, so a score being computed with the old profile is dropped.
  */
-export function resetMatches(profileId: string): number {
+export function resetMatches(profileId: string, at = Date.now()): number {
   const r = db.prepare(
     `UPDATE matches SET status = 'pending', filter_reason = NULL, filter_kind = NULL, filter_value = NULL, error = NULL, attempts = 0,
             generation = generation + 1
-     WHERE profile_id = ? AND status IN ('pending', 'scored', 'filtered', 'error')`,
-  ).run(profileId);
+     WHERE profile_id = ? AND status IN ('pending', 'scored', 'filtered', 'error')
+       AND (user_state = 'saved' OR (user_state = 'new' AND job_id IN (SELECT id FROM jobs WHERE first_seen_at >= ?)))`,
+  ).run(profileId, inboxCutoff(at));
   return Number(r.changes);
 }
 
