@@ -196,7 +196,7 @@ export function authRoutes(app: FastifyInstance): void {
   app.put<ServerRoute<'PUT /api/profiles/:id/owner'>>('/api/profiles/:id/owner', async (req, reply) => {
     const off = offUnlessHousehold(reply);
     if (off) return off;
-    if (!getProfile(req.params.id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!getProfile(req.params.id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const userId = req.body?.userId ?? null;
     if (userId !== null && typeof userId !== 'string') return reply.code(400).send({ error: 'Persona non valida' });
     const before = ownerOf(req.params.id);

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import { describe, it } from 'node:test';
-import { aiLine, steps, telegramLine } from '../src/lib/statusPage.ts';
+import { load } from 'cheerio';
+import { aiLine, steps, telegramLine, updateStep } from '../src/lib/statusPage.ts';
+
+register('./tsx-loader.ts', import.meta.url);
 
 // «Stato»: the AI still to install is a step with its button, not a breakdown; Telegram is connected when the profile's
 // alerts have somewhere to go, the private chat with the bot included
@@ -37,6 +41,16 @@ describe('«Da completare» at the top of Stato', () => {
   });
 });
 
+describe('a newer version at the top of Stato (#160)', () => {
+  it('is a step with the way to «Aggiornamenti», and nothing without one', () => {
+    assert.deepEqual(updateStep('1.4.0'), {
+      tone: 'mid', text: 'È uscita la versione 1.4.0 di Job Radar.',
+      action: { label: 'Aggiorna', tab: 'status', section: 'aggiornamenti' },
+    });
+    assert.equal(updateStep(null), null);
+  });
+});
+
 describe('Telegram in Stato', () => {
   const t = (token: boolean, configured: boolean) => ({ token, configured });
 
@@ -65,5 +79,25 @@ describe('a short password for the other devices (#168)', () => {
     assert.match(step!.text, /almeno 10 caratteri in UI_PASSWORD, nel file \.env/);
     assert.equal(step?.action, undefined);
     assert.deepEqual(steps('ready', null, true), []);
+  });
+});
+
+describe('«Cosa non funziona» (#160)', () => {
+  it('says each problem in plain words, with the button to where it is fixed and the error folded', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { Problems } = await import('../src/status/StatusView.tsx');
+    const $ = load(renderToStaticMarkup(createElement(Problems, {
+      go: () => undefined,
+      problems: [
+        { text: 'freehire: nessuna ricerca riuscita da 25 ore.', detail: 'segretario: HTTP 500', action: { label: 'Apri le fonti', section: 'fonti' } },
+        { text: 'Spazio su disco quasi finito: 1,4 GB liberi.' },
+      ],
+    })));
+    const [first, second] = $('li').toArray().map((li) => $(li));
+    assert.equal(first!.find('button').text(), 'Apri le fonti');
+    assert.equal(first!.find('details summary').text(), 'Dettagli tecnici');
+    assert.equal(first!.find('details code').text(), 'segretario: HTTP 500');
+    assert.equal(second!.find('button, details').length, 0);
   });
 });

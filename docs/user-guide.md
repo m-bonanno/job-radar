@@ -8,7 +8,8 @@ is in Italian: words in «» are the ones on the screen.
 - **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
   they look for). **Impostazioni** and **Stato**, for whoever installed Job Radar, sit behind the **«Gestione»**
   gear, which shows a red dot when something stops working (it opens Stato), and an amber one for a step still to
-  take, the AI to install or every source switched off (it opens that part of Impostazioni).
+  take: the AI to install or every source switched off (it opens that part of Impostazioni), or a newer Job Radar
+  to install («Nuova versione disponibile»: it opens Stato → «Aggiornamenti»).
 - **The strip under the header** says in one line what is running in the background (searching a source, the AI
   reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «L'AI non
   è ancora installata», «Nessuna fonte accesa». A click opens Stato, or the place in Impostazioni where that is done.
@@ -217,7 +218,7 @@ with the km (or the bus time), or «Posizione sbagliata?» in Dettagli, under «
 timetables). Tick what is wrong (the place, the km, the time), write the right address if you know it, and anything
 else in a line. The address is looked up on OpenStreetMap and becomes the job's workplace at once, as «Scrivi
 l'indirizzo giusto». The report stays on this computer, with what the card showed then, for whoever manages Job
-Radar (Stato → «Distanze e posizioni»): with sign-in at home too, they see it with the posting's title, the
+Radar (Stato → «Segnalazioni «Posizione sbagliata?»»): with sign-in at home too, they see it with the posting's title, the
 workplace and the km, and the form says so. Reporting the same job again adds to the report still open.
 
 ## Profilo
@@ -332,14 +333,20 @@ Profilo: each profile still chooses, and until then its CV stays on this compute
 key, or «Rimuovi» on the key, puts the profiles that used it back on the AI on this computer (the confirmation names
 them).
 
-**Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is still to do («Da
-completare»), what is happening now, each source with how many fitting postings it brought in the last 7 days and
-its next search, today and the last 7 days, the AI, Telegram, the backups, the free limits. «Da completare» holds
+**Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where
+it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», and the error as it came folded under «Dettagli
+tecnici»), what is still to do («Da completare»), what is happening now, today and the last 7 days, each source
+with how many fitting postings it brought in the last 7 days and its next search, the AI, Telegram, the backups,
+the updates, the free limits. «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
 source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
-and a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
-file, so that step has no button.
+a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
+file, so that step has no button; and a newer Job Radar («È uscita la versione…», «Aggiorna» goes to
+«Aggiornamenti»), which is no breakdown, so «Tutto funziona» still shows with it. Elsewhere too a failed action
+says what happened in plain words, with the error as it came under «Dettagli tecnici»: a test message Telegram
+refused, a letter the AI didn't write, a posting the AI couldn't score («L'AI non è riuscita a valutare questo
+annuncio. Riprovo domani…»).
 Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
@@ -353,14 +360,15 @@ download page); else the guide ([Install → Updating](install.md#updating)) or 
 weekly summary gets one line saying the page Stato tells whoever installed Job Radar how to update it. After a month
 without updating, it becomes a problem in «Cosa non funziona».
 
-**Stato → «Sostieni Job Radar»**: Job Radar is free; its links to GitHub Sponsors and Ko-fi open in the browser.
+**Stato → «Sostieni Job Radar»**, at the end of the page: Job Radar is free; its links to GitHub Sponsors and
+Ko-fi open in the browser.
 
-**Stato → «Distanze e posizioni»** counts, for each profile's scored postings from 50 that aren't hidden or expired, as their
+**Stato → «Per chi segnala problemi: distanze e posizioni»**, closed until opened, counts, for each profile's scored postings from 50 that aren't hidden or expired, as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
 OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with
 timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo
 come via» means distances can be off by a few hundred metres (Profilo → «Correggi il punto di casa» fixes it).
-«Copia i numeri» copies the numbers alone, without names or places, for a GitHub issue. Below them are the open
-«Posizione sbagliata?» reports, each with what the app used and a link to that point on OpenStreetMap; «Vista»
-closes one (kept 90 days). Signed in at home, admins see every profile's numbers and reports: the reports are sent
+«Copia i numeri» copies the numbers alone, without names or places, for a GitHub issue. The open «Posizione
+sbagliata?» reports stay in view above it («Segnalazioni «Posizione sbagliata?»»), each with what the app used and
+a link to that point on OpenStreetMap; «Vista» closes one (kept 90 days). Signed in at home, admins see every profile's numbers and reports: the reports are sent
 to them.

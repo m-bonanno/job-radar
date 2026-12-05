@@ -351,6 +351,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-reasons .pro .icon { color: var(--good); }
 .card-reasons .con .icon { color: var(--mid); }
 .card-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.card-note p { margin: 0; }
 .taste-note { display: flex; gap: 6px; align-items: flex-start; }
 .taste-note .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--amber-text); }
 
@@ -599,8 +600,6 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 
 /* ---- status ---- */
 .status { display: grid; gap: var(--s4); margin-top: var(--s5); }
-.status-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; justify-content: space-between; }
-.status-head h2 { font-size: var(--fs-xl); }
 .status h3 { font-size: var(--fs-md); margin: 0; }
 .status .section { gap: var(--s2); padding: var(--s4) var(--s5); }
 .status .section p { margin: 0; }
@@ -832,6 +831,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 }
 .problems h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--bad); }
 .problems ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s1); font-size: var(--fs-sm); }
+.problems .btn { margin-left: var(--s1); }
 .all-good { margin: 0; display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
 /* «Da completare»: steps still to take (the AI to install, a source to switch on), each with its button */
 .steps { padding: var(--s3) var(--s4); border-radius: var(--radius-lg); background: var(--amber-soft); color: var(--text); }

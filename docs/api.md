@@ -13,8 +13,9 @@ not a public API and may change in any release. The tables below are **generated
   `ServerRoute<'METHOD /path'>` (`apps/server/src/routes/*.ts`) and the web calls it by the same key
   (`api('METHOD /path', …)` in `apps/web/src/api.ts`), so a change on one side fails the typecheck on the other.
 - **Types.** The reply and body types (`Profile`, `Match`, `Status`…) are in [`shared/types.ts`](../shared/types.ts).
-- **Errors.** A failed call answers `ApiError` (`{ "error": "…" }`, in Italian for the UI) with a 4xx or 5xx code;
-  an unknown `/api/…` path answers 404.
+- **Errors.** A failed call answers `ApiError` (`{ "error": "…" }`, in plain Italian for the UI) with a 4xx or 5xx
+  code; when the cause is someone else's error (the AI's, Telegram's), `detail` carries it as it came, and the page
+  folds it under «Dettagli tecnici» (`plainError.ts`). An unknown `/api/…` path answers 404.
 - **Validation.** The query string arrives as strings and the body unchecked: each route checks them itself.
 - **Bodies.** Writes take JSON only, up to Fastify's default 1 MB; a CV upload (base64 PDF) and a posting added by
   hand (256 KB) set their own limits.

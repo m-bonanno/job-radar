@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, strongCard, summarize, tabCounts,
+  bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, scoreErrorText,
+  strongCard, summarize, tabCounts,
   trusted, unfoldPending,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
@@ -411,5 +412,17 @@ describe('an empty «Da vedere» (#159)', () => {
 
   it('only says there is nothing while the activity is not known yet', () => {
     assert.deepEqual(emptyInbox(undefined, now), { text: 'Nessun annuncio da vedere per ora.', noSource: false });
+  });
+});
+
+// A posting the AI couldn't score says so in plain words; the error as it came is behind «Dettagli tecnici» (#160)
+describe('a posting without a score', () => {
+  it('says what happened and whether it is tried again, never the raw error', () => {
+    const failed = scoreErrorText({ error: 'LLM HTTP 500: upstream', userState: 'new' });
+    assert.equal(failed, "L'AI non è riuscita a valutare questo annuncio. Riprovo domani; intanto puoi aprirlo e leggerlo.");
+    assert.doesNotMatch(failed, /HTTP|LLM/);
+    assert.equal(scoreErrorText({ error: 'x', userState: 'applied' }), "L'AI non è riuscita a valutare questo annuncio. Puoi aprirlo e leggerlo.");
+    // Claude would refuse again: no new try promised
+    assert.match(scoreErrorText({ error: 'Claude non ha voluto rispondere su questo annuncio', userState: 'new' }), /^Claude non ha voluto/);
   });
 });

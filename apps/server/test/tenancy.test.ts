@@ -158,7 +158,7 @@ describe('every route', () => {
       for (const cookie of [who.cris, who.alex]) {
         const r = await call(method, url, cookie, body);
         assert.equal(r.statusCode, 404, `${route} as ${cookie === who.cris ? 'another member' : 'an admin'}`);
-        assert.equal(r.json<{ error: string }>().error, 'profilo non trovato', route);
+        assert.equal(r.json<{ error: string }>().error, 'Profilo non trovato.', route);
       }
     }
     const still = await call('GET', `/api/matches/${ids.bea}/${ids.job}`, who.bea);

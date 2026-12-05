@@ -2,22 +2,24 @@ import { modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
 import { activityLines, aiState } from '../../../../shared/activity.ts';
 import {
-  api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status, type UpdateStatus,
+  api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status, type StatusProblem,
+  type UpdateStatus,
 } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
-import { StatusText } from '../components/Status.tsx';
+import { StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
-import { aiLine, steps, telegramLine, type StatusLine } from '../lib/statusPage.ts';
-import { type InstallView, updateView } from '../lib/updates.ts';
+import { aiLine, steps, telegramLine, updateStep, type StatusLine } from '../lib/statusPage.ts';
+import { type InstallView, newerVersion, updateView } from '../lib/updates.ts';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
-// What is happening now (live), each source, what happened today and this week, the AI, Telegram, free limits,
-// whether this is the newest Job Radar, how to support it, and how the distances stand with the «Posizione sbagliata?»
-// reports (PlaceCheck).
+// What is wrong and what is still to do (each with the way to where it is done), then what is happening now (live),
+// what happened today and this week, each source, the AI, Telegram, the copies, whether this is the newest Job Radar
+// and the free limits; at the end the «Posizione sbagliata?» reports with the numbers for whoever reports problems
+// (PlaceCheck), and how to support Job Radar.
 
 /** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
 function when(iso: string): string {
@@ -167,7 +169,7 @@ function Install({ view, releases }: { view: InstallView; releases: string }) {
 export function Updates({ update, version }: { update: UpdateStatus; version: string }) {
   const view = updateView(update, version);
   return (
-    <div className="section">
+    <div className="section" id="aggiornamenti">
       <h3>Aggiornamenti</h3>
       <p className="small"><span className={`dot ${view.tone}`} aria-hidden="true" /> {view.text}</p>
       {view.notes && (
@@ -186,6 +188,28 @@ export function Updates({ update, version }: { update: UpdateStatus; version: st
         </p>
       )}
       {view.note && <p className="small muted">{view.note}</p>}
+    </div>
+  );
+}
+
+/** «Cosa non funziona»: each problem in plain words, the button to where it is fixed, the error as it came folded */
+export function Problems({ problems, go }: { problems: StatusProblem[]; go: Go }) {
+  return (
+    <div className="problems" role="alert">
+      <h3>Cosa non funziona</h3>
+      <ul>
+        {problems.map((p) => (
+          <li key={p.text}>
+            {p.text}
+            {p.action && (
+              <>
+                {' '}<button type="button" className="btn" onClick={() => go('settings', p.action!.section)}>{p.action.label}</button>
+              </>
+            )}
+            {p.detail && <TechDetails text={p.detail} />}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -244,20 +268,17 @@ export function StatusView(props: {
   const notify = profile?.notify;
   const ai = aiState(current.queue.phase, status.llm.healthy, setup);
   const aiNow = aiLine(ai, setup);
-  const todo = steps(ai, setup, status.sources.some((s) => s.enabled), status.weakPassword);
+  const blocking = steps(ai, setup, status.sources.some((s) => s.enabled), status.weakPassword);
+  // A newer version is a step too, but nothing is broken: «Tutto funziona» still shows with it
+  const update = updateStep(newerVersion(status.update));
+  const todo = update ? [...blocking, update] : blocking;
 
   return (
     <section className="status" aria-labelledby="status-title">
-      <div className="status-head">
-        <h2 id="status-title">Stato</h2>
-      </div>
+      {/* The page's name is on its tab already: the heading only for screen readers */}
+      <h2 id="status-title" className="sr-only">Stato</h2>
 
-      {status.problems.length > 0 && (
-        <div className="problems" role="alert">
-          <h3>Cosa non funziona</h3>
-          <ul>{status.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-        </div>
-      )}
+      {status.problems.length > 0 && <Problems problems={status.problems} go={go} />}
       {todo.length > 0 && (
         // Steps still to take, not breakdowns: each with the way to where it is done
         <div className="steps">
@@ -276,7 +297,7 @@ export function StatusView(props: {
           </ul>
         </div>
       )}
-      {status.problems.length === 0 && todo.length === 0 && ai !== 'down' && (
+      {status.problems.length === 0 && blocking.length === 0 && ai !== 'down' && (
         // The AI is a problem only after half an hour with postings waiting; until then its section says it
         <p className="all-good"><span className="dot good" aria-hidden="true" /> Tutto funziona: fonti, AI e avvisi rispondono.</p>
       )}
@@ -299,21 +320,6 @@ export function StatusView(props: {
           </div>
 
           <div className="section">
-            <div className="section-head">
-              <h3>Fonti</h3>
-              <button type="button" className="btn ghost" disabled={busy} onClick={() => void poll()}>
-                <Icon d={ICON.refresh} /> Cerca ora
-              </button>
-            </div>
-            <StatusText msg={msg} />
-            <ul className="sources">
-              {status.sources.map((s) => <SourceRow key={s.id} s={s} busy={busy} onPoll={() => void poll(s.id)} go={go} />)}
-            </ul>
-          </div>
-        </div>
-
-        <div className="status-col">
-          <div className="section">
             <h3>Oggi e ultimi 7 giorni</h3>
             <table className="recap">
               <thead><tr><th scope="col"><span className="sr-only">Cosa</span></th><th scope="col">Oggi</th><th scope="col">7 giorni</th></tr></thead>
@@ -331,6 +337,21 @@ export function StatusView(props: {
             {profilesCount > 1 && <p className="muted small">Tutti i profili insieme.</p>}
           </div>
 
+          <div className="section">
+            <div className="section-head">
+              <h3>Fonti</h3>
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => void poll()}>
+                <Icon d={ICON.refresh} /> Cerca ora
+              </button>
+            </div>
+            <StatusText msg={msg} />
+            <ul className="sources">
+              {status.sources.map((s) => <SourceRow key={s.id} s={s} busy={busy} onPoll={() => void poll(s.id)} go={go} />)}
+            </ul>
+          </div>
+        </div>
+
+        <div className="status-col">
           <div className="section">
             <h3>AI</h3>
             <Line line={aiNow} go={go} />
@@ -393,8 +414,6 @@ export function StatusView(props: {
 
           <Updates update={status.update} version={status.version} />
 
-          <Support />
-
           {(status.usage.brave || status.usage.adzuna) && (
             <div className="section">
               <h3>Limiti gratuiti</h3>
@@ -414,6 +433,8 @@ export function StatusView(props: {
       </div>
 
       <PlaceCheck />
+
+      <Support />
     </section>
   );
 }

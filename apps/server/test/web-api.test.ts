@@ -99,6 +99,6 @@ describe("the web's API calls", () => {
   it('delete a profile', async () => {
     const [profile] = await api.profiles();
     assert.deepEqual(await api.deleteProfile(profile!.id), { ok: true });
-    await assert.rejects(api.deleteProfile(profile!.id), /profilo non trovato/);
+    await assert.rejects(api.deleteProfile(profile!.id), /Profilo non trovato\./);
   });
 });

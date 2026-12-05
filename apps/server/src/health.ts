@@ -1,6 +1,6 @@
 import { QUIET_DAY_HOUR, TRUST_MIN } from '../../../shared/rules.ts';
 import { SOURCES } from '../../../shared/sources.ts';
-import type { AiSetup, Profile, SourceHealth } from '../../../shared/types.ts';
+import type { AiSetup, Profile, SourceHealth, StatusProblem } from '../../../shared/types.ts';
 import { statfsSync } from 'node:fs';
 import { config } from './config.ts';
 import {
@@ -9,6 +9,7 @@ import {
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
+import { telegramPlain } from './plainError.ts';
 import { aiSetup } from './models.ts';
 import { offMessage, quietDayMessage, stoppedMessage } from './messages.ts';
 import { llmDownSince, sources } from './pipeline.ts';
@@ -37,13 +38,22 @@ export function ago(ms: number): string {
 
 export interface Problem {
   key: string;
-  /** Italian, for the status page and the warning */
+  /** Italian, in plain words, for the status page and the warning */
   text: string;
+  /** The error as it came (a site's, Telegram's): «Dettagli tecnici» in Stato, and the warning on Telegram */
+  detail?: string;
+  /** Where it is fixed: the button in Stato */
+  action?: StatusProblem['action'];
   /** Can be told on Telegram (not when Telegram itself is the problem) */
   telegram: boolean;
 }
 
-let telegramProblem: string | undefined;
+/** The buttons of the problems, by where each one is fixed */
+const OPEN_SOURCES = { label: 'Apri le fonti', section: 'fonti' } as const;
+const OPEN_MODEL = { label: 'Apri Modello AI', section: 'modello' } as const;
+const OPEN_TELEGRAM = { label: 'Apri Telegram', section: 'telegram' } as const;
+
+let telegramProblem: Pick<Problem, 'text' | 'detail'> | undefined;
 
 /** "alle 14:30", "domani alle 9:00", "il 5 dicembre alle 9:00" (local time) */
 export function whenText(ms: number, now = Date.now()): string {
@@ -119,11 +129,16 @@ export function sourceProblem(
       return {
         key: `source:${s.id}`,
         text: `${label} è in pausa${othersWork ? ': gli annunci arrivano dalle altre fonti' : ''}. Nessuna ricerca riuscita ${since}: ${why}.`,
+        // Jooble's key is changed in Impostazioni; a site that asked to slow down needs nothing
+        ...(s.id === 'jooble' && { action: OPEN_SOURCES }),
         telegram: !othersWork || (lastOk !== null && now - lastOk > PAUSE_TELL_MS),
       };
     }
-    const why = row.last_error ? ` («${row.last_error.slice(0, 120)}»)` : '';
-    return { key: `source:${s.id}`, text: `${label}: nessuna ricerca riuscita ${since}${why}.`, telegram: true };
+    return {
+      key: `source:${s.id}`, text: `${label}: nessuna ricerca riuscita ${since}.`,
+      ...(row.last_error && { detail: row.last_error.slice(0, 300) }),
+      action: OPEN_SOURCES, telegram: true,
+    };
   }
   if (row.zero_runs * s.pollMinutes() * MIN >= 24 * HOUR && row.zero_runs >= 3) {
     return {
@@ -149,7 +164,7 @@ export function storageProblems(
   const last = backup.lastAt ? Date.parse(backup.lastAt) : null;
   if (last !== null ? now - last > 48 * HOUR : backup.error !== null) {
     const since = last !== null ? `Nessuna copia del database da ${ago(now - last)}` : 'Nessuna copia del database finora';
-    problems.push({ key: 'backup', text: `${since}${backup.error ? ` («${backup.error.slice(0, 120)}»)` : ''}.`, telegram: true });
+    problems.push({ key: 'backup', text: `${since}.`, ...(backup.error && { detail: backup.error.slice(0, 300) }), telegram: true });
   }
   if (freeBytes !== null && freeBytes < DISK_LOW) {
     const gb = (freeBytes / 1e9).toLocaleString('it-IT', { maximumFractionDigits: 1 });
@@ -192,6 +207,7 @@ export function currentProblems(now = Date.now(), setup: AiSetup | null = null):
     problems.push({
       key: 'llm',
       text: `L'AI non risponde da ${ago(now - down)}${pending ? `: ${pending} annunci aspettano la valutazione` : ''}.`,
+      action: OPEN_MODEL,
       telegram: true,
     });
   }
@@ -199,9 +215,14 @@ export function currentProblems(now = Date.now(), setup: AiSetup | null = null):
   const behind = updateProblem(now);
   if (behind) problems.push(behind);
   if (telegramToken()) {
-    if (telegramProblem) problems.push({ key: 'telegram', text: telegramProblem, telegram: false });
+    if (telegramProblem) problems.push({ key: 'telegram', ...telegramProblem, action: OPEN_TELEGRAM, telegram: false });
     const failed = lastNotifyError();
-    if (failed) problems.push({ key: 'telegram-send', text: `Gli avvisi su Telegram non partono: «${failed.error.slice(0, 160)}».`, telegram: false });
+    if (failed) {
+      problems.push({
+        key: 'telegram-send', text: `Gli avvisi su Telegram non partono. ${telegramPlain(failed.error)}`,
+        detail: failed.error.slice(0, 300), action: OPEN_TELEGRAM, telegram: false,
+      });
+    }
   }
   return problems;
 }
@@ -215,7 +236,9 @@ async function checkTelegram(): Promise<void> {
   try {
     const me = await botCall('getMe', {}, { chat: false });
     if (!me.ok) {
-      telegramProblem = `Telegram rifiuta il bot: «${me.description ?? me.error_code}». Controlla il token in Impostazioni.`;
+      telegramProblem = {
+        text: 'Telegram rifiuta il bot: controlla il token in Impostazioni → Telegram.', detail: String(me.description ?? me.error_code),
+      };
       return;
     }
     // Every chat in use: the channel in Impostazioni, the profiles' own and the one for technical warnings
@@ -226,10 +249,12 @@ async function checkTelegram(): Promise<void> {
     for (const chatId of chats) {
       const chat = await botCall('getChat', {}, { chatId });
       if (!chat.ok) {
-        const why = `«${chat.description ?? chat.error_code}»`;
-        telegramProblem = chatId === warnings && !channels.includes(chatId)
-          ? `Il bot non raggiunge la chat degli avvisi tecnici: ${why}. Scegline un'altra in Impostazioni → Telegram.`
-          : `Il bot non vede il canale ${chatId}: ${why}. Controlla l'ID del canale e che il bot ne sia amministratore.`;
+        telegramProblem = {
+          text: chatId === warnings && !channels.includes(chatId)
+            ? 'Il bot non raggiunge la chat degli avvisi tecnici: scegline un\'altra in Impostazioni → Telegram.'
+            : `Il bot non vede il canale ${chatId}: controlla l'ID del canale e che il bot ne sia amministratore.`,
+          detail: String(chat.description ?? chat.error_code),
+        };
         break;
       }
     }
@@ -264,7 +289,9 @@ export async function sendWarnings(now = Date.now()): Promise<void> {
     const last = getSetting(`health:${p.key}`);
     if (last && now - Date.parse(last) < 24 * HOUR) continue;
     try {
-      await sendTelegram(`⚠️ <b>Job Radar ha un problema</b>\n${esc(p.text)}\nI dettagli sono nella pagina Stato di Job Radar.`, undefined, chatId);
+      // The installer's chat: the error as it came too, for whoever looks into it
+      const detail = p.detail ? `\n<code>${esc(p.detail.slice(0, 200))}</code>` : '';
+      await sendTelegram(`⚠️ <b>Job Radar ha un problema</b>\n${esc(p.text)}${detail}\nI dettagli sono nella pagina Stato di Job Radar.`, undefined, chatId);
       setSetting(`health:${p.key}`, new Date(now).toISOString());
     } catch (err) {
       log('[health] warning:', err instanceof Error ? err.message : err);
