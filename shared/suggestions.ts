@@ -90,6 +90,48 @@ export const EXCLUDE_PRESETS: ExcludePreset[] = [
   { word: 'notturn*', why: 'Lavoro di notte. Scarta anche "niente turni notturni".' },
 ];
 
+/** A suggestion as a chip: one word, or the two forms of a job name under one neutral label («cassiere/a») */
+export interface SuggestionChip {
+  label: string;
+  /** What a tap adds: both forms, as job boards search them apart */
+  words: string[];
+}
+
+/** One word of two forms: «cassiere/a» from cassiera and cassiere, «operatore/trice»; null when not the same word */
+function neutralWord(x: string, y: string): string | null {
+  if (x === y) return x;
+  for (const [f, m] of [[x, y], [y, x]] as const) {
+    if (f.endsWith('trice') && m.endsWith('tore') && f.slice(0, -5) === m.slice(0, -4)) return `${m}/trice`;
+    if (f.endsWith('a') && /[oe]$/.test(m) && f.slice(0, -1) === m.slice(0, -1)) return `${m}/a`;
+  }
+  return null;
+}
+
+/** «impiegato/a amministrativo/a» for impiegata amministrativa and impiegato amministrativo; null when not a pair */
+export function neutralForm(a: string, b: string): string | null {
+  const [ta, tb] = [a.split(' '), b.split(' ')];
+  if (a === b || ta.length !== tb.length) return null;
+  const words = ta.map((x, i) => neutralWord(x, tb[i]!));
+  return words.every((w) => w !== null) ? words.join(' ') : null;
+}
+
+/**
+ * Suggestions as chips: the feminine and masculine forms of a job name become one neutral chip that adds both
+ * (#159), like the «/a» names elsewhere in the page; any other word stays a chip of its own, in the same order
+ */
+export function pairForms(words: string[]): SuggestionChip[] {
+  const used = new Set<number>();
+  const chips: SuggestionChip[] = [];
+  words.forEach((w, i) => {
+    if (used.has(i)) return;
+    const j = words.findIndex((other, k) => k > i && !used.has(k) && neutralForm(w, other) !== null);
+    if (j < 0) return chips.push({ label: w, words: [w] });
+    used.add(j);
+    chips.push({ label: neutralForm(w, words[j]!)!, words: [w, words[j]!] });
+  });
+  return chips;
+}
+
 /** Words too generic to say two job names are related ("addetta vendite" vs "addetta pulizie") */
 const GENERIC = new Set(['addetta', 'addetto', 'operatrice', 'operatore', 'impiegata', 'impiegato', 'assistente',
   'responsabile', 'per', 'con', 'della', 'del', 'dei', 'alla', 'junior', 'senior']);

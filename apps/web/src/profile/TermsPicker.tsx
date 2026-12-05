@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { pairForms, type SuggestionChip } from '../../../../shared/suggestions.ts';
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const has = (list: string[], t: string) => list.some((x) => same(x, t));
@@ -72,14 +73,15 @@ export function TermsPicker(props: {
 
   const fits = (w: string) => !limit || w.length <= limit.length;
   const free = (words: string[]) => words.filter((w) => fits(w) && !has(terms, w) && !has(taken, w));
-  const groups = (suggestions ?? []).map((g) => ({ ...g, words: free(g.words) })).filter((g) => g.words.length);
+  // The two forms of a job name are one chip, «cassiere/a», that adds both
+  const groups = (suggestions ?? []).map((g) => ({ ...g, chips: pairForms(free(g.words)) })).filter((g) => g.chips.length);
   const relatedGroups = groups.filter((g) => g.related !== false);
-  const first = relatedGroups.flatMap((g) => g.words).slice(0, SHOWN);
-  const more = groups.reduce((n, g) => n + g.words.length, 0) > first.length;
+  const first = relatedGroups.flatMap((g) => g.chips).slice(0, SHOWN);
+  const more = groups.reduce((n, g) => n + g.chips.length, 0) > first.length;
   const shownGroups = all ? groups : [];
-  const chip = (w: string) => (
-    <button key={w} type="button" className="suggestion" aria-label={`Aggiungi ${w}`} onClick={() => addWords([w])}>
-      + {w}
+  const chip = (c: SuggestionChip) => (
+    <button key={c.label} type="button" className="suggestion" aria-label={`Aggiungi ${c.label}`} onClick={() => addWords(c.words)}>
+      + {c.label}
     </button>
   );
 
@@ -131,7 +133,7 @@ export function TermsPicker(props: {
             shownGroups.map((g) => (
               <div key={g.heading ?? 'all'} className="suggestion-row">
                 {g.heading && <span className="muted small suggestion-head">{g.heading}</span>}
-                {g.words.map(chip)}
+                {g.chips.map(chip)}
               </div>
             ))
           )}
