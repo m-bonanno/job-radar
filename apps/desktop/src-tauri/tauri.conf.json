@@ -28,7 +28,7 @@
       "icons/icon.ico"
     ],
     "externalBin": [
-      "binaries/node"
+      "binaries/job-radar-node"
     ],
     "resources": [
       "server/"
@@ -47,7 +47,8 @@
         "languages": [
           "Italian"
         ],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/hooks.nsh"
       },
       "webviewInstallMode": {
         "type": "skip"
@@ -55,7 +56,8 @@
     },
     "macOS": {
       "minimumSystemVersion": "11.0",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "hardenedRuntime": false
     }
   },
   "plugins": {
