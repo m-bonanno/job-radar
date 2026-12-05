@@ -33,7 +33,7 @@ export function ExcludeWords(props: { words: string[]; counts: Record<string, nu
                 <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggle(p.word, e.target.checked)} />
                 <span>
                   <strong>{p.word.replace(/\*$/, '…')}</strong>
-                  {on && n ? <span className="chip-count">{discarded(n)}</span> : null}
+                  {on && n ? <span className="count">{discarded(n)}</span> : null}
                   <span className="muted small preset-why">{p.why}</span>
                 </span>
               </label>

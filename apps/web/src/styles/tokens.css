@@ -68,6 +68,13 @@
   --radius-lg: 8px;
   --radius-pill: 999px;
 
+  /* The layout's fixed sizes (#167): the header's band, the activity strip under it, the content's column; and the
+     height of every pill (on/off choices, chips) */
+  --header-h: 60px;
+  --strip-h: 36px;
+  --content-w: 880px;
+  --pill-h: 36px;
+
   /* 16px root: 13px is the smallest text, the card title 19px */
   --fs-xs: 0.8125rem;
   --fs-sm: 0.875rem;

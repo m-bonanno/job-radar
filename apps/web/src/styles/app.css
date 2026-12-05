@@ -1,4 +1,4 @@
-.app { max-width: 880px; margin: 0 auto; padding: 0 var(--s5) 96px; }
+.app { max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
 
 /* ---- header: a full-width petrol band ---- */
 .topbar {
@@ -7,7 +7,7 @@
   box-shadow: 0 1px 0 var(--header-edge);
 }
 .topbar-inner {
-  max-width: 880px; margin: 0 auto; padding: 0 var(--s5); min-height: 60px;
+  max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5); min-height: var(--header-h);
   display: flex; align-items: center; gap: var(--s4);
 }
 .topbar :focus-visible { outline-color: var(--amber); }
@@ -38,12 +38,12 @@
 html[data-desktop='mac'] { --window-lights: 84px; }
 html[data-desktop='windows'], html[data-desktop='linux'] { --window-buttons: 138px; }
 html[data-desktop] .topbar { position: sticky; -webkit-user-select: none; user-select: none; cursor: default; }
-/* The column (880px, centred) keeps clear of the buttons when the window is too narrow for both */
+/* The column (--content-w, centred) keeps clear of the buttons when the window is too narrow for both */
 html[data-desktop] .topbar-inner {
-  padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - 880px) / 2)));
-  padding-right: max(var(--s5), calc(var(--window-buttons, 0px) + var(--s3) - max(0px, (100% - 880px) / 2)));
+  padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - var(--content-w)) / 2)));
+  padding-right: max(var(--s5), calc(var(--window-buttons, 0px) + var(--s3) - max(0px, (100% - var(--content-w)) / 2)));
 }
-.window-controls { position: absolute; top: 0; right: 0; height: 60px; display: flex; }
+.window-controls { position: absolute; top: 0; right: 0; height: var(--header-h); display: flex; }
 .window-controls button {
   width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none;
   display: inline-flex; align-items: center; justify-content: center; color: var(--header-muted);
@@ -55,9 +55,9 @@ html[data-desktop] .topbar-inner {
 /* «Chi sei?» has no header: a band of its colour, to move the window and hold its buttons */
 .window-bar { display: none; }
 html[data-desktop] .window-bar {
-  display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: 60px; background: var(--header-bg);
+  display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: var(--header-h); background: var(--header-bg);
 }
-html[data-desktop] .sign-in { padding-top: calc(60px + var(--s5)); }
+html[data-desktop] .sign-in { padding-top: calc(var(--header-h) + var(--s5)); }
 /* Linux: a window without the system's frame has no shadow either; a thin line shows where it ends */
 html[data-desktop='linux']:not([data-maximized])::after {
   content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
@@ -76,9 +76,9 @@ html[data-desktop='linux']:not([data-maximized])::after {
 }
 
 /* Activity strip under the header: one line, always the same height */
-.activity { border-top: 1px solid rgb(255 255 255 / 0.08); min-height: 36px; }
+.activity { border-top: 1px solid rgb(255 255 255 / 0.08); min-height: var(--strip-h); }
 .activity-inner {
-  display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: 880px; height: 36px; margin: 0 auto;
+  display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: var(--content-w); height: var(--strip-h); margin: 0 auto;
   padding: 0 var(--s5); background: none; border: 0; border-radius: 0; color: var(--header-muted);
   font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
 }
@@ -105,7 +105,7 @@ html[data-desktop='linux']:not([data-maximized])::after {
   margin-top: var(--s4); padding: var(--s2) var(--s3) var(--s2) var(--s4); border-radius: var(--radius-md);
   background: var(--bad-soft); color: var(--text);
 }
-/* Good news (a new version installed), not a problem */
+/* Information (the connection lost for a while, a new version): not an error's red (#167) */
 .banner.info { background: var(--accent-soft); }
 
 .app-footer { margin-top: var(--s6); text-align: center; color: var(--muted); font-size: var(--fs-xs); }
@@ -126,13 +126,7 @@ html[data-desktop='linux']:not([data-maximized])::after {
 }
 .tab:hover { color: var(--text); }
 .tab[aria-pressed='true'], .tab[aria-current='page'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
-.tab .count {
-  font-size: var(--fs-xs); font-weight: var(--fw-semibold); min-width: 20px; text-align: center;
-  border-radius: var(--radius-sm); padding: 0 6px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
-}
-.tab[aria-pressed='true'] .count { color: var(--text); }
-/* Something to do (applications to follow up): amber; plain totals stay neutral */
-.tab .count.due { background: var(--amber); color: var(--on-amber); border-color: transparent; }
+.tab[aria-pressed='true'] .count:not(.due) { color: var(--text); }
 /* The sub-tabs of «Gestione» (Impostazioni, Stato), above its pages */
 .manage-tabs { margin-top: var(--s5); }
 
@@ -146,7 +140,7 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .quick-filters { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .quick-filter {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
-  min-height: 36px; padding: 4px 8px 4px 12px; border-radius: var(--radius-pill);
+  min-height: var(--pill-h); padding: 4px 8px 4px 12px; border-radius: var(--radius-pill);
   border: 1px solid var(--control-border); background: var(--panel); color: var(--muted);
   font-size: var(--fs-sm); font-weight: var(--fw-medium);
 }
@@ -154,10 +148,6 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .quick-filter[aria-pressed='true'] { color: var(--text); background: var(--accent-soft); border-color: var(--accent); font-weight: var(--fw-semibold); }
 /* The tick is not read out (the button says it is on); older browsers that don't know '/ alt' still draw it */
 .quick-filter[aria-pressed='true']::before { content: '✓'; content: '✓' / ''; color: var(--accent); font-weight: var(--fw-bold); }
-.quick-filter .count {
-  font-size: var(--fs-xs); font-weight: var(--fw-semibold); min-width: 20px; text-align: center;
-  border-radius: var(--radius-pill); padding: 0 6px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
-}
 .quick-filter[aria-pressed='true'] .count { background: var(--panel); color: var(--text); border-color: transparent; }
 
 .popover { position: relative; }
@@ -171,10 +161,15 @@ html[data-desktop='linux']:not([data-maximized])::after {
 }
 .popover-panel .link { justify-self: start; }
 .popover-panel select, .popover-panel input[type='range'] { width: 100%; min-width: 0; }
-.badge {
-  font-size: var(--fs-xs); font-weight: var(--fw-bold); min-width: 18px; padding: 0 5px;
-  border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent);
+/* A count (#167), one shape everywhere: the lists' tabs, the quick filters, «Filtri», the words' chips. Neutral; .due
+   is something to do (amber), .on what you chose (petrol) */
+.count {
+  display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; min-width: 20px;
+  text-align: center; white-space: nowrap; border-radius: var(--radius-pill); padding: 0 6px;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
 }
+.count.due { background: var(--amber); color: var(--on-amber); border-color: transparent; }
+.count.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
 .field { display: grid; gap: 6px; }
 .field > span, .field > label:not(.check), .field > legend { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
@@ -194,9 +189,9 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 }
 .segmented.sub { margin-bottom: var(--s3); }
 .segmented.wrap { flex-wrap: wrap; }
-/* 36px high: fingers need bigger targets than a mouse (44px on phones) */
+/* --pill-h high like the other toggles: fingers need bigger targets than a mouse (44px on phones) */
 .segmented button {
-  border: 0; background: none; border-radius: var(--radius-md); padding: 5px 12px; min-height: 36px;
+  border: 0; background: none; border-radius: var(--radius-md); padding: 5px 12px; min-height: var(--pill-h);
   color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-semibold);
 }
 .segmented button:hover { color: var(--text); }
@@ -268,23 +263,15 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .card-meta .icon { width: 13px; height: 13px; }
 /* The roles, only when the title doesn't name one (#161) */
 .card-roles { margin: calc(-1 * var(--s1)) 0 0; color: var(--muted); font-size: var(--fs-sm); }
-.new-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
-  border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber-text);
+/* A tag (#167): one shape, a tone each. «Nuovo» needs you (amber); a posting no longer open (the archive's «Scaduti»)
+   and the last day to apply one still is (lib/expiry.ts); the source and «stima» are metadata (neutral) */
+.new-tag, .expired-tag, .deadline-tag, .source-tag, .fact-tag {
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px; border-radius: var(--radius-sm);
 }
-/* A posting no longer open (in the archive's «Scaduti»), and the last day to apply one still is (lib/expiry.ts) */
-.expired-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
-  border-radius: var(--radius-sm); background: var(--bad-soft); color: var(--bad);
-}
-.deadline-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
-  border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent);
-}
-.source-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.6; padding: 0 7px;
-  border-radius: var(--radius-sm); background: var(--panel-2); color: var(--muted);
-}
+.new-tag { background: var(--amber-soft); color: var(--amber-text); }
+.expired-tag { background: var(--bad-soft); color: var(--bad); }
+.deadline-tag { background: var(--accent-soft); color: var(--accent); }
+.source-tag, .fact-tag { font-weight: var(--fw-medium); background: var(--panel-2); color: var(--muted); }
 /* A source that asks for a link back (Adzuna): the same tag with an arrow, underlined on hover */
 a.source-tag { text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
 a.source-tag:hover { text-decoration: underline; color: var(--text); }
@@ -307,11 +294,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .job-fact.pay dd { color: var(--good); font-weight: var(--fw-semibold); }
 .job-fact.pay.is-estimate dd { color: var(--text); }
 .job-fact.net dd { color: var(--text); }
-/* «stima»: like the source tag, framed because it also sits on the facts' filled box */
-.fact-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.6; padding: 0 7px;
-  border-radius: var(--radius-sm); background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
-}
+/* «stima»: the source's tag, framed because it also sits on the facts' filled box */
+.fact-tag { border: 1px solid var(--border); }
 
 /* Tooltip (components/Tip): readable, on hover, keyboard focus and tap */
 .tip { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: help; border-radius: 3px; }
@@ -476,10 +460,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
    scroll-padding for the sticky header (base.css) */
 .section[id] { scroll-margin-top: var(--s1); }
 /* The index of a long page (Impostazioni, #164): on a wide screen a column beside the sections, past the page's
-   880px into the margin; otherwise a row of chips pinned under the header (60px and the 36px strip) */
+   --content-w into the margin; otherwise a row of chips pinned under the header (its band, the strip and its line) */
 .indexed { display: grid; grid-template-columns: 720px 160px; column-gap: var(--s5); }
 .indexed > .page { grid-row: 1; grid-column: 1; }
-.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(97px + var(--s4)); margin-top: var(--s5); }
+.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(var(--header-h) + var(--strip-h) + 1px + var(--s4)); margin-top: var(--s5); }
 .section-index ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .section-index button {
   display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); background: none;
@@ -490,12 +474,12 @@ a.source-tag .icon { width: 12px; height: 12px; }
 @media (max-width: 999px) {
   .indexed { display: block; }
   .section-index {
-    position: sticky; top: 97px; z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
+    position: sticky; top: calc(var(--header-h) + var(--strip-h) + 1px); z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
     background: var(--bg);
   }
   .section-index ul { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
   .section-index button {
-    width: auto; min-height: 32px; padding: 4px 12px; white-space: nowrap; font-weight: var(--fw-medium);
+    width: auto; min-height: var(--pill-h); padding: 4px 12px; white-space: nowrap; font-weight: var(--fw-medium);
     border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--panel);
   }
   .section-index button[aria-current='true'] { background: var(--accent-soft); border-color: var(--accent); }
@@ -579,7 +563,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .rate-save { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .reason-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .reason-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px; border-radius: var(--radius-pill);
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--pill-h); padding: 2px 12px; border-radius: var(--radius-pill);
   border: 1px solid var(--control-border); background: var(--panel); color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-medium);
 }
 .reason-chip:hover { color: var(--text); }
@@ -591,7 +575,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .chip {
-  display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; min-height: 36px;
+  display: inline-flex; align-items: center; gap: 2px; padding: 1px 3px 1px 12px; min-height: var(--pill-h);
   border-radius: var(--radius-pill); background: var(--panel-2); border: 1px solid var(--border); font-size: var(--fs-sm);
 }
 .chip-x {
@@ -613,7 +597,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .zone-group { display: grid; gap: var(--s3); }
 .zone-group > h4 + .hint { margin-top: calc(-1 * var(--s2)); }
 .place {
-  font-size: var(--fs-sm); font-weight: var(--fw-medium); padding: 4px 12px; min-height: 36px;
+  font-size: var(--fs-sm); font-weight: var(--fw-medium); padding: 4px 12px; min-height: var(--pill-h);
   border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--panel); color: var(--muted);
 }
 .place:hover { color: var(--text); border-color: var(--faint); }
@@ -809,14 +793,11 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .suggestion-head { flex-basis: 100%; font-weight: var(--fw-semibold); margin-top: var(--s1); }
 /* Tapped one after another when a profile is made: 36px like the other choices, 44px on phones */
 .suggestion {
-  font-size: var(--fs-sm); padding: 3px 12px; min-height: 36px; border-radius: var(--radius-pill);
+  font-size: var(--fs-sm); padding: 3px 12px; min-height: var(--pill-h); border-radius: var(--radius-pill);
   border: 1px dashed var(--border-strong); background: none; color: var(--text);
 }
 .suggestion:hover { border-style: solid; background: var(--panel-2); }
-.chip-count {
-  margin-left: 6px; font-size: var(--fs-xs); color: var(--muted); background: var(--panel-2); border: 1px solid var(--border);
-  padding: 0 6px; border-radius: var(--radius-sm); white-space: nowrap;
-}
+.chip .count, .check .count { margin-left: 6px; font-weight: var(--fw-medium); }
 .presets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .presets .check { align-items: flex-start; }
 .presets .check input { margin-top: 3px; }

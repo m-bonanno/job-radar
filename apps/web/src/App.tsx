@@ -180,7 +180,7 @@ export function App({ person = null, onPerson, onSignOut }: {
           <button type="button" className="btn" onClick={() => void reload()} disabled={loading}>Riprova</button>
         </div>
       ) : offline && profiles ? (
-        <div className="banner" role="status">
+        <div className="banner info" role="status">
           <span>Connessione con Job Radar persa: riprovo da solo. Se dura, controlla che il computer sia acceso.</span>
         </div>
       ) : updated && (
