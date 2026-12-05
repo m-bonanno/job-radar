@@ -47,6 +47,11 @@ page in the same pull request.
   seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks, and the ones you wait for
   (the home address, «Come arrivare», an address typed on a job) at most one a second; `NOMINATIM_ENABLED=false`
   turns them off. `NOMINATIM_EMAIL` is an optional contact sent with them.
+- **The Mobility Database** (`files.mobilitydatabase.org`, by MobilityData): only when Impostazioni → «Autobus» is
+  used. «Cerca gli orari della zona» downloads its whole catalogue of transport timetables and filters it on this
+  computer, so the home's position isn't sent; the chosen timetables are downloaded from its copies, and asked for
+  again once a week (only a newer version is downloaded). Nothing else goes: no names, places or searches, only
+  the project's User-Agent.
 - **The sources** (Jooble, freehire, Adzuna, and LinkedIn when on) receive the searches: jobs and towns. freehire
   is also asked, at most once a day, whether each of its postings still in «Da vedere» or «Salvati» is still open:
   only the posting's id goes, saying who we are.

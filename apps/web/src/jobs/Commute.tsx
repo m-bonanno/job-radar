@@ -5,7 +5,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
-import { hhmm, prettyStop, WORKPLACE_SOURCE } from '../lib/transit.ts';
+import { changeText, hhmm, lineBadge, nextVehicle, onRails, prettyStop, WORKPLACE_SOURCE } from '../lib/transit.ts';
 
 interface Preset {
   id: string;
@@ -275,13 +275,13 @@ const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
 /** Minutes between two "HH:MM" (across midnight too) */
 const wait = (from: string, to: string) => (minutesOf(to) - minutesOf(from) + 1440) % 1440;
 
-/** Changing bus at the same stop */
+/** Changing bus (or train) at the same stop */
 function ChangeStep({ from, to }: { from: BusLeg; to: BusLeg }) {
   return (
     <li className="step change">
       <span className="step-icon"><Icon d={ICON.swap} /></span>
       <div>
-        <div><strong>Cambia autobus</strong> a {prettyStop(to.from)}</div>
+        <div><strong>{changeText(from.mode, to.mode)}</strong> a {prettyStop(to.from)}</div>
         <div className="muted small">Attesa {plural(wait(from.arrival, to.departure), 'minuto', 'minuti')}</div>
       </div>
     </li>
@@ -295,11 +295,11 @@ function WalkStep({ leg, change }: { leg: WalkLeg; change?: { from: BusLeg; to: 
     <li className={`step walk ${change ? 'change' : ''}`}>
       <span className="step-icon"><Icon d={change ? ICON.swap : ICON.walk} /></span>
       <div>
-        {change && <div><strong>Cambia autobus</strong></div>}
+        {change && <div><strong>{changeText(change.from.mode, change.to.mode)}</strong></div>}
         <div>Cammina {plural(leg.minutes, 'minuto', 'minuti')} ({leg.meters} m) {target}</div>
         {change && (
           <div className="muted small">
-            Il prossimo autobus parte alle {change.to.departure} (attesa {plural(wait(change.from.arrival, change.to.departure) - leg.minutes, 'minuto', 'minuti')})
+            {nextVehicle(change.to.mode)} parte alle {change.to.departure} (attesa {plural(wait(change.from.arrival, change.to.departure) - leg.minutes, 'minuto', 'minuti')})
           </div>
         )}
       </div>
@@ -310,10 +310,10 @@ function WalkStep({ leg, change }: { leg: WalkLeg; change?: { from: BusLeg; to: 
 function BusStep({ leg }: { leg: BusLeg }) {
   return (
     <li className="step bus">
-      <span className="step-icon"><Icon d={ICON.bus} /></span>
+      <span className="step-icon"><Icon d={onRails(leg.mode) ? ICON.train : ICON.bus} /></span>
       <div>
         <div>
-          <span className="line-badge">Linea {leg.line}</span> direzione <strong>{prettyStop(leg.direction)}</strong>
+          <span className="line-badge">{lineBadge(leg.mode, leg.line)}</span> direzione <strong>{prettyStop(leg.direction)}</strong>
         </div>
         <div>Sali a <strong>{prettyStop(leg.from)}</strong> alle <strong>{leg.departure}</strong>{leg.fromApproximate && <Approx />}</div>
         <div>

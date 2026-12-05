@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -101,6 +101,10 @@ describe('travel', () => {
     assert.equal(usesTravel({}, 'car'), false);
     assert.ok(usesTravel({ travel: { modes: ['car'] } }, 'car'));
     assert.equal(usesTravel({ travel: { modes: ['car'] } }, 'bus'), false);
+    // The timetables can have trains: whoever goes by train sees «Come arrivare» too
+    assert.ok(usesTransit({ travel: { modes: ['train'] } }));
+    assert.ok(usesTransit({}));
+    assert.equal(usesTransit({ travel: { modes: ['car', 'bike'] } }), false);
   });
 });
 

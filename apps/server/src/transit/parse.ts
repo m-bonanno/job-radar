@@ -14,6 +14,8 @@
 
 /** Days a trip runs: "S1".."S6" school-period Monday..Saturday, "N1".."N6" outside the school
  *  period, "H" Sundays and holidays, "HX" the special holidays (Christmas, New Year, 1 May) */
+import type { TransitMode } from '../../../../shared/types.ts';
+
 export type ServiceDay = `S${1 | 2 | 3 | 4 | 5 | 6}` | `N${1 | 2 | 3 | 4 | 5 | 6}` | 'H' | 'HX';
 
 export interface StopTime {
@@ -35,6 +37,10 @@ export interface Trip {
   /** Last day the trip runs (night lines), ISO date */
   validUntil?: string;
   stops: StopTime[];
+  /** A bus when absent (the PDF timetables); a GTFS feed says it per line */
+  mode?: TransitMode;
+  /** The company that runs it, for a GTFS feed (the PDF timetables are one company's) */
+  operator?: string;
   /** Where it was read from, for checks against the PDF */
   source: { file: string; page: number; block: number; column: number };
 }

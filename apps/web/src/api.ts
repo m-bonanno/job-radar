@@ -69,6 +69,11 @@ export const api = {
   cancelDownload: () => call('POST /api/models/cancel'),
   selectModel: (id: string) => call('POST /api/models/select', { body: { id } }),
   removeModel: (id: string) => call('POST /api/models/remove', { body: { id } }),
+  transitFeeds: () => call('GET /api/transit/feeds'),
+  transitCatalog: () => call('GET /api/transit/catalog'),
+  chooseTransitFeeds: (ids: string[]) => call('PUT /api/transit/feeds', { body: { ids } }),
+  refreshTransitFeeds: () => call('POST /api/transit/feeds/refresh'),
+  stopTransitFeeds: () => call('DELETE /api/transit/feeds'),
   /** Districts and nearby towns of the profile's town (OpenStreetMap, cached on the server) */
   areas: (profile: string) => call('GET /api/areas', { query: { profile } }),
   /** Adds a posting by hand (text and/or link); answers with its card and what was checked */

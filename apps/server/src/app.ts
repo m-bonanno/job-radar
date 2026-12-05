@@ -10,6 +10,7 @@ import { matchRoutes } from './routes/matches.ts';
 import { profileRoutes } from './routes/profiles.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { statusRoutes } from './routes/status.ts';
+import { transitRoutes } from './routes/transit.ts';
 import { telegramRoutes } from './routes/telegram.ts';
 import { profileHook } from './tenancy.ts';
 
@@ -50,6 +51,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   settingsRoutes(app);
   telegramRoutes(app);
   statusRoutes(app);
+  transitRoutes(app);
   authRoutes(app);
 
   // The web UI (production build)

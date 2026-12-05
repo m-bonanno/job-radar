@@ -242,6 +242,7 @@ function build(g: Graph, from: Place, to: Place, plan: Plan): Itinerary | null {
     firstDeparture ??= a.time;
     const leg: BusLeg = {
       kind: 'bus',
+      mode: t.mode ?? 'bus',
       line: t.line,
       route: t.route,
       direction: t.stops.at(-1)!.stop,
@@ -251,7 +252,9 @@ function build(g: Graph, from: Place, to: Place, plan: Plan): Itinerary | null {
       arrival: fmt(b.time),
       stops: s.toIdx - s.fromIdx,
       intermediate: t.stops.slice(s.fromIdx + 1, s.toIdx).map((x) => x.stop),
-      source: `${t.source.file.startsWith('01_') ? 'orario urbano' : 'orario linee notturne'}, pag. ${t.source.page}`,
+      source: t.source.file === 'gtfs'
+        ? (t.operator ? `orari di ${t.operator}` : 'orari GTFS')
+        : `${t.source.file.startsWith('01_') ? 'orario urbano' : 'orario linee notturne'}, pag. ${t.source.page}`,
       fromApproximate: g.approximate[g.names.indexOf(a.stop)] ?? true,
       toApproximate: g.approximate[g.names.indexOf(b.stop)] ?? true,
     };

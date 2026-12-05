@@ -2,6 +2,7 @@ import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
   CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
+  TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
 } from './types.ts';
 import type { CloudKeyFrom, CloudProvider, HouseholdAi, ProfileAi, ProfileAiChoice } from './cloudAi.ts';
@@ -112,6 +113,19 @@ export interface ApiRoutes {
   'POST /api/models/cancel': { reply: ModelsState };
   'POST /api/models/select': { body: { id: string }; reply: ModelsState };
   'POST /api/models/remove': { body: { id: string }; reply: ModelsState };
+  /** Impostazioni → «Autobus»: the timetable in use, the feeds chosen and the last import */
+  'GET /api/transit/feeds': { reply: TransitFeedsState };
+  /**
+   * The feeds whose area covers a profile's home, from the Mobility Database's catalogue (downloaded whole and
+   * filtered here: the home's position isn't sent)
+   */
+  'GET /api/transit/catalog': { reply: { feeds: TransitFeed[] } };
+  /** Use these feeds: downloaded and read in the background, replacing the timetable in use */
+  'PUT /api/transit/feeds': { body: { ids: string[] }; reply: TransitFeedsState };
+  /** Check the chosen feeds for a new version now, and read them again (the homes may have changed) */
+  'POST /api/transit/feeds/refresh': { reply: TransitFeedsState };
+  /** Stop using the chosen feeds: their files and the timetable made from them are deleted */
+  'DELETE /api/transit/feeds': { reply: TransitFeedsState };
 
   // Telegram (routes/telegram.ts)
   'GET /api/telegram/chats': { reply: TelegramChat[] };

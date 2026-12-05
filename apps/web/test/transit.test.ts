@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { hhmm, prettyStop } from '../src/lib/transit.ts';
+import { changeText, hhmm, lineBadge, nextVehicle, onRails, prettyStop } from '../src/lib/transit.ts';
 
 // Bus stops and times in «Come arrivare» (lib/transit.ts): the timetables write the stops in capitals
 
@@ -28,5 +28,19 @@ describe('bus times', () => {
     assert.equal(hhmm('09:00'), '9:00');
     assert.equal(hhmm('00:15'), '0:15');
     assert.equal(hhmm('10:30'), '10:30');
+  });
+});
+
+describe('the vehicle of each ride', () => {
+  it('calls a train a train: on its badge, when changing and for the next one', () => {
+    assert.equal(lineBadge('bus', '7'), 'Linea 7');
+    assert.equal(lineBadge('train', 'R4'), 'Treno R4');
+    assert.equal(lineBadge('metro', 'M1'), 'Metropolitana M1');
+    assert.equal(changeText('bus', 'bus'), 'Cambia autobus');
+    assert.equal(changeText('train', 'train'), 'Cambia treno');
+    assert.equal(changeText('bus', 'train'), 'Cambia: prendi il treno');
+    assert.equal(changeText('train', 'bus'), "Cambia: prendi l'autobus");
+    assert.equal(nextVehicle('metro'), 'La prossima metropolitana');
+    assert.deepEqual([onRails('tram'), onRails('bus'), onRails('ferry')], [true, false, false]);
   });
 });

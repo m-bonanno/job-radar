@@ -16,7 +16,7 @@ under each table and the «Meaning» column are written by hand, and the script 
 | Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
 | Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
 | CV copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles' CVs, once a day, the last 7 (the profiles are in the database copies) |
-| Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
+| Timetables | `data/transit/` | The imported bus network (`timetable.json`, `stops.json`), the GTFS feeds chosen in Impostazioni (`feeds/`) or the PDFs it came from, `stop-overrides.json`: [Transit](transit.md) |
 | AI models | `models/` (Docker: `LLM_MODELS_DIR`; without Docker: `MODELS_DIR`) | GGUF files downloaded from the app |
 | Keys and secrets | `.env`, and the `settings` table for keys set in the app | Never sent back to the browser |
 
@@ -71,6 +71,7 @@ One row per key, value as text. The keys fall into a few families:
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama (`models.ts`, `llmServer.ts`) |
 | `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
+| `transit:feeds`, `transit:feeds:checkedAt` | Impostazioni → «Autobus» (`transit/feedImport.ts`): the chosen feeds (company, area, licence, the Mobility Database's address, and the ETag and date of the copy kept in `data/transit/feeds/`), and when they were last asked for |
 | `update:latest`, `update:checkedAt`, `update:next`, `update:error`, `update:since`, `update:told` | The update check (`updates.ts`): the newest release's number and date, the last check, the next one and why the last failed, since when this version has been behind, the last Monday a new version was told |
 
 ## Retention

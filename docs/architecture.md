@@ -71,6 +71,7 @@ then:
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
 | Newer version | `startUpdateChecks` (`updates.ts`) | Hourly, from 3 minutes after the start: GitHub asked for the latest release a day after the last answer, 6 hours after none (off with `UPDATE_CHECK=false`); the Monday line goes with the health checks |
+| Bus timetables | `startTransitFeeds` (`transit/feedImport.ts`) | Every 6 hours, from 2 minutes after the start, only with feeds chosen in Impostazioni → «Autobus»: asked for again once a week (only a newer version is downloaded) and read again; read again from the files kept here when a home moved |
 | Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day; the closed ones and the ones past their last day to apply go to «Scaduti» |
 | What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change; rated postings turned into numbers by the comparing model (`embeddings.ts`) |
 
@@ -140,7 +141,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `areas.ts` | Districts and nearby towns (Overpass) |
 | `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home) |
 | `placeReports.ts` | «Posizione sbagliata?» reports with what the app used, and Stato's numbers on distances ([Transit](transit.md#when-a-place-is-wrong)) |
-| `transit/` | Bus timetables (GTFS, PDF), stops and routing ([Transit](transit.md)) |
+| `transit/` | Bus timetables (GTFS, PDF), stops and routing; the Mobility Database's catalogue (`feeds.ts`) and the chosen feeds' import and weekly check (`feedImport.ts`) ([Transit](transit.md)) |
 | `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |
 | `expiry.ts` | Postings no longer open: freehire asked once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
@@ -176,10 +177,10 @@ the demo on invented data.
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram, which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
-| `settings/` | Impostazioni, «Persone» and «AI su internet» (the household's key) included |
+| `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`), sign-in, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`), «Autobus» (`transitFeeds.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

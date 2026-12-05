@@ -5,7 +5,7 @@ export type SectionTab = 'profile' | 'settings';
 
 export type SectionId =
   // Impostazioni
-  | 'modello' | 'fonti' | 'telegram'
+  | 'modello' | 'fonti' | 'telegram' | 'autobus'
   // Profilo
   | 'curriculum' | 'gusti' | 'dove' | 'avvisi';
 

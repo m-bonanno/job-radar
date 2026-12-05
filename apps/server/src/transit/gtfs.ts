@@ -1,13 +1,18 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
-import { inflateRawSync } from 'node:zlib';
+import { StringDecoder } from 'node:string_decoder';
+import { createInflateRaw, inflateRawSync } from 'node:zlib';
+import type { TransitMode } from '../../../../shared/types.ts';
 import type { ServiceDay, Trip } from './parse.ts';
 import type { StopLocation } from './stops.ts';
 
 // Bus timetables from a GTFS feed (the open format most transport companies publish: a zip of CSV
-// files), for any city: `npm run transit:import -- --gtfs <feed.zip or folder>`. It becomes the same
-// network the PDF importer writes (trips with their stop times, stops with their positions), so the
-// router and "Come arrivare" don't change.
+// files), for any city: chosen in Impostazioni → «Autobus» (feedImport.ts), or by hand with
+// `npm run transit:import -- --gtfs <feed.zip or folder>`. It becomes the same network the PDF importer
+// writes (trips with their stop times, stops with their positions), so the router and "Come arrivare"
+// don't change. Several feeds (urban and suburban) become one network, and only the stops near the homes
+// are kept: a zip is read file by file, row by row, so a big city's feed fits in memory.
 //
 // GTFS says on which dates each trip runs; the app asks by kind of day (school weekday, holiday weekday,
 // Saturday, Sunday). Each kind is matched to a real date in the feed's validity: a trip runs on that kind
@@ -88,6 +93,148 @@ export function parseCsv(text: string): Record<string, string>[] {
   return rest.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()])));
 }
 
+/** The fields of one CSV record (quoted fields, commas and doubled quotes inside them) */
+export function csvFields(record: string): string[] {
+  const out: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < record.length; i++) {
+    const c = record[i]!;
+    if (quoted) {
+      if (c === '"' && record[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') {
+      out.push(field.trim());
+      field = '';
+    } else field += c;
+  }
+  out.push(field.trim());
+  return out;
+}
+
+/** The lines of a stream of bytes (UTF-8), without their \r\n or \n */
+async function* linesOf(chunks: AsyncIterable<Buffer>): AsyncGenerator<string> {
+  const decoder = new StringDecoder('utf8');
+  let rest = '';
+  for await (const chunk of chunks) {
+    rest += decoder.write(chunk);
+    let at = rest.indexOf('\n');
+    let from = 0;
+    while (at >= 0) {
+      yield rest.slice(from, at).replace(/\r$/, '');
+      from = at + 1;
+      at = rest.indexOf('\n', from);
+    }
+    rest = rest.slice(from);
+  }
+  rest += decoder.end();
+  if (rest) yield rest.replace(/\r$/, '');
+}
+
+/** Rows of a CSV read line by line: a quoted field may still hold a line break (an odd count of quotes) */
+async function* csvRows(lines: AsyncIterable<string>): AsyncGenerator<Record<string, string>> {
+  let keys: string[] | undefined;
+  let pending = '';
+  for await (const line of lines) {
+    const record = pending ? `${pending}\n${line}` : line;
+    if ((record.match(/"/g)?.length ?? 0) % 2) {
+      pending = record;
+      continue;
+    }
+    pending = '';
+    if (!record.trim()) continue;
+    const fields = csvFields(record);
+    if (!keys) {
+      keys = fields.map((k) => k.replace(/^\uFEFF/, ''));
+      continue;
+    }
+    yield Object.fromEntries(keys.map((k, i) => [k, fields[i] ?? '']));
+  }
+}
+
+/** A feed's files read row by row: from memory (a folder, the tests) or streamed from a zip */
+export interface FeedFiles {
+  has(name: string): boolean;
+  rows(name: string): AsyncIterable<Record<string, string>>;
+}
+
+export function memoryFeed(files: Map<string, string>): FeedFiles {
+  return {
+    has: (name) => files.has(name),
+    async* rows(name) {
+      yield* parseCsv(files.get(name) ?? '');
+    },
+  };
+}
+
+/**
+ * A zip's files, each inflated while it is read: only the list of files is read at first. Zips over 4 GB (ZIP64)
+ * aren't read.
+ */
+export async function zipFeed(path: string): Promise<FeedFiles> {
+  const name = basename(path);
+  const entries = new Map<string, { method: number; compressed: number; start: number }>();
+  const fh = await open(path, 'r');
+  try {
+    const { size } = await fh.stat();
+    const tail = Buffer.alloc(Math.min(size, 65_557));
+    await fh.read(tail, 0, tail.length, size - tail.length);
+    let eocd = -1;
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tail.readUInt32LE(i) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) throw new Error(`${name}: non è uno zip`);
+    const count = tail.readUInt16LE(eocd + 10);
+    const cdSize = tail.readUInt32LE(eocd + 12);
+    const cdOffset = tail.readUInt32LE(eocd + 16);
+    if (count === 0xffff || cdOffset === 0xffffffff) throw new Error(`${name}: zip troppo grande`);
+    const cd = Buffer.alloc(cdSize);
+    await fh.read(cd, 0, cdSize, cdOffset);
+    const head = Buffer.alloc(30);
+    for (let n = 0, p = 0; n < count; n++) {
+      if (cd.readUInt32LE(p) !== 0x02014b50) throw new Error(`${name}: zip rovinato`);
+      const method = cd.readUInt16LE(p + 10);
+      const compressed = cd.readUInt32LE(p + 20);
+      const nameLen = cd.readUInt16LE(p + 28);
+      const local = cd.readUInt32LE(p + 42);
+      const file = basename(cd.subarray(p + 46, p + 46 + nameLen).toString('utf8'));
+      p += 46 + nameLen + cd.readUInt16LE(p + 30) + cd.readUInt16LE(p + 32);
+      if (!file.endsWith('.txt') || entries.has(file)) continue;
+      if (compressed === 0xffffffff || local === 0xffffffff) throw new Error(`${name}: zip troppo grande`);
+      await fh.read(head, 0, 30, local);
+      if (head.readUInt32LE(0) !== 0x04034b50) throw new Error(`${name}: zip rovinato`);
+      entries.set(file, { method, compressed, start: local + 30 + head.readUInt16LE(26) + head.readUInt16LE(28) });
+    }
+  } finally {
+    await fh.close();
+  }
+  return {
+    has: (file) => entries.has(file),
+    async* rows(file) {
+      const e = entries.get(file);
+      if (!e || !e.compressed) return;
+      if (e.method !== 0 && e.method !== 8) throw new Error(`${file}: compressione non supportata`);
+      const raw = createReadStream(path, { start: e.start, end: e.start + e.compressed - 1 });
+      const bytes = e.method === 8 ? raw.pipe(createInflateRaw()) : raw;
+      // A read error reaches the inflated stream, whose iterator then throws
+      raw.on('error', (err) => bytes.destroy(err));
+      try {
+        yield* csvRows(linesOf(bytes));
+      } finally {
+        raw.destroy();
+        bytes.destroy();
+      }
+    },
+  };
+}
+
 // ---- dates and kinds of day ----------------------------------------------------------------------
 
 /** "20261201" -> "2026-12-01" */
@@ -105,7 +252,7 @@ export function inSchoolPeriod(iso: string): boolean {
   return !(md >= '12-23' || md <= '01-06');
 }
 
-interface Service {
+export interface Service {
   weekdays: boolean[];
   start: string;
   end: string;
@@ -149,10 +296,33 @@ function runs(s: Service, iso: string): boolean {
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** The vehicle of a GTFS route_type, basic or extended; a bus when unknown (trolleybuses and coaches too) */
+export function modeOf(type: string | undefined): TransitMode {
+  const n = Number(type || NaN);
+  if (n === 2 || (n >= 100 && n < 200)) return 'train';
+  if (n === 0 || n === 5 || (n >= 900 && n < 1000)) return 'tram';
+  if (n === 1 || n === 12 || (n >= 400 && n < 500)) return 'metro';
+  if (n === 4 || n === 1000 || n === 1200) return 'ferry';
+  if (n === 7 || n === 1400) return 'funicular';
+  if (n === 6 || n === 1300) return 'cable';
+  return 'bus';
+}
+
+/** The kind of day a date is; null for a national holiday on a weekday (Sunday's service, but not a Sunday) */
+function kindOf(d: string): ServiceDay | null {
+  const md = d.slice(5);
+  const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+  if (SPECIAL.includes(md)) return 'HX';
+  if (wd === 0) return 'H';
+  if (HOLIDAYS.includes(md)) return null;
+  return `${inSchoolPeriod(d) ? 'S' : 'N'}${wd}` as ServiceDay;
+}
+
 /**
  * A real date of the feed for each kind of day: school and holiday weekdays (Monday to Saturday), Sundays,
- * the special holidays. Looked for from `today` (or the feed's start) over the feed's validity; a kind with
- * no such date in it uses the other period's date (a feed for winter only has no summer weekdays).
+ * the special holidays. Looked for from `today` (or the feed's start) over the feed's validity, then back from
+ * `today` (a feed in its last days: the only Tuesday left may be a holiday); a kind with no such date in it uses
+ * the other period's date (a feed for winter only has no summer weekdays).
  */
 export function referenceDates(all: Map<string, Service>, today: string): Map<ServiceDay, string> {
   const feedStart = [...all.values()].map((s) => s.start).sort()[0] ?? today;
@@ -161,18 +331,12 @@ export function referenceDates(all: Map<string, Service>, today: string): Map<Se
   const from = today < feedStart || today > to ? feedStart : today;
   const ref = new Map<ServiceDay, string>();
   for (let d = from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) {
-    const md = d.slice(5);
-    const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
-    if (SPECIAL.includes(md)) {
-      if (!ref.has('HX')) ref.set('HX', d);
-      continue;
-    }
-    if (wd === 0 || HOLIDAYS.includes(md)) {
-      if (wd === 0 && !ref.has('H')) ref.set('H', d);
-      continue;
-    }
-    const kind = `${inSchoolPeriod(d) ? 'S' : 'N'}${wd}` as ServiceDay;
-    if (!ref.has(kind)) ref.set(kind, d);
+    const kind = kindOf(d);
+    if (kind && !ref.has(kind)) ref.set(kind, d);
+  }
+  for (let d = addDays(from, -1), n = 0; d >= feedStart && n < 400; d = addDays(d, -1), n++) {
+    const kind = kindOf(d);
+    if (kind && !ref.has(kind)) ref.set(kind, d);
   }
   for (let wd = 1; wd <= 6; wd++) {
     const s = `S${wd}` as ServiceDay;
@@ -205,85 +369,159 @@ const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 };
 
-/**
- * Stops are known by name in the app (two platforms of one stop are the same stop); stops that share a
- * name but are far apart ("Via Roma" in two towns) keep their own names, with the GTFS id after them.
- */
-function stopNames(stops: Record<string, string>[]): { nameOf: Map<string, string>; located: Record<string, StopLocation> } {
-  const byName = new Map<string, { id: string; lat: number; lon: number }[]>();
-  for (const s of stops) {
-    if (s.location_type && s.location_type !== '0') continue; // stations and entrances: the platforms are listed too
-    const lat = Number(s.stop_lat);
-    const lon = Number(s.stop_lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    const name = (s.stop_name ?? '').trim() || s.stop_id!;
-    byName.set(name, [...(byName.get(name) ?? []), { id: s.stop_id!, lat, lon }]);
-  }
-  const nameOf = new Map<string, string>();
-  const located: Record<string, StopLocation> = {};
-  for (const [name, list] of byName) {
-    const together = list.every((s) => km(s, list[0]!) <= 0.4);
-    for (const s of list) {
-      const key = together ? name : `${name} (${s.id})`;
-      nameOf.set(s.id, key);
-      if (!located[key]) located[key] = { lat: s.lat, lon: s.lon, source: 'gtfs', approximate: false, matched: s.id };
-    }
-  }
-  return { nameOf, located };
+interface FeedStop {
+  /** The feed's stop_id */
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
 }
 
-/** The network of a feed, with the kinds of day matched from `today` (ISO date) */
-export function gtfsNetwork(files: Map<string, string>, today: string): GtfsNetwork {
-  const need = (name: string) => {
-    const text = files.get(name);
-    if (text === undefined) throw new Error(`Nel feed GTFS manca ${name}`);
-    return parseCsv(text);
-  };
-  const optional = (name: string) => parseCsv(files.get(name) ?? '');
-  const agency = optional('agency.txt');
-  const routes = new Map(need('routes.txt').map((r) => [r.route_id!, r]));
-  const all = services(optional('calendar.txt'), optional('calendar_dates.txt'));
-  if (!all.size) throw new Error('Nel feed GTFS mancano calendar.txt e calendar_dates.txt');
-  const refs = referenceDates(all, today);
-  const daysOf = new Map([...all].map(([id, s]) => [id, [...refs].filter(([, date]) => runs(s, date)).map(([kind]) => kind)]));
-  const { nameOf, located } = stopNames(need('stops.txt'));
-
-  // Stop times by trip, in order; a stop where nobody gets on or off is passed, not served
-  const times = new Map<string, { seq: number; stop: string; time: number }[]>();
-  for (const st of need('stop_times.txt')) {
-    if (st.pickup_type === '1' && st.drop_off_type === '1') continue;
-    const time = toMinutes(st.departure_time || st.arrival_time || '');
-    const stop = nameOf.get(st.stop_id!);
-    if (time === undefined || !stop) continue;
-    const list = times.get(st.trip_id!) ?? [];
-    list.push({ seq: Number(st.stop_sequence), stop, time });
-    times.set(st.trip_id!, list);
+/**
+ * Stops are known by name in the app (two platforms of one stop are the same stop, and so is a stop that two feeds
+ * share, where one can change); stops that share a name but are far apart ("Via Roma" in two towns) keep their own
+ * names, with the stop's id after them. The key of each stop, in the order given.
+ */
+function stopNames(stops: FeedStop[]): { keys: string[]; located: Record<string, StopLocation> } {
+  const byName = new Map<string, number[]>();
+  stops.forEach((s, i) => byName.set(s.name, [...(byName.get(s.name) ?? []), i]));
+  const keys: string[] = [];
+  const located: Record<string, StopLocation> = {};
+  for (const [name, list] of byName) {
+    const first = stops[list[0]!]!;
+    const together = list.every((i) => km(stops[i]!, first) <= 0.4);
+    for (const i of list) {
+      const s = stops[i]!;
+      let key = together ? name : `${name} (${s.id})`;
+      // Two feeds that give the same id to far-apart stops of the same name
+      for (let n = 2; !together && located[key] && km(located[key], s) > 0.4; n++) key = `${name} (${s.id} ${n})`;
+      keys[i] = key;
+      located[key] ??= { lat: s.lat, lon: s.lon, source: 'gtfs', approximate: false, matched: s.id };
+    }
   }
+  return { keys, located };
+}
 
-  const trips: Trip[] = [];
-  for (const t of need('trips.txt')) {
-    const days = daysOf.get(t.service_id!) ?? [];
-    const stops = (times.get(t.trip_id!) ?? []).sort((a, b) => a.seq - b.seq).map(({ stop, time }) => ({ stop, time }));
-    if (!days.length || stops.length < 2) continue;
-    const r = routes.get(t.route_id!);
-    trips.push({
-      id: `gtfs:${t.trip_id}`,
-      line: r?.route_short_name || r?.route_long_name || t.route_id!,
-      route: t.trip_headsign || r?.route_long_name || '',
-      dayType: 'GTFS',
-      days,
-      validUntil: all.get(t.service_id!)?.end,
-      stops,
-      source: { file: 'gtfs', page: 0, block: 0, column: 0 },
+/** How many stop times a network may keep: more doesn't fit in the memory of an ordinary computer */
+export const MAX_STOP_TIMES = 4_000_000;
+
+export interface NetworkOptions {
+  /** Keep only the stops this says yes to (near the homes); all of them without it */
+  keep?: (lat: number, lon: number) => boolean;
+  /** Before each feed is read (its index) */
+  onFeed?: (index: number) => void;
+}
+
+const collect = async <T>(rows: AsyncIterable<T>) => {
+  const out: T[] = [];
+  for await (const r of rows) out.push(r);
+  return out;
+};
+
+/** The network of a feed, with the kinds of day matched from `today` (ISO date) */
+export function gtfsNetwork(files: FeedFiles, today: string, opts: NetworkOptions = {}): Promise<GtfsNetwork> {
+  return gtfsNetworks([{ id: '', files }], today, opts);
+}
+
+/**
+ * One network from several feeds (urban and suburban): each matched to the kinds of day on its own dates; trips
+ * named after their feed when there are several. Only the stops `keep` allows, and the trips that stop at two of
+ * them at least, cut to those stops (a trip that leaves the area and comes back keeps its times).
+ */
+export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], today: string, opts: NetworkOptions = {}): Promise<GtfsNetwork> {
+  const stops: FeedStop[] = [];
+  // Each feed's trips with their stop times as they were read: sequence, place in `stops`, minutes, …
+  const parts: { name: string; trips: { trip: Trip; flat: number[] }[]; starts: string[]; ends: string[] }[] = [];
+  let kept = 0;
+  for (const [index, { id, files }] of feeds.entries()) {
+    opts.onFeed?.(index);
+    for (const f of ['stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt']) {
+      if (!files.has(f)) throw new Error(`Nel feed GTFS manca ${f}`);
+    }
+    const all = services(await collect(files.rows('calendar.txt')), await collect(files.rows('calendar_dates.txt')));
+    if (!all.size) throw new Error('Nel feed GTFS mancano calendar.txt e calendar_dates.txt');
+    const refs = referenceDates(all, today);
+    const daysOf = new Map([...all].map(([sid, s]) => [sid, [...refs].filter(([, date]) => runs(s, date)).map(([kind]) => kind)]));
+
+    // The stops kept, by the feed's stop_id: their place in `stops`
+    const indexOf = new Map<string, number>();
+    for await (const s of files.rows('stops.txt')) {
+      if (s.location_type && s.location_type !== '0') continue; // stations and entrances: the platforms are listed too
+      const lat = Number(s.stop_lat);
+      const lon = Number(s.stop_lon);
+      if (!s.stop_id || !Number.isFinite(lat) || !Number.isFinite(lon) || (opts.keep && !opts.keep(lat, lon))) continue;
+      indexOf.set(s.stop_id, stops.length);
+      stops.push({ id: s.stop_id, name: (s.stop_name ?? '').trim() || s.stop_id, lat, lon });
+    }
+
+    const agency = await collect(files.rows('agency.txt'));
+    const agencyName = new Map(agency.map((a) => [a.agency_id ?? '', (a.agency_name ?? '').trim()]));
+    const routes = new Map<string, { short: string; long: string; mode: TransitMode; operator: string }>();
+    for await (const r of files.rows('routes.txt')) {
+      const operator = agencyName.get(r.agency_id ?? '') || (agency.length === 1 ? (agency[0]!.agency_name ?? '').trim() : '');
+      routes.set(r.route_id!, { short: r.route_short_name ?? '', long: r.route_long_name ?? '', mode: modeOf(r.route_type), operator });
+    }
+    const prefix = feeds.length > 1 ? `gtfs:${id}:` : 'gtfs:';
+    const trips = new Map<string, Trip>();
+    for await (const t of files.rows('trips.txt')) {
+      const days = daysOf.get(t.service_id!) ?? [];
+      if (!days.length) continue;
+      const r = routes.get(t.route_id!);
+      trips.set(t.trip_id!, {
+        id: `${prefix}${t.trip_id}`,
+        line: r?.short || r?.long || t.route_id!,
+        route: t.trip_headsign || r?.long || '',
+        dayType: 'GTFS',
+        days,
+        validUntil: all.get(t.service_id!)?.end,
+        stops: [],
+        ...(r && r.mode !== 'bus' ? { mode: r.mode } : {}),
+        ...(r?.operator ? { operator: r.operator } : {}),
+        source: { file: 'gtfs', page: 0, block: 0, column: 0 },
+      });
+    }
+
+    // Stop times by trip: sequence, stop, minutes; a stop where nobody gets on or off is passed, not served
+    const times = new Map<string, number[]>();
+    for await (const st of files.rows('stop_times.txt')) {
+      if (st.pickup_type === '1' && st.drop_off_type === '1') continue;
+      const stop = indexOf.get(st.stop_id!);
+      if (stop === undefined || !trips.has(st.trip_id!)) continue;
+      const time = toMinutes(st.departure_time || st.arrival_time || '');
+      if (time === undefined) continue;
+      const list = times.get(st.trip_id!) ?? [];
+      list.push(Number(st.stop_sequence), stop, time);
+      times.set(st.trip_id!, list);
+      if (++kept > MAX_STOP_TIMES) throw new Error('Questi orari sono troppo grandi per questo computer: scegline di più piccoli');
+    }
+    parts.push({
+      name: agency.map((a) => a.agency_name).filter(Boolean).join(', ') || 'feed GTFS',
+      trips: [...trips].flatMap(([tripId, trip]) => (times.has(tripId) ? [{ trip, flat: times.get(tripId)! }] : [])),
+      starts: [...all.values()].map((s) => s.start),
+      ends: [...all.values()].map((s) => s.end),
     });
   }
-  const starts = [...all.values()].map((s) => s.start).sort();
-  const ends = [...all.values()].map((s) => s.end).sort();
-  const name = agency.map((a) => a.agency_name).filter(Boolean).join(', ') || 'feed GTFS';
+
+  const { keys, located } = stopNames(stops);
+  const trips: Trip[] = [];
+  const used = new Set<string>();
+  for (const part of parts) {
+    for (const { trip: t, flat } of part.trips) {
+      const order: { seq: number; stop: string; time: number }[] = [];
+      for (let i = 0; i < flat.length; i += 3) order.push({ seq: flat[i]!, stop: keys[flat[i + 1]!]!, time: flat[i + 2]! });
+      if (order.length < 2) continue;
+      order.sort((a, b) => a.seq - b.seq);
+      for (const o of order) used.add(o.stop);
+      trips.push({ ...t, stops: order.map(({ stop, time }) => ({ stop, time })) });
+    }
+  }
+  const starts = parts.flatMap((p) => p.starts).sort();
+  const ends = parts.flatMap((p) => p.ends).sort();
   return {
     trips,
-    stops: located,
-    sources: [`${name} (GTFS, ${starts[0] ?? '?'} - ${ends.at(-1) ?? '?'})`],
+    // Only the stops a trip serves
+    stops: Object.fromEntries(Object.entries(located).filter(([key]) => used.has(key))),
+    sources: parts.map((p) => `${p.name} (GTFS, ${p.starts.sort()[0] ?? '?'} - ${p.ends.sort().at(-1) ?? '?'})`),
     validFrom: starts[0] ?? today,
     validTo: ends.at(-1) ?? today,
   };

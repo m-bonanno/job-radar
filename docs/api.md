@@ -104,6 +104,11 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/models/cancel` | — | — | `ModelsState` | — |
 | `POST /api/models/select` | — | `id: string` | `ModelsState` | — |
 | `POST /api/models/remove` | — | `id: string` | `ModelsState` | — |
+| `GET /api/transit/feeds` | — | — | `TransitFeedsState` | Impostazioni → «Autobus»: the timetable in use, the feeds chosen and the last import |
+| `GET /api/transit/catalog` | — | — | `{ feeds: TransitFeed[] }` | The feeds whose area covers a profile's home, from the Mobility Database's catalogue (downloaded whole and filtered here: the home's position isn't sent) |
+| `PUT /api/transit/feeds` | — | `ids: string[]` | `TransitFeedsState` | Use these feeds: downloaded and read in the background, replacing the timetable in use |
+| `POST /api/transit/feeds/refresh` | — | — | `TransitFeedsState` | Check the chosen feeds for a new version now, and read them again (the homes may have changed) |
+| `DELETE /api/transit/feeds` | — | — | `TransitFeedsState` | Stop using the chosen feeds: their files and the timetable made from them are deleted |
 
 ### Telegram (routes/telegram.ts)
 

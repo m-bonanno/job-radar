@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { COMPANY_WINDOW_DAYS, mapsSearchUrl, showDistance, usesTravel } from '../../../../shared/rules.ts';
+import { COMPANY_WINDOW_DAYS, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -32,7 +32,7 @@ export function CardDetails(props: {
 }) {
   const transit = useContext(TransitContext);
   const { id, m, profile, track, maps, onChange, reportSignal } = props;
-  const bus = transit && usesTravel(profile, 'bus');
+  const bus = transit && usesTransit(profile);
   // Something placed that can be wrong: a workplace, the km the card shows, a bus time
   const placed = m.status === 'scored' && (m.workSource !== 'area' || showDistance(m, profile) || m.busMinutes !== null);
   const send = useAction(4000);

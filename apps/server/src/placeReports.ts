@@ -1,4 +1,4 @@
-import { PLACE_MIN_SCORE, showDistance, usesTravel } from '../../../shared/rules.ts';
+import { PLACE_MIN_SCORE, showDistance, usesTransit } from '../../../shared/rules.ts';
 import type {
   HomePoint, PlaceCheck, PlaceNumbers, PlaceReport, PlaceReportInput, PlaceSource, Profile, WorkplaceSource,
 } from '../../../shared/types.ts';
@@ -113,7 +113,7 @@ export function placeNumbers(profile: Profile, transit: boolean): PlaceNumbers {
     noDistance: 0,
     approximate: 0,
     bySource: { manual: 0, company: 0, posting: 0, branch: 0, place: 0, town: 0 },
-    bus: transit && usesTravel(profile, 'bus') && homeCoords(profile) ? { expected: 0, missing: 0, slowerThanWalking: 0, overAnHour: 0 } : null,
+    bus: transit && usesTransit(profile) && homeCoords(profile) ? { expected: 0, missing: 0, slowerThanWalking: 0, overAnHour: 0 } : null,
   };
   for (const r of placeRows(profile.id, PLACE_MIN_SCORE)) {
     if (isRemote(r)) {

@@ -4,6 +4,7 @@ import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type Person, type SettingSource, type SettingsUpdate,
   type TelegramChat,
 } from '../api.ts';
+import { BusSettings } from './BusSettings.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -459,6 +460,11 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
           </div>
         )}
         {settings.brave.source && <CompanyRefresh monthly={settings.brave.monthly} />}
+      </div>
+
+      <div className="section" id="autobus">
+        <h2>Autobus</h2>
+        <BusSettings go={go} />
       </div>
 
       <div className="section">

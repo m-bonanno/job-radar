@@ -100,7 +100,8 @@ Then open http://127.0.0.1:4320.
   go into git. A profile can choose **Claude on the internet** instead, with the person's own key or one an admin
   shares (off by default, after a warning): then its CV, ratings and postings go to Anthropic.
 - **The home address** is looked up once on OpenStreetMap to find its position; distances and bus routes are
-  computed on the computer.
+  computed on the computer, with timetables downloaded from the Mobility Database when chosen (its catalogue is
+  filtered here: the position isn't sent).
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
   names; **the sources** receive the searches (jobs and towns), and freehire the ids of its postings you still have
   to look at, to know which have closed.
