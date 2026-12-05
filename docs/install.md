@@ -23,11 +23,14 @@ attaches its installers to the [releases page](https://github.com/m-bonanno/job-
 
 Windows and macOS don't know who made it yet (it isn't signed): Windows SmartScreen asks first («Ulteriori
 informazioni» → «Esegui comunque»), and so does the Mac the first time (System Settings → Privacy & Security →
-«Apri comunque»). On Windows and Mac nobody has tried it by hand yet: tell us how it went with an
+«Apri comunque»). It was tried by hand on Linux and, from 0.54.0, on a Mac with Apple Silicon; on Windows nobody
+has tried it yet: tell us how it went with an
 [installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
-Two faults of 0.53.0, fixed after it: its `.deb` doesn't install on a computer that already has Node from a package
+Two faults of 0.53.0, fixed in 0.54.0: its `.deb` doesn't install on a computer that already has Node from a package
 («trying to overwrite '/usr/bin/node'»: take that release's AppImage), and on a Mac its server stops as soon as it
-starts (`FatalProcessOutOfMemory` in `server.log`).
+starts (`FatalProcessOutOfMemory` in `server.log`). 0.53.0 has no «Aggiorna ora»: install the new version over it
+by hand. On a Mac, move the old app to the Bin first; if the crash comes back and the log's lines say `MacOS/node`
+(0.54.0's Node is `job-radar-node`), the old app is still the one starting.
 
 **The first time**, the window opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
 passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings
