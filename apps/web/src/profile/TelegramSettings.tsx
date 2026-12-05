@@ -199,7 +199,7 @@ export function TelegramSettings(props: {
                 })}>Rinvia</button>
             </div>
             <p className="hint">
-              Annunci con punteggio da {notify.minScore} in su e non sospetti, che non sono già sul canale (max {RESEND_MAX}).
+              Annunci con punteggio da {notify.minScore} in su e non sospetti, che non sono già su Telegram (max {RESEND_MAX}).
             </p>
             <StatusText msg={msg} />
           </div>
