@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { downloadDone, nextSpeed, timeLeftText } from '../src/lib/modelDownload.ts';
-import type { ModelsState } from '../src/api.ts';
+import { downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../src/lib/modelDownload.ts';
+import type { ModelChoice, ModelsState } from '../src/api.ts';
 
 // Impostazioni → Modello AI while a model downloads: how long it still takes, and what is said at the end (#159)
 
@@ -45,5 +45,23 @@ describe('the end of a download', () => {
     assert.equal(downloadDone(during, during), null);
     assert.equal(downloadDone(during, state({})), null);
     assert.equal(downloadDone(state({ download: { id: 'q9', received: 0, total: 1, error: 'rete' } }), state({ models: installed })), null);
+  });
+});
+
+describe('the models offered', () => {
+  const model = (id: string, extra: Partial<ModelChoice> = {}) =>
+    ({ id, label: id, description: '', sizeGb: 1, installed: false, ...extra }) as ModelChoice;
+
+  it('are named by what they are for, with the model itself muted', () => {
+    assert.deepEqual(modelName('Consigliato (Qwen3.5 9B)'), { name: 'Consigliato', detail: 'Qwen3.5 9B' });
+    assert.deepEqual(modelName('Preciso (Qwen3.5 9B, alta qualità)'), { name: 'Preciso', detail: 'Qwen3.5 9B, alta qualità' });
+    assert.deepEqual(modelName('qwen3:8b'), { name: 'qwen3:8b', detail: null });
+  });
+
+  it('put the recommended one first while nothing is downloaded, and all of them alike after', () => {
+    const list = [model('light'), model('rec', { recommended: true }), model('big')];
+    assert.equal(firstModel(list)?.id, 'rec');
+    assert.equal(firstModel([model('a'), model('b')])?.id, 'a');
+    assert.equal(firstModel([model('light', { installed: true }), model('rec', { recommended: true })]), undefined);
   });
 });

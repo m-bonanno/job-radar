@@ -1,4 +1,4 @@
-import type { ModelsState } from '../api.ts';
+import type { ModelChoice, ModelsState } from '../api.ts';
 
 /** How far a download was at a moment (Impostazioni → Modello AI asks every 2 seconds) */
 export interface DownloadSample {
@@ -43,4 +43,22 @@ export function downloadDone(before: ModelsState, now: ModelsState): string | nu
     return `${now.comparer.label} è pronto: da ora confronta gli annunci nuovi con quelli votati.`;
   }
   return null;
+}
+
+/**
+ * A model's label as two parts: the plain name, and the model's own name, shown muted (people choose by the first):
+ * «Consigliato (Qwen3.5 9B)» → «Consigliato» + «Qwen3.5 9B»
+ */
+export function modelName(label: string): { name: string; detail: string | null } {
+  const m = /^(.+?)\s*\((.+)\)$/.exec(label);
+  return m ? { name: m[1]!, detail: m[2]! } : { name: label, detail: null };
+}
+
+/**
+ * Nothing downloaded yet: the recommended model comes first, with the strong button, and the others wait under
+ * «Altri modelli» (#159). Undefined once a model is there (every model is listed then)
+ */
+export function firstModel(models: readonly ModelChoice[]): ModelChoice | undefined {
+  if (models.some((m) => m.installed)) return undefined;
+  return models.find((m) => m.recommended) ?? models[0];
 }

@@ -79,7 +79,7 @@ export function householdRemoveText(using: readonly string[]): string {
 
 /** Said in Impostazioni when a profile may use the household's key, or no longer */
 export function grantSaved(profile: string, granted: boolean, wasUsing: boolean): string {
-  if (granted) return `Il profilo ${profile} ora può scegliere la chiave di casa, in Profilo → «Quale AI usa».`;
+  if (granted) return `Il profilo ${profile} ora può scegliere la chiave di casa, in Profilo → Avanzate → «Quale AI usa».`;
   return wasUsing
     ? `Il profilo ${profile} non può più usare la chiave di casa: ora valuta l'AI di questo computer.`
     : `Il profilo ${profile} non può più usare la chiave di casa.`;

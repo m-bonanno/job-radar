@@ -3,7 +3,7 @@ import { api, type ModelChoice, type ModelsState } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { type DownloadSample, downloadDone, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
+import { type DownloadSample, downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
 import { type InstallStep, OLLAMA_DOWNLOAD, ollamaSteps, openStep, retryMessage } from '../lib/ollama.ts';
 
 const gb = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GB`;
@@ -95,6 +95,21 @@ export function ModelSettings() {
   }, []);
   useEffect(load, [load]);
 
+  // Ollama off: back to this page (installed or opened meanwhile), it asks again by itself, as «Per iniziare» does
+  const off = state?.off === true;
+  useEffect(() => {
+    if (!off) return;
+    const back = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [off, load]);
+
   const downloading = state?.download && !state.download.error;
   useEffect(() => {
     if (!downloading) return;
@@ -161,18 +176,20 @@ export function ModelSettings() {
 
   /**
    * A model and its buttons. The AI's models can be chosen («Usa questo»); the comparing model is only downloaded or
-   * deleted: once there, it is used.
+   * deleted: once there, it is used. `first`: the recommended one before anything is downloaded, with the strong
+   * button
    */
-  const row = (m: ModelChoice, ai: boolean) => {
+  const row = (m: ModelChoice, ai: boolean, first = false) => {
     const inUse = ai ? m.id === state.current : m.installed;
     const thisDl = dl?.id === m.id ? dl : null;
+    const { name, detail } = modelName(m.label);
     return (
-      <li key={m.id} className={inUse ? 'in-use' : ''}>
+      <li key={m.id} className={inUse ? 'in-use' : first ? 'first' : ''}>
         <div className="model-info">
           <div>
-            <strong>{m.label}</strong>
+            <strong>{name}</strong>
+            {detail && <span className="muted small model-detail">{detail}</span>}
             {inUse && <span className="model-tag">in uso</span>}
-            {m.recommended && !inUse && <span className="model-tag soft">consigliato</span>}
           </div>
           <p className="muted small">{m.description} {gb(m.sizeGb)}.</p>
           {thisDl && !thisDl.error && (
@@ -215,13 +232,26 @@ export function ModelSettings() {
           ) : thisDl && !thisDl.error ? (
             <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload)}>Annulla</button>
           ) : (
-            <button type="button" className="btn" disabled={action.busy || Boolean(downloading)}
-              onClick={() => act(() => api.downloadModel(m.id))}>{thisDl?.error ? 'Riprova' : 'Scarica'}</button>
+            <button type="button" className={`btn${first ? ' primary' : ''}`} disabled={action.busy || Boolean(downloading)}
+              onClick={() => act(() => api.downloadModel(m.id))}>
+              {thisDl?.error ? 'Riprova' : first ? `Scarica il consigliato · ${gb(m.sizeGb)}` : 'Scarica'}
+            </button>
           )}
         </div>
       </li>
     );
   };
+
+  const comparer = state.comparer && (
+    <>
+      <h3 className="model-subhead">Per confrontare gli annunci</h3>
+      <ul className="model-list">{row(state.comparer, false)}</ul>
+    </>
+  );
+  // Nothing downloaded yet: one clear first step, the rest folded (open while one of them downloads)
+  const first = firstModel(state.models);
+  const others = first ? state.models.filter((m) => m.id !== first.id) : [];
+  const otherDownloading = Boolean(first && dl && dl.id !== first.id);
 
   return (
     <div className="stack">
@@ -230,19 +260,28 @@ export function ModelSettings() {
         un modello più leggero o più preciso a seconda della scheda video.
         {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
       </p>
-      {state.current === null && (
-        <p className="status-text bad">
-          {state.models.some((m) => m.installed)
-            ? 'Nessun modello scelto: scarica il consigliato, o premi «Usa questo» su uno dei tuoi.'
-            : 'Nessun modello installato: scaricane uno per iniziare.'}
-        </p>
+      {state.current === null && !first && (
+        <p className="status-text bad">Nessun modello scelto: premi «Usa questo» su uno dei tuoi.</p>
       )}
       {finished && <p className="status-text ok" role="status">{finished}</p>}
-      <ul className="model-list">{state.models.map((m) => row(m, true))}</ul>
-      {state.comparer && (
+      {first ? (
         <>
-          <h3 className="model-subhead">Per confrontare gli annunci</h3>
-          <ul className="model-list">{row(state.comparer, false)}</ul>
+          <ul className="model-list">{row(first, true, true)}</ul>
+          <p className="hint">
+            Non sai quale scegliere? Scarica questo; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».
+          </p>
+          <details className="model-more" open={otherDownloading || undefined}>
+            <summary>Altri modelli</summary>
+            <div className="stack">
+              <ul className="model-list">{others.map((m) => row(m, true))}</ul>
+              {comparer}
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          <ul className="model-list">{state.models.map((m) => row(m, true))}</ul>
+          {comparer}
         </>
       )}
       <StatusText msg={action.msg} />

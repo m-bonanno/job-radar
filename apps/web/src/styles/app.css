@@ -672,6 +672,11 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel);
 }
 .model-list li.in-use { border-color: var(--accent); }
+/* Nothing downloaded yet: the recommended model, the first step */
+.model-list li.first { border: 2px solid var(--accent); }
+.model-detail { margin-left: var(--s2); }
+.model-more > summary { cursor: pointer; font-weight: var(--fw-semibold); }
+.model-more > .stack { margin-top: var(--s2); }
 .model-info { flex: 1 1 260px; min-width: 0; display: grid; gap: var(--s1); }
 .model-info p { margin: 0; }
 .model-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
