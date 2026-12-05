@@ -150,6 +150,12 @@ export interface ApiRoutes {
   'PUT /api/desktop': { body: { startsWithComputer: boolean }; reply: { ok: true } };
   /** «Spegni Job Radar» in the desktop app: the app quits, its server with it (only from this computer; 409 for other installs) */
   'POST /api/desktop/quit': { reply: { ok: true } };
+  /**
+   * «Dal telefono» in the desktop app: opens Job Radar to the home network with a password (none: the one set before),
+   * or closes it; the app's .env is written and Job Radar restarts (only from this computer; 400 for a password it
+   * can't take; 409 for other installs)
+   */
+  'PUT /api/desktop/phone': { body: { on: boolean; password?: string }; reply: { restarting: true } };
   /** «Apri la cartella dei dati» or «… delle copie» in the desktop app: the app shows it (only from this computer; 409 for other installs) */
   'POST /api/desktop/open': { body: { folder: DesktopFolder }; reply: { ok: true } };
   /** A search started by hand: one source, or every one that is on */

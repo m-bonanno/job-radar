@@ -118,6 +118,7 @@ const OTHER_ROUTES: Record<string, string> = {
   'POST /api/poll': 'admins only',
   'POST /api/update/install': 'admins only: updating the desktop app, as installing it',
   'PUT /api/desktop': 'admins only: whether the desktop app starts with the computer',
+  'PUT /api/desktop/phone': 'admins only, from this computer: opening it to the home network concerns everyone',
   'POST /api/desktop/quit': 'admins only, from this computer: quitting the desktop app stops it for everyone',
   'POST /api/desktop/open': 'admins only, from this computer: the app\'s folders hold everyone\'s CVs and the keys',
   'GET /api/transit/feeds': 'admins only: Impostazioni → «Autobus», the timetables every profile uses',

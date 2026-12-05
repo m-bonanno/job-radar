@@ -725,6 +725,10 @@ export type DesktopFolder = 'data' | 'backups';
 export interface DesktopApp {
   /** It starts with the computer, without its window; null before the app said */
   startsWithComputer: boolean | null;
+  /** The other devices of the home network reach it, with a password: Impostazioni → «Dal telefono» */
+  phone: boolean;
+  /** That password is set and long enough: opening it to the phone again doesn't ask for a new one */
+  phonePassword: boolean;
 }
 
 /** The newest release of Job Radar, as GitHub gave it once a day (updates.ts) */

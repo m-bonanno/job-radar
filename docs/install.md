@@ -277,7 +277,9 @@ Everyone coming through Tailscale still needs the password. HTTPS certificates a
 Tailscale name appears in public certificate logs, so give the computer a name that says nothing about you.
 
 **On the same Wi-Fi, without Tailscale**: put `HOST=0.0.0.0` and a password in `UI_PASSWORD` in the `.env` file,
-then run `./scripts/start.sh`. The address to open is shown in Impostazioni → Dal telefono (VPN tunnels and Docker
+then run `./scripts/start.sh`. In the desktop app: Impostazioni → «Dal telefono», a password of 10 characters at
+least, «Apri al telefono»; the app writes both lines in its `.env` and starts again for a few seconds («Chiudi
+l'accesso dal telefono» turns `HOST` off again and keeps the password for next time). The address to open is shown in Impostazioni → Dal telefono (VPN tunnels and Docker
 bridges are left out). It is plain HTTP: whoever is on the same Wi-Fi can read the password and the postings, and
 Impostazioni says so. `HOST=0.0.0.0` also listens on the computer's other networks, VPNs included (they still need
 the password). From the browser's menu you can add it to the home screen; it opens in the browser, since installing

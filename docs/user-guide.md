@@ -332,7 +332,9 @@ address to open from a phone and its warnings), with sign-in at home Persone
 ([above](#several-people-at-home-chi-sei)), in the desktop app's window App sul computer («Avvia con il computer»,
 as the app says, «Apri la cartella dei dati», whose `.env` explains the advanced settings in Italian, and «Spegni Job
 Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme). In the desktop app Dal telefono
-names no settings: it says which lines of that `.env` to turn on, with the same button. A key set here wins over the `.env` file and is never
+names no settings: «Apri al telefono» with a password of at least 10 characters opens it to the same Wi-Fi (the
+phone asks for that password once), «Cambia la password» and «Chiudi l'accesso dal telefono» change it again; Job
+Radar restarts for a few seconds and the page comes back by itself (only from the computer itself). A key set here wins over the `.env` file and is never
 shown again; ids that aren't secret (Adzuna's App ID, Telegram's chats) stay visible. A good result's message fades
 after a while; an error stays until the next try.
 

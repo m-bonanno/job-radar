@@ -4,7 +4,7 @@ import { fromThisComputer } from '../access.ts';
 import { sessionKey } from '../auth.ts';
 import { addClient } from '../events.ts';
 import { closePlaceReport, placeReportExists } from '../db.ts';
-import { askAutostart, askOpen, askQuit } from '../desktop.ts';
+import { askAutostart, askOpen, askQuit, setPhoneAccess } from '../desktop.ts';
 import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
 import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
@@ -39,6 +39,16 @@ export function statusRoutes(app: FastifyInstance): void {
     if (!fromThisComputer(req)) return reply.code(403).send({ error: 'Job Radar si spegne solo dal computer su cui gira.' });
     const error = askQuit();
     return error ? reply.code(409).send({ error }) : { ok: true as const };
+  });
+
+  // From the computer it runs on only: a phone that closed it would lock itself out, and the password is chosen there
+  app.put<ServerRoute<'PUT /api/desktop/phone'>>('/api/desktop/phone', async (req, reply) => {
+    const { on, password } = req.body ?? {};
+    const valid = typeof on === 'boolean' && (password === undefined || (typeof password === 'string' && password.length <= 200));
+    if (!valid) return reply.code(400).send({ error: 'Richiesta non valida.' });
+    if (!fromThisComputer(req)) return reply.code(403).send({ error: "L'accesso dal telefono si cambia solo dal computer di Job Radar." });
+    const failed = setPhoneAccess(on, password === '' ? undefined : password);
+    return failed ? reply.code(failed.status).send({ error: failed.error }) : { restarting: true as const };
   });
 
   // A folder shown on the computer the app runs on: from a phone it would open there, unseen
