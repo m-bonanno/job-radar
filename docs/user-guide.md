@@ -101,7 +101,9 @@ on turns the other off. Each shows how many postings it would keep. They work in
 reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
 once the posting was opened from its card (as under a Telegram alert); on an application, «Non era una
 candidatura» puts it back among the postings (the way an application ends is «A che punto è» → «Non è andata»).
-They read the same on a phone. Every move between lists (saved, applied, hidden, expired, put back) is said at the
+They read the same on a phone. «Apri annuncio» is the strong (filled) button on one card only: the first
+«Molto adatto» one in the list, never a suspicious one. «Dettagli» opens the rest across the whole card (the full
+title too), and «Chiudi dettagli» at their end folds them and brings the card's head back into view. Every move between lists (saved, applied, hidden, expired, put back) is said at the
 bottom of the screen, with where the posting is now, and «Annulla» puts it back where it was for 20 seconds (longer
 while the pointer or the focus is on it); if that fails, the message stays and says to try again.
 
@@ -129,8 +131,9 @@ mild «no», and its toast offers the same chips. Every few ratings the local AI
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
 postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
 posting, and lifts the postings already at the top less. A card whose score the ratings moved says so («Dai tuoi voti:
-…, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert: it is the same rating,
-and the card and the message always show the same stars.
+…, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert («1☆» to «5☆»; the
+AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
+stars.
 
 - **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
   the reasons it fits (green) and what to watch out for (amber).

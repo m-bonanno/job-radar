@@ -35,9 +35,12 @@ export interface Keyboard {
  */
 export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l' | `${(typeof STARS)[number]}`;
 
-/** The «Ti piace?» row: five stars, as many full as the rating has (pressing the one given takes it back) */
+/**
+ * The «Ti piace?» row: five stars with their number (a screen reader says more than «stella bianca» five times),
+ * as many full as the rating has (pressing the one given takes it back)
+ */
 function starRow(b: (text: string, action: ButtonAction) => Keyboard['inline_keyboard'][number][number], stars: number | null) {
-  return STARS.map((n) => b(stars !== null && n <= stars ? '⭐' : '☆', `${n}`));
+  return STARS.map((n) => b(`${n}${stars !== null && n <= stars ? '⭐' : '☆'}`, `${n}`));
 }
 
 /**
@@ -115,7 +118,7 @@ export function jobMessage(match: Match, profile: Profile): string {
       `🆕 <b>${esc(displayTitle(match.title))}</b>`,
       [companyLine(match), match.location && `📍 ${esc(match.location)}`].filter(Boolean).join('  '),
       payLine(match),
-      `⭐ ${scoreText(match.score)}`,
+      `🎯 ${scoreText(match.score)}`,
       askEmployer(match),
       link(match.url, "📄 Apri l'annuncio"),
       credit(match.source),
@@ -128,7 +131,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     companyLine(match),
     match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match, true)}` : ''}`
       + travelText(match) : '',
-    `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
+    `🎯 <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
     match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal contratto nazionale)' : ''}`
       + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
     '',
@@ -174,7 +177,7 @@ export function digestMessage(matches: Match[], profile: Profile): string {
     const pay = m.pay?.netMonthly
       ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese${m.pay.estimated ? ' (stima)' : ''}` : '';
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
-    lines.push(`⭐ ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
+    lines.push(`🎯 ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
     if (askEmployer(m)) lines.push(askEmployer(m));
     lines.push('');
   });

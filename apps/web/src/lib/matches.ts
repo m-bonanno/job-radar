@@ -55,8 +55,14 @@ export const dateOf = (m: Match) => m.postedAt ?? m.firstSeenAt;
 /** Not judged unreliable (no trust yet counts as trusted) */
 export const trusted = (m: Match): boolean => m.trust === null || m.trust >= TRUST_MIN;
 
-/** Scored "Molto adatto" and not suspicious: the only cards with the strong «Apri annuncio» */
+/** Scored "Molto adatto" and not suspicious */
 export const isGreat = (m: Match): boolean => m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT && trusted(m);
+
+/**
+ * The one card of a list with the strong «Apri annuncio»: the first very good match in the order shown (with the
+ * best on top, every card there would have it otherwise), none when there is no such match
+ */
+export const strongCard = (shown: readonly Match[]): string | undefined => shown.find(isGreat)?.jobId;
 
 /** Scored jobs by score first, then the ones still waiting, then errors */
 export function order(m: Match): number {
