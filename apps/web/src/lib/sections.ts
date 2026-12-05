@@ -5,7 +5,7 @@ export type SectionTab = 'profile' | 'settings' | 'status';
 
 export type SectionId =
   // Impostazioni
-  | 'modello' | 'fonti' | 'telegram' | 'ai-internet' | 'aziende' | 'autobus' | 'telefono' | 'persone' | 'aspetto'
+  | 'modello' | 'fonti' | 'telegram' | 'ai-internet' | 'aziende' | 'autobus' | 'telefono' | 'persone' | 'app' | 'aspetto'
   // Profilo
   | 'curriculum' | 'gusti' | 'dove' | 'avvisi' | 'avanzate'
   // Stato
@@ -21,9 +21,9 @@ export interface IndexEntry {
 
 /**
  * Impostazioni's index (#164), pinned under the header: every section in the page's order, the basics first. «Persone»
- * only with sign-in at home
+ * only with sign-in at home, «App sul computer» only in the desktop app's window
  */
-export function settingsIndex(household: boolean): IndexEntry[] {
+export function settingsIndex(household: boolean, desktopApp = false): IndexEntry[] {
   const all: IndexEntry[] = [
     { id: 'modello', label: 'Modello AI' },
     { id: 'fonti', label: 'Fonti' },
@@ -33,9 +33,10 @@ export function settingsIndex(household: boolean): IndexEntry[] {
     { id: 'autobus', label: 'Autobus' },
     { id: 'telefono', label: 'Dal telefono' },
     { id: 'persone', label: 'Persone' },
+    { id: 'app', label: 'App sul computer' },
     { id: 'aspetto', label: 'Aspetto' },
   ];
-  return household ? all : all.filter((e) => e.id !== 'persone');
+  return all.filter((e) => (e.id !== 'persone' || household) && (e.id !== 'app' || desktopApp));
 }
 
 /**

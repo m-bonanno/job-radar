@@ -26,9 +26,10 @@ not a public API and may change in any release. The tables below are **generated
   Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords. With
   `AUTH_MODE=household` there is no Basic auth: every route but the sign-in screen's needs the session cookie
   (401 with `signIn: true` without it), the household's password goes in the sign-in body from other devices, and
-  settings, models, the employers' refresh, `POST /api/poll`, `/api/users`, a profile's owner and Stato's
-  `/api/place-reports` (every profile's: the reports are sent to admins) answer 403 to members (`ADMIN_ROUTES` in
-  `access.ts`). Each person reaches only their own profiles (admins also nobody's): a route
+  settings, models, the employers' refresh, `POST /api/poll`, `/api/users`, a profile's owner, the desktop app's
+  `/api/desktop` and Stato's `/api/place-reports` (every profile's: the reports are sent to admins) answer 403 to
+  members (`ADMIN_ROUTES` in `access.ts`). `POST /api/desktop/quit` also answers 403 to other devices: from a phone
+  nobody could start the app again. Each person reaches only their own profiles (admins also nobody's): a route
   that names a profile (`/api/profiles/:id…`, `:profileId`, `?profile=`, a body's `profileId`) answers 404 for
   someone else's, as for one that doesn't exist (`profileHook` in `tenancy.ts`); `GET /api/profiles` lists only
   theirs, `GET /api/status` leaves Stato's technical parts empty for members, and `/api/events` sends each page only
@@ -127,6 +128,8 @@ not a public API and may change in any release. The tables below are **generated
 |---|---|---|---|---|
 | `GET /api/status` | — | — | `Status` | — |
 | `POST /api/update/install` | — | — | `UpdateStatus` | «Aggiorna ora»: the desktop app updates itself and starts again (409 for other kinds of install) |
+| `PUT /api/desktop` | — | `startsWithComputer: boolean` | `{ ok: true }` | The desktop app starts with the computer or not (#163): asked of the app; the change comes as the `status` event (409 for other installs) |
+| `POST /api/desktop/quit` | — | — | `{ ok: true }` | «Spegni Job Radar» in the desktop app: the app quits, its server with it (only from this computer; 409 for other installs) |
 | `POST /api/poll` | — | `source?: SourceId` | `PollResult` | A search started by hand: one source, or every one that is on |
 | `GET /api/place-reports` | — | — | `PlaceCheck` | How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) |
 | `PUT /api/place-reports/:id` | — | `closed: true` | `{ ok: true }` | A report looked at: closed, deleted PLACE_REPORT_KEPT_DAYS later |

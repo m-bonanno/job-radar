@@ -5,7 +5,8 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { GettingStarted } from '../jobs/GettingStarted.tsx';
-import { type FirstStepId, firstSteps, homeText, stepIndex, stepLabel, telegramStep } from '../lib/firstSteps.ts';
+import { inAppWindow } from '../lib/desktopWindow.ts';
+import { closeNote, type FirstStepId, firstSteps, homeText, stepIndex, stepLabel, telegramStep } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
@@ -31,6 +32,8 @@ export function FirstSteps(props: {
   const index = stepIndex(steps, step);
   const current = steps[index]!;
   const last = index === steps.length - 1;
+  // In the desktop app's window: closing it doesn't stop Job Radar (#163)
+  const note = current.id === 'done' && inAppWindow() ? closeNote(status?.desktop) : null;
   // A screen's work not saved yet (the home address typed but not saved): «Avanti» saves it first, and stays on the
   // screen when that fails, so its message shows
   const flush = useRef<(() => Promise<boolean>) | null>(null);
@@ -76,6 +79,7 @@ export function FirstSteps(props: {
         {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} go={go} />}
         {current.id === 'done' && <GettingStarted profile={profile} status={status} go={go} manage={manage} inGuide onGuide={onStep} />}
+        {note && <p className="hint">{note}</p>}
         <div className="add-row fs-nav">
           {index > 0 && <button type="button" className="btn ghost" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</button>}
           {last

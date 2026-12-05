@@ -714,6 +714,14 @@ export interface Status {
   cloudAi: CloudAiStatus[];
   /** Is there a newer Job Radar? */
   update: UpdateStatus;
+  /** The desktop app's own settings (Impostazioni → «App sul computer»); null for other installs and for a member */
+  desktop: DesktopApp | null;
+}
+
+/** The desktop app (#163), as its shell said (desktop.ts) */
+export interface DesktopApp {
+  /** It starts with the computer, without its window; null before the app said */
+  startsWithComputer: boolean | null;
 }
 
 /** The newest release of Job Radar, as GitHub gave it once a day (updates.ts) */

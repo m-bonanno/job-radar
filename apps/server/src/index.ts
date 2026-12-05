@@ -3,6 +3,7 @@ import { listensOnNetwork, weakPassword } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
 import { config, PACKAGE, SELF_UPDATE, VERSION } from './config.ts';
+import { desktopSaid } from './desktop.ts';
 import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
@@ -12,7 +13,7 @@ import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
 import { startLearning } from './taste.ts';
-import { listenToShell, startUpdateChecks } from './updates.ts';
+import { listenToShell, shellSaid, startUpdateChecks } from './updates.ts';
 import { initDistances, startWorkplaces } from './workplace.ts';
 import { startTransitFeeds } from './transit/feedImport.ts';
 
@@ -27,13 +28,13 @@ if (listensOnNetwork && !config.uiPassword) {
 
 // The desktop app (apps/desktop) starts the server with a pipe as its input: the pipe ends when the app quits or
 // crashes, and the server stops with it instead of staying behind, holding the port. On it the app also tells how
-// «Aggiorna ora» goes (updates.ts).
+// «Aggiorna ora» goes (updates.ts) and whether it starts with the computer (desktop.ts).
 if (PACKAGE === 'desktop') {
   process.stdin.on('end', () => {
     log('the desktop app closed: stopping');
     process.exit(0);
   });
-  if (SELF_UPDATE) listenToShell(process.stdin);
+  if (SELF_UPDATE) listenToShell(process.stdin, [shellSaid, desktopSaid]);
   process.stdin.resume();
 }
 
