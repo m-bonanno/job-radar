@@ -9,6 +9,7 @@ import { type FirstStepId, firstSteps, homeText, stepIndex, stepLabel, telegramS
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
+import { TelegramLink } from './TelegramLink.tsx';
 
 /**
  * «Primi passi» (#113): after a new profile, one thing a screen (lib/firstSteps.ts), each with the same parts as in
@@ -173,14 +174,9 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
           setLink(await api.telegramLink(profile.id));
         })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</button>
       </div>
-      {link && (
-        <p><a className="btn primary" href={link.url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</a></p>
-      )}
-      <small className="hint">
-        {link
-          ? "Il link vale un'ora e si usa una volta. Se Telegram è solo sul telefono, apri Job Radar dal telefono e tocca il link lì. Appena premi «Avvia», qui compare «Collegato»."
-          : 'Gli annunci arrivano in una chat con il bot, senza creare un canale. Si può fare anche dopo, da Profilo.'}
-      </small>
+      {link
+        ? <TelegramLink url={link.url} after="qui compare «Collegato»." />
+        : <small className="hint">Gli annunci arrivano in una chat con il bot, senza creare un canale. Si può fare anche dopo, da Profilo.</small>}
       <StatusText msg={linking.msg} />
     </>
   );

@@ -755,6 +755,12 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .getting-started.later { border-left-color: var(--accent); }
 .getting-started.later .gs-mark { border-color: var(--control-border); }
 
+/* The one-time link to the Telegram bot: its QR code beside what to do with it, under it on a phone (#159) */
+.tg-link { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: flex-start; }
+.tg-link .stack { flex: 1 1 260px; }
+.tg-link p { margin: 0; }
+.qr { flex: none; width: 168px; height: 168px; border-radius: var(--radius-md); border: 1px solid var(--border); }
+
 /* «Primi passi»: one step a screen after a new profile */
 .first-steps .section { max-width: 720px; }
 .fs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
