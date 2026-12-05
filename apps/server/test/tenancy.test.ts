@@ -200,7 +200,9 @@ describe('lists', () => {
   it('show an admin every profile by name only in «Persone», to say whose it is', async () => {
     const { profiles } = (await call('GET', '/api/users', who.alex)).json<Household>();
     assert.deepEqual(profiles.map((p) => p.id).sort(), [ids.bea, ids.cris, ids.nobody].sort());
-    assert.deepEqual(Object.keys(profiles[0]!).sort(), ['id', 'name']);
+    // Plus which AI key it uses, if one on the internet: giving it away asks first, as that choice doesn't pass
+    assert.deepEqual(Object.keys(profiles[0]!).sort(), ['cloud', 'id', 'name']);
+    assert.deepEqual(profiles.map((p) => p.cloud), [null, null, null]);
   });
 
   it('give admins the «Posizione sbagliata?» reports people send them, and Stato\'s numbers, never members', async () => {

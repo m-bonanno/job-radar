@@ -13,7 +13,8 @@ is in Italian: words in «» are the ones on the screen.
   reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «L'AI non
   è ancora installata», «Nessuna fonte accesa». A click opens Stato, or the place in Impostazioni where that is done.
   **Stato** shows everything.
-- **Theme:** light or dark in Impostazioni → Aspetto (per device; «auto» follows the system).
+- **Theme:** light or dark in Impostazioni → Aspetto, and with sign-in at home in the menu under the person's name
+  (per device; «Automatico» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
   a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it. Links to other sites open in
@@ -37,7 +38,7 @@ below the minimum score or looks doubtful: those are counted under it, each with
 filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
-Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»
+Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; freehire needs no key), «Carica il CV»
 (Profilo → Curriculum). A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama
 not answering, the first step is «Installa e apri Ollama» instead, or «Apri Ollama» once it has worked here. Then
 **«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi l'indirizzo di casa» (Profilo →
@@ -56,18 +57,21 @@ enters straight away, as before.
   Whoever manages Job Radar needs a PIN to enter from another device. A device stays signed in for 60 days after it
   was last used.
 - **The name at the top right** opens «Il tuo PIN» (set, change or remove it: the person's other devices then sign
-  in again) and «Esci».
+  in again), the theme and «Esci». After 5 wrong PINs or passwords the screen says how many minutes to wait.
 - **Each person sees only their own profiles**: their postings, CVs, ratings, applications and letters, and the
   live updates about them. A new profile is whoever made it. A profile that is nobody's (its person was removed)
   is seen by whoever manages Job Radar.
 - **Who can do what.** «Amministra» also has «Gestione» (Impostazioni and Stato). «Usa Job Radar» has Annunci and
   Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what
   is running).
-- **Impostazioni → Persone** (admins only): add a person with a role, change the role, «Togli il PIN» when someone
-  forgot theirs (their devices sign in again; they can choose a new one in «Il tuo PIN»), «Rimuovi» someone (their
-  profiles stay, nobody's), and «Di chi è ogni profilo», which lists every profile by name only. A profile given to
-  someone else, or left by a person removed, goes back to the AI on this computer if it used one on the internet
-  (its own key is deleted; the household's stays). Two people can't have the same name.
+- **Impostazioni → Persone** (admins only): add a person with a role, change the role (not one's own: another admin
+  does it), «Togli il PIN» when someone forgot theirs (asked first; their devices sign in again; they can choose a new
+  one in «Il tuo PIN»), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni profilo», which lists
+  every profile by name only. A profile given to someone else, or left by a person removed, goes back to the AI on
+  this computer if it used one on the internet (its own key is deleted; the household's stays): giving it away asks
+  first. Two people can't have the same name.
+- **A person who doesn't manage Job Radar** reads, where a step is someone else's (Telegram's bot, the AI not
+  ready), that whoever manages Job Radar does it, instead of the steps in Impostazioni they can't open.
 - **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
   removed, they sign in again elsewhere once they have one. From another device an admin can't remove their PIN.
 
@@ -286,13 +290,15 @@ posting is listed and sent once).
 
 ## Gestione: Impostazioni and Stato
 
-**Impostazioni**: Aspetto (theme), Modello AI (download and choose the AI model, and «Confronto tra annunci», the
-small optional model that picks the rated postings most like each new one by what they say; while Ollama doesn't
-answer, how to open it, or install it, on this computer's system, with «Riprova»), Fonti degli annunci (keys and
-switches, Adzuna's frequency), Telegram (bot, channel, «Avvisi tecnici a»), Informazioni sulle aziende (the Brave key
-and searching companies again), Autobus (below), Dal telefono (the address to open from a phone and its warnings),
-AI su internet (below), and with sign-in at home Persone ([above](#several-people-at-home-chi-sei)). A key set here
-wins over the `.env` file and is never shown again.
+**Impostazioni**: Modello AI (download and choose the AI model, and «Confronto tra annunci», the small optional model
+that picks the rated postings most like each new one by what they say; while Ollama doesn't answer, how to open it,
+or install it, on this computer's system, with «Riprova»; «Elimina» asks first, since the model must be downloaded
+again), Fonti degli annunci (freehire first, as it needs no key; the others' keys and switches, Adzuna's
+frequency), Telegram (bot, channel, «Avvisi tecnici a»), then the optional ones: AI su internet (below), Informazioni
+sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the address to open from
+a phone and its warnings), with sign-in at home Persone ([above](#several-people-at-home-chi-sei)), and Aspetto
+(theme). A key set here wins over the `.env` file and is never shown again; ids that aren't secret (Adzuna's App ID,
+Telegram's chats) stay visible. A good result's message fades after a while; an error stays until the next try.
 
 **Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
 the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its

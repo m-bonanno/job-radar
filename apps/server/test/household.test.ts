@@ -145,6 +145,8 @@ describe('signing in', () => {
     const r = await call('POST', '/api/auth/sign-in', { body: { userId: admin.id, pin: '2468', password: 'casa-di-prova' }, from });
     assert.equal(r.statusCode, 429);
     assert.ok(Number(r.headers['retry-after']) > 0);
+    // The sign-in screen shows how long to wait
+    assert.equal(r.json<{ error: string }>().error, 'Troppi tentativi: riprova tra 10 minuti.');
   });
 
   it('through HTTPS (Tailscale serve) sets a __Host- cookie with Secure', async () => {

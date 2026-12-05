@@ -83,9 +83,21 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
         )}
 
         {step.kind === 'wait-first' && (
-          <p className="hint">
-            Nessuno può ancora entrare: apri Job Radar sul computer dove è installato e crea la prima persona.
-          </p>
+          <div className="stack">
+            <p className="hint">
+              Nessuno può ancora entrare: apri Job Radar sul computer dove è installato e crea la prima persona.
+            </p>
+            {/* Once that is done, this device goes on without reloading the page */}
+            <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => {
+              const now = await api.auth();
+              const next = firstStep(now);
+              if (next.kind === 'wait-first') throw new Error('Ancora nessuno: crea prima la persona sul computer di Job Radar.');
+              onSignedIn(now);
+              setStep(next);
+            })}>
+              Riprova
+            </button>
+          </div>
         )}
 
         {step.kind === 'door' && (

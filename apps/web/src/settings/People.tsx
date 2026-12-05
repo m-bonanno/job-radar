@@ -3,7 +3,7 @@ import { api, type Household, type Person, type UserRole } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
-import { ownerSaved } from '../lib/cloudAi.ts';
+import { ownerChangeWarning, ownerSaved } from '../lib/cloudAi.ts';
 
 const ROLES: UserRole[] = ['member', 'admin'];
 
@@ -18,6 +18,9 @@ export function People({ me }: { me: Person }) {
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('member');
   const [removing, setRemoving] = useState<string>();
+  // Asked first, with what it costs: a PIN taken away, a profile changing hands that turns its AI on the internet off
+  const [unpinning, setUnpinning] = useState<string>();
+  const [moving, setMoving] = useState<{ profile: string; to: string }>();
   const action = useAction(8000);
   const nameId = useId();
 
@@ -44,17 +47,25 @@ export function People({ me }: { me: Person }) {
           {people.map((p) => (
             <li key={p.id} className="person-row">
               <strong>{p.name}{p.id === me.id && ' (tu)'}</strong>
-              <select aria-label={`Cosa può fare ${p.name}`} value={p.role} disabled={action.busy}
+              {/* Not one's own: an admin who made themself a member would lose Impostazioni at once */}
+              <select aria-label={`Cosa può fare ${p.name}`} value={p.role} disabled={action.busy || p.id === me.id}
+                title={p.id === me.id ? 'Il tuo ruolo lo può cambiare solo un\'altra persona che amministra' : undefined}
                 onChange={(e) => void change(() => api.updateUser(p.id, { role: e.target.value as UserRole }), 'Salvato.')}>
                 {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </select>
               <span className="hint">{p.hasPin ? 'con PIN' : 'senza PIN'}</span>
-              {p.hasPin && p.id !== me.id && (
-                <button type="button" className="btn ghost" disabled={action.busy}
-                  onClick={() => void change(() => api.updateUser(p.id, { clearPin: true }), `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Il tuo PIN».`)}>
-                  Togli il PIN
-                </button>
-              )}
+              {p.hasPin && p.id !== me.id && (unpinning === p.id ? (
+                <span className="add-row confirm">
+                  <span>Senza PIN chiunque usi questo computer può entrare come {p.name}, finché non ne sceglie uno nuovo.</span>
+                  <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
+                    setUnpinning(undefined);
+                    void change(() => api.updateUser(p.id, { clearPin: true }), `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Il tuo PIN».`);
+                  }}>Sì, togli il PIN</button>
+                  <button type="button" className="btn ghost" onClick={() => setUnpinning(undefined)}>Annulla</button>
+                </span>
+              ) : (
+                <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setUnpinning(p.id)}>Togli il PIN</button>
+              ))}
               {removing === p.id ? (
                 <span className="add-row">
                   <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
@@ -90,20 +101,33 @@ export function People({ me }: { me: Person }) {
         <div className="field">
           <span>Di chi è ogni profilo</span>
           <ul className="people-list">
-            {profiles.map((pr) => (
-              <li key={pr.id} className="person-row">
-                <span>{pr.name}</span>
-                <select aria-label={`Di chi è il profilo ${pr.name}`} value={ownerOfProfile(people, pr.id)} disabled={action.busy}
-                  onChange={(e) => void action.run(async () => {
-                    const { aiOff } = await api.setOwner(pr.id, e.target.value || null);
-                    await reload();
-                    return ownerSaved(pr.name, aiOff);
-                  })}>
-                  <option value="">Nessuno (lo vede chi amministra)</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </li>
-            ))}
+            {profiles.map((pr) => {
+              const give = (to: string) => void action.run(async () => {
+                setMoving(undefined);
+                const { aiOff } = await api.setOwner(pr.id, to || null);
+                await reload();
+                return ownerSaved(pr.name, aiOff);
+              });
+              const asking = moving?.profile === pr.id ? moving : undefined;
+              return (
+                <li key={pr.id} className="person-row">
+                  <span>{pr.name}</span>
+                  <select aria-label={`Di chi è il profilo ${pr.name}`} value={asking?.to ?? ownerOfProfile(people, pr.id)}
+                    disabled={action.busy}
+                    onChange={(e) => (pr.cloud ? setMoving({ profile: pr.id, to: e.target.value }) : give(e.target.value))}>
+                    <option value="">Nessuno (lo vede chi amministra)</option>
+                    {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  {asking && pr.cloud && (
+                    <span className="add-row confirm">
+                      <span>{ownerChangeWarning(pr.name, pr.cloud)}</span>
+                      <button type="button" className="btn danger" disabled={action.busy} onClick={() => give(asking.to)}>Sì, cambia</button>
+                      <button type="button" className="btn ghost" onClick={() => setMoving(undefined)}>Annulla</button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

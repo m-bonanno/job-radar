@@ -134,7 +134,11 @@ export function authRoutes(app: FastifyInstance): void {
 
   // Every profile's name, also the ones the admin doesn't see (tenancy.ts), to say whose it is
   app.get<ServerRoute<'GET /api/users'>>('/api/users', async (_req, reply) => offUnlessHousehold(reply) ?? {
-    people: peopleWithProfiles(), profiles: listProfiles().map((p) => ({ id: p.id, name: p.name })),
+    people: peopleWithProfiles(),
+    profiles: listProfiles().map((p) => {
+      const ai = profileAiRow(p.id);
+      return { id: p.id, name: p.name, cloud: ai ? (ai.key_from === 'household' ? 'household' as const : 'own' as const) : null };
+    }),
   });
 
   app.post<ServerRoute<'POST /api/users'>>('/api/users', async (req, reply) => {

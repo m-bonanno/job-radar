@@ -484,9 +484,9 @@ export async function aiReadyFor(profileId: string): Promise<boolean> {
   return usesCloud(profileId) ? cloudReady(profileId) : llmHealthy();
 }
 
-/** Said when a profile's AI can't answer now (Italian) */
-export function aiNotReady(profileId: string): string {
-  if (!usesCloud(profileId)) return "L'AI non è pronta: controlla in Stato";
+/** Said when a profile's AI can't answer now (Italian): Stato is only for whoever manages Job Radar (`manage`) */
+export function aiNotReady(profileId: string, manage = true): string {
+  if (!usesCloud(profileId)) return manage ? "L'AI non è pronta: controlla in Stato" : "L'AI non è pronta: riprova più tardi, o chiedi a chi gestisce Job Radar";
   return cloudBusy(profileId)
     ? 'Anthropic non risponde ora: riprova tra qualche minuto'
     : "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";

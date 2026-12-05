@@ -366,7 +366,8 @@ export interface PersonDetail extends Person {
  */
 export interface Household {
   people: PersonDetail[];
-  profiles: { id: string; name: string }[];
+  /** cloud: the AI on the internet the profile uses, by whose key (null: this computer's); it stops when it changes hands */
+  profiles: { id: string; name: string; cloud: 'own' | 'household' | null }[];
 }
 
 /** GET /api/auth: who is signed in, and what the sign-in screen asks */

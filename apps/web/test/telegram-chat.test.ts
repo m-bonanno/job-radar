@@ -18,15 +18,23 @@ describe('a private chat with the bot', () => {
 });
 
 describe('the Telegram settings of a profile', () => {
-  const render = async (notify: Partial<Profile['notify']>) => {
+  const render = async (notify: Partial<Profile['notify']>, opts: { hasToken?: boolean; manage?: boolean } = {}) => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { TelegramSettings } = await import('../src/profile/TelegramSettings.tsx') as typeof import('../src/profile/TelegramSettings.tsx');
     return load(renderToStaticMarkup(createElement(TelegramSettings, {
       profileId: 'p', notify: { telegram: false, minScore: 75, ...notify }, onChange: () => undefined,
-      configured: false, hasToken: true, dirty: false, go: () => undefined,
+      configured: false, hasToken: opts.hasToken ?? true, dirty: false, manage: opts.manage ?? true, go: () => undefined,
     })));
   };
+
+  it('without a bot: a link to Impostazioni for whoever manages Job Radar, who sets it up for a member (#164)', async () => {
+    let $ = await render({}, { hasToken: false });
+    assert.equal($('button.link').text(), 'Impostazioni → Telegram');
+    $ = await render({}, { hasToken: false, manage: false });
+    assert.equal($('button.link').length, 0);
+    assert.match($('p.muted').first().text(), /lo imposta chi lo gestisce/);
+  });
 
   it('offers «Collega Telegram» first, and a channel as the other way', async () => {
     const $ = await render({});

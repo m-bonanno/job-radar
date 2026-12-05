@@ -70,6 +70,12 @@ describe('the sign-in screen', () => {
     assert.equal($('button[type="submit"]').text(), 'Inizia');
   });
 
+  it('on another device with nobody yet: what to do there, and «Riprova» once it is done', async () => {
+    const $ = await signIn(state({ firstRun: true, thisComputer: false, people: null }));
+    assert.match($('.sign-in-card .hint').text(), /crea la prima persona/);
+    assert.equal($('.sign-in-card button').text(), 'Riprova');
+  });
+
   it('on another device: the household\'s password, and no names', async () => {
     const $ = await signIn(state({ door: true, thisComputer: false, people: null }));
     assert.equal($('h2').text(), 'Password di casa');
