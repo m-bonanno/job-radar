@@ -97,8 +97,15 @@ stay a week among that run's artifacts.
   first start, the tray, opening it again), a small «Job Radar · Si sta avviando…» window shows until the server
   answers, then the app's window opens in its place. If the port is taken (by Job Radar in Docker, for
   instance), it says so and closes; `PORT` in its `.env` moves it.
-- **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
-  of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
+- **If the server stops** after running a minute or more, it is started again; sooner, the app says why in Italian and
+  closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
+- **If it doesn't start**, the message says what happened and what can be done: a damaged database offers
+  «Ripristina la copia» with the date of the newest copy that reads whole (the damaged file stays in `data/` as
+  `job-radar-damaged-<when>.db`, and the app starts again with the copy), or «Apri la cartella dei dati» when there
+  is none; a version whose database update failed offers «Scarica la versione precedente» (its release page); a
+  full disk or a folder that can't be written, the data folder. «Dettagli» shows the last lines of the log, with
+  «Segnala il problema» (a new issue on GitHub, in the browser, with only the version and the system filled in). By
+  hand: [Backups → going back to a copy](#backups-and-moving).
 - **Updating:** Stato → «Aggiornamenti» → **«Aggiorna ora»** when a new version is out. The app downloads it from the
   release, checks that it is signed with the project's key, stops the server, installs it and starts again; the page
   follows how far it is, the window comes back by itself (if it was open), and the files above stay. On Windows the
@@ -335,6 +342,8 @@ it is damaged: put back a copy, or delete it and enter the keys again.
 **Going back to a copy:** stop the app (`docker compose stop app`), replace `data/job-radar.db` with the one in
 `data/backups/`, delete `data/job-radar.db-wal` and `data/job-radar.db-shm` if they exist, then
 `docker compose start app`. To go back to the version before an update as well, restore its copy and run
-`git checkout v0.26.1` (that version) and `./scripts/start.sh` instead.
+`git checkout v0.26.1` (that version) and `./scripts/start.sh` instead. In the desktop app: «Esci» from its icon,
+then the same files in its data folder (Impostazioni → «App sul computer» → «Apri la cartella dei dati»); to go back
+to a version, install it from its release page. When the app can't start, its message offers the copy itself.
 
 Deleting a profile also removes it from the backups: see [Privacy → Retention and deletion](privacy.md#retention-and-deletion).

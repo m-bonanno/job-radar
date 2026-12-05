@@ -1,7 +1,7 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { config, VERSION } from '../config.ts';
+import { config, PACKAGE, VERSION } from '../config.ts';
 import { registerFunctions } from './functions.ts';
 import { migrate, SCHEMA_VERSION } from './migrations.ts';
 
@@ -95,7 +95,128 @@ export function openDatabase(path: string): DatabaseSync {
   return target;
 }
 
-export const db = openDatabase(DB_PATH);
+// ---- a start that fails (#163) ----
+// The desktop app has no terminal: when the database can't be opened, the server tells its shell why before it stops,
+// with a line on its output (as updates.ts asks for updates), and the shell shows a message in Italian with what can be
+// done: put back a copy, open the data folder, download the version before. After the person chose a copy, the shell
+// starts the server again with it in JOB_RADAR_RESTORE (config.restoreCopy).
+
+/** Why the database couldn't be opened: a damaged file, a step of the schema that failed, a folder that can't be written */
+export type OpenFailure = 'damaged' | 'migration' | 'disk';
+
+// SQLite's primary result codes (node:sqlite gives the extended code as errcode), and the system's for a folder
+const DAMAGED_CODES = new Set([11 /* CORRUPT */, 26 /* NOTADB */]);
+const DISK_CODES = new Set([3 /* PERM */, 8 /* READONLY */, 10 /* IOERR */, 13 /* FULL */, 14 /* CANTOPEN */]);
+const DISK_ERRNOS = new Set(['ENOSPC', 'EDQUOT', 'EACCES', 'EPERM', 'EROFS']);
+
+/** The failure behind an error of openDatabase (its causes too: a damaged file may show in a step); null: another one */
+export function failureOf(err: unknown): OpenFailure | null {
+  for (let e: unknown = err; e instanceof Error; e = e.cause) {
+    const { errcode, code } = e as { errcode?: unknown; code?: unknown };
+    if (typeof errcode === 'number' && DAMAGED_CODES.has(errcode & 0xff)) return 'damaged';
+    if (typeof errcode === 'number' && DISK_CODES.has(errcode & 0xff)) return 'disk';
+    if (typeof code === 'string' && DISK_ERRNOS.has(code)) return 'disk';
+  }
+  return err instanceof Error && err.name === 'MigrationError' ? 'migration' : null;
+}
+
+/** The database's copies, newest first */
+function copiesOf(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => DAILY.test(f) || UPGRADE.test(f))
+    .map((f) => ({ f, t: statSync(resolve(dir, f)).mtimeMs }))
+    .sort((a, b) => b.t - a.t)
+    .map(({ f }) => f);
+}
+
+/** The newest copy SQLite reads whole (quick_check), and when it was made; null when there is none */
+export function goodCopy(dir = BACKUP_DIR): { file: string; at: Date } | null {
+  for (const file of copiesOf(dir)) {
+    const path = resolve(dir, file);
+    try {
+      const copy = new DatabaseSync(path, { readOnly: true });
+      try {
+        const rows = copy.prepare('PRAGMA quick_check').all() as { quick_check: string }[];
+        if (rows.length === 1 && rows[0]!.quick_check === 'ok') return { file, at: statSync(path).mtime };
+      } finally {
+        copy.close();
+      }
+    } catch {
+      // not a database, or damaged too: the one before
+    }
+  }
+  return null;
+}
+
+/** The version this one replaced, from the copy made before its first start ("job-radar-v0.26.1-before-v0.27.0.db") */
+export function previousVersion(files: string[], version = VERSION): string | null {
+  for (const f of files) {
+    const m = /^job-radar-v(.+)-before-v(.+)\.db$/.exec(f);
+    if (m && m[2] === safeName(version)) return m[1]!;
+  }
+  return null;
+}
+
+/** When a copy was made, as the message says it: "4 dicembre 2026 alle ore 18:40" */
+export function copyDate(at: Date): string {
+  return at.toLocaleString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** The line that tells the shell why the start failed (main.rs reads it); null when it is none of those */
+export function failureLine(failure: OpenFailure | null, dir = BACKUP_DIR): string | null {
+  if (failure === 'damaged') {
+    const copy = goodCopy(dir);
+    return `@job-radar-shell failed damaged${copy ? ` ${copy.file} ${copyDate(copy.at)}` : ''}\n`;
+  }
+  if (failure === 'migration') {
+    const before = previousVersion(copiesOf(dir));
+    return `@job-radar-shell failed migration${before ? ` ${before}` : ''}\n`;
+  }
+  return failure === 'disk' ? '@job-radar-shell failed disk\n' : null;
+}
+
+/**
+ * Puts a copy back in place of the database, as the person chose after a failed start. The file it replaces (with its
+ * WAL, which belongs to it) is kept beside it as job-radar-damaged-<when>.db, so nothing is lost; returns that name
+ */
+export function restoreCopy(name: string, path = DB_PATH, dir = resolve(dirname(path), 'backups'), now = new Date()): string {
+  if (basename(name) !== name || !(DAILY.test(name) || UPGRADE.test(name))) throw new Error(`not a copy of the database: ${name}`);
+  const copy = resolve(dir, name);
+  if (!existsSync(copy)) throw new Error(`no copy ${name} in ${dir}`);
+  const kept = resolve(dirname(path), `job-radar-damaged-${now.toISOString().replace(/\D/g, '').slice(0, 14)}.db`);
+  for (const side of ['', '-wal', '-shm']) if (existsSync(path + side)) renameSync(path + side, kept + side);
+  copyFileSync(copy, path);
+  chmodSync(path, 0o600);
+  return basename(kept);
+}
+
+/** The database of this run: the chosen copy put back first, if any; when it can't be opened, the shell hears why */
+function openAtStart(): DatabaseSync {
+  if (config.restoreCopy) {
+    try {
+      const kept = restoreCopy(config.restoreCopy);
+      console.log(`[backup] put back ${config.restoreCopy}; the file it replaced is kept as data/${kept}`);
+    } catch (err) {
+      console.error('[backup] could not put back the copy:', err instanceof Error ? err.message : err);
+    }
+  }
+  try {
+    return openDatabase(DB_PATH);
+  } catch (err) {
+    const line = PACKAGE === 'desktop' ? failureLine(failureOf(err)) : null;
+    // Written at once: the server stops right after, and a pipe's writes may wait (macOS)
+    if (line) {
+      try {
+        writeSync(1, line);
+      } catch {
+        // no shell to hear it: the log has the error
+      }
+    }
+    throw err;
+  }
+}
+
+export const db = openAtStart();
 
 /** The schema version a database is at (its PRAGMA user_version) */
 export function schemaVersion(target: DatabaseSync = db): number {

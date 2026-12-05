@@ -30,7 +30,7 @@ use tauri::{
     AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
@@ -74,10 +74,14 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 /// Above this size the server's log starts afresh, the old one kept as server.log.1
 const LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
 /// The person's environment doesn't reach the server for these: the .env in the app-data folder decides
-const NOT_INHERITED: [&str; 13] = [
+const NOT_INHERITED: [&str; 14] = [
     "PORT", "HOST", "NODE_ENV", "NODE_OPTIONS", "WEB_DIST", "DATA_DIR", "PRIVATE_DIR", "MODELS_DIR", "APP_VERSION",
-    "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE", "JOB_RADAR_UPDATER", "JOB_RADAR_LOCAL_TOKEN",
+    "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE", "JOB_RADAR_UPDATER", "JOB_RADAR_LOCAL_TOKEN", "JOB_RADAR_RESTORE",
 ];
+/// The project's releases, for «Scarica la versione precedente», and its new issue with the bug form, for «Segnala il
+/// problema» (#163): pages opened in the browser when the person presses the button
+const RELEASES_URL: &str = "https://github.com/m-bonanno/job-radar/releases";
+const NEW_ISSUE_URL: &str = "https://github.com/m-bonanno/job-radar/issues/new";
 /// How a line of the server's output asks the shell for something (updates.ts): such lines don't go to the log
 const ASK_MARK: &[u8] = b"@job-radar-shell ";
 /// How often the page hears how far the download is, in percent
@@ -135,6 +139,10 @@ struct Server {
     opening: AtomicBool,
     /// Set when the window was asked for before the server answered (the tray, a second launch): opened once it does
     wanted: AtomicBool,
+    /// Why the server couldn't open its database, as it said before stopping (connection.ts, #163)
+    failure: Mutex<Option<Failure>>,
+    /// The copy of the database the person chose to put back: the next start gets it (JOB_RADAR_RESTORE), once
+    restore: Mutex<Option<String>>,
     /// This launch's secret (#168): the server lets in without a password only the window that shows it, not the other
     /// accounts of the computer, which reach 127.0.0.1 too. It reaches the server in its environment, which only this
     /// account can read, never on a command line
@@ -258,6 +266,11 @@ fn start_server(app: &AppHandle, server: &Server) -> Result<u64, String> {
         // CREATE_NO_WINDOW: no black window for the server
         command.creation_flags(0x0800_0000);
     }
+    // The copy the person chose after a failed start, for this start only (connection.ts puts it back)
+    if let Some(copy) = server.restore.lock().unwrap().take() {
+        command.env("JOB_RADAR_RESTORE", copy);
+    }
+    *server.failure.lock().unwrap() = None;
     let mut child = command.spawn().map_err(|e| format!("{}: {e}", node.display()))?;
     if let Some(output) = child.stdout.take() {
         relay(app.clone(), output, log);
@@ -277,8 +290,48 @@ enum Ask {
     Autostart(bool),
     Quit,
     Open(Folder),
+    /// Why its database couldn't be opened, said before it stops (#163)
+    Failed(Failure),
     /// From a newer server: nothing to do
     Unknown,
+}
+
+/// Why the server couldn't open its database at the start (failureLine in connection.ts, #163)
+#[derive(Debug, PartialEq, Clone)]
+enum Failure {
+    /// The file can't be read: the newest copy that can (its file name in data/backups) and when it was made, in
+    /// Italian, if there is one
+    Damaged(Option<(String, String)>),
+    /// A step of this version's schema failed: the version it replaced, if known
+    Migration(Option<String>),
+    /// The data folder can't be written: the disk is full, or the folder can't be changed
+    Disk,
+}
+
+/// A file or version name as the server writes them: letters, digits, `.`, `_`, `+` and `-`, not too long
+fn plain_name(name: &str, max: usize) -> bool {
+    !name.is_empty()
+        && name.len() <= max
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+}
+
+/// The failure in the words after `failed`: "damaged", "damaged <copy> <when>", "migration", "migration <version>",
+/// "disk"; None for anything else
+fn failure_of(words: &str) -> Option<Failure> {
+    let (kind, rest) = words.split_once(' ').unwrap_or((words, ""));
+    let rest = rest.trim();
+    match kind {
+        "damaged" if rest.is_empty() => Some(Failure::Damaged(None)),
+        "damaged" => {
+            let (copy, when) = rest.split_once(' ')?;
+            let copy_name = copy.starts_with("job-radar-") && copy.ends_with(".db") && plain_name(copy, 100);
+            copy_name.then(|| Failure::Damaged(Some((copy.to_string(), when.trim().chars().take(60).collect()))))
+        }
+        "migration" if rest.is_empty() => Some(Failure::Migration(None)),
+        "migration" => plain_name(rest, 40).then(|| Failure::Migration(Some(rest.to_string()))),
+        "disk" if rest.is_empty() => Some(Failure::Disk),
+        _ => None,
+    }
 }
 
 /// The app's folders the page may have shown (DesktopFolder in shared/types.ts)
@@ -292,7 +345,11 @@ enum Folder {
 
 /// The ask on a line of the server's output; None for a line of its log
 fn ask_of(line: &[u8]) -> Option<Ask> {
-    Some(match line.strip_prefix(ASK_MARK)?.trim_ascii() {
+    let ask = line.strip_prefix(ASK_MARK)?.trim_ascii();
+    if let Some(words) = ask.strip_prefix(b"failed ") {
+        return Some(std::str::from_utf8(words).ok().and_then(failure_of).map_or(Ask::Unknown, Ask::Failed));
+    }
+    Some(match ask {
         b"update" => Ask::Update,
         b"autostart on" => Ask::Autostart(true),
         b"autostart off" => Ask::Autostart(false),
@@ -326,6 +383,11 @@ fn relay(app: AppHandle, output: ChildStdout, mut log: File) {
                     thread::spawn(move || quit_app(&app));
                 }
                 Some(Ask::Open(folder)) => open_folder(&app, &folder),
+                Some(Ask::Failed(failure)) => {
+                    if let Some(server) = app.try_state::<Server>() {
+                        *server.failure.lock().unwrap() = Some(failure);
+                    }
+                }
                 Some(Ask::Unknown) => {}
                 None => {
                     let _ = log.write_all(&line);
@@ -832,10 +894,158 @@ fn open_page(app: &AppHandle) {
 fn fail(app: &AppHandle, text: String) {
     close_starting(app);
     app.dialog().message(text).title("Job Radar").kind(MessageDialogKind::Error).blocking_show();
+    exit_failed(app);
+}
+
+/// The app closes after a failure, with its server
+fn exit_failed(app: &AppHandle) {
     if let Some(server) = app.try_state::<Server>() {
         stop_server(&server);
     }
     app.exit(1);
+}
+
+/// What the person may do after a failed start (#163): the buttons of its message
+#[derive(Debug, PartialEq, Clone)]
+enum Choice {
+    /// Put this copy back and start again
+    Restore(String),
+    OpenData,
+    /// The releases' page, at the version before if known
+    Previous(Option<String>),
+    /// The server's last lines and where its log is, with «Segnala il problema»
+    Details,
+    Report,
+    Close,
+}
+
+impl Choice {
+    fn label(&self) -> &'static str {
+        match self {
+            Choice::Restore(_) => "Ripristina la copia",
+            Choice::OpenData => "Apri la cartella dei dati",
+            Choice::Previous(_) => "Scarica la versione precedente",
+            Choice::Details => "Dettagli",
+            Choice::Report => "Segnala il problema",
+            Choice::Close => "Chiudi",
+        }
+    }
+}
+
+/// What the person reads when the server couldn't start, and the buttons (at most three, «Chiudi» last), by what the
+/// server said of it; `what` when it said nothing (another failure, or no answer)
+fn failure_message(failure: Option<&Failure>, what: &str) -> (String, Vec<Choice>) {
+    const DAMAGED: &str = "Job Radar non riesce a leggere il suo archivio (annunci, voti, candidature e profili): il \
+                           file sembra danneggiato.";
+    match failure {
+        Some(Failure::Damaged(Some((copy, when)))) => (
+            format!(
+                "{DAMAGED}\n\nC'è una copia di sicurezza del {when}: ripristinarla? Quello che è cambiato dopo andrà \
+                 perso. Il file danneggiato resta nella cartella dei dati."
+            ),
+            vec![Choice::Restore(copy.clone()), Choice::Details, Choice::Close],
+        ),
+        Some(Failure::Damaged(None)) => (
+            format!(
+                "{DAMAGED}\n\nNon c'è una copia di sicurezza da ripristinare. Il file è data/job-radar.db nella \
+                 cartella dei dati: chi ti aiuta con il computer può provare a recuperarlo."
+            ),
+            vec![Choice::OpenData, Choice::Details, Choice::Close],
+        ),
+        Some(Failure::Migration(before)) => {
+            let version = before.as_ref().map(|v| format!(" ({v})")).unwrap_or_default();
+            (
+                format!(
+                    "Job Radar non riesce a preparare il suo archivio per questa versione. Prima dell'aggiornamento \
+                     ne ha fatto una copia, che resta nella cartella dei dati.\n\nPer usarlo subito, scarica e \
+                     installa la versione precedente{version}. Nei dettagli puoi segnalare il problema, così viene \
+                     corretto."
+                ),
+                vec![Choice::Previous(before.clone()), Choice::Details, Choice::Close],
+            )
+        }
+        Some(Failure::Disk) => (
+            "Job Radar non riesce a scrivere nella sua cartella dei dati: forse il disco è pieno, oppure la cartella \
+             non si può modificare.\n\nLibera un po' di spazio sul disco e riapri Job Radar."
+                .to_string(),
+            vec![Choice::OpenData, Choice::Details, Choice::Close],
+        ),
+        None => (format!("{what} Nei dettagli ci sono le ultime righe del suo registro."), vec![Choice::Details, Choice::Close]),
+    }
+}
+
+/// The button pressed, by its label; closing the message is «Chiudi»
+fn chosen(answer: &MessageDialogResult, choices: &[Choice]) -> Choice {
+    match answer {
+        MessageDialogResult::Custom(label) => choices.iter().find(|c| c.label() == label).cloned().unwrap_or(Choice::Close),
+        _ => Choice::Close,
+    }
+}
+
+/// Shows a message with these buttons (one to three) and waits for one
+fn ask_choice(app: &AppHandle, text: String, choices: &[Choice], kind: MessageDialogKind) -> Choice {
+    let labels: Vec<String> = choices.iter().map(|c| c.label().to_string()).collect();
+    let buttons = match labels.as_slice() {
+        [a, b, c] => MessageDialogButtons::YesNoCancelCustom(a.clone(), b.clone(), c.clone()),
+        [a, b] => MessageDialogButtons::OkCancelCustom(a.clone(), b.clone()),
+        [a] => MessageDialogButtons::OkCustom(a.clone()),
+        _ => MessageDialogButtons::Ok,
+    };
+    let answer = app.dialog().message(text).title("Job Radar").kind(kind).buttons(buttons).blocking_show_with_result();
+    chosen(&answer, choices)
+}
+
+/// The releases' page for «Scarica la versione precedente»: at the version before, when the server knew it
+fn previous_url(before: Option<&str>) -> String {
+    match before {
+        Some(version) => format!("{RELEASES_URL}/tag/v{version}"),
+        None => RELEASES_URL.to_string(),
+    }
+}
+
+/// A new issue with the bug form, its title and the version filled in: nothing of the person or the computer beyond
+/// the app's version and the system's name; the log's lines are theirs to paste
+fn report_url(version: &str, system: &str) -> Url {
+    let title = format!("Desktop app does not start (v{version}, {system})");
+    let what = "The desktop app stopped while starting. The last lines of its log (server.log), without names or \
+                addresses:";
+    Url::parse_with_params(
+        NEW_ISSUE_URL,
+        &[("template", "bug.yml"), ("title", title.as_str()), ("version", version), ("what", what)],
+    )
+    .expect("the project's issue address")
+}
+
+/// The server couldn't start, or stopped soon after: what went wrong, in Italian, and what can be done (#163). true:
+/// the person chose a copy to put back, and the server starts again with it; false: the app closes
+fn start_failed(app: &AppHandle, server: &Server, what: &str, from: u64) -> bool {
+    close_starting(app);
+    let failure = server.failure.lock().unwrap().take();
+    let (text, choices) = failure_message(failure.as_ref(), what);
+    match ask_choice(app, text, &choices, MessageDialogKind::Error) {
+        Choice::Restore(copy) => {
+            *server.restore.lock().unwrap() = Some(copy);
+            // The person is here: the window opens once the server answers
+            if !server.ready.load(Ordering::SeqCst) {
+                server.wanted.store(true, Ordering::SeqCst);
+                show_starting(app);
+            }
+            return true;
+        }
+        Choice::OpenData => open_folder(app, &Folder::Data),
+        Choice::Previous(before) => {
+            let _ = app.opener().open_url(previous_url(before.as_deref()), None::<&str>);
+        }
+        Choice::Details => {
+            let text = stopped_text(what, server, from);
+            if ask_choice(app, text, &[Choice::Report, Choice::Close], MessageDialogKind::Info) == Choice::Report {
+                let url = report_url(&app.package_info().version.to_string(), desktop_system());
+                let _ = app.opener().open_url(url.as_str(), None::<&str>);
+            }
+        }
+        Choice::Report | Choice::Close => {}
+    }
+    false
 }
 
 /// What the person reads when the server stopped: its last lines and where the whole log is
@@ -873,10 +1083,14 @@ fn supervise(app: AppHandle, open_when_ready: bool) {
                     }
                     Start::Stopped if server.quitting.load(Ordering::SeqCst) => return,
                     Start::Stopped => {
-                        return fail(&app, stopped_text("Job Radar si è fermato mentre partiva.", &server, from))
+                        if start_failed(&app, &server, "Job Radar si è fermato mentre partiva.", from) {
+                            continue;
+                        }
+                        return exit_failed(&app);
                     }
                     Start::Slow => {
-                        return fail(&app, stopped_text("Job Radar non ha risposto entro 90 secondi.", &server, from))
+                        start_failed(&app, &server, "Job Radar non ha risposto entro 90 secondi.", from);
+                        return exit_failed(&app);
                     }
                 }
             }
@@ -887,7 +1101,10 @@ fn supervise(app: AppHandle, open_when_ready: bool) {
                 return;
             }
             if started.elapsed() < RESTART_AFTER {
-                return fail(&app, stopped_text("Job Radar si è fermato.", &server, from));
+                if start_failed(&app, &server, "Job Radar si è fermato poco dopo essere partito.", from) {
+                    continue;
+                }
+                return exit_failed(&app);
             }
             // Stopped after a while (a crash, memory): started again, as Docker does
         }
@@ -921,6 +1138,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         updating: AtomicBool::new(false),
         opening: AtomicBool::new(false),
         wanted: AtomicBool::new(false),
+        failure: Mutex::new(None),
+        restore: Mutex::new(None),
         token: launch_token(),
         log: logs.join("server.log"),
         host: page_host(&env),
@@ -1249,5 +1468,83 @@ mod tests {
         // It asks nothing of the app, and loads nothing from elsewhere
         assert!(!page.contains("<script") && !page.contains("http"), "{page}");
         assert_ne!(STARTING, WINDOW);
+    }
+
+    #[test]
+    fn reads_why_the_server_could_not_open_its_database() {
+        // The lines of failureLine (connection.ts)
+        let copy = "job-radar-2026-12-04.db".to_string();
+        let when = "4 dicembre 2026 alle ore 18:40".to_string();
+        assert_eq!(
+            ask_of("@job-radar-shell failed damaged job-radar-2026-12-04.db 4 dicembre 2026 alle ore 18:40\n".as_bytes()),
+            Some(Ask::Failed(Failure::Damaged(Some((copy, when)))))
+        );
+        assert_eq!(ask_of(b"@job-radar-shell failed damaged\n"), Some(Ask::Failed(Failure::Damaged(None))));
+        assert_eq!(ask_of(b"@job-radar-shell failed migration 0.26.1\n"), Some(Ask::Failed(Failure::Migration(Some("0.26.1".into())))));
+        assert_eq!(ask_of(b"@job-radar-shell failed migration\r\n"), Some(Ask::Failed(Failure::Migration(None))));
+        assert_eq!(ask_of(b"@job-radar-shell failed disk\n"), Some(Ask::Failed(Failure::Disk)));
+        // Only a copy's name in its folder, and a version's: nothing else reaches the next start or a link
+        assert_eq!(ask_of(b"@job-radar-shell failed damaged ../../secret.db today\n"), Some(Ask::Unknown));
+        assert_eq!(ask_of(b"@job-radar-shell failed damaged job-radar-x.db\n"), Some(Ask::Unknown));
+        assert_eq!(ask_of(b"@job-radar-shell failed migration 0.26/../x\n"), Some(Ask::Unknown));
+        assert_eq!(ask_of(b"@job-radar-shell failed something newer\n"), Some(Ask::Unknown));
+        assert!(NOT_INHERITED.contains(&"JOB_RADAR_RESTORE"), "only the shell asks for a copy to be put back");
+    }
+
+    #[test]
+    fn a_failed_start_says_what_happened_in_italian_and_what_can_be_done() {
+        let copy = Failure::Damaged(Some(("job-radar-2026-12-04.db".into(), "4 dicembre 2026 alle ore 18:40".into())));
+        let (text, choices) = failure_message(Some(&copy), "");
+        assert!(text.contains("il file sembra danneggiato") && text.contains("copia di sicurezza del 4 dicembre 2026 alle ore 18:40"), "{text}");
+        assert!(text.contains("Il file danneggiato resta nella cartella dei dati"), "{text}");
+        assert_eq!(choices, [Choice::Restore("job-radar-2026-12-04.db".into()), Choice::Details, Choice::Close]);
+
+        let (text, choices) = failure_message(Some(&Failure::Damaged(None)), "");
+        assert!(text.contains("Non c'è una copia di sicurezza"), "{text}");
+        assert_eq!(choices, [Choice::OpenData, Choice::Details, Choice::Close]);
+
+        let (text, choices) = failure_message(Some(&Failure::Migration(Some("0.26.1".into()))), "");
+        assert!(text.contains("versione precedente (0.26.1)"), "{text}");
+        assert_eq!(choices, [Choice::Previous(Some("0.26.1".into())), Choice::Details, Choice::Close]);
+
+        let (text, choices) = failure_message(Some(&Failure::Disk), "");
+        assert!(text.contains("forse il disco è pieno"), "{text}");
+        assert_eq!(choices, [Choice::OpenData, Choice::Details, Choice::Close]);
+
+        let (text, choices) = failure_message(None, "Job Radar si è fermato mentre partiva.");
+        assert_eq!(text, "Job Radar si è fermato mentre partiva. Nei dettagli ci sono le ultime righe del suo registro.");
+        assert_eq!(choices, [Choice::Details, Choice::Close]);
+
+        // No variable names, no English, in what the person reads
+        for failure in [Some(copy), Some(Failure::Damaged(None)), Some(Failure::Migration(None)), Some(Failure::Disk), None] {
+            let (text, choices) = failure_message(failure.as_ref(), "Job Radar si è fermato.");
+            assert!(!text.contains("JOB_RADAR") && !text.contains("database") && !text.contains("  "), "{text}");
+            assert!(choices.len() <= 3 && choices.last() == Some(&Choice::Close), "{choices:?}");
+        }
+    }
+
+    #[test]
+    fn the_button_pressed_is_found_by_its_label_and_closing_is_chiudi() {
+        let choices = [Choice::Restore("job-radar-2026-12-04.db".into()), Choice::Details, Choice::Close];
+        let answer = |label: &str| MessageDialogResult::Custom(label.to_string());
+        assert_eq!(chosen(&answer("Ripristina la copia"), &choices), choices[0]);
+        assert_eq!(chosen(&answer("Dettagli"), &choices), Choice::Details);
+        assert_eq!(chosen(&answer("Chiudi"), &choices), Choice::Close);
+        assert_eq!(chosen(&MessageDialogResult::Cancel, &choices), Choice::Close);
+        assert_eq!(chosen(&answer("Something else"), &choices), Choice::Close);
+    }
+
+    #[test]
+    fn the_links_of_a_failed_start_go_to_the_project_and_carry_nothing_personal() {
+        assert_eq!(previous_url(Some("0.26.1")), "https://github.com/m-bonanno/job-radar/releases/tag/v0.26.1");
+        assert_eq!(previous_url(None), "https://github.com/m-bonanno/job-radar/releases");
+        let url = report_url("0.27.0", "windows");
+        assert_eq!(url.host_str(), Some("github.com"));
+        assert_eq!(url.path(), "/m-bonanno/job-radar/issues/new");
+        let fields: HashMap<String, String> = url.query_pairs().into_owned().collect();
+        assert_eq!(fields["template"], "bug.yml");
+        assert_eq!(fields["title"], "Desktop app does not start (v0.27.0, windows)");
+        assert_eq!(fields["version"], "0.27.0");
+        assert_eq!(fields.len(), 4, "{fields:?}");
     }
 }
