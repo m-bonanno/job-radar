@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { describe, it } from 'node:test';
+import { load } from 'cheerio';
+import type { Match, Profile } from '../src/api.ts';
+import { moreReasons } from '../src/lib/matches.ts';
+import { match } from './fixtures.ts';
+
+register('./tsx-loader.ts', import.meta.url);
+
+// The AI's reasons on a posting's card and in its «Dettagli» (JobCard.tsx, CardDetails.tsx, moreReasons in lib/matches.ts)
+
+const profile = {
+  id: 'p', name: 'Alex', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segreteria'] }],
+  location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 20, allowedPlaces: [], allowRemote: false },
+  hours: [], shiftsOk: false, exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [],
+  notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
+} as unknown as Profile;
+
+async function card(m: Match, open: boolean) {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { JobCard } = await import('../src/jobs/JobCard.tsx');
+  const html = renderToStaticMarkup(createElement(JobCard, {
+    m, profile, onChange: async () => {}, now: Date.now(), startOpen: open,
+  }));
+  return load(html);
+}
+
+const shown = ($: ReturnType<typeof load>) => $('.card-reasons li').map((_, li) => $(li).text()).get();
+
+describe('the reasons on a card', () => {
+  it('shows every reason with the details open, however many there are', async () => {
+    for (const [reasons, redFlags] of [[['Uno'], []], [['Uno', 'Due'], []], [['Uno', 'Due'], ['Attenzione']], [['Uno', 'Due', 'Tre'], []],
+      [['Uno'], ['A', 'B']]] as const) {
+      const m = match({ reasons: [...reasons], redFlags: [...redFlags] });
+      const all = [...reasons, ...redFlags];
+      const $ = await card(m, true);
+      for (const r of all) assert.ok(shown($).some((t) => t.includes(r)), `«${r}» is missing with ${all.length} reasons open`);
+      assert.equal(shown($).length, all.length, 'each reason once');
+    }
+  });
+
+  it('shows only the first reason and the first warning while closed', async () => {
+    const $ = await card(match({ reasons: ['Uno', 'Due'], redFlags: ['A', 'B'] }), false);
+    assert.equal(shown($).length, 2);
+    assert.ok(shown($)[0]!.includes('Uno'));
+    assert.ok(shown($)[1]!.includes('A'));
+  });
+
+  it('says when there is more than the card shows', () => {
+    assert.equal(moreReasons({ reasons: ['Uno'], redFlags: ['A'] }), false);
+    assert.equal(moreReasons({ reasons: ['Uno', 'Due'], redFlags: [] }), true);
+    assert.equal(moreReasons({ reasons: [], redFlags: ['A', 'B'] }), true);
+  });
+});

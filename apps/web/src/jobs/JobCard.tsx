@@ -9,7 +9,7 @@ import { ScoreRing } from '../components/ScoreRing.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { deadlineTag, expiredTag } from '../lib/expiry.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
-import { cardClock, deferredUntil } from '../lib/matches.ts';
+import { cardClock, deferredUntil, moreReasons } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
 import { CardActions, type StateChange } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
@@ -72,7 +72,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const track = profile.tracks.find((t) => t.id === m.track);
   const date = m.postedAt ?? m.firstSeenAt;
   const maps = jobMapsUrl(m);
-  const hasMore = m.reasons.length > 1 || m.redFlags.length > 1;
+  const hasMore = moreReasons(m);
   // "Da verificare" is most postings: only what stands out is shown on the card (all of it is in the details).
   // A suspicious posting says so under its score (ScoreRing), «Affidabile» and «Azienda non indicata» sit in the footer
   const level = m.trust !== null ? trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) : null;
