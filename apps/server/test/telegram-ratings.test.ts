@@ -67,11 +67,11 @@ async function press(action: string, a: { jobId: string; messageId: number }, pr
   };
 }
 
-/** The stars on the buttons Telegram was last asked to show, e.g. '⭐⭐⭐☆☆' */
+/** The stars on the buttons Telegram was last asked to show, without their numbers, e.g. '⭐⭐⭐☆☆' */
 function starsShown(): string | undefined {
   const edit = sent.findLast((s) => s.method === 'editMessageReplyMarkup');
   const rows = (edit?.body.reply_markup as { inline_keyboard: { text: string }[][] } | undefined)?.inline_keyboard;
-  return rows?.at(-1)!.map((b) => b.text).join('');
+  return rows?.at(-1)!.map((b) => b.text.replace(/\d/g, '')).join('');
 }
 
 async function waitFor(done: () => boolean, ms = 2000) {

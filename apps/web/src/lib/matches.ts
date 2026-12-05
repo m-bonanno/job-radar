@@ -66,8 +66,14 @@ export function scoreErrorText(m: Pick<Match, 'error' | 'userState'>): string {
   return `L'AI non è riuscita a valutare questo annuncio. ${retry ? 'Riprovo domani; intanto puoi' : 'Puoi'} aprirlo e leggerlo.`;
 }
 
-/** Scored "Molto adatto" and not suspicious: the only cards with the strong «Apri annuncio» */
+/** Scored "Molto adatto" and not suspicious */
 export const isGreat = (m: Match): boolean => m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT && trusted(m);
+
+/**
+ * The one card of a list with the strong «Apri annuncio»: the first very good match in the order shown (with the
+ * best on top, every card there would have it otherwise), none when there is no such match
+ */
+export const strongCard = (shown: readonly Match[]): string | undefined => shown.find(isGreat)?.jobId;
 
 /** Scored jobs by score first, then the ones still waiting, then errors */
 export function order(m: Match): number {

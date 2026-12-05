@@ -102,7 +102,9 @@ on turns the other off. Each shows how many postings it would keep. They work in
 reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
 once the posting was opened from its card (as under a Telegram alert); on an application, «Non era una
 candidatura» puts it back among the postings (the way an application ends is «A che punto è» → «Non è andata»).
-They read the same on a phone. Every move between lists (saved, applied, hidden, expired, put back) is said at the
+They read the same on a phone. «Apri annuncio» is the strong (filled) button on one card only: the first
+«Molto adatto» one in the list, never a suspicious one. «Dettagli» opens the rest across the whole card (the full
+title too), and «Chiudi dettagli» at their end folds them and brings the card's head back into view. Every move between lists (saved, applied, hidden, expired, put back) is said at the
 bottom of the screen, with where the posting is now, and «Annulla» puts it back where it was for 20 seconds (longer
 while the pointer or the focus is on it); if that fails, the message stays and says to try again.
 
@@ -130,8 +132,9 @@ mild «no», and its toast offers the same chips. Every few ratings the local AI
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
 postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
 posting, and lifts the postings already at the top less. A card whose score the ratings moved says so («Dai tuoi voti:
-…, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert: it is the same rating,
-and the card and the message always show the same stars.
+…, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert («1☆» to «5☆»; the
+AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
+stars.
 
 - **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
   the reasons it fits (green) and what to watch out for (amber).
@@ -151,7 +154,9 @@ then the secondary actions (send it on Telegram again, …).
 stands (sent, an answer, interview, offer, no) and notes. When one waits for an answer longer than the profile's
 follow-up days (7 unless changed), the page suggests following it up and, with Telegram alerts on, one reminder
 goes to the channel (daytime only). **Cover letters** are written by the local AI from the CV, formal or friendly,
-short or detailed, and can be edited; facts come only from the CV.
+short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own corrections asks first,
+under the button («Sì, riscrivi»). Leaving a section or switching profile with edits not saved yet (the profile, a
+letter) asks in a small window of the page: «Esci senza salvare» or «Resta».
 
 **Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
@@ -217,7 +222,7 @@ here:
 
 - **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
   internet: «Avanzate»).
-- **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more
+- **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved
   at equal fit. Suggestions come from well-scored postings and a curated list.
 - **Cosa Job Radar ha imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
   («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.

@@ -58,6 +58,11 @@ export async function pollSource(source: Source): Promise<void> {
   let okSearches = 0;
   const seen = new Map<string, Awaited<ReturnType<Source['search']>>>();
   const errors: string[] = [];
+  // Profiles that got new matches: each reloads its list once, after its searches (not after every one of them)
+  const grown = new Set<string>();
+  const tellGrown = (profileId: string) => {
+    if (grown.delete(profileId)) broadcast('jobs', { profileId });
+  };
 
   try {
     outer: for (const profile of listProfiles()) {
@@ -91,8 +96,7 @@ export async function pollSource(source: Source): Promise<void> {
             const job = row.duplicate_of ? getJob(row.duplicate_of) : row;
             if (job && createMatch(job.id, profile.id, query, filterJob(job, profile))) created++;
           }
-          // Only the profile that got new matches reloads its list
-          if (created) broadcast('jobs', { profileId: profile.id });
+          if (created) grown.add(profile.id);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           // A pause isn't about one query: show only the explanation
@@ -101,8 +105,10 @@ export async function pollSource(source: Source): Promise<void> {
           if (err instanceof SourcePausedError || /429|rate limited/.test(message)) break outer;
         }
       }
+      tellGrown(profile.id);
     }
   } finally {
+    for (const profileId of [...grown]) tellGrown(profileId);
     running.delete(source.id);
     // Worked when a search answered, or when nothing failed (a run without searches)
     const ok = okSearches > 0 || errors.length === 0;

@@ -95,7 +95,10 @@ never from LinkedIn, Jooble, freehire or Adzuna (`NOT_READ`). Only workplace add
 and the job's own URL go out; the home position never does ([Privacy](privacy.md)).
 
 The workplace loop (`startWorkplaces`) looks up one match every 20 s when the AI is not busy; background map
-lookups go at most one every 15 s (`geo.ts`).
+lookups go at most one every 15 s (`geo.ts`). In the same pass it works out the card's «🚌 N min» again where what
+it depends on changed (`bus_key`): only the way to work, a pause between rows so the server keeps answering, and
+the cards that changed sent to the pages together (more than 10: the list is loaded again). The date counts only
+when a line runs out (some run only until a day), not at every midnight.
 
 ## When a place is wrong
 

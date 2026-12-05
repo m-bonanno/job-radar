@@ -2,7 +2,6 @@ import { api, type Match, type UserState } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { isGreat } from '../lib/matches.ts';
 
 /** A card's state changed: `before` is where it was, so «Annulla» can put it back there */
 export type StateChange = (m: Match, before?: UserState) => void;
@@ -20,18 +19,16 @@ export const EXPIRED_HINT =
  * and «Segna come scaduto» for one that turned out closed. The same words on a phone: the help texts and Telegram
  * name them, and a voice command says what it sees.
  */
-export function CardActions({ m, onChange, visited, onVisit }: {
-  m: Match; onChange: StateChange; visited: boolean; onVisit: () => void;
+export function CardActions({ m, onChange, strong, visited, onVisit }: {
+  m: Match; onChange: StateChange; strong: boolean; visited: boolean; onVisit: () => void;
 }) {
   const { busy, msg, run } = useAction(4000);
   const setState = (s: UserState) => run(async () => onChange(await api.setState(m, s), m.userState));
-  // One strong button per screen, not on every card: only the very good matches get it, never a suspicious one
-  const great = isGreat(m);
-
   return (
     <div className="card-actions">
       {/^https?:/.test(m.url) && (
-        <a className={`btn ${great ? 'primary' : ''}`} href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
+        // One strong button in the list, not on every card: the first very good match's (JobsView picks it)
+        <a className={`btn ${strong ? 'primary' : ''}`} href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
           Apri annuncio <Icon d={ICON.external} />
         </a>
       )}

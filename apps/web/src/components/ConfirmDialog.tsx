@@ -1,0 +1,44 @@
+import { useId, useLayoutEffect, useRef } from 'react';
+
+/**
+ * A question that needs an answer before going on, in a dialog of the page: the browser's own (window.confirm) is
+ * headed by the address and offers only «OK». The safe choice has the focus; Esc is the same as `cancel`.
+ */
+export function ConfirmDialog(props: {
+  title: string;
+  text?: string;
+  confirm: string;
+  cancel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const box = useRef<HTMLDialogElement>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  // A layout effect: closed while still in the page. The focus goes back where it was (the browser would do it only
+  // for a dialog closed before it is taken away)
+  useLayoutEffect(() => {
+    const d = box.current;
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (d && !d.open) d.showModal();
+    // showModal focuses the first button: the safe one takes it
+    stay.current?.focus();
+    return () => {
+      d?.close();
+      if (back?.isConnected && !back.matches(':disabled')) back.focus();
+    };
+  }, []);
+  return (
+    <dialog ref={box} className="confirm-dialog" aria-labelledby={titleId} onCancel={(e) => {
+      e.preventDefault();
+      props.onCancel();
+    }}>
+      <h2 id={titleId}>{props.title}</h2>
+      {props.text && <p>{props.text}</p>}
+      <div className="add-row">
+        <button type="button" className="btn danger" onClick={props.onConfirm}>{props.confirm}</button>
+        <button type="button" className="btn" ref={stay} onClick={props.onCancel}>{props.cancel}</button>
+      </div>
+    </dialog>
+  );
+}

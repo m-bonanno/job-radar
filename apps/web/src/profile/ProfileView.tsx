@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -111,6 +111,19 @@ export function ProfileView(props: {
   const [sendBestHint, setSendBestHint] = useState(false);
   const sendBest = useAction(8000);
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  // «Togli» on a type of work with its searches asks first, under it. Then the focus goes to the next type's name
+  // (taken away) or back to «Togli» (kept)
+  const [removingTrack, setRemovingTrack] = useState<string | null>(null);
+  const searchBox = useRef<HTMLDivElement>(null);
+  const focusLater = (pick: (box: HTMLElement) => HTMLElement | null | undefined) =>
+    requestAnimationFrame(() => {
+      if (searchBox.current) pick(searchBox.current)?.focus();
+    });
+  const removeTrack = (i: number) => {
+    setRemovingTrack(null);
+    set('tracks', draft.tracks.filter((_, j) => j !== i));
+    focusLater((box) => box.querySelectorAll<HTMLElement>('.track .track-label')[Math.min(i, draft.tracks.length - 2)]);
+  };
   const setTrack = (i: number, patch: Partial<Profile['tracks'][number]>) =>
     setDraft((d) => ({ ...d, tracks: d.tracks.map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
 
@@ -162,7 +175,7 @@ export function ProfileView(props: {
         </div>
       </div>
 
-      <div className="section">
+      <div className="section" ref={searchBox}>
         <h2>Cosa cerca</h2>
         <p className="hint">
           Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro. Ogni parola è una ricerca in più:
@@ -179,17 +192,29 @@ export function ProfileView(props: {
                 <Icon d={ICON.star} /> {t.priority === 1 ? 'Preferito' : 'Rendi preferito'}
               </button>
               {draft.tracks.length > 1 && (
-                <button type="button" className="btn ghost" aria-label={`Togli ${t.label}`}
-                  onClick={() => {
-                    const n = t.queries.length;
-                    if (!n || window.confirm(`Togliere «${t.label}» e ${n === 1 ? 'la sua ricerca' : `le sue ${n} ricerche`}?`)) {
-                      set('tracks', draft.tracks.filter((_, j) => j !== i));
-                    }
-                  }}>
+                <button type="button" className="btn ghost" aria-label={`Togli ${t.label}`} data-remove-track={t.id}
+                  aria-expanded={t.queries.length > 0 ? removingTrack === t.id : undefined}
+                  onClick={() => (t.queries.length > 0 ? setRemovingTrack(removingTrack === t.id ? null : t.id) : removeTrack(i))}>
                   <Icon d={ICON.x} /> Togli
                 </button>
               )}
             </div>
+            {removingTrack === t.id && (
+              <div className="field">
+                <span>
+                  Togliere «{t.label || 'questo tipo di lavoro'}» e{' '}
+                  {t.queries.length === 1 ? 'la sua ricerca' : `le sue ${t.queries.length} ricerche`}?
+                </span>
+                <small className="hint">Diventa definitivo quando salvi il profilo.</small>
+                <div className="add-row">
+                  <button type="button" className="btn danger" onClick={() => removeTrack(i)}>Sì, togli</button>
+                  <button type="button" className="btn ghost" autoFocus onClick={() => {
+                    setRemovingTrack(null);
+                    focusLater((box) => box.querySelector<HTMLElement>(`[data-remove-track="${t.id}"]`));
+                  }}>Annulla</button>
+                </div>
+              </div>
+            )}
             <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. segreteria"
               suggestions={suggestionsFor(t.queries, goodTitles.filter((g) => g.track === t.id).map((g) => g.title))} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
               limit={LIMITS.queries} onChange={(queries) => setTrack(i, { queries })} />

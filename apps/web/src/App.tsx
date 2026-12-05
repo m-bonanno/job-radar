@@ -2,7 +2,7 @@ import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
 import { aiState, type ActivityLine } from '../../../shared/activity.ts';
-import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
+import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { TransitContext } from './lib/transit.ts';
 import { TelegramContext } from './lib/telegramReach.ts';
@@ -24,6 +24,7 @@ import { pageTitle } from './lib/a11y.ts';
 import { hashOf, isManage, manageTarget, TAB_LABEL, tabFromHash, troubleOf, type ManageTab, type Tab } from './lib/nav.ts';
 import type { SectionId } from './lib/sections.ts';
 import { readShot } from './lib/shot.ts';
+import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { newerVersion } from './lib/updates.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
@@ -51,30 +52,35 @@ export function App({ person = null, onPerson, onSignOut }: {
     listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
   } = useLiveData();
 
-  // Leaving unsaved edits asks first (sections, profiles, closing the page). False: the user stayed
-  const setTab = (t: Tab): boolean => {
-    if (t === tab) return true;
-    if (!confirmLeave()) return false;
+  // Leaving unsaved edits asks first (sections, profiles) in a dialog of the page, and goes on only on a yes;
+  // closing the page asks the browser
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const ask = (leave: () => void) => setLeaving(() => leave);
+  const showTab = (t: Tab) => {
     setTabState(t);
     window.history.replaceState(null, '', hashOf(t));
-    return true;
+  };
+  // `then` runs once the tab is shown (at once when it already is)
+  const setTab = (t: Tab, then?: () => void) => {
+    if (t === tab) then?.();
+    else {
+      whenSaved(() => {
+        showTab(t);
+        then?.();
+      }, ask);
+    }
   };
   // A tab of the header (or the strip under it): that page, never the new profile's form
-  const open = (t: Tab) => {
-    setTab(t);
-    setCreating(false);
-  };
+  const open = (t: Tab) => setTab(t, () => setCreating(false));
   // A link to a part of another tab: open it, then scroll to that section once it is on screen
-  const go = (t: Tab, section?: SectionId) => {
-    if (setTab(t) && section) revealSection(section);
-  };
+  const go = (t: Tab, section?: SectionId) => setTab(t, section ? () => revealSection(section) : undefined);
   // The page of «Gestione» seen last (however it was reached), where the gear goes back to
   const lastManage = useRef<ManageTab>(undefined);
   useEffect(() => {
     if (isManage(tab)) lastManage.current = tab;
   }, [tab]);
   const setProfileId = (id: string) => {
-    if (id !== profileId && confirmLeave()) switchProfile(id);
+    if (id !== profileId) whenSaved(() => switchProfile(id), ask);
   };
   useEffect(() => {
     const onHash = () => setTabState(tabFromHash(window.location.hash));
@@ -193,10 +199,10 @@ export function App({ person = null, onPerson, onSignOut }: {
           <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} me={person} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
-            setProfileId(p.id);
+            switchProfile(p.id);
             setCreating(false);
             setGuide({ profileId: p.id, step: 0 });
-            setTab('jobs');
+            showTab('jobs');
             void reload();
           }} />
         ) : tab === 'jobs' && guide?.profileId === profile.id ? (
@@ -218,7 +224,7 @@ export function App({ person = null, onPerson, onSignOut }: {
             telegramNote={status?.telegram.buttonsNote} go={go} tasteVersion={tasteVersion} manage={manage}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
-              setTab('jobs');
+              showTab('jobs');
               void reload();
             }} />
         ) : (
@@ -226,6 +232,12 @@ export function App({ person = null, onPerson, onSignOut }: {
             onRefresh={loadStatus} go={go} />
         )}
       </main>
+      {leaving && (
+        <ConfirmDialog {...LEAVE} onCancel={() => setLeaving(null)} onConfirm={() => {
+          setLeaving(null);
+          leaving();
+        }} />
+      )}
       </TelegramContext.Provider>
       </TransitContext.Provider>
 
