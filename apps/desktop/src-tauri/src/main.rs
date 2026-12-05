@@ -64,6 +64,8 @@ const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
 /// Left in the app's config folder when an update starts the app again with its window open: the window opens again,
 /// also when the computer had started the app
 const REOPEN_MARK: &str = "reopen-window";
+/// Left in the app's config folder once the first close of the window was explained (explain_first_close)
+const CLOSE_NOTE_MARK: &str = "close-explained";
 /// What the page in the window may ask of the shell, and nothing more: its header is the window's title bar, so it
 /// moves the window (Tauri's drag region, a double click maximises or restores it) and, on Windows and Linux, has the
 /// buttons to minimise, maximise or restore and close it (closing hides it, as ever)
@@ -459,6 +461,53 @@ fn hide_window(window: &Window) {
     let _ = window.app_handle().set_activation_policy(tauri::ActivationPolicy::Accessory);
 }
 
+/// Where the app's icon is, said to the person: the system's own words for the place
+fn tray_place() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "nella barra dei menu, in alto a destra"
+    } else if cfg!(windows) {
+        "in basso a destra, accanto all'orologio (se non la vedi, è sotto la freccia ^)"
+    } else {
+        "nella barra del sistema (su GNOME serve l'estensione «AppIndicator»)"
+    }
+}
+
+/// What the first close says (#163): the window only hides, the searches go on, and where «Esci» is
+fn close_note(starts_with_computer: bool, place: &str) -> String {
+    let (start, change) = if starts_with_computer {
+        (" e parte da solo quando accendi il computer", " Dallo stesso menu togli «Avvia con il computer» se non lo vuoi.")
+    } else {
+        ("", "")
+    };
+    format!(
+        "Job Radar resta acceso anche a finestra chiusa: continua a cercare annunci{start}.\n\n\
+         Per riaprire la finestra, apri Job Radar come ogni programma. Per spegnerlo, usa la sua icona {place}: \
+         «Esci».{change}"
+    )
+}
+
+/// Closing the window: the first time it says that Job Radar goes on and how to stop it, then hides it (a mark in the
+/// config folder, so once). Said before hiding: with no window left, a Mac would put the message behind the others
+fn close_window(window: &Window) {
+    let app = window.app_handle();
+    let Ok(dir) = app.path().app_config_dir() else { return hide_window(window) };
+    let mark = dir.join(CLOSE_NOTE_MARK);
+    // Not said again, nor at every close if the mark can't be written
+    if mark.exists()
+        || fs::create_dir_all(&dir).and_then(|_| fs::write(&mark, "La prima chiusura è stata spiegata.\n")).is_err()
+    {
+        return hide_window(window);
+    }
+    let on = app.autolaunch().is_enabled().unwrap_or(false);
+    let window = window.clone();
+    app.dialog()
+        .message(close_note(on, tray_place()))
+        .title("Job Radar")
+        .kind(MessageDialogKind::Info)
+        .parent(&window)
+        .show(move |_| hide_window(&window));
+}
+
 /// The page's system for its stylesheet, as <html data-desktop>: "mac", "windows" or "linux"
 fn desktop_system() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -779,7 +828,7 @@ fn main() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                hide_window(window);
+                close_window(window);
             }
         })
         .build(tauri::generate_context!())
@@ -802,6 +851,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_close_says_that_job_radar_goes_on_and_where_to_stop_it() {
+        let on = close_note(true, "nella barra dei menu");
+        assert!(on.contains("resta acceso anche a finestra chiusa"), "{on}");
+        assert!(on.contains("parte da solo quando accendi il computer"), "{on}");
+        assert!(on.contains("usa la sua icona nella barra dei menu: «Esci»"), "{on}");
+        assert!(on.contains("togli «Avvia con il computer»"), "{on}");
+        let off = close_note(false, "nella barra dei menu");
+        assert!(!off.contains("accendi il computer") && !off.contains("Avvia con il computer"), "{off}");
+        assert!(!tray_place().is_empty());
+    }
 
     #[test]
     fn reads_the_port_and_host_as_the_server_does() {
