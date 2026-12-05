@@ -598,13 +598,29 @@ async function backfillFacts(): Promise<boolean> {
 
 export { notifyKey } from './bot.ts';
 
-// At most ALERTS_PER_HOUR automatic alerts per hour; the ones over the cap are not sent one
-// by one but marked in the database and counted in a single "N more" message per hour (the
-// channel shouldn't flood; a restart doesn't lose them).
+// At most ALERTS_PER_HOUR automatic alerts per hour to each Telegram chat (a profile with a channel of its own
+// doesn't wait for another's); the ones over the cap are not sent one by one but marked in the database and
+// counted in a single "N more" message per hour (the channel shouldn't flood; a restart doesn't lose them).
 const ALERTS_PER_HOUR = 10;
 const HOUR = 3_600_000;
-const sentAt: number[] = [];
-let lastSummaryAt = 0;
+/** When the alerts of the last hour went, by chat */
+const sentAt = new Map<string, number[]>();
+/** When each chat last got its "N more" message */
+const lastSummaryAt = new Map<string, number>();
+const chatKey = (profile: Profile) => chatOf(profile) ?? '';
+
+/** The alerts sent to a chat in the last hour (the older ones forgotten) */
+function sentLastHour(chat: string, now: number): number[] {
+  const recent = (sentAt.get(chat) ?? []).filter((t) => now - t <= HOUR);
+  sentAt.set(chat, recent);
+  return recent;
+}
+
+/** May one more alert go to this chat now? */
+export const alertRoom = (chat: string, now = Date.now()) => sentLastHour(chat, now).length < ALERTS_PER_HOUR;
+
+/** An alert went to this chat */
+export const alertSent = (chat: string, now = Date.now()) => void sentLastHour(chat, now).push(now);
 
 async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
   const match = getMatch(jobId, profile.id);
@@ -613,14 +629,13 @@ async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
     return;
   }
   if (profile.notify.digestHour !== undefined) return; // goes in the daily summary
-  while (sentAt.length && Date.now() - sentAt[0]! > HOUR) sentAt.shift();
-  if (sentAt.length >= ALERTS_PER_HOUR) {
+  if (!alertRoom(chatKey(profile))) {
     markNotifyDeferred(jobId, profile.id);
     return;
   }
   try {
     await sendJobAlert(match, profile);
-    sentAt.push(Date.now());
+    alertSent(chatKey(profile));
     broadcast('match', getMatch(jobId, profile.id));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -646,9 +661,13 @@ async function sweepAlerts(): Promise<void> {
   } finally {
     sweeping = false;
   }
-  if (Date.now() - lastSummaryAt < HOUR) return;
+  // The chats due a summary, chosen before sending: profiles sharing a chat each get theirs in the same round
+  const started = Date.now();
+  const before = new Map(lastSummaryAt);
+  const due = (chat: string) => started - (before.get(chat) ?? 0) >= HOUR;
   for (const profileId of profilesWithDeferredAlerts()) {
     const profile = getProfile(profileId);
+    if (profile && !due(chatKey(profile))) continue;
     // Only the ones still worth a mention (not sent since, not acted on), counted before sending
     const jobIds = deferredAlerts(profileId);
     if (!jobIds.length || !profile?.notify.telegram || !telegramReady(profile)) {
@@ -658,7 +677,7 @@ async function sweepAlerts(): Promise<void> {
     try {
       await sendTelegram(`📬 Altri ${jobIds.length} annunci adatti: aprili in Job Radar`, undefined, chatOf(profile));
       clearDeferredAlerts(profileId, jobIds);
-      lastSummaryAt = Date.now();
+      lastSummaryAt.set(chatKey(profile), Date.now());
     } catch (err) {
       log('[telegram]', err instanceof Error ? err.message : err, '(summary, will retry)');
     }

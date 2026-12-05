@@ -20,7 +20,7 @@ import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
 import { homeText } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
-import { DEFAULT_COMMUTE, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
+import { DEFAULT_COMMUTE, INBOX_DAYS, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
 
 /**
  * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
@@ -286,8 +286,11 @@ export function ProfileView(props: {
         <div className="stack">
           <CloudAiSettings profileId={profile.id} name={profile.name} />
           <div className="field">
-            <span>Rivaluta tutti gli annunci</span>
-            <small className="hint">L'AI ridà il punteggio a tutti gli annunci già trovati. Può richiedere tempo.</small>
+            <span>Rivaluta gli annunci</span>
+            <small className="hint">
+              L'AI ridà il punteggio agli annunci da vedere degli ultimi {INBOX_DAYS} giorni e ai salvati: può
+              richiedere tempo.
+            </small>
             {confirmRescore ? (
               <div className="add-row">
                 <span>Sicuro?</span>
@@ -301,7 +304,7 @@ export function ProfileView(props: {
             ) : (
               <div>
                 <button type="button" className="btn" disabled={dirty} title={dirty ? 'Salva prima le modifiche' : undefined}
-                  ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta tutti gli annunci</button>
+                  ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta gli annunci</button>
               </div>
             )}
             <StatusText msg={rescore.msg} />

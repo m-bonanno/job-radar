@@ -47,7 +47,7 @@ sources (Jooble, freehire, Adzuna and LinkedIn APIs or pages, jobs added by hand
    AI may not overrule are applied. A posting that fits gets a web search and a summary of its employer, and is
    judged once more if they change what the AI is told. See [Scoring](scoring.md).
 8. **Alert** (`maybeNotify`, `telegram.ts`, `bot.ts`). A good enough match (score at least the profile's minimum,
-   not «Sospetto») goes to Telegram: alone (at most 10 an hour, the rest counted in one message) or in the daily
+   not «Sospetto») goes to Telegram: alone (at most 10 an hour to each chat, the rest counted in one message) or in the daily
    summary. A failed alert is retried.
 9. **Workplace** (`workplace.ts`). In the background, scored matches from 50 get their workplace placed and their
    bus time computed ([Transit](transit.md)). Below 50, only those whose precise distance may be wrong: placed by

@@ -133,6 +133,7 @@ To change the schema, or to update stored rows once:
 | 18 | a household key for the AI on the internet, and the profiles an admin lets use it |
 | 19 | whether a posting is still open: its last day to apply, when its source closed it, and postings put back |
 | 20 | what each rated posting says, as numbers, to find the rated postings most like a new one |
+| 21 | part-time read again: in a description only a week of hours counts, not a shift or a course |
 
 <!-- end generated:migrations -->
 
@@ -174,7 +175,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `posting_lat` | REAL | Its position |
 | `posting_lon` | REAL | Its position |
 | `posting_checked_at` | TEXT | When the posting (and its page) was searched for an address |
-| `part_time` | INTEGER | 1 when the contract, title or text say part-time, 0 when not, null when not computed yet |
+| `part_time` | INTEGER | 1 when the contract or title say part-time, or the text a part-time week («20 ore settimanali»), 0 when not, null when not computed yet |
 | `full_text` | INTEGER, not null, default 0 | 1 when `description` is the whole posting read from its own page, not the source's excerpt |
 | `text_key` | TEXT | Title, town and opening words of the text (`textKey`): the same posting under another company name is a copy |
 | `place_name` | TEXT | The district or village of the profile's area that the posting names, if any (`workplace.ts`) |
