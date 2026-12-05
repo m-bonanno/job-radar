@@ -51,7 +51,8 @@
         "installerHooks": "windows/hooks.nsh"
       },
       "webviewInstallMode": {
-        "type": "skip"
+        "type": "downloadBootstrapper",
+        "silent": true
       }
     },
     "macOS": {

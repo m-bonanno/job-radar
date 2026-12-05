@@ -42,6 +42,8 @@
   --header-good: #5fc591;
   --header-bad: #f08a80;
   --header-track: rgb(255 255 255 / 0.18);
+  /* «Chiudi» under the pointer, in the desktop app's window: the systems' red for closing a window */
+  --window-close: #c42b1c;
 
   --good: light-dark(#1f6b45, #5fc591);
   --good-soft: light-dark(#e4f1ea, #143326);

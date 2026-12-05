@@ -13,6 +13,7 @@ import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
+import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
 import type { Person } from './api.ts';
 import { canManage } from './lib/auth.ts';
@@ -124,8 +125,9 @@ export function App({ person = null, onPerson, onSignOut }: {
 
   return (
     <>
-      <header className="topbar">
-       <div className="topbar-inner">
+      {/* In the desktop app the header is the window's title bar: it moves the window, apart from its controls */}
+      <header className="topbar" data-tauri-drag-region="">
+       <div className="topbar-inner" data-tauri-drag-region="deep">
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />
           <h1>Job Radar</h1>
@@ -144,6 +146,7 @@ export function App({ person = null, onPerson, onSignOut }: {
           <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
         </span>
        </div>
+       <WindowControls />
        {!SHOT.static && <ActivityStrip activity={activity} live={live} onOpen={manage ? () => open('status') : undefined} />}
       </header>
 

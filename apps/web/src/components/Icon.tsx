@@ -11,6 +11,10 @@ export const ICON = {
   hide: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.8 9.8 0 0 0 5.4-1.6',
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   x: 'M18 6 6 18M6 6l12 12',
+  // The window's buttons in the desktop app (WindowControls)
+  minimize: 'M5 12h14',
+  maximize: 'M5 5h14v14H5z',
+  restore: 'M5 9h10v10H5zM9 9V5h10v10h-4',
   plus: 'M12 5v14M5 12h14',
   chevron: 'm6 9 6 6 6-6',
   filter: 'M4 6h16M7 12h10M10 18h4',
