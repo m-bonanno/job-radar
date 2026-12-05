@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { focusTarget, nextInList } from '../lib/a11y.ts';
 import { pairForms, type SuggestionChip } from '../../../../shared/suggestions.ts';
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -44,6 +45,17 @@ export function TermsPicker(props: {
   const [announce, setAnnounce] = useState('');
   const [problem, setProblem] = useState('');
   const listId = useId();
+  // A chip's × and a suggestion remove themselves: on the next drawing the focus goes to the next one of the same
+  // kind, else the one before, else the field (#166)
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const refocus = useRef<{ kind: 'term' | 'suggestion'; key: string | undefined } | null>(null);
+  useEffect(() => {
+    const r = refocus.current;
+    if (!r) return;
+    refocus.current = null;
+    (focusTarget(box.current, r.kind, r.key) ?? field.current)?.focus();
+  });
   const room = limit ? limit.items - elsewhere : Infinity;
   const full = terms.length >= room;
 
@@ -79,14 +91,26 @@ export function TermsPicker(props: {
   const first = relatedGroups.flatMap((g) => g.chips).slice(0, SHOWN);
   const more = groups.reduce((n, g) => n + g.chips.length, 0) > first.length;
   const shownGroups = all ? groups : [];
+  const shownLabels = (all ? shownGroups.flatMap((g) => g.chips) : first).map((c) => c.label);
   const chip = (c: SuggestionChip) => (
-    <button key={c.label} type="button" className="suggestion" aria-label={`Aggiungi ${c.label}`} onClick={() => addWords(c.words)}>
+    <button key={c.label} type="button" className="suggestion" aria-label={`Aggiungi ${c.label}`} data-suggestion={c.label}
+      onClick={() => {
+        refocus.current = { kind: 'suggestion', key: nextInList(shownLabels, shownLabels.filter((l) => l !== c.label), c.label) };
+        addWords(c.words);
+      }}>
       + {c.label}
     </button>
   );
+  const remove = (t: string) => {
+    const rest = terms.filter((x) => x !== t);
+    refocus.current = { kind: 'term', key: nextInList(terms, rest, t) };
+    onChange(rest);
+    setProblem('');
+    setAnnounce(`Tolto: ${t}.`);
+  };
 
   return (
-    <div className={`terms ${props.className ?? ''}`}>
+    <div className={`terms ${props.className ?? ''}`} ref={box}>
       {terms.length > 0 && (
         <ul className="chips" aria-label={label}>
           {terms.map((t) => {
@@ -95,10 +119,7 @@ export function TermsPicker(props: {
               <li key={t} className="chip">
                 {t}
                 {n ? <span className="chip-count" title={countLabel?.(n)}>{countLabel ? countLabel(n) : n}</span> : null}
-                <button type="button" className="chip-x" aria-label={`Togli ${t}`} onClick={() => {
-                  onChange(terms.filter((x) => x !== t));
-                  setProblem('');
-                }}>
+                <button type="button" className="chip-x" aria-label={`Togli ${t}`} data-term={t} onClick={() => remove(t)}>
                   <Icon d={ICON.x} />
                 </button>
               </li>
@@ -107,7 +128,7 @@ export function TermsPicker(props: {
         </ul>
       )}
       <div className="add-row">
-        <input value={text} placeholder={props.placeholder} aria-label={`Aggiungi a: ${label}`}
+        <input ref={field} value={text} placeholder={props.placeholder} aria-label={`Aggiungi a: ${label}`}
           list={options?.length ? listId : undefined}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

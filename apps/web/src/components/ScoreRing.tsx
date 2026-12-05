@@ -2,33 +2,49 @@ import { SCORE_LABEL, scoreLevel, TRUST_LABEL, trustLevel } from '../../../../sh
 import type { Match } from '../api.ts';
 import { deferredUntil } from '../lib/matches.ts';
 
-/** The card's score column: the number in mono, a bar as long as the score and the score in words, coloured by level */
+/** A suspicious posting says so under its score, however well it fits: the bar goes grey */
+const suspiciousOf = (m: Match) => m.trust !== null && trustLevel(m.trust) === 'low';
+
+/**
+ * The score in words, for screen readers: «Molto adatto: punteggio 92 su 100», «In valutazione». The card says it
+ * right after its title (#166): the column comes first on screen, but a person moving by headings would skip it.
+ */
+export function scoreSpoken(m: Match, now?: number): string {
+  if (m.status !== 'scored' || m.score === null) {
+    const deferred = deferredUntil(m, now) !== undefined;
+    return m.status === 'pending' && !deferred ? 'In valutazione' : deferred ? 'In attesa' : 'Senza punteggio';
+  }
+  const words = SCORE_LABEL[scoreLevel(m.score)];
+  return `${words}: punteggio ${m.score} su 100${suspiciousOf(m) ? `. ${TRUST_LABEL.low}: ${m.trustNotes[0] ?? `affidabilità ${m.trust} su 100`}` : ''}`;
+}
+
+/**
+ * The card's score column: the number in mono, a bar as long as the score and the score in words, coloured by level.
+ * Only for the eyes: screen readers hear scoreSpoken after the title.
+ */
 export function ScoreRing({ m, now }: { m: Match; now?: number }) {
   if (m.status !== 'scored' || m.score === null) {
     const deferred = deferredUntil(m, now) !== undefined;
     const pending = m.status === 'pending' && !deferred;
-    const label = pending ? 'In valutazione' : deferred ? 'In attesa' : 'Senza punteggio';
     return (
-      <div className={`score muted ${pending ? 'working' : ''}`} role="img" aria-label={label}>
-        <span className="score-num" aria-hidden="true">{pending ? '' : '–'}</span>
-        <span className="score-bar" aria-hidden="true"><span /></span>
-        <span className="score-of" aria-hidden="true">{pending ? 'in corso' : deferred ? 'in attesa' : ''}</span>
+      <div className={`score muted ${pending ? 'working' : ''}`} aria-hidden="true">
+        <span className="score-num">{pending ? '' : '–'}</span>
+        <span className="score-bar"><span /></span>
+        <span className="score-of">{pending ? 'in corso' : deferred ? 'in attesa' : ''}</span>
       </div>
     );
   }
   const words = SCORE_LABEL[scoreLevel(m.score)];
-  // A suspicious posting says so under its score, however well it fits: the bar goes grey
-  const suspicious = m.trust !== null && trustLevel(m.trust) === 'low';
+  const suspicious = suspiciousOf(m);
   return (
-    <div className={`score ${scoreLevel(m.score)}${suspicious ? ' suspicious' : ''}`} role="img"
-      aria-label={`${words}: punteggio ${m.score} su 100${suspicious ? `. ${TRUST_LABEL.low}: ${m.trustNotes[0] ?? `affidabilità ${m.trust} su 100`}` : ''}`}
+    <div className={`score ${scoreLevel(m.score)}${suspicious ? ' suspicious' : ''}`} aria-hidden="true"
       title={suspicious
         ? `${TRUST_LABEL.low} (affidabilità ${m.trust}/100)${m.trustNotes[0] ? `: ${m.trustNotes[0]}` : ''}`
         : `Quanto l'annuncio è adatto al profilo, secondo l'AI: ${m.score} su 100`}>
-      <span className="score-num" aria-hidden="true">{m.score}</span>
-      <span className="score-bar" aria-hidden="true"><span style={{ width: `${m.score}%` }} /></span>
-      <span className="score-of" aria-hidden="true">{words}</span>
-      {suspicious && <span className="score-trust" aria-hidden="true">{TRUST_LABEL.low}</span>}
+      <span className="score-num">{m.score}</span>
+      <span className="score-bar"><span style={{ width: `${m.score}%` }} /></span>
+      <span className="score-of">{words}</span>
+      {suspicious && <span className="score-trust">{TRUST_LABEL.low}</span>}
     </div>
   );
 }

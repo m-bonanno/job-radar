@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type Contacts, type CoverLetter, type LetterStyle, type Match } from '../api.ts';
 import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
 import { CopyButton } from '../components/CopyButton.tsx';
@@ -86,8 +86,17 @@ export function ApplyPanel(props: {
 
   const dirty = isDirty({ letter, draft });
   useDirty(`letter:${m.profileId}:${m.jobId}`, Boolean(dirty));
+  // «Scrivi la lettera» goes once the letter is there: the focus goes to its text, to read it (#166)
+  const text = useRef<HTMLTextAreaElement>(null);
+  const toText = useRef(false);
+  useEffect(() => {
+    if (!toText.current || !draft) return;
+    toText.current = false;
+    text.current?.focus();
+  }, [draft]);
   const generate = () => write.run(async () => {
     const fresh = await api.writeLetter(m, style);
+    toText.current = !draft;
     setLetter(fresh);
     setDraft(fresh);
     return 'Lettera pronta: rileggila e correggila se serve.';
@@ -149,7 +158,7 @@ export function ApplyPanel(props: {
           )}
           <label className="field">
             <span>{kind === 'email' ? 'Testo dell\'email' : 'Messaggio (LinkedIn, WhatsApp, modulo del sito)'}</span>
-            <textarea rows={kind === 'email' ? 12 : 6} value={body}
+            <textarea ref={text} rows={kind === 'email' ? 12 : 6} value={body}
               onChange={(e) => setDraft({ ...draft, [kind]: e.target.value })} />
           </label>
           <div className="add-row">

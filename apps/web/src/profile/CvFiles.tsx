@@ -1,9 +1,10 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { CV_MAX_BYTES, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { focusTarget, nextInList } from '../lib/a11y.ts';
 
 /** File contents as base64 (without the data: URL prefix) */
 function readBase64(file: File): Promise<string> {
@@ -22,7 +23,18 @@ function readBase64(file: File): Promise<string> {
 export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => void }) {
   const { profile, onChange } = props;
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const action = useAction(12000);
+  // A CV removed takes its button with it: the focus goes to the next CV's, else the one before, else «Aggiungi»
+  // once the list is drawn again (#166)
+  const refocus = useRef<{ key: string | undefined } | null>(null);
+  useEffect(() => {
+    const r = refocus.current;
+    if (!r || action.busy) return;
+    refocus.current = null;
+    (focusTarget(box.current, 'cv', r.key) ?? addButton.current)?.focus();
+  });
   const full = profile.cvFiles.length >= PROFILE_LIMITS.cvFiles;
 
   const upload = (file: File) => action.run(async () => {
@@ -35,12 +47,14 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
     return `CV aggiunto: letti ${chars.toLocaleString('it-IT')} caratteri.`;
   });
   const remove = (file: string) => action.run(async () => {
-    onChange(await api.removeCv(profile.id, file));
+    const updated = await api.removeCv(profile.id, file);
+    refocus.current = { key: nextInList(profile.cvFiles, updated.cvFiles, file) };
+    onChange(updated);
     return 'CV rimosso.';
   });
 
   return (
-    <div className="stack">
+    <div className="stack" ref={box}>
       {profile.cvFiles.length === 0 ? (
         <p className="muted">Nessun CV. Senza CV l'AI giudica solo dalle preferenze scritte nel profilo.</p>
       ) : (
@@ -48,7 +62,8 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
           {profile.cvFiles.map((f) => (
             <li key={f}>
               <span className="cv-name">{f.split('/').pop()}</span>
-              <button type="button" className="btn ghost" disabled={action.busy} onClick={() => remove(f)}>
+              <button type="button" className="btn ghost" disabled={action.busy} onClick={() => remove(f)} data-cv={f}
+                aria-label={`Rimuovi ${f.split('/').pop()}`}>
                 <Icon d={ICON.x} /> Rimuovi
               </button>
             </li>
@@ -62,7 +77,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
             e.target.value = '';
             if (file) void upload(file);
           }} />
-        <button type="button" className="btn" disabled={action.busy || full} onClick={() => input.current?.click()}>
+        <button type="button" className="btn" disabled={action.busy || full} onClick={() => input.current?.click()} ref={addButton}>
           <Icon d={ICON.plus} /> {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
         </button>
         {full && <small className="hint">Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</small>}

@@ -54,3 +54,18 @@ describe('the reasons on a card', () => {
     assert.equal(moreReasons({ reasons: [], redFlags: ['A', 'B'] }), true);
   });
 });
+
+// The score column comes first on screen; screen readers hear it right after the title (#166)
+describe('the score for screen readers', () => {
+  it('follows the title, and the column itself is only for the eyes', async () => {
+    const $ = await card(match({ score: 92 }), false);
+    assert.equal($('.card-head h3 + .sr-only').text(), 'Molto adatto: punteggio 92 su 100');
+    assert.equal($('.score').attr('aria-hidden'), 'true');
+    assert.equal($('.score[role]').length, 0);
+  });
+
+  it('says a posting is being scored', async () => {
+    const $ = await card(match({ status: 'pending', score: null }), false);
+    assert.equal($('.card-head h3 + .sr-only').text(), 'In valutazione');
+  });
+});
