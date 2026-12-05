@@ -21,7 +21,7 @@ import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
-import { CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
+import { CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
 import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
 import { cloudReady, cloudRoute, usesCloud } from './cloudAi.ts';
 import { currentModel } from './models.ts';
@@ -304,7 +304,7 @@ export function startPruning(): void {
         log(`[prune] removed ${jobs} old jobs, ${companies} company lookups, ${about} company summaries, ${places} place lookups, `
           + `${areas} area lookups, ${counters} past counters, ${ratings} old ratings, ${placeReports} place reports looked at`);
       }
-      const retried = requeueErrors();
+      const retried = retryFailedScores();
       if (retried) {
         log(`[scorer] ${retried} failed matches queued again`);
         wakeScorer();
@@ -316,6 +316,20 @@ export function startPruning(): void {
   setTimeout(daily, 60_000);
   // Checked hourly: the backup is made once per day, the clean-up is cheap
   setInterval(daily, 3_600_000);
+}
+
+/** The day failed scores were last tried again (settings) */
+const RETRIED_ON = 'scorer:retriedOn';
+
+/**
+ * Failed scores get one more try once a day, not at every hourly check of the daily maintenance: their cards would
+ * go back to «in valutazione» every hour, and a profile with Claude would pay for each try. The number queued again
+ */
+export function retryFailedScores(at = new Date()): number {
+  const day = localDay(at);
+  if (getSetting(RETRIED_ON) === day) return 0;
+  setSetting(RETRIED_ON, day);
+  return requeueErrors(at.getTime(), CLOUD_REFUSED);
 }
 
 /** Each source's pending timer, so a changed interval can set it again */
