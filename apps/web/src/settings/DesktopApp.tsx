@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type DesktopApp } from '../api.ts';
+import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -49,6 +49,15 @@ export function DesktopAppSettings(props: { desktop: DesktopApp }) {
         <StatusText msg={autostart.msg} />
       </div>
       <div className="field">
+        <span>Cartella dei dati</span>
+        <small className="hint">
+          Qui ci sono i CV, i profili, gli annunci con le loro copie di sicurezza e il file .env delle impostazioni
+          avanzate (accesso dal telefono, più persone in casa): aprilo con un editor di testo come il Blocco note,
+          spiega ogni riga.
+        </small>
+        <OpenFolder folder="data" />
+      </div>
+      <div className="field">
         <div>
           <button type="button" className="btn" disabled={quit.busy} onClick={() => setAsking(true)}>
             Spegni Job Radar
@@ -71,6 +80,27 @@ export function DesktopAppSettings(props: { desktop: DesktopApp }) {
             });
           }} />
       )}
+    </div>
+  );
+}
+
+const FOLDER_LABEL: Record<DesktopFolder, string> = {
+  data: 'Apri la cartella dei dati',
+  backups: 'Apri la cartella delle copie',
+};
+
+/** A folder of the app's shown in the computer's file manager (the app does it; only in its window) */
+export function OpenFolder(props: { folder: DesktopFolder }) {
+  const open = useAction(4000);
+  return (
+    <div className="add-row">
+      <button type="button" className="btn" disabled={open.busy}
+        onClick={() => void open.run(async () => {
+          await api.openDesktopFolder(props.folder);
+        })}>
+        {FOLDER_LABEL[props.folder]}
+      </button>
+      <StatusText msg={open.msg} />
     </div>
   );
 }

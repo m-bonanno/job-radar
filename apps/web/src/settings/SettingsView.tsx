@@ -5,7 +5,7 @@ import {
   type TelegramChat,
 } from '../api.ts';
 import { BusSettings } from './BusSettings.tsx';
-import { DesktopAppSettings } from './DesktopApp.tsx';
+import { DesktopAppSettings, OpenFolder } from './DesktopApp.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -14,6 +14,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
 import { SectionIndex } from '../components/SectionIndex.tsx';
+import { PHONE_GUIDE_URL } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
 import { settingsIndex, type Go } from '../lib/sections.ts';
 
@@ -495,18 +496,31 @@ export function SettingsView(props: {
           <>
             <p className="hint">
               Con il telefono collegato allo stesso Wi-Fi di questo computer, apri{' '}
-              {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta in
-              UI_PASSWORD (il nome utente non conta). Puoi aggiungerlo alla schermata Home dal menu del browser.
+              {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta
+              {desktop ? ' nel file .env' : ' in UI_PASSWORD'} (il nome utente non conta). Puoi aggiungerlo alla schermata
+              Home dal menu del browser.
             </p>
             <p className="caution">
-              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, come spiega la guida d'installazione (docs/install.md, «From a phone»).
+              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, come spiega{' '}
+              <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a> (in inglese).
             </p>
+          </>
+        ) : desktop ? (
+          <>
+            <p className="hint">
+              Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
+              dispositivi lo raggiungono (<a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a>, in
+              inglese). In alternativa, sullo stesso Wi-Fi: apri la cartella dei dati, nel file .env accendi le due righe
+              della parte «Dal telefono» scegliendo una password, poi spegni e riapri Job Radar.
+            </p>
+            <OpenFolder folder="data" />
           </>
         ) : (
           <p className="hint">
             Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
             dispositivi lo raggiungono. In alternativa, sullo stesso Wi-Fi, serve HOST=0.0.0.0 e una password in
-            UI_PASSWORD nel file .env. Lo spiega la guida d'installazione: docs/install.md, «From a phone».
+            UI_PASSWORD nel file .env. Lo spiega <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a>{' '}
+            (in inglese).
           </p>
         )}
       </div>

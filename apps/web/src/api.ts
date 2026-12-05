@@ -1,6 +1,6 @@
 import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
 import type {
-  ArchiveBucket, CompanyRefreshScope, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
+  ArchiveBucket, CompanyRefreshScope, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
   TasteSummary, TransitDay, UserState,
 } from '../../../shared/types.ts';
 import type { ProfileAiChoice } from '../../../shared/cloudAi.ts';
@@ -138,6 +138,7 @@ export const api = {
   installUpdate: () => call('POST /api/update/install'),
   desktopAutostart: (startsWithComputer: boolean) => call('PUT /api/desktop', { body: { startsWithComputer } }),
   quitDesktop: () => call('POST /api/desktop/quit'),
+  openDesktopFolder: (folder: DesktopFolder) => call('POST /api/desktop/open', { body: { folder } }),
   poll: (source?: SourceId) => call('POST /api/poll', { body: { source } }),
   companyRefreshPlan: () => call('GET /api/companies/refresh'),
   startCompanyRefresh: (scope: CompanyRefreshScope) => call('POST /api/companies/refresh', { body: { scope } }),

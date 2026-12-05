@@ -9,10 +9,12 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
+import { inAppWindow } from '../lib/desktopWindow.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
 import { aiLine, steps, telegramLine, updateStep, type StatusLine } from '../lib/statusPage.ts';
 import { type InstallView, newerVersion, updateView } from '../lib/updates.ts';
+import { OpenFolder } from '../settings/DesktopApp.tsx';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
@@ -410,6 +412,7 @@ export function StatusView(props: {
                 : 'Ancora nessuna copia: la prima si fa poco dopo l\'avvio.'}
             </p>
             <p className="small muted">Ogni tanto copiale su una chiavetta: se il disco si rompe, restano quelle.</p>
+            {status.desktop && inAppWindow() && <OpenFolder folder="backups" />}
           </div>
 
           <Updates update={status.update} version={status.version} />

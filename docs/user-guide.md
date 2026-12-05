@@ -329,7 +329,9 @@ to the profile; a channel and «Avvisi tecnici a» folded under «Altre opzioni�
 (below), Informazioni sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the
 address to open from a phone and its warnings), with sign-in at home Persone
 ([above](#several-people-at-home-chi-sei)), in the desktop app's window App sul computer («Avvia con il computer»,
-as the app says, and «Spegni Job Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme). A key set here wins over the `.env` file and is never
+as the app says, «Apri la cartella dei dati», whose `.env` explains the advanced settings in Italian, and «Spegni Job
+Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme). In the desktop app Dal telefono
+names no settings: it says which lines of that `.env` to turn on, with the same button. A key set here wins over the `.env` file and is never
 shown again; ids that aren't secret (Adzuna's App ID, Telegram's chats) stay visible. A good result's message fades
 after a while; an error stays until the next try.
 
@@ -354,8 +356,8 @@ them).
 **Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where
 it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», and the error as it came folded under «Dettagli
 tecnici»), what is still to do («Da completare»), what is happening now, today and the last 7 days, each source
-with how many fitting postings it brought in the last 7 days and its next search, the AI, Telegram, the backups,
-the updates, the free limits. «Da completare» holds
+with how many fitting postings it brought in the last 7 days and its next search, the AI, Telegram, the backups
+(in the desktop app with «Apri la cartella delle copie»), the updates, the free limits. «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
 source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);

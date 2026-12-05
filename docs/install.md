@@ -81,7 +81,10 @@ stay a week among that run's artifacts.
   it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
 - **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
   `io.github.m-bonanno.job-radar` in `~/.local/share` (Linux), `%APPDATA%` (Windows) or `~/Library/Application Support`
-  (Mac). The window's own storage is in a `webview` folder beside them (Linux), in
+  (Mac); Impostazioni → «App sul computer» → «Apri la cartella dei dati» shows it with the `.env` picked out, and
+  Stato → «Copie di sicurezza» has «Apri la cartella delle copie». The first start writes a `.env` with every
+  advanced setting off and explained in Italian (phone access, sign-in per person, the port, the update check;
+  private to the account on Linux and Mac), never over an existing one. The window's own storage is in a `webview` folder beside them (Linux), in
   `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\webview` (Windows) or in `~/Library/WebKit` (Mac). The server's log,
   `server.log`, is in its `logs` folder on Linux, in `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and
   in `~/Library/Logs/io.github.m-bonanno.job-radar` on a Mac.

@@ -4,7 +4,7 @@ import { fromThisComputer } from '../access.ts';
 import { sessionKey } from '../auth.ts';
 import { addClient } from '../events.ts';
 import { closePlaceReport, placeReportExists } from '../db.ts';
-import { askAutostart, askQuit } from '../desktop.ts';
+import { askAutostart, askOpen, askQuit } from '../desktop.ts';
 import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
 import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
@@ -38,6 +38,15 @@ export function statusRoutes(app: FastifyInstance): void {
   app.post<ServerRoute<'POST /api/desktop/quit'>>('/api/desktop/quit', async (req, reply) => {
     if (!fromThisComputer(req)) return reply.code(403).send({ error: 'Job Radar si spegne solo dal computer su cui gira.' });
     const error = askQuit();
+    return error ? reply.code(409).send({ error }) : { ok: true as const };
+  });
+
+  // A folder shown on the computer the app runs on: from a phone it would open there, unseen
+  app.post<ServerRoute<'POST /api/desktop/open'>>('/api/desktop/open', async (req, reply) => {
+    const folder = req.body?.folder;
+    if (folder !== 'data' && folder !== 'backups') return reply.code(400).send({ error: 'Richiesta non valida.' });
+    if (!fromThisComputer(req)) return reply.code(403).send({ error: 'La cartella si apre solo sul computer di Job Radar.' });
+    const error = askOpen(folder);
     return error ? reply.code(409).send({ error }) : { ok: true as const };
   });
 

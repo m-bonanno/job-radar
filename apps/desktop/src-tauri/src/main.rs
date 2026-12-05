@@ -38,6 +38,33 @@ use tauri_plugin_updater::UpdaterExt;
 const AUTOSTART_ARG: &str = "--autostart";
 /// The server's port when the .env doesn't set PORT (as config.ts)
 const DEFAULT_PORT: u16 = 4317;
+/// The app's .env, written in its folder the first time when there is none (#163): the advanced settings, all off,
+/// each explained, so «Apri la cartella dei dati» in Impostazioni leads to something readable. Italian: the person
+/// edits it
+const ENV_TEMPLATE: &str = "\
+# Impostazioni avanzate di Job Radar.
+# Le righe che iniziano con # sono spente. Per accenderne una togli il # davanti,
+# scrivi il valore dopo =, salva il file e riavvia Job Radar (Impostazioni →
+# App sul computer → Spegni Job Radar, poi riaprilo).
+# Guida completa (in inglese): https://github.com/m-bonanno/job-radar/blob/main/docs/install.md
+
+# --- Dal telefono, sullo stesso Wi-Fi ---
+# Apre Job Radar agli altri dispositivi della rete di casa. Serve anche una
+# password, di almeno 10 caratteri: il telefono la chiede la prima volta.
+#HOST=0.0.0.0
+#UI_PASSWORD=
+
+# --- Più persone in casa, ognuna con il suo profilo ---
+# La pagina chiede «Chi sei?»; le persone si aggiungono in Impostazioni → Persone.
+#AUTH_MODE=household
+
+# --- Un'altra porta, se la 4317 è già usata da un altro programma ---
+#PORT=4318
+
+# --- Il controllo degli aggiornamenti ---
+# Una volta al giorno Job Radar chiede a GitHub il numero dell'ultima versione.
+#UPDATE_CHECK=false
+";
 /// How long the page may take to answer: the first start makes the database
 const READY_TIMEOUT: Duration = Duration::from_secs(90);
 /// A server that stops after running this long is started again; sooner, something in its settings is wrong
@@ -245,8 +272,18 @@ enum Ask {
     Update,
     Autostart(bool),
     Quit,
+    Open(Folder),
     /// From a newer server: nothing to do
     Unknown,
+}
+
+/// The app's folders the page may have shown (DesktopFolder in shared/types.ts)
+#[derive(Debug, PartialEq)]
+enum Folder {
+    /// Its own: the .env, data/, private/, models/
+    Data,
+    /// The database's copies, data/backups
+    Backups,
 }
 
 /// The ask on a line of the server's output; None for a line of its log
@@ -256,6 +293,8 @@ fn ask_of(line: &[u8]) -> Option<Ask> {
         b"autostart on" => Ask::Autostart(true),
         b"autostart off" => Ask::Autostart(false),
         b"quit" => Ask::Quit,
+        b"open data" => Ask::Open(Folder::Data),
+        b"open backups" => Ask::Open(Folder::Backups),
         _ => Ask::Unknown,
     })
 }
@@ -282,6 +321,7 @@ fn relay(app: AppHandle, output: ChildStdout, mut log: File) {
                     let app = app.clone();
                     thread::spawn(move || quit_app(&app));
                 }
+                Some(Ask::Open(folder)) => open_folder(&app, &folder),
                 Some(Ask::Unknown) => {}
                 None => {
                     let _ = log.write_all(&line);
@@ -314,6 +354,41 @@ fn set_autostart(app: &AppHandle, on: bool) {
     if let Some(server) = app.try_state::<Server>() {
         tell_autostart(app, &server);
     }
+}
+
+/// The .env with every advanced setting off and explained (ENV_TEMPLATE), when the app's folder has none: private to
+/// this account, as the passwords written in it will be
+fn write_env_template(path: &Path) {
+    if path.exists() {
+        return;
+    }
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    if let Ok(mut file) = options.open(path) {
+        let _ = file.write_all(ENV_TEMPLATE.as_bytes());
+    }
+}
+
+/// Shows one of the app's folders in the system's file manager: its own with the .env picked out, or the copies of
+/// the database (its data folder before the first copy)
+fn open_folder(app: &AppHandle, folder: &Folder) {
+    let Some(server) = app.try_state::<Server>() else { return };
+    let opener = app.opener();
+    let env = server.home.join(".env");
+    let _ = match folder {
+        Folder::Data if env.exists() => opener.reveal_item_in_dir(&env),
+        Folder::Data => opener.open_path(server.home.to_string_lossy(), None::<&str>),
+        Folder::Backups => {
+            let data = server.home.join("data");
+            let copies = data.join("backups");
+            opener.open_path(if copies.is_dir() { copies } else { data }.to_string_lossy(), None::<&str>)
+        }
+    };
 }
 
 /// «Esci» in the tray, «Spegni Job Radar» in Impostazioni: the server stops, then the app
@@ -786,6 +861,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let logs = app.path().app_log_dir()?;
     fs::create_dir_all(&home)?;
     fs::create_dir_all(&logs)?;
+    write_env_template(&home.join(".env"));
     let env = fs::read_to_string(home.join(".env")).unwrap_or_default();
     let server = Server {
         child: Mutex::new(None),
@@ -1075,7 +1151,38 @@ mod tests {
         assert_eq!(ask_of(b"@job-radar-shell autostart on\n"), Some(Ask::Autostart(true)));
         assert_eq!(ask_of(b"@job-radar-shell autostart off\r\n"), Some(Ask::Autostart(false)));
         assert_eq!(ask_of(b"@job-radar-shell quit\n"), Some(Ask::Quit));
+        assert_eq!(ask_of(b"@job-radar-shell open data\n"), Some(Ask::Open(Folder::Data)));
+        assert_eq!(ask_of(b"@job-radar-shell open backups\n"), Some(Ask::Open(Folder::Backups)));
+        assert_eq!(ask_of(b"@job-radar-shell open /etc\n"), Some(Ask::Unknown));
         assert_eq!(ask_of(b"@job-radar-shell something newer\n"), Some(Ask::Unknown));
         assert_eq!(ask_of(b"[pipeline] 3 new postings\n"), None);
+    }
+
+    #[test]
+    fn writes_a_commented_env_once_and_reads_it_as_no_settings() {
+        let dir = std::env::temp_dir().join(format!("job-radar-env-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(".env");
+        let _ = fs::remove_file(&path);
+        write_env_template(&path);
+        let text = fs::read_to_string(&path).unwrap();
+        assert_eq!(text, ENV_TEMPLATE);
+        // Every setting is off: the server and the shell see none
+        assert_eq!(page_port(&text), DEFAULT_PORT);
+        assert_eq!(page_host(&text), "127.0.0.1");
+        assert!(text.lines().all(|l| l.is_empty() || l.starts_with('#')), "{text}");
+        for key in ["HOST", "UI_PASSWORD", "AUTH_MODE", "PORT", "UPDATE_CHECK"] {
+            assert!(text.contains(&format!("\n#{key}=")), "{key}");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        // Never written over
+        fs::write(&path, "PORT=5000\n").unwrap();
+        write_env_template(&path);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "PORT=5000\n");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

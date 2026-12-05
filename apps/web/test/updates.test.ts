@@ -146,6 +146,9 @@ describe('«Aggiornamenti»', () => {
     const view = updateView(update({ enabled: false }), '1.2.3', NOW);
     assert.equal(view.text, 'Il controllo degli aggiornamenti è spento (UPDATE_CHECK=false nel file .env).');
     assert.equal(view.note, '');
+    // The desktop app names no variable: where the file is
+    assert.equal(updateView(update({ enabled: false, how: 'app' }), '1.2.3', NOW).text,
+      'Il controllo degli aggiornamenti è spento nel file .env della cartella dei dati (Impostazioni → App sul computer).');
     const $ = await section(update({ enabled: false }));
     assert.equal($('a').length, 0);
     assert.equal($('p.muted').length, 0);
