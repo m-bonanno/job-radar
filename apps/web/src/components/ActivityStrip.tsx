@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { activityLine, type ActivityLine } from '../../../../shared/activity.ts';
-import type { Activity } from '../api.ts';
+import type { Activity, AiSetup } from '../api.ts';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { clock } from '../lib/format.ts';
 
 /** Screen readers hear a change of phase, not every posting: at most one sentence every 30 seconds */
 const ANNOUNCE_GAP_MS = 30_000;
 
-function announcement(prev: Activity['queue']['phase'] | undefined, a: Activity): string | null {
+function announcement(prev: Activity['queue']['phase'] | undefined, a: Activity, setup: AiSetup | null): string | null {
   const q = a.queue;
   if (q.phase === prev) return null;
-  if (q.phase === 'llm-down') return "L'AI non risponde: riprovo da solo.";
+  // Still to install: the line says so, it is no news that it doesn't answer
+  if (q.phase === 'llm-down') return setup ? null : "L'AI non risponde: riprovo da solo.";
   if (q.phase === 'working' && prev === 'llm-down') return "L'AI è tornata a funzionare.";
   if (q.phase === 'working' && q.total >= 5) return `L'AI ha iniziato a valutare ${q.total} annunci.`;
   if (q.phase === 'done' && q.done >= 5) return `L'AI ha finito: ${q.done} annunci valutati.`;
@@ -19,14 +20,17 @@ function announcement(prev: Activity['queue']['phase'] | undefined, a: Activity)
 
 /**
  * The strip under the header: what Job Radar is doing in the background, in one line, with a bar while
- * the AI works through a round of postings. Always the same height (the page never moves); a click opens «Stato»
- * (not for a member of the household, who has no «Stato»: then it is only a line to read).
+ * the AI works through a round of postings. Always the same height (the page never moves). A click opens what the
+ * line is about, given its id (`onOpen`: «Stato», or where a step is taken); not for a member of the household, who
+ * has neither «Stato» nor Impostazioni: then it is only a line to read. `setup`: the AI still to install (llm.setup).
  */
-export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity; live: boolean; onOpen?: () => void }) {
+export function ActivityStrip({ activity, live, setup = null, onOpen }: {
+  activity?: Activity; live: boolean; setup?: AiSetup | null; onOpen?: (line: ActivityLine['id']) => void;
+}) {
   // "Non connesso" only after the page was connected once (not while it is still opening)
   const seen = useRef(false);
   if (activity) seen.current = true;
-  const line: ActivityLine | null = activityLine(activity, live || !seen.current, SOURCE_LABEL, clock);
+  const line: ActivityLine | null = activityLine(activity, live || !seen.current, SOURCE_LABEL, clock, setup);
 
   // The percentage never goes back while the AI works through a round (new postings would make it dip); a
   // "Fatto" 100% isn't held, so work coming back in the same round shows its real progress
@@ -44,14 +48,14 @@ export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity;
   const last = useRef<{ phase?: Activity['queue']['phase']; at: number }>({ at: 0 });
   useEffect(() => {
     if (!activity) return;
-    const text = announcement(last.current.phase, activity);
+    const text = announcement(last.current.phase, activity, setup);
     const now = Date.now();
     if (text && now - last.current.at >= ANNOUNCE_GAP_MS) {
       setSaid(text);
       last.current.at = now;
     }
     last.current.phase = activity.queue.phase;
-  }, [activity]);
+  }, [activity, setup]);
 
   const inside = line && (
     <>
@@ -59,7 +63,7 @@ export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity;
       <span className="activity-text">
         <span className="long">{line.text}</span>
         <span className="short">{line.short}</span>
-        {onOpen && <span className="sr-only">, apri Stato</span>}
+        {onOpen && <span className="sr-only">, {line.tone === 'setup' ? 'apri Impostazioni' : 'apri Stato'}</span>}
       </span>
       {percent !== null && (
         <>
@@ -75,7 +79,7 @@ export function ActivityStrip({ activity, live, onOpen }: { activity?: Activity;
       {line && (onOpen ? (
         // Named by the words on screen (the long or the short line, the other one is hidden), so a voice
         // command that says what it sees reaches it
-        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={onOpen}>{inside}</button>
+        <button type="button" className={`activity-inner tone-${line.tone}`} onClick={() => onOpen(line.id)}>{inside}</button>
       ) : (
         <div className={`activity-inner tone-${line.tone}`}>{inside}</div>
       ))}

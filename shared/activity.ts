@@ -1,4 +1,4 @@
-import type { Activity, ActivityQueue, TransitImport } from './types.ts';
+import type { Activity, ActivityQueue, AiSetup, TransitImport } from './types.ts';
 
 // The one line the strip under the header shows about the background work, and every line «Stato» shows (no
 // side effects: the web app draws them, the server tests check them). Plain Italian: no "coda", "scoring" or "LLM".
@@ -11,8 +11,9 @@ export interface ActivityLine {
    * What the line is about, the same while its text changes (a list key: «Stato» keeps the row and its bar
    * instead of drawing them again for every posting evaluated)
    */
-  id: 'offline' | 'queue' | 'companies' | 'transit' | 'search' | 'done' | 'idle' | `wait:${string}`;
-  tone: 'busy' | 'bad' | 'paused' | 'quiet' | 'offline';
+  id: 'offline' | 'setup' | 'queue' | 'companies' | 'transit' | 'search' | 'done' | 'idle' | 'nosource' | `wait:${string}`;
+  /** setup: a step still to take (amber), not a breakdown (bad, red) */
+  tone: 'busy' | 'bad' | 'setup' | 'paused' | 'quiet' | 'offline';
   text: string;
   /** For narrow screens */
   short: string;
@@ -69,18 +70,31 @@ export function transitImportText(t: TransitImport): { text: string; short: stri
 const line = (id: ActivityLine['id'], tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null,
   pulse = false, detail = text): ActivityLine => ({ id, tone, text, short, percent, pulse, detail });
 
-/** Nothing in progress: when the next search is */
+/** What is still to install, for «Stato» (the strip says it shorter) */
+const SETUP_DETAIL: Record<AiSetup, string> = {
+  'no-ollama': "L'AI non è ancora installata: manca Ollama, il programma che la fa funzionare (o non è aperto). Si installa da Impostazioni → «Modello AI».",
+  'no-model': "L'AI non è ancora installata: manca il modello che valuta gli annunci. Si scarica da Impostazioni → «Modello AI».",
+};
+
+/** Nothing in progress: when the next search is; none when every source is off (nothing will happen by itself) */
 function idleLine(a: Activity, clock: (iso: string) => string): ActivityLine {
-  const next = a.nextSearchAt ? clock(a.nextSearchAt) : null;
-  return line('idle', 'quiet', `Tutto aggiornato${next ? ` · prossima ricerca alle ${next}` : ''}`, 'Tutto aggiornato', null, false,
-    `Niente in corso.${next ? ` Prossima ricerca alle ${next}.` : ''}`);
+  if (!a.nextSearchAt) {
+    return line('nosource', 'setup', 'Nessuna fonte accesa: non cerco annunci', 'Nessuna fonte accesa', null, false,
+      'Nessuna fonte di annunci è accesa: Job Radar non cerca niente. Si accendono in Impostazioni → «Fonti degli annunci».');
+  }
+  const next = clock(a.nextSearchAt);
+  return line('idle', 'quiet', `Tutto aggiornato · prossima ricerca alle ${next}`, 'Tutto aggiornato', null, false,
+    `Niente in corso. Prossima ricerca alle ${next}.`);
 }
 
 /**
- * Everything happening, most important first, for «Stato». `clock` turns an ISO time into "15:40". Empty
- * before the first data arrives (nothing to say yet).
+ * Everything happening, most important first, for «Stato». `clock` turns an ISO time into "15:40"; `setup` is what
+ * is still to install before the AI works (the status's llm.setup): said first, in place of "the AI doesn't answer".
+ * Empty before the first data arrives (nothing to say yet).
  */
-export function activityLines(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine[] {
+export function activityLines(
+  a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string, setup: AiSetup | null = null,
+): ActivityLine[] {
   if (!a) return [];
   if (!connected) return [line('offline', 'offline', 'Non connesso: riprovo da solo')];
 
@@ -90,7 +104,11 @@ export function activityLines(a: Activity | undefined, connected: boolean, label
   const percent = !bar ? null : q.done >= q.total ? 100 : Math.min(99, Math.floor((q.done / q.total) * 100));
   const searching = a.searching.length ? sitesText(a.searching, labels) : '';
 
-  if (q.phase === 'llm-down') {
+  // Working means it was installed since the status was read: the live queue wins
+  if (setup && q.phase !== 'working') {
+    const waits = q.ready > 0 ? `: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}` : '';
+    lines.push(line('setup', 'setup', `L'AI non è ancora installata${waits}`, "L'AI non è ancora installata", null, false, SETUP_DETAIL[setup]));
+  } else if (q.phase === 'llm-down') {
     lines.push(line('queue', 'bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
       "L'AI non risponde: riprovo da solo", percent));
   } else if (q.phase === 'working') {
@@ -132,16 +150,21 @@ export function activityLines(a: Activity | undefined, connected: boolean, label
  * The strip's line: the most important thing happening (null before the first data). Postings waiting on
  * purpose are normal, not work: «Stato» lists them, the strip says all is up to date meanwhile.
  */
-export function activityLine(a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string): ActivityLine | null {
+export function activityLine(
+  a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string, setup: AiSetup | null = null,
+): ActivityLine | null {
   if (!a) return null;
-  return activityLines(a, connected, labels, clock).find((l) => l.tone !== 'paused') ?? idleLine(a, clock);
+  return activityLines(a, connected, labels, clock, setup).find((l) => l.tone !== 'paused') ?? idleLine(a, clock);
 }
 
+export type AiState = 'setup' | 'down' | 'working' | 'ready';
+
 /**
- * The AI as «Stato» and its tab show it: not answering, evaluating postings or ready. `phase` is the live
- * queue (pushed as it changes), `healthy` the last check of the status.
+ * The AI as «Stato» and its tab show it: still to install, not answering, evaluating postings or ready. `phase` is
+ * the live queue (pushed as it changes), `healthy` and `setup` the last check of the status.
  */
-export function aiState(phase: ActivityQueue['phase'] | undefined, healthy: boolean): 'down' | 'working' | 'ready' {
+export function aiState(phase: ActivityQueue['phase'] | undefined, healthy: boolean, setup: AiSetup | null = null): AiState {
+  if (setup && phase !== 'working') return 'setup';
   if (phase === 'llm-down' || !healthy) return 'down';
   return phase === 'working' ? 'working' : 'ready';
 }

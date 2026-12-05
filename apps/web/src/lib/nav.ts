@@ -3,6 +3,8 @@
 // header, with the two as sub-tabs. Each page keeps its own address and title.
 // No DOM here: tested in Node (apps/web/test).
 
+import type { AiState } from '../../../../shared/activity.ts';
+
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 /** The pages behind «Gestione» */
 export type ManageTab = 'settings' | 'status';
@@ -25,19 +27,30 @@ export const tabFromHash = (hash: string): Tab => TABS.find((t) => hashOf(t) ===
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 
 /**
- * Why «Gestione» and its «Stato» show a red dot: the AI can't be reached (the same rule as Stato's), or Stato
- * lists a problem. Never in the demo's screenshot view, which has no AI server.
+ * Why «Gestione» shows a dot: red when the AI can't be reached (the same rule as Stato's) or Stato lists a problem,
+ * amber for a step still to take: the AI to install, or every source switched off (nothing is searched). Never in the
+ * demo's screenshot view, which has no AI server.
  */
-export type Trouble = 'ai' | 'problems';
-export function troubleOf(aiDown: boolean, problems: number, screenshot: boolean): Trouble | null {
+export type Trouble = 'ai' | 'problems' | 'setup' | 'nosource';
+export function troubleOf(ai: AiState, problems: number, sourcesOn: boolean, screenshot: boolean): Trouble | null {
   if (screenshot) return null;
-  return aiDown ? 'ai' : problems > 0 ? 'problems' : null;
+  if (ai === 'down') return 'ai';
+  if (problems > 0) return 'problems';
+  if (ai === 'setup') return 'setup';
+  return sourcesOn ? null : 'nosource';
 }
-export const TROUBLE_TEXT: Record<Trouble, string> = { ai: 'AI non raggiungibile', problems: 'Qualcosa non funziona' };
+export const TROUBLE_TEXT: Record<Trouble, string> = {
+  ai: 'AI non raggiungibile', problems: 'Qualcosa non funziona', setup: 'AI da installare', nosource: 'Nessuna fonte accesa',
+};
+/** The dot's colour: red for a problem, amber for a step */
+export const troubleTone = (trouble: Trouble): 'bad' | 'mid' => (trouble === 'ai' || trouble === 'problems' ? 'bad' : 'mid');
 
 /**
- * The page «Gestione» opens: Stato while its red dot is on (that is where the problem is explained), else the
- * one of the two seen last on this page, else Impostazioni
+ * Where «Gestione» opens: Stato while its red dot is on (that is where the problem is explained), the place in
+ * Impostazioni where an amber step is taken, else the one of the two pages seen last, else Impostazioni
  */
-export const manageTarget = (trouble: Trouble | null, last: ManageTab | undefined): ManageTab =>
-  trouble ? 'status' : last ?? 'settings';
+export function manageTarget(trouble: Trouble | null, last: ManageTab | undefined): { tab: ManageTab; section?: 'modello' | 'fonti' } {
+  if (trouble === 'setup') return { tab: 'settings', section: 'modello' };
+  if (trouble === 'nosource') return { tab: 'settings', section: 'fonti' };
+  return { tab: trouble ? 'status' : last ?? 'settings' };
+}

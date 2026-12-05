@@ -4,7 +4,7 @@ import { release } from 'node:os';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { ModelChoice, ModelsState } from '../../../shared/types.ts';
+import type { AiSetup, ModelChoice, ModelsState } from '../../../shared/types.ts';
 import { config } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
 import { llmServer, ollamaAnswered, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull } from './llmServer.ts';
@@ -168,6 +168,18 @@ function freeGb(): number | null {
 /** Ollama's models listed again (null when it doesn't answer); nothing to do for llama-server's folder */
 async function refresh(): Promise<boolean> {
   return (await llmServer()) !== 'ollama' || (await ollamaModels()) !== null;
+}
+
+/**
+ * What is still to install before the AI can work, told apart from a breakdown: Ollama has never answered here, or
+ * there is no model to evaluate with (none in Ollama, no GGUF in models/). Null once set up, also while the AI is
+ * down (Ollama closed after it answered once, the llm container stopped), and with LLM_MODEL in .env (a server of
+ * one's own: its model is not ours to list).
+ */
+export async function aiSetup(): Promise<AiSetup | null> {
+  if (config.llm.model !== 'local') return null;
+  if ((await llmServer()) === 'ollama' && (await ollamaModels()) === null) return ollamaAnswered() ? null : 'no-ollama';
+  return aiModels().length > 0 ? null : 'no-model';
 }
 
 /**

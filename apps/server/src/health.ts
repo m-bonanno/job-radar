@@ -1,6 +1,6 @@
 import { QUIET_DAY_HOUR, TRUST_MIN } from '../../../shared/rules.ts';
 import { SOURCES } from '../../../shared/sources.ts';
-import type { Profile, SourceHealth } from '../../../shared/types.ts';
+import type { AiSetup, Profile, SourceHealth } from '../../../shared/types.ts';
 import { statfsSync } from 'node:fs';
 import { config } from './config.ts';
 import {
@@ -9,6 +9,7 @@ import {
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
+import { aiSetup } from './models.ts';
 import { offMessage, quietDayMessage, stoppedMessage } from './messages.ts';
 import { llmDownSince, sources } from './pipeline.ts';
 import { followUpDays } from './applications.ts';
@@ -171,8 +172,11 @@ function freeBytes(): number | null {
   }
 }
 
-/** What isn't working right now */
-export function currentProblems(now = Date.now()): Problem[] {
+/**
+ * What isn't working right now. `setup`: the AI is still to install (aiSetup), a step «Stato» shows apart, so its
+ * postings waiting are no breakdown.
+ */
+export function currentProblems(now = Date.now(), setup: AiSetup | null = null): Problem[] {
   const rows = new Map(sourceStatuses().map((r) => [r.source, r]));
   // Sources with a working search in the last day
   const working = sources.filter((s) => {
@@ -183,7 +187,7 @@ export function currentProblems(now = Date.now()): Problem[] {
     .map((s) => sourceProblem(s, rows.get(s.id), now, working.some((w) => w.id !== s.id)))
     .filter((p) => p !== undefined);
   const down = llmDownSince();
-  if (down !== null && now - down > 30 * MIN) {
+  if (down !== null && now - down > 30 * MIN && !setup) {
     const pending = pendingCount();
     problems.push({
       key: 'llm',
@@ -249,7 +253,7 @@ const warnChat = (): string | undefined => (telegramToken() ? telegramWarnChatId
  * when it comes back
  */
 export async function sendWarnings(now = Date.now()): Promise<void> {
-  const problems = currentProblems(now);
+  const problems = currentProblems(now, await aiSetup());
   const active = new Set(problems.map((p) => p.key));
   for (const key of [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), 'llm', 'backup', 'disk']) {
     if (!active.has(key)) setSetting(`health:${key}`, '');

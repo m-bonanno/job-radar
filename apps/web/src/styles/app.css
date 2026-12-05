@@ -23,9 +23,9 @@
 /* 'page' on Annunci and Profilo, 'true' on «Gestione» while one of its pages is open */
 .nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--amber); }
 .nav-item .icon { width: 18px; height: 18px; }
-.live { display: inline-flex; padding: 6px; }
-.live .dot { background: rgb(255 255 255 / 0.3); }
-.live.on .dot { background: var(--header-good); }
+/* The dot on «Gestione»: the header's own red (readable on the petrol band), amber for a step still to take */
+.topbar .dot.bad { background: var(--header-bad); }
+.topbar .dot.mid { background: var(--amber); }
 
 /* ---- the desktop app's window (#113): the header is its title bar ----
    Only where the app marked the page, <html data-desktop> (lib/desktopWindow.ts): in a browser none of this applies.
@@ -60,12 +60,14 @@ html[data-desktop='linux']:not([data-maximized])::after {
 }
 @media (max-width: 760px) {
   /* Two rows: the buttons beside the first, the tabs below across the whole width */
-  html[data-desktop] .topbar-inner { padding-left: var(--s4); padding-right: var(--s4); }
+  html[data-desktop] .topbar-inner { padding-left: var(--s4); padding-right: var(--window-buttons, var(--s4)); }
+  html[data-desktop] .nav {
+    width: calc(100% + var(--s4) + var(--window-buttons, var(--s4))); margin-right: calc(-1 * var(--window-buttons, var(--s4)));
+  }
   /* The brand takes what the first row leaves, the profile's menu narrower if needed */
   html[data-desktop] .brand { flex: 1 1 0; }
   html[data-desktop] .brand select { min-width: 0; }
   html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--s4)); }
-  html[data-desktop] .live { margin-right: calc(var(--window-buttons, var(--s4)) - var(--s4)); }
   .window-controls { height: 48px; }
 }
 
@@ -80,8 +82,8 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .activity-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .activity-text .short { display: none; }
 .activity-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--header-track); }
-/* Amber is work in progress; postings waiting on purpose keep the neutral track colour */
-.tone-busy .activity-dot { background: var(--amber); }
+/* Amber is work in progress or a step still to take; postings waiting on purpose keep the neutral track colour */
+.tone-busy .activity-dot, .tone-setup .activity-dot { background: var(--amber); }
 .tone-quiet .activity-dot { background: var(--header-good); }
 .tone-bad .activity-dot { background: var(--header-bad); }
 .activity-dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
@@ -590,7 +592,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .now-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .now { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--s2); font-size: var(--fs-sm); }
 .now .dot { align-self: center; }
-.now.tone-busy .dot { background: var(--amber); }
+.now.tone-busy .dot, .now.tone-setup .dot { background: var(--amber); }
 .now.tone-quiet .dot { background: var(--good); }
 .now.tone-bad .dot { background: var(--bad); }
 .now .dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
@@ -800,6 +802,11 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .problems h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--bad); }
 .problems ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s1); font-size: var(--fs-sm); }
 .all-good { margin: 0; display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
+/* «Da completare»: steps still to take (the AI to install, a source to switch on), each with its button */
+.steps { padding: var(--s3) var(--s4); border-radius: var(--radius-lg); background: var(--amber-soft); color: var(--text); }
+.steps h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--amber-text); }
+.steps ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+.steps .btn { margin-left: var(--s1); }
 .found-chats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .found-chats li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
 
@@ -826,7 +833,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .brand .logo { width: 28px; height: 28px; }
   .nav { order: 3; width: calc(100% + 2 * var(--s4)); margin: 0 calc(-1 * var(--s4)); overflow-x: auto; scrollbar-width: none; }
   .nav-item { flex: 1; justify-content: center; min-height: 44px; padding: 3px 8px 0; font-size: var(--fs-sm); }
-  .live { margin-left: auto; }
+  .topbar-inner > .account { margin-left: auto; }
   .card { grid-template-columns: 1fr; }
   .score { flex-direction: row; justify-content: flex-start; gap: var(--s2); padding: var(--s2) var(--s4); border-right: 0; border-bottom: 1px solid var(--border); }
   .score-num { font-size: 1.2rem; min-height: 0; }

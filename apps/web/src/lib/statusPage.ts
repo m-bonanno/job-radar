@@ -1,0 +1,95 @@
+import type { AiState } from '../../../../shared/activity.ts';
+import { isPrivateChat } from '../../../../shared/rules.ts';
+import type { AiSetup, Profile, Status } from '../api.ts';
+import type { SectionId, SectionTab } from './sections.ts';
+
+// «Stato»'s lines that need more than a label: the AI (still to install is a step, not a breakdown) and Telegram
+// (a profile with a chat of its own gets its alerts without the channel of Impostazioni). No DOM: tested in Node.
+
+/** Where a line's button takes the person */
+export interface StatusAction {
+  label: string;
+  tab: SectionTab;
+  section: SectionId;
+}
+
+export interface StatusLine {
+  /** The dot: good (green), mid (amber, a step to take), bad (red), '' (grey, off) */
+  tone: 'good' | 'mid' | 'bad' | '';
+  text: string;
+  action?: StatusAction;
+}
+
+const SETUP_TEXT: Record<AiSetup, string> = {
+  'no-ollama': 'Da installare: manca Ollama, il programma gratuito che fa funzionare l\'AI su questo computer (o non è aperto).',
+  'no-model': 'Da completare: manca il modello che valuta gli annunci.',
+};
+
+const AI_TEXT: Record<Exclude<AiState, 'setup'>, StatusLine> = {
+  down: { tone: 'bad', text: 'Non risponde: riprovo da solo' },
+  working: { tone: 'mid', text: 'Sta valutando gli annunci' },
+  ready: { tone: 'good', text: 'Pronta' },
+};
+
+/** The AI's line in «Stato», the same rule as the strip's (aiState) */
+export function aiLine(state: AiState, setup: AiSetup | null): StatusLine {
+  if (state === 'setup' && setup) {
+    return {
+      tone: 'mid', text: SETUP_TEXT[setup],
+      action: { label: setup === 'no-ollama' ? 'Installa l\'AI' : 'Scarica il modello', tab: 'settings', section: 'modello' },
+    };
+  }
+  return AI_TEXT[state === 'setup' ? 'down' : state];
+}
+
+const STEP_TEXT: Record<AiSetup, string> = {
+  'no-ollama': 'Manca Ollama, il programma gratuito che fa funzionare l\'AI su questo computer: senza AI gli annunci si trovano ma non si valutano.',
+  'no-model': 'Manca il modello dell\'AI: senza, gli annunci si trovano ma non si valutano.',
+};
+
+/**
+ * «Da completare» at the top of «Stato»: the steps still to take before Job Radar works, each with its button. Not
+ * problems (nothing broke): the AI to install, and every source switched off (nothing is searched).
+ */
+export function steps(state: AiState, setup: AiSetup | null, sourcesOn: boolean): StatusLine[] {
+  const list: StatusLine[] = [];
+  if (state === 'setup' && setup) list.push({ tone: 'mid', text: STEP_TEXT[setup], action: aiLine(state, setup).action });
+  if (!sourcesOn) {
+    list.push({
+      tone: 'mid', text: 'Nessuna fonte di annunci è accesa, quindi Job Radar non cerca niente.',
+      action: { label: 'Accendi una fonte', tab: 'settings', section: 'fonti' },
+    });
+  }
+  return list;
+}
+
+/**
+ * Telegram in «Stato», for the profile on screen: connected when its alerts have somewhere to go (its own chat or
+ * channel, else the channel of Impostazioni), and what is missing otherwise
+ */
+export function telegramLine(t: Status['telegram'], profile?: Pick<Profile, 'name' | 'notify'>): StatusLine {
+  if (!t.token) {
+    return {
+      tone: '', text: 'Non collegato: il bot che manda gli avvisi si crea in Impostazioni.',
+      action: { label: 'Collega Telegram', tab: 'settings', section: 'telegram' },
+    };
+  }
+  if (profile?.notify.chatId) {
+    return {
+      tone: 'good',
+      text: isPrivateChat(profile.notify.chatId)
+        ? `Collegato: gli avvisi di ${profile.name} arrivano nella chat privata con il bot.`
+        : `Collegato: gli avvisi di ${profile.name} arrivano nel canale scelto nel Profilo.`,
+    };
+  }
+  if (t.configured) return { tone: 'good', text: 'Collegato' };
+  return profile
+    ? {
+      tone: 'mid', text: `Il bot c'è, ma gli avvisi di ${profile.name} non hanno ancora dove arrivare.`,
+      action: { label: 'Scegli dove nel Profilo', tab: 'profile', section: 'avvisi' },
+    }
+    : {
+      tone: 'mid', text: 'Il bot c\'è, ma manca dove mandare gli avvisi.',
+      action: { label: 'Scegli il canale', tab: 'settings', section: 'telegram' },
+    };
+}

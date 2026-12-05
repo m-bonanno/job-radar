@@ -1,7 +1,7 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
-import { aiState } from '../../../shared/activity.ts';
+import { aiState, type ActivityLine } from '../../../shared/activity.ts';
 import { confirmLeave, hasUnsaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { TransitContext } from './lib/transit.ts';
@@ -112,11 +112,23 @@ export function App({ person = null, onPerson, onSignOut }: {
     [matches],
   );
   // The same rule as «Stato»: the live queue first, then the last check of the status
-  const aiDown = status !== undefined && aiState(activity?.queue.phase, status.llm.healthy) === 'down';
-  // The red dot on «Gestione» and on its «Stato»
-  const trouble = troubleOf(aiDown, status?.problems.length ?? 0, SHOT.static);
+  const setup = status?.llm.setup ?? null;
+  const ai = status ? aiState(activity?.queue.phase, status.llm.healthy, setup) : 'ready';
+  // The dot on «Gestione»: red for a problem, amber for a step (the AI to install, every source off)
+  const trouble = troubleOf(ai, status?.problems.length ?? 0, status?.sources.some((s) => s.enabled) ?? true, SHOT.static);
   // On one of its pages the gear keeps it, like any tab already open
-  const openManage = () => open(isManage(tab) ? tab : manageTarget(trouble, lastManage.current));
+  const openManage = () => {
+    if (isManage(tab)) return open(tab);
+    const target = manageTarget(trouble, lastManage.current);
+    if (target.section) go(target.tab, target.section);
+    else open(target.tab);
+  };
+  // The strip opens what its line is about: a step to take where it is taken, anything else in Stato
+  const openFromStrip = (line: ActivityLine['id']) => {
+    if (line === 'setup') go('settings', 'modello');
+    else if (line === 'nosource') go('settings', 'fonti');
+    else open('status');
+  };
   // The browser tab's title names the section on screen (on load, on a click and on a change of address)
   const tabLabel = TAB_LABEL[tab];
   useEffect(() => {
@@ -141,13 +153,9 @@ export function App({ person = null, onPerson, onSignOut }: {
         </div>
         <MainNav tab={tab} trouble={manage ? trouble : null} onOpen={open} onManage={manage ? openManage : undefined} />
         {person && onPerson && onSignOut && <AccountMenu person={person} onPerson={onPerson} onSignOut={onSignOut} />}
-        <span className={`live ${live ? 'on' : ''}`} title={live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}>
-          <span className="dot" aria-hidden="true" />
-          <span className="sr-only">{live ? 'Aggiornamento in tempo reale attivo' : 'Non connesso al server'}</span>
-        </span>
        </div>
        <WindowControls />
-       {!SHOT.static && <ActivityStrip activity={activity} live={live} onOpen={manage ? () => open('status') : undefined} />}
+       {!SHOT.static && <ActivityStrip activity={activity} live={live} setup={setup} onOpen={manage ? openFromStrip : undefined} />}
       </header>
 
       <div className="app">
@@ -207,7 +215,7 @@ export function App({ person = null, onPerson, onSignOut }: {
             }} />
         ) : (
           <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profiles?.length ?? 0}
-            onRefresh={loadStatus} go={(t) => setTab(t)} />
+            onRefresh={loadStatus} go={go} />
         )}
       </main>
       </TransitContext.Provider>
