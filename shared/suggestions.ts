@@ -74,9 +74,9 @@ export interface ExcludePreset {
  */
 export const EXCLUDE_PRESETS: ExcludePreset[] = [
   { word: 'porta a porta', why: 'Vendita andando di casa in casa.' },
-  { word: 'provvigion*', why: 'Paga legata a quanto vendi. Scarta anche "fisso + provvigioni".' },
-  { word: 'solo provvigioni', why: 'Solo provvigioni, senza fisso: più mirato di "provvigion*".' },
-  { word: 'partita iva', why: 'Ti fanno aprire la partita IVA: niente stipendio, tasse e contributi a carico tuo. Scarta anche "non serve partita IVA".' },
+  { word: 'provvigion*', why: 'Paga legata a quanto vendi. Scarta anche «fisso + provvigioni».' },
+  { word: 'solo provvigioni', why: 'Solo provvigioni, senza fisso: più mirato di «provvigion*».' },
+  { word: 'partita iva', why: 'Ti fanno aprire la partita IVA: niente stipendio, tasse e contributi a carico tuo. Scarta anche «non serve partita IVA».' },
   { word: 'agente di commercio', why: 'Lavoro da agente, pagato a provvigione.' },
   { word: 'enasarco', why: 'La cassa degli agenti di commercio: indica un lavoro da agente.' },
   { word: 'vendita telefonica', why: 'Telefonare a sconosciuti per vendere.' },
@@ -87,7 +87,7 @@ export const EXCLUDE_PRESETS: ExcludePreset[] = [
   { word: 'tirocin*', why: 'Tirocinio: un rimborso spese al posto dello stipendio.' },
   { word: 'garanzia giovani', why: 'Riservati a chi ha meno di 30 anni.' },
   { word: 'automunit*', why: 'Serve un\'auto tua (utile se ti muovi con i mezzi pubblici).' },
-  { word: 'notturn*', why: 'Lavoro di notte. Scarta anche "niente turni notturni".' },
+  { word: 'notturn*', why: 'Lavoro di notte. Scarta anche «niente turni notturni».' },
 ];
 
 /** Words too generic to say two job names are related ("addetta vendite" vs "addetta pulizie") */
