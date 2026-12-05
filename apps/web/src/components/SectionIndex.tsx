@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { pageScroller } from '../lib/desktopWindow.ts';
 import { revealSection } from '../lib/reveal.ts';
 import { currentSection, type IndexEntry, type SectionId } from '../lib/sections.ts';
 
@@ -27,7 +28,8 @@ export function SectionIndex(props: { entries: IndexEntry[]; label: string }) {
         const el = document.getElementById(e.id);
         return el ? [{ id: e.id, top: el.getBoundingClientRect().top }] : [];
       });
-      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const page = pageScroller();
+      const atEnd = page.scrollTop + page.clientHeight >= page.scrollHeight - 2;
       setCurrent(currentSection(tops, line, atEnd ? { bottom: window.innerHeight, picked: picked.current } : undefined));
     };
     const later = () => {
@@ -37,11 +39,13 @@ export function SectionIndex(props: { entries: IndexEntry[]; label: string }) {
       picked.current = undefined;
     };
     measure();
-    window.addEventListener('scroll', later, { passive: true });
+    // The document's scroll, or the box's under the header in the app's window (a box's scroll reaches the document
+    // only on the way down: capture)
+    document.addEventListener('scroll', later, { capture: true, passive: true });
     window.addEventListener('resize', later);
     for (const e of ['wheel', 'touchmove', 'keydown'] as const) window.addEventListener(e, byHand, { passive: true });
     return () => {
-      window.removeEventListener('scroll', later);
+      document.removeEventListener('scroll', later, { capture: true });
       window.removeEventListener('resize', later);
       for (const e of ['wheel', 'touchmove', 'keydown'] as const) window.removeEventListener(e, byHand);
       if (frame) cancelAnimationFrame(frame);

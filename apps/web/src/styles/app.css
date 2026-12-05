@@ -38,6 +38,21 @@
 html[data-desktop='mac'] { --window-lights: 84px; }
 html[data-desktop='windows'], html[data-desktop='linux'] { --window-buttons: 138px; }
 html[data-desktop] .topbar { position: sticky; -webkit-user-select: none; user-select: none; cursor: default; }
+/* Only the box under the header scrolls (#163): a page that scrolls as a whole puts its scroll bar beside the header
+   (classic scroll bars, as WebView2's), and «Chiudi» off the window's corner. Not on «Chi sei?», which has no header
+   and scrolls as in a browser. The box keeps the room of its scroll bar, as the page does in a browser (base.css),
+   and holds what is placed in it (relative), so nothing hidden for screen readers makes the window itself scroll */
+html[data-desktop]:has(#root > .scroller) { height: 100%; overflow: hidden; scrollbar-gutter: auto; }
+html[data-desktop] body:has(#root > .scroller) { height: 100%; }
+html[data-desktop] #root:has(> .scroller) { display: flex; flex-direction: column; height: 100%; }
+html[data-desktop] #root > .topbar { flex: none; }
+html[data-desktop] .scroller {
+  position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; scroll-padding-top: var(--s3);
+}
+html[data-desktop] .scroller:has(.savebar) { scroll-padding-bottom: 80px; }
+@media (max-width: 999px) {
+  html[data-desktop] .scroller:has(.section-index) { scroll-padding-top: 64px; }
+}
 /* The column (--content-w, centred) keeps clear of the buttons when the window is too narrow for both */
 html[data-desktop] .topbar-inner {
   padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - var(--content-w)) / 2)));
@@ -77,6 +92,10 @@ html[data-desktop='linux']:not([data-maximized])::after {
 
 /* Activity strip under the header: one line, always the same height */
 .activity { border-top: 1px solid rgb(255 255 255 / 0.08); min-height: var(--strip-h); }
+/* In the app's window the header is the title bar: the strip, a button that opens Stato, has a darker surface of its
+   own (its sides still move the window, ActivityStrip) and lights up under the pointer, as the window's buttons do */
+html[data-desktop] .activity { background: rgb(0 0 0 / 0.18); }
+html[data-desktop] button.activity-inner:hover { background: rgb(255 255 255 / 0.06); }
 .activity-inner {
   display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: var(--content-w); height: var(--strip-h); margin: 0 auto;
   padding: 0 var(--s5); background: none; border: 0; border-radius: 0; color: var(--header-muted);
@@ -462,8 +481,12 @@ a.source-tag .icon { width: 12px; height: 12px; }
 /* The index of a long page (Impostazioni, #164): on a wide screen a column beside the sections, past the page's
    --content-w into the margin; otherwise a row of chips pinned under the header (its band, the strip and its line) */
 .indexed { display: grid; grid-template-columns: 720px 160px; column-gap: var(--s5); }
+/* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
+   under the header scrolls */
+:root { --pinned: calc(var(--header-h) + var(--strip-h) + 1px); }
+html[data-desktop] { --pinned: 0px; }
 .indexed > .page { grid-row: 1; grid-column: 1; }
-.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(var(--header-h) + var(--strip-h) + 1px + var(--s4)); margin-top: var(--s5); }
+.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(var(--pinned) + var(--s4)); margin-top: var(--s5); }
 .section-index ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .section-index button {
   display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); background: none;
@@ -474,7 +497,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 @media (max-width: 999px) {
   .indexed { display: block; }
   .section-index {
-    position: sticky; top: calc(var(--header-h) + var(--strip-h) + 1px); z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
+    position: sticky; top: var(--pinned); z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
     background: var(--bg);
   }
   .section-index ul { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }

@@ -23,7 +23,8 @@ is in Italian: words in «» are the ones on the screen.
   the guide's last screen says so too. Links to other sites open in
   the browser, and «Esporta salvati e candidature (CSV)» saves the file in the Downloads folder, with a message that
   says where. The header is the window's title bar: drag it to move the window, double-click it to make it fill the
-  screen; on Windows and Linux its right end has «Riduci a icona», «Ingrandisci» (or «Ripristina») and «Chiudi».
+  screen; on Windows and Linux its right end has «Riduci a icona», «Ingrandisci» (or «Ripristina») and «Chiudi». The
+  darker line under it says what Job Radar is doing (admins open Stato from it); only the page below scrolls.
 
 ## Getting started
 

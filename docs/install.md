@@ -74,7 +74,8 @@ stay a week among that run's artifacts.
   on a Mac, WebKitGTK on Linux (a dependency of the `.deb`, inside the AppImage). If the window can't be made, the
   page opens in the browser instead. The window has no title bar of the system's: the page's header is it, with the
   Mac's three buttons at its left, or, on Windows and Linux, the page's own buttons at its right (in the theme of
-  Impostazioni → Aspetto); the header moves the window, and on Windows and Linux the window's edges resize it. The
+  Impostazioni → Aspetto); the header moves the window, and on Windows and Linux the window's edges resize it. Only the
+  page under the header scrolls, so «Chiudi» stays in the window's corner. The
   text grows and shrinks as in a browser: Ctrl + and Ctrl − (Cmd on a Mac), or Ctrl and the mouse wheel; Ctrl 0 goes
   back to normal. The page also follows the text size chosen in the system.
 - **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install

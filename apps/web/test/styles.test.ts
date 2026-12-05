@@ -80,3 +80,23 @@ describe('the small parts every page repeats (#167)', () => {
     assert.match(app, /<div className="banner info" role="status">\s*<span>Connessione con Job Radar persa/);
   });
 });
+
+describe('the desktop app\'s window (#163)', () => {
+  it('scrolls only the box under the header, which holds what is placed in it, so the header reaches the edge', () => {
+    assert.match(rule('html[data-desktop]:has(#root > .scroller)'), /overflow: hidden/);
+    assert.match(rule('html[data-desktop] .scroller'), /overflow: hidden auto/);
+    assert.match(rule('html[data-desktop] .scroller'), /position: relative/);
+    assert.match(rule('html[data-desktop] .scroller'), /scrollbar-gutter: stable/);
+  });
+
+  it('pins the sections\' index under what is pinned over the page, nothing in the window', () => {
+    assert.match(rule(':root'), /--pinned: calc\(var\(--header-h\) \+ var\(--strip-h\) \+ 1px\)/);
+    assert.match(rule('html[data-desktop]'), /--pinned: 0px/);
+    assert.match(rule('.section-index'), /top: calc\(var\(--pinned\) \+ var\(--s4\)\)/);
+    assert.equal(css.match(/var\(--header-h\) \+ var\(--strip-h\)/g)?.length, 1, 'the header\'s height counted once, in --pinned');
+  });
+
+  it('gives the strip under the title bar a surface of its own', () => {
+    assert.match(rule('html[data-desktop] .activity'), /background:/);
+  });
+});
