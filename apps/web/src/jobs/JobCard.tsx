@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
-import { ScoreRing } from '../components/ScoreRing.tsx';
+import { ScoreRing, scoreSpoken } from '../components/ScoreRing.tsx';
 import { TechDetails } from '../components/Status.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { deadlineTag, expiredTag } from '../lib/expiry.ts';
@@ -160,6 +160,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
               <a href={m.url} target="_blank" rel="noreferrer" onClick={() => setVisited(true)} onAuxClick={() => setVisited(true)}>{displayTitle(m.title)}</a>
             ) : displayTitle(m.title)}
           </h3>
+          {/* The score column, as screen readers hear it: after the title, where a move by headings lands (#166) */}
+          <span className="sr-only">{scoreSpoken(m, now)}</span>
           <span className="card-meta">
             {expired && <span className="expired-tag" title={expired.title}>{expired.text}</span>}
             {deadline && <span className="deadline-tag" title={deadline.title}>{deadline.text}</span>}

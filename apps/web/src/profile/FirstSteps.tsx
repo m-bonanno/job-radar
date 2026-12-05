@@ -40,10 +40,13 @@ export function FirstSteps(props: {
     setMoving(false);
     if (ok) onStep(index + 1);
   };
-  // Each screen starts at the top (the AI's is long). A block: scrollTo returns a promise in newer browsers, which
-  // React would take for the cleanup
+  // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
+  // keyboard goes on from there rather than from «Avanti» at the bottom (#166). A block: scrollTo returns a promise
+  // in newer browsers, which React would take for the cleanup
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
   }, [index]);
 
   return (
@@ -56,7 +59,7 @@ export function FirstSteps(props: {
         <ol className="fs-dots" aria-hidden="true">
           {steps.map((s, i) => <li key={s.id} className={i === index ? 'now' : i < index ? 'past' : ''} />)}
         </ol>
-        <h2>{current.title}</h2>
+        <h2 ref={title} tabIndex={-1}>{current.title}</h2>
         <p className="hint">{current.intro}</p>
         {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} />}
         {current.id === 'ai' && (

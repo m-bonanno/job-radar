@@ -330,9 +330,11 @@ export function ProfileView(props: {
                 <button type="button" className="btn" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</button>
               </div>
             ) : (
-              <div>
-                <button type="button" className="btn" disabled={dirty} title={dirty ? 'Salva prima le modifiche' : undefined}
+              <div className="add-row">
+                <button type="button" className="btn" disabled={dirty} aria-describedby={dirty ? 'rescore-why' : undefined}
                   ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta gli annunci</button>
+                {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
+                {dirty && <small className="hint" id="rescore-why">Prima salva le modifiche del profilo.</small>}
               </div>
             )}
             <StatusText msg={rescore.msg} />

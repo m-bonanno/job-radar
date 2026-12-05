@@ -871,6 +871,10 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .reason-chip { min-height: 40px; }
   .suggestion { min-height: 44px; }
   .brand select { min-height: 40px; }
+  /* A link on its own (not inside a sentence) is a button for a finger too (#166): «Perché?», «Chiudi», «Altri
+     suggerimenti», «Togli il voto» */
+  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer) > button.link { min-height: 44px; }
+  .fs-head { align-items: center; }
   .card-head { flex-direction: column; gap: 2px; }
   /* Its tags (a last day to apply, «Nuovo», the source, when) wrap between them rather than run off the card */
   .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }

@@ -32,14 +32,15 @@ function ShiftFields(props: { shifts: Shifts; onChange: (s: Shifts) => void }) {
   const row = (key: keyof Shifts, label: string) => {
     const s: Shift = shifts[key];
     const set = (patch: Partial<Shift>) => onChange({ fullTime: shifts.fullTime, partTime: shifts.partTime, [key]: { ...s, ...patch } });
+    // One group per kind of job: «Entrata» and «Uscita» are said with it (#166)
     return (
-      <div className="field">
-        <span>{label}</span>
+      <fieldset className="field">
+        <legend>{label}</legend>
         <div className="add-row">
           <label className="time-field">Entrata <input type="time" value={s.start} required onChange={(e) => set({ start: e.target.value })} /></label>
           <label className="time-field">Uscita <input type="time" value={s.end} required onChange={(e) => set({ end: e.target.value })} /></label>
         </div>
-      </div>
+      </fieldset>
     );
   };
   return (
