@@ -12,7 +12,8 @@ import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
-import type { Go } from '../lib/sections.ts';
+import { SectionIndex } from '../components/SectionIndex.tsx';
+import { settingsIndex, type Go } from '../lib/sections.ts';
 
 /** «qui», «nel file .env», or both when the parts of a key come from different places */
 function whereText(sources: SettingSource[]): string {
@@ -132,7 +133,7 @@ function SecretField(props: {
 /** Light or dark for this device: the same field as in the account menu */
 function ThemeChoice() {
   return (
-    <div className="section">
+    <div className="section" id="aspetto">
       <h2>Aspetto</h2>
       <ThemeField />
     </div>
@@ -285,6 +286,8 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
   if (!settings) return <p className="empty">Caricamento…</p>;
 
   return (
+    <div className="indexed">
+    <SectionIndex entries={settingsIndex(Boolean(props.me))} label="Sezioni di Impostazioni" />
     <section className="page" aria-label="Impostazioni">
       <div className="section" id="modello">
         <h2>Modello AI</h2>
@@ -434,7 +437,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
         <HouseholdAiSettings />
       </div>
 
-      <div className="section">
+      <div className="section" id="aziende">
         <h2>Informazioni sulle aziende</h2>
         <p className="hint">
           Per ogni azienda Job Radar cerca il suo sito (dall'email o dai link dell'annuncio) e la pagina di Wikipedia;
@@ -480,7 +483,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
         <BusSettings go={go} />
       </div>
 
-      <div className="section">
+      <div className="section" id="telefono">
         <h2>Dal telefono</h2>
         {lanUrls.length ? (
           <>
@@ -506,6 +509,7 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
 
       <ThemeChoice />
     </section>
+    </div>
   );
 }
 

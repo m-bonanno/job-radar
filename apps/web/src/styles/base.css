@@ -4,6 +4,13 @@ html { scrollbar-gutter: stable; }
 @media (min-width: 761px) {
   html { scroll-padding-top: 108px; }
 }
+/* …and the row of the page's sections pinned under it, where it isn't a column beside them (Impostazioni) */
+@media (min-width: 761px) and (max-width: 999px) {
+  html:has(.section-index) { scroll-padding-top: 160px; }
+}
+@media (max-width: 760px) {
+  html:has(.section-index) { scroll-padding-top: 64px; }
+}
 html:has(.savebar) { scroll-padding-bottom: 80px; }
 body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
