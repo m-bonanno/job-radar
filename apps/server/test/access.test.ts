@@ -6,7 +6,7 @@ import Fastify from 'fastify';
 process.env.PORT = '4317';
 process.env.UI_PASSWORD = 'prova-segreta';
 process.env.ALLOWED_HOSTS = 'pc.tail1234.ts.net';
-const { accessHook, lanAddresses } = await import('../src/access.ts');
+const { accessHook, lanAddresses, lastForwardedFor } = await import('../src/access.ts');
 
 const app = Fastify();
 app.addHook('onRequest', accessHook);
@@ -140,5 +140,21 @@ describe('the addresses for a phone on the same Wi-Fi', () => {
       Ethernet: [card('172.20.10.5')],
       eth1: [card('8.8.4.4')],
     }), ['192.168.1.20', '10.0.0.7', '172.20.10.5']);
+  });
+});
+
+describe('the Forwarded header (RFC 7239)', () => {
+  it('takes the last for=, the one the nearest proxy added, quoted or not', () => {
+    assert.equal(lastForwardedFor('for=192.0.2.60;proto=http;by=203.0.113.43'), '192.0.2.60');
+    assert.equal(lastForwardedFor('for=192.0.2.43, for="[2001:db8:cafe::17]:4711"'), '[2001:db8:cafe::17]:4711');
+    assert.equal(lastForwardedFor('proto=https; For=100.64.0.7'), '100.64.0.7');
+    assert.equal(lastForwardedFor(undefined), '');
+    assert.equal(lastForwardedFor('by=203.0.113.43'), '');
+  });
+
+  it('stays quick on a header made to be slow (CodeQL #1)', () => {
+    const start = performance.now();
+    lastForwardedFor(`for=${'for=!'.repeat(3000)}`);
+    assert.ok(performance.now() - start < 50);
   });
 });

@@ -50,18 +50,19 @@ export function throttle(minMs: number, jitterMs = 0): () => Promise<void> {
   };
 }
 
-/** Strip HTML tags and decode the few entities job APIs actually send */
+/** The few entities job APIs actually send */
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'" };
+
+/**
+ * Strip HTML tags and decode those entities, in one pass ("&amp;lt;" is the text "&lt;"). The result is plain text:
+ * the page shows it as text and Telegram's messages escape it (`esc` in messages.ts)
+ */
 export function stripHtml(html: string | undefined): string | undefined {
   if (!html) return undefined;
   return html
     .replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&(nbsp|amp|lt|gt|quot|#39|#x27);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n')
     .trim();

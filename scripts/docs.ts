@@ -201,8 +201,9 @@ export function registeredRoutes(dir = ROUTES_DIR): RegisteredRoute[] {
   return out;
 }
 
-/** A table cell: one line, pipes escaped */
-const cell = (text: string) => oneLine(text).replace(/\|/g, '\\|') || '—';
+/** A table cell: one line, backslashes and pipes escaped */
+const cell = (text: string) => oneLine(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|') || '—';
+/** Inside a code span a backslash stays as it is: only the pipes, which would end the cell */
 const code = (text: string) => (text ? `\`${text.replace(/\|/g, '\\|')}\`` : '—');
 
 function renderApi(): Record<string, string> {
