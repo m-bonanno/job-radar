@@ -17,7 +17,8 @@ export interface FirstStep {
 const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
   cv: {
     title: 'Il curriculum',
-    intro: "L'AI legge il CV per capire quanto ogni annuncio è adatto. Carica il PDF: resta solo su questo computer.",
+    intro: "L'AI legge il CV per capire quanto ogni annuncio è adatto. Caricalo in PDF (se è in Word: File → Salva con "
+      + 'nome → PDF). Resta solo su questo computer.',
   },
   ai: {
     title: "L'AI che valuta gli annunci",
@@ -35,8 +36,8 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
   },
   done: {
     title: 'Fatto',
-    intro: "Job Radar cerca gli annunci da solo, più volte al giorno, e l'AI li valuta uno per uno: li trovi in Annunci. "
-      + 'Tutto il resto (zone, orari, parole da escludere) si cambia quando vuoi nella scheda Profilo.',
+    intro: "Job Radar cerca gli annunci da solo, più volte al giorno, e li trovi in Annunci, valutati dall'AI appena è "
+      + 'pronta. Tutto il resto (zone, orari, parole da escludere) si cambia quando vuoi nella scheda Profilo.',
   },
 };
 

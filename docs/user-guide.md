@@ -27,8 +27,14 @@ is in Italian: words in «» are the ones on the screen.
 what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
 model; only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
 (Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). Every screen has
-«Avanti», done or not, and «Chiudi» leaves the guide; the last screen, «Fatto», shows what is still open. «Fai i
-primi passi guidati» in «Per iniziare» opens it again.
+«Avanti», done or not (an address typed and not saved yet is saved first), and «Chiudi» leaves the guide; the last
+screen, «Fatto», shows what is still open. «Fai i primi passi guidati» in «Per iniziare» opens it again.
+
+The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
+cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
+Impostazioni» for whoever manages Job Radar; a member is told to ask them). It says the same when every posting is
+below the minimum score or looks doubtful: those are counted under it, each with «mostra». «Nessun annuncio con questi
+filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
 Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»

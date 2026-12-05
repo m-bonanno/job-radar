@@ -46,6 +46,9 @@ export const isRunning = (id: SourceId) => running.has(id);
 
 export async function pollSource(source: Source): Promise<void> {
   if (!source.enabled() || running.has(source.id)) return;
+  // Nobody to search for (a new install before its first profile): not a run, so the first profile's search isn't
+  // put off by a whole interval (pollForNewProfile starts it at once)
+  if (listProfiles().length === 0) return;
   running.add(source.id);
   broadcast('status', {});
   pushActivity();
@@ -263,6 +266,15 @@ export function triggerPoll(source: Source): PollSkip | undefined {
   }
   void pollSource(source);
   return undefined;
+}
+
+/**
+ * A profile just created gets its first search at once, instead of at the next round of each source (up to an hour
+ * later). Only in the running server: buildApp() alone, as in the tests, starts no searches
+ */
+export function pollForNewProfile(): void {
+  if (loops.size === 0) return;
+  for (const source of sources) if (source.enabled()) triggerPoll(source);
 }
 
 /**

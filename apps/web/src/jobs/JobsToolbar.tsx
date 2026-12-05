@@ -44,6 +44,8 @@ export function JobsToolbar(props: {
   /** The quick filters on, how many jobs of the list each keeps (once known), and a change to them */
   quick: readonly QuickFilter[];
   quickCounts: Record<QuickFilter, number> | undefined;
+  /** False hides the quick filters: no posting yet to filter (a new profile), only zeros to show */
+  quickShown?: boolean;
   onQuick: (on: QuickFilter[]) => void;
   /** At the end of the search row («Aggiungi») */
   children?: ReactNode;
@@ -170,7 +172,7 @@ export function JobsToolbar(props: {
       </div>
 
       {/* Not inside Filtri: always in view */}
-      <QuickFilters on={props.quick} counts={props.quickCounts} onChange={props.onQuick} />
+      {props.quickShown !== false && <QuickFilters on={props.quick} counts={props.quickCounts} onChange={props.onQuick} />}
     </div>
   );
 }

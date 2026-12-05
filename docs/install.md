@@ -17,7 +17,7 @@ attaches its installers to the [releases page](https://github.com/m-bonanno/job-
 | System | File | Installing |
 |---|---|---|
 | Windows 10 or 11 | `Job-Radar-X.Y.Z-Windows.exe` | Open it. It installs for the current user, without administrator rights. |
-| Mac with Apple Silicon (M1 or later), macOS 11 or later | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications. |
+| Mac with Apple Silicon (M1 or later), macOS 11 or later; macOS 14 for the AI on the computer (Ollama) | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications. |
 | Ubuntu, Debian, Mint, Pop!_OS | `Job-Radar-X.Y.Z-Linux.deb` | `sudo apt install ./Job-Radar-X.Y.Z-Linux.deb` |
 | Other Linux (x86-64) | `Job-Radar-X.Y.Z-Linux.AppImage` | `chmod +x` the file, then open it. |
 

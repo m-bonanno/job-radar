@@ -9,7 +9,7 @@ import { homeCoords, locateHome, pinHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
 import { log } from '../log.ts';
 import { addManualJob } from '../manual.ts';
-import { notifyKey, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
+import { notifyKey, pollForNewProfile, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
@@ -27,6 +27,8 @@ export function profileRoutes(app: FastifyInstance): void {
     if (typeof profile === 'string') return reply.code(400).send({ error: profile });
     // Signed in (AUTH_MODE=household): the profile is the person's who made it
     if (req.person) setOwner(profile.id, req.person.id);
+    // Its first search now, so «Da vedere» fills within minutes instead of at the sources' next round
+    pollForNewProfile();
     return profile;
   });
 
