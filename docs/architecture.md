@@ -69,7 +69,7 @@ then:
 | Telegram buttons and commands | `pollButtons` (`bot.ts`) | Long polling (`getUpdates`): no public address needed; also while a private chat's link waits to be tapped |
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
-| Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
+| Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy; bus minutes worked out again where they changed, yielding between rows |
 | Newer version | `startUpdateChecks` (`updates.ts`) | Hourly, from 3 minutes after the start: GitHub asked for the latest release a day after the last answer, 6 hours after none (off with `UPDATE_CHECK=false`); the Monday line goes with the health checks |
 | Bus timetables | `startTransitFeeds` (`transit/feedImport.ts`) | Every 6 hours, from 2 minutes after the start, only with feeds chosen in Impostazioni → «Autobus»: asked for again once a week (only a newer version is downloaded) and read again; read again from the files kept here when a home moved |
 | Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day; the closed ones and the ones past their last day to apply go to «Scaduti» |
