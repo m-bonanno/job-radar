@@ -13,7 +13,13 @@ answer within a week; fixes are released as a new version and credited if you wi
 
 - The web UI listens on `127.0.0.1` by default. With `HOST=0.0.0.0` other devices on the network
   must use `UI_PASSWORD` (HTTP Basic, with a lockout after repeated wrong passwords); without one the app
-  doesn't start, and `scripts/start.sh` stops before starting anything. The script also refuses to run as
+  doesn't start, and `scripts/start.sh` stops before starting anything. A password shorter than 10 characters
+  still lets it start (a household may already use it), but the log warns and Stato asks for a longer one. Wrong
+  passwords lock out the address after 5 in 10 minutes, every proxied request after 20, and every other device
+  after 50, whatever addresses a guesser uses; this computer is never locked out.
+- Every account of the computer reaches `127.0.0.1`: on a computer shared by several accounts, any of them opens
+  Job Radar without the password (with `AUTH_MODE=household`, as any person who has no PIN). Use household
+  sign-in with PINs there, or keep Job Radar on a computer of your own. The script also refuses to run as
   root, and the containers run as the user who installed Job Radar, without Linux capabilities.
 - `HOST=0.0.0.0` serves plain HTTP on every network of the computer, VPN tunnels included: on the Wi-Fi the
   password and the pages can be read by others there, and Impostazioni → Dal telefono says so (its addresses
@@ -33,7 +39,8 @@ answer within a week; fixes are released as a new version and credited if you wi
   «Persone». Each person reaches only their own profiles (admins also the ones that are nobody's): every route
   that names a profile, in its path, query or body, answers 404 for someone else's (`tenancy.ts`, one check for
   the whole app, and a test that calls every route as another person); lists and live events are filtered the
-  same way, and a live stream closes when its session ends. PINs of 4-8
+  same way, and a live stream closes when its session ends. Of the Telegram chats the bot has seen, a member
+  gets the channels and groups and only their own profile's private chat (a private chat's title is a name). PINs of 4-8
   digits are short on purpose: they tell people apart inside a home, behind the household's password, and are
   not meant to stop someone who already knows it from trying them slowly.
 - Writes require a JSON body and a matching `Origin`; the `Host` header is checked against the

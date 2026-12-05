@@ -3,6 +3,7 @@ import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { skippedText } from '../lib/constants.ts';
 import { TransitContext } from '../lib/transit.ts';
@@ -19,6 +20,7 @@ import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.
 import { TravelSettings } from './TravelSettings.tsx';
 import { useDirty } from '../lib/dirty.ts';
 import { homeText } from '../lib/firstSteps.ts';
+import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints.ts';
 import type { Go } from '../lib/sections.ts';
 import { DEFAULT_COMMUTE, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
 
@@ -82,6 +84,8 @@ export function ProfileView(props: {
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
+  // The hints say where the CV and the notes go: this computer, or Claude on the internet (#168)
+  const cloud = useCloudAi(profile.id);
   const transit = useContext(TransitContext);
   const saving = useAction(6000);
   const rescore = useAction();
@@ -131,7 +135,7 @@ export function ProfileView(props: {
 
       <div className="section" id="curriculum">
         <h2>Curriculum</h2>
-        <p className="hint">L'AI legge il CV per capire quanto ogni annuncio è adatto. Resta solo su questo computer.</p>
+        <p className="hint">{cvHint(cloud)}</p>
         <CvFiles profile={profile} onChange={(p) => {
           onSaved(p);
           setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
@@ -139,10 +143,7 @@ export function ProfileView(props: {
         }} />
         <div className="field">
           <span>Anno di nascita (facoltativo)</span>
-          <small className="hint">
-            Serve per l'apprendistato: si può fare solo fino a 29 anni, a ogni età solo per chi prende la NASpI. Resta su
-            questo computer.
-          </small>
+          <small className="hint">{birthYearHint(cloud)}</small>
           <div className="add-row">
             <input type="number" className="narrow" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990"
               aria-label="Anno di nascita" value={draft.birthYear ?? ''}
@@ -215,7 +216,7 @@ export function ProfileView(props: {
         </div>
         <label className="field">
           <span>Cosa ti interessa e cosa no</span>
-          <small className="hint">Scrivilo con parole tue: l'AI ne tiene conto nel punteggio. Resta su questo computer.</small>
+          <small className="hint">{notesHint(cloud)}</small>
           <textarea rows={5} value={draft.notes} maxLength={LIMITS.notes}
             placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
             onChange={(e) => set('notes', e.target.value)} />
@@ -228,7 +229,7 @@ export function ProfileView(props: {
         <h2>Dove</h2>
         <label className="field">
           <span>Indirizzo di casa</span>
-          <small className="hint">Serve a calcolare la distanza dagli annunci. L'indirizzo viene cercato una sola volta su OpenStreetMap; la posizione trovata resta su questo computer.</small>
+          <small className="hint">Serve a calcolare la distanza dagli annunci. {HOME_HINT}</small>
           <input type="text" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address"
             placeholder="Via Roma 12, 20121 Milano"
             // The same address as saved keeps its position; a new one is looked up on save
