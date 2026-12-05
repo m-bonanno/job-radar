@@ -90,7 +90,8 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   font-family: var(--font-sans);
-  font-size: 16px;
+  /* The size chosen in the browser or the system (16px unless changed): the --fs-* sizes are in rem, so they follow */
+  font-size: 100%;
   line-height: 1.5;
 }
 

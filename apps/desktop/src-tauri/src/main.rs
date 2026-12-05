@@ -67,13 +67,15 @@ const REOPEN_MARK: &str = "reopen-window";
 /// What the page in the window may ask of the shell, and nothing more: its header is the window's title bar, so it
 /// moves the window (Tauri's drag region, a double click maximises or restores it) and, on Windows and Linux, has the
 /// buttons to minimise, maximise or restore and close it (closing hides it, as ever)
-const WINDOW_PERMISSIONS: [&str; 6] = [
+const WINDOW_PERMISSIONS: [&str; 7] = [
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-is-maximized",
     "core:window:allow-close",
+    // Ctrl/Cmd + and − (and the wheel with Ctrl) enlarge the text: on a Mac and on Linux Tauri does it from the page
+    "core:webview:allow-set-webview-zoom",
 ];
 /// Where the Mac's three buttons sit, over the page's header (60 pixels high): the page leaves them room
 #[cfg(target_os = "macos")]
@@ -93,6 +95,8 @@ struct Server {
     updating: AtomicBool,
     /// Set while the window is being made: a second «Apri» waits for it
     opening: AtomicBool,
+    /// Set when the window was asked for before the server answered (the tray, a second launch): opened once it does
+    wanted: AtomicBool,
     home: PathBuf,
     log: PathBuf,
     /// Where the page is, from the .env: http://<host>:<port>/
@@ -511,6 +515,8 @@ fn build_window(app: &AppHandle, page: Url) -> tauri::Result<WebviewWindow> {
         .on_document_title_changed(|window, title| {
             let _ = window.set_title(&title);
         })
+        // The text can be made bigger, as in a browser (Ctrl/Cmd + and −, Ctrl and the wheel)
+        .zoom_hotkeys_enabled(true)
         .initialization_script(desktop_mark());
     // On Windows the system still draws the window's shadow, and on Windows and Linux its edges still resize it (Tauri
     // does it for a window without the system's frame)
@@ -538,10 +544,11 @@ fn build_window(app: &AppHandle, page: Url) -> tauri::Result<WebviewWindow> {
 }
 
 /// Shows the app's window on the page (made the first time), once the server answers: the first start, «Apri Job
-/// Radar» in the tray, the app opened again
+/// Radar» in the tray, the app opened again. Asked for while the server is still starting, it opens when it answers
 fn open_page(app: &AppHandle) {
     let Some(server) = app.try_state::<Server>() else { return };
     if !server.ready.load(Ordering::SeqCst) {
+        server.wanted.store(true, Ordering::SeqCst);
         return;
     }
     if let Some(window) = app.get_webview_window(WINDOW) {
@@ -583,8 +590,8 @@ fn stopped_text(what: &str, server: &Server, from: u64) -> String {
     format!("{what}{lines}Il registro completo è nel file {}", server.log.display())
 }
 
-/// Runs the server: started, waited for, the window opened the first time (not when the computer started the app),
-/// and started again if it stops after running a while
+/// Runs the server: started, waited for, the window opened the first time (not when the computer started the app,
+/// unless it was asked for meanwhile), and started again if it stops after running a while
 fn supervise(app: AppHandle, open_when_ready: bool) {
     thread::spawn(move || {
         let server = app.state::<Server>();
@@ -601,7 +608,7 @@ fn supervise(app: AppHandle, open_when_ready: bool) {
                 match wait_ready(&server) {
                     Start::Ready => {
                         server.ready.store(true, Ordering::SeqCst);
-                        if open_when_ready {
+                        if server.wanted.swap(false, Ordering::SeqCst) || open_when_ready {
                             open_page(&app);
                         }
                     }
@@ -653,6 +660,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         ready: AtomicBool::new(false),
         updating: AtomicBool::new(false),
         opening: AtomicBool::new(false),
+        wanted: AtomicBool::new(false),
         log: logs.join("server.log"),
         host: page_host(&env),
         port: page_port(&env),
@@ -670,7 +678,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(server);
 
     // Starts with the computer from the first run (the server searches and sends alerts in the background); the tray
-    // turns it off, and that choice stays
+    // turns it off, and that choice stays. While it is on, it is written again at every start, so it names the app
+    // where it is now: the first run may have been from the Mac's disk image, or an AppImage moved since
     let asked = app.path().app_config_dir()?.join("autostart-set");
     if !asked.exists() {
         if app.autolaunch().enable().is_ok() {
@@ -678,6 +687,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             let note = "Avvio con il computer acceso alla prima apertura: il menu dell'icona lo spegne.\n";
             let _ = fs::write(&asked, note);
         }
+    } else if app.autolaunch().is_enabled().unwrap_or(false) {
+        let _ = app.autolaunch().enable();
     }
 
     let starts_with_computer = app.autolaunch().is_enabled().unwrap_or(false);
@@ -842,7 +853,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_in_the_window_may_only_move_minimise_maximise_and_close_it() {
+    fn the_page_in_the_window_may_only_move_minimise_maximise_close_it_and_zoom() {
         use tauri::ipc::RuntimeCapability;
         use tauri::utils::acl::capability::{CapabilityFile, PermissionEntry};
 
@@ -874,15 +885,16 @@ mod tests {
                 "core:window:allow-toggle-maximize",
                 "core:window:allow-is-maximized",
                 "core:window:allow-close",
+                "core:webview:allow-set-webview-zoom",
             ]
         );
-        // Each is one Tauri knows (an unknown one would stop the app when the window opens): the window plugin's
-        // permissions as the build found them
+        // Each is one Tauri knows (an unknown one would stop the app when the window opens): the window and webview
+        // plugins' permissions as the build found them
         let manifests: serde_json::Value =
             serde_json::from_str(include_str!("../gen/schemas/acl-manifests.json")).unwrap();
         for permission in WINDOW_PERMISSIONS {
-            let name = permission.strip_prefix("core:window:").unwrap();
-            assert!(manifests["core:window"]["permissions"][name].is_object(), "{permission}");
+            let (plugin, name) = permission.rsplit_once(':').unwrap();
+            assert!(manifests[plugin]["permissions"][name].is_object(), "{permission}");
         }
     }
 
