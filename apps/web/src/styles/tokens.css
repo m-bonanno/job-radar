@@ -1,6 +1,7 @@
 /*
- * Design tokens, "Petrolio e ambra": a dark petrol header and primary actions, amber for
- * highlights and counts, warm neutral paper. Text uses --text or --muted (both pass 4.5:1 on
+ * Design tokens, "Petrolio e ambra", each colour with one role (#161): petrol is the brand, primary actions and what
+ * is selected; amber is what needs you (a follow-up due, a step to take, a caution, «Nuovo») and the stars you give;
+ * green is good, red only «Sospetto» and errors; metadata is neutral. Warm neutral paper. Text uses --text or --muted (both pass 4.5:1 on
  * --panel and --bg); --faint is only for icons and borders.
  *
  * Each colour is written once, as light-dark(light, dark): the pair follows color-scheme, which is the
@@ -23,8 +24,8 @@
   /* Edges of inputs, selects and buttons: 3:1 on the panel (WCAG 1.4.11), unlike the dividers above */
   --control-border: light-dark(#8a857a, #5b6f7e);
 
-  /* Primary: petrol. In the dark a light petrol blue (petrol would vanish); amber stays for highlights
-     only, so a button never looks like an "Adatto" score */
+  /* Primary: petrol. In the dark a light petrol blue (petrol would vanish). Also the «Adatto» score, as text only:
+     a button is a filled or outlined box */
   --accent: light-dark(#0e2433, #8fd0ea);
   --accent-hover: light-dark(#1c3d55, #b0def0);
   --accent-soft: light-dark(#e6ecf0, #15303d);
@@ -56,7 +57,7 @@
 
   --tip-bg: light-dark(#0e2433, #e8edf1);
   --tip-text: light-dark(#eef2f5, #14212b);
-  --tip-title: light-dark(#f2a93b, #7a3a00);
+  --tip-title: light-dark(#ffffff, #0e2433);
 
   /* light-dark() takes colours only: the pair goes inside the shadow */
   --shadow: 0 1px 2px light-dark(rgb(14 36 51 / 0.05), rgb(0 0 0 / 0.35));
