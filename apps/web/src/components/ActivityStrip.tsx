@@ -75,13 +75,15 @@ export function ActivityStrip({ activity, live, setup = null, onOpen }: {
     </>
   );
   return (
-    <div className="activity">
+    // In the desktop app's window the strip's sides move the window like the header; its button doesn't (app.css
+    // gives the strip a surface of its own, so it doesn't read as title bar)
+    <div className="activity" data-tauri-drag-region="">
       {line && (onOpen ? (
         // Named by the words on screen (the long or the short line, the other one is hidden), so a voice
         // command that says what it sees reaches it
         <button type="button" className={`activity-inner tone-${line.tone}`} onClick={() => onOpen(line.id)}>{inside}</button>
       ) : (
-        <div className={`activity-inner tone-${line.tone}`}>{inside}</div>
+        <div className={`activity-inner tone-${line.tone}`} data-tauri-drag-region="deep">{inside}</div>
       ))}
       <span className="sr-only" role="status">{said}</span>
     </div>

@@ -1,6 +1,7 @@
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
-/* The pinned header (desktop) and the bar of unsaved changes never cover what the keyboard moves to */
+/* The pinned header (wide screens) and the bar of unsaved changes never cover what the keyboard moves to; in the desktop
+   app's window only the box under the header scrolls, with its own room (app.css) */
 @media (min-width: 761px) {
   html { scroll-padding-top: 108px; }
 }

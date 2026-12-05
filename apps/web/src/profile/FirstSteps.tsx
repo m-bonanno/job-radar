@@ -5,7 +5,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { GettingStarted } from '../jobs/GettingStarted.tsx';
-import { inAppWindow } from '../lib/desktopWindow.ts';
+import { inAppWindow, pageScroller } from '../lib/desktopWindow.ts';
 import { closeNote, type FirstStepId, firstSteps, homeText, stepIndex, stepLabel, telegramStep } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
@@ -49,7 +49,7 @@ export function FirstSteps(props: {
   // in newer browsers, which React would take for the cleanup
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    pageScroller().scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, [index]);
 

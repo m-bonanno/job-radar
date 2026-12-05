@@ -245,7 +245,10 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   where Tauri still resizes it from its edges; on a Mac `titleBarStyle: Overlay`, the three buttons over the
   header). `initialization_script` marks the page `<html data-desktop="mac|windows|linux">` before its scripts run,
   and only then does the page show the room for the Mac's buttons, or its own buttons (`lib/desktopWindow.ts`,
-  `WindowControls`), and make the header a drag region. The one capability, added at run time for the server's
+  `WindowControls`), and make the header a drag region. In the window only the box under the header scrolls
+  (`.scroller`, app.css), so the header and its buttons reach the window's edge and the scroll bar starts under them;
+  `scrollByKeys` (`lib/desktopWindow.ts`) gives that box the keys of a page pressed on nothing or on the header, and
+  the strip under it has a darker surface (its sides move the window, its button opens Stato). The one capability, added at run time for the server's
   exact address and the app's window (`window_capability`), allows only the window commands the header uses
   (`WINDOW_PERMISSIONS`: dragging, minimising, maximising or restoring, closing), so the page can call nothing
   else of the shell. Closing the window hides it (on a Mac the Dock

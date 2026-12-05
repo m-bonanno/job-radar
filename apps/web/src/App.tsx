@@ -27,6 +27,7 @@ import type { SectionId } from './lib/sections.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { newerVersion } from './lib/updates.ts';
+import { scrollByKeys } from './lib/desktopWindow.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
@@ -143,6 +144,8 @@ export function App({ person = null, onPerson, onSignOut }: {
   const tgToken = status?.telegram.token ?? false;
   const tgConfigured = status?.telegram.configured ?? false;
   const telegramReach = useMemo(() => ({ token: tgToken, configured: tgConfigured }), [tgToken, tgConfigured]);
+  // In the desktop app's window only the box under the header scrolls: the keys of a page reach it from the header too
+  useEffect(() => scrollByKeys(), []);
   // The browser tab's title names the section on screen (on load, on a click and on a change of address)
   const tabLabel = TAB_LABEL[tab];
   useEffect(() => {
@@ -172,6 +175,8 @@ export function App({ person = null, onPerson, onSignOut }: {
        {!SHOT.static && <ActivityStrip activity={activity} live={live} setup={setup} onOpen={manage ? openFromStrip : undefined} />}
       </header>
 
+      {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (app.css) */}
+      <div className="scroller">
       <div className="app">
 
       {error ? (
@@ -252,6 +257,7 @@ export function App({ person = null, onPerson, onSignOut }: {
           ))}
         </footer>
       )}
+      </div>
       </div>
     </>
   );
