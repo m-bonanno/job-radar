@@ -49,13 +49,13 @@ const allProfiles = () => listProfiles().map((p) => ({ id: p.id, name: p.name })
  */
 export function cloudAiRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/profiles/:id/ai'>>('/api/profiles/:id/ai', async (req, reply) => {
-    if (!getProfile(req.params.id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!getProfile(req.params.id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
     return profileAiView(req.params.id);
   });
 
   app.put<ServerRoute<'PUT /api/profiles/:id/ai'>>('/api/profiles/:id/ai', { bodyLimit: 4096 }, async (req, reply) => {
     const id = req.params.id;
-    if (!getProfile(id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!getProfile(id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const body = req.body ?? {};
     const { provider, model } = body;
     const chosen = typeof model === 'string' ? cloudModel(model) : undefined;
@@ -104,7 +104,7 @@ export function cloudAiRoutes(app: FastifyInstance): void {
 
   app.delete<ServerRoute<'DELETE /api/profiles/:id/ai'>>('/api/profiles/:id/ai', async (req, reply) => {
     const id = req.params.id;
-    if (!getProfile(id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!getProfile(id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const row = profileAiRow(id);
     if (row) {
       clearProfileAi(id);
@@ -152,7 +152,7 @@ export function cloudAiRoutes(app: FastifyInstance): void {
 
   app.put<ServerRoute<'PUT /api/household-ai/profiles/:profileId'>>('/api/household-ai/profiles/:profileId', async (req, reply) => {
     const id = req.params.profileId;
-    if (!getProfile(id)) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!getProfile(id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const granted = req.body?.granted;
     if (typeof granted !== 'boolean') return reply.code(400).send({ error: 'Dati non validi' });
     if (setHouseholdGrant(id, granted)) {

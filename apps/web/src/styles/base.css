@@ -75,6 +75,10 @@ button.link {
 
 .status-text { font-size: var(--fs-sm); color: var(--muted); }
 .status-text.bad { color: var(--bad); }
+/* «Dettagli tecnici»: an error as it came, folded and quiet, for whoever reports it */
+.tech-details { color: var(--muted); font-weight: 400; }
+.tech-details summary { cursor: pointer; font-size: var(--fs-xs); width: fit-content; }
+.tech-details code { display: block; white-space: pre-wrap; word-break: break-word; font-size: var(--fs-xs); }
 .status-text.ok { color: var(--good); }
 
 @media (prefers-reduced-motion: reduce) {

@@ -87,3 +87,11 @@ export function updateView(u: UpdateStatus, version: string, now = Date.now()): 
     note,
   };
 }
+
+/**
+ * The newer version to install, if any (the same rule as the section's amber line): the gear's amber dot and the
+ * step at the top of Stato (#160). Never for a development build, nor with the check off.
+ */
+export function newerVersion(u: UpdateStatus): string | null {
+  return u.enabled && u.latest && !u.devBuild && u.newer ? u.latest.version : null;
+}

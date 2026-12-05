@@ -49,7 +49,10 @@ describe('source health, one result per search run', () => {
     const problem = sourceProblem(fake('freehire'), r, Date.now() + 25 * HOUR);
     assert.equal(problem?.key, 'source:freehire');
     assert.equal(problem?.telegram, true);
-    assert.match(problem!.text, /nessuna ricerca riuscita da 25 ore/);
+    assert.match(problem!.text, /nessuna ricerca riuscita da 25 ore\.$/);
+    // The site's answer only behind «Dettagli tecnici», and the way to the sources (#160)
+    assert.equal(problem?.detail, r.last_error);
+    assert.deepEqual(problem?.action, { label: 'Apri le fonti', section: 'fonti' });
   });
 
   it('never tells Telegram about a pause still running while the other sources work, and says when it resumes', () => {
@@ -153,7 +156,8 @@ describe('database copies and disk space on the status page and Telegram', () =>
     const [p] = storageProblems({ lastAt: hoursAgo(72), error: 'disk I/O error' }, 50e9, now);
     assert.equal(p.key, 'backup');
     assert.equal(p.telegram, true);
-    assert.equal(p.text, 'Nessuna copia del database da 3 giorni («disk I/O error»).');
+    assert.equal(p.text, 'Nessuna copia del database da 3 giorni.');
+    assert.equal(p.detail, 'disk I/O error');
     assert.deepEqual(keys({ lastAt: null, error: 'unable to open database file' }, 50e9, now), ['backup']);
   });
 

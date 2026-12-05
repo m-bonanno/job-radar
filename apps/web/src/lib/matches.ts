@@ -1,6 +1,7 @@
 import {
   followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
 } from '../../../../shared/rules.ts';
+import { CLOUD_REFUSED } from '../../../../shared/cloudAi.ts';
 import { payRank } from '../../../../shared/pay.ts';
 import type { Activity, ListSort, Match, QuickFilter } from '../api.ts';
 import { today } from './expiry.ts';
@@ -54,6 +55,16 @@ export const dateOf = (m: Match) => m.postedAt ?? m.firstSeenAt;
 
 /** Not judged unreliable (no trust yet counts as trusted) */
 export const trusted = (m: Match): boolean => m.trust === null || m.trust >= TRUST_MIN;
+
+/**
+ * Why a posting has no score, in plain words (#160); the AI's error as it came goes behind «Dettagli tecnici». One
+ * still to see or saved is tried again with the next day's retry, except one Claude refused (it would refuse again).
+ */
+export function scoreErrorText(m: Pick<Match, 'error' | 'userState'>): string {
+  if (m.error === CLOUD_REFUSED) return 'Claude non ha voluto valutare questo annuncio: puoi aprirlo e leggerlo lo stesso.';
+  const retry = m.userState === 'new' || m.userState === 'saved';
+  return `L'AI non è riuscita a valutare questo annuncio. ${retry ? 'Riprovo domani; intanto puoi' : 'Puoi'} aprirlo e leggerlo.`;
+}
 
 /** Scored "Molto adatto" and not suspicious */
 export const isGreat = (m: Match): boolean => m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT && trusted(m);

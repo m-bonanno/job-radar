@@ -3,7 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export interface ActionMessage {
   ok: boolean;
   text: string;
+  /** A failure's error as it came (ApiFailure), behind «Dettagli tecnici» */
+  detail?: string;
 }
+
+/** The error as it came, when the failure carries one apart from its plain sentence */
+const detailOf = (err: unknown): string | undefined =>
+  (err instanceof Error && 'detail' in err && typeof err.detail === 'string' ? err.detail : undefined);
 
 /**
  * How long a message stays: a good result goes after `clearAfter` (ms), when given; an error stays until the next
@@ -36,7 +42,8 @@ export function useAction(clearAfter?: number) {
         const text = await fn();
         if (text) result = { ok: true, text };
       } catch (err) {
-        result = { ok: false, text: err instanceof Error ? err.message : String(err) };
+        const detail = detailOf(err);
+        result = { ok: false, text: err instanceof Error ? err.message : String(err), ...(detail && { detail }) };
       } finally {
         running.current = false;
         setBusy(false);

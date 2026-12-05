@@ -15,6 +15,7 @@ import { matchesCsv } from '../export.ts';
 import { MAPS_DOWN } from '../geo.ts';
 import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
 import { log } from '../log.ts';
+import { failure } from '../plainError.ts';
 import { reportPlace } from '../placeReports.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withProfileLlm } from '../scorer.ts';
@@ -36,7 +37,7 @@ export function matchRoutes(app: FastifyInstance): void {
   // Saved jobs and applications as a CSV download (?states=saved,applied)
   app.get<{ Querystring: Partial<ExportQuery> }>('/api/export.csv', async (req, reply) => {
     const profile = getProfile(req.query.profile ?? '');
-    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const states = (req.query.states ?? 'saved,applied').split(',')
       .filter((s): s is UserState => s === 'saved' || s === 'applied');
     const date = new Date().toISOString().slice(0, 10);
@@ -56,8 +57,8 @@ export function matchRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/matches/archive'>>('/api/matches/archive', async (req, reply) => {
     const q = req.query;
     const profile = getProfile(q.profile ?? '');
-    if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
-    if (!ARCHIVE_BUCKETS.includes(q.bucket as ArchiveBucket)) return reply.code(400).send({ error: 'elenco non valido' });
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    if (!ARCHIVE_BUCKETS.includes(q.bucket as ArchiveBucket)) return reply.code(400).send({ error: 'Elenco non valido.' });
     return listArchive(profile.id, {
       bucket: q.bucket as ArchiveBucket,
       sort: SORTS.find((s) => s === q.sort) ?? 'score',
@@ -74,7 +75,7 @@ export function matchRoutes(app: FastifyInstance): void {
 
   app.get<ServerRoute<'GET /api/matches/:profileId/:jobId'>>('/api/matches/:profileId/:jobId', async (req, reply) => {
     const match = getMatch(req.params.jobId, req.params.profileId, true);
-    return match ?? reply.code(404).send({ error: 'non trovato' });
+    return match ?? reply.code(404).send({ error: 'Non trovato.' });
   });
 
   // Cover letter for one job: written by the local AI (can take a minute), then editable
@@ -82,20 +83,20 @@ export function matchRoutes(app: FastifyInstance): void {
     const { jobId, profileId } = req.params;
     const profile = getProfile(profileId);
     const job = getJob(jobId);
-    if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+    if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'Non trovato.' });
     if (!(await aiReadyFor(profileId))) return reply.code(503).send({ error: aiNotReady(profileId, req.person?.role !== 'member') });
     try {
       const letter = await withProfileLlm(profileId, { priority: 'user' }, () => writeLetter(job, profile, letterStyle(req.body)));
       saveLetter(jobId, profileId, letter);
       return letter;
     } catch (err) {
-      return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
+      return reply.code(502).send(failure("La lettera non è riuscita: l'AI non ha risposto come doveva. Riprova tra poco.", err));
     }
   });
 
   app.put<ServerRoute<'PUT /api/matches/:profileId/:jobId/letter'>>('/api/matches/:profileId/:jobId/letter', async (req, reply) => {
     const { jobId, profileId } = req.params;
-    if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+    if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'Non trovato.' });
     const letter = editedLetter(req.body);
     if (typeof letter === 'string') return reply.code(400).send({ error: letter });
     saveLetter(jobId, profileId, letter);
@@ -108,13 +109,13 @@ export function matchRoutes(app: FastifyInstance): void {
       const { jobId, profileId } = req.params;
       const state = req.body?.userState;
       if (typeof state !== 'string' || !USER_STATES.includes(state as UserState)) {
-        return reply.code(400).send({ error: 'stato non valido' });
+        return reply.code(400).send({ error: 'Stato non valido.' });
       }
       // An application keeps its own state: its timeline and reminders matter more than the posting being closed
       if (state === 'expired' && getMatch(jobId, profileId)?.userState === 'applied') {
         return reply.code(409).send({ error: 'Una candidatura non si segna come scaduta' });
       }
-      if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'non trovato' });
+      if (!setUserState(jobId, profileId, state as UserState)) return reply.code(404).send({ error: 'Non trovato.' });
       // Hidden: a weak low rating (put back, or marked as expired: it no longer is)
       userStateChanged(getMatch(jobId, profileId));
       const match = getMatch(jobId, profileId);
@@ -130,7 +131,7 @@ export function matchRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { jobId, profileId } = req.params;
       const before = getMatch(jobId, profileId);
-      if (!before) return reply.code(404).send({ error: 'non trovato' });
+      if (!before) return reply.code(404).send({ error: 'Non trovato.' });
       const input = ratingInput(req.body, before.userState === 'hidden');
       if (typeof input === 'string') return reply.code(400).send({ error: input });
       saveRating(before, input);
@@ -147,7 +148,7 @@ export function matchRoutes(app: FastifyInstance): void {
     '/api/matches/:profileId/:jobId/rating',
     async (req, reply) => {
       const { jobId, profileId } = req.params;
-      if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'non trovato' });
+      if (!getMatch(jobId, profileId)) return reply.code(404).send({ error: 'Non trovato.' });
       const changed = removeRating(profileId, jobId);
       const match = getMatch(jobId, profileId)!;
       if (changed) {
@@ -166,7 +167,7 @@ export function matchRoutes(app: FastifyInstance): void {
       const { jobId, profileId } = req.params;
       const app = applicationUpdate(req.body);
       if (typeof app === 'string') return reply.code(400).send({ error: app });
-      if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'candidatura non trovata' });
+      if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
       const match = getMatch(jobId, profileId);
       broadcast('match', match);
       return match;
@@ -179,15 +180,15 @@ export function matchRoutes(app: FastifyInstance): void {
     '/api/route',
     async (req, reply) => {
       const profile = getProfile(req.query.profile ?? '');
-      if (!profile) return reply.code(404).send({ error: 'profilo non trovato' });
+      if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
       const row = req.query.job ? getWorkplaceRow(req.query.job, profile.id) : undefined;
-      if (!row) return reply.code(404).send({ error: 'annuncio non trovato' });
+      if (!row) return reply.code(404).send({ error: 'Annuncio non trovato.' });
       const day = (req.query.day ?? profile.commute?.day ?? DEFAULT_COMMUTE.day) as TransitDay;
-      if (!TRANSIT_DAYS.includes(day)) return reply.code(400).send({ error: 'giorno non valido' });
+      if (!TRANSIT_DAYS.includes(day)) return reply.code(400).send({ error: 'Giorno non valido.' });
       const shift = assumedShift(profile.commute, row.part_time === 1, day);
       const start = parseHHMM(req.query.start ?? shift.start);
       const end = parseHHMM(req.query.end ?? shift.end);
-      if (start === undefined || end === undefined) return reply.code(400).send({ error: 'orari nel formato HH:MM' });
+      if (start === undefined || end === undefined) return reply.code(400).send({ error: 'Orari nel formato HH:MM.' });
       if (end <= start) return reply.code(400).send({ error: "l'uscita deve essere dopo l'entrata" });
       const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
       const base = { day, start: hhmm(start), end: hhmm(end), outbound: [], back: [] };
@@ -223,9 +224,9 @@ export function matchRoutes(app: FastifyInstance): void {
       const { jobId, profileId } = req.params;
       const profile = getProfile(profileId);
       const row = profile ? getWorkplaceRow(jobId, profileId) : undefined;
-      if (!profile || !row) return reply.code(404).send({ error: 'non trovato' });
+      if (!profile || !row) return reply.code(404).send({ error: 'Non trovato.' });
       const raw = req.body?.address;
-      if (raw !== undefined && typeof raw !== 'string') return reply.code(400).send({ error: 'indirizzo non valido' });
+      if (raw !== undefined && typeof raw !== 'string') return reply.code(400).send({ error: 'Indirizzo non valido.' });
       const address = (raw ?? '').trim().slice(0, 200);
       if (!address) {
         setManualWorkplace(jobId, profileId, null, null);
@@ -258,16 +259,16 @@ export function matchRoutes(app: FastifyInstance): void {
     '/api/matches/:profileId/:jobId/place-report',
     async (req, reply) => {
       const profile = getProfile(req.params.profileId);
-      if (!profile) return reply.code(404).send({ error: 'non trovato' });
+      if (!profile) return reply.code(404).send({ error: 'Non trovato.' });
       const b = (req.body ?? {}) as Partial<Record<keyof PlaceReportInput, unknown>>;
       const { address = '', note = '' } = b;
-      if (typeof address !== 'string' || typeof note !== 'string') return reply.code(400).send({ error: 'segnalazione non valida' });
+      if (typeof address !== 'string' || typeof note !== 'string') return reply.code(400).send({ error: 'Segnalazione non valida.' });
       const input: PlaceReportInput = {
         place: b.place === true, km: b.km === true, bus: b.bus === true,
         address: address.trim().slice(0, PLACE_REPORT_LIMITS.address), note: note.trim().slice(0, PLACE_REPORT_LIMITS.note),
       };
       if (!input.place && !input.km && !input.bus) return reply.code(400).send({ error: 'Scegli cosa non torna' });
-      if (!reportPlace(profile, req.params.jobId, input)) return reply.code(404).send({ error: 'non trovato' });
+      if (!reportPlace(profile, req.params.jobId, input)) return reply.code(404).send({ error: 'Non trovato.' });
       log(`[place] ${profile.id}: report on ${req.params.jobId}`);
       return { ok: true as const };
     },

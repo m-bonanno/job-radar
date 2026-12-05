@@ -17,6 +17,16 @@ export const whenSignInNeeded = (callback: (() => void) | undefined) => {
   onSignInNeeded = callback;
 };
 
+
+/** A request that failed: the plain sentence (the message), and the error as it came for «Dettagli tecnici» */
+export class ApiFailure extends Error {
+  readonly detail: string | undefined;
+  constructor(message: string, detail?: string) {
+    super(message);
+    this.detail = detail;
+  }
+}
+
 /** One API call, by its key in ApiRoutes: path parameters filled in, query string and JSON body when it has them */
 async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<ApiReply<K>> {
   const { params, query, body } = (req ?? {}) as {
@@ -40,7 +50,7 @@ async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<Ap
   if (!res.ok) {
     const error = answer as Partial<ApiError>;
     if (error.signIn) onSignInNeeded?.();
-    throw new Error(error.error ?? `HTTP ${res.status}`);
+    throw new ApiFailure(error.error ?? `Job Radar ha risposto con un errore (${res.status}): riprova tra poco.`, error.detail);
   }
   return answer as ApiReply<K>;
 }

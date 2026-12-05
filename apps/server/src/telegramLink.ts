@@ -3,6 +3,7 @@ import { esc } from './messages.ts';
 import { getSetting, profileKey, setSetting } from './db.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { botCall } from './telegram.ts';
+import { PlainError } from './plainError.ts';
 import { telegramToken } from './settings.ts';
 import type { Profile } from './types.ts';
 
@@ -40,7 +41,7 @@ export function linkPending(now = Date.now()): boolean {
 let known: { token: string; username: string } | undefined;
 export async function botUsername(): Promise<string> {
   const token = telegramToken();
-  if (!token) throw new Error('Telegram non è collegato: imposta il bot in Impostazioni → Telegram');
+  if (!token) throw new PlainError('Telegram non è collegato: imposta il bot in Impostazioni → Telegram.');
   if (known?.token === token) return known.username;
   const r = await botCall<{ username?: string }>('getMe', {}, { chat: false });
   if (!r.ok || !r.result?.username) throw new Error(`Telegram non risponde: ${r.description ?? 'riprova tra poco'}`);

@@ -322,8 +322,8 @@ describe('«Quale AI usa» in Profilo', async () => {
     await assert.rejects(withProfileLlm(id, { priority: 'user' }, () => askJson('s', 'u', 'x', { type: 'object' })), LlmTransientError);
     assert.equal(cloudReady(id, Date.now() + KEY_PAUSE_MS), true);
     // Stato says it too
-    const status = (await local({ method: 'GET', url: '/api/status' })).json<{ problems: string[]; cloudAi: { name: string }[] }>();
-    assert.ok(status.problems.some((p) => p.startsWith('AI su internet di Alex Prova')));
+    const status = (await local({ method: 'GET', url: '/api/status' })).json<{ problems: { text: string }[]; cloudAi: { name: string }[] }>();
+    assert.ok(status.problems.some((p) => p.text.startsWith('AI su internet di Alex Prova')));
     assert.ok(status.cloudAi.some((c) => c.name === 'Alex Prova'));
     // A new key forgets the problem
     fakeClaude();

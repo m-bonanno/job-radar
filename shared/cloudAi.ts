@@ -8,6 +8,12 @@ export type { CloudUsage };
 
 export type CloudProvider = 'anthropic';
 
+/**
+ * A posting's error when Claude refused to answer about it: asked again it would refuse again, and every call is
+ * paid, so the daily retry of failed scores leaves it (requeueErrors), and the card doesn't promise a new try
+ */
+export const CLOUD_REFUSED = 'Claude non ha voluto rispondere su questo annuncio';
+
 export const PROVIDER_LABEL: Record<CloudProvider, string> = { anthropic: 'Anthropic (Claude)' };
 
 export interface CloudModel {

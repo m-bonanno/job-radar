@@ -290,7 +290,7 @@ function householdGate(req: FastifyRequest, reply: FastifyReply, publicFile: boo
 
 export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
   if (!hostAllowed(req.headers.host)) {
-    return reply.code(421).send({ error: 'host non consentito' });
+    return reply.code(421).send({ error: 'Host non consentito.' });
   }
 
   const publicFile = (req.method === 'GET' || req.method === 'HEAD') && PUBLIC_FILES.has(req.url.split('?')[0]!);
@@ -311,7 +311,7 @@ export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
       // A first request without credentials is normal (the browser then asks): only wrong ones count
       if (req.headers.authorization) wrongGuess(req);
       reply.header('WWW-Authenticate', 'Basic realm="Job Radar", charset="UTF-8"');
-      return reply.code(401).send({ error: 'password richiesta' });
+      return reply.code(401).send({ error: 'Password richiesta.' });
     }
     rightGuess(req);
   }
@@ -319,12 +319,12 @@ export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const origin = req.headers.origin;
     if (origin !== undefined && !originAllowed(origin)) {
-      return reply.code(403).send({ error: 'origine non consentita' });
+      return reply.code(403).send({ error: 'Origine non consentita.' });
     }
     const hasBody = Number(req.headers['content-length'] ?? 0) > 0 || req.headers['transfer-encoding'] !== undefined;
     const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
     if (hasBody && type !== 'application/json') {
-      return reply.code(415).send({ error: 'serve un corpo JSON' });
+      return reply.code(415).send({ error: 'Serve un corpo JSON.' });
     }
   }
 }
