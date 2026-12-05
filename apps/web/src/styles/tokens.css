@@ -36,6 +36,8 @@
   --amber-text: light-dark(#7a3a00, #f6c27a);
 
   --header-bg: light-dark(#0e2433, #07111a);
+  /* The header's bottom edge: none on the light page, a line on the dark one (the two darks are 1.03:1 apart) */
+  --header-edge: light-dark(transparent, #22323f);
   --header-text: #ffffff;
   --header-muted: light-dark(#c6d2db, #a9b6c0);
   /* On the header, dark in both themes: the activity strip */

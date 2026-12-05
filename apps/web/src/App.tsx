@@ -162,7 +162,7 @@ export function App({ person = null, onPerson, onSignOut }: {
           <span>Connessione con Job Radar persa: riprovo da solo. Se dura, controlla che il computer sia acceso.</span>
         </div>
       ) : updated && (
-        <div className="banner" role="status">
+        <div className="banner info" role="status">
           <span>Job Radar è stato aggiornato alla versione {status?.version}.</span>
           <button type="button" className="btn" onClick={() => window.location.reload()}>Ricarica la pagina</button>
         </div>

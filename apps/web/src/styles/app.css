@@ -1,7 +1,11 @@
 .app { max-width: 880px; margin: 0 auto; padding: 0 var(--s5) 96px; }
 
 /* ---- header: a full-width petrol band ---- */
-.topbar { position: sticky; top: 0; z-index: 5; background: var(--header-bg); color: var(--header-text); }
+.topbar {
+  position: sticky; top: 0; z-index: 5; background: var(--header-bg); color: var(--header-text);
+  /* In the dark theme the header is nearly the page's colour: a line marks where it ends */
+  box-shadow: 0 1px 0 var(--header-edge);
+}
 .topbar-inner {
   max-width: 880px; margin: 0 auto; padding: 0 var(--s5); min-height: 60px;
   display: flex; align-items: center; gap: var(--s4);
@@ -97,6 +101,8 @@ html[data-desktop='linux']:not([data-maximized])::after {
   margin-top: var(--s4); padding: var(--s2) var(--s3) var(--s2) var(--s4); border-radius: var(--radius-md);
   background: var(--bad-soft); color: var(--text);
 }
+/* Good news (a new version installed), not a problem */
+.banner.info { background: var(--accent-soft); }
 
 .app-footer { margin-top: var(--s6); text-align: center; color: var(--muted); font-size: var(--fs-xs); }
 
@@ -536,7 +542,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .terms.excluded .chip { color: var(--muted); background: var(--bad-soft); border-color: transparent; }
 .terms { display: grid; gap: var(--s3); }
 .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.add-row input { flex: 1; min-width: 0; max-width: 360px; }
+/* Text fields grow in their row; a checkbox and a narrow field (the birth year) keep their own size */
+.add-row input:not([type='checkbox'], [type='radio'], .narrow) { flex: 1; min-width: 0; max-width: 360px; }
 
 .area { display: grid; gap: var(--s6); }
 .zone-group { display: grid; gap: var(--s3); }
