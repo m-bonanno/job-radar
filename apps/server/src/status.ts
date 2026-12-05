@@ -8,7 +8,7 @@ import { buttonsNote } from './bot.ts';
 import { config, VERSION } from './config.ts';
 import { backupInfo, fitsBySource, pendingCount, recap, sourceStatuses } from './db.ts';
 import { currentProblems, sourceHealth } from './health.ts';
-import { currentModel, modelLabel } from './models.ts';
+import { aiSetup, currentModel, modelLabel } from './models.ts';
 import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
 import { llmHealthy } from './scorer.ts';
 import { cloudAiStatus } from './cloudAi.ts';
@@ -27,9 +27,15 @@ export async function currentStatus(): Promise<Status> {
   const fits = fitsBySource(weekAgo, SCORE_OK, TRUST_MIN);
   const today = localDay(new Date());
   const cloud = cloudAiStatus(listProfiles());
+  const setup = await aiSetup();
+  // 'local' is the name sent when nothing is chosen: no model to show
+  const model = currentModel();
   return {
     version: VERSION,
-    llm: { healthy: await llmHealthy(), state: scorerState, model: modelLabel(currentModel()), msPerPosting: msPerPosting() },
+    llm: {
+      healthy: await llmHealthy(), state: scorerState, model: setup || model === 'local' ? null : modelLabel(model),
+      msPerPosting: msPerPosting(), setup,
+    },
     pending: pendingCount(),
     usage: {
       // When each counter starts again, in local time: Brave's weekly share, Adzuna's day
@@ -63,7 +69,7 @@ export async function currentStatus(): Promise<Status> {
       };
     }),
     problems: [
-      ...currentProblems().map((p) => p.text),
+      ...currentProblems(Date.now(), setup).map((p) => p.text),
       ...cloud.flatMap((c) => (c.problem ? [`AI su internet di ${c.name}: ${c.problem}`] : [])),
     ],
     backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),

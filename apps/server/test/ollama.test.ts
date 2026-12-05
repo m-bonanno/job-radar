@@ -84,12 +84,13 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
 
 const { askJson, LlmTransientError, llmHealthy } = await import('../src/scorer.ts');
 const { llmServer, ollamaName, ollamaPull } = await import('../src/llmServer.ts');
-const { hostOs, OLLAMA_DOWN } = await import('../src/models.ts');
+const { aiSetup, comparerId, hostOs, OLLAMA_DOWN } = await import('../src/models.ts');
 const { embed } = await import('../src/embeddings.ts');
 const { db, getSetting, setSetting } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { buildApp } = await import('../src/app.ts');
 type ModelsState = import('../../../shared/types.ts').ModelsState;
+type Status = import('../../../shared/types.ts').Status;
 
 const app = await buildApp();
 after(async () => {
@@ -328,6 +329,32 @@ describe('Ollama as the AI server', () => {
     );
     assert.equal(hostOs('linux', true), null);
     assert.equal(hostOs('darwin', true), null);
+  });
+
+  it('tells an AI still to install apart from one that is down, for Stato and the header', async () => {
+    const saved = ollama.models;
+    const seen = getSetting('llm:server');
+    try {
+      // Never answered here: Ollama is still to install (or was never opened)
+      ollama.up = false;
+      db.prepare("DELETE FROM settings WHERE key = 'llm:server'").run();
+      assert.equal(await aiSetup(), 'no-ollama');
+      const status = (await call('GET', '/api/status')).json<Status>();
+      assert.deepEqual([status.llm.setup, status.llm.model, status.llm.healthy], ['no-ollama', null, false]);
+      // It answered once: now it is only closed, which is a breakdown («Non risponde»), not a step
+      setSetting('llm:server', 'ollama');
+      assert.equal(await aiSetup(), null);
+      // Open, with no model to evaluate with: the comparing model doesn't count
+      ollama.up = true;
+      ollama.models = [{ name: comparerId(), size: 6.4e8 }];
+      assert.equal(await aiSetup(), 'no-model');
+      ollama.models = [{ name: 'qwen3.5:9b-q8_0', size: 1.1e10 }];
+      assert.equal(await aiSetup(), null);
+    } finally {
+      ollama.up = true;
+      ollama.models = saved;
+      setSetting('llm:server', seen!);
+    }
   });
 
   it('is still Ollama at the next start while Ollama is off, and on Ollama\'s port before it ever answered', async () => {

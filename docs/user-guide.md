@@ -7,9 +7,12 @@ is in Italian: words in «» are the ones on the screen.
 
 - **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
   they look for). **Impostazioni** and **Stato**, for whoever installed Job Radar, sit behind the **«Gestione»**
-  gear, which shows a red dot when something stops working.
+  gear, which shows a red dot when something stops working (it opens Stato), and an amber one for a step still to
+  take, the AI to install or every source switched off (it opens that part of Impostazioni).
 - **The strip under the header** says in one line what is running in the background (searching a source, the AI
-  reading postings, with a bar while a round of postings is evaluated). **Stato** shows everything.
+  reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «L'AI non
+  è ancora installata», «Nessuna fonte accesa». A click opens Stato, or the place in Impostazioni where that is done.
+  **Stato** shows everything.
 - **Theme:** light or dark in Impostazioni → Aspetto (per device; «auto» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
@@ -297,9 +300,14 @@ Profilo: each profile still chooses, and until then its CV stays on this compute
 key, or «Rimuovi» on the key, puts the profiles that used it back on the AI on this computer (the confirmation names
 them).
 
-**Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is happening now, each
-source with how many fitting postings it brought in the last 7 days and its next search, today and the last 7
-days, the AI, Telegram, the backups, the free limits. Start here when something seems off; then the logs
+**Stato** shows everything: what is wrong («Cosa non funziona», with what to do), what is still to do («Da
+completare»), what is happening now, each source with how many fitting postings it brought in the last 7 days and
+its next search, today and the last 7 days, the AI, Telegram, the backups, the free limits. «Da completare» holds
+the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
+there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
+source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»).
+Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
+missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
 
 **Stato → «Aggiornamenti»** says whether this is the newest Job Radar: once a day it asks GitHub the number of the

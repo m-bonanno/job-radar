@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { hashOf, isManage, manageTarget, tabFromHash, troubleOf, type ManageTab, type Tab, type Trouble } from '../src/lib/nav.ts';
+import {
+  hashOf, isManage, manageTarget, tabFromHash, troubleOf, troubleTone, type ManageTab, type Tab, type Trouble,
+} from '../src/lib/nav.ts';
 
-// The web UI's header: which page each address opens, «Gestione» (Impostazioni and Stato) and its red dot, and
+// The web UI's header: which page each address opens, «Gestione» (Impostazioni and Stato) and its dot, and
 // the two rows of tabs rendered to HTML (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
 
@@ -28,29 +30,47 @@ describe('pages and addresses', () => {
   });
 });
 
-describe('the red dot', () => {
-  it('shows when the AI is unreachable or Stato lists a problem, the AI first', () => {
-    assert.equal(troubleOf(false, 0, false), null);
-    assert.equal(troubleOf(true, 0, false), 'ai');
-    assert.equal(troubleOf(true, 2, false), 'ai');
-    assert.equal(troubleOf(false, 1, false), 'problems');
+describe('the dot on «Gestione»', () => {
+  it('is red when the AI is unreachable or Stato lists a problem, the AI first', () => {
+    assert.equal(troubleOf('ready', 0, true, false), null);
+    assert.equal(troubleOf('working', 0, true, false), null);
+    assert.equal(troubleOf('down', 0, true, false), 'ai');
+    assert.equal(troubleOf('down', 2, true, false), 'ai');
+    assert.equal(troubleOf('ready', 1, true, false), 'problems');
+    assert.equal(troubleTone('ai'), 'bad');
+    assert.equal(troubleTone('problems'), 'bad');
+  });
+
+  it('is amber for a step still to take, the AI to install or every source off, after any real problem', () => {
+    assert.equal(troubleOf('setup', 0, true, false), 'setup');
+    assert.equal(troubleOf('ready', 0, false, false), 'nosource');
+    assert.equal(troubleOf('setup', 0, false, false), 'setup');
+    assert.equal(troubleTone('setup'), 'mid');
+    assert.equal(troubleTone('nosource'), 'mid');
+    assert.equal(troubleOf('setup', 1, false, false), 'problems');
   });
 
   it('never shows in the screenshot view (the demo has no AI server)', () => {
-    assert.equal(troubleOf(true, 3, true), null);
+    assert.equal(troubleOf('down', 3, true, true), null);
+    assert.equal(troubleOf('setup', 0, false, true), null);
   });
 });
 
 describe('where «Gestione» opens', () => {
   it('opens Stato while the red dot is on, wherever the person was last', () => {
-    assert.equal(manageTarget('ai', 'settings'), 'status');
-    assert.equal(manageTarget('problems', undefined), 'status');
+    assert.deepEqual(manageTarget('ai', 'settings'), { tab: 'status' });
+    assert.deepEqual(manageTarget('problems', undefined), { tab: 'status' });
+  });
+
+  it('opens Impostazioni where a step is taken: «Modello AI» for the AI to install, the sources when all are off', () => {
+    assert.deepEqual(manageTarget('setup', 'status'), { tab: 'settings', section: 'modello' });
+    assert.deepEqual(manageTarget('nosource', 'status'), { tab: 'settings', section: 'fonti' });
   });
 
   it('otherwise goes back to the page of the two seen last, Impostazioni the first time', () => {
-    assert.equal(manageTarget(null, undefined), 'settings');
-    assert.equal(manageTarget(null, 'status'), 'status');
-    assert.equal(manageTarget(null, 'settings'), 'settings');
+    assert.deepEqual(manageTarget(null, undefined), { tab: 'settings' });
+    assert.deepEqual(manageTarget(null, 'status'), { tab: 'status' });
+    assert.deepEqual(manageTarget(null, 'settings'), { tab: 'settings' });
   });
 });
 
@@ -101,5 +121,14 @@ describe('the tabs, for the keyboard and screen readers', () => {
     ]);
     const [jobs] = await render('jobs', 'ai');
     assert.equal(jobs!.tabs[2]!.name, 'Gestione: AI non raggiungibile');
+  });
+
+  it('puts the dot of the AI to install on Impostazioni, where it is installed', async () => {
+    const [main, manage] = await render('status', 'setup');
+    assert.equal(main!.tabs[2]!.name, 'Gestione: AI da installare');
+    assert.deepEqual(manage!.tabs, [
+      { name: 'Impostazioni: AI da installare', current: null },
+      { name: 'Stato', current: 'page' },
+    ]);
   });
 });
