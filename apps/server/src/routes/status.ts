@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
+import { fromThisComputer } from '../access.ts';
 import { sessionKey } from '../auth.ts';
 import { addClient } from '../events.ts';
 import { closePlaceReport, placeReportExists } from '../db.ts';
+import { askAutostart, askQuit } from '../desktop.ts';
 import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
 import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
@@ -22,6 +24,21 @@ export function statusRoutes(app: FastifyInstance): void {
   app.post<ServerRoute<'POST /api/update/install'>>('/api/update/install', async (_req, reply) => {
     const error = startInstall();
     return error ? reply.code(409).send({ error }) : updateStatus();
+  });
+
+  // The desktop app's settings (#163, desktop.ts): asked of its shell, which answers on the server's input; the new
+  // state reaches the pages as the `status` event
+  app.put<ServerRoute<'PUT /api/desktop'>>('/api/desktop', async (req, reply) => {
+    if (typeof req.body?.startsWithComputer !== 'boolean') return reply.code(400).send({ error: 'Richiesta non valida.' });
+    const error = askAutostart(req.body.startsWithComputer);
+    return error ? reply.code(409).send({ error }) : { ok: true as const };
+  });
+
+  // Only from the computer it runs on: from a phone nobody could start it again
+  app.post<ServerRoute<'POST /api/desktop/quit'>>('/api/desktop/quit', async (req, reply) => {
+    if (!fromThisComputer(req)) return reply.code(403).send({ error: 'Job Radar si spegne solo dal computer su cui gira.' });
+    const error = askQuit();
+    return error ? reply.code(409).send({ error }) : { ok: true as const };
   });
 
   app.post<ServerRoute<'POST /api/poll'>>('/api/poll', async (req) => {

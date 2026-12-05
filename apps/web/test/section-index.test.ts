@@ -12,13 +12,16 @@ describe('the index of Impostazioni', () => {
     const ids = settingsIndex(false).map((e) => e.id);
     assert.deepEqual(ids, ['modello', 'fonti', 'telegram', 'ai-internet', 'aziende', 'autobus', 'telefono', 'aspetto']);
     assert.ok(settingsIndex(true).some((e) => e.id === 'persone'));
+    // «App sul computer» in the desktop app's window, before «Aspetto»
+    assert.deepEqual(settingsIndex(false, true).map((e) => e.id).slice(-2), ['app', 'aspetto']);
   });
 
   it('names a section that exists in the page for each entry', async () => {
     const { readFile } = await import('node:fs/promises');
     const page = await readFile(new URL('../src/settings/SettingsView.tsx', import.meta.url), 'utf8');
     const people = await readFile(new URL('../src/settings/People.tsx', import.meta.url), 'utf8');
-    for (const e of settingsIndex(true)) assert.ok(`${page}${people}`.includes(`id="${e.id}"`), e.id);
+    const desktop = await readFile(new URL('../src/settings/DesktopApp.tsx', import.meta.url), 'utf8');
+    for (const e of settingsIndex(true, true)) assert.ok(`${page}${people}${desktop}`.includes(`id="${e.id}"`), e.id);
   });
 
   it('marks the last section whose top passed the line under what is pinned, the first before any', () => {

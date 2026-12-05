@@ -1,4 +1,4 @@
-import type { Profile } from '../api.ts';
+import type { DesktopApp, Profile } from '../api.ts';
 import { SETUP_ORDER, type StepId } from './onboarding.ts';
 import { cvWhere, HOME_HINT, type CloudChoice } from './privacyHints.ts';
 
@@ -106,4 +106,14 @@ export function telegramStep(t: { token: boolean; privateChat: boolean; manage: 
   if (t.privateChat) return 'linked';
   if (t.token) return 'link';
   return t.manage ? 'bot' : 'ask';
+}
+
+/**
+ * The last screen in the desktop app's window, for whoever manages Job Radar (#163): closing the window doesn't stop
+ * it, and where to stop it. Null elsewhere (`desktop` is null for a member and outside the app)
+ */
+export function closeNote(desktop: DesktopApp | null | undefined): string | null {
+  if (!desktop) return null;
+  const start = desktop.startsWithComputer ? ' e parte da solo quando accendi il computer' : '';
+  return `Chiudere la finestra non spegne Job Radar: resta acceso${start}. Lo spegni da Impostazioni → «App sul computer».`;
 }
