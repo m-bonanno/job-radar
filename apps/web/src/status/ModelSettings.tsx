@@ -270,7 +270,7 @@ export function ModelSettings() {
           <p className="hint">
             Non sai quale scegliere? Scarica questo; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».
           </p>
-          <details className="model-more" open={otherDownloading || undefined}>
+          <details className="more-options" open={otherDownloading || undefined}>
             <summary>Altri modelli</summary>
             <div className="stack">
               <ul className="model-list">{others.map((m) => row(m, true))}</ul>

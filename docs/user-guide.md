@@ -310,15 +310,17 @@ posting is listed and sent once).
 ## Gestione: Impostazioni and Stato
 
 **Impostazioni**: Modello AI (download and choose the AI model, and «Confronto tra annunci», the small optional model
-that picks the rated postings most like each new one by what they say; before any model is there, «Consigliato»
-comes first with «Scarica il consigliato · 6,6 GB» and the others wait under «Altri modelli»; while Ollama doesn't
-answer, how to open it, or install it, on this computer's system, with «Riprova», and it asks again by itself when
-you come back to the page; «Elimina» asks first, since the model must be downloaded again), Fonti degli annunci (freehire first, as it needs no key; the others' keys and switches, Adzuna's
-frequency), Telegram (bot, channel, «Avvisi tecnici a»), then the optional ones: AI su internet (below), Informazioni
-sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the address to open from
-a phone and its warnings), with sign-in at home Persone ([above](#several-people-at-home-chi-sei)), and Aspetto
-(theme). A key set here wins over the `.env` file and is never shown again; ids that aren't secret (Adzuna's App ID,
-Telegram's chats) stay visible. A good result's message fades after a while; an error stays until the next try.
+that picks the rated postings most like each new one by what they say; before any model is there, «Consigliato» comes
+first with «Scarica il consigliato · 6,6 GB» and the others wait under «Altri modelli»; while Ollama doesn't answer,
+how to open it, or install it, on this computer's system, with «Riprova», and it asks again by itself when you come
+back to the page; «Elimina» asks first, since the model must be downloaded again), Fonti degli annunci (freehire
+first, as it needs no key; the others' keys and switches, Adzuna's frequency), Telegram (without a bot, how to make
+one with @BotFather in five numbered steps; with one, «Ora collega la tua chat» to the profile; a channel and «Avvisi
+tecnici a» folded under «Altre opzioni»), then the optional ones: AI su internet (below), Informazioni sulle aziende
+(the Brave key and searching companies again), Autobus (below), Dal telefono (the address to open from a phone and its
+warnings), with sign-in at home Persone ([above](#several-people-at-home-chi-sei)), and Aspetto (theme). A key set
+here wins over the `.env` file and is never shown again; ids that aren't secret (Adzuna's App ID, Telegram's chats)
+stay visible. A good result's message fades after a while; an error stays until the next try.
 
 **Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
 the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its
