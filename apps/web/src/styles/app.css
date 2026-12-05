@@ -501,7 +501,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .section-index button[aria-current='true'] { background: var(--accent-soft); border-color: var(--accent); }
   .indexed > .page { margin-top: var(--s2); }
 }
-.section h2 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+/* One title for every card of a page (#161): an h2 in Profilo and Impostazioni, an h3 in Stato (under the page's h2,
+   for screen readers only, like the others' names on their tabs). The notices above them («Da completare», «Cosa non
+   funziona») keep a smaller coloured title */
+.section h2, .status .section h3 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
 /* Title + its hint read as one block */
@@ -642,7 +645,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 
 /* ---- status ---- */
 .status { display: grid; gap: var(--s4); margin-top: var(--s5); }
-.status h3 { font-size: var(--fs-md); margin: 0; }
+.status h3 { margin: 0; }
 .status .section { gap: var(--s2); padding: var(--s4) var(--s5); }
 .status .section p { margin: 0; }
 .status-grid { display: grid; gap: var(--s4); align-items: start; }
