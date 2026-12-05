@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Job Radar si sta avviando</title>
+<!-- The small window the desktop app shows while its server starts (#163, show_starting in main.rs): the header's
+     petrol, the app's icon, and a bar that moves. Nothing here asks the app for anything -->
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: grid; place-items: center; background: #0e2433; color: #ffffff; cursor: default; user-select: none;
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  main { display: grid; justify-items: center; gap: 10px; text-align: center; }
+  svg { width: 56px; height: 56px; }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  p { margin: 0; color: #c9d6df; }
+  .bar { width: 160px; height: 4px; margin-top: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+  .bar span { display: block; width: 40%; height: 100%; border-radius: inherit; background: #ffffff; animation: go 1.4s ease-in-out infinite; }
+  @keyframes go { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { .bar span { animation: none; width: 100%; opacity: 0.5; } }
+</style>
+</head>
+<body>
+<main role="status">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#f2a93b"/>
+    <g fill="none" stroke="#0e2433" stroke-width="4.5" stroke-linecap="round">
+      <circle cx="32" cy="32" r="19"/>
+      <circle cx="32" cy="32" r="9"/>
+      <path d="M32 32 45 19"/>
+    </g>
+    <circle cx="43" cy="39" r="3.5" fill="#0e2433"/>
+  </svg>
+  <h1>Job Radar</h1>
+  <p>Si sta avviando…</p>
+  <div class="bar" aria-hidden="true"><span></span></div>
+</main>
+</body>
+</html>

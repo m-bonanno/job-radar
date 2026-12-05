@@ -87,6 +87,10 @@ const PROGRESS_STEP: u64 = 5;
 const NODE_BINARY: &str = "job-radar-node";
 /// The app's window: there is one, and closing it only hides it
 const WINDOW: &str = "main";
+/// The small window that says «Si sta avviando…» while the server starts, when the window was asked for (#163): the
+/// app's own page (splash/, tauri.conf.json's frontendDist), closed once the page's window is made or the start fails
+const STARTING: &str = "starting";
+const STARTING_SIZE: (f64, f64) = (360.0, 220.0);
 /// Its size the first time it opens, and the smallest it gets (the page fits a phone's screen too)
 const WINDOW_SIZE: (f64, f64) = (1200.0, 800.0);
 const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
@@ -750,13 +754,54 @@ fn build_window(app: &AppHandle, page: Url, start: Url) -> tauri::Result<Webview
     builder.build()
 }
 
+/// «Job Radar si sta avviando…» in a small window of its own, while the server starts and the window is wanted (the
+/// first start, the tray, the app opened again): made once, on a thread of its own as the page's window
+fn show_starting(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(STARTING) {
+        return bring_forward(&window);
+    }
+    if app.get_webview_window(WINDOW).is_some() {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        let mut builder = WebviewWindowBuilder::new(&app, STARTING, WebviewUrl::App("index.html".into()))
+            .title("Job Radar")
+            .inner_size(STARTING_SIZE.0, STARTING_SIZE.1)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .decorations(false)
+            .center();
+        // Its storage with the page's window's (build_window), not in a folder of its own
+        #[cfg(not(target_os = "macos"))]
+        if let Ok(dir) = app.path().app_local_data_dir() {
+            builder = builder.data_directory(dir.join("webview"));
+        }
+        if let Ok(window) = builder.build() {
+            bring_forward(&window);
+        }
+        // Made after the page's window (a server that answered at once): not needed
+        if app.get_webview_window(WINDOW).is_some() {
+            close_starting(&app);
+        }
+    });
+}
+
+/// The starting window goes: the page's window is there, or the start failed
+fn close_starting(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(STARTING) {
+        let _ = window.destroy();
+    }
+}
+
 /// Shows the app's window on the page (made the first time), once the server answers: the first start, «Apri Job
 /// Radar» in the tray, the app opened again. Asked for while the server is still starting, it opens when it answers
 fn open_page(app: &AppHandle) {
     let Some(server) = app.try_state::<Server>() else { return };
     if !server.ready.load(Ordering::SeqCst) {
         server.wanted.store(true, Ordering::SeqCst);
-        return;
+        return show_starting(app);
     }
     if let Some(window) = app.get_webview_window(WINDOW) {
         return bring_forward(&window);
@@ -778,12 +823,14 @@ fn open_page(app: &AppHandle) {
                 let _ = app.opener().open_url(page.as_str(), None::<&str>);
             }
         }
+        close_starting(&app);
         app.state::<Server>().opening.store(false, Ordering::SeqCst);
     });
 }
 
 /// Says what went wrong, then the app closes (with its server)
 fn fail(app: &AppHandle, text: String) {
+    close_starting(app);
     app.dialog().message(text).title("Job Radar").kind(MessageDialogKind::Error).blocking_show();
     if let Some(server) = app.try_state::<Server>() {
         stop_server(&server);
@@ -804,6 +851,9 @@ fn stopped_text(what: &str, server: &Server, from: u64) -> String {
 fn supervise(app: AppHandle, open_when_ready: bool) {
     thread::spawn(move || {
         let server = app.state::<Server>();
+        if open_when_ready {
+            show_starting(&app);
+        }
         loop {
             let started = Instant::now();
             let from = match start_server(&app, &server) {
@@ -954,9 +1004,12 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| {
+            // The page's window only hides; the starting window may close (Alt+F4)
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                close_window(window);
+                if window.label() == WINDOW {
+                    api.prevent_close();
+                    close_window(window);
+                }
             }
         })
         .build(tauri::generate_context!())
@@ -1184,5 +1237,17 @@ mod tests {
         write_env_template(&path);
         assert_eq!(fs::read_to_string(&path).unwrap(), "PORT=5000\n");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_starting_window_is_the_apps_own_page() {
+        let config = config();
+        assert_eq!(config["build"]["frontendDist"], "../splash");
+        let page = include_str!("../../splash/index.html");
+        assert!(page.contains("<p>Si sta avviando…</p>"), "{page}");
+        assert!(page.contains(r#"<html lang="it">"#));
+        // It asks nothing of the app, and loads nothing from elsewhere
+        assert!(!page.contains("<script") && !page.contains("http"), "{page}");
+        assert_ne!(STARTING, WINDOW);
     }
 }

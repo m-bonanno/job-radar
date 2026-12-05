@@ -4,7 +4,9 @@
   "mainBinaryName": "job-radar",
   "version": "0.0.0",
   "identifier": "io.github.m-bonanno.job-radar",
-  "build": {},
+  "build": {
+    "frontendDist": "../splash"
+  },
   "app": {
     "windows": [],
     "security": {
