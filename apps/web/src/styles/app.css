@@ -732,8 +732,9 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .suggestions { display: grid; gap: var(--s2); }
 .suggestion-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .suggestion-head { flex-basis: 100%; font-weight: var(--fw-semibold); margin-top: var(--s1); }
+/* Tapped one after another when a profile is made: 36px like the other choices, 44px on phones */
 .suggestion {
-  font-size: var(--fs-sm); padding: 3px 10px; min-height: 30px; border-radius: var(--radius-pill);
+  font-size: var(--fs-sm); padding: 3px 12px; min-height: 36px; border-radius: var(--radius-pill);
   border: 1px dashed var(--border-strong); background: none; color: var(--text);
 }
 .suggestion:hover { border-style: solid; background: var(--panel-2); }
@@ -853,6 +854,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   /* Stars big enough for a finger */
   .star { width: 40px; height: 40px; }
   .reason-chip { min-height: 40px; }
+  .suggestion { min-height: 44px; }
+  .brand select { min-height: 40px; }
   .card-head { flex-direction: column; gap: 2px; }
   /* Its tags (a last day to apply, «Nuovo», the source, when) wrap between them rather than run off the card */
   .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
@@ -936,3 +939,10 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .person-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .person-row > :first-child { min-width: 9em; }
+
+/* Windows' high contrast (forced colours) drops backgrounds and shadows: the chosen choice and the status dots keep
+   a mark of their own */
+@media (forced-colors: active) {
+  .segmented button[aria-pressed='true'], .quick-filter[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .dot, .activity-dot { forced-color-adjust: none; border: 1px solid CanvasText; }
+}
