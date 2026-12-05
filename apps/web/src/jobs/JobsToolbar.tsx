@@ -122,7 +122,7 @@ export function JobsToolbar(props: {
         )}
 
         <Popover className="filters" buttonLabel={changed ? `Filtri, ${changed} attivi` : 'Filtri'}
-          button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="badge">{changed}</span>}</>}>
+          button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="count on">{changed}</span>}</>}>
           {byDate ? (
             <p className="field sort-field muted small">{BY_DATE}</p>
           ) : (

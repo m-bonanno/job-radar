@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 // The rules of the stylesheet that keep the pages alike (#161), read from app.css as text: one role per colour
 // (tokens.css: amber is what needs you, petrol the brand and what is selected, red only «Sospetto» and errors) and
-// one title for the cards of every page
+// one title for the cards of every page; one shape for the counts, the tags and the pills (#167)
 
 const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
 
@@ -36,7 +36,7 @@ describe('amber', () => {
 
   it('marks a step still to take and a follow-up due', () => {
     assert.match(rule('.tone-setup .activity-dot'), /var\(--amber\)/);
-    assert.match(rule('.tab .count.due'), /var\(--amber\)/);
+    assert.match(rule('.count.due'), /var\(--amber\)/);
   });
 });
 
@@ -46,5 +46,37 @@ describe('the title of a card', () => {
     assert.match(title, /font-size: var\(--fs-lg\)/);
     assert.match(title, /font-weight: var\(--fw-bold\)/);
     assert.doesNotMatch(rule('.status h3'), /font-size/, 'nothing smaller for Stato');
+  });
+});
+
+describe('the small parts every page repeats (#167)', () => {
+  it('have one count: the tabs, the quick filters, «Filtri» and the chips alike', () => {
+    assert.match(rule('.count'), /border-radius: var\(--radius-pill\)/);
+    for (const old of ['.tab .count', '.quick-filter .count', '.badge', '.chip-count']) {
+      assert.ok(!css.includes(`\n${old} {`), `a shape of its own for ${old}`);
+    }
+    const toolbar = readFileSync(new URL('../src/jobs/JobsToolbar.tsx', import.meta.url), 'utf8');
+    assert.match(toolbar, /Filtri \{changed > 0 && <span className="count on">/);
+  });
+
+  it('have one tag shape, with a tone each', () => {
+    const shape = rule('.new-tag, .expired-tag, .deadline-tag, .source-tag, .fact-tag');
+    assert.match(shape, /border-radius/);
+    assert.doesNotMatch(rule('.new-tag'), /padding|border-radius|font-size/);
+  });
+
+  it('give the toggles one height', () => {
+    for (const pill of ['.quick-filter', '.segmented button', '.reason-chip', '.chip', '.place', '.suggestion']) {
+      assert.match(rule(pill), /min-height: var\(--pill-h\)/, pill);
+    }
+  });
+
+  it('keep the layout sizes in tokens', () => {
+    assert.doesNotMatch(css, /\b(880|60)px/);
+  });
+
+  it('show a lost connection as information, not in an error\'s red', () => {
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+    assert.match(app, /<div className="banner info" role="status">\s*<span>Connessione con Job Radar persa/);
   });
 });

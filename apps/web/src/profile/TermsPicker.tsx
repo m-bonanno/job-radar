@@ -118,7 +118,7 @@ export function TermsPicker(props: {
             return (
               <li key={t} className="chip">
                 {t}
-                {n ? <span className="chip-count" title={countLabel?.(n)}>{countLabel ? countLabel(n) : n}</span> : null}
+                {n ? <span className="count" title={countLabel?.(n)}>{countLabel ? countLabel(n) : n}</span> : null}
                 <button type="button" className="chip-x" aria-label={`Togli ${t}`} data-term={t} onClick={() => remove(t)}>
                   <Icon d={ICON.x} />
                 </button>
