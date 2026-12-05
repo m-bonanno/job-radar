@@ -462,6 +462,32 @@ a.source-tag .icon { width: 12px; height: 12px; }
 /* Sections other places link to (go(tab, section)): a little room above them, on top of html's
    scroll-padding for the sticky header (base.css) */
 .section[id] { scroll-margin-top: var(--s1); }
+/* The index of a long page (Impostazioni, #164): on a wide screen a column beside the sections, past the page's
+   880px into the margin; otherwise a row of chips pinned under the header (60px and the 36px strip) */
+.indexed { display: grid; grid-template-columns: 720px 160px; column-gap: var(--s5); }
+.indexed > .page { grid-row: 1; grid-column: 1; }
+.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(97px + var(--s4)); margin-top: var(--s5); }
+.section-index ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.section-index button {
+  display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); background: none;
+  color: var(--muted); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+}
+.section-index button:hover { color: var(--text); background: var(--panel-2); }
+.section-index button[aria-current='true'] { color: var(--text); border-left-color: var(--accent); font-weight: var(--fw-semibold); }
+@media (max-width: 999px) {
+  .indexed { display: block; }
+  .section-index {
+    position: sticky; top: 97px; z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
+    background: var(--bg);
+  }
+  .section-index ul { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
+  .section-index button {
+    width: auto; min-height: 32px; padding: 4px 12px; white-space: nowrap; font-weight: var(--fw-medium);
+    border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--panel);
+  }
+  .section-index button[aria-current='true'] { background: var(--accent-soft); border-color: var(--accent); }
+  .indexed > .page { margin-top: var(--s2); }
+}
 .section h2 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
@@ -925,8 +951,10 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   /* Fingers: segmented controls, zones, word chips and their × */
   .segmented button, .place, .chip { min-height: 44px; }
   .chip-x { width: 40px; height: 40px; }
-  /* No sticky header on phones */
+  /* No sticky header on phones: the index pins to the top, in one row that scrolls sideways */
   .section[id] { scroll-margin-top: var(--s4); }
+  .section-index { top: 0; margin: var(--s3) calc(-1 * var(--s4)) 0; padding: var(--s2) var(--s4); }
+  .section-index button { min-height: 40px; }
   /* Tooltips at the bottom of the screen, as wide as it: whole wherever the word is */
   .tip-bubble, .tip-bubble.end {
     position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px));
