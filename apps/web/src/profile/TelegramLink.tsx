@@ -1,0 +1,29 @@
+import { CopyButton } from '../components/CopyButton.tsx';
+import { QrCode } from '../components/QrCode.tsx';
+
+/**
+ * The one-time link to the private chat with the bot (#159), in Profilo and in «Primi passi»: a QR code to scan
+ * with the phone, where Telegram usually is (Job Radar on a computer can't be opened from the phone without setting
+ * it up), and the button and the link for Telegram on this computer. `after`: what happens here once «Avvia» is
+ * pressed
+ */
+export function TelegramLink(props: { url: string; after: string }) {
+  const { url, after } = props;
+  return (
+    <div className="tg-link">
+      <QrCode text={url} label="Codice QR del link alla chat con il bot di Job Radar" />
+      <div className="stack">
+        <p>
+          <strong>Con il telefono:</strong> inquadra il codice con la fotocamera e tocca il link che compare: si apre
+          Telegram, premi «Avvia».
+        </p>
+        <p><strong>Con Telegram su questo computer:</strong></p>
+        <div className="add-row">
+          <a className="btn primary" href={url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</a>
+          <CopyButton text={url} label="Copia il link" />
+        </div>
+        <small className="hint">Il link vale un&apos;ora e si usa una volta. Appena premi «Avvia», {after}</small>
+      </div>
+    </div>
+  );
+}

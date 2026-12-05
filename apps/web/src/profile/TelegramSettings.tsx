@@ -3,6 +3,7 @@ import { DEFAULT_FOLLOW_UP_DAYS, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESE
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
 
 type Notify = Profile['notify'];
@@ -75,16 +76,9 @@ export function TelegramSettings(props: {
                   setLink(await api.telegramLink(profileId));
                 })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</button>
               </div>
-              {link && (
-                <p>
-                  <a className="btn primary" href={link.url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</a>
-                </p>
-              )}
-              <small className="hint">
-                {link
-                  ? "Il link vale un'ora e si usa una volta. Dal computer apre Telegram Desktop o Telegram Web; se Telegram è solo sul telefono, apri Job Radar dal telefono e tocca il link lì. Appena premi «Avvia», questa pagina si aggiorna da sola."
-                  : 'Il modo più semplice: gli annunci arrivano in una chat con il bot, senza creare un canale.'}
-              </small>
+              {link
+                ? <TelegramLink url={link.url} after="questa pagina si aggiorna da sola." />
+                : <small className="hint">Il modo più semplice: gli annunci arrivano in una chat con il bot, senza creare un canale.</small>}
               <StatusText msg={linking.msg} />
             </>
           )}

@@ -286,8 +286,9 @@ posting is listed and sent once).
 ## Telegram
 
 - **Where**: in a private chat with the install's bot. Profilo → Avvisi → «Collega Telegram» makes a link (one use,
-  valid for an hour); tapped on the phone, then «Avvia», that chat becomes the profile's and the alerts are on. A
-  chat serves one profile at a time. «Scollega» in Profilo, or /stop in the chat, stops it. A channel is the other
+  valid for an hour), shown as a QR code to scan with the phone's camera (made in the page: the link goes nowhere
+  else), with «Apri Telegram e premi «Avvia»» and «Copia il link» for Telegram on the computer. Once «Avvia» is
+  pressed in the chat, that chat becomes the profile's and the alerts are on. A chat serves one profile at a time. «Scollega» in Profilo, or /stop in the chat, stops it. A channel is the other
   way («Oppure un canale»), e.g. one shared by a family.
 - **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», and
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
