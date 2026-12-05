@@ -11,6 +11,8 @@ interface Fact {
   /** Shown as a tooltip on the value */
   tip?: { title?: string; text: string };
   tag?: string;
+  /** The words on the card, when they differ from the value in «Dettagli» */
+  short?: string;
 }
 
 const MAX_BENEFITS = 3;
@@ -34,8 +36,9 @@ function factsOf(m: Match): Fact[] {
     const [lo, hi] = m.pay.netMonthly;
     const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
     const [title, ...rest] = m.pay.netDetail.split(': ');
+    const range = lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`;
     facts.push({
-      key: 'net', label: 'Netto in busta', value: `circa ${lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`} €/mese`,
+      key: 'net', label: 'Netto in busta', value: `circa ${range} €/mese`, short: `~${range} €/mese netti`,
       className: 'net', tag: 'stima',
       tip: { title, text: capitalize(rest.join(': ')) },
     });
@@ -70,13 +73,28 @@ function factsOf(m: Match): Fact[] {
 /** What a card shows in one line: pay (or the take-home estimate), contract, hours, experience */
 const CARD_FACTS = new Set(['pay', 'net', 'contract', 'hours', 'exp']);
 
+/**
+ * One pay figure on a card (#161): the take-home estimate when there is one, in the gross pay's colour (green when
+ * the posting states it), the gross in its tooltip and in «Dettagli»
+ */
+function cardFacts(facts: Fact[]): Fact[] {
+  const pay = facts.find((f) => f.key === 'pay');
+  const net = facts.find((f) => f.key === 'net');
+  if (!pay || !net) return facts;
+  const gross = `Lordo: ${pay.value}${pay.tag ? ` (${pay.tag})` : ''}.`;
+  return facts.filter((f) => f !== pay).map((f) => (f === net ? {
+    ...net, className: `net ${pay.className ?? ''}`.trim(),
+    tip: net.tip && { ...net.tip, text: `${net.tip.text} ${gross}` },
+  } : f));
+}
+
 export function JobFactLine(props: { m: Match }) {
-  const facts = factsOf(props.m).filter((f) => CARD_FACTS.has(f.key));
+  const facts = cardFacts(factsOf(props.m).filter((f) => CARD_FACTS.has(f.key)));
   if (!facts.length) return null;
   return (
     <p className="fact-line">
       {facts.map((c, i) => {
-        const text = c.key === 'net' ? `netto ${c.value}` : c.value;
+        const text = c.short ?? c.value;
         const value = <>{text}{c.tag && <> <span className="fact-tag">{c.tag}</span></>}</>;
         return (
           <span key={c.key}>
@@ -98,6 +116,8 @@ export function JobChips(props: { m: Match; track?: string }) {
   const { m, track } = props;
   const facts = factsOf(m);
   if (track) facts.push({ key: 'track', label: 'Tipo di lavoro', value: track });
+  // The card shows them only when the title doesn't say the role (cardRoles)
+  if (m.roles.length) facts.push({ key: 'roles', label: m.roles.length > 1 ? 'Ruoli' : 'Ruolo', value: m.roles.join(', ') });
   const note = payNote(m.pay);
   if (!facts.length) return null;
   return (

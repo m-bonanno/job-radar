@@ -215,7 +215,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 /* ---- job cards: score column, then the body ---- */
 .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s3); }
 .card {
-  display: grid; grid-template-columns: 104px minmax(0, 1fr);
+  display: grid; grid-template-columns: 76px minmax(0, 1fr);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
 /* Muted without opacity: opacity would also fade the card's tooltips and trap them under the next card */
@@ -224,7 +224,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 
 .score {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: var(--s5) var(--s3); border-right: 1px solid var(--border); text-align: center;
+  padding: var(--s4) var(--s2); border-right: 1px solid var(--border); text-align: center;
 }
 .score-num { font-family: var(--font-mono); font-weight: 600; font-size: 1.55rem; line-height: 1; font-variant-numeric: tabular-nums; min-height: 1.55rem; }
 .score-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
@@ -246,7 +246,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 }
 
 /* A long link or word in a posting breaks instead of widening the card past a phone's screen */
-.card-body { min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
+.card-body { min-width: 0; display: grid; gap: var(--s2); padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
 .card-body > *, .card-details > *, .detail-box > * { min-width: 0; }
 /* Buttons keep their words whole ("Dettagliata", not "Dettaglia ta") */
 .card-body :is(button, .btn), .card-details :is(button, .btn) { overflow-wrap: normal; }
@@ -263,13 +263,8 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .card-meta .sent { display: inline-flex; color: var(--muted); }
 .card-meta .icon { width: 13px; height: 13px; }
-.role-tags { list-style: none; margin: calc(-1 * var(--s1)) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1); }
-.role-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.6; padding: 0 8px;
-  border-radius: var(--radius-sm); color: var(--text); border: 1px solid var(--border-strong);
-}
-/* The profile's preferred kind of job */
-.role-tags.preferred .role-tag { background: var(--amber-soft); border-color: transparent; color: var(--amber-text); }
+/* The roles, only when the title doesn't name one (#161) */
+.card-roles { margin: calc(-1 * var(--s1)) 0 0; color: var(--muted); font-size: var(--fs-sm); }
 .new-tag {
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px;
   border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber-text);
@@ -341,7 +336,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 /* Inside a line of text the tooltip flows with it (a flex box would split "· tramite …" into a column) */
 .card-facts .tip { display: inline; }
 
-.card-facts { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+/* Company, place and distance: what decides, so in the text's colour (#161) */
+.card-facts { margin: 0; color: var(--text); font-size: var(--fs-sm); }
 .card-facts a { text-decoration-color: var(--faint); text-underline-offset: 2px; }
 .card-facts a:hover { color: var(--text); }
 
@@ -356,6 +352,20 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .taste-note .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--amber-text); }
 
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+/* The stars on the footer's line, their «Perché?» panel on a line of its own at its end; «Ti piace?» for screen
+   readers only there, the stars say it (#161) */
+.card-footer .rate { display: contents; }
+.card-footer .rate-panel { flex-basis: 100%; order: 1; }
+.card-footer .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The stars fill the room between the buttons and «Dettagli», at its right: the reasons picked shrink to what is left
+   (all of them in the panel, and on hover) rather than send «Dettagli» to a line of its own */
+.card-footer .rate-row { flex: 1 1 0; min-width: max-content; flex-wrap: nowrap; justify-content: flex-end; }
+.card-footer .rate-row:has(.rate-reasons) { min-width: 200px; }
+.card-footer .rate-why { min-width: 0; }
+.card-footer .rate-reasons { max-width: 100%; }
+@media (min-width: 761px) {
+  .card-footer .star { width: 28px; height: 28px; }
+}
 .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .trust { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 .trust .icon { width: 14px; height: 14px; }
@@ -929,8 +939,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .job-facts-grid { gap: var(--s2) var(--s4); }
   .detail-box { padding: var(--s3); }
   .commute-toggle { padding: var(--s3); }
-  .card-footer .spacer { display: none; }
-  /* The card's buttons, «Affidabile» and «Dettagli» wrap as one row of buttons */
+  /* The card's buttons, the stars and «Dettagli» wrap as one row of buttons */
   .card-footer > .card-actions { display: contents; }
   .tabs { margin: 0 calc(-1 * var(--s1)); }
   /* Four tabs, three with a count, on a 390px screen */

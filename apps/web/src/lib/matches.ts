@@ -15,6 +15,35 @@ export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'fil
  */
 export const moreReasons = (m: Pick<Match, 'reasons' | 'redFlags'>): boolean => m.reasons.length > 1 || m.redFlags.length > 1;
 
+/** A word's stem for matching roles and titles: lower case, no accents, no «/a» («/trice») forms, no last vowel */
+function stems(text: string): string[] {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\/[a-z]{1,5}\b/g, '')
+    .split(/[^a-z]+/).filter((w) => w.length > 2).map((w) => w.replace(/[aeio]$/, ''));
+}
+
+/** A title's word says a role's word: the same stem, or a long enough shared start («segreteri», «segretari») */
+function says(titleWord: string, roleWord: string): boolean {
+  if (titleWord.startsWith(roleWord)) return true;
+  let same = 0;
+  while (same < titleWord.length && titleWord[same] === roleWord[same]) same++;
+  return same >= 6;
+}
+
+/**
+ * The roles a card shows under its title (#161): none when the title already names one of them («Segretario/a
+ * studio dentistico» and «Segretario/a»; for a role of more words, its words after the first, «back office» of
+ * «Addetto/a back office»), else all of them, as plain text. «Dettagli» always lists them
+ */
+export function cardRoles(title: string, roles: readonly string[]): readonly string[] {
+  const inTitle = stems(title);
+  const named = roles.some((role) => {
+    const words = stems(role);
+    const key = words.length > 1 ? words.slice(1) : words;
+    return key.length > 0 && key.every((w) => inTitle.some((t) => says(t, w)));
+  });
+  return named ? [] : roles;
+}
+
 /**
  * What an empty «Da vedere» says, from the live activity (#159): a search running (a new profile's first one starts at
  * once), when the next one is, or that no source is on, so Job Radar isn't searching at all. Without the activity yet,
