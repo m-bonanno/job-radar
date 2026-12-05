@@ -25,8 +25,9 @@ Windows and macOS don't know who made it yet (it isn't signed): Windows SmartScr
 informazioni» → «Esegui comunque»), and so does the Mac the first time (System Settings → Privacy & Security →
 «Apri comunque»). On Windows and Mac nobody has tried it by hand yet: tell us how it went with an
 [installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml), working or not.
-The 0.53.0 `.deb` doesn't install on a computer that already has Node from a package («trying to overwrite
-'/usr/bin/node'»): take that release's AppImage, or a newer `.deb`.
+Two faults of 0.53.0, fixed after it: its `.deb` doesn't install on a computer that already has Node from a package
+(«trying to overwrite '/usr/bin/node'»: take that release's AppImage), and on a Mac its server stops as soon as it
+starts (`FatalProcessOutOfMemory` in `server.log`).
 
 **The first time**, the page opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
 passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings

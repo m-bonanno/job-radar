@@ -554,13 +554,24 @@ mod tests {
         assert_eq!(last_lines(&"x".repeat(300), 1).len(), 200);
     }
 
+    fn config() -> serde_json::Value {
+        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap()
+    }
+
     #[test]
     fn the_node_beside_the_app_has_the_apps_name() {
-        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let config = config();
         assert_eq!(config["bundle"]["externalBin"], serde_json::json!([format!("binaries/{NODE_BINARY}")]));
         // Every program the .deb puts in /usr/bin is the app's own
         let app = config["mainBinaryName"].as_str().unwrap();
         assert!(NODE_BINARY.starts_with(&format!("{app}-")), "{NODE_BINARY}");
+    }
+
+    #[test]
+    fn the_mac_app_is_signed_without_the_hardened_runtime() {
+        // Tauri signs the Node beside the app again, which drops Node's own permission to compile code as it runs:
+        // under the hardened runtime V8 then can't set up its memory, and Node stops before running anything
+        assert_eq!(config()["bundle"]["macOS"]["hardenedRuntime"], false);
     }
 
     #[test]
