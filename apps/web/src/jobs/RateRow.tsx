@@ -111,7 +111,8 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
         </span>
         {stars !== null && (
           <button type="button" className="link rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
-            onClick={() => (open ? close() : setOpen(true))} title="Perché? Scegli i motivi o scrivi una nota">
+            onClick={() => (open ? close() : setOpen(true))}
+            title={why || shown.note ? `Perché: ${why || `«${shown.note}»`}. Premi per cambiare` : 'Perché? Scegli i motivi o scrivi una nota'}>
             {!open && (why || shown.note) ? <span className="rate-reasons">{why || `«${shown.note}»`}</span> : 'Perché?'}
           </button>
         )}

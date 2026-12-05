@@ -11,7 +11,7 @@ import { TechDetails } from '../components/Status.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { deadlineTag, expiredTag } from '../lib/expiry.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
-import { cardClock, deferredUntil, moreReasons, scoreErrorText } from '../lib/matches.ts';
+import { cardClock, cardRoles, deferredUntil, moreReasons, scoreErrorText } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
 import { CardActions, type StateChange } from './CardActions.tsx';
 import { ApplicationRow } from './ApplicationRow.tsx';
@@ -91,9 +91,9 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const maps = jobMapsUrl(m);
   const hasMore = moreReasons(m);
   // "Da verificare" is most postings: only what stands out is shown on the card (all of it is in the details).
-  // A suspicious posting says so under its score (ScoreRing), «Affidabile» and «Azienda non indicata» sit in the footer
+  // A suspicious posting says so under its score (ScoreRing), «Affidabile» and «Azienda non indicata» by the source
   const level = m.trust !== null ? trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) : null;
-  const preferred = track?.priority === 1 && m.status === 'scored';
+  const roles = cardRoles(m.title, m.roles);
   const expired = expiredTag(m, now);
   const deadline = deadlineTag(m, now);
   const deferred = deferredUntil(m, now)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -171,6 +171,19 @@ export const JobCard = memo(function JobCard(props: CardProps) {
             {m.notifiedAt && (
               <span className="sent" title="Arrivato su Telegram"><Icon d={ICON.send} label="Arrivato su Telegram" /></span>
             )}
+            {/* How serious the posting looks, with its source: off the buttons' line, which it made wrap (#161) */}
+            {level === 'high' && (
+              <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
+                text={m.trustNotes[0] ?? "Quanto l'annuncio sembra serio e concreto."} className="trust">
+                <Icon d={ICON.shield} /> {TRUST_LABEL.high}
+              </Tip>
+            )}
+            {level === 'unnamed' && (
+              <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
+                text={`L'annuncio non dice per quale azienda è: ${ASK_EMPLOYER}.`} className="trust">
+                <Icon d={ICON.building} /> {TRUST_LABEL.unnamed}
+              </Tip>
+            )}
             {attributionOf(m.source) ? (
               <a className="source-tag" href={attributionOf(m.source)!.url} target="_blank" rel="noreferrer" title={attributionOf(m.source)!.text}>
                 {SOURCE_LABEL[m.source] ?? m.source}<Icon d={ICON.external} />
@@ -185,12 +198,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </span>
         </div>
 
-        {m.roles.length > 0 && (
-          <ul className={`role-tags ${preferred ? 'preferred' : ''}`} aria-label={preferred ? 'Ruoli (il lavoro che preferisci)' : 'Ruoli'}
-            title={preferred ? 'Il tipo di lavoro che preferisci' : undefined}>
-            {m.roles.map((r) => <li key={r} className="role-tag">{r}</li>)}
-          </ul>
-        )}
+        {/* Only when the title doesn't say the role already: all the roles are in «Dettagli» (#161) */}
+        {roles.length > 0 && <p className="card-roles"><span className="sr-only">Ruoli: </span>{roles.join(' · ')}</p>}
 
         {facts.length > 0 && (
           <p className="card-facts">
@@ -236,23 +245,10 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </div>
         )}
 
-        <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
-
         <div className="card-footer">
           <CardActions m={m} onChange={onChange} strong={props.strong ?? false} visited={visited && !open} onVisit={() => setVisited(true)} />
-          <span className="spacer" />
-          {level === 'high' && (
-            <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
-              text={m.trustNotes[0] ?? "Quanto l'annuncio sembra serio e concreto."} className="trust">
-              <Icon d={ICON.shield} /> {TRUST_LABEL.high}
-            </Tip>
-          )}
-          {level === 'unnamed' && (
-            <Tip tabbable={false} align="end" title={`Affidabilità dell'annuncio: ${m.trust}/100`}
-              text={`L'annuncio non dice per quale azienda è: ${ASK_EMPLOYER}.`} className="trust">
-              <Icon d={ICON.building} /> {TRUST_LABEL.unnamed}
-            </Tip>
-          )}
+          {/* The stars on the actions' line, their «Perché?» panel on a line of its own under it (#161) */}
+          <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
           <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId} ref={toggle}
             onClick={() => {
               if (!open) onOpen?.(m.jobId);

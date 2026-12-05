@@ -104,7 +104,10 @@ haven't rated yet («Da votare»: rating them teaches the AI). Only one of the l
 on turns the other off. Each shows how many postings it would keep. They work in every list, the archive's too.
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
-reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
+reasons. It stays short: the roles the AI matched are written under the title only when the title doesn't say them
+already (all of them are in «Dettagli»); the pay is one figure, the take-home estimate when there is one («~1.420
+€/mese netti»), with the gross pay in its tooltip and in «Dettagli»; «Affidabile» or «Azienda non indicata» sits by
+the source and the date; the stars share the line of the buttons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
 once the posting was opened from its card (as under a Telegram alert); on an application, «Non era una
 candidatura» puts it back among the postings (the way an application ends is «A che punto è» → «Non è andata»).
 They read the same on a phone. «Apri annuncio» is the strong (filled) button on one card only: the first
@@ -129,10 +132,11 @@ it is not a rating, and an application keeps its state. A posting you take out o
 again by hand) is not moved there again, even one you had marked yourself; one freehire no longer shows at all
 stays where it is.
 
-**«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché? (facoltativo)»
-offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro»,
-«Contratto», «Azienda», «Mi piace il ruolo», «Vicino a casa», «Buono stipendio») and a short note; nothing is
-required, and the panel never blocks the list. Stars don't save a posting: after 4 or 5 stars on one still in «Da
+**«Ti piace?»** Every card has 1 to 5 stars, before «Dettagli» (arrow keys move between them). After the stars,
+«Perché? (facoltativo)» opens on a line of its own under the buttons and offers a few chips that fit them («Troppo
+lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro», «Contratto», «Azienda», «Mi piace il ruolo»,
+«Vicino a casa», «Buono stipendio») and a short note; once closed, the line shows the reasons picked (as many as fit,
+all of them on hover). Nothing is required, and the panel never blocks the list. Stars don't save a posting: after 4 or 5 stars on one still in «Da
 vedere», the panel offers «Salva» too. One panel is open at a time: rating another card, or moving to it with the
 keyboard, closes the one before. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
 mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
