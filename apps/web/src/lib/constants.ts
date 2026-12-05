@@ -22,3 +22,6 @@ export const SUPPORT_LINKS = [
   { label: 'GitHub Sponsors', url: 'https://github.com/sponsors/m-bonanno' },
   { label: 'Ko-fi', url: 'https://ko-fi.com/notsosnake' },
 ] as const;
+
+/** The install guide's part on opening Job Radar from a phone (Tailscale, or the home Wi-Fi) */
+export const PHONE_GUIDE_URL = 'https://github.com/m-bonanno/job-radar/blob/main/docs/install.md#from-a-phone';

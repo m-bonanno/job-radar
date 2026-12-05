@@ -118,7 +118,8 @@ export function localSignIn(req: FastifyRequest): { to: string; cookie: string }
 /** Why a request without the password stops: another device, or with the desktop app a browser on this computer */
 function noPasswordText(req: FastifyRequest): string {
   return config.localToken && fromLoopback(req)
-    ? "Job Radar si apre dalla sua finestra: «Apri Job Radar» dall'icona vicino all'orologio. Per aprirlo da un browser scrivi una password in UI_PASSWORD nel file .env e riavvia."
+    ? "Job Radar si apre dalla sua finestra: aprilo come ogni programma. Per aprirlo da un browser serve una password: la "
+      + 'spiega il file .env nella cartella dei dati (Impostazioni → App sul computer → «Apri la cartella dei dati»).'
     : 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.';
 }
 
@@ -303,7 +304,7 @@ const OPEN_ROUTES = new Set([
 export const ADMIN_ROUTES: ReadonlySet<string> = new Set([
   'GET /api/settings', 'PUT /api/settings', 'GET /api/companies/refresh', 'POST /api/companies/refresh',
   'GET /api/models', 'POST /api/models/download', 'POST /api/models/cancel', 'POST /api/models/select', 'POST /api/models/remove',
-  'POST /api/poll', 'POST /api/update/install', 'PUT /api/desktop', 'POST /api/desktop/quit', 'GET /api/users', 'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'PUT /api/profiles/:id/owner',
+  'POST /api/poll', 'POST /api/update/install', 'PUT /api/desktop', 'POST /api/desktop/quit', 'POST /api/desktop/open', 'GET /api/users', 'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'PUT /api/profiles/:id/owner',
   'GET /api/place-reports', 'PUT /api/place-reports/:id',
   'GET /api/transit/feeds', 'GET /api/transit/catalog', 'PUT /api/transit/feeds', 'POST /api/transit/feeds/refresh', 'DELETE /api/transit/feeds',
   'GET /api/household-ai', 'PUT /api/household-ai', 'DELETE /api/household-ai', 'PUT /api/household-ai/profiles/:profileId',

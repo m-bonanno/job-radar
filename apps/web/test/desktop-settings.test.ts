@@ -42,6 +42,12 @@ describe('«App sul computer» in Impostazioni', () => {
     assert.equal($('dialog').length, 0, 'the question only once pressed');
     assert.match($('#app').text(), /Come «Esci» nel menu della sua icona/);
   });
+
+  it('opens the data folder, where the .env explains the advanced settings', async () => {
+    const $ = await section({ startsWithComputer: true });
+    assert.equal($('button:contains("Apri la cartella dei dati")').length, 1);
+    assert.match($('#app').text(), /file \.env delle impostazioni\s+avanzate/);
+  });
 });
 
 describe('the guide\'s last screen in the desktop app', () => {

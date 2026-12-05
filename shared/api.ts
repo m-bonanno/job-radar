@@ -1,6 +1,6 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
+  CoverLetter, DesktopFolder, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
@@ -150,6 +150,8 @@ export interface ApiRoutes {
   'PUT /api/desktop': { body: { startsWithComputer: boolean }; reply: { ok: true } };
   /** «Spegni Job Radar» in the desktop app: the app quits, its server with it (only from this computer; 409 for other installs) */
   'POST /api/desktop/quit': { reply: { ok: true } };
+  /** «Apri la cartella dei dati» or «… delle copie» in the desktop app: the app shows it (only from this computer; 409 for other installs) */
+  'POST /api/desktop/open': { body: { folder: DesktopFolder }; reply: { ok: true } };
   /** A search started by hand: one source, or every one that is on */
   'POST /api/poll': { body: { source?: SourceId }; reply: PollResult };
   /** How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) */

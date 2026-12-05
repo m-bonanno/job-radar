@@ -223,9 +223,10 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   log) and the shell tells how it goes with lines on the server's input (`updates.ts`, the `update` event); with
   tauri-plugin-updater it reads the release's `latest.json`, downloads the package for this system, checks it
   against the project's public key (`tauri.conf.json`), stops the server, installs it and starts again. Impostazioni →
-  «App sul computer» works the same way (`desktop.ts`): `@job-radar-shell autostart on|off` and `@job-radar-shell
-  quit` from the server (`ask_of` in `main.rs` reads them), and `autostart on|off` from the shell at each start and
-  after each change, from the page or the tray. CI builds
+  «App sul computer» works the same way (`desktop.ts`): `@job-radar-shell autostart on|off`, `@job-radar-shell
+  quit` and `@job-radar-shell open data|backups` from the server (`ask_of` in `main.rs` reads them), and `autostart
+  on|off` from the shell at each start and after each change, from the page or the tray. The shell writes a commented
+  `.env` (`ENV_TEMPLATE`) the first time. CI builds
   it on three systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
   installers and, signed with the project's key, `latest.json`; [Install](install.md#the-desktop-app) says how to
   install and build it.

@@ -15,7 +15,7 @@ process.env.UI_PASSWORD = 'prova-segreta-lunga';
 const { buildApp } = await import('../src/app.ts');
 const { addClient } = await import('../src/events.ts');
 const { shell, shellSaid, listenToShell } = await import('../src/updates.ts');
-const { autostartAsk, desktopApp, desktopSaid, QUIT_ASK } = await import('../src/desktop.ts');
+const { autostartAsk, desktopApp, desktopSaid, openAsk, QUIT_ASK } = await import('../src/desktop.ts');
 
 const asked: string[] = [];
 shell.ask = (line) => void asked.push(line);
@@ -94,5 +94,25 @@ describe('«Spegni Job Radar» in Impostazioni', () => {
     assert.equal(here.statusCode, 200, here.body);
     assert.deepEqual(asked, [QUIT_ASK]);
     assert.equal(QUIT_ASK, '@job-radar-shell quit\n');
+  });
+});
+
+describe('«Apri la cartella dei dati» and «… delle copie»', () => {
+  it('asks the app to show the folder, only from this computer and only these two', async () => {
+    asked.length = 0;
+    for (const folder of ['data', 'backups'] as const) {
+      const res = await app.inject({ method: 'POST', url: '/api/desktop/open', payload: { folder }, ...local });
+      assert.equal(res.statusCode, 200, res.body);
+    }
+    assert.deepEqual(asked, ['@job-radar-shell open data\n', '@job-radar-shell open backups\n']);
+    assert.equal(openAsk('data'), asked[0]);
+    const other = await app.inject({ method: 'POST', url: '/api/desktop/open', payload: { folder: '../..' }, ...local });
+    assert.equal(other.statusCode, 400);
+    const phone = await app.inject({
+      method: 'POST', url: '/api/desktop/open', payload: { folder: 'data' }, remoteAddress: '192.168.1.50',
+      headers: { host: '127.0.0.1:4317', authorization: `Basic ${Buffer.from('chiunque:prova-segreta-lunga').toString('base64')}` },
+    });
+    assert.equal(phone.statusCode, 403);
+    assert.equal(asked.length, 2);
   });
 });

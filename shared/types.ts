@@ -718,6 +718,9 @@ export interface Status {
   desktop: DesktopApp | null;
 }
 
+/** The desktop app's folders it shows on request: its data (the .env, the CVs, the database) and the database's copies */
+export type DesktopFolder = 'data' | 'backups';
+
 /** The desktop app (#163), as its shell said (desktop.ts) */
 export interface DesktopApp {
   /** It starts with the computer, without its window; null before the app said */

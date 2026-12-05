@@ -61,7 +61,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: 'n
 export function updateView(u: UpdateStatus, version: string, now = Date.now()): UpdateView {
   const none = { notes: null, command: null, download: null, guide: null, install: null };
   if (!u.enabled) {
-    return { ...none, tone: '', text: 'Il controllo degli aggiornamenti è spento (UPDATE_CHECK=false nel file .env).', note: '' };
+    const where = u.how === 'app' ? "nel file .env della cartella dei dati (Impostazioni → App sul computer)" : '(UPDATE_CHECK=false nel file .env)';
+    return { ...none, tone: '', text: `Il controllo degli aggiornamenti è spento ${where}.`, note: '' };
   }
   const ago = u.checkedAt ? timeAgo(u.checkedAt, now) : '';
   const note = u.error
