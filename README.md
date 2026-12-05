@@ -60,8 +60,8 @@ For Windows 10 or 11, Macs with Apple Silicon (M1 or later) and Linux. No termin
    [Ollama](https://ollama.com) (the free program that runs the AI; the page shows how) and its model, the home
    address and Telegram.
 
-It starts with the computer and searches while it is on; Stato → «Aggiorna ora» updates it. On Windows and Mac
-nobody has tried it yet: tell us how it went
+It starts with the computer and searches while it is on; Stato → «Aggiorna ora» updates it. On Windows nobody
+has tried it yet: tell us how it went
 ([installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml)).
 More: [Install → The desktop app](docs/install.md#the-desktop-app).
 
