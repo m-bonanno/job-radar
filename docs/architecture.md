@@ -244,7 +244,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   exact address and the app's window (`window_capability`), allows only the window commands the header uses
   (`WINDOW_PERMISSIONS`: dragging, minimising, maximising or restoring, closing), so the page can call nothing
   else of the shell. Closing the window hides it (on a Mac the Dock
-  icon goes too); before «Aggiorna ora» installs, a `reopen-window` mark in the config folder opens it again in the
+  icon goes too); the first close says so first, in a message over the window (`close_window`, once: a
+  `close-explained` mark in the config folder); before «Aggiorna ora» installs, a `reopen-window` mark in the config folder opens it again in the
   new version, `--autostart` or not. Windows gets WebView2 when missing (`webviewInstallMode`:
   `downloadBootstrapper`, which adds nothing to the installer; WebView2 is part of Windows 11 and of an up-to-date
   Windows 10, so it is rarely downloaded); `src-tauri/Info.plist` lets the Mac's webview load `http://127.0.0.1`.
