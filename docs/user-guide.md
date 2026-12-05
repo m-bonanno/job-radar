@@ -32,8 +32,9 @@ screen, «Fatto», shows what is still open. «Fai i primi passi guidati» in «
 
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
-Impostazioni» for whoever manages Job Radar; a member is told to ask them). The quick filters appear with the first
-posting.
+Impostazioni» for whoever manages Job Radar; a member is told to ask them). It says the same when every posting is
+below the minimum score or looks doubtful: those are counted under it, each with «mostra». «Nessun annuncio con questi
+filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
 Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
 Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; the Jooble key is free), «Carica il CV»

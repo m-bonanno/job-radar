@@ -335,7 +335,10 @@ export function JobsView(props: {
       )}
       {loading ? (
         <p className="empty" role="status">Caricamento annunci…</p>
-      ) : list.length === 0 && pending.length === 0 && !(inArchive && archived.failed) && (narrowed || hiddenByScore + hiddenFluff > 0 ? (
+      ) : list.length === 0 && pending.length === 0 && !(inArchive && archived.failed) && (
+        // Only a filter chosen here empties the list «con questi filtri»: the low scores and the doubtful postings
+        // hidden by default are counted below, each with its «mostra», under what Job Radar is doing
+        narrowed ? (
         <div className="empty">
           <p>
             Nessun annuncio con questi filtri ·{' '}
