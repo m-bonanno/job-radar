@@ -173,7 +173,7 @@ the demo on invented data.
 | `main.tsx`, `App.tsx` | Start, theme before the first paint; the page, its tabs and the screenshot view |
 | `api.ts` | `api('METHOD /path', …)`: every call by its key in `ApiRoutes` |
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
-| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useCloudAi` (whether a profile uses Claude on the internet, for the privacy hints) |
+| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useCloudAi` (whether a profile uses Claude on the internet, for the privacy hints) |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram, which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |

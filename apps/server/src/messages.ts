@@ -1,6 +1,5 @@
 import {
-  ASK_EMPLOYER, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel,
-  showDistance, STARS, trustLevelOf,
+  ASK_EMPLOYER, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
 } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
@@ -68,7 +67,7 @@ export function followUpKeyboard(ref: string): Keyboard {
   return {
     inline_keyboard: [
       [b('💬 Mi hanno risposto', 'r'), b('🤝 Colloquio fissato', 'c')],
-      [b('❌ Non è andata', 'x'), b('⏰ Ricordamelo tra 4 giorni', 'l')],
+      [b('❌ Non è andata', 'x'), b(`⏰ Ricordamelo tra ${SNOOZE_DAYS} giorni`, 'l')],
     ],
   };
 }

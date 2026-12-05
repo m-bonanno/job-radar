@@ -16,6 +16,8 @@ export interface Application {
   notes: string;
   /** When the follow-up reminder went to Telegram, if it did */
   remindedAt: string | null;
+  /** No follow-up nudge before then (ISO time): «Ho sollecitato» or «Ricordamelo tra 4 giorni», here or on Telegram */
+  remindAfter: string | null;
 }
 
 export interface Track {

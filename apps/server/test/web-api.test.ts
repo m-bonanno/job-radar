@@ -7,6 +7,7 @@ import { after, describe, it } from 'node:test';
 process.env.PORT = '4317';
 const { buildApp } = await import('../src/app.ts');
 const { createMatch, upsertJob } = await import('../src/db.ts');
+const { DEFAULT_FOLLOW_UP_DAYS, SNOOZE_DAYS } = await import('../../../shared/rules.ts');
 
 const app = await buildApp();
 await app.ready();
@@ -68,6 +69,18 @@ describe("the web's API calls", () => {
     assert.equal((await api.setState(m!, 'applied')).userState, 'applied');
     const at = new Date().toISOString();
     assert.equal((await api.setApplication(m!, { at, stage: 'interview', notes: 'Colloquio lunedì' })).application?.stage, 'interview');
+    // «Ho sollecitato» and «Ricordamelo tra 4 giorni» only while it waits for an answer
+    await assert.rejects(api.followUp(m!, 'later'), /Candidatura non trovata/);
+    await assert.rejects(api.followUp(m!, 'soon' as 'later'), /Richiesta non valida/);
+    await api.setApplication(m!, { at, stage: 'sent', notes: '' });
+    const daysTo = (iso: string | null | undefined) => Math.round((Date.parse(iso!) - Date.now()) / 86_400_000);
+    const later = (await api.followUp(m!, 'later')).application;
+    assert.equal(daysTo(later?.remindAfter), SNOOZE_DAYS);
+    assert.ok(later?.remindedAt, "Telegram's first reminder counts as given");
+    const done = (await api.followUp(m!, 'done')).application;
+    assert.equal(daysTo(done?.remindAfter), profile!.notify.followUpDays || DEFAULT_FOLLOW_UP_DAYS);
+    assert.equal(done?.remindedAt, later?.remindedAt);
+    assert.equal(sent.at(-1), `POST /api/matches/${profile!.id}/freehire%3Aa/follow-up`);
     const letter = await api.saveLetter(m!, { subject: 'Candidatura', email: 'Buongiorno,', message: 'Salve' });
     assert.equal(letter.edited, true);
     // No home address in the profile: the itinerary says so

@@ -19,6 +19,7 @@ import { startVisit, touchVisit } from '../lib/visits.ts';
 import { undoAfterChange, undoAfterRating, undoText, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { useLastInputKeyboard } from '../hooks/useLastInputKeyboard.ts';
 import type { Go } from '../lib/sections.ts';
 
 export type View = 'inbox' | 'saved' | 'applied' | 'archive';
@@ -114,11 +115,19 @@ export function JobsView(props: {
   // the posting goes back to the list it came from
   const [undo, setUndo] = useState<Undo | null>(null);
   const [undoFailed, setUndoFailed] = useState(false);
+  // The toast comes after the whole list: when the action came from the keyboard, the focus goes to «Annulla»
+  // (after the list moved a lost focus on, which is where Escape takes it back)
+  const keyboard = useLastInputKeyboard();
+  const focusUndo = useRef(false);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const undoBack = useRef<HTMLElement | null>(null);
   const change = useCallback((m: Match, before?: UserState) => {
     onChange(m);
-    setUndo(undoAfterChange(m, before));
+    const u = undoAfterChange(m, before);
+    setUndo(u);
     setUndoFailed(false);
-  }, [onChange]);
+    focusUndo.current = u !== null && keyboard.current;
+  }, [onChange, keyboard]);
   // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
   const rated = useCallback((m: Match) => {
     onChange(m);
@@ -146,6 +155,7 @@ export function JobsView(props: {
       restored.current = null;
       setUndo(u);
       setUndoFailed(true);
+      focusUndo.current = keyboard.current;
     }
   };
 
@@ -198,11 +208,16 @@ export function JobsView(props: {
   useEffect(() => onHold(kept), [kept, onHold]);
   useEffect(() => () => onHold(new Set()), [onHold]);
   const keep = useCallback((jobId: string) => setKept((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
+  // Applications followed up in this visit keep their place among the due ones (a new visit sorts them again)
+  const [heldDue, setHeldDue] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => setHeldDue(new Set()), [since]);
+  const holdDue = useCallback((jobId: string) => setHeldDue((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
   const ownFilters = useMemo<Filters | null>(
     () => (inArchive ? null : {
       bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
+      followUpDays, heldDue,
     }),
-    [inArchive, current, query, since, filters, place, sentOnly, quick, kept, now],
+    [inArchive, current, query, since, filters, place, sentOnly, quick, kept, now, followUpDays, heldDue],
   );
   const own = useMemo(() => ownFilters && filterMatches(matches, ownFilters), [matches, ownFilters]);
   // What each quick filter would leave in the list
@@ -246,12 +261,29 @@ export function JobsView(props: {
     focused.current = null;
     (target(nextInList(before, ids, f.jobId)) ?? section.current?.querySelector<HTMLElement>('.tabs .tab[aria-pressed="true"]'))?.focus();
   });
+  // After the effect above: «Annulla» takes the focus from where the list left it, unless it went out of the list
+  useEffect(() => {
+    if (!focusUndo.current || !undo) return;
+    focusUndo.current = false;
+    const at = document.activeElement;
+    const lost = focusLost(at, document.body);
+    if (!lost && !(at instanceof HTMLElement && section.current?.contains(at))) return;
+    undoBack.current = lost ? null : (at as HTMLElement);
+    undoButton.current?.focus();
+  }, [undo]);
+  // Escape closes the toast and the focus goes back to the list
+  const closeUndo = () => {
+    setUndo(null);
+    const back = undoBack.current;
+    undoBack.current = null;
+    (back?.isConnected ? back : section.current?.querySelector<HTMLElement>('.tabs .tab[aria-pressed="true"]'))?.focus();
+  };
   // A card with what goes before and after it (the same slots for every card)
   const row = (m: Match, before: ReactNode, after: ReactNode) => (
     <Fragment key={m.jobId}>
       {before}
       <JobCard m={m} profile={profile} onChange={change} onRated={rated} isNew={isNew(m)} onOpen={keep} now={now}
-        startOpen={m.jobId === props.open} />
+        onFollowedUp={holdDue} startOpen={m.jobId === props.open} />
       {after}
     </Fragment>
   );
@@ -272,7 +304,7 @@ export function JobsView(props: {
     { id: 'saved', label: 'Salvati', count: props.loaded ? counts.saved : undefined },
     {
       id: 'applied', label: 'Candidature', count: props.loaded ? counts.due || counts.applied : undefined,
-      due: counts.due ? `${counts.due} da sollecitare` : undefined,
+      due: counts.due ? 'da sollecitare' : undefined,
     },
     { id: 'archive', label: 'Archivio' },
   ];
@@ -398,9 +430,17 @@ export function JobsView(props: {
       <p className="sr-only" role="status">{undo ? `${undoText(undo)}${undoFailed ? ` ${UNDO_FAILED}` : ''}` : ''}</p>
       {undo && (
         <div className="toast" onMouseEnter={() => setPausedFor(undo.m.jobId)} onMouseLeave={() => setPausedFor(null)}
-          onFocus={() => setPausedFor(undo.m.jobId)} onBlur={() => setPausedFor(null)}>
+          onFocus={() => setPausedFor(undo.m.jobId)} onBlur={() => setPausedFor(null)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            closeUndo();
+          }}>
           <span aria-hidden="true">{undoText(undo)}{undoFailed && <b className="toast-error"> {UNDO_FAILED}</b>}</span>
-          <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
+          <button type="button" className="btn" ref={undoButton} aria-keyshortcuts="Escape" onClick={() => void restore()}>
+            <Icon d={ICON.undo} /> Annulla
+          </button>
+          <span className="toast-keys" aria-hidden="true">Esc: torna all'elenco</span>
           {undo.m.userState === 'hidden' && <HideWhy m={undo.m} onChange={rated} />}
         </div>
       )}

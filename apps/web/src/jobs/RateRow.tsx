@@ -3,7 +3,12 @@ import { RATING_NOTE_MAX, RATING_REASON_LABEL, STARS } from '../../../../shared/
 import { api, type Match, type RatingReason } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
-import { chipsFor, draftOf, latestOnly, sameDraft, starsText, toggleReason, withStars, type RatingDraft } from '../lib/rating.ts';
+import {
+  chipsFor, draftOf, latestOnly, offersSave, panelOpened, sameDraft, starsText, toggleReason, withStars, type RatingDraft,
+} from '../lib/rating.ts';
+import type { StateChange } from './CardActions.tsx';
+import { useAction } from '../hooks/useAction.ts';
+import { StatusText } from '../components/Status.tsx';
 
 /**
  * Sends a rating, the newest one only (latestOnly); `null` takes the stars back, in the same line, so it can't land
@@ -33,9 +38,11 @@ function useRatingSender(m: Match, onSaved: (m: Match) => void) {
 /**
  * «Ti piace?»: 1 to 5 stars on a card (a radio group: arrow keys move, each star says what it means), then, without
  * stopping anything, «Perché? (facoltativo)» with the chips that fit the stars and a short note. The AI learns from
- * them (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»).
+ * them (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»). Many stars on a posting not saved yet: the panel
+ * offers «Salva» too (`onState`, with the undo toast), as stars alone don't keep it. One panel is open at a time:
+ * rating another card, or moving the focus to it, closes this one.
  */
-export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
+export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Match) => void; onState?: StateChange }) {
   const name = useId();
   const panelId = useId();
   const { draft, error, send } = useRatingSender(m, onChange);
@@ -76,9 +83,21 @@ export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => voi
     requestAnimationFrame(() => starsBox.current?.querySelector('input')?.focus());
   };
   const why = shown.reasons.map((r) => RATING_REASON_LABEL[r]).join(', ');
+  const closeLatest = useRef(close);
+  closeLatest.current = close;
+  useEffect(() => (open ? panelOpened(panelId, () => closeLatest.current()) : undefined), [open, panelId]);
+  const saving = useAction(4000);
+  const save = () => saving.run(async () => {
+    if (onState) onState(await api.setState(m, 'saved'), m.userState);
+  });
 
   return (
-    <div className="rate">
+    <div className="rate" onBlur={(e) => {
+      // The focus went on to another card (not to nothing: a click on the page, another window): the panel closes.
+      // The note was saved as its field lost the focus
+      const to = e.relatedTarget as Node | null;
+      if (open && to && !(e.currentTarget.closest('[data-job]') ?? e.currentTarget).contains(to)) setOpen(false);
+    }}>
       <fieldset className="rate-row" ref={starsBox} onMouseLeave={() => setHover(null)}>
         <legend className="rate-label">Ti piace?</legend>
         <span className="stars">
@@ -100,6 +119,13 @@ export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => voi
       </fieldset>
       {open && stars !== null && (
         <div className="rate-panel" id={panelId} role="group" aria-label="Perché? (facoltativo)">
+          {onState && offersSave(m, stars) && (
+            <p className="rate-save">
+              Salvalo, così non si perde tra quelli da vedere.{' '}
+              <button type="button" className="btn" disabled={saving.busy} onClick={save}><Icon d={ICON.bookmark} /> Salva</button>
+            </p>
+          )}
+          <StatusText msg={saving.msg} />
           <span className="rate-panel-title">Perché? <span className="hint">(facoltativo)</span></span>
           <ReasonChips stars={stars} picked={shown.reasons} onToggle={toggle} />
           <div className="add-row">

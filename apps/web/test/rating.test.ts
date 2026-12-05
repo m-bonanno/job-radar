@@ -5,8 +5,8 @@ import { load } from 'cheerio';
 import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
-  agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus,
-  toggleReason, toLines, undoAfterChange, undoAfterRating, undoText, withStars,
+  agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, offersSave, panelOpened, sameDraft, starsText,
+  tasteLine, tasteStatus, toggleReason, toLines, undoAfterChange, undoAfterRating, undoText, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
@@ -263,5 +263,30 @@ describe('how the AI\'s examples are picked, in Profilo', () => {
   it('says by content with the comparing model, else by title and role, and where to get the model', () => {
     assert.match(examplesText('meaning'), /più simili per contenuto, anche se scritti con altre parole/);
     assert.match(examplesText('words'), /con un titolo o un ruolo in comune.*«Confronto tra annunci» \(Impostazioni → Modello AI\)/);
+  });
+});
+
+describe('after the stars', () => {
+  it('offers to save a posting given 4 or 5 stars, only while it is in «Da vedere»', () => {
+    assert.equal(offersSave({ userState: 'new' }, 5), true);
+    assert.equal(offersSave({ userState: 'new' }, 4), true);
+    assert.equal(offersSave({ userState: 'new' }, 3), false);
+    assert.equal(offersSave({ userState: 'new' }, null), false);
+    assert.equal(offersSave({ userState: 'saved' }, 5), false);
+    assert.equal(offersSave({ userState: 'applied' }, 5), false);
+  });
+
+  it('keeps one «Perché?» panel open: opening another closes the one before', () => {
+    const closed: string[] = [];
+    const doneA = panelOpened('a', () => closed.push('a'));
+    panelOpened('a', () => closed.push('a again'));
+    assert.equal(closed.length, 0);
+    const doneB = panelOpened('b', () => closed.push('b'));
+    assert.deepEqual(closed, ['a again']);
+    // The first one closing late doesn't forget the open one
+    doneA();
+    panelOpened('c', () => closed.push('c'));
+    assert.deepEqual(closed, ['a again', 'b']);
+    doneB();
   });
 });

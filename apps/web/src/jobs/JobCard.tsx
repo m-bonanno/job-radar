@@ -36,6 +36,8 @@ interface CardProps {
   onRated?: (m: Match) => void;
   isNew?: boolean;
   onOpen?: (jobId: string) => void;
+  /** An application was followed up or put off from its nudge («Ho sollecitato», «Ricordamelo…») */
+  onFollowedUp?: (jobId: string) => void;
   /** The list's clock, to the minute: "3 h fa" and the retry times follow it */
   now: number;
   /** Details open from the start (the screenshot view's ?open=) */
@@ -59,7 +61,7 @@ function distanceTo(m: Match): string {
 }
 
 export const JobCard = memo(function JobCard(props: CardProps) {
-  const { m, profile, onChange, onRated, onOpen, now, startOpen } = props;
+  const { m, profile, onChange, onRated, onOpen, onFollowedUp, now, startOpen } = props;
   // What the profile's ratings did to the score (app only: not in the reasons Telegram shows)
   const fromRatings = m.status === 'scored' ? tasteLine(m, profile.name) : null;
   const [open, setOpen] = useState(startOpen ?? false);
@@ -193,7 +195,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         <JobFactLine m={m} />
 
         {m.userState === 'applied' && (
-          <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange} />
+          <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}
+            onFollowedUp={onFollowedUp} />
         )}
 
         {/* With details open and more to say, the full list is shown there instead */}
@@ -211,7 +214,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         )}
         {m.status === 'error' && <p className="card-note bad">Valutazione non riuscita: {m.error}</p>}
 
-        <RateRow m={m} onChange={onRated ?? onChange} />
+        <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
 
         <div className="card-footer">
           <CardActions m={m} onChange={onChange} visited={visited && !open} onVisit={() => setVisited(true)} />

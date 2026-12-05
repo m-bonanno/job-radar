@@ -17,14 +17,14 @@ export interface ToolbarFilters {
 }
 
 const MAX_KM = [5, 10, 15, 20, 30];
-/** «Candidature» has one order: the newest application first (byOrder in lib/matches.ts) */
-const BY_DATE = 'Prima le candidature più recenti';
+/** «Candidature» has one order: the ones to follow up, then the newest application (byOrder in lib/matches.ts) */
+const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
 
 export interface Tab {
   id: View;
   label: string;
   count?: number;
-  /** The count is of things to do (applications to follow up): amber, and said in full to screen readers */
+  /** The count is of things to do (applications to follow up): amber, with these words after it (not on phones) */
   due?: string;
 }
 
@@ -92,9 +92,13 @@ export function JobsToolbar(props: {
       <nav ref={tabsRow} className={`tabs${more ? ' more' : ''}`} aria-label="Elenchi">
         {props.tabs.map((t) => (
           <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}
-            aria-label={t.due && t.count ? `${t.label}, ${t.due}` : undefined}>
+            aria-label={t.due && t.count ? `${t.label}, ${t.count} ${t.due}` : undefined}>
             {t.label}
-            {t.count ? <span className={`count${t.due ? ' due' : ''}`} title={t.due}>{t.count}</span> : null}
+            {t.count ? (
+              <span className={`count${t.due ? ' due' : ''}`}>
+                {t.count}{t.due && <span className="label-wide"> {t.due}</span>}
+              </span>
+            ) : null}
           </button>
         ))}
       </nav>

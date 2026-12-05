@@ -1,14 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import {
-  ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, parseHHMM, PLACE_REPORT_LIMITS, QUICK_FILTERS, SORTS,
+  ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, DEFAULT_FOLLOW_UP_DAYS, parseHHMM, PLACE_REPORT_LIMITS, QUICK_FILTERS, SNOOZE_DAYS, SORTS,
 } from '../../../../shared/rules.ts';
 import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
 import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
-  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, removeRating, saveLetter, saveRating, seenPlaces,
-  setApplication, setManualWorkplace, setUserState,
+  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, saveLetter, saveRating,
+  seenPlaces, setApplication, setManualWorkplace, setUserState,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { matchesCsv } from '../export.ts';
@@ -167,6 +167,23 @@ export function matchRoutes(app: FastifyInstance): void {
       const app = applicationUpdate(req.body);
       if (typeof app === 'string') return reply.code(400).send({ error: app });
       if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'candidatura non trovata' });
+      const match = getMatch(jobId, profileId);
+      broadcast('match', match);
+      return match;
+    },
+  );
+
+  // «Ho sollecitato» / «Ricordamelo tra 4 giorni» under the nudge of an application waiting for an answer
+  app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/follow-up'>>(
+    '/api/matches/:profileId/:jobId/follow-up',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const action = req.body?.action;
+      if (action !== 'done' && action !== 'later') return reply.code(400).send({ error: 'Richiesta non valida.' });
+      const profile = getProfile(profileId);
+      if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+      const days = action === 'later' ? SNOOZE_DAYS : Math.max(1, profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS);
+      if (!putOffFollowUp(jobId, profileId, days)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
       const match = getMatch(jobId, profileId);
       broadcast('match', match);
       return match;

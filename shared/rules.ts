@@ -540,13 +540,19 @@ export const APP_STAGE_LABEL: Record<AppStage, string> = {
 };
 /** Days without news before suggesting a follow-up, when the profile doesn't say */
 export const DEFAULT_FOLLOW_UP_DAYS = 7;
+/** «Ricordamelo tra 4 giorni» under a follow-up nudge, on Telegram and in Candidature */
+export const SNOOZE_DAYS = 4;
 
 /** Whole days since an ISO time */
 export const daysSince = (iso: string, now = Date.now()) => Math.floor((now - Date.parse(iso)) / 86_400_000);
 
-/** Days since an application that still waits for an answer after `days` (time to follow it up), else null */
+/**
+ * Days since an application that still waits for an answer after `days` (time to follow it up), else null. Put off
+ * («Ho sollecitato», «Ricordamelo tra 4 giorni», here or on Telegram): not before `remindAfter`.
+ */
 export function followUpDue(app: Application | null, days: number, now = Date.now()): number | null {
   if (!app || app.stage !== 'sent' || days <= 0) return null;
+  if (app.remindAfter && Date.parse(app.remindAfter) > now) return null;
   const waited = daysSince(app.at, now);
   return waited >= days ? waited : null;
 }

@@ -116,6 +116,13 @@ export interface Filters {
   keep?: Set<string>;
   /** The time the lists are worked out for (jobs leave "Da vedere" as it passes) */
   now?: number;
+  /** The profile's days before an application is due a follow-up: «Candidature» lists the due ones first */
+  followUpDays?: number;
+  /**
+   * Applications followed up or put off in this visit: still listed with the due ones until the next visit, so the
+   * card and its message don't jump away under the hand that pressed the button
+   */
+  heldDue?: ReadonlySet<string>;
 }
 
 export interface Filtered {
@@ -166,8 +173,11 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   const byScore = (a: Match, b: Match) => order(b) - order(a) || Number(Boolean(b.employer)) - Number(Boolean(a.employer))
     || b.firstSeenAt.localeCompare(a.firstSeenAt);
   const sentAt = (m: Match) => m.application?.at ?? m.firstSeenAt;
+  const due = (m: Match) => f.heldDue?.has(m.jobId)
+    || (f.followUpDays !== undefined && m.application !== null && followUpDue(m.application, f.followUpDays, now) !== null);
   const byOrder = f.bucket === 'applied'
-    ? (a: Match, b: Match) => sentAt(b).localeCompare(sentAt(a))
+    // The ones to follow up first, then the newest application
+    ? (a: Match, b: Match) => Number(due(b)) - Number(due(a)) || sentAt(b).localeCompare(sentAt(a))
     : f.sort === 'recent'
     ? (a: Match, b: Match) => dateOf(b).localeCompare(dateOf(a))
     : f.sort === 'pay'

@@ -96,6 +96,7 @@ const PROFILE_ROUTES: Record<string, (p: string, job: string) => { url: string; 
   'POST /api/matches/:profileId/:jobId/letter': (p, j) => ({ url: `/api/matches/${p}/${j}/letter`, body: {} }),
   'PUT /api/matches/:profileId/:jobId/letter': (p, j) => ({ url: `/api/matches/${p}/${j}/letter`, body: { subject: 'x', email: '', message: 'x' } }),
   'PUT /api/matches/:profileId/:jobId/application': (p, j) => ({ url: `/api/matches/${p}/${j}/application`, body: { at: null, stage: 'sent', notes: '' } }),
+  'POST /api/matches/:profileId/:jobId/follow-up': (p, j) => ({ url: `/api/matches/${p}/${j}/follow-up`, body: { action: 'later' } }),
   'PUT /api/matches/:profileId/:jobId/workplace': (p, j) => ({ url: `/api/matches/${p}/${j}/workplace`, body: { address: 'Via Prova 1' } }),
   'POST /api/matches/:profileId/:jobId/place-report': (p, j) => ({ url: `/api/matches/${p}/${j}/place-report`, body: { place: true, km: false, bus: false, address: '', note: '' } }),
   'GET /api/route': (p, j) => ({ url: `/api/route?profile=${p}&job=${encodeURIComponent(j)}` }),
