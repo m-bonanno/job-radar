@@ -127,11 +127,24 @@ describe('the order of a list', () => {
 
   it('lists the applications by the day they were sent, the latest first, whatever the sort', () => {
     const applied = (jobId: string, score: number, at: string) =>
-      match({ jobId, score, userState: 'applied', application: { at, stage: 'sent', notes: '', remindedAt: null } });
+      match({ jobId, score, userState: 'applied', application: { at, stage: 'sent', notes: '', remindedAt: null, remindAfter: null } });
     const list = [applied('early', 95, '2026-11-20T10:00:00.000Z'), applied('late', 55, '2026-11-28T10:00:00.000Z')];
     for (const sort of ['score', 'recent', 'pay', 'near'] as const) {
       assert.deepEqual(ids(filterMatches(list, filters({ bucket: 'applied', sort, now: t })).list), ['late', 'early']);
     }
+  });
+
+  it('lists the applications to follow up first, and keeps one followed up in this visit with them', () => {
+    const day = 86_400_000;
+    const sent = (jobId: string, daysAgo: number, remindAfter: string | null = null) => match({
+      jobId, userState: 'applied',
+      application: { at: new Date(t - daysAgo * day).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter },
+    });
+    const list = [sent('new', 1), sent('due', 10), sent('put-off', 12, new Date(t + 2 * day).toISOString()), sent('older-due', 20)];
+    const order = (f: Partial<Parameters<typeof filters>[0]>) =>
+      ids(filterMatches(list, filters({ bucket: 'applied', now: t, followUpDays: 7, ...f })).list);
+    assert.deepEqual(order({}), ['due', 'older-due', 'new', 'put-off']);
+    assert.deepEqual(order({ heldDue: new Set(['put-off']) }), ['due', 'put-off', 'older-due', 'new']);
   });
 });
 
@@ -240,7 +253,7 @@ describe('what "Da vedere" shows first', () => {
 describe('tabCounts', () => {
   const t = Date.parse('2026-12-02T10:00:00Z');
   const sent = (days: number, stage: 'sent' | 'reply' = 'sent') =>
-    ({ at: new Date(t - days * 86_400_000).toISOString(), stage, notes: '', remindedAt: null });
+    ({ at: new Date(t - days * 86_400_000).toISOString(), stage, notes: '', remindedAt: null, remindAfter: null });
 
   it('counts the saved jobs, the applications and the ones to follow up', () => {
     const list = [

@@ -286,6 +286,7 @@ function toView(r: Record<string, unknown>): MatchView {
         stage: (r.app_stage as AppStage | null) ?? 'sent',
         notes: (r.app_notes as string | null) ?? '',
         remindedAt: (r.app_reminded_at as string | null) ?? null,
+        remindAfter: (r.app_remind_after as string | null) ?? null,
       }
       : null,
     notifiedAt: r.notified_at as string | null,

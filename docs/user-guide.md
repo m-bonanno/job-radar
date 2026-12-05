@@ -83,14 +83,15 @@ The lists:
 - **Da vedere**: the postings of the last 21 days still to look at, the **new ones since your last visit** on top
   (remembered per profile in this browser);
 - **Salvati**: the postings saved with «Salva»;
-- **Candidature**: the applications, with reminders to follow up (the count turns amber when one is due);
+- **Candidature**: the applications, with reminders to follow up (when one is due the count turns amber and reads
+  «2 da sollecitare», just the number on a phone);
 - **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto», or closed by itself),
   «Più vecchi di 21 giorni», «Esclusi dal profilo» (by the profile's zones and words, with the reason).
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
-none, as «Più adatti prima»). «Candidature» has one order, the newest application first: it says so in place of
-the menu. Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
+none, as «Più adatti prima»). «Candidature» has one order, the ones to follow up first, then the newest
+application: it says so in place of the menu. Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
 «Punteggio minimo», and a search box for words. The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Con indirizzo»: the workplace address, typed by you, found on the map or
 in the posting, not just the town), who hires («Azienda indicata») or what it pays («Stipendio scritto», not the
@@ -106,7 +107,8 @@ They read the same on a phone. «Apri annuncio» is the strong (filled) button o
 «Molto adatto» one in the list, never a suspicious one. «Dettagli» opens the rest across the whole card (the full
 title too), and «Chiudi dettagli» at their end folds them and brings the card's head back into view. Every move between lists (saved, applied, hidden, expired, put back) is said at the
 bottom of the screen, with where the posting is now, and «Annulla» puts it back where it was for 20 seconds (longer
-while the pointer or the focus is on it); if that fails, the message stays and says to try again.
+while the pointer or the focus is on it); if that fails, the message stays and says to try again. An action made
+from the keyboard puts the focus on «Annulla»; Esc closes the message and goes back to the list.
 
 **A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
 scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
@@ -126,7 +128,9 @@ stays where it is.
 **«Ti piace?»** Every card has 1 to 5 stars (arrow keys move between them). After the stars, «Perché? (facoltativo)»
 offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro»,
 «Contratto», «Azienda», «Mi piace il ruolo», «Vicino a casa», «Buono stipendio») and a short note; nothing is
-required, and the panel never blocks the list. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
+required, and the panel never blocks the list. Stars don't save a posting: after 4 or 5 stars on one still in «Da
+vedere», the panel offers «Salva» too. One panel is open at a time: rating another card, or moving to it with the
+keyboard, closes the one before. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
 mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
 (Profilo, «Cosa Job Radar ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
@@ -153,10 +157,12 @@ then the secondary actions (send it on Telegram again, …).
 **Applications.** «Ho inviato la candidatura» moves a posting to «Candidature»: the day it was sent, where it
 stands (sent, an answer, interview, offer, no) and notes. When one waits for an answer longer than the profile's
 follow-up days (7 unless changed), the page suggests following it up and, with Telegram alerts on, one reminder
-goes to the channel (daytime only). **Cover letters** are written by the local AI from the CV, formal or friendly,
-short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own corrections asks first,
-under the button («Sì, riscrivi»). Leaving a section or switching profile with edits not saved yet (the profile, a
-letter) asks in a small window of the page: «Esci senza salvare» or «Resta».
+goes to the chat (daytime only). Under the suggestion, «Ho sollecitato» waits the follow-up days again and
+«Ricordamelo tra 4 giorni» waits four days, like the same button on Telegram; either way Telegram's reminder waits
+too, and the card stays where it is until the next visit. **Cover letters** are written by the local AI from the CV,
+formal or friendly, short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own
+corrections asks first, under the button («Sì, riscrivi»). Leaving a section or switching profile with edits not
+saved yet (the profile, a letter) asks in a small window of the page: «Esci senza salvare» or «Resta».
 
 **Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not

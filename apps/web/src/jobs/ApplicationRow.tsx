@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { APP_STAGE_LABEL, APP_STAGES, daysSince, followUpDue } from '../../../../shared/rules.ts';
+import { useRef, useState } from 'react';
+import { APP_STAGE_LABEL, APP_STAGES, daysSince, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
 import { api, type AppStage, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -17,12 +17,20 @@ const dayValue = (iso: string) => {
  * An application on its card (Candidature): the day it was sent, where it stands, notes, and a
  * nudge to follow it up when it waits for an answer longer than the profile's follow-up days.
  */
-export function ApplicationRow(props: { m: Match; followUpDays: number; onChange: (m: Match) => void }) {
-  const { m, followUpDays, onChange } = props;
+export function ApplicationRow(props: {
+  m: Match;
+  followUpDays: number;
+  onChange: (m: Match) => void;
+  onFollowedUp?: (jobId: string) => void;
+}) {
+  const { m, followUpDays, onChange, onFollowedUp } = props;
   const app = m.application;
   const [notes, setNotes] = useState(app?.notes ?? '');
   const [editing, setEditing] = useState(false);
   const save = useAction(3000);
+  const followed = useAction(6000);
+  // The nudge's buttons go with it: the focus goes to «A che punto è», the next thing to keep up to date (#162)
+  const stage = useRef<HTMLSelectElement>(null);
   // Saved or cancelled: the focus goes back to «modifica» / «Aggiungi una nota»
   const opener = useReturnFocus(editing);
   if (!app) return null;
@@ -34,6 +42,15 @@ export function ApplicationRow(props: { m: Match; followUpDays: number; onChange
   });
   const waited = daysSince(app.at);
   const due = followUpDue(app, followUpDays);
+  const putOff = (action: 'done' | 'later') => followed.run(async () => {
+    const next = await api.followUp(m, action);
+    onFollowedUp?.(m.jobId);
+    onChange(next);
+    stage.current?.focus();
+    return action === 'done'
+      ? `Bene. Se non rispondono, te lo ricordo tra ${plural(followUpDays, 'giorno', 'giorni')}.`
+      : `Va bene: te lo ricordo tra ${SNOOZE_DAYS} giorni.`;
+  });
 
   return (
     <div className={`application stage-${app.stage}`}>
@@ -45,7 +62,7 @@ export function ApplicationRow(props: { m: Match; followUpDays: number; onChange
         </label>
         <label className="field compact">
           <span>A che punto è</span>
-          <select value={app.stage} disabled={save.busy} onChange={(e) => update({ stage: e.target.value as AppStage })}>
+          <select ref={stage} value={app.stage} disabled={save.busy} onChange={(e) => update({ stage: e.target.value as AppStage })}>
             {APP_STAGES.map((s) => <option key={s} value={s}>{APP_STAGE_LABEL[s]}</option>)}
           </select>
         </label>
@@ -54,11 +71,22 @@ export function ApplicationRow(props: { m: Match; followUpDays: number; onChange
         </span>
       </div>
       {due !== null && (
-        <p className="application-nudge">
-          <Icon d={ICON.clock} /> Nessuna risposta da {plural(due, 'giorno', 'giorni')}: un breve messaggio o una telefonata
-          per chiedere a che punto sono mostra interesse.
-        </p>
+        <div className="application-nudge">
+          <p>
+            <Icon d={ICON.clock} /> Nessuna risposta da {plural(due, 'giorno', 'giorni')}: un breve messaggio o una telefonata
+            per chiedere a che punto sono mostra interesse.
+          </p>
+          <div className="add-row">
+            <button type="button" className="btn" disabled={followed.busy} onClick={() => putOff('done')}>
+              <Icon d={ICON.check} /> Ho sollecitato
+            </button>
+            <button type="button" className="btn ghost" disabled={followed.busy} onClick={() => putOff('later')}>
+              Ricordamelo tra {SNOOZE_DAYS} giorni
+            </button>
+          </div>
+        </div>
       )}
+      <StatusText msg={followed.msg} />
       {editing ? (
         <div className="stack">
           <label className="field">

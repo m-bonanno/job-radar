@@ -92,6 +92,11 @@ export interface ApiRoutes {
   'POST /api/matches/:profileId/:jobId/letter': { body: LetterStyle; reply: CoverLetter };
   'PUT /api/matches/:profileId/:jobId/letter': { body: Pick<CoverLetter, 'subject' | 'email' | 'message'>; reply: CoverLetter };
   'PUT /api/matches/:profileId/:jobId/application': { body: Pick<Application, 'at' | 'stage' | 'notes'>; reply: Match };
+  /**
+   * Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up
+   * days again) or «Ricordamelo tra 4 giorni» (later). Telegram's reminder waits as long.
+   */
+  'POST /api/matches/:profileId/:jobId/follow-up': { body: { action: 'done' | 'later' }; reply: Match };
   /** The workplace's address typed by the user ('' removes it) */
   'PUT /api/matches/:profileId/:jobId/workplace': { body: { address: string }; reply: Match };
   /**
