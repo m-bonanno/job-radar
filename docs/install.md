@@ -57,10 +57,17 @@ stay a week among that run's artifacts.
 
 - **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
   Node (`job-radar-node`, beside the app; in `/usr/bin` from the `.deb`), and an icon in the tray (on a Mac, in the
-  menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
+  menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci». The last two are also in Impostazioni →
+  «App sul computer» (shown only in the app's window, to whoever manages Job Radar), as a tick and «Spegni Job
+  Radar». GNOME shows tray icons only with the «AppIndicator and KStatusNotifierItem Support» extension (Ubuntu has
+  it on); without it, opening the app again brings the window back, and «Spegni Job Radar» in Impostazioni stops it.
 - **The window:** once the server answers, the page shows in a window of its own: the same page as
   http://127.0.0.1:4317 in a browser, or on a phone. Closing the window hides it: the searches and the alerts go on
-  until «Esci», and «Apri Job Radar» (or opening the app again) brings it back. Links to other sites (the postings,
+  until «Esci», and «Apri Job Radar» (or opening the app again) brings it back. The first close says so in a message
+  (that Job Radar stays on, starts with the computer while that is on, and that «Spegni Job Radar» in Impostazioni
+  or «Esci» in the icon's menu stops it), then hides the window; a `close-explained` file in the app's config
+  folder (`~/.config/io.github.m-bonanno.job-radar` on Linux, the app-data folder below on Windows and a Mac) keeps
+  it from being said again. Links to other sites (the postings,
   the maps, Telegram) open in the default browser; a file the page saves (the CSV export) goes to the Downloads
   folder, and a message says where. The window needs the system's webview: WebView2 on Windows (part of Windows 11
   and of an up-to-date Windows 10; the installer downloads it when it is missing, which needs the internet), WebKit

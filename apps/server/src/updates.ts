@@ -290,9 +290,12 @@ export function shellSaid(line: string, now = Date.now()): void {
   }
 }
 
-/** The shell's lines on the server's input (index.ts) */
-export function listenToShell(input: NodeJS.ReadableStream): void {
-  createInterface({ input, crlfDelay: Infinity }).on('line', (line) => shellSaid(line));
+/** The shell's lines on the server's input (index.ts): each goes to every reader (the updates here, the desktop app's
+ * settings in desktop.ts), which keeps the lines it knows */
+export function listenToShell(input: NodeJS.ReadableStream, readers: ((line: string) => void)[] = [shellSaid]): void {
+  createInterface({ input, crlfDelay: Infinity }).on('line', (line) => {
+    for (const read of readers) read(line);
+  });
 }
 
 /** The check, a few minutes after the start, then each hour (it asks only when due) */

@@ -93,5 +93,7 @@ export function memberStatus(status: Status): Status {
     weakPassword: false,
     // Each person sees their own profile's calls in Profilo
     cloudAi: [],
+    // Only who manages Job Radar starts or stops the app
+    desktop: null,
   };
 }

@@ -146,6 +146,10 @@ export interface ApiRoutes {
   'GET /api/status': { reply: Status };
   /** «Aggiorna ora»: the desktop app updates itself and starts again (409 for other kinds of install) */
   'POST /api/update/install': { reply: UpdateStatus };
+  /** The desktop app starts with the computer or not (#163): asked of the app; the change comes as the `status` event (409 for other installs) */
+  'PUT /api/desktop': { body: { startsWithComputer: boolean }; reply: { ok: true } };
+  /** «Spegni Job Radar» in the desktop app: the app quits, its server with it (only from this computer; 409 for other installs) */
+  'POST /api/desktop/quit': { reply: { ok: true } };
   /** A search started by hand: one source, or every one that is on */
   'POST /api/poll': { body: { source?: SourceId }; reply: PollResult };
   /** How the distances stand and the open «Posizione sbagliata?» reports, of every profile (admins only) */

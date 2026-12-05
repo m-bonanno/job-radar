@@ -7,6 +7,7 @@ import { lanAddresses, listensOnNetwork, weakPassword } from './access.ts';
 import { buttonsNote } from './bot.ts';
 import { config, VERSION } from './config.ts';
 import { backupInfo, fitsBySource, pendingCount, recap, sourceStatuses } from './db.ts';
+import { desktopApp } from './desktop.ts';
 import { currentProblems, sourceHealth } from './health.ts';
 import { aiSetup, currentModel, modelLabel } from './models.ts';
 import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
@@ -78,6 +79,7 @@ export async function currentStatus(): Promise<Status> {
     activity: currentActivity(),
     cloudAi: cloud,
     update: updateStatus(),
+    desktop: desktopApp(),
   };
 }
 

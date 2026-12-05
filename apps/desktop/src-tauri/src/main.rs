@@ -26,7 +26,9 @@ use tauri::ipc::CapabilityBuilder;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse};
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
+use tauri::{
+    AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
+};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
@@ -64,6 +66,8 @@ const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
 /// Left in the app's config folder when an update starts the app again with its window open: the window opens again,
 /// also when the computer had started the app
 const REOPEN_MARK: &str = "reopen-window";
+/// Left in the app's config folder once the first close of the window was explained (explain_first_close)
+const CLOSE_NOTE_MARK: &str = "close-explained";
 /// What the page in the window may ask of the shell, and nothing more: its header is the window's title bar, so it
 /// moves the window (Tauri's drag region, a double click maximises or restores it) and, on Windows and Linux, has the
 /// buttons to minimise, maximise or restore and close it (closing hides it, as ever)
@@ -80,6 +84,9 @@ const WINDOW_PERMISSIONS: [&str; 7] = [
 /// Where the Mac's three buttons sit, over the page's header (60 pixels high): the page leaves them room
 #[cfg(target_os = "macos")]
 const TRAFFIC_LIGHTS: (f64, f64) = (18.0, 24.0);
+
+/// The tray's «Avvia con il computer», ticked or not as the app starts with the computer (set_autostart)
+struct AutostartItem(CheckMenuItem<Wry>);
 
 /// The server process and what the shell knows of it
 struct Server {
@@ -226,7 +233,31 @@ fn start_server(app: &AppHandle, server: &Server) -> Result<u64, String> {
     }
     *server.input.lock().unwrap() = child.stdin.take();
     *server.child.lock().unwrap() = Some(child);
+    // Impostazioni shows whether the app starts with the computer (desktop.ts)
+    tell_autostart(app, server);
     Ok(from)
+}
+
+/// What a line of the server's output asks of the shell: «Aggiorna ora» (updates.ts), and Impostazioni's «Avvia con
+/// il computer» and «Spegni Job Radar» (#163, desktop.ts)
+#[derive(Debug, PartialEq)]
+enum Ask {
+    Update,
+    Autostart(bool),
+    Quit,
+    /// From a newer server: nothing to do
+    Unknown,
+}
+
+/// The ask on a line of the server's output; None for a line of its log
+fn ask_of(line: &[u8]) -> Option<Ask> {
+    Some(match line.strip_prefix(ASK_MARK)?.trim_ascii() {
+        b"update" => Ask::Update,
+        b"autostart on" => Ask::Autostart(true),
+        b"autostart off" => Ask::Autostart(false),
+        b"quit" => Ask::Quit,
+        _ => Ask::Unknown,
+    })
 }
 
 /// Copies the server's output to its log, a line at a time, and does what the lines starting with ASK_MARK ask
@@ -240,12 +271,18 @@ fn relay(app: AppHandle, output: ChildStdout, mut log: File) {
                 Ok(0) | Err(_) => return,
                 Ok(_) => {}
             }
-            match line.strip_prefix(ASK_MARK) {
-                Some(ask) if ask.trim_ascii() == b"update" => {
+            match ask_of(&line) {
+                Some(Ask::Update) => {
                     let app = app.clone();
                     tauri::async_runtime::spawn(async move { update(app).await });
                 }
-                Some(_) => {}
+                Some(Ask::Autostart(on)) => set_autostart(&app, on),
+                // On a thread of its own: stopping the server waits for it, and this thread reads what it writes
+                Some(Ask::Quit) => {
+                    let app = app.clone();
+                    thread::spawn(move || quit_app(&app));
+                }
+                Some(Ask::Unknown) => {}
                 None => {
                     let _ = log.write_all(&line);
                 }
@@ -259,6 +296,32 @@ fn tell(server: &Server, line: &str) {
     if let Some(input) = server.input.lock().unwrap().as_mut() {
         let _ = input.write_all(format!("{line}\n").as_bytes()).and_then(|_| input.flush());
     }
+}
+
+/// Tells the server (Impostazioni) and the tray's tick whether the app starts with the computer
+fn tell_autostart(app: &AppHandle, server: &Server) {
+    let on = app.autolaunch().is_enabled().unwrap_or(false);
+    if let Some(item) = app.try_state::<AutostartItem>() {
+        let _ = item.0.set_checked(on);
+    }
+    tell(server, if on { "autostart on" } else { "autostart off" });
+}
+
+/// Starts with the computer, or not: from the tray or from Impostazioni. The choice stays (setup)
+fn set_autostart(app: &AppHandle, on: bool) {
+    let launcher = app.autolaunch();
+    let _ = if on { launcher.enable() } else { launcher.disable() };
+    if let Some(server) = app.try_state::<Server>() {
+        tell_autostart(app, &server);
+    }
+}
+
+/// «Esci» in the tray, «Spegni Job Radar» in Impostazioni: the server stops, then the app
+fn quit_app(app: &AppHandle) {
+    if let Some(server) = app.try_state::<Server>() {
+        stop_server(&server);
+    }
+    app.exit(0);
 }
 
 /// An error on one line, for the page
@@ -457,6 +520,54 @@ fn hide_window(window: &Window) {
     let _ = window.hide();
     #[cfg(target_os = "macos")]
     let _ = window.app_handle().set_activation_policy(tauri::ActivationPolicy::Accessory);
+}
+
+/// Where the app's icon is, said to the person: the system's own words for the place
+fn tray_place() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "nella barra dei menu, in alto a destra"
+    } else if cfg!(windows) {
+        "in basso a destra, accanto all'orologio (se non la vedi, è sotto la freccia ^)"
+    } else {
+        "nella barra del sistema (su GNOME serve l'estensione «AppIndicator»)"
+    }
+}
+
+/// What the first close says (#163): the window only hides, the searches go on, and how to stop it (Impostazioni, or
+/// «Esci» in the icon's menu)
+fn close_note(starts_with_computer: bool, place: &str) -> String {
+    let (start, change) = if starts_with_computer {
+        (" e parte da solo quando accendi il computer", " Lì puoi anche togliere «Avvia con il computer».")
+    } else {
+        ("", "")
+    };
+    format!(
+        "Job Radar resta acceso anche a finestra chiusa: continua a cercare annunci{start}.\n\n\
+         Per riaprire la finestra, apri Job Radar come ogni programma. Per spegnerlo: Impostazioni → «App sul \
+         computer» → «Spegni Job Radar», oppure «Esci» nel menu della sua icona, {place}.{change}"
+    )
+}
+
+/// Closing the window: the first time it says that Job Radar goes on and how to stop it, then hides it (a mark in the
+/// config folder, so once). Said before hiding: with no window left, a Mac would put the message behind the others
+fn close_window(window: &Window) {
+    let app = window.app_handle();
+    let Ok(dir) = app.path().app_config_dir() else { return hide_window(window) };
+    let mark = dir.join(CLOSE_NOTE_MARK);
+    // Not said again, nor at every close if the mark can't be written
+    if mark.exists()
+        || fs::create_dir_all(&dir).and_then(|_| fs::write(&mark, "La prima chiusura è stata spiegata.\n")).is_err()
+    {
+        return hide_window(window);
+    }
+    let on = app.autolaunch().is_enabled().unwrap_or(false);
+    let window = window.clone();
+    app.dialog()
+        .message(close_note(on, tray_place()))
+        .title("Job Radar")
+        .kind(MessageDialogKind::Info)
+        .parent(&window)
+        .show(move |_| hide_window(&window));
 }
 
 /// The page's system for its stylesheet, as <html data-desktop>: "mac", "windows" or "linux"
@@ -733,25 +844,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             &quit,
         ],
     )?;
-    let toggle = autostart.clone();
+    app.manage(AutostartItem(autostart.clone()));
     let mut tray = TrayIconBuilder::with_id("job-radar")
         .tooltip("Job Radar")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(move |app, event| match event.id.as_ref() {
             "open" => open_page(app),
-            "autostart" => {
-                let launcher = app.autolaunch();
-                let on = launcher.is_enabled().unwrap_or(false);
-                let _ = if on { launcher.disable() } else { launcher.enable() };
-                let _ = toggle.set_checked(launcher.is_enabled().unwrap_or(on));
-            }
-            "quit" => {
-                if let Some(server) = app.try_state::<Server>() {
-                    stop_server(&server);
-                }
-                app.exit(0);
-            }
+            "autostart" => set_autostart(app, !app.autolaunch().is_enabled().unwrap_or(false)),
+            "quit" => quit_app(app),
             _ => {}
         });
     if let Some(icon) = app.default_window_icon() {
@@ -779,7 +880,7 @@ fn main() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                hide_window(window);
+                close_window(window);
             }
         })
         .build(tauri::generate_context!())
@@ -802,6 +903,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_close_says_that_job_radar_goes_on_and_where_to_stop_it() {
+        let on = close_note(true, "nella barra dei menu");
+        assert!(on.contains("resta acceso anche a finestra chiusa"), "{on}");
+        assert!(on.contains("parte da solo quando accendi il computer"), "{on}");
+        assert!(on.contains("Impostazioni → «App sul computer» → «Spegni Job Radar»"), "{on}");
+        assert!(on.contains("«Esci» nel menu della sua icona, nella barra dei menu."), "{on}");
+        assert!(on.contains("togliere «Avvia con il computer»"), "{on}");
+        let off = close_note(false, "nella barra dei menu");
+        assert!(!off.contains("accendi il computer") && !off.contains("Avvia con il computer"), "{off}");
+        assert!(!tray_place().is_empty());
+    }
 
     #[test]
     fn reads_the_port_and_host_as_the_server_does() {
@@ -952,5 +1066,16 @@ mod tests {
         let start = window_start(&page, &one);
         assert_eq!(start.as_str(), format!("http://127.0.0.1:4317/?local={one}"));
         assert_eq!(link_kind(&start, &page), Link::Page);
+    }
+
+    #[test]
+    fn reads_what_the_server_asks_as_it_writes_it() {
+        // The lines of updates.ts (UPDATE_ASK) and desktop.ts (autostartAsk, QUIT_ASK)
+        assert_eq!(ask_of(b"@job-radar-shell update\n"), Some(Ask::Update));
+        assert_eq!(ask_of(b"@job-radar-shell autostart on\n"), Some(Ask::Autostart(true)));
+        assert_eq!(ask_of(b"@job-radar-shell autostart off\r\n"), Some(Ask::Autostart(false)));
+        assert_eq!(ask_of(b"@job-radar-shell quit\n"), Some(Ask::Quit));
+        assert_eq!(ask_of(b"@job-radar-shell something newer\n"), Some(Ask::Unknown));
+        assert_eq!(ask_of(b"[pipeline] 3 new postings\n"), None);
     }
 }

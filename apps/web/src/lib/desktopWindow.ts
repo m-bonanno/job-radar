@@ -11,6 +11,11 @@ export function desktopOf(root: { dataset: Record<string, string | undefined> })
   return mark === 'mac' || mark === 'windows' || mark === 'linux' ? mark : null;
 }
 
+/** This page is in the desktop app's window (the mark is set before the page's scripts run) */
+export function inAppWindow(): boolean {
+  return typeof document !== 'undefined' && desktopOf(document.documentElement) !== null;
+}
+
 /** The header draws the window's buttons: on Windows and Linux (a Mac keeps its own) */
 export function drawsButtons(desktop: Desktop | null): boolean {
   return desktop === 'windows' || desktop === 'linux';

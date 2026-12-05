@@ -147,6 +147,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `manual.ts` | Postings added by hand |
 | `expiry.ts` | Postings no longer open: freehire asked once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
 | `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day, Stato's «Aggiornamenti» with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
+| `desktop.ts` | The desktop app's settings in Impostazioni (#163): whether it starts with the computer, as its shell says on the server's input, and the asks to change that or to quit, on the server's output |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
 | `letter.ts` | Cover letters |
@@ -178,7 +179,7 @@ the demo on invented data.
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram (the one-time link to the bot, with its QR code: `TelegramLink.tsx`), which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
-| `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
+| `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`), the index of a long page's sections (`SectionIndex.tsx`, Impostazioni), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation |
@@ -221,7 +222,10 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   the server asks the shell with a line on its output (`@job-radar-shell update`, which the shell keeps out of the
   log) and the shell tells how it goes with lines on the server's input (`updates.ts`, the `update` event); with
   tauri-plugin-updater it reads the release's `latest.json`, downloads the package for this system, checks it
-  against the project's public key (`tauri.conf.json`), stops the server, installs it and starts again. CI builds
+  against the project's public key (`tauri.conf.json`), stops the server, installs it and starts again. Impostazioni →
+  «App sul computer» works the same way (`desktop.ts`): `@job-radar-shell autostart on|off` and `@job-radar-shell
+  quit` from the server (`ask_of` in `main.rs` reads them), and `autostart on|off` from the shell at each start and
+  after each change, from the page or the tray. CI builds
   it on three systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
   installers and, signed with the project's key, `latest.json`; [Install](install.md#the-desktop-app) says how to
   install and build it.
@@ -244,7 +248,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   exact address and the app's window (`window_capability`), allows only the window commands the header uses
   (`WINDOW_PERMISSIONS`: dragging, minimising, maximising or restoring, closing), so the page can call nothing
   else of the shell. Closing the window hides it (on a Mac the Dock
-  icon goes too); before «Aggiorna ora» installs, a `reopen-window` mark in the config folder opens it again in the
+  icon goes too); the first close says so first, in a message over the window (`close_window`, once: a
+  `close-explained` mark in the config folder); before «Aggiorna ora» installs, a `reopen-window` mark in the config folder opens it again in the
   new version, `--autostart` or not. Windows gets WebView2 when missing (`webviewInstallMode`:
   `downloadBootstrapper`, which adds nothing to the installer; WebView2 is part of Windows 11 and of an up-to-date
   Windows 10, so it is rarely downloaded); `src-tauri/Info.plist` lets the Mac's webview load `http://127.0.0.1`.

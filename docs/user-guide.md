@@ -18,7 +18,9 @@ is in Italian: words in «» are the ones on the screen.
   (per device; «Automatico» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
-  a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it. Links to other sites open in
+  a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it, as «Spegni Job Radar» in
+  Impostazioni → App sul computer does. The first time the window closes, a message says this before it hides, and
+  the guide's last screen says so too. Links to other sites open in
   the browser, and «Esporta salvati e candidature (CSV)» saves the file in the Downloads folder, with a message that
   says where. The header is the window's title bar: drag it to move the window, double-click it to make it fill the
   screen; on Windows and Linux its right end has «Riduci a icona», «Ingrandisci» (or «Ripristina») and «Chiudi».
@@ -326,7 +328,8 @@ Telegram (without a bot, how to make one with @BotFather in five numbered steps;
 to the profile; a channel and «Avvisi tecnici a» folded under «Altre opzioni»), then the optional ones: AI su internet
 (below), Informazioni sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the
 address to open from a phone and its warnings), with sign-in at home Persone
-([above](#several-people-at-home-chi-sei)), and Aspetto (theme). A key set here wins over the `.env` file and is never
+([above](#several-people-at-home-chi-sei)), in the desktop app's window App sul computer («Avvia con il computer»,
+as the app says, and «Spegni Job Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme). A key set here wins over the `.env` file and is never
 shown again; ids that aren't secret (Adzuna's App ID, Telegram's chats) stay visible. A good result's message fades
 after a while; an error stays until the next try.
 
