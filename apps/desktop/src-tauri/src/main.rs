@@ -45,9 +45,9 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 /// Above this size the server's log starts afresh, the old one kept as server.log.1
 const LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
 /// The person's environment doesn't reach the server for these: the .env in the app-data folder decides
-const NOT_INHERITED: [&str; 12] = [
+const NOT_INHERITED: [&str; 13] = [
     "PORT", "HOST", "NODE_ENV", "NODE_OPTIONS", "WEB_DIST", "DATA_DIR", "PRIVATE_DIR", "MODELS_DIR", "APP_VERSION",
-    "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE", "JOB_RADAR_UPDATER",
+    "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE", "JOB_RADAR_UPDATER", "JOB_RADAR_LOCAL_TOKEN",
 ];
 /// How a line of the server's output asks the shell for something (updates.ts): such lines don't go to the log
 const ASK_MARK: &[u8] = b"@job-radar-shell ";
@@ -97,6 +97,10 @@ struct Server {
     opening: AtomicBool,
     /// Set when the window was asked for before the server answered (the tray, a second launch): opened once it does
     wanted: AtomicBool,
+    /// This launch's secret (#168): the server lets in without a password only the window that shows it, not the other
+    /// accounts of the computer, which reach 127.0.0.1 too. It reaches the server in its environment, which only this
+    /// account can read, never on a command line
+    token: String,
     home: PathBuf,
     log: PathBuf,
     /// Where the page is, from the .env: http://<host>:<port>/
@@ -108,6 +112,21 @@ impl Server {
     fn url(&self) -> String {
         format!("http://{}:{}/", self.host, self.port)
     }
+}
+
+/// A new secret for this launch (#168): 32 bytes from the system's random numbers, in hex
+fn launch_token() -> String {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).expect("the system's random numbers");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The address the window opens: the page with the launch's secret (#168). The server puts the secret in a cookie and
+/// sends the window on to the page without it, so it stays out of the address bar
+fn window_start(page: &Url, token: &str) -> Url {
+    let mut start = page.clone();
+    start.query_pairs_mut().append_pair("local", token);
+    start
 }
 
 /// The value of KEY in a .env file, as the server reads it (the last line wins; quotes and spaces around it dropped)
@@ -190,6 +209,8 @@ fn start_server(app: &AppHandle, server: &Server) -> Result<u64, String> {
         .env("JOB_RADAR_PACKAGE", "desktop")
         // The server may offer «Aggiorna ora»: this shell does it
         .env("JOB_RADAR_UPDATER", "1")
+        // Only this shell's window counts as this computer (#168)
+        .env("JOB_RADAR_LOCAL_TOKEN", &server.token)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::from(errors));
@@ -472,12 +493,12 @@ fn window_capability(page: &Url) -> CapabilityBuilder {
 /// window, go to the browser; files the page downloads go to the Downloads folder. No title bar of the system's: the
 /// page's header is it (on a Mac the three buttons stay, over it), and the page may only move, minimise, maximise and
 /// close its window (window_capability)
-fn build_window(app: &AppHandle, page: Url) -> tauri::Result<WebviewWindow> {
+fn build_window(app: &AppHandle, page: Url, start: Url) -> tauri::Result<WebviewWindow> {
     app.add_capability(window_capability(&page))?;
     let (here, popups) = (page.clone(), page.clone());
     let (browser, popup_browser) = (app.clone(), app.clone());
     let saving: Arc<Mutex<HashMap<String, PathBuf>>> = Arc::default();
-    let mut builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page))
+    let mut builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(start))
         .title("Job Radar")
         .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
         .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
@@ -558,13 +579,15 @@ fn open_page(app: &AppHandle) {
         return;
     }
     let Ok(page) = Url::parse(&server.url()) else { return };
+    let start = window_start(&page, &server.token);
     let app = app.clone();
     // On a thread of its own: made in the handler of the menu or of a second launch, on Windows the window would wait
     // for itself forever (Tauri's docs)
     thread::spawn(move || {
-        match build_window(&app, page.clone()) {
+        match build_window(&app, page.clone(), start) {
             Ok(window) => bring_forward(&window),
-            // No webview to show it (WebView2 missing on Windows): the browser shows the page instead
+            // No webview to show it (WebView2 missing on Windows, which the installer adds): the browser shows the
+            // page instead, without the secret (a browser's command line is not private): it asks for UI_PASSWORD
             Err(_) => {
                 let _ = app.opener().open_url(page.as_str(), None::<&str>);
             }
@@ -661,6 +684,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         updating: AtomicBool::new(false),
         opening: AtomicBool::new(false),
         wanted: AtomicBool::new(false),
+        token: launch_token(),
         log: logs.join("server.log"),
         host: page_host(&env),
         port: page_port(&env),
@@ -913,8 +937,20 @@ mod tests {
 
     #[test]
     fn the_server_gets_its_settings_from_its_own_env_file_only() {
-        for key in ["PORT", "HOST", "NODE_OPTIONS", "WEB_DIST", "JOB_RADAR_UPDATER"] {
+        for key in ["PORT", "HOST", "NODE_OPTIONS", "WEB_DIST", "JOB_RADAR_UPDATER", "JOB_RADAR_LOCAL_TOKEN"] {
             assert!(NOT_INHERITED.contains(&key), "{key}");
         }
+    }
+
+    #[test]
+    fn each_launch_has_a_secret_of_its_own_and_the_window_opens_with_it() {
+        let (one, two) = (launch_token(), launch_token());
+        assert_eq!(one.len(), 64);
+        assert!(one.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(one, two);
+        let page = Url::parse("http://127.0.0.1:4317/").unwrap();
+        let start = window_start(&page, &one);
+        assert_eq!(start.as_str(), format!("http://127.0.0.1:4317/?local={one}"));
+        assert_eq!(link_kind(&start, &page), Link::Page);
     }
 }

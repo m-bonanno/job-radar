@@ -12,6 +12,10 @@ import { config } from './config.ts';
 //   request comes from (Origin), it must be this app. Blocks cross-site forms and fetches.
 // - This machine needs no password when the browser opens it by a loopback name (127.0.0.1,
 //   localhost); other devices use HTTP Basic auth, with a per-IP lockout after repeated wrong passwords.
+// - The desktop app (#168): every account of the computer reaches 127.0.0.1, so only its own window counts as this
+//   machine. The shell makes a secret at each launch (JOB_RADAR_LOCAL_TOKEN) and opens the window at /?local=<it>;
+//   the reply puts it in a cookie and sends the window on to the address without it. A browser on this computer
+//   then needs the password, like another device.
 // - With AUTH_MODE=household every API call needs a person signed in (auth.ts) instead, from this computer too;
 //   the page itself loads freely (it holds the sign-in screen, nothing personal), Impostazioni, Stato's actions
 //   and «Persone» are for admins. Other devices still need UI_PASSWORD set: it is asked once, at sign-in.
@@ -69,14 +73,63 @@ function loopbackHost(host: string | undefined): boolean {
   return LOOPBACK_NAMES.some((n) => h === `${n}:${config.port}` || (DEV && h === `${n}:${VITE_DEV_PORT}`));
 }
 
-/** This machine's own browser: from loopback, by a loopback name, not through a proxy */
-export const fromThisComputer = (req: FastifyRequest) => isLoopback(req.ip) && loopbackHost(req.headers.host) && !viaProxy(req);
+/** From loopback, by a loopback name, not through a proxy: a program of this computer, whichever account runs it */
+const fromLoopback = (req: FastifyRequest) => isLoopback(req.ip) && loopbackHost(req.headers.host) && !viaProxy(req);
+
+/** The desktop window's cookie (#168): the launch's secret, set from ?local= on the address the window opens */
+const LOCAL_COOKIE = 'jr_local';
+
+/** Is this the launch's secret? (in constant time; false when there is none) */
+function isLocalToken(given: string | undefined): boolean {
+  if (!config.localToken || !given) return false;
+  const [a, b] = [Buffer.from(given), Buffer.from(config.localToken)];
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function cookieValue(req: FastifyRequest, name: string): string | undefined {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+  }
+  return undefined;
+}
+
+/**
+ * This machine's own browser: from loopback, by a loopback name, not through a proxy; with the desktop app, only its
+ * window (the launch's secret in its cookie)
+ */
+export const fromThisComputer = (req: FastifyRequest) =>
+  fromLoopback(req) && (!config.localToken || isLocalToken(cookieValue(req, LOCAL_COOKIE)));
+
+/**
+ * The desktop window's first request, /?local=<the launch's secret> (#168): the address to send it on to, without the
+ * secret (so it stays out of the history and the address bar), and the cookie to set. Undefined for any other request,
+ * a wrong secret included: it then goes on like one without it
+ */
+export function localSignIn(req: FastifyRequest): { to: string; cookie: string } | undefined {
+  if (!config.localToken || (req.method !== 'GET' && req.method !== 'HEAD') || !req.url.includes('local=')) return undefined;
+  const url = new URL(req.url, 'http://this-computer');
+  if (!fromLoopback(req) || !isLocalToken(url.searchParams.get('local') ?? undefined)) return undefined;
+  url.searchParams.delete('local');
+  // One leading slash: «//name» would send the window to another site
+  return { to: `/${url.pathname.replace(/^\/+/, '')}${url.search}`, cookie: `${LOCAL_COOKIE}=${config.localToken}; Path=/; HttpOnly; SameSite=Strict` };
+}
+
+/** Why a request without the password stops: another device, or with the desktop app a browser on this computer */
+function noPasswordText(req: FastifyRequest): string {
+  return config.localToken && fromLoopback(req)
+    ? "Job Radar si apre dalla sua finestra: «Apri Job Radar» dall'icona vicino all'orologio. Per aprirlo da un browser scrivi una password in UI_PASSWORD nel file .env e riavvia."
+    : 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.';
+}
 
 /**
  * Files a phone fetches to install the app, without sending the password: name and icons only, nothing
- * personal. Everything else (the page itself included) still needs it from another device.
+ * personal; and the libraries' licences (the desktop window opens them in the browser). Everything else (the page
+ * itself included) still needs it from another device.
  */
-const PUBLIC_FILES = new Set(['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png']);
+const PUBLIC_FILES = new Set([
+  '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/licenses.txt',
+]);
 
 /**
  * The last for= of an RFC 7239 Forwarded header (the one the nearest proxy added). Split by hand: the header is the
@@ -270,9 +323,7 @@ function routeKey(req: FastifyRequest): string | undefined {
 function householdGate(req: FastifyRequest, reply: FastifyReply, publicFile: boolean) {
   // Another device without a household password set: nothing at all, as without sign-in
   if (!fromThisComputer(req) && !config.uiPassword && !publicFile) {
-    return reply.code(403).send({
-      error: 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.',
-    });
+    return reply.code(403).send({ error: noPasswordText(req) });
   }
   // The page and its files (the static files' /* and the fallback) hold the sign-in screen: nothing personal is in them
   const key = routeKey(req);
@@ -293,17 +344,16 @@ export async function accessHook(req: FastifyRequest, reply: FastifyReply) {
     return reply.code(421).send({ error: 'Host non consentito.' });
   }
 
+  const local = localSignIn(req);
+  if (local) return reply.header('Set-Cookie', local.cookie).header('Cache-Control', 'no-store').redirect(local.to, 303);
+
   const publicFile = (req.method === 'GET' || req.method === 'HEAD') && PUBLIC_FILES.has(req.url.split('?')[0]!);
   if (config.authMode === 'household') {
     const stopped = householdGate(req, reply, publicFile);
     if (stopped) return stopped;
   } else if (!fromThisComputer(req) && !publicFile) {
     // No password set: asking for one would only loop (and count as wrong guesses)
-    if (!config.uiPassword) {
-      return reply.code(403).send({
-        error: 'Per aprire Job Radar da un altro dispositivo scrivi una password in UI_PASSWORD nel file .env e riavvia.',
-      });
-    }
+    if (!config.uiPassword) return reply.code(403).send({ error: noPasswordText(req) });
     // The same lockout as the household's sign-in: by address, through a proxy, and from other devices together
     const locked = guessLock(req);
     if (locked) return tooManyGuesses(reply, locked);

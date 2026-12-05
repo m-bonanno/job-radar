@@ -21,8 +21,9 @@ not a public API and may change in any release. The tables below are **generated
   hand (256 KB) set their own limits.
 - **Access** ([`access.ts`](../apps/server/src/access.ts), [SECURITY.md](../SECURITY.md)): the `Host` header must
   be a name this computer answers to (against DNS rebinding); writes need a JSON body and, when the browser sends
-  an `Origin`, this app's own; this computer's browser opening a loopback name needs no password, every other
-  client uses HTTP Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords. With
+  an `Origin`, this app's own; this computer's browser opening a loopback name needs no password (with the desktop
+  app, only its window, which shows the launch's secret in the `jr_local` cookie), every other client uses HTTP
+  Basic auth with `UI_PASSWORD`, with a lockout after repeated wrong passwords. With
   `AUTH_MODE=household` there is no Basic auth: every route but the sign-in screen's needs the session cookie
   (401 with `signIn: true` without it), the household's password goes in the sign-in body from other devices, and
   settings, models, the employers' refresh, `POST /api/poll`, `/api/users`, a profile's owner and Stato's
