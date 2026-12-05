@@ -29,7 +29,7 @@ Two faults of 0.53.0, fixed after it: its `.deb` doesn't install on a computer t
 («trying to overwrite '/usr/bin/node'»: take that release's AppImage), and on a Mac its server stops as soon as it
 starts (`FatalProcessOutOfMemory` in `server.log`).
 
-**The first time**, the page opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
+**The first time**, the window opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
 passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings
 keeps what is left and opens the guide again):
 
@@ -50,27 +50,35 @@ stay a week among that run's artifacts.
 
 - **What it is:** a small program ([Tauri](https://tauri.app)) that starts the one-file server with its own copy of
   Node (`job-radar-node`, beside the app; in `/usr/bin` from the `.deb`), and an icon in the tray (on a Mac, in the
-  menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci». It has no window: the page opens in the
-  default browser once the server answers, at http://127.0.0.1:4317.
+  menu bar) with «Apri Job Radar», «Avvia con il computer» and «Esci».
+- **The window:** once the server answers, the page shows in a window of its own: the same page as
+  http://127.0.0.1:4317 in a browser, or on a phone. Closing the window hides it: the searches and the alerts go on
+  until «Esci», and «Apri Job Radar» (or opening the app again) brings it back. Links to other sites (the postings,
+  the maps, Telegram) open in the default browser; a file the page saves (the CSV export) goes to the Downloads
+  folder, and a message says where. The window needs the system's webview: WebView2 on Windows (part of Windows 11
+  and of an up-to-date Windows 10; the installer downloads it when it is missing, which needs the internet), WebKit
+  on a Mac, WebKitGTK on Linux (a dependency of the `.deb`, inside the AppImage). If the window can't be made, the
+  page opens in the browser instead.
 - **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
   it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
 - **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,
-  `io.github.m-bonanno.job-radar` in `~/.local/share` (Linux), `%APPDATA%` (Windows) or
-  `~/Library/Application Support` (Mac). The server's log, `server.log`, is in its `logs` folder on Linux, in
-  `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and in `~/Library/Logs/io.github.m-bonanno.job-radar`
-  on a Mac.
-- **It starts with the computer** from the first time it is opened, without opening the page: the searches and the
+  `io.github.m-bonanno.job-radar` in `~/.local/share` (Linux), `%APPDATA%` (Windows) or `~/Library/Application Support`
+  (Mac). The window's own storage is in a `webview` folder beside them (Linux), in
+  `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\webview` (Windows) or in `~/Library/WebKit` (Mac). The server's log,
+  `server.log`, is in its `logs` folder on Linux, in `%LOCALAPPDATA%\io.github.m-bonanno.job-radar\logs` on Windows and
+  in `~/Library/Logs/io.github.m-bonanno.job-radar` on a Mac.
+- **It starts with the computer** from the first time it is opened, without opening the window: the searches and the
   alerts need it running. «Avvia con il computer» in the tray turns that off, and the choice stays.
-- **Opened again** while it runs, it opens the page. If the port is taken (by Job Radar in Docker, for instance), it
-  says so and closes; `PORT` in its `.env` moves it.
+- **Opened again** while it runs, it brings its window forward. If the port is taken (by Job Radar in Docker, for
+  instance), it says so and closes; `PORT` in its `.env` moves it.
 - **If the server stops** after running a minute or more, it is started again; sooner, the app shows the last lines
   of its log and closes. Quitting closes the server's input, and the server stops by itself (or is stopped after 5 s).
-- **Updating:** Stato → «Aggiornamenti» → **«Aggiorna ora»** when a new version is out. The app downloads it from
-  the release, checks that it is signed with the project's key, stops the server, installs it and starts again; the
-  page follows how far it is and comes back by itself, and the files above stay. On Windows the installer shows its
-  progress; installed from the `.deb`, Linux asks for the password. If installing fails, the app starts again with
-  the version it had; if the update can't be done, the page says why and links the releases: install the new
-  download over the old one. The first desktop app, 0.53.0, has no button: install a newer one over it once.
+- **Updating:** Stato → «Aggiornamenti» → **«Aggiorna ora»** when a new version is out. The app downloads it from the
+  release, checks that it is signed with the project's key, stops the server, installs it and starts again; the page
+  follows how far it is, the window comes back by itself (if it was open), and the files above stay. On Windows the
+  installer shows its progress; installed from the `.deb`, Linux asks for the password. If installing fails, the app
+  starts again with the version it had; if the update can't be done, the page says why and links the releases: install
+  the new download over the old one. The first desktop app, 0.53.0, has no button: install a newer one over it once.
 - **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
   and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
   and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the

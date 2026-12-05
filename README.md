@@ -55,9 +55,10 @@ For Windows 10 or 11, Macs with Apple Silicon (M1 or later) and Linux. No termin
 2. Install it: open the `.exe`; drag Job Radar from the `.dmg` into Applications; `sudo apt install ./…deb`, or
    make the AppImage executable. It isn't signed yet: Windows asks first («Ulteriori informazioni» → «Esegui
    comunque»), and so does the Mac (System Settings → Privacy & Security → «Apri comunque»).
-3. Open Job Radar: the page opens in the browser, at http://127.0.0.1:4317, and its icon stays in the tray (on a Mac,
-   in the menu bar). Create the profile: **Primi passi** then go through the CV, [Ollama](https://ollama.com) (the
-   free program that runs the AI; the page shows how) and its model, the home address and Telegram.
+3. Open Job Radar: it opens in a window of its own, and its icon stays in the tray (on a Mac, in the menu bar):
+   closing the window leaves it searching. Create the profile: **Primi passi** then go through the CV,
+   [Ollama](https://ollama.com) (the free program that runs the AI; the page shows how) and its model, the home
+   address and Telegram.
 
 It starts with the computer and searches while it is on; Stato → «Aggiorna ora» updates it. On Windows and Mac
 nobody has tried it yet: tell us how it went

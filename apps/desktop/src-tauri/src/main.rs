@@ -1,29 +1,33 @@
 // Job Radar's desktop app (#113): a small shell around the one-file server (scripts/bundle-server.ts). It runs the
 // server with the Node binary shipped beside it (nothing to install), keeps the person's files in the app-data folder
-// (JOB_RADAR_HOME: .env, data/, private/, models/), opens the page in the default browser and lives in the tray:
-// «Apri Job Radar», «Avvia con il computer», «Esci». It has no window of its own: the page is the one a phone opens
-// too. It updates itself when Stato's «Aggiorna ora» asks (the server passes the ask on): the newest release's package,
-// checked against the project's signing key, then the app starts again. Only then does the shell itself ask anything
-// of the internet (GitHub); the server's own requests are in docs/privacy.md.
+// (JOB_RADAR_HOME: .env, data/, private/, models/), shows the page in a window of its own and lives in the tray:
+// «Apri Job Radar», «Avvia con il computer», «Esci». Closing the window hides it: the server goes on searching and
+// sending alerts until «Esci». The window shows only the app's own page (the one a phone opens too): other sites open
+// in the browser, files the page downloads go to the Downloads folder. It updates itself when Stato's «Aggiorna ora»
+// asks (the server passes the ask on): the newest release's package, checked against the project's signing key, then
+// the app starts again. Only then does the shell itself ask anything of the internet (GitHub); the server's own
+// requests are in docs/privacy.md.
 
 // No console window on Windows
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
@@ -51,6 +55,14 @@ const PROGRESS_STEP: u64 = 5;
 /// The Node binary shipped beside the app (externalBin in tauri.conf.json, .exe on Windows). It has the app's own name:
 /// the .deb puts it in /usr/bin, where a plain `node` would clash with the system's Node
 const NODE_BINARY: &str = "job-radar-node";
+/// The app's window: there is one, and closing it only hides it
+const WINDOW: &str = "main";
+/// Its size the first time it opens, and the smallest it gets (the page fits a phone's screen too)
+const WINDOW_SIZE: (f64, f64) = (1200.0, 800.0);
+const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
+/// Left in the app's config folder when an update starts the app again with its window open: the window opens again,
+/// also when the computer had started the app
+const REOPEN_MARK: &str = "reopen-window";
 
 /// The server process and what the shell knows of it
 struct Server {
@@ -64,6 +76,8 @@ struct Server {
     ready: AtomicBool,
     /// Set while an update is under way: a second ask waits for it
     updating: AtomicBool,
+    /// Set while the window is being made: a second «Apri» waits for it
+    opening: AtomicBool,
     home: PathBuf,
     log: PathBuf,
     /// Where the page is, from the .env: http://<host>:<port>/
@@ -247,6 +261,14 @@ async fn download_and_install(app: &AppHandle, server: &Server) -> Result<bool, 
     // The new version's files replace the running ones (Node's among them): the server stops first. On Windows the
     // installer takes over from here and starts the app again itself.
     stop_server(server);
+    // From here the app starts again (the new version, or the old one if installing fails), with the arguments it had:
+    // the window opens again if it was open
+    if app.get_webview_window(WINDOW).is_some_and(|w| w.is_visible().unwrap_or(false)) {
+        if let Ok(dir) = app.path().app_config_dir() {
+            let _ = fs::create_dir_all(&dir);
+            let _ = fs::write(dir.join(REOPEN_MARK), "La finestra era aperta: si riapre dopo l'aggiornamento.\n");
+        }
+    }
     update.install(bytes).map_err(|e| e.to_string())?;
     Ok(true)
 }
@@ -330,12 +352,157 @@ fn wait_ready(server: &Server) -> Start {
     }
 }
 
-fn open_page(app: &AppHandle) {
-    if let Some(server) = app.try_state::<Server>() {
-        if server.ready.load(Ordering::SeqCst) {
-            let _ = app.opener().open_url(server.url(), None::<&str>);
-        }
+/// Where a link of the page goes
+#[derive(Debug, PartialEq)]
+enum Link {
+    /// The app's own page (its address and port): it stays in the window
+    Page,
+    /// Another site, an email address, a phone number: the system opens it (a site in the browser)
+    Outside,
+    /// Nothing opens it: javascript:, file:, data: and the like
+    Refused,
+}
+
+fn link_kind(url: &Url, page: &Url) -> Link {
+    if url.origin() == page.origin() || url.scheme() == "about" {
+        Link::Page
+    } else if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
+        Link::Outside
+    } else {
+        Link::Refused
     }
+}
+
+/// What the person reads once the page downloaded a file: they didn't choose where it went
+fn saved_text(path: Option<&Path>) -> String {
+    let name = |p: Option<&Path>| p.and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
+    match (name(path), name(path.and_then(Path::parent))) {
+        (Some(file), Some(folder)) => format!("Il file {file} è nella cartella «{folder}»."),
+        _ => "Il file è nella cartella dei download.".to_string(),
+    }
+}
+
+/// Says where a file the page downloaded went, with a button that shows it in its folder
+fn tell_saved(app: &AppHandle, path: Option<PathBuf>, success: bool) {
+    let dialog = app.dialog();
+    if !success {
+        let text = "Il file non si è potuto scaricare. Riprova.";
+        return dialog.message(text).title("Job Radar").kind(MessageDialogKind::Error).show(|_| {});
+    }
+    let text = saved_text(path.as_deref());
+    let Some(path) = path else { return dialog.message(text).title("Job Radar").show(|_| {}) };
+    let reveal = app.clone();
+    dialog
+        .message(text)
+        .title("Job Radar")
+        .buttons(MessageDialogButtons::OkCancelCustom("Mostra nella cartella".into(), "Chiudi".into()))
+        .show(move |show| {
+            if show {
+                let _ = reveal.opener().reveal_item_in_dir(&path);
+            }
+        });
+}
+
+/// Brings the window forward: shown, not minimised, in front. On a Mac the app has a Dock icon while it shows
+fn bring_forward(window: &WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    let _ = window.app_handle().set_activation_policy(tauri::ActivationPolicy::Regular);
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
+/// Closing the window hides it: the server goes on in the tray until «Esci»
+fn hide_window(window: &Window) {
+    let _ = window.hide();
+    #[cfg(target_os = "macos")]
+    let _ = window.app_handle().set_activation_policy(tauri::ActivationPolicy::Accessory);
+}
+
+/// The app's window on the page. Within it only the app's own page: links elsewhere, and links that would open a new
+/// window, go to the browser; files the page downloads go to the Downloads folder. The page can't call the shell: no
+/// capability names it (Tauri lets a remote page call nothing unless one does)
+fn build_window(app: &AppHandle, page: Url) -> tauri::Result<WebviewWindow> {
+    let (here, popups) = (page.clone(), page.clone());
+    let (browser, popup_browser) = (app.clone(), app.clone());
+    let saving: Arc<Mutex<HashMap<String, PathBuf>>> = Arc::default();
+    let mut builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(page))
+        .title("Job Radar")
+        .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
+        .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
+        .center()
+        .on_navigation(move |url| match link_kind(url, &here) {
+            Link::Page => true,
+            Link::Outside => {
+                let _ = browser.opener().open_url(url.as_str(), None::<&str>);
+                false
+            }
+            Link::Refused => false,
+        })
+        // «Apri annuncio», the maps, Telegram, the release page…: the browser, also for a page of the app's own
+        .on_new_window(move |url, _| {
+            if link_kind(&url, &popups) != Link::Refused {
+                let _ = popup_browser.opener().open_url(url.as_str(), None::<&str>);
+            }
+            NewWindowResponse::Deny
+        })
+        .on_download(move |webview, event| {
+            match event {
+                // Where the webview puts it (the Downloads folder, a number added if the name is taken), kept: on a
+                // Mac the end of the download doesn't say
+                DownloadEvent::Requested { url, destination } => {
+                    saving.lock().unwrap().insert(url.to_string(), destination.clone());
+                }
+                DownloadEvent::Finished { url, path, success } => {
+                    let kept = saving.lock().unwrap().remove(url.as_str());
+                    tell_saved(webview.app_handle(), kept.or(path), success);
+                }
+                _ => {}
+            }
+            true
+        })
+        .on_document_title_changed(|window, title| {
+            let _ = window.set_title(&title);
+        });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone())?;
+    }
+    // The webview's own files (its storage and cache) in a folder of their own, not among the person's. A Mac keeps
+    // them in ~/Library/WebKit
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.data_directory(app.path().app_local_data_dir()?.join("webview"));
+    }
+    builder.build()
+}
+
+/// Shows the app's window on the page (made the first time), once the server answers: the first start, «Apri Job
+/// Radar» in the tray, the app opened again
+fn open_page(app: &AppHandle) {
+    let Some(server) = app.try_state::<Server>() else { return };
+    if !server.ready.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        return bring_forward(&window);
+    }
+    if server.opening.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let Ok(page) = Url::parse(&server.url()) else { return };
+    let app = app.clone();
+    // On a thread of its own: made in the handler of the menu or of a second launch, on Windows the window would wait
+    // for itself forever (Tauri's docs)
+    thread::spawn(move || {
+        match build_window(&app, page.clone()) {
+            Ok(window) => bring_forward(&window),
+            // No webview to show it (WebView2 missing on Windows): the browser shows the page instead
+            Err(_) => {
+                let _ = app.opener().open_url(page.as_str(), None::<&str>);
+            }
+        }
+        app.state::<Server>().opening.store(false, Ordering::SeqCst);
+    });
 }
 
 /// Says what went wrong, then the app closes (with its server)
@@ -355,7 +522,7 @@ fn stopped_text(what: &str, server: &Server, from: u64) -> String {
     format!("{what}{lines}Il registro completo è nel file {}", server.log.display())
 }
 
-/// Runs the server: started, waited for, the page opened the first time (not when the computer started the app),
+/// Runs the server: started, waited for, the window opened the first time (not when the computer started the app),
 /// and started again if it stops after running a while
 fn supervise(app: AppHandle, open_when_ready: bool) {
     thread::spawn(move || {
@@ -424,6 +591,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         quitting: AtomicBool::new(false),
         ready: AtomicBool::new(false),
         updating: AtomicBool::new(false),
+        opening: AtomicBool::new(false),
         log: logs.join("server.log"),
         host: page_host(&env),
         port: page_port(&env),
@@ -495,7 +663,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     tray.build(app)?;
 
-    supervise(handle, !std::env::args().any(|a| a == AUTOSTART_ARG));
+    // The window opens once the server answers, unless the computer started the app; after an update, if it was open
+    let reopen = fs::remove_file(app.path().app_config_dir()?.join(REOPEN_MARK)).is_ok();
+    supervise(handle, reopen || !std::env::args().any(|a| a == AUTOSTART_ARG));
     Ok(())
 }
 
@@ -505,14 +675,25 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_page(app)))
         .plugin(tauri_plugin_autostart::Builder::new().arg(AUTOSTART_ARG).build())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // Without its script in the page: it would catch the links that open a new window and ask the shell to open
+        // them, which the page isn't allowed to do, so they would do nothing. The window's own handlers open them
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                hide_window(window);
+            }
+        })
         .build(tauri::generate_context!())
         .expect("Job Radar could not start")
         .run(|app, event| match event {
-            // No window to close: the app lives in the tray until «Esci»
+            // The window only hides: the app lives in the tray until «Esci»
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            // A Mac opens the running app again (the Dock, the Finder) instead of starting another
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => open_page(app),
             RunEvent::Exit => {
                 if let Some(server) = app.try_state::<Server>() {
                     stop_server(&server);
@@ -572,6 +753,44 @@ mod tests {
         // Tauri signs the Node beside the app again, which drops Node's own permission to compile code as it runs:
         // under the hardened runtime V8 then can't set up its memory, and Node stops before running anything
         assert_eq!(config()["bundle"]["macOS"]["hardenedRuntime"], false);
+    }
+
+    #[test]
+    fn only_the_apps_own_page_stays_in_the_window() {
+        let page = Url::parse("http://127.0.0.1:4317/").unwrap();
+        let kind = |url: &str| link_kind(&Url::parse(url).unwrap(), &page);
+        assert_eq!(kind("http://127.0.0.1:4317/stato"), Link::Page);
+        assert_eq!(kind("http://127.0.0.1:4317/api/export.csv?profile=p1&states=saved"), Link::Page);
+        assert_eq!(kind("about:blank"), Link::Page);
+        assert_eq!(kind("http://127.0.0.1:11434/"), Link::Outside);
+        assert_eq!(kind("http://localhost:4317/"), Link::Outside);
+        assert_eq!(kind("https://127.0.0.1:4317/"), Link::Outside);
+        assert_eq!(kind("https://www.google.com/maps/dir/?api=1&travelmode=transit"), Link::Outside);
+        assert_eq!(kind("https://t.me/BotFather"), Link::Outside);
+        assert_eq!(kind("mailto:lavoro@example.com"), Link::Outside);
+        assert_eq!(kind("javascript:alert(1)"), Link::Refused);
+        assert_eq!(kind("file:///etc/passwd"), Link::Refused);
+        assert_eq!(kind("data:text/html,ciao"), Link::Refused);
+    }
+
+    #[test]
+    fn says_where_a_download_went() {
+        let path = Path::new("/home/a/Scaricati/job-radar-p1-2026-12-05.csv");
+        assert_eq!(saved_text(Some(path)), "Il file job-radar-p1-2026-12-05.csv è nella cartella «Scaricati».");
+        assert_eq!(saved_text(None), "Il file è nella cartella dei download.");
+    }
+
+    #[test]
+    fn the_page_in_the_window_gets_nothing_of_the_shell() {
+        // A capability is what would let a page call the shell (remote pages too, if it names them): there is none
+        assert!(!Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities").exists());
+        assert_eq!(config()["app"]["withGlobalTauri"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn the_windows_installer_adds_webview2_when_missing() {
+        let mode = &config()["bundle"]["windows"]["webviewInstallMode"];
+        assert_eq!(mode["type"], "downloadBootstrapper");
     }
 
     #[test]

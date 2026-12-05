@@ -12,6 +12,10 @@ is in Italian: words in «» are the ones on the screen.
   reading postings, with a bar while a round of postings is evaluated). **Stato** shows everything.
 - **Theme:** light or dark in Impostazioni → Aspetto (per device; «auto» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
+- **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
+  a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it. Links to other sites open in
+  the browser, and «Esporta salvati e candidature (CSV)» saves the file in the Downloads folder, with a message that
+  says where.
 
 ## Getting started
 
