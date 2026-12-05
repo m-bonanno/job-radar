@@ -8,6 +8,12 @@ import { timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
+/**
+ * More reasons or warnings than the card's first one of each: then «Dettagli» shows the whole list in their place
+ * (JobCard hides its own while open, CardDetails shows them). One rule for both, so no reason is ever left out
+ */
+export const moreReasons = (m: Pick<Match, 'reasons' | 'redFlags'>): boolean => m.reasons.length > 1 || m.redFlags.length > 1;
+
 /** Jobs found before this leave "Da vedere" for the archive (a list passes one `now` to every job: worked out once) */
 let cutoff = { now: Number.NaN, iso: '' };
 function oldBefore(now: number): string {
