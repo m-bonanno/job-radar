@@ -148,8 +148,9 @@ posting, and lifts the postings already at the top less. A card whose score the 
 AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
 stars.
 
-- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with
-  the reasons it fits (green) and what to watch out for (amber).
+- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+, green), «Adatto» (50-74, petrol blue), «Poco adatto»
+  (below 50, grey), with the reasons it fits (green) and what to watch out for (amber). Red is kept for «Sospetto»
+  and for errors, amber for what needs you (a follow-up due, a step to take, «Nuovo»).
 - **Trust**: «Affidabile», «Da verificare», or **«Azienda non indicata»** for a posting that doesn't name the
   employer, from someone who isn't an authorised employment agency or a public body: it is listed and sent with a
   reminder to ask for the name before sending the CV. **«Sospetto»** postings (a fee to pay, commission-only pay,

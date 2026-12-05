@@ -25,7 +25,7 @@
 }
 .nav-item:hover { color: var(--header-text); background: rgb(255 255 255 / 0.06); }
 /* 'page' on Annunci and Profilo, 'true' on «Gestione» while one of its pages is open */
-.nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--amber); }
+.nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--header-text); }
 .nav-item .icon { width: 18px; height: 18px; }
 /* The dot on «Gestione»: the header's own red (readable on the petrol band), amber for a step still to take */
 .topbar .dot.bad { background: var(--header-bad); }
@@ -86,14 +86,16 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .activity-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .activity-text .short { display: none; }
 .activity-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--header-track); }
-/* Amber is work in progress or a step still to take; postings waiting on purpose keep the neutral track colour */
-.tone-busy .activity-dot, .tone-setup .activity-dot { background: var(--amber); }
+/* Work in progress in the header's white (it pulses), amber for a step still to take; postings waiting on purpose keep
+   the neutral track colour */
+.tone-busy .activity-dot { background: var(--header-text); }
+.tone-setup .activity-dot { background: var(--amber); }
 .tone-quiet .activity-dot { background: var(--header-good); }
 .tone-bad .activity-dot { background: var(--header-bad); }
 .activity-dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
 @keyframes activity-pulse { 50% { opacity: 0.25; } }
 .activity-bar { flex: none; width: 160px; height: 6px; border-radius: 3px; background: var(--header-track); overflow: hidden; }
-.activity-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--amber); transition: width 0.4s linear; }
+.activity-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--header-text); transition: width 0.4s linear; }
 .tone-bad .activity-bar > span, .tone-offline .activity-bar > span { background: var(--header-muted); }
 .activity-pct { flex: none; width: 4ch; text-align: right; color: var(--header-text); font-variant-numeric: tabular-nums; }
 .activity-chevron { flex: none; margin-left: auto; font-size: var(--fs-md); line-height: 1; }
@@ -232,8 +234,9 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .score-of { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; }
 .score:not(.muted) .score-of { color: inherit; font-weight: var(--fw-semibold); }
 .score.high { color: var(--good); }
-.score.mid { color: var(--mid); }
-.score.low { color: var(--bad); }
+/* «Adatto» in petrol and «Poco adatto» muted, not the warning and danger colours: red is for «Sospetto» and errors */
+.score.mid { color: var(--accent); }
+.score.low { color: var(--muted); }
 .score.muted { color: var(--muted); }
 /* Suspicious: said under the score, and the bar goes grey however high the score */
 .score.suspicious .score-bar span { background: var(--muted); }
@@ -656,14 +659,15 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .now-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .now { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--s2); font-size: var(--fs-sm); }
 .now .dot { align-self: center; }
-.now.tone-busy .dot, .now.tone-setup .dot { background: var(--amber); }
+.now.tone-busy .dot { background: var(--accent); }
+.now.tone-setup .dot { background: var(--amber); }
 .now.tone-quiet .dot { background: var(--good); }
 .now.tone-bad .dot { background: var(--bad); }
 .now .dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
 .now-bar { grid-column: 2; }
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s linear; }
-.meter.warn > span, .now-bar > span { background: var(--amber); }
+.meter.warn > span { background: var(--amber); }
 .meter-row { display: grid; gap: 4px; }
 .meter-row + .meter-row { margin-top: var(--s2); }
 
@@ -807,7 +811,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 }
 .suggestion:hover { border-style: solid; background: var(--panel-2); }
 .chip-count {
-  margin-left: 6px; font-size: var(--fs-xs); color: var(--amber-text); background: var(--amber-soft);
+  margin-left: 6px; font-size: var(--fs-xs); color: var(--muted); background: var(--panel-2); border: 1px solid var(--border);
   padding: 0 6px; border-radius: var(--radius-sm); white-space: nowrap;
 }
 .presets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
