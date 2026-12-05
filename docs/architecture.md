@@ -179,7 +179,7 @@ the demo on invented data.
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
-| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`) |
+| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 

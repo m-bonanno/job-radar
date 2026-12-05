@@ -1,22 +1,15 @@
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import { afterEach, describe, it } from 'node:test';
-import { confirmLeave, hasUnsaved, setDirty } from '../src/lib/dirty.ts';
+import { load } from 'cheerio';
+import { hasUnsaved, LEAVE, setDirty, whenSaved } from '../src/lib/dirty.ts';
 
-// Edits not saved yet (lib/dirty.ts): leaving asks first. window.confirm is the browser's question, here a stub
-
-/** The questions asked, answered with `answer` */
-function stubConfirm(answer: boolean): string[] {
-  const asked: string[] = [];
-  Object.defineProperty(globalThis, 'window', {
-    value: { confirm: (text: string) => (asked.push(text), answer) }, configurable: true, writable: true,
-  });
-  return asked;
-}
+// Edits not saved yet (lib/dirty.ts): leaving asks first, in a dialog of the page (App.tsx)
+register('./tsx-loader.ts', import.meta.url);
 
 afterEach(() => {
   setDirty('profile', false);
   setDirty('letter', false);
-  Reflect.deleteProperty(globalThis, 'window');
 });
 
 describe('unsaved edits', () => {
@@ -31,18 +24,39 @@ describe('unsaved edits', () => {
   });
 
   it('let the page change without asking when there are none', () => {
-    const asked = stubConfirm(false);
-    assert.equal(confirmLeave(), true);
-    assert.deepEqual(asked, []);
+    const steps: string[] = [];
+    whenSaved(() => steps.push('left'), () => steps.push('asked'));
+    assert.deepEqual(steps, ['left']);
   });
 
-  it('ask before they are lost, and leave only on a yes', () => {
+  it('ask before they are lost, and leave only when the answer runs what was handed over', () => {
     setDirty('letter', true);
-    const no = stubConfirm(false);
-    assert.equal(confirmLeave(), false);
-    assert.equal(no.length, 1);
-    assert.match(no[0]!, /modifiche non salvate/);
-    stubConfirm(true);
-    assert.equal(confirmLeave(), true);
+    const steps: string[] = [];
+    let handed: (() => void) | undefined;
+    whenSaved(() => steps.push('left'), (leave) => {
+      steps.push('asked');
+      handed = leave;
+    });
+    assert.deepEqual(steps, ['asked']);
+    handed?.();
+    assert.deepEqual(steps, ['asked', 'left']);
+    // The question says what is lost, and the safe answer is to stay
+    assert.match(LEAVE.text, /modifiche non salvate/);
+    assert.equal(LEAVE.cancel, 'Resta');
+  });
+});
+
+describe('the dialog that asks', () => {
+  it('is a dialog of the page named by its question, with the safe answer focused', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const path = new URL('../src/components/ConfirmDialog.tsx', import.meta.url).href;
+    type Dialog = (p: typeof LEAVE & { onConfirm: () => void; onCancel: () => void }) => null;
+    const { ConfirmDialog } = await import(path) as { ConfirmDialog: Dialog };
+    const $ = load(renderToStaticMarkup(createElement(ConfirmDialog, { ...LEAVE, onConfirm: () => undefined, onCancel: () => undefined })));
+    const dialog = $('dialog');
+    assert.equal($(`#${dialog.attr('aria-labelledby')}`).text(), 'Uscire senza salvare?');
+    assert.deepEqual($('button').toArray().map((b) => $(b).text()), ['Esci senza salvare', 'Resta']);
+    assert.ok($('button.danger').text().includes('Esci'));
   });
 });

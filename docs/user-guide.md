@@ -150,7 +150,9 @@ then the secondary actions (send it on Telegram again, …).
 stands (sent, an answer, interview, offer, no) and notes. When one waits for an answer longer than the profile's
 follow-up days (7 unless changed), the page suggests following it up and, with Telegram alerts on, one reminder
 goes to the channel (daytime only). **Cover letters** are written by the local AI from the CV, formal or friendly,
-short or detailed, and can be edited; facts come only from the CV.
+short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own corrections asks first,
+under the button («Sì, riscrivi»). Leaving a section or switching profile with edits not saved yet (the profile, a
+letter) asks in a small window of the page: «Esci senza salvare» or «Resta».
 
 **Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
@@ -216,7 +218,7 @@ here:
 
 - **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
   internet: «Avanzate»).
-- **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more
+- **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved
   at equal fit. Suggestions come from well-scored postings and a curated list.
 - **Cosa Job Radar ha imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
   («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.
