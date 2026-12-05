@@ -74,10 +74,12 @@ export function ProfileView(props: {
   go: Go;
   /** Bumped when the profile's ratings or what the AI learned from them change */
   tasteVersion: number;
+  /** Whoever manages Job Radar: links to Impostazioni; a member is told who sets things up */
+  manage: boolean;
 }) {
   const {
     profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted, go,
-    tasteVersion,
+    tasteVersion, manage,
   } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -277,7 +279,7 @@ export function ProfileView(props: {
       <div className="section" id="avvisi">
         <h2>Avvisi e promemoria</h2>
         <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken} note={telegramNote} dirty={dirty}
-          go={go}
+          manage={manage} go={go}
           onChange={(notify) => set('notify', notify)} />
       </div>
 

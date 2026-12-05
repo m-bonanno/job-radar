@@ -82,6 +82,8 @@ export function OllamaGuide(props: {
 export function ModelSettings() {
   const [state, setState] = useState<ModelsState>();
   const [error, setError] = useState<string>();
+  // «Elimina» asks first: the file is gigabytes, downloaded again only on purpose
+  const [removing, setRemoving] = useState<string>();
   const action = useAction(8000);
 
   const load = useCallback(() => {
@@ -165,10 +167,18 @@ export function ModelSettings() {
                   onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`)}>Usa questo</button>
               )}
               {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
-              {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (
-                <button type="button" className="btn ghost" disabled={action.busy}
-                  onClick={() => act(() => api.removeModel(m.id), 'Modello eliminato.')}>Elimina</button>
-              )}
+              {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (removing === m.id ? (
+                <span className="add-row confirm">
+                  <span>Per usarlo di nuovo va riscaricato: {gb(m.sizeGb)}.</span>
+                  <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
+                    setRemoving(undefined);
+                    void act(() => api.removeModel(m.id), 'Modello eliminato.');
+                  }}>Sì, elimina</button>
+                  <button type="button" className="btn ghost" onClick={() => setRemoving(undefined)}>Annulla</button>
+                </span>
+              ) : (
+                <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setRemoving(m.id)}>Elimina</button>
+              ))}
             </>
           ) : thisDl && !thisDl.error ? (
             <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload)}>Annulla</button>

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { api, type Person } from '../api.ts';
 import { Popover } from '../components/Popover.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { ThemeField } from '../components/ThemeField.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { typedPin } from '../lib/auth.ts';
 
 const PIN_FIELD = { type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 8 } as const;
 
-/** In the header (AUTH_MODE=household): who is signed in, «Il tuo PIN» and «Esci» */
+/** In the header (AUTH_MODE=household): who is signed in, «Il tuo PIN», the theme and «Esci» */
 export function AccountMenu({ person, onPerson, onSignOut }: {
   person: Person;
   onPerson: (p: Person) => void;
@@ -17,7 +18,7 @@ export function AccountMenu({ person, onPerson, onSignOut }: {
   const [pin, setPin] = useState('');
   const save = useAction();
   return (
-    <Popover className="account" button={person.name} buttonLabel={`${person.name}: PIN ed esci`}>
+    <Popover className="account" button={person.name} buttonLabel={`${person.name}: PIN, tema ed esci`}>
       <form className="stack" onSubmit={(e) => {
         e.preventDefault();
         void save.run(async () => {
@@ -47,6 +48,7 @@ export function AccountMenu({ person, onPerson, onSignOut }: {
         <button type="submit" className="btn" disabled={save.busy}>Salva il PIN</button>
         <StatusText msg={save.msg} />
       </form>
+      <ThemeField />
       <button type="button" className="btn ghost" onClick={onSignOut}>Esci</button>
     </Popover>
   );

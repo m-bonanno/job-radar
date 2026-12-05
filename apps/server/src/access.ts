@@ -205,10 +205,16 @@ export function rightGuess(req: FastifyRequest, alsoKey?: string): void {
   if (alsoKey) failures.delete(alsoKey);
 }
 
-/** Tell a request that guessed too often to wait */
+/** «riprova tra 7 minuti»: how long a locked request still waits, in whole minutes (at least one) */
+export function waitText(until: number, now = Date.now()): string {
+  const minutes = Math.max(1, Math.ceil((until - now) / 60_000));
+  return minutes === 1 ? 'riprova tra un minuto' : `riprova tra ${minutes} minuti`;
+}
+
+/** Tell a request that guessed too often to wait, and for how long (the sign-in screen shows the text) */
 export function tooManyGuesses(reply: FastifyReply, until: number) {
   reply.header('Retry-After', String(Math.ceil((until - Date.now()) / 1000)));
-  return reply.code(429).send({ error: 'troppi tentativi, riprova più tardi' });
+  return reply.code(429).send({ error: `Troppi tentativi: ${waitText(until)}.` });
 }
 
 // ---- household sign-in (AUTH_MODE=household) ------------------------------------------------

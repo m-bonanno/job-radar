@@ -39,6 +39,15 @@ export function usageLine(month: CloudUsage, total: CloudUsage): string {
   return month.calls === total.calls ? `Finora ${part(total)}.` : `Questo mese ${part(month)} (in tutto ${part(total)}).`;
 }
 
+/** Asked in Persone before a profile changes hands, when it uses the AI on the internet: it doesn't pass with it */
+export function ownerChangeWarning(profile: string, cloud: CloudKeyFrom): string {
+  return cloud === 'own'
+    ? `Il profilo ${profile} usa l'AI su internet con la chiave della persona di adesso: cambiando persona la chiave viene `
+      + "cancellata e il profilo torna all'AI di questo computer."
+    : `Il profilo ${profile} usa l'AI su internet con la chiave di casa: cambiando persona torna all'AI di questo computer, `
+      + 'finché chi lo riceve non la sceglie di nuovo.';
+}
+
 /** Said in Persone when a profile changed hands: the AI on the internet chosen for it doesn't pass with it */
 export function ownerSaved(profile: string, aiOff: CloudKeyFrom | undefined): string {
   if (aiOff === 'own') {
