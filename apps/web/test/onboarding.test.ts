@@ -14,7 +14,7 @@ describe('onboarding steps', () => {
   it('lead each step to its section', () => {
     const where = onboardingSteps(state({ telegram: { token: false } })).map((s) => `${s.id}:${s.tab}#${s.section}`);
     assert.deepEqual(where, [
-      'model:settings#modello', 'source:settings#fonti', 'cv:profile#curriculum', 'home:profile#dove', 'telegram:settings#telegram',
+      'cv:profile#curriculum', 'model:settings#modello', 'source:settings#fonti', 'home:profile#dove', 'telegram:settings#telegram',
     ]);
   });
 
@@ -84,6 +84,22 @@ describe('onboarding box', () => {
     assert.equal(view?.canHide, true);
     assert.equal(onboardingView(steps, true), null);
     assert.deepEqual(onboardingView(onboardingSteps(state({ home: false })), false)?.steps.map((s) => s.id), ['home']);
+  });
+
+  it('counts the steps done and offers the first one still open, in the guide\'s order (#159)', () => {
+    const view = onboardingView(onboardingSteps(state({ model: false, cv: false, home: false })), false);
+    assert.equal(view?.progress, '2 di 5 fatti');
+    assert.equal(view?.next.id, 'cv');
+    const later = onboardingView(onboardingSteps(state({ home: false, telegram: { on: false } })), false);
+    assert.equal(later?.progress, '3 di 5 fatti');
+    assert.equal(later?.next.id, 'home');
+  });
+
+  it('opens «Primi passi» where it has a screen, and the section for the sources and the Telegram switch', () => {
+    const guided = (s: OnboardingState) => onboardingSteps(s).filter((x) => x.guide).map((x) => x.id);
+    assert.deepEqual(guided(state({ telegram: { token: false } })), ['cv', 'model', 'home', 'telegram'], 'the bot: the guide says how');
+    assert.deepEqual(guided(state({ telegram: { configured: false } })), ['cv', 'model', 'home', 'telegram'], 'the link to the chat');
+    assert.deepEqual(guided(state({ telegram: { on: false } })), ['cv', 'model', 'home'], 'linked, alerts off: Profilo');
   });
 
   it('goes away when everything is done', () => {

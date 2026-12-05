@@ -4,11 +4,12 @@ import { relatedGroups } from '../../../../shared/suggestions.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { guideList } from '../lib/firstSteps.ts';
 import { TermsPicker } from './TermsPicker.tsx';
 
 /** First steps for a new profile: who, where, which jobs. Everything else is set in the Profile tab. */
-export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => void; onCancel?: () => void }) {
-  const { first, onCreated, onCancel } = props;
+export function NewProfile(props: { first: boolean; manage: boolean; onCreated: (p: Profile) => void; onCancel?: () => void }) {
+  const { first, manage, onCreated, onCancel } = props;
   const [name, setName] = useState('');
   const [town, setTown] = useState('');
   const [queries, setQueries] = useState<string[]>([]);
@@ -22,8 +23,8 @@ export function NewProfile(props: { first: boolean; onCreated: (p: Profile) => v
       }}>
         <h2>{first ? 'Ti diamo il benvenuto in Job Radar' : 'Nuovo profilo'}</h2>
         <p className="hint">
-          {first ? 'Per iniziare servono' : 'Servono'} tre cose; poi i primi passi, uno alla volta: il CV, la casa,
-          Telegram. Zone, orari e preferenze si scelgono quando vuoi nella scheda Profilo.
+          {first ? 'Per iniziare servono' : 'Servono'} tre cose; poi i primi passi, uno alla volta: {guideList(manage)}.
+          Zone, orari e preferenze si scelgono quando vuoi nella scheda Profilo.
         </p>
         <label className="field">
           <span>Nome di chi cerca lavoro</span>

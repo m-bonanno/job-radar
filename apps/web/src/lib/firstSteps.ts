@@ -1,12 +1,14 @@
 import type { Profile } from '../api.ts';
+import { SETUP_ORDER, type StepId } from './onboarding.ts';
 import { cvWhere, HOME_HINT, type CloudChoice } from './privacyHints.ts';
 
 // «Primi passi» (#113): right after a profile is created, a short guide through what Job Radar needs, one thing a
 // screen: the CV, the AI (for whoever manages Job Radar), the home address, Telegram, then what is left. Every step
-// can be skipped; «Per iniziare» above the jobs keeps the list and opens the guide again. Plain functions, tested in
-// apps/web/test.
+// can be skipped; «Per iniziare» above the jobs has the same steps in the same order (SETUP_ORDER) and opens the guide
+// at the next one. Plain functions, tested in apps/web/test.
 
-export type FirstStepId = 'cv' | 'ai' | 'home' | 'telegram' | 'done';
+/** The steps with a screen here (the sources are only in Impostazioni), and the last screen */
+export type FirstStepId = Exclude<StepId, 'source'> | 'done';
 
 export interface FirstStep {
   id: FirstStepId;
@@ -15,25 +17,30 @@ export interface FirstStep {
   intro: string;
 }
 
-const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
+const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'> & { short: string }> = {
   cv: {
+    short: 'il CV',
     title: 'Il curriculum',
     intro: "L'AI legge il CV per capire quanto ogni annuncio è adatto. Caricalo in PDF (se è in Word: File → Salva con "
       + 'nome → PDF).',
   },
-  ai: {
+  model: {
+    short: "l'AI",
     title: "L'AI che valuta gli annunci",
     intro: 'Si scarica una volta, poi gira su questo computer, gratis: il CV non esce da qui.',
   },
   home: {
+    short: 'la casa',
     title: 'Casa',
     intro: `Per sapere quanto è lontano ogni annuncio. ${HOME_HINT}`,
   },
   telegram: {
+    short: 'Telegram',
     title: 'Gli annunci sul telefono',
     intro: 'Job Radar può mandare i migliori annunci nuovi su Telegram, in una chat privata con il suo bot.',
   },
   done: {
+    short: '',
     title: 'Fatto',
     intro: "Job Radar cerca gli annunci da solo, più volte al giorno, e li trovi in Annunci, valutati dall'AI appena è "
       + 'pronta. Tutto il resto (zone, orari, parole da escludere) si cambia quando vuoi nella scheda Profilo.',
@@ -45,11 +52,33 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'>> = {
  * profile that uses Claude on the internet (nothing to download for it). The CV step says where the CV goes (#168)
  */
 export function firstSteps(manage: boolean, cloud?: CloudChoice): FirstStep[] {
-  const ids: FirstStepId[] = manage && cloud !== true ? ['cv', 'ai', 'home', 'telegram', 'done'] : ['cv', 'home', 'telegram', 'done'];
-  return ids.map((id) => {
-    const step = { id, ...STEPS[id] };
+  return guided(manage, cloud).map((id) => {
+    const { short, ...step } = { id, ...STEPS[id] };
     return id === 'cv' ? { ...step, intro: [step.intro, cvWhere(cloud)].filter(Boolean).join(' ') } : step;
   });
+}
+
+function guided(manage: boolean, cloud?: CloudChoice): FirstStepId[] {
+  const ids = SETUP_ORDER.filter((id): id is Exclude<StepId, 'source'> => id !== 'source' && (id !== 'model' || (manage && cloud !== true)));
+  return [...ids, 'done'];
+}
+
+/** The new profile's form says what the guide goes through: «il CV, l'AI, la casa e Telegram» */
+export function guideList(manage: boolean): string {
+  const names = guided(manage).filter((id) => id !== 'done').map((id) => STEPS[id].short);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names.join('');
+}
+
+/**
+ * The screen of a step: the guide is kept by the step's id (the box opens it at one), so a step that leaves the list
+ * (the AI, once the profile chose Claude) goes on to the next one in the order; past the end, the last screen
+ */
+export function stepIndex(steps: readonly FirstStep[], id: FirstStepId): number {
+  const at = steps.findIndex((s) => s.id === id);
+  if (at >= 0) return at;
+  const order: readonly string[] = [...SETUP_ORDER, 'done'];
+  const after = steps.findIndex((s) => order.indexOf(s.id) > order.indexOf(id));
+  return after >= 0 ? after : steps.length - 1;
 }
 
 /** «Passo 2 di 4»: the last screen, «Fatto», isn't counted */

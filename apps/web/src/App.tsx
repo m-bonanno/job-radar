@@ -10,6 +10,7 @@ import { JobsView } from './jobs/JobsView.tsx';
 import { GettingStarted } from './jobs/GettingStarted.tsx';
 import { NewProfile } from './profile/NewProfile.tsx';
 import { FirstSteps } from './profile/FirstSteps.tsx';
+import type { FirstStepId } from './lib/firstSteps.ts';
 import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
@@ -46,7 +47,7 @@ export function App({ person = null, onPerson, onSignOut }: {
   const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
   // «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from «Per iniziare»)
-  const [guide, setGuide] = useState<{ profileId: string; step: number }>();
+  const [guide, setGuide] = useState<{ profileId: string; step: FirstStepId }>();
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
     listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
@@ -198,10 +199,10 @@ export function App({ person = null, onPerson, onSignOut }: {
         ) : tab === 'settings' ? (
           <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} me={person} />
         ) : !profile || creating ? (
-          <NewProfile first={!profile} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
+          <NewProfile first={!profile} manage={manage} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             switchProfile(p.id);
             setCreating(false);
-            setGuide({ profileId: p.id, step: 0 });
+            setGuide({ profileId: p.id, step: 'cv' });
             showTab('jobs');
             void reload();
           }} />
@@ -213,7 +214,7 @@ export function App({ person = null, onPerson, onSignOut }: {
             {/* ?static=1 is the screenshot view of the demo: the list only */}
             {!SHOT.static && (
               <GettingStarted profile={profile} status={status} go={go} manage={manage}
-                onGuide={() => setGuide({ profileId: profile.id, step: 0 })} />
+                onGuide={(step) => setGuide({ profileId: profile.id, step })} />
             )}
             <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
               listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} activity={activity} manage={manage} go={go} />
