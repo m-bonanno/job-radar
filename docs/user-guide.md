@@ -243,14 +243,15 @@ here:
   common ones to tick and how many postings each has discarded.
 - **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
   «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
-- **Avanzate**: «Quale AI usa», «Rivaluta tutti gli annunci» (every posting goes back to the AI) and «Elimina il
+- **Avanzate**: «Quale AI usa», «Rivaluta gli annunci» (the postings still to see,
+  from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores) and «Elimina il
   profilo» ([what it deletes](privacy.md#retention-and-deletion)). «Quale AI usa» is the AI on this computer
   unless you choose otherwise: «Usa un'AI su internet…» explains that the CV, the profile and the postings then go to
   Anthropic, asks for a model (with what a month of scoring would cost), your own Anthropic API key (from
   [console.anthropic.com](https://console.anthropic.com/settings/keys), with credit you top up there) and a tick on
   «Ho capito». The key is checked with Anthropic before it is saved and is never shown again, only its last 4
-  characters. From then on the profile's new postings are judged by Claude; «Rivaluta tutti gli annunci» has the old
-  ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
+  characters. From then on the profile's new postings are judged by Claude; «Rivaluta gli annunci» has the
+  current ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
   working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
   key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
   the key were the previous person's.
@@ -276,7 +277,7 @@ posting is listed and sent once).
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
   given on the card), or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
-  hour: the rest are counted in one «Altri N annunci adatti» message.
+  hour to each chat: the rest are counted in one «Altri N annunci adatti» message.
 - **Something arrives every day**: with a message per posting, a line at 20:00 when nothing was sent; after the
   computer was off for more than 6 hours a message says from when to when. A whole day of silence means the radar
   is stopped.

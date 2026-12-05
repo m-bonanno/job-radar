@@ -59,7 +59,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
     setView(next);
     close();
     if (turningOn) {
-      return `Da adesso i nuovi annunci li valuta ${modelName(chosen)}. Per rivalutare quelli già trovati usa «Rivaluta tutti gli annunci» qui sotto.`;
+      return `Da adesso i nuovi annunci li valuta ${modelName(chosen)}. Per rivalutare quelli già trovati usa «Rivaluta gli annunci» qui sotto.`;
     }
     if (how === 'household') return 'Ora usa la chiave di casa.';
     if (how) return wasHousehold ? 'Ora usa la tua chiave.' : 'Chiave cambiata.';
