@@ -179,8 +179,8 @@ the demo on invented data.
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
-| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`), «Autobus» (`transitFeeds.ts`), sign-in, formatting, theme, navigation |
+| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`) |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
@@ -235,7 +235,14 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   the browser (and refuses `file:`, `javascript:`, `data:`), `on_new_window` gives every new window to the browser
   (the `target="_blank"` links), `on_download` lets the webview save to the Downloads folder and says where. The
   opener plugin's link script is off: it would catch those links and ask the shell over IPC, which the page can't.
-  No capability names the page, so it can call nothing of the shell. Closing the window hides it (on a Mac the Dock
+  The window has no title bar of the system's: the page's header is it (`decorations: false` on Windows and Linux,
+  where Tauri still resizes it from its edges; on a Mac `titleBarStyle: Overlay`, the three buttons over the
+  header). `initialization_script` marks the page `<html data-desktop="mac|windows|linux">` before its scripts run,
+  and only then does the page show the room for the Mac's buttons, or its own buttons (`lib/desktopWindow.ts`,
+  `WindowControls`), and make the header a drag region. The one capability, added at run time for the server's
+  exact address and the app's window (`window_capability`), allows only the window commands the header uses
+  (`WINDOW_PERMISSIONS`: dragging, minimising, maximising or restoring, closing), so the page can call nothing
+  else of the shell. Closing the window hides it (on a Mac the Dock
   icon goes too); before «Aggiorna ora» installs, a `reopen-window` mark in the config folder opens it again in the
   new version, `--autostart` or not. Windows gets WebView2 when missing (`webviewInstallMode`:
   `downloadBootstrapper`, which adds nothing to the installer; WebView2 is part of Windows 11 and of an up-to-date

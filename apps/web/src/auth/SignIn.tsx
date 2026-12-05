@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { PIN_PATTERN } from '../../../../shared/rules.ts';
 import { api, type AuthState, type Person } from '../api.ts';
 import { afterPick, firstStep, typedPin, type SignInStep } from '../lib/auth.ts';
+import { WindowControls } from '../components/WindowControls.tsx';
 
 /** The PIN fields: digits only, the phone's number pad */
 const PIN_FIELD = { type: 'password', inputMode: 'numeric', autoComplete: 'off', pattern: PIN_PATTERN.source.replace(/^\^|\$$/g, ''), maxLength: 8 } as const;
@@ -47,6 +48,8 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
 
   return (
     <main className="sign-in">
+      {/* The desktop app's window has no title bar but the page's (app.css) */}
+      <div className="window-bar" data-tauri-drag-region="deep"><WindowControls /></div>
       <div className="sign-in-card">
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />

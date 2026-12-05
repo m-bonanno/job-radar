@@ -27,6 +27,48 @@
 .live .dot { background: rgb(255 255 255 / 0.3); }
 .live.on .dot { background: var(--header-good); }
 
+/* ---- the desktop app's window (#113): the header is its title bar ----
+   Only where the app marked the page, <html data-desktop> (lib/desktopWindow.ts): in a browser none of this applies.
+   The header moves the window (data-tauri-drag-region); a Mac's three buttons sit over its left end, the page's own
+   buttons (WindowControls) at its right end on Windows and Linux. The header stays at the top at any width. */
+html[data-desktop='mac'] { --window-lights: 84px; }
+html[data-desktop='windows'], html[data-desktop='linux'] { --window-buttons: 138px; }
+html[data-desktop] .topbar { position: sticky; -webkit-user-select: none; user-select: none; cursor: default; }
+/* The column (880px, centred) keeps clear of the buttons when the window is too narrow for both */
+html[data-desktop] .topbar-inner {
+  padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - 880px) / 2)));
+  padding-right: max(var(--s5), calc(var(--window-buttons, 0px) + var(--s3) - max(0px, (100% - 880px) / 2)));
+}
+.window-controls { position: absolute; top: 0; right: 0; height: 60px; display: flex; }
+.window-controls button {
+  width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--header-muted);
+}
+.window-controls button:hover { background: rgb(255 255 255 / 0.08); color: var(--header-text); }
+.window-controls .window-close:hover { background: var(--window-close); color: #fff; }
+.window-controls button:focus-visible { outline: 2px solid var(--amber); outline-offset: -4px; }
+.window-controls .icon { stroke-width: 1.5; }
+/* «Chi sei?» has no header: a band of its colour, to move the window and hold its buttons */
+.window-bar { display: none; }
+html[data-desktop] .window-bar {
+  display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: 60px; background: var(--header-bg);
+}
+html[data-desktop] .sign-in { padding-top: calc(60px + var(--s5)); }
+/* Linux: a window without the system's frame has no shadow either; a thin line shows where it ends */
+html[data-desktop='linux']:not([data-maximized])::after {
+  content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
+}
+@media (max-width: 760px) {
+  /* Two rows: the buttons beside the first, the tabs below across the whole width */
+  html[data-desktop] .topbar-inner { padding-left: var(--s4); padding-right: var(--s4); }
+  /* The brand takes what the first row leaves, the profile's menu narrower if needed */
+  html[data-desktop] .brand { flex: 1 1 0; }
+  html[data-desktop] .brand select { min-width: 0; }
+  html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--s4)); }
+  html[data-desktop] .live { margin-right: calc(var(--window-buttons, var(--s4)) - var(--s4)); }
+  .window-controls { height: 48px; }
+}
+
 /* Activity strip under the header: one line, always the same height */
 .activity { border-top: 1px solid rgb(255 255 255 / 0.08); min-height: 36px; }
 .activity-inner {

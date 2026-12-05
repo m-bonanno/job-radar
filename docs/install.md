@@ -58,7 +58,9 @@ stay a week among that run's artifacts.
   folder, and a message says where. The window needs the system's webview: WebView2 on Windows (part of Windows 11
   and of an up-to-date Windows 10; the installer downloads it when it is missing, which needs the internet), WebKit
   on a Mac, WebKitGTK on Linux (a dependency of the `.deb`, inside the AppImage). If the window can't be made, the
-  page opens in the browser instead.
+  page opens in the browser instead. The window has no title bar of the system's: the page's header is it, with the
+  Mac's three buttons at its left, or, on Windows and Linux, the page's own buttons at its right (in the theme of
+  Impostazioni → Aspetto); the header moves the window, and on Windows and Linux the window's edges resize it.
 - **The AI:** [Ollama](https://ollama.com), at `http://127.0.0.1:11434`; Impostazioni → Modello AI says how to install
   it. `LLM_BASE_URL` in the app's `.env` points elsewhere.
 - **The person's files:** `.env`, `data/`, `private/` and `models/` are in the app-data folder,

@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use tauri::ipc::CapabilityBuilder;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse};
@@ -63,6 +64,20 @@ const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
 /// Left in the app's config folder when an update starts the app again with its window open: the window opens again,
 /// also when the computer had started the app
 const REOPEN_MARK: &str = "reopen-window";
+/// What the page in the window may ask of the shell, and nothing more: its header is the window's title bar, so it
+/// moves the window (Tauri's drag region, a double click maximises or restores it) and, on Windows and Linux, has the
+/// buttons to minimise, maximise or restore and close it (closing hides it, as ever)
+const WINDOW_PERMISSIONS: [&str; 6] = [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-close",
+];
+/// Where the Mac's three buttons sit, over the page's header (60 pixels high): the page leaves them room
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHTS: (f64, f64) = (18.0, 24.0);
 
 /// The server process and what the shell knows of it
 struct Server {
@@ -419,10 +434,42 @@ fn hide_window(window: &Window) {
     let _ = window.app_handle().set_activation_policy(tauri::ActivationPolicy::Accessory);
 }
 
+/// The page's system for its stylesheet, as <html data-desktop>: "mac", "windows" or "linux"
+fn desktop_system() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "mac"
+    } else if cfg!(windows) {
+        "windows"
+    } else {
+        "linux"
+    }
+}
+
+/// Run in the page before its own scripts, at every load: <html data-desktop="…"> tells it that it is in the app's
+/// window, and on which system, without asking the shell. In a browser the page has no such mark
+fn desktop_mark() -> String {
+    format!(
+        "(() => {{ const mark = () => {{ document.documentElement.dataset.desktop = '{}'; }}; \
+         if (document.documentElement) return mark(); \
+         new MutationObserver((_, seen) => {{ if (document.documentElement) {{ seen.disconnect(); mark(); }} }})\
+         .observe(document, {{ childList: true }}); }})();",
+        desktop_system()
+    )
+}
+
+/// The one capability of the app: the page at the server's own address (any path), in the app's window, may use
+/// WINDOW_PERMISSIONS. Tauri lets a remote page call nothing that a capability doesn't name
+fn window_capability(page: &Url) -> CapabilityBuilder {
+    let base = CapabilityBuilder::new("window-title-bar").local(false).remote(page.to_string()).window(WINDOW);
+    WINDOW_PERMISSIONS.iter().fold(base, |capability, permission| capability.permission(*permission))
+}
+
 /// The app's window on the page. Within it only the app's own page: links elsewhere, and links that would open a new
-/// window, go to the browser; files the page downloads go to the Downloads folder. The page can't call the shell: no
-/// capability names it (Tauri lets a remote page call nothing unless one does)
+/// window, go to the browser; files the page downloads go to the Downloads folder. No title bar of the system's: the
+/// page's header is it (on a Mac the three buttons stay, over it), and the page may only move, minimise, maximise and
+/// close its window (window_capability)
 fn build_window(app: &AppHandle, page: Url) -> tauri::Result<WebviewWindow> {
+    app.add_capability(window_capability(&page))?;
     let (here, popups) = (page.clone(), page.clone());
     let (browser, popup_browser) = (app.clone(), app.clone());
     let saving: Arc<Mutex<HashMap<String, PathBuf>>> = Arc::default();
@@ -463,7 +510,21 @@ fn build_window(app: &AppHandle, page: Url) -> tauri::Result<WebviewWindow> {
         })
         .on_document_title_changed(|window, title| {
             let _ = window.set_title(&title);
-        });
+        })
+        .initialization_script(desktop_mark());
+    // On Windows the system still draws the window's shadow, and on Windows and Linux its edges still resize it (Tauri
+    // does it for a window without the system's frame)
+    #[cfg(not(target_os = "macos"))]
+    {
+        builder = builder.decorations(false);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(TRAFFIC_LIGHTS.0, TRAFFIC_LIGHTS.1));
+    }
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone())?;
     }
@@ -781,10 +842,55 @@ mod tests {
     }
 
     #[test]
-    fn the_page_in_the_window_gets_nothing_of_the_shell() {
-        // A capability is what would let a page call the shell (remote pages too, if it names them): there is none
+    fn the_page_in_the_window_may_only_move_minimise_maximise_and_close_it() {
+        use tauri::ipc::RuntimeCapability;
+        use tauri::utils::acl::capability::{CapabilityFile, PermissionEntry};
+
+        // A capability is what lets a page call the shell: the one made at run time, none in a folder or the config
         assert!(!Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities").exists());
+        assert_eq!(config()["app"]["security"]["capabilities"], serde_json::Value::Null);
         assert_eq!(config()["app"]["withGlobalTauri"], serde_json::Value::Null);
+
+        let page = Url::parse("http://127.0.0.1:4317/").unwrap();
+        let CapabilityFile::Capability(capability) = window_capability(&page).build() else { panic!("one capability") };
+        assert!(!capability.local);
+        assert_eq!(capability.remote.unwrap().urls, ["http://127.0.0.1:4317/"]);
+        assert_eq!(capability.windows, [WINDOW]);
+        assert!(capability.webviews.is_empty());
+        let named: Vec<String> = capability
+            .permissions
+            .iter()
+            .map(|p| match p {
+                PermissionEntry::PermissionRef(id) => id.get().to_string(),
+                PermissionEntry::ExtendedPermission { .. } => panic!("no scopes"),
+            })
+            .collect();
+        assert_eq!(
+            named,
+            [
+                "core:window:allow-start-dragging",
+                "core:window:allow-internal-toggle-maximize",
+                "core:window:allow-minimize",
+                "core:window:allow-toggle-maximize",
+                "core:window:allow-is-maximized",
+                "core:window:allow-close",
+            ]
+        );
+        // Each is one Tauri knows (an unknown one would stop the app when the window opens): the window plugin's
+        // permissions as the build found them
+        let manifests: serde_json::Value =
+            serde_json::from_str(include_str!("../gen/schemas/acl-manifests.json")).unwrap();
+        for permission in WINDOW_PERMISSIONS {
+            let name = permission.strip_prefix("core:window:").unwrap();
+            assert!(manifests["core:window"]["permissions"][name].is_object(), "{permission}");
+        }
+    }
+
+    #[test]
+    fn the_page_knows_it_is_in_the_window_and_on_which_system() {
+        let mark = desktop_mark();
+        assert!(mark.contains(&format!("document.documentElement.dataset.desktop = '{}'", desktop_system())));
+        assert!(["mac", "windows", "linux"].contains(&desktop_system()));
     }
 
     #[test]

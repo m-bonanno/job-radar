@@ -15,7 +15,8 @@ is in Italian: words in «» are the ones on the screen.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
   a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it. Links to other sites open in
   the browser, and «Esporta salvati e candidature (CSV)» saves the file in the Downloads folder, with a message that
-  says where.
+  says where. The header is the window's title bar: drag it to move the window, double-click it to make it fill the
+  screen; on Windows and Linux its right end has «Riduci a icona», «Ingrandisci» (or «Ripristina») and «Chiudi».
 
 ## Getting started
 
