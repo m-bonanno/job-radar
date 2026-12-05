@@ -283,7 +283,6 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
 
   if (error) return <p className="status-text bad">{error}</p>;
   if (!settings) return <p className="empty">Caricamento…</p>;
-  const telegramReady = Boolean(settings.telegram.token && settings.telegram.chatId);
 
   return (
     <section className="page" aria-label="Impostazioni">
@@ -361,47 +360,72 @@ export function SettingsView(props: { lanUrls: string[]; onChanged: () => void; 
 
       <div className="section" id="telegram">
         <h2>Telegram</h2>
-        {telegramReady ? (
-          <p className="hint">
-            Il bot e il canale sono pronti. Gli avvisi si accendono per ogni profilo:{' '}
-            <button type="button" className="link" onClick={() => go('profile', 'avvisi')}>Profilo → Avvisi e promemoria</button>.
-          </p>
+        {settings.telegram.token ? (
+          <div className="stack">
+            <p className="hint">
+              Il bot è pronto. Ognuno collega la sua chat privata con il bot dal proprio profilo: gli annunci migliori
+              arrivano lì.
+            </p>
+            <div>
+              <button type="button" className="btn primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</button>
+            </div>
+          </div>
         ) : (
-          <p className="hint">
-            Per ricevere gli annunci migliori su un canale Telegram privato: crea un bot con{' '}
-            <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> (comando /newbot), crea un canale,
-            aggiungi il bot come amministratore del canale e incolla qui il token del bot. Job Radar trova da solo il canale a
-            cui hai aggiunto il bot: sceglilo qui sotto. Poi{' '}
-            <button type="button" className="link" onClick={() => go('profile', 'avvisi')}>accendi gli avvisi nel Profilo</button>.
-            {' '}Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
-          </p>
+          <div className="stack">
+            <p className="hint">
+              Job Radar manda gli annunci migliori su Telegram con un bot tutto suo. Si crea una volta sola, in pochi minuti:
+            </p>
+            <ol className="install-steps">
+              <li>
+                Su Telegram apri <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> e scrivi
+                {' '}<code>/newbot</code>.
+              </li>
+              <li>Scegli un nome a piacere, poi un nome utente che finisce con «bot» (es. radar_casa_bot).</li>
+              <li>
+                BotFather risponde con il token, una riga come <code>123456789:AAE…</code>: copiala. Se Telegram è solo sul
+                telefono, inoltra quel messaggio a «Messaggi salvati» e aprilo su questo computer da web.telegram.org.
+              </li>
+              <li>Incollala qui sotto, in «Token del bot», e premi «Salva».</li>
+              <li>Poi ognuno collega la sua chat dal proprio profilo, in Avvisi e promemoria.</li>
+            </ol>
+          </div>
         )}
         <SecretField label="Token del bot" setWord="impostato"
           inputs={[{ label: 'Token del bot', placeholder: '123456789:AAE…', source: settings.telegram.token }]}
           hint="Lo dà @BotFather quando crei il bot." onSave={([token]) => update({ telegramToken: token })} />
-        <SecretField label="Canale" setWord="impostato" value={chats?.find((c) => c.current)?.title}
-          inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: settings.telegram.chatId, secret: false }]}
-          hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
-          onSave={async ([id]) => {
-            await update({ telegramChatId: id });
-            reloadChats();
-          }}
-          more={settings.telegram.token
-            ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
-            : undefined} />
-        <SecretField label="Avvisi tecnici a" value={chats?.find((c) => c.warnings)?.title}
-          inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: settings.telegram.warnChatId, secret: false }]}
-          hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l'AI ferma, il disco quasi pieno, il computer
-            rimasto spento. Di solito è la chat privata con il bot di chi ha installato Job Radar: apri il bot su Telegram,
-            premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella pagina Stato. Sul
-            canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
-          onSave={async ([id]) => {
-            await update({ telegramWarnChatId: id });
-            reloadChats();
-          }}
-          more={settings.telegram.token
-            ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
-            : undefined} />
+        {/* A channel for everyone, and where technical problems go: optional, so folded (open once one is set) */}
+        <details className="more-options" open={Boolean(settings.telegram.chatId || settings.telegram.warnChatId) || undefined}>
+          <summary>Altre opzioni: un canale, gli avvisi tecnici</summary>
+          <div className="stack">
+            <p className="hint">
+              Invece della chat privata, gli annunci possono andare in un canale: crea un canale, aggiungi il bot come
+              amministratore, poi sceglilo qui sotto. Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
+            </p>
+            <SecretField label="Canale" setWord="impostato" value={chats?.find((c) => c.current)?.title}
+              inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: settings.telegram.chatId, secret: false }]}
+              hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
+              onSave={async ([id]) => {
+                await update({ telegramChatId: id });
+                reloadChats();
+              }}
+              more={settings.telegram.token
+                ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
+                : undefined} />
+            <SecretField label="Avvisi tecnici a" value={chats?.find((c) => c.warnings)?.title}
+              inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: settings.telegram.warnChatId, secret: false }]}
+              hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l'AI ferma, il disco quasi pieno, il computer
+                rimasto spento. Di solito è la chat privata con il bot di chi ha installato Job Radar: apri il bot su Telegram,
+                premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella pagina Stato. Sul
+                canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
+              onSave={async ([id]) => {
+                await update({ telegramWarnChatId: id });
+                reloadChats();
+              }}
+              more={settings.telegram.token
+                ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
+                : undefined} />
+          </div>
+        </details>
       </div>
 
       {/* The basics come first (model, sources, Telegram), then what is optional or costs money */}

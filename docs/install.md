@@ -143,10 +143,10 @@ The script checks Docker, prepares the folders and the `.env` file (with a rando
 AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and create the profile:
 **Primi passi** go through the CV, the AI model, the home and Telegram; enter the Jooble key in Impostazioni → Fonti.
 
-**Telegram:** create a bot with @BotFather and paste its token in Impostazioni → Telegram. Then each person taps
-«Collega Telegram» in Profilo → Avvisi and presses «Avvia» in the chat it opens: the postings arrive in their
-private chat with the bot, no channel needed. A channel still works: add the bot as an administrator of it and
-Job Radar finds it by itself. If you install it for someone else, press «Avvia» in your own private chat with the
+**Telegram:** create a bot with @BotFather (Impostazioni → Telegram lists the steps) and paste its token there. Then
+each person taps «Collega Telegram» in Profilo → Avvisi and presses «Avvia» in the chat it opens: the postings arrive
+in their private chat with the bot, no channel needed. A channel still works: add the bot as an administrator of it
+and Job Radar finds it by itself. If you install it for someone else, press «Avvia» in your own private chat with the
 bot and choose it in «Avvisi tecnici a»: the technical warnings come to you, not to their chat.
 
 ### What `start.sh` does
