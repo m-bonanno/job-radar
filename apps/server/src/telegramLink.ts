@@ -108,7 +108,10 @@ export function commandReply(text: string, chatId: string, now = Date.now()): { 
     const before = moved.length ? `\nQuesta chat non riceve più gli annunci di ${moved.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}.` : '';
     return {
       html: `✅ Collegato a Job Radar: qui arriveranno i nuovi annunci adatti a <b>${esc(profile.name)}</b> `
-        + `(punteggio da ${profile.notify.minScore}).${before}\nPer smettere, scrivi /stop.`,
+        + `(punteggio da ${profile.notify.minScore}).${before}\n`
+        // The stars come with one message per posting, not with the daily summary
+        + (profile.notify.digestHour === undefined ? 'Ti piace? Tocca le stelle sotto ogni annuncio: Job Radar impara dai tuoi voti.\n' : '')
+        + 'Per smettere, scrivi /stop.',
       changed: [profile, ...moved],
     };
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, summarize, tabCounts,
+  bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, strongCard, summarize, tabCounts,
   trusted, unfoldPending,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
@@ -196,6 +196,18 @@ describe('what "Da vedere" shows first', () => {
     assert.ok(isGreat(unjudged));
     assert.ok(!isGreat(match({ status: 'pending', score: null })));
     assert.equal(summarize([great, suspicious, unjudged], 50, true, t).great, 2);
+  });
+
+  it('gives the strong «Apri annuncio» to one card only: the first very good match shown', () => {
+    const good = match({ jobId: 'good', score: 70 });
+    const suspicious = match({ jobId: 'suspicious', score: 95, trust: 20 });
+    const first = match({ jobId: 'first', score: 92 });
+    const second = match({ jobId: 'second', score: 88 });
+    assert.equal(strongCard([suspicious, first, second]), 'first');
+    // The order shown, not the highest score (the list can be sorted by date)
+    assert.equal(strongCard([good, second, first]), 'second');
+    assert.equal(strongCard([good, suspicious]), undefined);
+    assert.equal(strongCard([]), undefined);
   });
 
   it('counts as new in the last day only the postings already scored above the score filter', () => {
