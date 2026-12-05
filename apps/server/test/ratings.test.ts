@@ -592,7 +592,7 @@ describe('learning from the ratings', () => {
     }
   });
 
-  it('refuses a «Riadatta i punteggi» out of 0-100', async () => {
+  it('refuses an «Aggiorna i punteggi» out of 0-100', async () => {
     const bad = await call('PUT', `/api/profiles/${profile.id}`, { ...getProfile(profile.id)!, relearnEvery: 101 });
     assert.equal(bad.statusCode, 400);
   });

@@ -119,7 +119,7 @@ export function AreaPicker(props: {
       </div>
       <div className="zone-group">
         <h4>Zone da escludere</h4>
-        <p className="hint">Scartate anche quando l'annuncio dice solo "{location.searchWhere}" ma la descrizione le nomina.</p>
+        <p className="hint">Scartate anche quando l'annuncio dice solo «{location.searchWhere}» ma la descrizione le nomina.</p>
         <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
           placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} limit={PLACES} />
       </div>

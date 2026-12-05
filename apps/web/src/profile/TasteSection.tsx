@@ -26,13 +26,13 @@ const LISTS: { key: keyof TasteSummary; title: string; hint: string }[] = [
 ];
 
 /**
- * Profilo, «Cosa ho imparato dai tuoi voti»: the summary the AI wrote from the stars and the postings hidden (what it
+ * Profilo, «Cosa Job Radar ha imparato dai tuoi voti»: the summary the AI wrote from the stars and the postings hidden (what it
  * uses to fine-tune the scores), to correct or start over, and how often it is written again. `every` is part of the
  * profile's draft (saved with «Salva»); the summary is saved on its own.
  */
 export function TasteSection({ profileId, every, onEvery, version }: {
   profileId: string;
-  /** «Riadatta i punteggi ogni N voti», as in the draft (undefined: the default) */
+  /** «Aggiorna i punteggi dopo N voti nuovi», as in the draft (undefined: the default) */
   every: number | undefined;
   onEvery: (n: number | undefined) => void;
   /** Bumped when the ratings or the summary change (live event): read again */
@@ -76,7 +76,7 @@ export function TasteSection({ profileId, every, onEvery, version }: {
 
   return (
     <div className="section" id="gusti">
-      <h2>Cosa ho imparato dai tuoi voti</h2>
+      <h2>Cosa Job Radar ha imparato dai tuoi voti</h2>
       <p className="hint">
         Quando dai le stelle a un annuncio («Ti piace?») o premi «Non mi interessa», l'AI impara cosa ti piace e cosa
         no, e alza o abbassa i punteggi di qualche punto. Non nasconde mai un annuncio. Voti e riassunto restano su
@@ -156,7 +156,7 @@ export function TasteSection({ profileId, every, onEvery, version }: {
       {taste && taste.ratings > 0 && every !== 0 && <p className="hint">{examplesText(taste.examplesBy)}</p>}
 
       <label className="field">
-        <span>Riadatta i punteggi ogni N voti</span>
+        <span>Aggiorna i punteggi dopo N voti nuovi</span>
         <input type="number" className="narrow" min={LIMITS.relearnEvery.min} max={LIMITS.relearnEvery.max} value={n}
           onChange={(e) => {
             const v = e.target.valueAsNumber;

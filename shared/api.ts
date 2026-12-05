@@ -42,7 +42,7 @@ export interface ApiRoutes {
   'POST /api/profiles/:id/jobs': { body: { text: string; url: string }; reply: { match: Match; notes: string[] } };
   /** Districts and nearby towns of the profile's town */
   'GET /api/areas': { query: { profile: string }; reply: AreaPlaces };
-  /** «Cosa ho imparato dai tuoi voti» */
+  /** «Cosa Job Radar ha imparato dai tuoi voti» */
   'GET /api/profiles/:id/taste': { reply: Taste };
   /** The summary as the user corrected it (every list empty: nothing learned) */
   'PUT /api/profiles/:id/taste': { body: TasteSummary; reply: Taste };
@@ -235,7 +235,7 @@ export interface ServerEvents {
   activity: Activity;
   /** Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again */
   status: { pending?: number };
-  /** A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again */
+  /** A profile's ratings or what the AI learned from them changed: «Cosa Job Radar ha imparato dai tuoi voti» is loaded again */
   taste: { profileId: string };
   /** A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again */
   profile: { profileId: string };

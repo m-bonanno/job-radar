@@ -80,7 +80,7 @@ The lists:
 - **Salvati**: the postings saved with «Salva»;
 - **Candidature**: the applications, with reminders to follow up (the count turns amber when one is due);
 - **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto», or closed by itself),
-  «Più vecchi di 21 giorni», «Scartati dai filtri» (by the profile's zones and words, with the reason).
+  «Più vecchi di 21 giorni», «Esclusi dal profilo» (by the profile's zones and words, with the reason).
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
@@ -121,7 +121,7 @@ offers a few chips that fit them («Troppo lontano», «Stipendio basso», «Ora
 «Contratto», «Azienda», «Mi piace il ruolo», «Vicino a casa», «Buono stipendio») and a short note; nothing is
 required, and the panel never blocks the list. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
 mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
-(Profilo, «Cosa ho imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
+(Profilo, «Cosa Job Radar ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
 postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
 posting, and lifts the postings already at the top less. A card whose score the ratings moved says so («Dai tuoi voti:
@@ -214,7 +214,7 @@ here:
   internet: «Avanzate»).
 - **Cosa cerca**: the tracks (kinds of job), each with its search words; the preferred track gets a few points more
   at equal fit. Suggestions come from well-scored postings and a curated list.
-- **Cosa ho imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
+- **Cosa Job Radar ha imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
   («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.
   «Correggi» lets you fix it: what you write yourself stays when the AI writes it again, and the scores in «Da
   vedere» and «Salvati» follow your change as soon as the AI is free. «Ricomincia da zero» deletes it, stops counting
@@ -222,7 +222,7 @@ here:
   **Quanto il radar ti capisce**: from 10 ratings with stars, how often the score a posting had was the one its stars
   ask for («Molto adatto» for 4–5 stars, «Adatto» for 3, «Poco adatto» for 1–2), as «7 volte su 10» over the
   newest 30, and the same for the 30 before them: if it goes up, learning helps.
-  «Riadatta i punteggi ogni N voti» (10 unless changed): after that many new ratings the AI writes the summary again,
+  «Aggiorna i punteggi dopo N voti nuovi» (10 unless changed): after that many new ratings the AI writes the summary again,
   and the scores in «Da vedere» and «Salvati» follow it (at most once a day; only the short question about your
   taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
   stop changing the scores.
@@ -302,7 +302,7 @@ and companies abroad aren't listed; if the town's buses are missing, their compa
 catalogue) and press «Usa gli orari scelti»: they are
 downloaded and read in the background, and the page, the strip under the header and Stato say how far it is. Then
 the page says which timetable is in use and until when; they are checked once a week by themselves, «Aggiorna ora»
-does it at once, and «Non usare più» removes them (after a «Sicuro?»). A timetable imported by hand is named as
+does it at once, and «Non usare più» removes them (asked first). A timetable imported by hand is named as
 such: the ones chosen here replace it.
 
 **Impostazioni → «AI su internet»** holds an optional household key for Claude, paid with the admin's credit: checked

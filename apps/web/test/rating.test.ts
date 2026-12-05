@@ -10,7 +10,7 @@ import {
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
-// «Ti piace?» on the cards (stars, the chips of «Perché?», a note) and «Cosa ho imparato dai tuoi voti» in Profilo
+// «Ti piace?» on the cards (stars, the chips of «Perché?», a note) and «Cosa Job Radar ha imparato dai tuoi voti» in Profilo
 register('./tsx-loader.ts', import.meta.url);
 
 describe('the chips of «Perché?»', () => {

@@ -24,7 +24,7 @@ import type { Profile, RatedPosting, TastePrompt } from './types.ts';
 // comparing model, embeddings.ts, else in roles and title words; judge.ts tasteMove bounds it). When
 // the summary changes, the postings in «Da vedere» and «Salvati» get that question again (retaste), never the whole
 // scoring, and never a Telegram alert. Learning only moves scores: it never hides a posting, and the fixed rules
-// of judge.ts stay on top. With «Riadatta i punteggi» at 0 it is all off. Ratings, reasons and the summary go
+// of judge.ts stay on top. With «Aggiorna i punteggi» at 0 it is all off. Ratings, reasons and the summary go
 // only to the local AI.
 
 /** The newest ratings the AI reads to write the summary */
@@ -79,7 +79,7 @@ export function tasteInput(body: unknown): TasteSummary | null | string {
 
 // ---- what the page shows ---------------------------------------------------------------------------
 
-/** «Cosa ho imparato dai tuoi voti» */
+/** «Cosa Job Radar ha imparato dai tuoi voti» */
 export function tasteView(profileId: string): Taste {
   const row = tasteRow(profileId);
   return {
@@ -101,7 +101,7 @@ export function tasteView(profileId: string): Taste {
 /**
  * The summary and the rated postings most like this job, for the taste question: by what they say when the comparing
  * model is there (embeddings.ts), else by roles, title and employer. Undefined when the profile has it off
- * («Riadatta i punteggi» at 0).
+ * («Aggiorna i punteggi» at 0).
  */
 export async function tasteFor(profile: Profile, job: JobRow): Promise<TastePrompt | undefined> {
   if (relearnEvery(profile) === 0) return undefined;
@@ -264,7 +264,7 @@ export function resetTasteByUser(profileId: string): number {
 }
 
 /**
- * «Riadatta i punteggi ogni N voti» changed with the profile: switched to 0, the scores lose what the ratings moved
+ * «Aggiorna i punteggi dopo N voti nuovi» changed with the profile: switched to 0, the scores lose what the ratings moved
  * (no AI); switched on again, the summary is brought up to date and the inbox follows it. Returns whether the scores
  * changed at once.
  */

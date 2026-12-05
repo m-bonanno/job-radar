@@ -63,7 +63,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/profiles/:id/rescore` | — | — | `{ count: number }` | Every job of the profile scored again: how many |
 | `POST /api/profiles/:id/jobs` | — | `text: string; url: string` | `{ match: Match; notes: string[] }` | A posting added by hand (text and/or link): its card and what was checked |
 | `GET /api/areas` | `profile: string` | — | `AreaPlaces` | Districts and nearby towns of the profile's town |
-| `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa ho imparato dai tuoi voti» |
+| `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa Job Radar ha imparato dai tuoi voti» |
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
 | `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
@@ -179,7 +179,7 @@ carry no names), and the stream closes once its session has ended.
 | `jobs` | `{ profileId?: string }` | New or changed jobs: the list is loaded again, for this profile only, or for any without an id |
 | `activity` | `Activity` | The background work, for the strip under the header; also the first message on a new connection |
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
-| `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa ho imparato dai tuoi voti» is loaded again |
+| `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa Job Radar ha imparato dai tuoi voti» is loaded again |
 | `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
 | `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (Stato → Aggiornamenti) |
 

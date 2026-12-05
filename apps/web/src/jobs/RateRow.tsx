@@ -33,7 +33,7 @@ function useRatingSender(m: Match, onSaved: (m: Match) => void) {
 /**
  * «Ti piace?»: 1 to 5 stars on a card (a radio group: arrow keys move, each star says what it means), then, without
  * stopping anything, «Perché? (facoltativo)» with the chips that fit the stars and a short note. The AI learns from
- * them (Profilo, «Cosa ho imparato dai tuoi voti»).
+ * them (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»).
  */
 export function RateRow({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
   const name = useId();

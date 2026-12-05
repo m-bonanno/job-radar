@@ -125,7 +125,7 @@ export function profileRoutes(app: FastifyInstance): void {
     return { profile, movedMeters };
   });
 
-  // «Cosa ho imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. The
+  // «Cosa Job Radar ha imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. The
   // scores in «Da vedere» and «Salvati» follow a change in the background (taste.ts)
   app.get<ServerRoute<'GET /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
     const profile = getProfile(req.params.id);

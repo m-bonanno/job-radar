@@ -352,7 +352,8 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
     broadcast('jobs', { profileId: profile.id });
   } else if (!getSetting(profileKey('stoppedTold', profile.id))) {
     // Nothing new is said too: silence would look the same as a radar that stopped (unless it did, and was told)
-    await sendTelegram(quietDayMessage(jobsSince(new Date(Date.now() - 86_400_000).toISOString())), undefined, chatOf(profile));
+    const read = jobsSince(new Date(Date.now() - 86_400_000).toISOString());
+    await sendTelegram(quietDayMessage(read, profile.notify.minScore), undefined, chatOf(profile));
   }
   setSetting(digestKey(profile.id), today);
   return jobs.length > 0;

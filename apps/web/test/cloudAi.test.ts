@@ -60,8 +60,8 @@ describe('the household\'s key, as Impostazioni says it', () => {
   });
 
   it('asks before removing it, naming the profiles that go back to the AI on this computer', () => {
-    assert.equal(householdRemoveText([]), 'La chiave di casa viene cancellata da questo computer. Sicuro?');
-    assert.match(householdRemoveText(['Alex Prova']), /e il profilo Alex Prova torna all'AI di questo computer\. Sicuro\?$/);
+    assert.equal(householdRemoveText([]), 'Rimuovere la chiave di casa? Viene cancellata da questo computer.');
+    assert.match(householdRemoveText(['Alex Prova']), /e il profilo Alex Prova torna all'AI di questo computer\.$/);
     assert.match(householdRemoveText(['Alex Prova', 'Bea Prova']), /e i profili Alex Prova e Bea Prova tornano all'AI/);
   });
 

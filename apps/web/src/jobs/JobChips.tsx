@@ -48,7 +48,7 @@ function factsOf(m: Match): Fact[] {
   if (f?.workMode) facts.push({ key: 'mode', label: 'Dove', value: WORK_MODE_LABEL[f.workMode] });
   if (f?.ccnl) {
     const lv = normalizeLevel(f.level);
-    facts.push({ key: 'ccnl', label: 'CCNL', value: `${f.ccnl.replace(/^ccnl\s+/i, '')}${lv ? `, ${levelName(lv)}` : ''}` });
+    facts.push({ key: 'ccnl', label: 'Contratto nazionale (CCNL)', value: `${f.ccnl.replace(/^ccnl\s+/i, '')}${lv ? `, ${levelName(lv)}` : ''}` });
   }
   if (f?.experienceYears !== null && f?.experienceYears !== undefined) {
     const y = f.experienceYears;

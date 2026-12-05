@@ -103,7 +103,7 @@ export function BusSettings({ go }: { go: Go }) {
             })}>Aggiorna ora</button>
             {confirmStop ? (
               <>
-                <span>Gli annunci non mostreranno più «Come arrivare». Sicuro?</span>
+                <span>Togliere gli orari? Gli annunci non mostreranno più «Come arrivare».</span>
                 <button type="button" className="btn danger" disabled={running || action.busy} onClick={() => action.run(async () => {
                   setState(await api.stopTransitFeeds());
                   setConfirmStop(false);

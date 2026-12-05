@@ -11,7 +11,7 @@ process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const db = await import('../src/db.ts');
 const { noteStart, sendQuietDay, tellOffPeriod } = await import('../src/health.ts');
-const { offMessage, quietDayMessage } = await import('../src/messages.ts');
+const { offMessage } = await import('../src/messages.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
 
 const sent: { chat: string; text: string }[] = [];
@@ -84,7 +84,7 @@ describe('a quiet day', () => {
     assert.equal(sent.length, before, 'not before 20:00');
     await sendQuietDay(evening);
     assert.equal(sent.length, before + 1, 'only the profile with a message per job');
-    assert.equal(sent.at(-1)!.text, quietDayMessage(0));
+    assert.match(sent.at(-1)!.text, /^📭 Oggi nessun annuncio nuovo con punteggio da \d+ in su\. Il radar funziona: 0 annunci/);
     await sendQuietDay(new Date(evening.getTime() + HOUR));
     assert.equal(sent.length, before + 1, 'once a day');
   });

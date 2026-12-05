@@ -293,8 +293,9 @@ export function payView(job: PayInput): PayView | null {
     : partTime ? ' a tempo pieno (per un part-time va ridotta in proporzione alle ore)' : '';
   return withNet({
     label: `circa ${roundThousands(ral)} € lordi l'anno${partTime && !hours ? ' a tempo pieno' : ''}`,
-    detail: `Stima, non scritta nell'annuncio: minimo del CCNL ${table.name} per il ${levelName(level)} (${why})${time}, `
-      + `${table.payments} mensilità (tabelle da ${step.label}), cioè circa ${euro(monthly * share)} € lordi al mese.`,
+    detail: `Stima, non scritta nell'annuncio: minimo del contratto nazionale (CCNL) ${table.name} `
+      + `per il ${levelName(level)} (${why})${time}, ${table.payments} mensilità (tabelle da ${step.label}), `
+      + `cioè circa ${euro(monthly * share)} € lordi al mese.`,
     estimated: true,
     ral: [Math.round(ral), Math.round(ral)],
   }, table.payments, apprentice, false);

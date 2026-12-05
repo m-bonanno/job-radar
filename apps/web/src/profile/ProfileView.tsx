@@ -4,7 +4,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
-import { skippedText } from '../lib/constants.ts';
+import { rescoreText, skippedText } from '../lib/constants.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { AreaPicker } from './AreaPicker.tsx';
 import { CloudAiSettings } from './CloudAiSettings.tsx';
@@ -209,8 +209,8 @@ export function ProfileView(props: {
             Vanno bene turni a rotazione, sere, sabato e domenica
           </label>
           <small className="hint">
-            Se non lo spunti, l'AI conta come problema solo quello che escludi qui sotto (es. «niente domenica»). Il
-            lavoro notturno è dalle 22 alle 6.
+            Se lo lasci vuoto non vuol dire «no» a tutto: l'AI conta come problema solo quello che escludi qui sotto
+            (es. «niente domenica»). Il lavoro notturno è dalle 22 alle 6.
           </small>
         </div>
         <label className="field">
@@ -267,7 +267,7 @@ export function ProfileView(props: {
       <div className="section">
         <h2>Parole da escludere</h2>
         <p className="hint">
-          Gli annunci con queste parole finiscono in «Scartati dai filtri». Vale per titolo, azienda e testo, anche in
+          Gli annunci con queste parole finiscono in «Esclusi dal profilo». Vale per titolo, azienda e testo, anche in
           frasi come «non serve partita IVA». Con * alla fine vale ogni finale: «provvigion*» scarta anche «provvigioni».
         </p>
         <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
@@ -290,11 +290,11 @@ export function ProfileView(props: {
             <small className="hint">L'AI ridà il punteggio a tutti gli annunci già trovati. Può richiedere tempo.</small>
             {confirmRescore ? (
               <div className="add-row">
-                <span>Sicuro?</span>
+                <span>Rivalutare tutti gli annunci?</span>
                 <button type="button" className="btn primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
                   const { count } = await api.rescore(profile.id);
                   setConfirmRescore(false);
-                  return `${count} annunci rimessi in coda per la valutazione.`;
+                  return rescoreText(count);
                 })}>Sì, rivaluta</button>
                 <button type="button" className="btn" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</button>
               </div>
@@ -350,13 +350,13 @@ export function ProfileView(props: {
         <div className="notice" role="status">
           <p>
             Le modifiche valgono per i nuovi annunci. Gli annunci già trovati hanno ancora il punteggio di prima:
-            vuoi che l'AI li rivaluti? Ci vuole qualche minuto, intanto il radar continua a funzionare.
+            vuoi che l'AI li rivaluti? Ci vuole qualche minuto, intanto Job Radar continua a cercare.
           </p>
           <div className="add-row">
             <button type="button" className="btn primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
               const { count } = await api.rescore(profile.id);
               setRescoreHint(false);
-              return `${count} annunci rimessi in coda per la valutazione.`;
+              return rescoreText(count);
             })}>Rivaluta ora</button>
             <button type="button" className="btn ghost" onClick={() => setRescoreHint(false)}>Non ora</button>
           </div>
