@@ -78,7 +78,8 @@ The lists:
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
-none, as «Più adatti prima»). Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
+none, as «Più adatti prima»). «Candidature» has one order, the newest application first: it says so in place of
+the menu. Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
 «Punteggio minimo», and a search box for words. The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Con indirizzo»: the workplace address, typed by you, found on the map or
 in the posting, not just the town), who hires («Azienda indicata») or what it pays («Stipendio scritto», not the
@@ -87,13 +88,18 @@ haven't rated yet («Da votare»: rating them teaches the AI). Only one of the l
 on turns the other off. Each shows how many postings it would keep. They work in every list, the archive's too.
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
-reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved.
+reasons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
+once the posting was opened from its card (as under a Telegram alert); on an application, «Non era una
+candidatura» puts it back among the postings (the way an application ends is «A che punto è» → «Non è andata»).
+They read the same on a phone. Every move between lists (saved, applied, hidden, expired, put back) is said at the
+bottom of the screen, with where the posting is now, and «Annulla» puts it back where it was for 20 seconds (longer
+while the pointer or the focus is on it); if that fails, the message stays and says to try again.
 
 **A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
 scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
 nothing from it, unlike «Non mi interessa». The button is in Dettagli, and next to «Apri annuncio» once the posting
-was opened from its card; an application keeps its own state. For a few seconds «Annulla» puts it back where it
-was; later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
+was opened from its card; an application keeps its own state. For a while «Annulla» puts it back where it was;
+later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
 «Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
 
 **Found by itself.** Job Radar asks freehire once a day whether its postings still in «Da vedere» or «Salvati» are

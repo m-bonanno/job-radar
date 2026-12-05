@@ -207,6 +207,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .cards-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 .cards-divider.new { color: var(--amber-text); }
 .sort select { min-height: 40px; }
+.sort-fixed { white-space: nowrap; }
 /* The order inside Filtri, on a phone only */
 .popover-panel .sort-field { display: none; }
 .below { text-align: center; color: var(--muted); font-size: var(--fs-sm); margin: var(--s4) 0 0; }
@@ -770,7 +771,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 
 .remote-area { margin-top: var(--s2); }
 
-/* "Annuncio nascosto · Annulla", at the bottom of the screen for a few seconds */
+/* "«…» salvato: lo trovi in «Salvati» · Annulla", at the bottom of the screen for 20 seconds */
 .toast {
   position: fixed; z-index: 30; left: 50%; translate: -50% 0;
   bottom: calc(var(--s5) + env(safe-area-inset-bottom, 0px));
@@ -778,8 +779,9 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--radius-lg);
   background: var(--tip-bg); color: var(--tip-text); box-shadow: var(--shadow-pop); font-size: var(--fs-sm);
 }
-.toast { flex-wrap: wrap; }
-.toast > span[aria-hidden] { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast { flex-wrap: wrap; width: max-content; }
+/* Two lines if needed: where the posting went is at the end of the sentence */
+.toast > span[aria-hidden] { flex: 1 1 0; min-width: 0; }
 /* «Perché?» after «Non mi interessa», under the text and «Annulla» */
 .hide-why { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s1); }
 .hide-why .hint { color: inherit; opacity: 0.8; }
@@ -895,10 +897,15 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .tip-bubble::before { display: none; }
 }
 
-.label-short { display: none; }
-
-/* A button's words that fold into its icon on a phone (or into a shorter word: .label-short) */
+/* A button's words that fold into its icon on a phone */
 @media (max-width: 520px) {
+  /* The lists' tabs: tighter, the counts without their box, so «Archivio» fits more often; when it doesn't, the
+     row's end fades (.more, while part of the row is hidden there) */
+  .tabs .tab { padding: 0 7px; gap: 3px; font-size: var(--fs-sm); }
+  /* The lists' row from the screen's edge to the other, its first word still in line with the page */
+  .toolbar > .tabs { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); scroll-padding-inline: var(--s2); }
+  .tabs .tab .count { border-color: transparent; padding: 0 3px; min-width: 0; }
+  .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
   .activity-text { flex: 0 1 auto; }
   .activity-text .long { display: none; }
   .activity-text .short { display: inline; }
@@ -906,7 +913,6 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   /* «Gestione» is its gear alone: Annunci and Profilo share the rest of the row */
   .nav-item.manage { flex: none; padding: 3px var(--s5) 0; }
   .label-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .label-short { display: inline; }
   /* Tone and length of the letter: each label above its choices, which then fit the box */
   .letter-style { grid-template-columns: 1fr; gap: var(--s1); }
   .letter-style > span:not(:first-child) { margin-top: var(--s2); }

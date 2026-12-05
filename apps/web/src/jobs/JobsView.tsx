@@ -16,7 +16,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
-import { undoAfterChange, undoAfterRating, type Undo } from '../lib/rating.ts';
+import { undoAfterChange, undoAfterRating, undoText, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 
@@ -104,12 +104,14 @@ export function JobsView(props: {
     });
   };
 
-  // «Non mi interessa» and «Segna come scaduto» can be taken back for a few seconds: the posting goes back to the
-  // list it came from (a saved one to «Salvati»)
+  // Every move between lists (saved, applied, hidden, expired, put back) is said, and can be taken back for a while:
+  // the posting goes back to the list it came from
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [undoFailed, setUndoFailed] = useState(false);
   const change = useCallback((m: Match, before?: UserState) => {
     onChange(m);
     setUndo(undoAfterChange(m, before));
+    setUndoFailed(false);
   }, [onChange]);
   // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
   const rated = useCallback((m: Match) => {
@@ -121,15 +123,24 @@ export function JobsView(props: {
   const paused = undo !== null && pausedFor === undo.m.jobId;
   useEffect(() => {
     if (!undo || paused) return;
-    const t = setTimeout(() => setUndo(null), 7000);
+    const t = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(t);
   }, [undo, paused]);
   const restore = async () => {
     if (!undo) return;
+    const u = undo;
     setUndo(null);
+    setUndoFailed(false);
     // «Annulla» leaves with the toast: the focus goes to the posting once it is back in the list
-    restored.current = undo.m.jobId;
-    onChange(await api.setState(undo.m, undo.to));
+    restored.current = u.m.jobId;
+    try {
+      onChange(await api.setState(u.m, u.to));
+    } catch {
+      // Not taken back (the connection, the server): the toast comes back to say so, and to try again
+      restored.current = null;
+      setUndo(u);
+      setUndoFailed(true);
+    }
   };
 
   const inArchive = view === 'archive';
@@ -374,11 +385,11 @@ export function JobsView(props: {
       )}
 
       {/* Always in the page, so screen readers read what is put in it (the toast itself comes and goes) */}
-      <p className="sr-only" role="status">{undo ? goneText(undo.m) : ''}</p>
+      <p className="sr-only" role="status">{undo ? `${undoText(undo)}${undoFailed ? ` ${UNDO_FAILED}` : ''}` : ''}</p>
       {undo && (
         <div className="toast" onMouseEnter={() => setPausedFor(undo.m.jobId)} onMouseLeave={() => setPausedFor(null)}
           onFocus={() => setPausedFor(undo.m.jobId)} onBlur={() => setPausedFor(null)}>
-          <span aria-hidden="true">{goneText(undo.m)}</span>
+          <span aria-hidden="true">{undoText(undo)}{undoFailed && <b className="toast-error"> {UNDO_FAILED}</b>}</span>
           <button type="button" className="btn" onClick={() => void restore()}><Icon d={ICON.undo} /> Annulla</button>
           {undo.m.userState === 'hidden' && <HideWhy m={undo.m} onChange={rated} />}
         </div>
@@ -416,10 +427,9 @@ function ApplicationsSummary({ matches }: { matches: Match[] }) {
   return <p className="summary"><b>{plural(total, 'candidatura', 'candidature')}</b>{parts.length > 0 && ` · ${parts.join(' · ')}`}</p>;
 }
 
-/** The toast after «Non mi interessa» or «Segna come scaduto» */
-const goneText = (m: Match) => m.userState === 'expired'
-  ? `«${m.title.slice(0, 60)}» scaduto: lo trovi nell'archivio.`
-  : `«${m.title.slice(0, 60)}» nascosto: lo trovi nell'archivio.`;
+/** How long the toast with «Annulla» stays (it waits while the pointer or the focus is on it) */
+const UNDO_MS = 20_000;
+const UNDO_FAILED = 'Non sono riuscito ad annullare: riprova.';
 
 /** " (12)" after an archive list's name, once its count is known and not zero */
 const counted = (n: number | undefined) => (n ? ` (${n})` : '');

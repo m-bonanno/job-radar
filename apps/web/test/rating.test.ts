@@ -6,7 +6,7 @@ import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
   agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, sameDraft, starsText, tasteLine, tasteStatus,
-  toggleReason, toLines, undoAfterChange, undoAfterRating, withStars,
+  toggleReason, toLines, undoAfterChange, undoAfterRating, undoText, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
@@ -123,8 +123,31 @@ describe('sending ratings', () => {
     // Something else changed on a card already in «Scaduti» or «Nascosti da te» (its workplace, a place report)
     assert.equal(undoAfterChange(expired, undefined), null);
     assert.equal(undoAfterChange(expired, 'expired'), null);
-    // Saved, applied, put back: nothing to take back
-    for (const userState of ['saved', 'applied', 'new'] as const) assert.equal(undoAfterChange(match({ userState }), 'new'), null);
+    // Saved, applied, put back: they leave their list too, and go back where they were
+    const saved = match({ userState: 'saved' });
+    assert.deepEqual(undoAfterChange(saved, 'new'), { m: saved, to: 'new' });
+    const applied = match({ userState: 'applied' });
+    assert.deepEqual(undoAfterChange(applied, 'saved'), { m: applied, to: 'saved' });
+    const back = match({ userState: 'new' });
+    assert.deepEqual(undoAfterChange(back, 'applied'), { m: back, to: 'applied' });
+    assert.equal(undoAfterChange(back, 'new'), null);
+  });
+
+  it('says what happened to the posting and where it is now, the same sentence for screen readers', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z');
+    const m = (userState: Match['userState'], firstSeenAt = '2026-12-04T10:00:00Z') =>
+      match({ title: 'Segretario/a studio dentistico', userState, firstSeenAt });
+    const text = (u: Parameters<typeof undoText>[0]) => undoText(u, now);
+    assert.equal(text({ m: m('saved'), to: 'new' }), '«Segretario/a studio dentistico» salvato: lo trovi in «Salvati».');
+    assert.equal(text({ m: m('applied'), to: 'saved' }),
+      '«Segretario/a studio dentistico» segnato tra le candidature: lo trovi in «Candidature».');
+    assert.equal(text({ m: m('hidden'), to: 'new' }), "«Segretario/a studio dentistico» nascosto: lo trovi nell'archivio.");
+    assert.equal(text({ m: m('expired'), to: 'saved' }), "«Segretario/a studio dentistico» scaduto: lo trovi nell'archivio.");
+    assert.equal(text({ m: m('new'), to: 'saved' }), '«Segretario/a studio dentistico» tolto dai salvati: è di nuovo in «Da vedere».');
+    assert.equal(text({ m: m('new'), to: 'applied' }), '«Segretario/a studio dentistico» tolto dalle candidature: è di nuovo in «Da vedere».');
+    // Seen over 21 days ago: put back, it is among the older ones of the archive
+    assert.equal(text({ m: m('new', '2026-11-01T10:00:00Z'), to: 'hidden' }),
+      "«Segretario/a studio dentistico» non più nascosto: lo trovi nell'archivio.");
   });
 });
 
