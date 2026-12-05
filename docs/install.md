@@ -34,7 +34,7 @@ by hand. On a Mac, move the old app to the Bin first; if the crash comes back an
 
 **The first time**, the window opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
 passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings
-keeps what is left and opens the guide again):
+keeps what is left and opens the guide at the next step):
 
 1. **Upload the CV** (PDF): it stays on this computer.
 2. **Install and open [Ollama](https://ollama.com)**, the free program that runs the AI on this computer (the page

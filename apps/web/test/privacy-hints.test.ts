@@ -34,6 +34,6 @@ describe('the privacy hints', () => {
     assert.match(cv(true), /A leggerlo è Claude/);
     assert.match(cv(undefined), /PDF\)\.$/);
     assert.deepEqual(firstSteps(true, true).map((s) => s.id), ['cv', 'home', 'telegram', 'done']);
-    assert.deepEqual(firstSteps(true, false).map((s) => s.id), ['cv', 'ai', 'home', 'telegram', 'done']);
+    assert.deepEqual(firstSteps(true, false).map((s) => s.id), ['cv', 'model', 'home', 'telegram', 'done']);
   });
 });

@@ -5,7 +5,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { GettingStarted } from '../jobs/GettingStarted.tsx';
-import { firstSteps, homeText, stepLabel, telegramStep } from '../lib/firstSteps.ts';
+import { type FirstStepId, firstSteps, homeText, stepIndex, stepLabel, telegramStep } from '../lib/firstSteps.ts';
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
@@ -18,16 +18,16 @@ export function FirstSteps(props: {
   profile: Profile;
   status: Status | undefined;
   manage: boolean;
-  /** The screen on show: kept by the app, so leaving for another tab and coming back finds it again */
-  step: number;
-  onStep: (step: number) => void;
+  /** The screen on show, by its step: kept by the app, so leaving for another tab and coming back finds it again */
+  step: FirstStepId;
+  onStep: (step: FirstStepId) => void;
   onSaved: (p: Profile) => void;
   onClose: () => void;
   go: Go;
 }) {
   const { profile, status, manage, step, onStep, onSaved, onClose, go } = props;
   const steps = firstSteps(manage, useCloudAi(profile.id));
-  const index = Math.min(Math.max(0, step), steps.length - 1);
+  const index = stepIndex(steps, step);
   const current = steps[index]!;
   const last = index === steps.length - 1;
   // A screen's work not saved yet (the home address typed but not saved): «Avanti» saves it first, and stays on the
@@ -38,7 +38,7 @@ export function FirstSteps(props: {
     setMoving(true);
     const ok = flush.current ? await flush.current() : true;
     setMoving(false);
-    if (ok) onStep(index + 1);
+    if (ok) onStep(steps[index + 1]!.id);
   };
   // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
   // keyboard goes on from there rather than from «Avanti» at the bottom (#166). A block: scrollTo returns a promise
@@ -62,7 +62,7 @@ export function FirstSteps(props: {
         <h2 ref={title} tabIndex={-1}>{current.title}</h2>
         <p className="hint">{current.intro}</p>
         {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} />}
-        {current.id === 'ai' && (
+        {current.id === 'model' && (
           <>
             <ModelSettings />
             <p className="hint">
@@ -74,9 +74,9 @@ export function FirstSteps(props: {
         )}
         {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} go={go} />}
-        {current.id === 'done' && <GettingStarted profile={profile} status={status} go={go} manage={manage} />}
+        {current.id === 'done' && <GettingStarted profile={profile} status={status} go={go} manage={manage} inGuide onGuide={onStep} />}
         <div className="add-row fs-nav">
-          {index > 0 && <button type="button" className="btn ghost" onClick={() => onStep(index - 1)}>Indietro</button>}
+          {index > 0 && <button type="button" className="btn ghost" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</button>}
           {last
             ? <button type="button" className="btn primary" onClick={onClose}>Vai agli annunci</button>
             : <button type="button" className="btn primary" disabled={moving} onClick={() => void next()}>{moving ? 'Salvo…' : 'Avanti'}</button>}

@@ -704,13 +704,16 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   font-size: var(--fs-xs); overflow-wrap: anywhere;
 }
 
-/* "Per iniziare" checklist above the jobs */
+/* «Per iniziare» above the jobs: a compact card, the next step's button and the list folded (#159) */
 .getting-started {
-  margin: var(--s5) 0 var(--s4); padding: var(--s4) var(--s5); border-radius: var(--radius-lg);
-  border: 1px solid var(--amber); background: var(--amber-soft);
+  margin: var(--s5) 0 var(--s4); padding: var(--s3) var(--s5) var(--s4); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); border-left: 4px solid var(--amber); background: var(--panel);
 }
 .getting-started h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
-.getting-started ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.gs-progress { color: var(--muted); font-size: var(--fs-md); font-weight: normal; }
+.gs-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s3); }
+.gs-next p { flex: 1 1 240px; margin: 0; }
+.getting-started ol { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s2); }
 .getting-started li { display: grid; grid-template-columns: 22px 1fr; gap: var(--s2); align-items: start; }
 .getting-started li p { margin: 2px 0 0; }
 .getting-started li.done { color: var(--muted); }
@@ -722,7 +725,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .gs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
 .getting-started > p { margin: 0 0 var(--s2); }
 /* «Per completare»: only optional steps left, so a quieter box */
-.getting-started.later { border-color: var(--border); background: var(--panel); }
+.getting-started.later { border-left-color: var(--accent); }
 .getting-started.later .gs-mark { border-color: var(--control-border); }
 
 /* «Primi passi»: one step a screen after a new profile */

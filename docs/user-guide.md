@@ -29,10 +29,10 @@ is in Italian: words in «» are the ones on the screen.
 what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
 model: «Scarica il consigliato» first, the others folded; its download says about how long it still takes and goes on
 by itself; without a graphics card, «Usa Claude su internet» opens Profilo → Avanzate; only for whoever manages Job
-Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono»
-(Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). Every screen has
-«Avanti», done or not (an address typed and not saved yet is saved first), and «Chiudi» leaves the guide; the last
-screen, «Fatto», shows what is still open. «Fai i primi passi guidati» in «Per iniziare» opens it again.
+Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram: the link to the chat with
+the bot, or the bot to create first in Impostazioni). Every screen has «Avanti», done or not (an address typed and not
+saved yet is saved first), and «Chiudi» leaves the guide; the last screen, «Fatto», shows what is still open, each
+step reopening its screen. «Per iniziare» opens the guide again, at the next step.
 
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
@@ -40,13 +40,15 @@ Impostazioni» for whoever manages Job Radar; a member is told to ask them). It 
 below the minimum score or looks doubtful: those are counted under it, each with «mostra». «Nessun annuncio con questi
 filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
-Above the list, **«Per iniziare»** lists what a new install still needs: «Scarica il modello AI» (Impostazioni →
-Modello AI), «Attiva almeno una fonte di annunci» (Impostazioni → Fonti; freehire needs no key), «Carica il CV»
-(Profilo → Curriculum). A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama
-not answering, the first step is «Installa e apri Ollama» instead, or «Apri Ollama» once it has worked here. Then
-**«Per completare»** lists the optional steps still open, which can be hidden: «Scrivi l'indirizzo di casa» (Profilo →
-Dove, for the distance from home) and «Ricevi gli annunci su Telegram». With sign-in at home (below), a member sees
-only the steps in their own Profilo: the rest is for whoever manages Job Radar.
+Above the list, **«Per iniziare»** is a small card with the same steps as the guide, in the same order: «Carica il CV»
+(Profilo → Curriculum), «Scarica il modello AI» (Impostazioni → Modello AI), «Attiva almeno una fonte di annunci»
+(Impostazioni → Fonti; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo → Dove, for the
+distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Per iniziare · 2 di 5 fatti»), one
+button opens the next step (in «Primi passi» when the guide has a screen for it, else its section) and «Tutti i
+passi» unfolds the list. A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama
+not answering, the AI step is «Installa e apri Ollama» instead, or «Apri Ollama» once it has worked here. Once the
+required steps are done, **«Per completare»** keeps the optional steps still open, which can be hidden. With sign-in
+at home (below), a member sees only the steps in their own Profilo: the rest is for whoever manages Job Radar.
 
 ## Several people at home: «Chi sei?»
 

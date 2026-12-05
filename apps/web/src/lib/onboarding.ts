@@ -1,8 +1,8 @@
 import type { SectionId, SectionTab } from './sections.ts';
 
-// What a new install still needs, shown above the jobs: the required steps first («Per iniziare»), then
-// the optional ones still open («Per completare»), which can be hidden. Plain functions, tested in
-// apps/web/test.
+// What a new install still needs, shown above the jobs: «Per iniziare» while a required step is open, then the
+// optional ones still open («Per completare»), which can be hidden. The same steps, in the same order, as «Primi
+// passi» (lib/firstSteps.ts, #159). Plain functions, tested in apps/web/test.
 
 export interface OnboardingState {
   /** An AI model is installed and chosen */
@@ -32,7 +32,13 @@ export interface OnboardingState {
   };
 }
 
-export type StepId = 'model' | 'source' | 'cv' | 'home' | 'telegram';
+export type StepId = 'cv' | 'model' | 'source' | 'home' | 'telegram';
+
+/**
+ * The one order of the setup (#159), for the box above the jobs and for «Primi passi»: the person's own CV first,
+ * then what Job Radar needs to work, then the optional steps
+ */
+export const SETUP_ORDER: readonly StepId[] = ['cv', 'model', 'source', 'home', 'telegram'];
 
 export interface Step {
   id: StepId;
@@ -43,27 +49,30 @@ export interface Step {
   /** Where it is done */
   tab: SectionTab;
   section: SectionId;
+  /** «Primi passi» has a screen for it, so the box opens the guide there (else the section above) */
+  guide: boolean;
 }
 
 /**
  * Telegram counts only once the profile really receives the jobs there: a bot, a chat (the profile's private chat
  * with the bot, or a channel), alerts on. Without a bot: Impostazioni; then the private chat's link in Profilo.
  */
-function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint' | 'tab' | 'section'> {
+function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint' | 'tab' | 'section' | 'guide'> {
   if (!t.token) {
     return {
-      done: false, tab: 'settings', section: 'telegram',
+      done: false, tab: 'settings', section: 'telegram', guide: true,
       hint: 'Impostazioni → Telegram: crea il bot (una volta sola), poi collega Telegram dal Profilo.',
     };
   }
   if (!t.configured && !t.ownChat) {
     return {
-      done: false, tab: 'profile', section: 'avvisi',
+      done: false, tab: 'profile', section: 'avvisi', guide: true,
       hint: 'Profilo → Avvisi e promemoria: «Collega Telegram», poi premi «Avvia» nella chat con il bot.',
     };
   }
+  // Linked, the alerts turned off: the switch is in Profilo, the guide has nothing for it
   return {
-    done: t.on, tab: 'profile', section: 'avvisi',
+    done: t.on, tab: 'profile', section: 'avvisi', guide: false,
     hint: 'Profilo → Avvisi e promemoria: Telegram è pronto, accendi «Invia i nuovi annunci adatti su Telegram».',
   };
 }
@@ -91,29 +100,35 @@ function modelStep(s: OnboardingState): Pick<Step, 'done' | 'text' | 'hint'> {
  * the AI model, the sources and the Telegram bot are set in Impostazioni by whoever manages Job Radar.
  */
 export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
-  const steps: Step[] = [
-    { id: 'model', optional: false, tab: 'settings', section: 'modello', ...modelStep(s) },
-    {
-      id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', text: 'Attiva almeno una fonte di annunci',
-      hint: 'Impostazioni → Fonti: freehire non chiede nessuna chiave.',
-    },
-    {
-      id: 'cv', done: s.cv, optional: false, tab: 'profile', section: 'curriculum', text: 'Carica il CV',
+  const steps: Record<StepId, Step> = {
+    cv: {
+      id: 'cv', done: s.cv, optional: false, tab: 'profile', section: 'curriculum', guide: true, text: 'Carica il CV',
       hint: "Profilo → Curriculum. L'AI lo legge per capire quanto ogni annuncio è adatto.",
     },
-    {
-      id: 'home', done: s.home, optional: true, tab: 'profile', section: 'dove', text: "Scrivi l'indirizzo di casa",
+    model: { id: 'model', optional: false, tab: 'settings', section: 'modello', guide: true, ...modelStep(s) },
+    source: {
+      id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', guide: false,
+      text: 'Attiva almeno una fonte di annunci',
+      hint: 'Impostazioni → Fonti: freehire non chiede nessuna chiave.',
+    },
+    home: {
+      id: 'home', done: s.home, optional: true, tab: 'profile', section: 'dove', guide: true, text: "Scrivi l'indirizzo di casa",
       hint: 'Profilo → Dove. Per la distanza da casa di ogni annuncio.',
     },
-    { id: 'telegram', optional: true, text: 'Ricevi gli annunci su Telegram', ...telegramStep(s.telegram) },
-  ];
-  return manage ? steps : steps.filter((step) => step.tab !== 'settings');
+    telegram: { id: 'telegram', optional: true, text: 'Ricevi gli annunci su Telegram', ...telegramStep(s.telegram) },
+  };
+  const all = SETUP_ORDER.map((id) => steps[id]);
+  return manage ? all : all.filter((step) => step.tab !== 'settings');
 }
 
 export interface OnboardingView {
   /** «Per iniziare» while a required step is open, then «Per completare» */
   required: boolean;
   title: string;
+  /** «2 di 5 fatti»: every step counts, the optional ones too */
+  progress: string;
+  /** The first step still open, in order: the box's one strong button */
+  next: Step;
   /** All the steps while a required one is open, then only the optional ones still open */
   steps: Step[];
   /** «Nascondi» is offered (only for the optional steps) */
@@ -122,8 +137,10 @@ export interface OnboardingView {
 
 /** What the box shows, or null when there is nothing left to do (or the optional steps were hidden) */
 export function onboardingView(steps: Step[], hidden: boolean): OnboardingView | null {
-  if (steps.some((s) => !s.optional && !s.done)) return { required: true, title: 'Per iniziare', steps, canHide: false };
-  const open = steps.filter((s) => s.optional && !s.done);
-  if (!open.length || hidden) return null;
-  return { required: false, title: 'Per completare', steps: open, canHide: true };
+  const next = steps.find((s) => !s.done);
+  if (!next) return null;
+  const progress = `${steps.filter((s) => s.done).length} di ${steps.length} fatti`;
+  if (steps.some((s) => !s.optional && !s.done)) return { required: true, title: 'Per iniziare', progress, next, steps, canHide: false };
+  if (hidden) return null;
+  return { required: false, title: 'Per completare', progress, next, steps: steps.filter((s) => s.optional && !s.done), canHide: true };
 }
