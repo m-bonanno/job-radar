@@ -111,7 +111,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
 
       {confirmHousehold && cloud && (
         <div className="add-row">
-          <span>La tua chiave viene cancellata da questo computer, e da adesso si usa la chiave di casa. Sicuro?</span>
+          <span>Usare la chiave di casa? La tua chiave viene cancellata da questo computer.</span>
           <button type="button" className="btn primary" disabled={action.busy} onClick={() => {
             setConfirmHousehold(false);
             choose(cloud.model, 'household');
@@ -124,8 +124,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
         <div className="add-row">
           <span>
             {ownKey
-              ? 'La chiave viene cancellata da questo computer. Sicuro?'
-              : 'La chiave di casa resta, e potrai sceglierla di nuovo. Sicuro?'}
+              ? "Tornare all'AI di questo computer? La chiave viene cancellata da questo computer."
+              : "Tornare all'AI di questo computer? La chiave di casa resta, e potrai sceglierla di nuovo."}
           </span>
           <button type="button" className="btn primary" disabled={action.busy} onClick={() => action.run(async () => {
             setView(await api.useLocalAi(profileId));

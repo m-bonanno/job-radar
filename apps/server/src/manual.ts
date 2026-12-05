@@ -129,7 +129,7 @@ export async function addManualJob(profile: Profile, body: unknown): Promise<Man
   // The user chose this job: the rule filters that discarded the source's copy don't apply
   if (getMatch(job.id, profile.id)?.status === 'filtered') {
     chooseMatch(job.id, profile.id);
-    notes.push('I filtri lo avevano scartato: ora lo valuta l\'AI, perché l\'hai scelto tu.');
+    notes.push('Le regole del profilo lo avevano escluso: ora lo valuta l\'AI, perché l\'hai scelto tu.');
   }
   // Marked as expired, and added again: it is open again, so back in «Da vedere»
   if (getMatch(job.id, profile.id)?.userState === 'expired') {

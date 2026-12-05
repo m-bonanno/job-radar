@@ -151,7 +151,7 @@ describe('one match through the scorer (processMatch)', () => {
     const { deps, judged } = fakes({ source: () => linkedin(async () => 'Segreteria e vendita porta a porta, compenso a provvigioni.') });
     assert.equal(await processMatch(m, deps), 'done');
     assert.equal(row(m.job.id).status, 'filtered');
-    assert.equal(row(m.job.id).filter_reason, 'Escluso: contiene "provvigion"');
+    assert.equal(row(m.job.id).filter_reason, 'Escluso: contiene «provvigion»');
     assert.deepEqual(judged, []);
   });
 

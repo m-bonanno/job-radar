@@ -54,8 +54,8 @@ function sameCard(a: CardProps, b: CardProps): boolean {
 function distanceTo(m: Match): string {
   if (m.workSource === 'branch') return `fino al punto vendita dell'azienda più vicino a ${m.workArea ?? 'la zona indicata'}`;
   if (m.distancePrecise) return "fino alla sede dell'azienda";
-  if (m.workArea) return `fino al centro di ${m.workArea}, la zona che l'annuncio indica: non dice dove di preciso`;
-  return "fino al centro del paese: l'annuncio non dice dove di preciso";
+  if (m.workArea) return `fino al centro di ${m.workArea}, la zona che l'annuncio indica (non dice dove di preciso)`;
+  return "fino al centro del paese (l'annuncio non dice dove di preciso)";
 }
 
 export const JobCard = memo(function JobCard(props: CardProps) {

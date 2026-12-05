@@ -45,7 +45,7 @@ export interface EvalItem {
   profile?: Partial<Profile>;
   /** Facts the facts reader must find (checked one by one; text fields as a case-insensitive part) */
   facts?: Partial<JobFacts>;
-  /** What the person's ratings taught (Profilo, «Cosa ho imparato dai tuoi voti») and the rated postings most alike */
+  /** What the person's ratings taught (Profilo, «Cosa Job Radar ha imparato dai tuoi voti») and the rated postings most alike */
   taste?: TastePrompt;
   /**
    * For taste, how the score must move from the fit: 'up' or 'down'; 'zero' (unlike every rated posting: about 0);

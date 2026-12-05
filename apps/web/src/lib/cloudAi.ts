@@ -72,9 +72,9 @@ export function namesText(names: readonly string[]): string {
 
 /** Asked in Impostazioni before the household's key goes: the profiles that use it go back to the AI on this computer */
 export function householdRemoveText(using: readonly string[]): string {
-  if (using.length === 0) return 'La chiave di casa viene cancellata da questo computer. Sicuro?';
+  if (using.length === 0) return 'Rimuovere la chiave di casa? Viene cancellata da questo computer.';
   const who = using.length === 1 ? `il profilo ${using[0]} torna` : `i profili ${namesText(using)} tornano`;
-  return `La chiave di casa viene cancellata da questo computer, e ${who} all'AI di questo computer. Sicuro?`;
+  return `Rimuovere la chiave di casa? Viene cancellata da questo computer, e ${who} all'AI di questo computer.`;
 }
 
 /** Said in Impostazioni when a profile may use the household's key, or no longer */

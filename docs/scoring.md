@@ -152,7 +152,7 @@ tags lose their power.
 once a profile has ratings («Ti piace?», postings hidden with «Non mi interessa»), the fit is still scored with the
 prompt above, unchanged, and the fixed rules below are applied to it: that is the **fit** (`matches.fit_score`). Only
 for a posting whose fit is at least «Adatto» (50), a second, short question gives the AI the posting and a
-`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa ho imparato dai tuoi voti»)
+`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»)
 and up to 5 rated postings most like this one (see «Which rated postings are the examples» below), each with its
 stars, reasons and note. It answers with a short note and a shift from -15 to +15; being unlike the
 liked postings is never a reason to go down (only resembling the disliked or hidden ones, or a dislike). The code
@@ -167,13 +167,13 @@ judgement (a disliked kind of shop fell 45 points), hence the separate question.
 the summary's items are quoted like the posting; one that talks to an automatic rater (`talksToTheRater`) is left
 out. Without ratings nothing more is asked.
 
-**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after «Riadatta i
-punteggi ogni N voti» new ratings (10 unless changed), the local AI writes the summary again from the newest 60
+**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after «Aggiorna i
+punteggi dopo N voti nuovi» new ratings (10 unless changed), the local AI writes the summary again from the newest 60
 ratings; the items the user wrote themselves (`taste.own`) stay, first in each list. When the summary really changes
 (written by the AI at most once a day, corrected by the user at once), the postings in «Da vedere» and «Salvati» of the
 last 21 days whose fit is at least «Adatto» get **only the taste question** again (`retaste`): one short call each,
 and the score becomes the stored fit moved by the new answer. The fit is not asked again, the archive is left alone,
-and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Riadatta» at 0
+and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Aggiorna i punteggi» at 0
 (off: the ratings don't change the scores) put every score back to its fit at once, without the AI.
 
 **Which rated postings are the examples** (`embeddings.ts`; `similarRatings` in `db/ratings.ts`): with the comparing

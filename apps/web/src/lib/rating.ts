@@ -3,7 +3,7 @@ import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary, UserS
 import { plural } from './format.ts';
 import { bucket } from './matches.ts';
 
-// «Ti piace?» on the cards and «Cosa ho imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
+// «Ti piace?» on the cards and «Cosa Job Radar ha imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
 // the components so it can be tested
 
 /** What a rating sends: stars (null only for a hidden posting), the chips of «Perché?», a note */
@@ -125,7 +125,7 @@ export function tasteLine(m: Pick<Match, 'tasteShift' | 'tasteNote'>, profileNam
   return `Dai tuoi voti: ${why} (${n > 0 ? '+' : '−'}${plural(Math.abs(n), 'punto', 'punti')})`;
 }
 
-// ---- «Cosa ho imparato dai tuoi voti» -------------------------------------------------------------------
+// ---- «Cosa Job Radar ha imparato dai tuoi voti» -------------------------------------------------------------------
 
 export const NO_TASTE: TasteSummary = { likes: [], dislikes: [], dealBreakers: [] };
 
@@ -136,7 +136,7 @@ export const fromLines = (text: string) => text.split('\n').map((l) => l.trim())
 /** Nothing in any list */
 export const isEmptyTaste = (s: TasteSummary | null) => !s || (!s.likes.length && !s.dislikes.length && !s.dealBreakers.length);
 
-/** Under the summary: what it was learned from, and when it changes next (`every`: «Riadatta i punteggi ogni N voti») */
+/** Under the summary: what it was learned from, and when it changes next (`every`: «Aggiorna i punteggi dopo N voti nuovi») */
 export function tasteStatus(t: Taste, every: number): string {
   if (t.learning) return "L'AI sta aggiornando il riassunto dai tuoi voti…";
   if (t.ratings === 0 && isEmptyTaste(t.summary)) {

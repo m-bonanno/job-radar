@@ -129,7 +129,7 @@ export function jobMessage(match: Match, profile: Profile): string {
     match.location ? `📍 ${esc(match.location)}${showDistance(match, profile) ? ` · ${homeDistanceText(match.distanceKm!, match, true)}` : ''}`
       + travelText(match) : '',
     `⭐ <b>${scoreText(match.score)}</b>${track ? ` · ${esc(track)}` : ''}`,
-    match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal CCNL)' : ''}`
+    match.pay ? `💶 ${esc(match.pay.label)}${match.pay.estimated ? ' (stima dal contratto nazionale)' : ''}`
       + `${match.pay.netMonthly ? ` · netto circa ${match.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese` : ''}` : '',
     '',
     ...match.reasons.map((r) => `✅ ${esc(personalize(r, profile.name))}`),
@@ -144,8 +144,9 @@ export function jobMessage(match: Match, profile: Profile): string {
 }
 
 /** A day with nothing to send is told too: silence would look the same as a radar that stopped */
-export function quietDayMessage(readLastDay: number): string {
-  return `📭 Oggi nessun annuncio nuovo sopra la soglia. Il radar funziona: ${readLastDay} annunci letti nelle ultime 24 ore.`;
+export function quietDayMessage(readLastDay: number, minScore: number): string {
+  return `📭 Oggi nessun annuncio nuovo con punteggio da ${minScore} in su. Il radar funziona: ${readLastDay} annunci letti `
+    + 'nelle ultime 24 ore.';
 }
 
 /** Job Radar was off (the computer off or asleep) from `from` to `to` (ms): postings of that time may be missing */

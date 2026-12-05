@@ -25,7 +25,8 @@ export function telegramRoutes(app: FastifyInstance): void {
       await sendTelegram(
         match
           ? jobMessage(match, profile)
-          : `👋 Job Radar collegato. Qui arriveranno i nuovi annunci adatti a ${profile.name} (punteggio ≥ ${profile.notify.minScore}).\n${SILENCE_HINT}`,
+          : `👋 Job Radar collegato. Qui arriveranno i nuovi annunci adatti a ${profile.name} `
+            + `(punteggio da ${profile.notify.minScore} in su).\n${SILENCE_HINT}`,
         undefined,
         chatOf(profile),
       );

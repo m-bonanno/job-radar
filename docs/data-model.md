@@ -344,7 +344,7 @@ Indexes: `ratings_rated_at` (profile_id, rated_at).
 
 ### `taste`
 
-What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa ho imparato dai tuoi voti», `taste.ts`).
+What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa Job Radar ha imparato dai tuoi voti», `taste.ts`).
 
 | Column | Type | Meaning |
 |---|---|---|

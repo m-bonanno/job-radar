@@ -321,7 +321,7 @@ export function JobsView(props: {
           { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
           { id: 'expired', label: `Scaduti${counted(archived.counts?.expired)}` },
           { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counted(archived.counts?.old)}` },
-          { id: 'filtered', label: `Scartati dai filtri${counted(archived.counts?.filtered)}` },
+          { id: 'filtered', label: `Esclusi dal profilo${counted(archived.counts?.filtered)}` },
         ]} />
       )}
 
@@ -342,7 +342,7 @@ export function JobsView(props: {
         <div className="empty">
           <p>
             Nessun annuncio con questi filtri ·{' '}
-            <button type="button" className="link" onClick={showAll}>Azzera filtri</button>
+            <button type="button" className="link" onClick={showAll}>Mostra tutti gli annunci</button>
           </p>
         </div>
       ) : (
@@ -463,6 +463,6 @@ const EMPTY: Record<Bucket, string> = {
   applied: 'Nessuna candidatura segnata. Quando mandi il CV per un annuncio, premi «Ho inviato la candidatura» (anche dal pulsante su Telegram): qui ne segui lo stato e Job Radar ti ricorda di sollecitare.',
   hidden: 'Nessun annuncio nascosto.',
   expired: "Nessun annuncio scaduto. Job Radar ci mette da solo gli annunci chiusi su freehire o il cui ultimo giorno per candidarsi è passato. Quando apri un annuncio che non c'è più, premi «Segna come scaduto»: lo togli dalla lista senza che conti come «Non mi interessa».",
-  filtered: 'Nessun annuncio scartato dai filtri.',
+  filtered: 'Nessun annuncio escluso dal profilo.',
   old: `Nessun annuncio più vecchio di ${INBOX_DAYS} giorni: quelli che non salvi né nascondi finiscono qui.`,
 };

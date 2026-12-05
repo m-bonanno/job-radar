@@ -81,7 +81,7 @@ export interface Profile {
   /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */
   travel?: Travel;
   /**
-   * «Riadatta i punteggi ogni N voti»: after this many new ratings the local AI writes again what it learned, and the
+   * «Aggiorna i punteggi dopo N voti nuovi»: after this many new ratings the local AI writes again what it learned, and the
    * postings in «Da vedere» and «Salvati» follow it. 0: off (the ratings don't change the scores); missing:
    * RELEARN_EVERY
    */
@@ -299,7 +299,7 @@ export interface TasteSummary {
   dealBreakers: string[];
 }
 
-/** GET /api/profiles/:id/taste: «Cosa ho imparato dai tuoi voti» */
+/** GET /api/profiles/:id/taste: «Cosa Job Radar ha imparato dai tuoi voti» */
 export interface Taste {
   /** null: nothing learned yet (or reset) */
   summary: TasteSummary | null;

@@ -427,7 +427,8 @@ export async function sendQuietDay(now = new Date()): Promise<void> {
     if (getSetting(profileKey('stoppedTold', profile.id))) continue;
     if (alertsSentSince(profile.id, localMidnight(now).toISOString()) > 0) continue;
     try {
-      await sendTelegram(quietDayMessage(jobsSince(new Date(now.getTime() - 24 * HOUR).toISOString())), undefined, chatOf(profile));
+      const read = jobsSince(new Date(now.getTime() - 24 * HOUR).toISOString());
+      await sendTelegram(quietDayMessage(read, profile.notify.minScore), undefined, chatOf(profile));
       setSetting(key, today);
     } catch (err) {
       log('[health] quiet day:', err instanceof Error ? err.message : err);

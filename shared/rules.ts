@@ -50,7 +50,8 @@ export const RESEND_SPACING_S = 3;
 /** Local hour from which a day without alerts gets one line saying so (a message per job, not a daily summary) */
 export const QUIET_DAY_HOUR = 20;
 /** Something arrives on Telegram every day: told where alerts are set up and in the test message */
-export const SILENCE_HINT = "Se per un giorno intero non arriva niente, il radar è fermo: avvisa chi l'ha installato.";
+export const SILENCE_HINT =
+  "Se per un giorno intero non arriva niente, il radar è fermo: controlla che il computer dove gira sia acceso, o avvisa chi l'ha installato.";
 /** Window for counting other postings by the same company */
 export const COMPANY_WINDOW_DAYS = 21;
 
@@ -620,7 +621,7 @@ export const PROFILE_LIMITS = {
   digestHour: { min: 0, max: 23 },
   /** Days before suggesting a follow-up (0: never) */
   followUpDays: { min: 0, max: 60 },
-  /** «Riadatta i punteggi ogni N voti» (0: the ratings don't change the scores) */
+  /** «Aggiorna i punteggi dopo N voti nuovi» (0: the ratings don't change the scores) */
   relearnEvery: { min: 0, max: 100 },
 } as const;
 
@@ -683,7 +684,7 @@ export function apprenticeshipProblem(profile: { birthYear?: number; naspi?: boo
 // ---- the rule filters -----------------------------------------------------------------------------
 
 const FILTER_TEXT: Record<FilterKind, (value: string) => string> = {
-  'keyword': (word) => `Escluso: contiene "${word}"`,
+  'keyword': (word) => `Escluso: contiene «${word}»`,
   'blocked-place': (place) => `Zona esclusa: ${place}`,
   'blocked-in-text': (place) => `Sede in zona esclusa: ${place}`,
   'abroad': (country) => `Da remoto ma all'estero: ${country}`,
@@ -740,13 +741,13 @@ export function reasonsFor(stars: number | null): RatingReason[] {
 /** Longest note to a rating, in characters */
 export const RATING_NOTE_MAX = 200;
 
-/** «Riadatta i punteggi ogni N voti» when the profile doesn't say */
+/** «Aggiorna i punteggi dopo N voti nuovi» when the profile doesn't say */
 export const RELEARN_EVERY = 10;
 
-/** A profile's «Riadatta i punteggi ogni N voti» (0: off, the ratings don't change the scores) */
+/** A profile's «Aggiorna i punteggi dopo N voti nuovi» (0: off, the ratings don't change the scores) */
 export const relearnEvery = (profile: { relearnEvery?: number }): number => profile.relearnEvery ?? RELEARN_EVERY;
 
-/** «Cosa ho imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
+/** «Cosa Job Radar ha imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
 export const TASTE_LIMITS = { likes: 5, dislikes: 5, dealBreakers: 3, length: 160 } as const;
 
 // ---- Places: «Posizione sbagliata?» and Stato's distances (#110) ------------------------------------------

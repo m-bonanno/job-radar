@@ -117,7 +117,7 @@ function SourceRow({ s, busy, onPoll, go }: { s: SourceStatus; busy: boolean; on
 
 const RECAP_ROWS: { key: keyof Recap; label: string }[] = [
   { key: 'found', label: 'Annunci nuovi' },
-  { key: 'filtered', label: 'Scartati dalle regole (zona, parole da evitare)' },
+  { key: 'filtered', label: 'Esclusi dal profilo (zone, parole da evitare)' },
   { key: 'evaluated', label: "Valutati dall'AI, tra quelli nuovi" },
   { key: 'good', label: 'Adatti o molto adatti, tra quelli nuovi' },
   { key: 'sent', label: 'Inviati su Telegram' },

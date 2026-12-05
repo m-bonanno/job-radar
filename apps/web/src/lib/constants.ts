@@ -8,6 +8,12 @@ export { INBOX_DAYS, SOURCE_LABEL };
 export const skippedText = (skipped: PollSkip[] = []) =>
   skipped.map((s) => `${SOURCE_LABEL[s.id] ?? s.id}: ${s.reason}.`).join(' ');
 
+/** After «Rivaluta»: how many postings the AI judges again, and that the new scores come one by one */
+export const rescoreText = (count: number) =>
+  (count === 0
+    ? 'Nessun annuncio da rivalutare.'
+    : `L'AI rivaluta ${count === 1 ? '1 annuncio' : `${count} annunci`}: i nuovi punteggi compaiono man mano.`);
+
 /** Default minimum score in the "Da vedere" list: from "Adatto" up */
 export const DEFAULT_MIN_SCORE = SCORE_OK;
 
