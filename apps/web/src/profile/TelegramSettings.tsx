@@ -196,7 +196,7 @@ export function TelegramSettings(props: {
                 title={dirty ? 'Salva prima le modifiche' : undefined}
                 onClick={() => run(async () => {
                   const { count, alreadyThere } = await api.resend(profileId, { days, limit: RESEND_MAX });
-                  const there = alreadyThere ? ` ${alreadyThere} già sul canale, saltati.` : '';
+                  const there = alreadyThere ? ` ${alreadyThere} già su Telegram, saltati.` : '';
                   return count
                     ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
                     : `Niente da inviare negli ultimi ${days === 1 ? 'giorno' : `${days} giorni`}.${there}`;

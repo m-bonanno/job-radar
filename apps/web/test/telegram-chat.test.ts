@@ -50,3 +50,13 @@ describe('the Telegram settings of a profile', () => {
     assert.equal($('select').toArray().some((s) => $(s).closest('label').text().includes('Oppure un canale')), false);
   });
 });
+
+describe('«Manda su Telegram» on a card (#162)', async () => {
+  const { canSendTo } = await import('../src/lib/telegramReach.ts');
+  it('only for a profile that can get messages: a bot, and its own chat or the channel of Impostazioni', () => {
+    assert.equal(canSendTo({ token: true, configured: true }, {}), true);
+    assert.equal(canSendTo({ token: true, configured: false }, { chatId: '123456789' }), true);
+    assert.equal(canSendTo({ token: true, configured: false }, {}), false);
+    assert.equal(canSendTo({ token: false, configured: false }, { chatId: '123456789' }), false);
+  });
+});

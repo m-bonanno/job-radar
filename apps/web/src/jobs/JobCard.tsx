@@ -150,7 +150,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
             {deadline && <span className="deadline-tag" title={deadline.title}>{deadline.text}</span>}
             {props.isNew && <span className="new-tag">Nuovo</span>}
             {m.notifiedAt && (
-              <span className="sent" title="Inviato sul canale"><Icon d={ICON.send} label="Inviato sul canale" /></span>
+              <span className="sent" title="Arrivato su Telegram"><Icon d={ICON.send} label="Arrivato su Telegram" /></span>
             )}
             {attributionOf(m.source) ? (
               <a className="source-tag" href={attributionOf(m.source)!.url} target="_blank" rel="noreferrer" title={attributionOf(m.source)!.text}>

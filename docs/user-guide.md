@@ -285,6 +285,8 @@ posting is listed and sent once).
   tecnici a» in Impostazioni → Telegram, usually the private chat with the bot of whoever installed it; without one
   they show only on Stato. The channel with the postings hears only when alerts stop: «Il radar è fermo da 26 ore:
   chi l'ha installato è stato avvisato.»
+- **«Manda su Telegram»** in a card's Dettagli sends that posting now; it shows only when the profile can get
+  messages (a bot, and its chat or the channel). A card already sent has a small arrow, «Arrivato su Telegram».
 - **«Messaggi essenziali»** (on by default for new profiles) sends only title, company, place, pay, score and link;
   full messages add the distance, the bus times and the AI's reasons ([Privacy](privacy.md)).
 - Setting it up: [Install → Telegram](install.md#with-docker-install).
