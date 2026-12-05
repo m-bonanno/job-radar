@@ -60,6 +60,7 @@ describe('a link to a private chat with the bot', () => {
     const { url } = await newLink(p, NOW);
     const done = commandReply(`/start ${codeOf(url)}`, '555001', NOW + 60_000)!;
     assert.match(done.html, /Collegato a Job Radar.*<b>Sam Prova<\/b>/s);
+    assert.match(done.html, /Ti piace\? Tocca le stelle/);
     const linked = getProfile(p.id)!;
     assert.equal(linked.notify.chatId, '555001');
     assert.equal(linked.notify.telegram, true);

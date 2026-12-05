@@ -249,14 +249,15 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .card-body { min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
 .card-body > *, .card-details > *, .detail-box > * { min-width: 0; }
 /* Buttons keep their words whole ("Dettagliata", not "Dettaglia ta") */
-.card-body :is(button, .btn) { overflow-wrap: normal; }
+.card-body :is(button, .btn), .card-details :is(button, .btn) { overflow-wrap: normal; }
 .card-head { display: flex; align-items: baseline; gap: var(--s3); }
 .card-title {
   flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.005em;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-/* The clamp would cut the focus ring: the whole title while its link has the keyboard focus */
-.card-title:has(a:focus-visible) { display: block; overflow: visible; }
+/* The clamp would cut the focus ring: the whole title while its link has the keyboard focus, and while the details
+   are open (they don't repeat it) */
+.card-title:has(a:focus-visible), .card:has(.card-details) .card-title { display: block; overflow: visible; }
 .card-title a { text-decoration: none; }
 .card-title a:hover { text-decoration: underline; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
@@ -344,9 +345,9 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-facts a { text-decoration-color: var(--faint); text-underline-offset: 2px; }
 .card-facts a:hover { color: var(--text); }
 
-.card-reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--fs-sm); }
+.card-reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--fs-md); line-height: 1.55; }
 .card-reasons li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; }
-.card-reasons .icon { width: 16px; height: 16px; margin-top: 2px; }
+.card-reasons .icon { width: 16px; height: 16px; margin-top: 4px; }
 .card-reasons .pro .icon { color: var(--good); }
 .card-reasons .con .icon { color: var(--mid); }
 .card-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
@@ -362,7 +363,14 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .details-toggle .icon { width: 14px; height: 14px; transition: rotate 0.15s; }
 .details-toggle[aria-expanded='true'] .icon { rotate: 180deg; }
 
-.card-details { display: grid; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--border); }
+/* Under the score and the body, across the whole card: the score column doesn't stay empty all the way down */
+.card-details {
+  grid-column: 1 / -1; min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5) var(--s5);
+  border-top: 1px solid var(--border); overflow-wrap: anywhere;
+}
+/* At the end, under the toggle at the top: the chevron points up, like the open toggle's */
+.details-close { justify-self: end; }
+.details-close .icon { width: 14px; height: 14px; rotate: 180deg; }
 .card-details p { margin: 0; }
 /* The boxes of the details (facts, posting text, company, commute, application): one frame, one heading */
 .detail-box {
@@ -370,12 +378,14 @@ a.source-tag .icon { width: 12px; height: 12px; }
   border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-sm);
 }
 .detail-box > h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+/* Reading text at the size of the inputs; notes, sources and hints stay small */
+.detail-box p:not(.muted, .hint) { font-size: var(--fs-md); line-height: 1.55; }
 .detail-box > .link { justify-self: start; }
 /* A short note after a box's title: "· Affidabilità 72/100", "· circa 25 min" */
 .detail-aside { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
 .company ul { margin: 0; padding-left: 18px; color: var(--muted); }
 /* The posting's own text: the size of the other boxes, long ones folded to their first lines */
-.description { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.6; }
+.description { white-space: pre-wrap; font-size: var(--fs-md); line-height: 1.55; }
 .description.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; overflow: hidden; }
 
 /* ---- come arrivare ---- */
@@ -855,6 +865,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .score-num:empty { display: none; }
   .score-trust::before { content: '· '; color: var(--muted); }
   .card-body { padding: var(--s3) var(--s4) var(--s4); }
+  .card-details { padding: var(--s3) var(--s4) var(--s4); }
   /* Stars big enough for a finger */
   .star { width: 40px; height: 40px; }
   .reason-chip { min-height: 40px; }
@@ -962,3 +973,12 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .segmented button[aria-pressed='true'], .quick-filter[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; }
   .dot, .activity-dot { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
+
+/* A question before going on (unsaved edits): a dialog of the page, not the browser's */
+.confirm-dialog {
+  border: none; border-radius: var(--radius-lg); padding: var(--s5); max-width: min(420px, calc(100vw - 32px));
+  background: var(--panel); color: var(--text); box-shadow: var(--shadow-pop);
+}
+.confirm-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.confirm-dialog h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
+.confirm-dialog p { margin: 0 0 var(--s4); color: var(--muted); }

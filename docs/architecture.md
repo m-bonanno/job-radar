@@ -69,7 +69,7 @@ then:
 | Telegram buttons and commands | `pollButtons` (`bot.ts`) | Long polling (`getUpdates`): no public address needed; also while a private chat's link waits to be tapped |
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |
-| Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy |
+| Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy; bus minutes worked out again where they changed, yielding between rows |
 | Newer version | `startUpdateChecks` (`updates.ts`) | Hourly, from 3 minutes after the start: GitHub asked for the latest release a day after the last answer, 6 hours after none (off with `UPDATE_CHECK=false`); the Monday line goes with the health checks |
 | Bus timetables | `startTransitFeeds` (`transit/feedImport.ts`) | Every 6 hours, from 2 minutes after the start, only with feeds chosen in Impostazioni → «Autobus»: asked for again once a week (only a newer version is downloaded) and read again; read again from the files kept here when a home moved |
 | Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day; the closed ones and the ones past their last day to apply go to «Scaduti» |
@@ -179,7 +179,7 @@ the demo on invented data.
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key) and «Autobus» (`BusSettings.tsx`) included |
 | `status/` | Stato («Distanze e posizioni» included) and the AI model |
-| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`) |
+| `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css`, `base.css`, `app.css` |
 

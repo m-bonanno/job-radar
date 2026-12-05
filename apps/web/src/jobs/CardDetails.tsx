@@ -31,9 +31,11 @@ export function CardDetails(props: {
   id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: StateChange;
   /** Goes up when the card's «Posizione sbagliata?» flag is pressed: the report opens */
   reportSignal?: number;
+  /** «Chiudi dettagli» at the end: on a phone the toggle at the top is a long way up */
+  onClose?: () => void;
 }) {
   const transit = useContext(TransitContext);
-  const { id, m, profile, track, maps, onChange, reportSignal } = props;
+  const { id, m, profile, track, maps, onChange, reportSignal, onClose } = props;
   const bus = transit && usesTransit(profile);
   const telegram = canSendTo(useContext(TelegramContext), profile.notify);
   // Something placed that can be wrong: a workplace, the km the card shows, a bus time
@@ -160,6 +162,12 @@ export function CardDetails(props: {
           )}
           <StatusText msg={send.msg ?? state.msg} />
         </div>
+      )}
+
+      {onClose && (
+        <button type="button" className="btn ghost details-close" aria-controls={id} onClick={onClose}>
+          Chiudi dettagli <Icon d={ICON.chevron} />
+        </button>
       )}
     </div>
   );

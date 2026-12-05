@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import type { ServerResponse } from 'node:http';
 import { describe, it } from 'node:test';
 import type { Profile } from '../src/types.ts';
 
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { needsLookup, recomputeDistances, storedDistance, updateBusMinutes } = await import('../src/workplace.ts');
+const { EACH_MAX, expiredTrips, needsLookup, recomputeDistances, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
+const { addClient } = await import('../src/events.ts');
 const { branchSearchable, LOOKUP_VERSION, pickBranch } = await import('../src/company.ts');
 const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
@@ -76,8 +78,11 @@ describe('the bus time to the centre of the home\'s own town', () => {
 
   it('is dropped for a home near that centre: the job could be anywhere around it', () => {
     const row = withBus('bus-near');
-    updateBusMinutes(profile, row, centre(1));
+    // The background loop collects the cards that changed, to tell the pages once
+    const changed: string[] = [];
+    updateBusMinutes(profile, row, centre(1), (jobId) => changed.push(jobId));
     assert.equal(minutes(row.job_id), null);
+    assert.deepEqual(changed, [row.job_id]);
   });
   it('is kept for a home far from it, where the trip to the centre is the commute', () => {
     const row = withBus('bus-far');
@@ -167,5 +172,38 @@ describe("a chain's branch near the place the posting names", () => {
     assert.ok(branchSearchable('Bar Roma'));
     assert.equal(branchSearchable('Pizzeria Italia'), false);
     assert.equal(branchSearchable('MD'), false);
+  });
+});
+
+describe('the bus minutes worked out in the background', () => {
+  it('are worked out again only when a line runs out, not at every midnight', () => {
+    const net = { version: 'v1', trips: [{ validUntil: '2026-12-10' }, { validUntil: '2026-12-20' }, {}] } as Parameters<typeof expiredTrips>[0];
+    assert.equal(expiredTrips(net, '2026-12-05'), 0);
+    assert.equal(expiredTrips(net, '2026-12-10'), 0);
+    assert.equal(expiredTrips(net, '2026-12-11'), 1);
+    assert.equal(expiredTrips(net, '2026-12-19'), 1);
+    assert.equal(expiredTrips(net, '2026-12-21'), 2);
+  });
+
+  it('reach the pages card by card when few changed, else as one reload of the list', () => {
+    // An open page (closed at the end: its keep-alive timer would hold the test run open)
+    const written: string[] = [];
+    let close = () => {};
+    const res = {
+      writeHead: () => res,
+      write: (chunk: string) => written.push(chunk),
+      on: (event: string, fn: () => void) => {
+        if (event === 'close') close = fn;
+        return res;
+      },
+    };
+    addClient(res as unknown as ServerResponse, { type: 'status', data: {} });
+    written.length = 0;
+    tellChanged('p', new Set(['a', 'b']));
+    assert.deepEqual(written.map((w) => w.split('\n')[0]), ['event: match', 'event: match']);
+    written.length = 0;
+    tellChanged('p', new Set(Array.from({ length: EACH_MAX + 1 }, (_, i) => `j${i}`)));
+    assert.deepEqual(written, ['event: jobs\ndata: {"profileId":"p"}\n\n']);
+    close();
   });
 });

@@ -69,3 +69,22 @@ describe('the score for screen readers', () => {
     assert.equal($('.card-head h3 + .sr-only').text(), 'In valutazione');
   });
 });
+
+// The details of a card (#161): across the whole card, not only under the body, with a way to close them at the end
+describe('the details of a card', () => {
+  it('span the card under the score and end with «Chiudi dettagli»', async () => {
+    const $ = await card(match({}), true);
+    assert.equal($('li.card > .card-details').length, 1);
+    assert.equal($('.card-body .card-details').length, 0);
+    const last = $('.card-details').children().last();
+    assert.ok(last.is('button.details-close'));
+    assert.match(last.text(), /Chiudi dettagli/);
+    assert.equal(last.attr('aria-controls'), $('.card-details').attr('id'));
+  });
+
+  it('are not there while closed', async () => {
+    const $ = await card(match({}), false);
+    assert.equal($('.card-details').length, 0);
+    assert.equal($('.details-close').length, 0);
+  });
+});
