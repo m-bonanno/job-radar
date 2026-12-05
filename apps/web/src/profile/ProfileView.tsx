@@ -290,7 +290,7 @@ export function ProfileView(props: {
             <small className="hint">L'AI ridà il punteggio a tutti gli annunci già trovati. Può richiedere tempo.</small>
             {confirmRescore ? (
               <div className="add-row">
-                <span>Rivalutare tutti gli annunci?</span>
+                <span>Rivalutare gli annunci?</span>
                 <button type="button" className="btn primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
                   const { count } = await api.rescore(profile.id);
                   setConfirmRescore(false);
