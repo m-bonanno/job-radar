@@ -1,6 +1,6 @@
 import { cloudModel, costOf, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
 import type { CloudAiStatus } from '../../../shared/types.ts';
-import { CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
+import { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import { askClaude, claude, type ClaudeAnswer, type ClaudeQuestion } from './claude.ts';
 import {
   addAiUsage, aiUsageOf, householdAiRow, householdGranted, householdGrants, profileAiRow, setProfileAiProblem, type ProfileAiRow,
@@ -144,6 +144,6 @@ export async function askCloud(route: CloudRoute, q: Omit<ClaudeQuestion, 'model
   addAiUsage(route.profileId, route.model, answer.tokens, cost);
   busyUntil.delete(route.profileId);
   if (stillSaved(route) && profileAiRow(route.profileId)?.problem) setProfileAiProblem(route.profileId, null);
-  if (answer.refused) throw new Error('Claude non ha voluto rispondere su questo annuncio');
+  if (answer.refused) throw new Error(CLOUD_REFUSED);
   return answer;
 }

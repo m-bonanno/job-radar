@@ -65,7 +65,7 @@ then:
 | Source polling | `startPolling` (`pipeline.ts`) | Per source: freehire hourly (`POLL_MINUTES`), Jooble every 4 hours (`JOOBLE_POLL_MINUTES`), LinkedIn hourly at most, Adzuna as its free limit allows or the slider says. Resumes from the last run after a restart; sources start staggered |
 | Scorer | `runScorer` (`pipeline.ts`) | Continuously: the next pending match; idle, it reads the facts of older jobs, then sleeps a minute; with the AI down, checks every 30 s |
 | Failed alerts and the hourly «Altri N» message | `sweepAlerts` (`pipeline.ts`) | Every 5 minutes |
-| Daily maintenance | `startPruning` (`pipeline.ts`) | Checked hourly: daily backup of the database and profiles, clean-up of old rows, deleted profiles after 30 days, another try for failed scores |
+| Daily maintenance | `startPruning` (`pipeline.ts`) | Checked hourly: daily backup of the database and profiles, clean-up of old rows, deleted profiles after 30 days; once a day, another try for the failed scores of recent postings still to see or saved (`retryFailedScores`) |
 | Telegram buttons and commands | `pollButtons` (`bot.ts`) | Long polling (`getUpdates`): no public address needed; also while a private chat's link waits to be tapped |
 | Daily summary and follow-up reminders | `runSchedules` (`bot.ts`) | Every 5 minutes |
 | Health | `startHealth` (`health.ts`) | Every 15 minutes: problems, Telegram warnings, the off-period message, «radar fermo», weekly summary, the quiet-day line |

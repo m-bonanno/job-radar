@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { filterText } from '../../../../shared/rules.ts';
+import { filterText, inboxCutoff } from '../../../../shared/rules.ts';
 import type { AppStage, Application, CoverLetter, FilterResult } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
@@ -34,11 +34,17 @@ export function createMatch(
   return Number(r.changes) > 0;
 }
 
-/** Matches the LLM gave up on: one more try (once a day, the LLM may have been fixed) */
-export function requeueErrors(): number {
+/**
+ * Matches the scorer gave up on: one more try (the AI may have been fixed meanwhile), only for postings still to see
+ * or saved and found in the last INBOX_DAYS days, so one that keeps failing stops coming back once it is old; never
+ * for an error the AI would give again (`except`: Claude's refusal, a paid call each time)
+ */
+export function requeueErrors(at = Date.now(), except: string | null = null): number {
   const r = db.prepare(
-    `UPDATE matches SET status = 'pending', error = NULL, attempts = 0, generation = generation + 1 WHERE status = 'error'`,
-  ).run();
+    `UPDATE matches SET status = 'pending', error = NULL, attempts = 0, generation = generation + 1
+     WHERE status = 'error' AND user_state IN ('new', 'saved') AND error IS NOT ?
+       AND job_id IN (SELECT id FROM jobs WHERE first_seen_at >= ?)`,
+  ).run(except, inboxCutoff(at));
   return Number(r.changes);
 }
 

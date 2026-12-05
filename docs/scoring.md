@@ -44,7 +44,8 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 - **One queue:** every request waits in the app's queue: what a page waits for first, then scoring, then background
   work; `LLM_PARALLEL` requests at a time ([Architecture](architecture.md#the-ais-queue)).
 - **Failures:** the AI down, restarting or answering badly puts the match back for 5 minutes, up to 3 attempts,
-  then it is marked `error`; the daily maintenance gives errors one more try.
+  then it is marked `error`. Once a day (`retryFailedScores`) the errors of postings still in «Da vedere» or
+  «Salvati» and found in the last 21 days get one more try, so one that keeps failing stops once it is old.
 - **The model behind a score:** `matches.model` keeps it next to `prompt_v`, so scores from different models can be
   told apart.
 
@@ -73,8 +74,9 @@ it: `keyOf` in `cloudAi.ts` picks it for each request.
   key, every profile that uses it). Neither pause
   spends a posting's tries. A request Anthropic refuses (400) pauses the profile the same way, since every posting
   would likely meet it, but spends that posting's try, so one Anthropic never takes ends in `error`. A refusal by the
-  safety check marks that posting `error`. What a request made with an older key met is not kept, and a failure on
-  a posting's details never marks them unreadable for the other profiles. When a fallback model answered, each
+  safety check marks that posting `error`, and the daily retry leaves it (asked again, Claude would refuse again).
+  What a request made with an older key met is not kept, and a failure on a posting's details never marks them
+  unreadable for the other profiles. When a fallback model answered, each
   attempt is counted at its own model's price (one not in the list at the chosen model's).
 - **Models and prices** (`shared/cloudAi.ts`): Claude Haiku 5.5 (the default), Sonnet 5.5 and Opus 5.5, with
   Anthropic's list prices. Profilo shows a month's estimate (60 postings a day, scoring only); each call's tokens and
