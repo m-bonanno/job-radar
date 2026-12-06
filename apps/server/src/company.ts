@@ -360,7 +360,7 @@ function aboutContext(job: JobRow): AboutContext {
 /** Who the employer is and where: the key its lookups are cached under */
 function employerKey(job: JobRow, defaultTown: string) {
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
-  const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts });
+  const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts, title: job.title });
   const remote = REMOTE.test(normalize(job.location ?? '')) || REMOTE.test(normalize(job.title));
   const where = remote ? 'remoto' : town(job, defaultTown);
   return { employer, publisher, employerAbout, remote, where, key: employer ? `${normalize(employer)}|${normalize(where)}` : null };

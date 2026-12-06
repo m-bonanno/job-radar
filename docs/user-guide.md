@@ -130,11 +130,11 @@ site), «Paese» («In Italia», or «All'estero», which takes in a remote job 
 «Lingue» («Solo italiano»: written in Italian and asking for no other language, a «gradita» one aside; or one
 language: written in it or asking for it, required or welcome). The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Indirizzo preciso»: the workplace address, typed by you, found on the map or
-in the posting, not just the town), who hires («Nome dell'azienda») or what it pays («Stipendio indicato», not the
-estimate from the national agreement); after a thin divider, the ones you gave stars to («Con le tue stelle») or the
-AI scored and you haven't rated yet («Senza stelle»: rating them teaches the AI). Only one of the last two is on at
-a time: turning one on turns the other off. Each shows how many postings it would keep. They work in every list, the
-archive's too.
+in the posting, not just the town), who hires («Nome dell'azienda»: not a staffing agency signing the posting, see the
+card below) or what it pays («Stipendio indicato», not the estimate from the national agreement); after a thin
+divider, the ones you gave stars to («Con le tue stelle») or the AI scored and you haven't rated yet («Senza stelle»:
+rating them teaches the AI). Only one of the last two is on at a time: turning one on turns the other off. Each shows
+how many postings it would keep. They work in every list, the archive's too.
 
 **A card** has three bands, always in the same order (#248). First what decides: the title (two lines at most; the
 whole of it is in «Dettagli»), its age, then on a line of its own **one status tag**, the one that stops you first:
@@ -168,9 +168,18 @@ it says about an employer it doesn't name in brackets: «Azienda non indicata (�
 l'agenzia Orizzonti ApL», cut short on the card and whole in its tooltip), whose tooltip says to ask which business
 the job is for and who hires, the agency or the business itself: a temp agency hires and sends you there, a
 headhunter's client hires you directly, and the Albo snapshot doesn't say which kind it is («Dettagli» says it too);
-«tramite Atlas» for another publisher (a job site). Whenever the posting doesn't name the employer, «Azienda non
-indicata» is said on this line, once; for a posting from someone who isn't an authorised agency or a public body,
-its tooltip says to ask for the company's name before sending the CV, and screen readers hear it on the line itself. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
+«tramite Atlas» for another publisher (a job site). A staffing agency of the known ones (or calling itself «agenzia
+per il lavoro» or «ApL») that signs the posting is never taken for the employer, even when the AI reads it so: it
+reads «Azienda non indicata · tramite l'agenzia …», isn't counted by «Nome dell'azienda», its office and website
+aren't looked up as the employer's, and the AI judges the posting as any agency's. The exception is the agency's own
+staff: a title such as «Recruiter», «Consulente di filiale», «Selezionatore/trice del personale» or «Stage in ricerca
+e selezione» names the agency as the employer (not «Selezione personale per nuova apertura - Addetti/e vendita» or
+«Recruiting day»: those are for a client). Another business named in an agency's posting is its client («Bar Tempi
+Moderni · tramite l'agenzia Adecco»), even when its name has a word of an agency's. Other names of the Albo (CAFs,
+trade unions, schools) stay the employer of their own postings. Whenever the posting doesn't name the employer,
+«Azienda non indicata» is said on this line, once; for a posting from someone who isn't an authorised agency or a
+public body, its tooltip says to ask for the company's name before sending the CV, and screen readers hear it on the
+line itself. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
 and town, with the employer's name when the posting names it; never the office of the agency that published it (the
 same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
 sede» (what the posting says; a job the source lists as remote is «Da remoto» even when the posting names an office,

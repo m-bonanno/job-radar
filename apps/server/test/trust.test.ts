@@ -8,7 +8,7 @@ import { after, before, describe, it } from 'node:test';
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const { applyRules, claimsNotFound, harvesting, judgeJob, nameTheCandidate, RULE_NOTES, scrubNotes, takesItselfBack } = await import('../src/judge.ts');
-const { anonymousPublisher, describeCheck } = await import('../src/company.ts');
+const { anonymousPublisher, checkCompany, describeCheck } = await import('../src/company.ts');
 const { looksLikePosting, lookupCompanyInfo } = await import('../src/about.ts');
 const { cleanFacts } = await import('../src/facts.ts');
 const { updateSettings } = await import('../src/settings.ts');
@@ -212,6 +212,18 @@ describe('who may leave the employer unnamed (anonymousPublisher)', () => {
     assert.equal(anonymousPublisher(unnamed('Selezioni Orobiche'), 'Aut. Min. Prot. N. 1234'), null);
     // A named employer is never anonymous
     assert.equal(anonymousPublisher(check({ publisher: 'Talent Point Consulting' }), ''), null);
+  });
+
+  it('judges a staffing agency the AI read as the employer as its posting for a client it doesn\'t name (#232)', async () => {
+    const facts = JSON.stringify(cleanFacts({ employer: 'Orizzonti ApL', intermediary: true }, 'Orizzonti ApL cerca magazzinieri', 'Orizzonti ApL S.r.l.'));
+    const agencyJob = job({ title: 'Magazziniere/a', company: 'Orizzonti ApL S.r.l.', facts, description: 'Orizzonti ApL cerca magazzinieri' });
+    const c = await checkCompany(agencyJob, 'Rho');
+    // Nothing looked up about the agency as if it were the employer: the publisher of a posting that doesn't name it
+    assert.deepEqual({ name: c?.name, publisher: c?.publisher, osm: c?.osm, info: c?.info }, { name: null, publisher: 'Orizzonti ApL S.r.l.', osm: null, info: null });
+    // An authorized agency may leave the employer unnamed: not «Azienda non indicata» for the rules, and the AI is told
+    // the employer isn't named, as for any agency's posting
+    assert.equal(anonymousPublisher(c, agencyJob.description), null);
+    assert.match(describeCheck(c), /Employer: not named in the posting\.\nPublished by: Orizzonti ApL S\.r\.l\., a recruiter, agency or job platform/);
   });
 });
 
