@@ -11,8 +11,8 @@ const NONE: Wrong = { place: false, km: false, bus: false };
 /**
  * «Posizione sbagliata?» (#110): the person says what is wrong (the workplace, the km, the time to get there) and,
  * if they know it, the right address. The report stays on this computer, for whoever manages Job Radar (Stato); the
- * address becomes the job's workplace at once, as «Scrivi l'indirizzo giusto». `openSignal` going up opens it (the
- * card's flag); 0 leaves it closed.
+ * address becomes the job's workplace at once, as «Scrivi l'indirizzo giusto». `openSignal` going up opens it; 0
+ * leaves it closed.
  */
 export function PlaceReport(props: { m: Match; busShown: boolean; openSignal?: number; onChange: (m: Match) => void }) {
   const { m, busShown, openSignal = 0, onChange } = props;

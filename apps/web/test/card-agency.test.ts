@@ -68,12 +68,12 @@ describe('a posting through a staffing agency on the card', () => {
     assert.match($('.card-facts .via').closest('.tip').find('[role="tooltip"]').text(), /agenzia o sito di annunci/);
   });
 
-  it('says «Azienda non indicata» once when the trust tag says it', async () => {
+  it('says «Azienda non indicata» once, on the company line, also for a publisher that may not keep it quiet (#248)', async () => {
     const $ = await card(match({ company: 'Selezioni Rapide', employer: null, publisher: 'Selezioni Rapide', trust: 60, anonymous: true }));
-    const visible = $('.card-head, .card-facts').clone();
-    visible.find('[role="tooltip"]').remove();
+    const visible = $('li.card').clone();
+    visible.find('[role="tooltip"], .sr-only').remove();
     assert.equal(visible.text().split('Azienda non indicata').length - 1, 1, visible.text());
-    assert.equal(companyLine($), 'Pubblicato da Selezioni Rapide');
+    assert.equal(companyLine($), 'Azienda non indicata · tramite Selezioni Rapide');
   });
 
   it('tells in «Dettagli» what to ask the agency', async () => {

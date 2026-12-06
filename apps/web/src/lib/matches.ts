@@ -1,12 +1,12 @@
 import {
-  ANY_WORK, followUpDue, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
-  type WorkFilters,
+  ANY_WORK, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText,
+  showDistance, travelMinutes, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { payRank } from '../../../../shared/pay.ts';
-import type { Activity, ListSort, Match, QuickFilter } from '../api.ts';
-import { today } from './expiry.ts';
-import { clock, timeAgo } from './format.ts';
+import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
+import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
+import { clock, plural, timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
@@ -16,48 +16,41 @@ export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'fil
  */
 export const moreReasons = (m: Pick<Match, 'reasons' | 'redFlags'>): boolean => m.reasons.length > 1 || m.redFlags.length > 1;
 
-/** A word's stem for matching roles and titles: lower case, no accents, no «/a» («/trice») forms, no last vowel */
-function stems(text: string): string[] {
-  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\/[a-z]{1,5}\b/g, '')
-    .split(/[^a-z]+/).filter((w) => w.length > 2).map((w) => w.replace(/[aeio]$/, ''));
-}
-
-/** A title's word says a role's word: the same stem, or a long enough shared start («segreteri», «segretari») */
-function says(titleWord: string, roleWord: string): boolean {
-  if (titleWord.startsWith(roleWord)) return true;
-  let same = 0;
-  while (same < titleWord.length && titleWord[same] === roleWord[same]) same++;
-  return same >= 6;
-}
-
 /**
- * The roles a card shows under its title (#161): none when the title already names one of them («Segretario/a
- * studio dentistico» and «Segretario/a»; for a role of more words, its words after the first, «back office» of
- * «Addetto/a back office»), else all of them, as plain text. «Dettagli» always lists them
+ * What the default filters hide in «Da vedere», in words for its empty state (#248): «12 hanno un punteggio più
+ * basso e 2 sembrano poco affidabili»; null when they hide nothing
  */
-export function cardRoles(title: string, roles: readonly string[]): readonly string[] {
-  const inTitle = stems(title);
-  const named = roles.some((role) => {
-    const words = stems(role);
-    const key = words.length > 1 ? words.slice(1) : words;
-    return key.length > 0 && key.every((w) => inTitle.some((t) => says(t, w)));
-  });
-  return named ? [] : roles;
+export function hiddenWords(score: number, fluff: number): string | null {
+  const parts = [
+    score > 0 && `${score} ${score === 1 ? 'ha' : 'hanno'} un punteggio più basso`,
+    fluff > 0 && `${fluff} ${fluff === 1 ? 'sembra poco affidabile' : 'sembrano poco affidabili'}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' e ') : null;
 }
 
 /**
  * What an empty «Da vedere» says, from the live activity (#159): a search running (a new profile's first one starts at
  * once), when the next one is, or that no source is on, so Job Radar isn't searching at all. Without the activity yet,
- * just that there is nothing
+ * just that there is nothing. What the default filters hide (`hide`: the low scores, the doubtful postings) is said
+ * first, so the list isn't taken for empty (#248): `hidden` is then true, and the page offers «Mostrali»
  */
-export function emptyInbox(a: Activity | undefined, now = Date.now()): { text: string; noSource: boolean } {
-  if (!a) return { text: 'Nessun annuncio da vedere per ora.', noSource: false };
-  if (a.searching.length > 0) return { text: 'Sto cercando annunci adesso: compaiono qui appena arrivano.', noSource: false };
+export function emptyInbox(
+  a: Activity | undefined, now = Date.now(), hide: { score: number; fluff: number } = { score: 0, fluff: 0 },
+): { text: string; noSource: boolean; hidden: boolean } {
+  const words = hiddenWords(hide.score, hide.fluff);
+  const hidden = words !== null;
+  const none = hidden ? `Nessun annuncio adatto per ora: ${words}.` : 'Nessun annuncio da vedere per ora.';
+  if (!a) return { text: none, noSource: false, hidden };
+  if (a.searching.length > 0) {
+    const text = hidden ? `${none} Sto cercando altri annunci adesso.` : 'Sto cercando annunci adesso: compaiono qui appena arrivano.';
+    return { text, noSource: false, hidden };
+  }
   if (a.nextSearchAt) {
     const soon = Date.parse(a.nextSearchAt) - now < 60_000;
-    return { text: `Nessun annuncio da vedere per ora. Prossima ricerca ${soon ? 'tra poco' : `alle ${clock(a.nextSearchAt)}`}.`, noSource: false };
+    return { text: `${none} Prossima ricerca ${soon ? 'tra poco' : `alle ${clock(a.nextSearchAt)}`}.`, noSource: false, hidden };
   }
-  return { text: 'Nessuna fonte di annunci è accesa, quindi Job Radar non sta cercando.', noSource: true };
+  const off = 'Nessuna fonte di annunci è accesa, quindi Job Radar non sta cercando.';
+  return { text: hidden ? `${none} ${off}` : off, noSource: true, hidden };
 }
 
 /** Jobs found before this leave "Da vedere" for the archive (a list passes one `now` to every job: worked out once) */
@@ -99,12 +92,6 @@ export function scoreErrorText(m: Pick<Match, 'error' | 'userState'>): string {
 /** Scored "Molto adatto" and not suspicious */
 export const isGreat = (m: Match): boolean => m.status === 'scored' && (m.score ?? 0) >= SCORE_GREAT && trusted(m);
 
-/**
- * The one card of a list with the strong «Apri annuncio»: the first very good match in the order shown (with the
- * best on top, every card there would have it otherwise), none when there is no such match
- */
-export const strongCard = (shown: readonly Match[]): string | undefined => shown.find(isGreat)?.jobId;
-
 /** Scored jobs by score first, then the ones still waiting, then errors */
 export function order(m: Match): number {
   if (m.status === 'scored') return 1000 + (m.score ?? 0);
@@ -125,6 +112,95 @@ export function deferredUntil(m: Match, now = Date.now()): Date | undefined {
  */
 export const cardClock = (m: Match, now: number): string =>
   `${timeAgo(m.postedAt ?? m.firstSeenAt, now)}|${deferredUntil(m, now)?.getTime() ?? ''}|${m.applyBy ? today(now) : ''}`;
+
+// ---- A card's bands (#248): what decides (title, one status tag, company, place, pay), why, what to do ----------
+
+/** A posting not acted on yet, or saved, can be marked as no longer open (an application keeps its own state) */
+export const canExpire = (m: Pick<Match, 'userState'>): boolean => m.userState === 'new' || m.userState === 'saved';
+
+/**
+ * The one status tag on its own line under a card's title, what stops you first: in «Scaduti» why it is there, else
+ * that its source no longer finds it («Forse scaduto»), its last day to apply, and last «Nuovo» (new since the last
+ * visit: the line over the new ones says it too). `tone`: 'attention' amber (it needs you), 'urgent' filled amber (the
+ * last day), 'closed' a neutral outline (no longer open, or maybe not). `alsoNew`: «Nuovo» gave its place to a stop
+ * tag, so screen readers hear it after it (the line over the new ones is only for the eyes)
+ */
+export interface StatusTag extends CardTag {
+  tone: 'attention' | 'urgent' | 'closed';
+  alsoNew: boolean;
+}
+export function statusTag(m: Match, now: number, isNew: boolean): StatusTag | null {
+  const expired = expiredTag(m, now);
+  if (expired) return { ...expired, tone: 'closed', alsoNew: false };
+  const checked = openCheckTag(m, now);
+  if (checked?.gone) return { text: checked.text, title: checked.title, tone: 'closed', alsoNew: isNew };
+  const deadline = deadlineTag(m, now);
+  if (deadline && m.applyBy) {
+    const t = today(now);
+    return { ...deadline, tone: m.applyBy > t ? 'attention' : m.applyBy === t ? 'urgent' : 'closed', alsoNew: isNew };
+  }
+  return isNew ? { text: 'Nuovo', title: "Arrivato dopo la tua ultima visita all'elenco", tone: 'attention', alsoNew: false } : null;
+}
+
+/** The line of a posting its source no longer finds, before its «Segna come scaduto» */
+export const GONE_NOTE = "Forse non è più aperto: aprilo per controllare, e se non c'è più premi «Segna come scaduto».";
+
+/**
+ * The line over a card's buttons, for a posting still to decide on or saved (an application keeps its state): once it
+ * was opened from the card (`visited`, remembered in this browser) «Hai mandato il CV?» with «Ho inviato la
+ * candidatura» and «Non c'è più: segna come scaduto»; for one its source no longer finds (`gone`), what to do about
+ * it. Always in the same place, also while «Dettagli» is open, rather than buttons that come and go. `apply`: with «Ho
+ * inviato la candidatura» (a saved posting has it among its buttons already); `expire`: the words of the other
+ * button. Null: no line
+ */
+export function followUpLine(
+  m: Pick<Match, 'userState'>, visited: boolean, gone: boolean,
+): { note: string | null; apply: boolean; expire: string } | null {
+  if (!canExpire(m)) return null;
+  const isNew = m.userState === 'new';
+  if (visited) return { note: isNew ? 'Hai mandato il CV?' : null, apply: isNew, expire: "Non c'è più: segna come scaduto" };
+  if (gone) return { note: GONE_NOTE, apply: false, expire: 'Segna come scaduto' };
+  return null;
+}
+
+/** Where a card's distance is measured to, for its tooltip */
+function distanceTo(m: Pick<Match, 'workSource' | 'workArea' | 'distancePrecise'>): string {
+  if (m.workSource === 'branch') return `fino al punto vendita dell'azienda più vicino a ${m.workArea ?? 'la zona indicata'}`;
+  if (m.distancePrecise) return "fino alla sede dell'azienda";
+  if (m.workArea) return `fino al centro di ${m.workArea}, la zona che l'annuncio indica (non dice dove di preciso)`;
+  return "fino al centro del paese (l'annuncio non dice dove di preciso)";
+}
+
+/**
+ * The distance on a card, short: «12 km», «~12 km» when the workplace is a guess. The whole sentence is in its tooltip
+ * (distanceTip) and in «Dettagli» (homeDistanceText, as Telegram words it)
+ */
+export const distanceShort = (km: number, m: Pick<Match, 'distancePrecise'>): string => `${m.distancePrecise ? '' : '~'}${formatKm(km)}`;
+
+/** The tooltip of a card's distance: the figure, measured to where, and that the road is longer */
+export const distanceTip = (km: number, m: Pick<Match, 'workSource' | 'workArea' | 'distancePrecise'>): string =>
+  `${m.distancePrecise ? '' : 'Circa '}${formatKm(km)} in linea d'aria da casa ${distanceTo(m)}: la strada da fare è più lunga.`;
+
+/**
+ * How far and how long, for a card and its «Dettagli»: the km where they mean something (not the centre of Milano for
+ * someone living near it), the rough minutes by car and by bike for a profile that goes so (worked out here from the
+ * straight line: the home position isn't sent anywhere), and whether the bus time is shown. The card shows the car
+ * (else the bike) only without a bus time; «Dettagli» lists them all
+ */
+export function travelOf(m: Match, profile: Pick<Profile, 'travel' | 'home' | 'location'>): {
+  km: number | null; car: number | null; bike: number | null; bus: boolean;
+} {
+  const km = showDistance(m, profile) ? m.distanceKm : null;
+  return {
+    km,
+    car: km !== null && usesTravel(profile, 'car') ? travelMinutes(km, 'car') : null,
+    bike: km !== null && usesTravel(profile, 'bike') ? travelMinutes(km, 'bike') : null,
+    bus: m.busMinutes !== null && usesTransit(profile),
+  };
+}
+
+/** The summary's count of the last day: «arrivati», as «nuovi» is the word for new since the last visit */
+export const arrivedText = (n: number): string => `${plural(n, 'arrivato', 'arrivati')} nelle ultime 24 ore`;
 
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export const placeOf = (m: Match): string => placeName(m.location);

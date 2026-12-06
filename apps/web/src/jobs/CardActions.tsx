@@ -2,33 +2,31 @@ import { api, type Match, type UserState } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { followUpLine } from '../lib/matches.ts';
 
 /** A card's state changed: `before` is where it was, so «Annulla» can put it back there */
 export type StateChange = (m: Match, before?: UserState) => void;
-
-/** A posting not acted on yet, or saved, can be marked as no longer open (an application keeps its own state) */
-export const canExpire = (m: Match): boolean => m.userState === 'new' || m.userState === 'saved';
 
 /** What «Segna come scaduto» does, in its tooltip */
 export const EXPIRED_HINT =
   "L'annuncio non è più aperto: lo togli dalla lista senza che conti come «Non mi interessa». Lo ritrovi nell'archivio, tra gli scaduti.";
 
+/** What «Ho inviato la candidatura» does, in its tooltip */
+const APPLIED_HINT = 'Lo segui in «Candidature», e Job Radar ti ricorda di sollecitare';
+
 /**
- * The actions always visible on a card: open, save, not interested (or restore); applied once saved. Once the
- * posting was opened from here (`visited`), «Ho inviato la candidatura» (as on Telegram: the step after opening it)
- * and «Segna come scaduto» for one that turned out closed. The same words on a phone: the help texts and Telegram
- * name them, and a voice command says what it sees.
+ * The actions always visible on a card, the same on every card of a state (#248): «Apri annuncio» (the way out to
+ * the posting, in the same strong style everywhere), then save and not interested (or applied once saved, or put
+ * back). What comes after opening the posting is a line of its own above them (FollowUp). The same words on a phone:
+ * the help texts and Telegram name them, and a voice command says what it sees.
  */
-export function CardActions({ m, onChange, strong, visited, onVisit }: {
-  m: Match; onChange: StateChange; strong: boolean; visited: boolean; onVisit: () => void;
-}) {
+export function CardActions({ m, onChange, onVisit }: { m: Match; onChange: StateChange; onVisit: () => void }) {
   const { busy, msg, run } = useAction(4000);
   const setState = (s: UserState) => run(async () => onChange(await api.setState(m, s), m.userState));
   return (
     <div className="card-actions">
       {/^https?:/.test(m.url) && (
-        // One strong button in the list, not on every card: the first very good match's (JobsView picks it)
-        <a className={`btn ${strong ? 'primary' : ''}`} href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
+        <a className="btn open" href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
           Apri annuncio <Icon d={ICON.external} />
         </a>
       )}
@@ -41,16 +39,10 @@ export function CardActions({ m, onChange, strong, visited, onVisit }: {
             title="Non lo vedrai più tra gli annunci da vedere (lo trovi nell'archivio)">
             <Icon d={ICON.hide} /> Non mi interessa
           </button>
-          {visited && (
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('applied')}
-              title="Lo segui in «Candidature», e Job Radar ti ricorda di sollecitare">
-              <Icon d={ICON.check} /> Ho inviato la candidatura
-            </button>
-          )}
         </>
       ) : m.userState === 'saved' ? (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={() => setState('applied')}>
+          <button type="button" className="btn" disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
             <Icon d={ICON.check} /> Ho inviato la candidatura
           </button>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('new')}
@@ -70,11 +62,33 @@ export function CardActions({ m, onChange, strong, visited, onVisit }: {
           <Icon d={ICON.undo} /> Ripristina
         </button>
       )}
-      {visited && canExpire(m) && (
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
-          <Icon d={ICON.clock} /> Segna come scaduto
+      <StatusText msg={msg} />
+    </div>
+  );
+}
+
+/**
+ * The line over a card's buttons once the posting was opened from it (`visited`), or when its source no longer finds
+ * it (`gone`): «Hai mandato il CV? [Ho inviato la candidatura] · [Non c'è più: segna come scaduto]», as on Telegram the
+ * step after opening it. It stays while «Dettagli» is open, and after a reload (lib/visits.ts). Nothing for an
+ * application or a posting in the archive (followUpLine).
+ */
+export function FollowUp({ m, onChange, visited, gone }: { m: Match; onChange: StateChange; visited: boolean; gone: boolean }) {
+  const { busy, msg, run } = useAction(4000);
+  const line = followUpLine(m, visited, gone);
+  if (!line) return null;
+  const setState = (s: UserState) => run(async () => onChange(await api.setState(m, s), m.userState));
+  return (
+    <div className={`card-followup${gone && !visited ? ' is-gone' : ''}`}>
+      {line.note && <span className="card-followup-note">{line.note}</span>}
+      {line.apply && (
+        <button type="button" className="btn" disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
+          <Icon d={ICON.check} /> Ho inviato la candidatura
         </button>
       )}
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
+        <Icon d={ICON.clock} /> {line.expire}
+      </button>
       <StatusText msg={msg} />
     </div>
   );

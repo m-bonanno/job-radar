@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, isGreat, listedWhole, order, placeOf, scoreErrorText,
-  strongCard, summarize, tabCounts,
-  trusted, unfoldPending,
+  arrivedText, bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, isGreat, listedWhole, order,
+  placeOf, scoreErrorText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -224,7 +223,7 @@ describe('what "Da vedere" shows first', () => {
     assert.deepEqual(ids(filterMatches([saved], filters({ bucket: 'saved', now: t })).list), ['saved']);
   });
 
-  it('never gives a suspicious posting the strong button, nor counts it as «molto adatto»', () => {
+  it('never counts a suspicious posting as «molto adatto»', () => {
     const great = match({ jobId: 'great', score: 90, trust: 75 });
     const suspicious = match({ jobId: 'suspicious', score: 90, trust: 20 });
     const unjudged = match({ jobId: 'unjudged', score: 90, trust: null });
@@ -235,16 +234,9 @@ describe('what "Da vedere" shows first', () => {
     assert.equal(summarize([great, suspicious, unjudged], 50, true, t).great, 2);
   });
 
-  it('gives the strong «Apri annuncio» to one card only: the first very good match shown', () => {
-    const good = match({ jobId: 'good', score: 70 });
-    const suspicious = match({ jobId: 'suspicious', score: 95, trust: 20 });
-    const first = match({ jobId: 'first', score: 92 });
-    const second = match({ jobId: 'second', score: 88 });
-    assert.equal(strongCard([suspicious, first, second]), 'first');
-    // The order shown, not the highest score (the list can be sorted by date)
-    assert.equal(strongCard([good, second, first]), 'second');
-    assert.equal(strongCard([good, suspicious]), undefined);
-    assert.equal(strongCard([]), undefined);
+  it('says the last day as «arrivati», as «nuovi» is the word for new since the last visit (#248)', () => {
+    assert.equal(arrivedText(7), '7 arrivati nelle ultime 24 ore');
+    assert.equal(arrivedText(1), '1 arrivato nelle ultime 24 ore');
   });
 
   it('counts as new in the last day only the postings already scored above the score filter', () => {
@@ -434,7 +426,44 @@ describe('an empty «Da vedere» (#159)', () => {
   });
 
   it('only says there is nothing while the activity is not known yet', () => {
-    assert.deepEqual(emptyInbox(undefined, now), { text: 'Nessun annuncio da vedere per ora.', noSource: false });
+    assert.deepEqual(emptyInbox(undefined, now), { text: 'Nessun annuncio da vedere per ora.', noSource: false, hidden: false });
+  });
+
+  it('says first what the default filters hide, so the list isn\'t taken for empty (#248)', () => {
+    const e = emptyInbox(activity({ nextSearchAt: '2026-12-05T11:00:00Z' }), now, { score: 12, fluff: 0 });
+    assert.match(e.text, /^Nessun annuncio adatto per ora: 12 hanno un punteggio più basso\. Prossima ricerca alle \d\d:\d\d\.$/);
+    assert.equal(e.hidden, true);
+    assert.match(emptyInbox(activity({ searching: ['freehire'] }), now, { score: 0, fluff: 2 }).text,
+      /^Nessun annuncio adatto per ora: 2 sembrano poco affidabili\. Sto cercando altri annunci adesso\.$/);
+    assert.equal(emptyInbox(activity({}), now, { score: 1, fluff: 1 }).noSource, true);
+    assert.equal(hiddenWords(1, 1), '1 ha un punteggio più basso e 1 sembra poco affidabile');
+    assert.equal(hiddenWords(0, 0), null);
+    assert.equal(emptyInbox(activity({}), now, { score: 0, fluff: 0 }).hidden, false);
+  });
+});
+
+describe('a card\'s status tag and how far it is (#248)', () => {
+  const t = new Date(2026, 11, 10, 12).getTime();
+
+  it('is the one that stops you first: closed, maybe closed, the last day, then «Nuovo»', () => {
+    const gone = { source: 'adzuna' as const, listedAt: null, missingSince: new Date(2026, 11, 8).toISOString() };
+    assert.deepEqual(statusTag(match({ userState: 'expired', applyBy: '2026-12-05' }), t, true),
+      { text: 'Scaduto il 5 dic', title: "L'annuncio accettava candidature fino al 5 dicembre", tone: 'closed', alsoNew: false });
+    const maybe = statusTag(match({ openCheck: gone, applyBy: '2026-12-24' }), t, true);
+    assert.deepEqual([maybe?.text, maybe?.tone, maybe?.alsoNew], ['Forse scaduto', 'closed', true]);
+    assert.equal(statusTag(match({ applyBy: '2026-12-24' }), t, false)?.tone, 'attention');
+    assert.equal(statusTag(match({ applyBy: '2026-12-10' }), t, false)?.tone, 'urgent');
+    assert.equal(statusTag(match({ applyBy: '2026-12-01' }), t, false)?.tone, 'closed');
+    assert.deepEqual([statusTag(match({}), t, true)?.text, statusTag(match({}), t, true)?.tone], ['Nuovo', 'attention']);
+    assert.equal(statusTag(match({}), t, false), null);
+  });
+
+  it('shows the car (else the bike) on the card only without a bus time, and the km only where they mean something', () => {
+    const profile = { travel: { modes: ['car', 'bike', 'bus'] }, home: null, location: { searchWhere: 'Rho' } } as never;
+    const far = match({ distanceKm: 6, distancePrecise: true, busMinutes: 30 });
+    assert.deepEqual(travelOf(far, profile), { km: 6, car: 20, bike: 30, bus: true });
+    // Home 1 km from the centre of its own town, the posting naming only the town: no km at all
+    assert.deepEqual(travelOf(match({ distanceKm: 1, location: 'Rho' }), profile), { km: null, car: null, bike: null, bus: false });
   });
 });
 

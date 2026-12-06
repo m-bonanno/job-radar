@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
-import { filterMatches, noAiText, sortFor, strongCard, summarize } from '../src/lib/matches.ts';
+import { filterMatches, noAiText, sortFor, summarize } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
 
 register('./tsx-loader.ts', import.meta.url);
@@ -61,10 +61,9 @@ describe('«Da vedere» without an AI', () => {
     assert.ok(ids(r.list).includes('good'));
   });
 
-  it('counts the new ones of the last day, and none as «molto adatto» nor with the strong button', () => {
+  it('counts the new ones of the last day, and none as «molto adatto»', () => {
     assert.deepEqual(summarize(list, 50, true, t, true), { great: 0, today: 3, sent: 0 });
     assert.equal(summarize(list, 50, true, t).today, 0, 'with an AI they are counted once scored');
-    assert.equal(strongCard(list), undefined);
   });
 
   it('says plainly that there is no score, and in what order the postings are', () => {
@@ -94,13 +93,14 @@ describe('a card without an AI', () => {
     assert.equal($('.score').hasClass('working'), false);
     assert.equal($('.score-of').text(), 'senza AI');
     assert.equal($('.sr-only').first().text(), 'Senza punteggio');
-    assert.doesNotMatch($.text(), /L'AI sta per valutare|In attesa/);
+    assert.doesNotMatch($.text(), /in valutazione|in attesa/i);
   });
 
   it('with an AI, still says the score is on its way', async () => {
     const $ = await card(unscored({ jobId: 'x', firstSeenAt: at(1) }), false);
     assert.equal($('.score').hasClass('working'), true);
-    assert.match($.text(), /L'AI sta per valutare questo annuncio/);
+    assert.match($('.card-note').text(), /^In valutazione: l'AI sta per leggerlo\.$/);
+    assert.equal($('.score-of').text(), 'in valutazione');
     const { scoreSpoken } = await import('../src/components/ScoreRing.tsx');
     assert.equal(scoreSpoken(unscored({}), t), 'In valutazione');
   });
