@@ -216,6 +216,15 @@ describe('who may publish without naming the employer', () => {
     assert.equal(isStaffingAgency('Impiegando.com'), true);
     assert.equal(isAuthorizedAgency('Impiegando.com'), false);
   });
+  it('knows an agency whose two-word name is written as one (#232)', () => {
+    for (const name of ['ManpowerGroup', 'MANPOWERGROUP S.P.A.', 'Manpower Group', 'GiGroup', 'StartPeople', 'MichaelPage', 'HuntersGroup']) {
+      assert.equal(isStaffingAgency(name), true, name);
+      assert.equal(isAuthorizedAgency(name), true, name);
+      assert.equal(mayHideEmployer(name), true, name);
+    }
+    // Not a longer word that starts the same way
+    for (const name of ['Manpowerful Srl', 'Hayseed Bar', 'Ewok Studio']) assert.equal(isStaffingAgency(name), false, name);
+  });
   it('knows every agency of the dated Albo informatico snapshot, however the posting writes its name', () => {
     // Registered in the Albo, not in the hand-written list (which still tells a staffing agency, whose office isn't the workplace)
     for (const name of ['Chebellavoro S.r.l.', 'CHEBELLAVORO SRL', 'Chebellavoro', 'M.C. Engineering S.r.l.', 'MC Engineering', 'JobTech']) {

@@ -244,8 +244,9 @@ The AI's answer is not the last word. Before asking, the rules decide whether th
 publisher that may not do so (`anonymousPublisher` in `company.ts`): a recruiter or job site that isn't an
 authorised employment agency or a public body. Authorised agencies are the ones in a dated copy of the ministry's
 [Albo informatico delle Agenzie per il lavoro](https://www.lavoro.gov.it/strumenti-e-servizi/pagine/albo-nazionale-delle-agenzie-il-lavoro)
-kept in `shared/agencies.ts` (`npm run albo:update` refreshes it, by hand; the app never contacts the Albo), plus
-those quoting their authorisation in the posting.
+kept in `shared/agencies.ts` (`npm run albo:update` refreshes it, by hand; the app never contacts the Albo), the
+national agencies of the hand-written list in `shared/rules.ts` (however a posting writes them: «ManpowerGroup» is
+«Manpower», #232), plus those quoting their authorisation in the posting.
 
 After the answer, `applyRules`:
 
