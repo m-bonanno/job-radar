@@ -58,7 +58,7 @@ not a public API and may change in any release. The tables below are **generated
 |---|---|---|---|---|
 | `GET /api/profiles` | — | — | `Profile[]` | — |
 | `POST /api/profiles` | — | `name: string; town: string; queries: string[]` | `Profile` | A new profile from the few things asked when creating it |
-| `PUT /api/profiles/:id` | — | `Profile` | `Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string }` | searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why |
+| `PUT /api/profiles/:id` | — | `Profile` | `Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string }` | A new search town (location.searchWhere) becomes an accepted zone and the area's name. searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why |
 | `DELETE /api/profiles/:id` | — | — | `{ ok: true }` | — |
 | `PUT /api/profiles/:id/home-point` | — | `lat: number; lon: number` | `{ profile: Profile; movedMeters: number \| null }` | The home's exact point, placed by the person (their phone's position or pasted coordinates) instead of the one the address lookup found; movedMeters: how far it moved (null: there was none) |
 | `POST /api/profiles/:id/telegram-link` | — | — | `{ url: string; expiresAt: string }` | A link that makes a private chat with the bot this profile's (one use, valid for an hour) |
@@ -67,7 +67,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/profiles/:id/rescore` | — | — | `{ count: number }` | Every job of the profile scored again: how many |
 | `POST /api/profiles/:id/jobs` | — | `text: string; url: string` | `{ match: Match; notes: string[] }` | A posting added by hand (text and/or link; a link only for a profile with no AI): its card and what was checked |
 | `GET /api/areas` | `profile: string` | — | `AreaPlaces` | Districts and nearby towns of the profile's town |
-| `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa Job Radar ha imparato dai tuoi voti» |
+| `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa l'AI ha imparato dai tuoi voti» |
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
 | `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
@@ -189,7 +189,7 @@ carry no names), and the stream closes once its session has ended.
 | `jobs` | `{ profileId?: string }` | New or changed jobs: the list is loaded again, for this profile only, or for any without an id |
 | `activity` | `Activity` | The background work, for the strip under the header; also the first message on a new connection |
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
-| `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa Job Radar ha imparato dai tuoi voti» is loaded again |
+| `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again |
 | `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
 | `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (Stato → Aggiornamenti) |
 

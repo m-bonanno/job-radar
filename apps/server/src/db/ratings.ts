@@ -135,7 +135,7 @@ export function newRatingCount(profileId: string): number {
 }
 
 /**
- * «Quanto il radar ti capisce»: the newest AGREEMENT_WINDOW star ratings against the score each posting had when
+ * «Quanto l'AI ti capisce»: the newest AGREEMENT_WINDOW star ratings against the score each posting had when
  * rated, and the AGREEMENT_WINDOW before them (to see whether learning helps). A posting hidden without stars says
  * too little to count.
  */

@@ -193,8 +193,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                 )}
                 {household ? (
                   <p>
-                    Le richieste si pagano con la chiave di casa, messa da chi amministra Job Radar con il suo credito: anche chi
-                    amministra vede quante richieste fa questo profilo e quanto costano. Puoi tornare all&apos;AI di questo
+                    Le richieste si pagano con la chiave di casa, messa da chi gestisce Job Radar con il suo credito, che
+                    vede anche quante richieste fa questo profilo e quanto costano. Puoi tornare all&apos;AI di questo
                     computer quando vuoi.
                   </p>
                 ) : (
@@ -209,7 +209,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
               {householdOffered && (
                 <fieldset className="field" aria-describedby={ids.whose}>
                   <legend>Con quale chiave</legend>
-                  <small className="hint" id={ids.whose}>Chi amministra Job Radar ha messo una chiave di casa e la concede a questo profilo.</small>
+                  <small className="hint" id={ids.whose}>Chi gestisce Job Radar ha messo una chiave di casa e la concede a questo profilo.</small>
                   <label className="check">
                     <input type="radio" name={ids.whose} checked={withHousehold} onChange={() => setWithHousehold(true)} />
                     La chiave di casa

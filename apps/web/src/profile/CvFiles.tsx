@@ -50,7 +50,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
     const updated = await api.removeCv(profile.id, file);
     refocus.current = { key: nextInList(profile.cvFiles, updated.cvFiles, file) };
     onChange(updated);
-    return 'CV rimosso.';
+    return 'CV tolto.';
   });
 
   return (
@@ -63,8 +63,8 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
             <li key={f}>
               <span className="cv-name">{f.split('/').pop()}</span>
               <button type="button" className="btn ghost" disabled={action.busy} onClick={() => remove(f)} data-cv={f}
-                aria-label={`Rimuovi ${f.split('/').pop()}`}>
-                <Icon d={ICON.x} /> Rimuovi
+                aria-label={`Togli ${f.split('/').pop()}`}>
+                <Icon d={ICON.x} /> Togli
               </button>
             </li>
           ))}

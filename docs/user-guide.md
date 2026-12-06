@@ -242,7 +242,7 @@ vedere», the panel offers «Salva» too. One panel is open at a time: rating an
 keyboard, closes the one before. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
 mild «no», and its message offers the same chips, unless the posting already has a reason (picked with its stars, or
 a note): then it says «Motivo già dato: …», with «Cambia» to show the chips. Every few ratings the local AI sums up what you like and dislike
-(Profilo, «Cosa Job Radar ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
+(Profilo, «Cosa l'AI ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
 postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
 posting, and lifts the postings already at the top less. A card whose score the ratings moved says so: the points
@@ -318,7 +318,7 @@ The trip from home to work by bus (or train, tram, metro, when the timetables ha
 your area's timetables in GTFS format (what most transport companies publish), chosen in Impostazioni → «Autobus»,
 or from Perugia's PDF timetables ([Transit](transit.md)); shown to profiles that go by bus or train, hidden when
 there are no timetables. Pick the day and the working hours; the defaults are the profile's usual hours (Profilo →
-Dove → Spostamenti).
+Dove → «Come ti sposti»).
 
 - The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
   and walking minutes follow the real route.
@@ -347,46 +347,72 @@ workplace and the km, and the form says so. Reporting the same job again adds to
 
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
 here, in tabs: the same row as the lists of Annunci (on a phone it scrolls sideways), in the order they are needed
-most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Dove, Spostamenti), **Chi sei** (Curriculum, and
-«Elimina il profilo» at the bottom), **Avvisi** (Avvisi e promemoria) and **AI e voti** (what the AI learned from the
-ratings, «Quale AI usa», «Rivaluta gli annunci»). The name and «+ Nuovo profilo» stay above the tabs. The tabs are one
-form: what is changed in one stays while another is open, and «Salva» in the bar at the bottom saves all of it from
-any tab; changing tab never asks about unsaved edits. An amber dot marks each tab with edits not saved yet («Correggi»
-in what the AI learned included); a red one marks «Dove» while the home address could not be found, which the save
-message also says. Another profile (new, deleted or picked) opens on the first tab. Each tab has its own address
-(`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Per iniziare», «Profilo → Dove» in Impostazioni
-→ «Autobus», «Usa un'AI su internet») open the tab holding that section.
+most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Casa, Zone di lavoro, Come ti sposti), **Chi
+sei** (Su di te, Curriculum, and «Elimina il profilo» folded at the bottom), **Avvisi** (Avvisi e promemoria) and
+**AI e voti** (what the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci»). «+ Nuovo profilo» is in
+the header, next to the profile's name, while Profilo is open (on a phone only its «+»). The tabs are one form: what
+is changed in one stays while another is open, and «Salva» in the bar at the bottom saves all of it from any tab
+(«Annulla le modifiche» drops them; «Salva» waits while the name or the search town is empty, and the bar says
+where); changing tab never asks about unsaved edits. After a save the bar stays a few seconds with «✓ Salvato» («Nuova
+ricerca avviata» when the searches changed), and asks there, whatever tab is open, what a save raises: after a
+change the AI reads (a CV added, the notes, the kinds of job, the zones; not a rename) whether to score the postings
+already found again («Rivaluta ora»), and after the alerts were switched on whether to send the best of the last 3
+days now («Manda ora i migliori»). The cards that save as they change say «Si salva subito, senza «Salva»»
+(Curriculum, what the AI learned, «AI che dà i punteggi»); «Scollega» in Avvisi acts at once too. An amber dot marks
+each tab with edits not saved yet («Correggi» in what the AI learned included); a red one marks «Dove» while the home
+address could not be found, which the save message also says. Another profile (new, deleted or picked) opens on the
+first tab. Each tab has its own address (`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Per
+iniziare», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su internet») open the tab holding that section.
 
-- **Cosa cerchi**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved
-  at equal fit. Suggestions come from well-scored postings and a curated list.
-- **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with
-  common ones to tick and how many postings each has discarded.
-- **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
-  and towns suggested from OpenStreetMap, plus free text) and the excluded ones. When the lookup found only the
+- **Cosa cerchi**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both
+  forms); the «Preferito» track gets a few points more at equal fit (said under the card's hint). «Togli» on a track
+  with searches asks first, under it; it is final only once the profile is saved. Suggestions come from well-scored
+  postings and a curated list. «Turni e weekend» left unticked discards nothing: what doesn't suit goes in «Cosa ti
+  interessa e cosa no» («niente domenica»).
+- **Parole da escludere**: words that send a posting to «Esclusi dal profilo», with common ones to tick in four
+  groups («Vendita e provvigioni», «Soldi a carico tuo», «Contratti e requisiti», «Orari e altro») and how many
+  postings each has discarded; one a broader word already covers says «Già scartati da «provvigion…»». «Altre parole»
+  takes any word (a trailing `*` matches any ending, «rappresentant*»).
+- **Casa** (in «Dove»): the home address (looked up once to find its position). When the lookup found only the
   street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
   a few hundred metres off. «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
   attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
   pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
   changes, and the distances follow it in a few minutes.
-- **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with
-  one, cards show a driving time), remote work (or remote only), and the usual working hours, weekdays and weekend, for «Come arrivare».
-- **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
-  internet: «AI e voti»).
-- **Elimina il profilo** (at the bottom of «Chi sei»): [what it deletes](privacy.md#retention-and-deletion).
-- **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
-  «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
-- **Cosa Job Radar ha imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
+- **Zone di lavoro** (in «Dove»): «Città o paese dove cercare lavoro», the town the sites search around, which can be
+  changed (a mistyped town no longer means a new profile): once saved the search starts there, the new town is an
+  accepted zone, and its districts and nearby towns are looked up on OpenStreetMap; the zones accepted before stay,
+  to take away by hand. Then «Cerca entro [15] km da …», and the zones: nearby districts and towns to tap, the places
+  of the postings found so far behind «Mostra le zone trovate negli annunci», other zones as free text, and «+ Escludi
+  una zona» for the excluded ones.
+- **Come ti sposti** (in «Dove»): «Con cosa puoi andare al lavoro» (car, bus, train, bike: without a car, postings
+  that need one count less; with one, cards show a driving time), «Lavoro da remoto» (or remote only), and, with bus
+  timetables, the usual working hours for «Come arrivare», summed up in three lines until «Cambia» (weekdays and
+  weekend, full time and part time, and «Orari degli autobus»: «Periodo di scuola» or «Estate e vacanze di scuola»).
+- **Su di te** (in «Chi sei»): «Nome di chi cerca lavoro» (the AI uses it in its explanations), the year of birth and
+  «Prendi la NASpI».
+- **Curriculum**: the CVs (PDF), added and taken away («Togli») at once. The AI reads them on this computer only
+  (unless the profile uses an AI on the internet: «AI e voti»).
+- **Elimina il profilo** (folded at the bottom of «Chi sei»): [what it deletes](privacy.md#retention-and-deletion).
+- **Avvisi e promemoria**: the private chat with the bot («Collega Telegram», «Scollega» with a question first), a
+  channel instead behind «Usa un canale invece della chat privata» (open when one is in use), Telegram alerts (one
+  message per posting or a daily summary), «Quali annunci inviare» (only «Molto adatto», «Adatto» too, or «Scegli il
+  punteggio…» with a slider that names the score's word, «da 70 · Adatto»), «Messaggi essenziali (senza i motivi
+  dell'AI)», after how many days an application is due for a follow-up (5, 7, 10 or 14), and «Prova e rinvia» (a test
+  message; the best of the last days again, not while edits wait for «Salva», as said next to it).
+- **Cosa l'AI ha imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
   («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.
-  «Correggi» lets you fix it: what you write yourself stays when the AI writes it again, and the scores in «Da
-  vedere» and «Salvati» follow your change as soon as the AI is free. «Ricomincia da zero» deletes it, stops counting
-  the ratings given so far and puts the scores back as they were without them (the stars stay on the cards).
-  **Quanto il radar ti capisce**: from 10 ratings with stars, how often the score a posting had was the one its stars
+  «Correggi» lets you fix it (not while the AI is writing it, as said next to it): what you write yourself stays when
+  the AI writes it again, and the scores in «Da vedere» and «Salvati» follow your change as soon as the AI is free.
+  «Ricomincia da zero» deletes it, stops counting the ratings given so far and puts the scores back as they were
+  without them (the stars stay on the cards).
+  **Quanto l'AI ti capisce**: from 10 ratings with stars, how often the score a posting had was the one its stars
   ask for («Molto adatto» for 4–5 stars, «Adatto» for 3, «Poco adatto» for 1–2), as «7 volte su 10» over the
   newest 30, and the same for the 30 before them: if it goes up, learning helps.
-  «Aggiorna i punteggi dopo N voti nuovi» (10 unless changed): after that many new ratings the AI writes the summary again,
-  and the scores in «Da vedere» and «Salvati» follow it (at most once a day; only the short question about your
-  taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
-  stop changing the scores.
+  «Impara dai tuoi voti» («Ogni 10 voti» unless changed; «Mai», 5 or 20; saved at once): after that many new ratings
+  the AI writes the summary again, and the scores in «Da vedere» and «Salvati» follow it (at most once a day; only the
+  short question about your taste is asked again, never the whole scoring, and no Telegram alert goes out for it).
+  «Mai» turns it off: the ratings stop changing the scores.
 - **AI che dà i punteggi** (in «AI e voti»): «Quale AI usa» and «Rivaluta gli annunci» (the postings still to see,
   from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores). «Quale AI usa» is the AI on this computer
   unless you choose otherwise: «Usa un'AI su internet…» asks «Quale AI su internet»: Claude (Anthropic, an American
@@ -420,8 +446,8 @@ posting is listed and sent once).
 - **Where**: in a private chat with the install's bot. Profilo → Avvisi → «Collega Telegram» makes a link (one use,
   valid for an hour), shown as a QR code to scan with the phone's camera (made in the page: the link goes nowhere
   else), with «Apri Telegram e premi «Avvia»» and «Copia il link» for Telegram on the computer. Once «Avvia» is
-  pressed in the chat, that chat becomes the profile's and the alerts are on. A chat serves one profile at a time. «Scollega» in Profilo, or /stop in the chat, stops it. A channel is the other
-  way («Oppure un canale»), e.g. one shared by a family.
+  pressed in the chat, that chat becomes the profile's and the alerts are on. A chat serves one profile at a time. «Scollega» in Profilo (at once, after a question), or /stop in the chat, stops it. A channel is the other
+  way («Usa un canale invece della chat privata»), e.g. one shared by a family.
 - **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», and
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
   given on the card), or

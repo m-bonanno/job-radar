@@ -194,7 +194,7 @@ tags lose their power.
 once a profile has ratings («Ti piace?», postings hidden with «Non mi interessa»), the fit is still scored with the
 prompt above, unchanged, and the fixed rules below are applied to it: that is the **fit** (`matches.fit_score`). Only
 for a posting whose fit is at least «Adatto» (50), a second, short question gives the AI the posting and a
-`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»)
+`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa l'AI ha imparato dai tuoi voti»)
 and up to 5 rated postings most like this one (see «Which rated postings are the examples» below), each with its
 stars, reasons and note. It answers with a short note and a shift from -15 to +15; being unlike the
 liked postings is never a reason to go down (only resembling the disliked or hidden ones, or a dislike). The code
@@ -209,8 +209,8 @@ judgement (a disliked kind of shop fell 45 points), hence the separate question.
 the summary's items are quoted like the posting; one that talks to an automatic rater (`talksToTheRater`) is left
 out. Without ratings nothing more is asked.
 
-**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after «Aggiorna i
-punteggi dopo N voti nuovi» new ratings (10 unless changed), the local AI writes the summary again from the newest 60
+**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after the new ratings
+set in «Impara dai tuoi voti» (every 10 unless changed), the local AI writes the summary again from the newest 60
 ratings; the items the user wrote themselves (`taste.own`) stay, first in each list. When the summary really changes
 (written by the AI at most once a day, corrected by the user at once), the postings in «Da vedere» and «Salvati» of the
 last 21 days whose fit is at least «Adatto» get **only the taste question** again (`retaste`): one short call each,
@@ -235,7 +235,7 @@ poliambulatorio» no word with «Segretario/a studio medico». The prompt is the
 as the card, keeping its chips that still fit the new stars and its note; pressing the stars already given takes them
 back. A rating changed on the page redraws the stars under the posting's message (`syncButtons`).
 
-**Whether learning helps** (`ratingAgreement` in `db/ratings.ts`; «Quanto il radar ti capisce» in Profilo): the
+**Whether learning helps** (`ratingAgreement` in `db/ratings.ts`; «Quanto l'AI ti capisce» in Profilo): the
 newest 30 star ratings are compared with the score each posting had when rated (`ratings.score`): 4–5 stars agree
 with «Molto adatto», 3 with «Adatto», 1–2 with «Poco adatto» (`starsLevel`). The same count for the 30 before them
 shows the trend. Postings hidden without stars are left out; ratings given before «Ricomincia da zero» count (the

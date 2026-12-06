@@ -8,6 +8,7 @@ import type { Commute, HomePrecision, RemoteArea, Shift, Travel, TravelMode, Wee
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 import { PDF_UNREADABLE, pdfText } from './pdf.ts';
+import { escapeRegex, normalize } from './text.ts';
 
 // Profiles already reported as broken (by id and last change): logged once, not on every read
 const reported = new Set<string>();
@@ -418,6 +419,31 @@ export function validateProfile(body: unknown, id: string): Profile | string {
     if (err instanceof Invalid) return `Profilo non valido: ${err.message}`;
     throw err;
   }
+}
+
+/**
+ * The search town changed in Profilo → Dove (#248), as a new profile sets it: the new town becomes an accepted zone
+ * (in the old town's place when the list is full) and is no longer excluded, and the area's name the AI reads follows
+ * («Rho e dintorni» becomes «Lainate e dintorni»; a name without the old town as a word, like «Zona rhodense», becomes
+ * the new town). The old town and the other zones stay accepted: postings there still fit, and they are the person's
+ * to remove. `after` is changed in place; nothing happens for the same town spelled another way.
+ */
+export function moveTown(before: Profile['location'], after: Profile['location']): void {
+  const from = before.searchWhere.trim();
+  const to = after.searchWhere.trim();
+  if (normalize(from) === normalize(to)) return;
+  const is = (place: string, town: string) => normalize(place) === normalize(town);
+  if (!after.allowedPlaces.some((p) => is(p, to))) {
+    if (after.allowedPlaces.length < LIMITS.places.items) after.allowedPlaces = [...after.allowedPlaces, to];
+    else after.allowedPlaces = after.allowedPlaces.map((p) => (is(p, from) ? to : p));
+  }
+  if (after.blockedPlaces) after.blockedPlaces = after.blockedPlaces.filter((p) => !is(p, to));
+  const label = after.label.trim();
+  // The old town as a whole word only, any letter counting (accents too): «Zona rhodense» doesn't hold «Rho». Only
+  // the first one is replaced, by the new town as typed (through a function, so a «$» in it is not a pattern)
+  const word = from && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(from)}(?![\\p{L}\\p{N}])`, 'iu');
+  const renamed = word && word.test(label) ? label.replace(word, () => to) : to;
+  after.label = !label || is(label, from) || renamed.length > LIMITS.areaLabel ? to : renamed;
 }
 
 // ---- CV text -------------------------------------------------------------------
