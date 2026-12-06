@@ -184,8 +184,8 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `place_lon` | REAL | Its centre |
 | `branch_key` | TEXT | Key in `companies` of the employer's shop nearest that place (`findBranch` in `company.ts`), if one was looked for |
 | `apply_by` | TEXT | The last day to apply, inclusive (YYYY-MM-DD), when this copy's source states one (freehire, in its search or when asked). The posting listed shows the latest of its copies' days; the day after, it goes to «Scaduti» by itself (`expiry.ts`) |
-| `closed_at` | TEXT | When freehire says this copy closed, once asked about it. The posting listed counts as closed when a copy is and no freehire copy is still open; then it goes to «Scaduti» by itself |
-| `open_checked_at` | TEXT | When freehire was last asked whether the posting is still open (at most once a day, only while it is in «Da vedere» or «Salvati»); null when never |
+| `closed_at` | TEXT | When freehire says this copy closed, once asked about it (ClicLavoro Veneto: when its page was first seen saying «Richiesta chiusa o scaduta»). The posting listed counts as closed when a copy is and no freehire or ClicLavoro Veneto copy is still open; then it goes to «Scaduti» by itself |
+| `open_checked_at` | TEXT | When freehire was last asked (or ClicLavoro Veneto's page last read) whether the posting is still open (at most once a day, only while it is in «Da vedere» or «Salvati»); null when never |
 
 Indexes: `jobs_company` (company_norm, first_seen_at); `jobs_dedup` (dedup_key); `jobs_duplicate_of` (duplicate_of); `jobs_first_seen` (first_seen_at); `jobs_text_key` (text_key).
 

@@ -1,11 +1,16 @@
 import { inboxCutoff } from '../../../../shared/rules.ts';
 import { db } from './connection.ts';
 
-// Whether a posting is still open (expiry.ts): the freehire postings to ask about, what it answered, and the matches
-// Job Radar moves to «Scaduti» by itself. Each copy of a posting keeps what its own source said; the posting listed
-// for them (the one the matches point to) is read through all of them:
-// - closed when a copy says it closed and no freehire copy is still open (a repost still open keeps it open);
+// Whether a posting is still open (expiry.ts): the postings to ask freehire or ClicLavoro Veneto about, what they
+// answered, and the matches Job Radar moves to «Scaduti» by itself. Each copy of a posting keeps what its own source
+// said; the posting listed for them (the one the matches point to) is read through all of them:
+// - closed when a copy says it closed and no copy from a source that is asked is still open (a repost still open
+//   keeps it open);
 // - its last day to apply: the latest any copy states.
+
+/** The sources asked whether their postings are still open */
+export type CheckedSource = 'freehire' | 'cliclavoro';
+const CHECKED = "('freehire', 'cliclavoro')";
 
 /**
  * A match the move takes: in «Da vedere» (or older, not looked at) or «Salvati», not discarded by the rules, and
@@ -19,32 +24,32 @@ const copies = (j: string) => `FROM jobs c WHERE c.id = ${j}.id OR c.duplicate_o
 export const listedApplyBy = (j = 'j') => `(SELECT MAX(c.apply_by) ${copies(j)})`;
 /** When the listed posting closed, read through its copies (SQL, for jobs as `j`): null while one is open */
 export const listedClosedAt = (j = 'j') =>
-  `(SELECT CASE WHEN COALESCE(SUM(c.source = 'freehire' AND c.closed_at IS NULL), 0) = 0 THEN MAX(c.closed_at) END ${copies(j)})`;
+  `(SELECT CASE WHEN COALESCE(SUM(c.source IN ${CHECKED} AND c.closed_at IS NULL), 0) = 0 THEN MAX(c.closed_at) END ${copies(j)})`;
 
-export interface FreehireCheck {
-  /** The freehire posting ("freehire:<slug>") and its slug */
+export interface OpenCheck {
+  /** The posting ("<source>:<id>") and its id at the source (freehire's slug, ClicLavoro Veneto's RIF) */
   id: string;
-  slug: string;
+  sourceId: string;
 }
 
 /**
- * freehire postings to ask about, at most `limit`: ones whose listed posting has a match the move would take, in
+ * A source's postings to ask about, at most `limit`: ones whose listed posting has a match the move would take, in
  * «Da vedere» or «Salvati», found and last asked before `since` (once a day), not closed. Never asked first.
  */
-export function freehireToCheck(since: string, at: number, limit: number): FreehireCheck[] {
+export function postingsToCheck(source: CheckedSource, since: string, at: number, limit: number): OpenCheck[] {
   return db.prepare(
-    `SELECT j.id, j.source_id AS slug FROM jobs j JOIN jobs l ON l.id = COALESCE(j.duplicate_of, j.id)
-     WHERE j.source = 'freehire' AND j.closed_at IS NULL AND j.first_seen_at < ?
+    `SELECT j.id, j.source_id AS sourceId FROM jobs j JOIN jobs l ON l.id = COALESCE(j.duplicate_of, j.id)
+     WHERE j.source = ? AND j.closed_at IS NULL AND j.first_seen_at < ?
        AND (j.open_checked_at IS NULL OR j.open_checked_at < ?)
        AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = l.id AND ${open('m.')}
                    AND (m.user_state = 'saved' OR l.first_seen_at >= ?))
      ORDER BY j.open_checked_at IS NOT NULL, j.open_checked_at, j.first_seen_at DESC
      LIMIT ?`,
-  ).all(since, since, inboxCutoff(at), limit) as unknown as FreehireCheck[];
+  ).all(source, since, since, inboxCutoff(at), limit) as unknown as OpenCheck[];
 }
 
-/** What freehire answered about one of its postings (undefined: not stated, or no answer), kept on that copy only */
-export function saveFreehireCheck(id: string, answer: { closedAt?: string; applyBy?: string }, at: string): void {
+/** What a source answered about one of its postings (undefined: not stated, or no answer), kept on that copy only */
+export function saveOpenCheck(id: string, answer: { closedAt?: string; applyBy?: string }, at: string): void {
   db.prepare('UPDATE jobs SET open_checked_at = ?, closed_at = COALESCE(closed_at, ?), apply_by = COALESCE(?, apply_by) WHERE id = ?')
     .run(at, answer.closedAt ?? null, answer.applyBy ?? null, id);
 }

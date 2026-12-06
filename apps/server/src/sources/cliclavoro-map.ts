@@ -97,6 +97,17 @@ export function parseListing(html: string): { jobs: RawJob[]; shown: number } {
 /** A listing page as it should look («Risultati trovati: N»), even with no offers: anything else is not the search */
 export const isListing = (html: string) => /Risultati trovati/i.test(html);
 
+/**
+ * Whether an offer's page says it is still open: 'closed' when it shows «Richiesta chiusa o scaduta» (the site keeps
+ * closed offers, with that notice), undefined when it isn't an offer's page (then nothing is concluded)
+ */
+export function offerState(html: string): 'open' | 'closed' | undefined {
+  const $ = cheerio.load(html);
+  const page = $('.dettaglio');
+  if (page.find('.row.border-bottom').length === 0) return undefined;
+  return /chiusa|scaduta/i.test(page.find('.alert').text()) ? 'closed' : 'open';
+}
+
 /** Fields of an offer's page already known from the listing, or of no use to the AI */
 const KNOWN = new Set(['rif', 'codice offerta di lavoro', 'descrizione qualifica', 'sede', 'data pubblicazione']);
 

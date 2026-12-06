@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import type { UserState } from '../../../shared/types.ts';
 import type { FreehireJob } from '../src/sources/freehire-map.ts';
-import { HttpError } from '../src/sources/http.ts';
+import { HttpError, SourcePausedError } from '../src/sources/http.ts';
+import { UnexpectedPageError } from '../src/sources/cliclavoro.ts';
 
 // Postings no longer open go to «Scaduti» by themselves (expiry.ts): freehire is asked about the ones still in
 // «Da vedere» or «Salvati» once a day, and a last day to apply that is past moves a posting too. One story: each
@@ -22,7 +23,7 @@ const R = 'exp-c';
 
 /** A posting and its matches: `states` per profile (P's first), found `foundDaysAgo` days ago */
 function seed(slug: string, s: {
-  source?: 'freehire' | 'jooble'; title?: string; company?: string; applyBy?: string;
+  source?: 'freehire' | 'jooble' | 'cliclavoro'; title?: string; company?: string; applyBy?: string;
   foundDaysAgo?: number; states?: [string, UserState][]; filtered?: boolean;
 } = {}) {
   const job = db.upsertJob({
@@ -217,6 +218,81 @@ describe('postings no longer open', () => {
     await run(t + DAY + 3_600_000);
     assert.equal(asked.length, 1);
     assert.notEqual(asked[0], first);
+  });
+});
+
+describe("ClicLavoro Veneto's offers", () => {
+  // After the freehire story: its postings are asked about as before, with the answers it left
+  const t = at + 10 * DAY;
+  /** What an offer's page shows, by RIF: open unless listed */
+  const pages = new Map<string, 'closed' | 'odd' | 'gone' | 'down' | 'paused'>();
+  let read: string[] = [];
+  const askOffer = async (rif: string): Promise<'open' | 'closed'> => {
+    read.push(rif);
+    const page = pages.get(rif);
+    const url = `https://cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte/show/${rif}`;
+    if (page === 'odd') throw new UnexpectedPageError('pagina diversa');
+    if (page === 'gone') throw new HttpError(404, url);
+    if (page === 'down') throw new HttpError(500, url);
+    if (page === 'paused') throw new SourcePausedError(t + DAY);
+    return page ?? 'open';
+  };
+  const runOffers = (when: number) => {
+    read = [];
+    asked = [];
+    return checkExpiry(when, ask, askOffer);
+  };
+  const checked = (rif: string) =>
+    (db.db.prepare('SELECT open_checked_at AS t FROM jobs WHERE id = ?').get(`cliclavoro:${rif}`) as { t: string | null }).t;
+  after(() => setSetting('option:cliclavoro.enabled', 'false'));
+
+  const shut = seed('9001', { source: 'cliclavoro', foundDaysAgo: 3, states: [[P, 'new'], [Q, 'applied']] });
+  const still = seed('9002', { source: 'cliclavoro', foundDaysAgo: 3, states: [[P, 'saved']] });
+  // Found a day before the others: read after them (the newest first, among those read as long ago)
+  const odd = seed('9003', { source: 'cliclavoro', foundDaysAgo: 4 });
+  seed('9004', { source: 'cliclavoro', foundDaysAgo: 3, states: [[P, 'hidden']] });
+  pages.set('9001', 'closed');
+  pages.set('9003', 'odd');
+
+  it('are not read while the source is off', async () => {
+    const r = await runOffers(t);
+    assert.deepEqual(read, []);
+    assert.equal(r.cliclavoro, undefined);
+  });
+
+  it('are read once a day while still to decide on, and the ones the page says are closed go to «Scaduti»', async () => {
+    setSetting('option:cliclavoro.enabled', 'true');
+    const r = await runOffers(t + 3_600_000);
+    assert.deepEqual(read.sort(), ['9001', '9002', '9003']);
+    assert.deepEqual(r.cliclavoro, { asked: 2, closed: 1, failed: 1 });
+    assert.equal(stateOf(shut.id), 'expired');
+    assert.equal(db.getMatch(shut.id, P)?.closedAt, iso(t + 3_600_000));
+    // An application keeps its state; an offer still open, or a page in another shape, concludes nothing
+    assert.equal(stateOf(shut.id, Q), 'applied');
+    assert.equal(stateOf(still.id), 'saved');
+    assert.equal(stateOf(odd.id), 'new');
+    assert.equal(checked('9003'), iso(t + 3_600_000));
+    // Not again within the day
+    await runOffers(t + 2 * 3_600_000);
+    assert.deepEqual(read, []);
+  });
+
+  it('stop when the site pauses us or is down, and a refusal for one offer lets the next go', async () => {
+    pages.set('9002', 'paused');
+    const paused = await runOffers(t + DAY + 3_600_000);
+    assert.deepEqual(read, ['9002']);
+    assert.deepEqual({ ...paused.cliclavoro, error: undefined }, { asked: 0, closed: 0, failed: 0, error: undefined });
+    assert.match(paused.cliclavoro?.error ?? '', /paused until/);
+    // Paused: not marked as read, so first in line next time
+    assert.equal(checked('9002'), iso(t + 3_600_000));
+    // One offer refused (404): the next is read; the site down (500): the rest waits
+    pages.set('9002', 'gone');
+    pages.set('9003', 'down');
+    const r = await runOffers(t + DAY + 2 * 3_600_000);
+    assert.deepEqual(read, ['9002', '9003']);
+    assert.deepEqual({ ...r.cliclavoro, error: undefined }, { asked: 0, closed: 0, failed: 2, error: undefined });
+    assert.match(r.cliclavoro?.error ?? '', /HTTP 500/);
+    assert.equal(stateOf(still.id), 'saved');
   });
 });
 
