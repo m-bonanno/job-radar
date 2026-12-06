@@ -44,7 +44,8 @@ that refuses automated reads (403) is not worked around and the pasted text is u
   (kept out of the searches' share only while something is saved), a search by the exact title (`what_phrase`) where
   the profile searches, with no age limit. Found again (its id, or the same title and company under a new id):
   still listed. Not found while every result is in hand (fewer than a page of 50): «Forse scaduto» on the card, never
-  moved to «Scaduti». A full page: nothing concluded (a search that didn't narrow, or the posting beyond it).
+  moved to «Scaduti», and the log names it («title» (company)). A full page: nothing concluded (a search that didn't
+  narrow, or the posting beyond it).
 - **ClicLavoro Veneto** (`cliclavoro.ts`, `cliclavoro-map.ts`). The offers of the Veneto job centres (Centri per
   l'Impiego) from `cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte`, the plain HTML page the regional portal
   embeds: no login, no bot check, and its `robots.txt` allows everything. Off by default: the switch in Impostazioni
