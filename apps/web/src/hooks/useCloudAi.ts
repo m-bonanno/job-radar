@@ -17,13 +17,16 @@ export function cloudAiChanged(profileId: string, cloud: CloudProvider | false):
   for (const listener of listeners) listener();
 }
 
-/** The profile's AI: the company of its AI on the internet, this computer's (false), or not known yet (undefined) */
+/**
+ * The profile's AI: the company of its AI on the internet, this computer's (false), or not known yet (undefined; also
+ * for no profile, '')
+ */
 export function useCloudAi(profileId: string): CloudChoice {
   const [, render] = useState(0);
   useEffect(() => {
     const listener = () => render((n) => n + 1);
     listeners.add(listener);
-    if (!known.has(profileId) && !asked.has(profileId)) {
+    if (profileId && !known.has(profileId) && !asked.has(profileId)) {
       asked.add(profileId);
       // Not readable (an old server, a profile not one's own): the hints just don't say where
       api.profileAi(profileId).then((v) => cloudAiChanged(profileId, v.cloud?.provider ?? false), () => asked.delete(profileId));

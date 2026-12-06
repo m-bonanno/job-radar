@@ -90,9 +90,45 @@ describe('the small parts every page repeats (#167)', () => {
     assert.doesNotMatch(css, /\b(880|60)px/);
   });
 
-  it('show a lost connection as information, not in an error\'s red', () => {
+  it('show a lost connection as information, not in an error\'s red, in the strip\'s words', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-    assert.match(app, /<div className="banner info" role="status">\s*<span>Connessione con Job Radar persa/);
+    assert.match(app, /<div className="banner info" role="status">\s*<span>\{OFFLINE_TEXT\}\. Se dura/);
+  });
+
+  it('give the page titles one size: «Primi passi», a new profile, «Chi sei?» and the questions asked first', () => {
+    assert.match(rule('.section .page-title'), /font-size: var\(--fs-xl\)/);
+    assert.match(rule('.sign-in-card h2'), /font-size: var\(--fs-xl\)/);
+    assert.match(rule('.confirm-dialog h2'), /font-size: var\(--fs-xl\)/);
+  });
+});
+
+describe('a finger on a touch screen (#248)', () => {
+  const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
+
+  it('gets 44px controls and pills wherever the pointer is coarse, whatever the screen\'s width', () => {
+    assert.match(tokens, /@media \(pointer: coarse\) \{\s*:root \{ --control-h: 44px; --pill-h: 44px; \}/);
+    // No 40px of their own on a phone for what the tokens size
+    assert.doesNotMatch(css, /\.(quick-filter|section-index button|brand select) \{ min-height: 40px/);
+  });
+
+  it('sizes the header\'s controls by the token: the account\'s button and the profile\'s select', () => {
+    assert.match(rule('.account > .btn'), /min-height: var\(--control-h\)/);
+    assert.match(rule('.brand select'), /min-height: var\(--control-h\)/);
+  });
+
+  it('gives the small text links a finger\'s height on a phone', () => {
+    const links = css.match(/:is\(([^)]*)\) > button\.link \{\s*min-height: 44px;/);
+    assert.ok(links, 'no rule for the links');
+    for (const where of ['.home-point', '.area', '.key-line', '.fs-head', '.stack']) assert.ok(links[1]!.includes(where), where);
+  });
+
+  it('keeps the tabs in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {
+    assert.match(css, /html:not\(\[data-desktop\]\) \{ --bottom-bar: calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
+    assert.match(css, /html:not\(\[data-desktop\]\) \.nav \{\s*position: fixed;/);
+    for (const part of ['.toast', '.savebar', '.tip-bubble']) {
+      assert.match(css, new RegExp(`html:not\\(\\[data-desktop\\]\\) \\${part} \\{ bottom: calc\\(var\\(--s\\d\\) \\+ var\\(--bottom-bar\\)\\); \\}`), part);
+    }
+    assert.ok(css.includes('.app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }'), 'the page ends above the bar');
   });
 });
 

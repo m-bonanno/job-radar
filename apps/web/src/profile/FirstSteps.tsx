@@ -6,7 +6,10 @@ import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { GettingStarted } from '../jobs/GettingStarted.tsx';
 import { inAppWindow, pageScroller } from '../lib/desktopWindow.ts';
-import { closeNote, type FirstStepId, firstSteps, homeText, stepIndex, stepLabel, telegramStep } from '../lib/firstSteps.ts';
+import {
+  closeNote, type FirstStepId, firstSteps, forwardText, homeText, stepIndex, stepLabel, telegramStep,
+} from '../lib/firstSteps.ts';
+import { missingText, progressText, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
@@ -14,12 +17,15 @@ import { TelegramLink } from './TelegramLink.tsx';
 
 /**
  * «Primi passi» (#113): after a new profile, one thing a screen (lib/firstSteps.ts), each with the same parts as in
- * Profilo and Impostazioni, and «Avanti» whether it was done or not. The last screen says what is left.
+ * Profilo and Impostazioni: «Avanti» once the step is done, «Salta per ora» while it isn't. The last screen says what
+ * is still missing, with the box's list.
  */
 export function FirstSteps(props: {
   profile: Profile;
   status: Status | undefined;
   manage: boolean;
+  /** The box's steps, each done or not (hooks/useOnboarding.ts; undefined until known) */
+  steps: Step[] | undefined;
   /** The screen on show, by its step: kept by the app, so leaving for another tab and coming back finds it again */
   step: FirstStepId;
   onStep: (step: FirstStepId) => void;
@@ -27,16 +33,21 @@ export function FirstSteps(props: {
   onClose: () => void;
   go: Go;
 }) {
-  const { profile, status, manage, step, onStep, onSaved, onClose, go } = props;
+  const { profile, status, manage, steps: setup, step, onStep, onSaved, onClose, go } = props;
   const steps = firstSteps(manage, useCloudAi(profile.id));
   const index = stepIndex(steps, step);
   const current = steps[index]!;
   const last = index === steps.length - 1;
+  // The last screen's title says what is still missing, not «Fatto» (#248), and where it stays
+  const title = current.id === 'done' && setup ? missingText(setup) : current.title;
+  const intro = current.id === 'done' && title !== current.title
+    ? `Quello che manca è qui sotto, e resta sopra gli annunci, in «${SETUP_TITLE}». ${current.intro}` : current.intro;
   // In the desktop app's window: closing it doesn't stop Job Radar (#163)
   const note = current.id === 'done' && inAppWindow() ? closeNote(status?.desktop) : null;
   // A screen's work not saved yet (the home address typed but not saved): «Avanti» saves it first, and stays on the
   // screen when that fails, so its message shows
   const flush = useRef<(() => Promise<boolean>) | null>(null);
+  const [pending, setPending] = useState(false);
   const [moving, setMoving] = useState(false);
   const next = async () => {
     setMoving(true);
@@ -44,27 +55,29 @@ export function FirstSteps(props: {
     setMoving(false);
     if (ok) onStep(steps[index + 1]!.id);
   };
+  // «Salta per ora» while the step isn't done; an address typed and not saved yet isn't skipped: «Avanti» saves it
+  const done = pending || setup?.find((s) => s.id === current.id)?.done;
   // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
   // keyboard goes on from there rather than from «Avanti» at the bottom (#166). A block: scrollTo returns a promise
   // in newer browsers, which React would take for the cleanup
-  const title = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     pageScroller().scrollTo(0, 0);
-    title.current?.focus({ preventScroll: true });
+    heading.current?.focus({ preventScroll: true });
   }, [index]);
 
   return (
-    <section className="page first-steps" aria-label="Primi passi">
+    <section className="page first-steps" aria-label={SETUP_TITLE}>
       <div className="section stack">
         <div className="fs-head">
-          <p className="muted small">Primi passi · {stepLabel(index, steps)}</p>
+          <p className="muted small">{SETUP_TITLE} · {stepLabel(index, steps, setup && progressText(setup))}</p>
           <button type="button" className="link small" onClick={onClose}>Chiudi</button>
         </div>
         <ol className="fs-dots" aria-hidden="true">
           {steps.map((s, i) => <li key={s.id} className={i === index ? 'now' : i < index ? 'past' : ''} />)}
         </ol>
-        <h2 ref={title} tabIndex={-1}>{current.title}</h2>
-        <p className="hint">{current.intro}</p>
+        <h2 className="page-title" ref={heading} tabIndex={-1}>{title}</h2>
+        <p className="hint">{intro}</p>
         {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} />}
         {current.id === 'model' && (
           <>
@@ -76,15 +89,18 @@ export function FirstSteps(props: {
             </p>
           </>
         )}
-        {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} />}
+        {current.id === 'source' && <SourceStep status={status} go={go} />}
+        {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} onPending={setPending} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} go={go} />}
-        {current.id === 'done' && <GettingStarted profile={profile} status={status} go={go} manage={manage} inGuide onGuide={onStep} />}
+        {current.id === 'done' && <GettingStarted steps={setup} go={go} inGuide onGuide={onStep} />}
         {note && <p className="hint">{note}</p>}
         <div className="add-row fs-nav">
           {index > 0 && <button type="button" className="btn ghost" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</button>}
-          {last
-            ? <button type="button" className="btn primary" onClick={onClose}>Vai agli annunci</button>
-            : <button type="button" className="btn primary" disabled={moving} onClick={() => void next()}>{moving ? 'Salvo…' : 'Avanti'}</button>}
+          {last ? <button type="button" className="btn primary" onClick={onClose}>Vai agli annunci</button> : (
+            <button type="button" className={`btn ${done === false ? '' : 'primary'}`} disabled={moving} onClick={() => void next()}>
+              {moving ? 'Salvo…' : forwardText(done)}
+            </button>
+          )}
         </div>
       </div>
     </section>
@@ -95,14 +111,21 @@ export function FirstSteps(props: {
  * The home address: saved alone, looked up once on OpenStreetMap, and whether it was found. An address typed and not
  * saved is saved by the guide's «Avanti» too (flush), so it isn't lost
  */
-function HomeStep({ profile, onSaved, flush }: {
+function HomeStep({ profile, onSaved, flush, onPending }: {
   profile: Profile; onSaved: (p: Profile) => void; flush: { current: (() => Promise<boolean>) | null };
+  /** An address typed and not saved yet: the guide's «Avanti» saves it, so it doesn't read «Salta per ora» */
+  onPending: (pending: boolean) => void;
 }) {
   const [address, setAddress] = useState(profile.home?.address ?? '');
   const [warning, setWarning] = useState<string>();
   const save = useAction();
   const saved = profile.home?.address ?? '';
   const found = address.trim() === saved ? homeText(profile.home, warning) : null;
+  const typed = address.trim() !== '' && address.trim() !== saved;
+  useEffect(() => {
+    onPending(typed);
+    return () => onPending(false);
+  }, [typed]);
   // Resolves true when saved and found (or nothing new to save); false when saving failed or the address wasn't found:
   // the guide stays on this screen once, so its message is seen (a second «Avanti» goes on)
   const store = (): Promise<boolean> => {
@@ -143,6 +166,28 @@ function HomeStep({ profile, onSaved, flush }: {
   );
 }
 
+/**
+ * The sources (for whoever manages Job Radar): which are on, read from the status. Their switches and keys stay in
+ * Impostazioni → Fonti, one button away
+ */
+function SourceStep({ status, go }: { status: Status | undefined; go: Go }) {
+  if (!status) return null;
+  const on = status.sources.filter((s) => s.enabled).map((s) => s.label);
+  return (
+    <>
+      {on.length
+        ? <p className="home-status ok">{on.length === 1 ? 'Accesa' : 'Accese'}: {on.join(', ')}.</p>
+        : <p className="home-status bad">Nessuna fonte accesa: Job Radar non cerca annunci.</p>}
+      <div>
+        <button type="button" className="btn" onClick={() => go('settings', 'fonti')}>
+          {on.length ? 'Altre fonti in Impostazioni → Fonti degli annunci' : 'Accendi una fonte in Impostazioni → Fonti degli annunci'}
+        </button>
+      </div>
+      <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui.</small>
+    </>
+  );
+}
+
 /** Telegram: the link to the private chat with the bot, or the bot to set up first */
 function TelegramStep(props: { profile: Profile; status: Status | undefined; manage: boolean; go: Go }) {
   const { profile, status, manage, go } = props;
@@ -156,7 +201,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   if (kind === 'ask') {
     return (
       <p className="muted">
-        Il bot di Job Radar lo imposta chi lo gestisce. Quando c'è, Telegram si collega da Profilo → Avvisi.
+        Il bot di Telegram lo crea chi gestisce Job Radar. Quando c&apos;è, Telegram si collega da Profilo → Avvisi.
       </p>
     );
   }
@@ -167,7 +212,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
         <div>
           <button type="button" className="btn" onClick={() => go('settings', 'telegram')}>Crea il bot in Impostazioni → Telegram</button>
         </div>
-        <small className="hint">Poi torna in Annunci per continuare i primi passi, o collega Telegram da Profilo → Avvisi.</small>
+        <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</small>
       </>
     );
   }

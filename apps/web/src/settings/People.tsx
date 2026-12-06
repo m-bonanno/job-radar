@@ -66,7 +66,7 @@ export function PersonRow({ p, me, reload, onRemoved }: {
       {ask === 'pin' && confirm(
         `Senza PIN chiunque usi questo computer può entrare come ${p.name}, finché non ne sceglie uno nuovo.`, 'Sì, togli il PIN',
         () => change(() => api.updateUser(p.id, { clearPin: true }),
-          `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Il tuo PIN».`),
+          `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Metti un PIN», sotto il suo nome in alto.`),
       )}
       {ask === 'remove' && confirm(removePersonText(p.name), `Sì, togli ${p.name}`, () => change(
         () => api.removeUser(p.id), `${p.name} non può più entrare.`, true,

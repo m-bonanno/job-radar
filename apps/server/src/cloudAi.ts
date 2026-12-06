@@ -28,7 +28,7 @@ export const KEY_PAUSE_MS = 30 * 60_000;
 export const BUSY_PAUSE_MS = 5 * 60_000;
 
 const KEY_LOST = 'La chiave salvata non si può leggere su questo computer: inseriscila di nuovo';
-const HOUSEHOLD_KEY_LOST = 'La chiave di casa non si può leggere su questo computer: chi amministra Job Radar la deve inserire di nuovo in Impostazioni';
+const HOUSEHOLD_KEY_LOST = 'La chiave di casa non si può leggere su questo computer: chi gestisce Job Radar la deve inserire di nuovo in Impostazioni';
 
 /** Until when each profile's work waits because its company was busy (in memory: a restart tries again at once) */
 const busyUntil = new Map<string, number>();

@@ -1,8 +1,9 @@
 import type { SectionId, SectionTab } from './sections.ts';
 
-// What a new install still needs, shown above the jobs: «Per iniziare» while a required step is open, then the
-// optional ones still open («Per completare»), which can be hidden. The same steps, in the same order, as «Primi
-// passi» (lib/firstSteps.ts, #159). Plain functions, tested in apps/web/test.
+// What a new install still needs, «Primi passi»: the box above the jobs and the guide after a new profile
+// (lib/firstSteps.ts, #113, #159) go through the same steps, in the same order, and count them alike. The box shows
+// every step while a required one is open, then the optional ones still open, which can be hidden. Plain functions,
+// tested in apps/web/test.
 
 export interface OnboardingState {
   /** An AI model is installed and chosen */
@@ -35,10 +36,19 @@ export interface OnboardingState {
 export type StepId = 'cv' | 'model' | 'source' | 'home' | 'telegram';
 
 /**
- * The one order of the setup (#159), for the box above the jobs and for «Primi passi»: the person's own CV first,
- * then what Job Radar needs to work, then the optional steps
+ * The one order of the setup (#159), for the box above the jobs and for the guide: the person's own CV first, then
+ * what Job Radar needs to work, then the optional steps
  */
 export const SETUP_ORDER: readonly StepId[] = ['cv', 'model', 'source', 'home', 'telegram'];
+
+/**
+ * The steps a person goes through, the same in the box and in the guide: the AI and the sources only for whoever
+ * manages Job Radar (a member's are set up for them), and no AI to install for a profile that uses the AI on the
+ * internet
+ */
+export function setupStepIds(manage: boolean, cloudAi: boolean): StepId[] {
+  return SETUP_ORDER.filter((id) => (id !== 'model' || (manage && !cloudAi)) && (id !== 'source' || manage));
+}
 
 export interface Step {
   id: StepId;
@@ -49,20 +59,26 @@ export interface Step {
   /** Where it is done */
   tab: SectionTab;
   section: SectionId;
-  /** «Primi passi» has a screen for it, so the box opens the guide there (else the section above) */
+  /** The guide can do it on its screen, so the box opens the guide there (else the section above) */
   guide: boolean;
 }
 
 /**
  * Telegram counts only once the profile really receives the jobs there: a bot, a chat (the profile's private chat
- * with the bot, or a channel), alerts on. Without a bot: Impostazioni; then the private chat's link in Profilo.
+ * with the bot, or a channel), alerts on. Without a bot: Impostazioni (a member asks whoever manages Job Radar); then
+ * the private chat's link in Profilo.
  */
-function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint' | 'tab' | 'section' | 'guide'> {
+function telegramStep(t: OnboardingState['telegram'], manage: boolean): Pick<Step, 'done' | 'hint' | 'tab' | 'section' | 'guide'> {
   if (!t.token) {
-    return {
-      done: false, tab: 'settings', section: 'telegram', guide: true,
-      hint: 'Impostazioni → Telegram: crea il bot (una volta sola), poi collega Telegram dal Profilo.',
-    };
+    return manage
+      ? {
+        done: false, tab: 'settings', section: 'telegram', guide: true,
+        hint: 'Impostazioni → Telegram: crea il bot (una volta sola), poi collega Telegram dal Profilo.',
+      }
+      : {
+        done: false, tab: 'profile', section: 'avvisi', guide: true,
+        hint: "Il bot di Telegram lo crea chi gestisce Job Radar: quando c'è, lo colleghi da Profilo → Avvisi.",
+      };
   }
   if (!t.configured && !t.ownChat) {
     return {
@@ -77,27 +93,30 @@ function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint
   };
 }
 
-/** The AI step: a model to download, or Ollama to install or open first; none needed with the AI on the internet */
+/**
+ * The AI step: Ollama to install or open first, or a model to download. One verb with the strip and the header's
+ * «AI da installare»: installing the AI, whatever it takes on this computer
+ */
 function modelStep(s: OnboardingState): Pick<Step, 'done' | 'text' | 'hint'> {
-  if (s.model || s.cloudAi) return { done: true, text: 'Scarica il modello AI', hint: '' };
+  if (s.model) return { done: true, text: "Installa l'AI", hint: '' };
   if (s.ollamaOff === 'install') {
     return {
-      done: false, text: 'Installa e apri Ollama',
-      hint: "Impostazioni → Modello AI: i passi per questo computer. Ollama fa girare l'AI qui, gratis.",
+      done: false, text: "Installa l'AI",
+      hint: "Impostazioni → Modello AI: prima Ollama, il programma che fa girare l'AI qui, gratis; i passi per questo computer sono lì.",
     };
   }
   if (s.ollamaOff === 'open') {
     return { done: false, text: 'Apri Ollama', hint: 'Ollama non risponde: forse è chiuso. Impostazioni → Modello AI dice come aprirlo.' };
   }
   return {
-    done: false, text: 'Scarica il modello AI',
-    hint: 'Impostazioni → Modello AI. Serve a dare un punteggio agli annunci; resta su questo computer.',
+    done: false, text: "Installa l'AI",
+    hint: 'Impostazioni → Modello AI: scarica il modello che dà un punteggio agli annunci. Resta su questo computer.',
   };
 }
 
 /**
- * The steps, in order. A member of the household (AUTH_MODE=household) gets only the ones done in their own Profilo:
- * the AI model, the sources and the Telegram bot are set in Impostazioni by whoever manages Job Radar.
+ * The steps, in order (setupStepIds). A member of the household (AUTH_MODE=household) gets only the ones of their own
+ * Profilo: the AI and the sources are set in Impostazioni by whoever manages Job Radar.
  */
 export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
   const steps: Record<StepId, Step> = {
@@ -108,24 +127,28 @@ export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
     model: { id: 'model', optional: false, tab: 'settings', section: 'modello', guide: true, ...modelStep(s) },
     source: {
       id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', guide: false,
-      text: 'Attiva almeno una fonte di annunci',
-      hint: 'Impostazioni → Fonti: freehire non chiede nessuna chiave.',
+      text: 'Accendi almeno una fonte di annunci',
+      hint: 'Impostazioni → Fonti degli annunci: freehire non chiede nessuna chiave.',
     },
     home: {
       id: 'home', done: s.home, optional: true, tab: 'profile', section: 'dove', guide: true, text: "Scrivi l'indirizzo di casa",
       hint: 'Profilo → Dove. Per la distanza da casa di ogni annuncio.',
     },
-    telegram: { id: 'telegram', optional: true, text: 'Ricevi gli annunci su Telegram', ...telegramStep(s.telegram) },
+    telegram: { id: 'telegram', optional: true, text: 'Ricevi gli annunci su Telegram', ...telegramStep(s.telegram, manage) },
   };
-  const all = SETUP_ORDER.map((id) => steps[id]);
-  return manage ? all : all.filter((step) => step.tab !== 'settings');
+  return setupStepIds(manage, Boolean(s.cloudAi)).map((id) => steps[id]);
 }
 
+/** «Primi passi», the box's and the guide's one name */
+export const SETUP_TITLE = 'Primi passi';
+
+/** «2 di 5 fatti»: every step counts, the optional ones too; the guide's last screen says the same */
+export const progressText = (steps: readonly Step[]) => `${steps.filter((s) => s.done).length} di ${steps.length} fatti`;
+
 export interface OnboardingView {
-  /** «Per iniziare» while a required step is open, then «Per completare» */
+  /** A required step is open: every step shows, and the box can't be hidden */
   required: boolean;
-  title: string;
-  /** «2 di 5 fatti»: every step counts, the optional ones too */
+  /** «2 di 5 fatti» */
   progress: string;
   /** The first step still open, in order: the box's one strong button */
   next: Step;
@@ -139,8 +162,47 @@ export interface OnboardingView {
 export function onboardingView(steps: Step[], hidden: boolean): OnboardingView | null {
   const next = steps.find((s) => !s.done);
   if (!next) return null;
-  const progress = `${steps.filter((s) => s.done).length} di ${steps.length} fatti`;
-  if (steps.some((s) => !s.optional && !s.done)) return { required: true, title: 'Per iniziare', progress, next, steps, canHide: false };
+  const progress = progressText(steps);
+  if (steps.some((s) => !s.optional && !s.done)) return { required: true, progress, next, steps, canHide: false };
   if (hidden) return null;
-  return { required: false, title: 'Per completare', progress, next, steps: steps.filter((s) => s.optional && !s.done), canHide: true };
+  return { required: false, progress, next, steps: steps.filter((s) => s.optional && !s.done), canHide: true };
+}
+
+/**
+ * The required steps still open: the box shows them whether hidden or not, so the header doesn't say them again
+ * (troubleOf in lib/nav.ts, #248)
+ */
+export const openRequired = (steps: readonly Step[] | undefined): StepId[] =>
+  (steps ?? []).filter((s) => !s.optional && !s.done).map((s) => s.id);
+
+/**
+ * The guide's last screen says what is still missing, not «Fatto» (#248): the required steps still open, or that
+ * Job Radar is ready (the optional ones may still be open)
+ */
+export function missingText(steps: readonly Step[]): string {
+  const open = steps.filter((s) => !s.optional && !s.done).length;
+  if (!open) return 'Tutto pronto';
+  return open === 1 ? 'Manca ancora un passo' : `Mancano ancora ${open} passi`;
+}
+
+// «Nascondi» on the optional steps, per profile, in this browser only
+const hiddenKey = (profileId: string) => `job-radar:onboarding-hidden:${profileId}`;
+
+/** Whether the optional steps were hidden for this profile (false when the browser keeps nothing) */
+export function stepsHidden(profileId: string): boolean {
+  try {
+    return localStorage.getItem(hiddenKey(profileId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Hides the optional steps for this profile, or shows them again («Mostra di nuovo i primi passi») */
+export function hideSteps(profileId: string, hidden: boolean): void {
+  try {
+    if (hidden) localStorage.setItem(hiddenKey(profileId), '1');
+    else localStorage.removeItem(hiddenKey(profileId));
+  } catch {
+    // storage blocked: as chosen until the page is reloaded
+  }
 }

@@ -1,14 +1,15 @@
 import type { DesktopApp, Profile } from '../api.ts';
-import { SETUP_ORDER, type StepId } from './onboarding.ts';
+import { SETUP_ORDER, setupStepIds, type StepId } from './onboarding.ts';
 import { cvWhere, HOME_HINT, type CloudChoice } from './privacyHints.ts';
 
 // «Primi passi» (#113): right after a profile is created, a short guide through what Job Radar needs, one thing a
-// screen: the CV, the AI (for whoever manages Job Radar), the home address, Telegram, then what is left. Every step
-// can be skipped; «Per iniziare» above the jobs has the same steps in the same order (SETUP_ORDER) and opens the guide
-// at the next one. Plain functions, tested in apps/web/test.
+// screen: the CV, the AI and the sources (for whoever manages Job Radar), the home address, Telegram, then what is
+// still missing. Every step can be skipped («Salta per ora»); the box above the jobs has the same steps in the same
+// order (lib/onboarding.ts), counts them alike and opens the guide at the next one. Plain functions, tested in
+// apps/web/test.
 
-/** The steps with a screen here (the sources are only in Impostazioni), and the last screen */
-export type FirstStepId = Exclude<StepId, 'source'> | 'done';
+/** The steps, each with a screen, and the last screen */
+export type FirstStepId = StepId | 'done';
 
 export interface FirstStep {
   id: FirstStepId;
@@ -27,7 +28,13 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'> & { short: string }> = {
   model: {
     short: "l'AI",
     title: "L'AI che valuta gli annunci",
-    intro: 'Si scarica una volta, poi gira su questo computer, gratis: il CV non esce da qui.',
+    intro: 'Si installa una volta, poi gira su questo computer, gratis: il CV non esce da qui.',
+  },
+  source: {
+    short: 'le fonti',
+    title: 'Dove cercare gli annunci',
+    intro: 'Job Radar cerca gli annunci da solo, più volte al giorno, sui siti accesi in Impostazioni → Fonti degli annunci. '
+      + 'freehire non chiede nessuna chiave.',
   },
   home: {
     short: 'la casa',
@@ -39,17 +46,18 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'> & { short: string }> = {
     title: 'Gli annunci sul telefono',
     intro: 'Job Radar può mandare i migliori annunci nuovi su Telegram, in una chat privata con il suo bot.',
   },
+  // On screen its title says what is still missing (missingText in lib/onboarding.ts)
   done: {
     short: '',
-    title: 'Fatto',
+    title: 'Tutto pronto',
     intro: "Job Radar cerca gli annunci da solo, più volte al giorno, e li trovi in Annunci, valutati dall'AI appena è "
       + 'pronta. Tutto il resto (zone, orari, parole da escludere) si cambia quando vuoi nella scheda Profilo.',
   },
 };
 
 /**
- * The steps, in order: the AI only for whoever manages Job Radar (a member's AI is set up for them), and not for a
- * profile that uses Claude on the internet (nothing to download for it). The CV step says where the CV goes (#168)
+ * The steps, in order: the box's (setupStepIds: the AI and the sources only for whoever manages Job Radar, no AI to
+ * install for a profile on the AI on the internet), then the last screen. The CV step says where the CV goes (#168)
  */
 export function firstSteps(manage: boolean, cloud?: CloudChoice): FirstStep[] {
   return guided(manage, cloud).map((id) => {
@@ -59,11 +67,10 @@ export function firstSteps(manage: boolean, cloud?: CloudChoice): FirstStep[] {
 }
 
 function guided(manage: boolean, cloud?: CloudChoice): FirstStepId[] {
-  const ids = SETUP_ORDER.filter((id): id is Exclude<StepId, 'source'> => id !== 'source' && (id !== 'model' || (manage && !cloud)));
-  return [...ids, 'done'];
+  return [...setupStepIds(manage, Boolean(cloud)), 'done'];
 }
 
-/** The new profile's form says what the guide goes through: «il CV, l'AI, la casa e Telegram» */
+/** The new profile's form says what the guide goes through: «il CV, l'AI, le fonti, la casa e Telegram» */
 export function guideList(manage: boolean): string {
   const names = guided(manage).filter((id) => id !== 'done').map((id) => STEPS[id].short);
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names.join('');
@@ -81,11 +88,17 @@ export function stepIndex(steps: readonly FirstStep[], id: FirstStepId): number 
   return after >= 0 ? after : steps.length - 1;
 }
 
-/** «Passo 2 di 4»: the last screen, «Fatto», isn't counted */
-export function stepLabel(index: number, steps: FirstStep[]): string {
+/**
+ * «Passo 2 di 5», counting the box's steps; on the last screen the box's own «3 di 5 fatti» (`progress`, once known),
+ * else «Riepilogo»
+ */
+export function stepLabel(index: number, steps: FirstStep[], progress?: string): string {
   const counted = steps.filter((s) => s.id !== 'done').length;
-  return index < counted ? `Passo ${index + 1} di ${counted}` : 'Fatto';
+  return index < counted ? `Passo ${index + 1} di ${counted}` : progress ?? 'Riepilogo';
 }
+
+/** The guide's way on: «Avanti» once the step is done (or not known yet), «Salta per ora» while it isn't (#248) */
+export const forwardText = (done: boolean | undefined): string => (done === false ? 'Salta per ora' : 'Avanti');
 
 /** Whether the home address was found, as Profilo and the guide say it (null: no address saved) */
 export function homeText(home: Profile['home'], warning?: string): { ok: boolean; text: string } | null {

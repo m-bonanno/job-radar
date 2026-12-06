@@ -76,10 +76,17 @@ const SETUP_DETAIL: Record<AiSetup, string> = {
   'no-model': "L'AI non è ancora installata: manca il modello che valuta gli annunci. Si scarica da Impostazioni → «Modello AI».",
 };
 
-/** Nothing in progress: when the next search is; none when every source is off (nothing will happen by itself) */
-function idleLine(a: Activity, clock: (iso: string) => string): ActivityLine {
+/** The one who can fix what a member of the household can't (#248) */
+const ASK = 'chi gestisce Job Radar';
+
+/**
+ * Nothing in progress: when the next search is; none when every source is off (nothing will happen by itself: a
+ * member, who can't switch one on, is told whom to ask)
+ */
+function idleLine(a: Activity, clock: (iso: string) => string, manage = true): ActivityLine {
   if (!a.nextSearchAt) {
-    return line('nosource', 'setup', 'Nessuna fonte accesa: non cerco annunci', 'Nessuna fonte accesa', null, false,
+    return line('nosource', 'setup', manage ? 'Nessuna fonte accesa: non cerco annunci' : `Nessuna fonte accesa: chiedi a ${ASK}`,
+      'Nessuna fonte accesa', null, false,
       'Nessuna fonte di annunci è accesa: Job Radar non cerca niente. Si accendono in Impostazioni → «Fonti degli annunci».');
   }
   const next = clock(a.nextSearchAt);
@@ -87,16 +94,21 @@ function idleLine(a: Activity, clock: (iso: string) => string): ActivityLine {
     `Niente in corso. Prossima ricerca alle ${next}.`);
 }
 
+/** The page lost Job Radar: the same words in the strip and in the banner over the page (App.tsx) */
+export const OFFLINE_TEXT = 'Connessione persa: riprovo da solo';
+
 /**
  * Everything happening, most important first, for «Stato». `clock` turns an ISO time into "15:40"; `setup` is what
- * is still to install before the AI works (the status's llm.setup): said first, in place of "the AI doesn't answer".
- * Empty before the first data arrives (nothing to say yet).
+ * is still to install before the AI works (the status's llm.setup): said first, in place of "the AI doesn't answer",
+ * with the header's words («AI da installare»), or for a member (`manage` false) who installs it. Empty before the
+ * first data arrives (nothing to say yet).
  */
 export function activityLines(
   a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string, setup: AiSetup | null = null,
+  manage = true,
 ): ActivityLine[] {
   if (!a) return [];
-  if (!connected) return [line('offline', 'offline', 'Non connesso: riprovo da solo')];
+  if (!connected) return [line('offline', 'offline', OFFLINE_TEXT)];
 
   const lines: ActivityLine[] = [];
   const q = a.queue;
@@ -107,7 +119,9 @@ export function activityLines(
   // Working means it was installed since the status was read: the live queue wins
   if (setup && q.phase !== 'working') {
     const waits = q.ready > 0 ? `: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}` : '';
-    lines.push(line('setup', 'setup', `L'AI non è ancora installata${waits}`, "L'AI non è ancora installata", null, false, SETUP_DETAIL[setup]));
+    lines.push(manage
+      ? line('setup', 'setup', `AI da installare${waits}`, 'AI da installare', null, false, SETUP_DETAIL[setup])
+      : line('setup', 'setup', `L'AI non è ancora pronta: la installa ${ASK}`, 'AI non ancora pronta', null, false, SETUP_DETAIL[setup]));
   } else if (q.phase === 'llm-down') {
     lines.push(line('queue', 'bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
       "L'AI non risponde: riprovo da solo", percent));
@@ -142,22 +156,35 @@ export function activityLines(
       : line('wait:ai', 'paused', `${annunci(w.count)} da riprovare con l'AI alle ${at}`, `${annunci(w.count)} da riprovare: alle ${at}`, null, false,
         `L'AI non è riuscita a valutare ${annunci(w.count)}: riprovo alle ${at}.`));
   }
-  if (!lines.length) lines.push(idleLine(a, clock));
+  if (!lines.length) lines.push(idleLine(a, clock, manage));
   return lines;
 }
 
 /**
  * The strip's line: the most important thing happening (null before the first data). Postings waiting on
- * purpose are normal, not work: «Stato» lists them, the strip says all is up to date meanwhile.
+ * purpose are normal, not work: «Stato» lists them, the strip says all is up to date meanwhile. `manage`: false for a
+ * member of the household, who reads whom to ask about what only whoever manages Job Radar can fix.
  */
 export function activityLine(
   a: Activity | undefined, connected: boolean, labels: Record<string, string>, clock: (iso: string) => string, setup: AiSetup | null = null,
+  manage = true,
 ): ActivityLine | null {
   if (!a) return null;
-  return activityLines(a, connected, labels, clock, setup).find((l) => l.tone !== 'paused') ?? idleLine(a, clock);
+  return activityLines(a, connected, labels, clock, setup, manage).find((l) => l.tone !== 'paused') ?? idleLine(a, clock, manage);
 }
 
 export type AiState = 'setup' | 'down' | 'working' | 'ready';
+
+/**
+ * The AI on this computer as the person reading needs it (#248). What is still to install (the status's llm.setup,
+ * the same for the whole household) counts only while a profile they see has no AI at all (llm.noAi: every profile
+ * for whoever manages Job Radar, their own for a member). When each of those uses the AI on the internet, nobody
+ * waits for the AI here: nothing to install, and nothing "not answering" either.
+ */
+export function aiNeeded(llm: { setup: AiSetup | null; noAi: readonly string[]; healthy: boolean }): { setup: AiSetup | null; healthy: boolean } {
+  if (llm.setup && !llm.noAi.length) return { setup: null, healthy: true };
+  return { setup: llm.setup, healthy: llm.healthy };
+}
 
 /**
  * The AI as «Stato» and its tab show it: still to install, not answering, evaluating postings or ready. `phase` is

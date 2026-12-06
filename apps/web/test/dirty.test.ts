@@ -56,7 +56,19 @@ describe('the dialog that asks', () => {
     const $ = load(renderToStaticMarkup(createElement(ConfirmDialog, { ...LEAVE, onConfirm: () => undefined, onCancel: () => undefined })));
     const dialog = $('dialog');
     assert.equal($(`#${dialog.attr('aria-labelledby')}`).text(), 'Uscire senza salvare?');
-    assert.deepEqual($('button').toArray().map((b) => $(b).text()), ['Esci senza salvare', 'Resta']);
-    assert.ok($('button.danger').text().includes('Esci'));
+    assert.deepEqual($('button').toArray().map((b) => $(b).text()), ['Sì, esci senza salvare', 'Resta']);
+    assert.equal($('button.danger').text(), 'Sì, esci senza salvare');
+  });
+
+  it('keeps red for what can\'t be undone: a question with a harmless answer gets the main colour (#248)', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { ConfirmDialog } = await import('../src/components/ConfirmDialog.tsx');
+    const $ = load(renderToStaticMarkup(createElement(ConfirmDialog, {
+      title: 'Aprire la pagina?', text: 'Si apre nel browser.', confirm: 'Sì, apri', cancel: 'Resta', tone: 'primary',
+      onConfirm: () => undefined, onCancel: () => undefined,
+    })));
+    assert.equal($('button.primary').text(), 'Sì, apri');
+    assert.equal($('button.danger').length, 0);
   });
 });

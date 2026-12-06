@@ -78,7 +78,7 @@ cd job-radar
 ./scripts/start.sh
 ```
 
-Then open http://127.0.0.1:4317 and follow **Per iniziare**. Updating: `./scripts/update.sh`. Telegram, `.env`,
+Then open http://127.0.0.1:4317 and follow **Primi passi**. Updating: `./scripts/update.sh`. Telegram, `.env`,
 backups, the page **from a phone**: [Install and run](docs/install.md#from-a-phone).
 
 ## Try it in two minutes

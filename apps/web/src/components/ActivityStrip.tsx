@@ -21,16 +21,18 @@ function announcement(prev: Activity['queue']['phase'] | undefined, a: Activity,
 /**
  * The strip under the header: what Job Radar is doing in the background, in one line, with a bar while
  * the AI works through a round of postings. Always the same height (the page never moves). A click opens what the
- * line is about, given its id (`onOpen`: «Stato», or where a step is taken); not for a member of the household, who
- * has neither «Stato» nor Impostazioni: then it is only a line to read. `setup`: the AI still to install (llm.setup).
+ * line is about, given its id (`onOpen`; `openName` names that place for screen readers: «Stato», or where a step is
+ * taken); not for a member of the household, who has neither «Stato» nor Impostazioni: then it is only a line to read,
+ * which names who can fix what the member can't (`manage`). `setup`: the AI still to install (llm.setup).
  */
-export function ActivityStrip({ activity, live, setup = null, onOpen }: {
-  activity?: Activity; live: boolean; setup?: AiSetup | null; onOpen?: (line: ActivityLine['id']) => void;
+export function ActivityStrip({ activity, live, setup = null, manage = true, onOpen, openName }: {
+  activity?: Activity; live: boolean; setup?: AiSetup | null; manage?: boolean;
+  onOpen?: (line: ActivityLine['id']) => void; openName?: (line: ActivityLine['id']) => string;
 }) {
-  // "Non connesso" only after the page was connected once (not while it is still opening)
+  // "Connessione persa" only after the page was connected once (not while it is still opening)
   const seen = useRef(false);
   if (activity) seen.current = true;
-  const line: ActivityLine | null = activityLine(activity, live || !seen.current, SOURCE_LABEL, clock, setup);
+  const line: ActivityLine | null = activityLine(activity, live || !seen.current, SOURCE_LABEL, clock, setup, manage);
 
   // The percentage never goes back while the AI works through a round (new postings would make it dip); a
   // "Fatto" 100% isn't held, so work coming back in the same round shows its real progress
@@ -63,7 +65,7 @@ export function ActivityStrip({ activity, live, setup = null, onOpen }: {
       <span className="activity-text">
         <span className="long">{line.text}</span>
         <span className="short">{line.short}</span>
-        {onOpen && <span className="sr-only">, {line.tone === 'setup' ? 'apri Impostazioni' : 'apri Stato'}</span>}
+        {onOpen && <span className="sr-only">, apri {openName?.(line.id) ?? (line.tone === 'setup' ? 'Impostazioni' : 'Stato')}</span>}
       </span>
       {percent !== null && (
         <>

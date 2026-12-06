@@ -16,7 +16,7 @@ export const hasUnsaved = () => owners.size > 0;
 export const LEAVE = {
   title: 'Uscire senza salvare?',
   text: 'Ci sono modifiche non salvate: se esci le perdi.',
-  confirm: 'Esci senza salvare',
+  confirm: 'Sì, esci senza salvare',
   cancel: 'Resta',
 } as const;
 

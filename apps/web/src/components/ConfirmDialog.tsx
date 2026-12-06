@@ -2,16 +2,20 @@ import { useId, useLayoutEffect, useRef } from 'react';
 
 /**
  * A question that needs an answer before going on, in a dialog of the page: the browser's own (window.confirm) is
- * headed by the address and offers only «OK». The safe choice has the focus; Esc is the same as `cancel`.
+ * headed by the address and offers only «OK». The safe choice has the focus; Esc is the same as `cancel`. The yes
+ * reads «Sì, …» like the questions asked in the page; it is red only when it loses something (`tone`, 'danger' unless
+ * said: unsaved edits, stopping Job Radar), else the page's strong button.
  */
 export function ConfirmDialog(props: {
   title: string;
   text?: string;
   confirm: string;
   cancel: string;
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { tone = 'danger' } = props;
   const box = useRef<HTMLDialogElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -36,7 +40,7 @@ export function ConfirmDialog(props: {
       <h2 id={titleId}>{props.title}</h2>
       {props.text && <p>{props.text}</p>}
       <div className="add-row">
-        <button type="button" className="btn danger" onClick={props.onConfirm}>{props.confirm}</button>
+        <button type="button" className={`btn ${tone}`} onClick={props.onConfirm}>{props.confirm}</button>
         <button type="button" className="btn" ref={stay} onClick={props.onCancel}>{props.cancel}</button>
       </div>
     </dialog>

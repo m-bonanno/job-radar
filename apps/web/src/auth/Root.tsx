@@ -24,7 +24,8 @@ export function Root() {
   if (state !== 'unknown' && state.mode === 'household' && !state.user) return <SignIn state={state} onSignedIn={setState} />;
   const user = state === 'unknown' ? null : state.user;
   return (
-    <App person={user} onPerson={(p) => state !== 'unknown' && setState({ ...state, user: p })}
+    <App person={user} thisComputer={state === 'unknown' || state.thisComputer}
+      onPerson={(p) => state !== 'unknown' && setState({ ...state, user: p })}
       onSignOut={() => void api.signOut().then(setState, load)} />
   );
 }

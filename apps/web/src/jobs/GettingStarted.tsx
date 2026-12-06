@@ -1,100 +1,61 @@
-import { useEffect, useId, useState } from 'react';
-import { api, type Profile, type Status } from '../api.ts';
+import { useId, useState } from 'react';
 import type { FirstStepId } from '../lib/firstSteps.ts';
-import { onboardingSteps, onboardingView, type OnboardingState, type Step } from '../lib/onboarding.ts';
+import { onboardingView, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
 
-// «Nascondi» on the optional steps, per profile, in this browser only
-const hiddenKey = (profileId: string) => `job-radar:onboarding-hidden:${profileId}`;
-function isHidden(profileId: string): boolean {
-  try {
-    return localStorage.getItem(hiddenKey(profileId)) === '1';
-  } catch {
-    return false;
-  }
-}
-function hide(profileId: string): void {
-  try {
-    localStorage.setItem(hiddenKey(profileId), '1');
-  } catch {
-    // storage blocked: hidden until the page is reloaded
-  }
-}
-
 /**
- * What a new install still needs before jobs arrive and get a score, shown above the jobs (#159): how many steps are
- * done, one strong button for the next one, and the whole list folded under it. The steps are those of «Primi passi»,
- * in the same order: `onGuide` opens the guide at a step that has a screen there; the others (the sources, the
- * Telegram switch) open their section. Once the required steps are done, the optional ones still open stay as
- * «Per completare», until done or hidden. `inGuide`: the guide's last screen, with the list open.
+ * «Primi passi» above the jobs (#159): what a new install still needs before jobs arrive and get a score, how many
+ * steps are done, one strong button for the next one, and the whole list folded under it. The steps are the guide's,
+ * in the same order and counted alike (hooks/useOnboarding.ts): `onGuide` opens the guide at a step it can do; the
+ * others (the sources, the Telegram switch) open their section. Once the required steps are done, the optional ones
+ * still open stay until done or hidden; hidden, «Mostra di nuovo i primi passi» at the bottom of the page brings them
+ * back. `inGuide`: the guide's last screen, which has its own title, with the list open.
  */
 export function GettingStarted(props: {
-  profile: Profile; status: Status | undefined; go: Go; manage: boolean; onGuide?: (step: FirstStepId) => void; inGuide?: boolean;
+  steps: Step[] | undefined;
+  go: Go;
+  onGuide?: (step: FirstStepId) => void;
+  inGuide?: boolean;
+  /** The optional steps were hidden («Nascondi»), and how to hide them or show them again */
+  hidden?: boolean;
+  onHide?: (hidden: boolean) => void;
 }) {
-  const { profile, status, go, manage, onGuide, inGuide } = props;
+  const { steps, go, onGuide, inGuide, hidden = false, onHide } = props;
   const headId = useId();
-  // The AI on this computer: a model chosen, or Ollama not answering (undefined: not known yet)
-  const [ai, setAi] = useState<Pick<OnboardingState, 'model' | 'ollamaOff'>>();
-  // Hidden in this session (also when the browser keeps nothing), by profile
-  const [hiddenNow, setHiddenNow] = useState<string[]>([]);
+  // Hidden a moment ago, on this page: one line says where they went, with «Annulla»
+  const [justHid, setJustHid] = useState(false);
 
-  // Asked again when the AI's state changes (a model downloaded or chosen), and when the page is back in front: Ollama
-  // installed or opened in another window doesn't change that state yet. A member has no model step.
-  useEffect(() => {
-    if (!manage) {
-      setAi({ model: true });
-      return;
-    }
-    // A failed ask keeps what was known (nothing, the first time: no box)
-    const ask = () => api.models()
-      .then((m) => setAi({ model: m.current !== null, ollamaOff: m.off ? (m.answered ? 'open' : 'install') : undefined }))
-      .catch(() => undefined);
-    const back = () => {
-      if (document.visibilityState === 'visible') void ask();
-    };
-    void ask();
-    window.addEventListener('focus', back);
-    document.addEventListener('visibilitychange', back);
-    return () => {
-      window.removeEventListener('focus', back);
-      document.removeEventListener('visibilitychange', back);
-    };
-  }, [status?.llm.healthy, manage]);
-
-  if (!status || ai === undefined) return null;
-  const steps = onboardingSteps({
-    ...ai,
-    cloudAi: status.cloudAi.some((c) => c.profileId === profile.id),
-    source: status.sources.some((s) => s.enabled),
-    cv: profile.cvFiles.length > 0,
-    home: Boolean(profile.home?.address),
-    telegram: {
-      token: status.telegram.token,
-      configured: status.telegram.configured,
-      ownChat: Boolean(profile.notify.chatId),
-      on: profile.notify.telegram,
-    },
-  }, manage);
-  const view = onboardingView(steps, hiddenNow.includes(profile.id) || isHidden(profile.id));
+  if (!steps) return null;
+  if (hidden && justHid && onHide) {
+    return (
+      <p className="gs-hidden muted small" role="status">
+        Primi passi nascosti: «Mostra di nuovo i primi passi», in fondo alla pagina, li riporta qui.{' '}
+        <button type="button" className="link" onClick={() => onHide(false)}>Annulla</button>
+      </p>
+    );
+  }
+  const view = onboardingView(steps, hidden);
   if (!view) return null;
 
   const open = (step: Step) => {
-    if (step.guide && step.id !== 'source' && onGuide) onGuide(step.id);
+    if (step.guide && onGuide) onGuide(step.id);
     else go(step.tab, step.section);
   };
   const { next } = view;
 
   return (
-    <section className={`getting-started ${view.required ? '' : 'later'}`} aria-labelledby={headId}>
-      <div className="gs-head">
-        <h2 id={headId}>{view.title} <span className="gs-progress">· {view.progress}</span></h2>
-        {view.canHide && (
-          <button type="button" className="link small" onClick={() => {
-            hide(profile.id);
-            setHiddenNow((ids) => [...ids, profile.id]);
-          }}>Nascondi</button>
-        )}
-      </div>
+    <section className={`getting-started ${view.required ? '' : 'later'}`} aria-labelledby={inGuide ? undefined : headId}>
+      {!inGuide && (
+        <div className="gs-head">
+          <h2 id={headId}>{SETUP_TITLE} <span className="gs-progress">· {view.progress}</span></h2>
+          {view.canHide && onHide && (
+            <button type="button" className="link small" onClick={() => {
+              setJustHid(true);
+              onHide(true);
+            }}>Nascondi</button>
+          )}
+        </div>
+      )}
       {!view.required && <p className="muted small">Job Radar è pronto. Questi passi sono facoltativi.</p>}
       <div className="gs-next">
         <button type="button" className="btn primary" onClick={() => open(next)}>{next.text}</button>

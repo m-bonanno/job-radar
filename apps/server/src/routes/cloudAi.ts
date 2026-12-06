@@ -15,7 +15,7 @@ import { getProfile, listProfiles } from '../profiles.ts';
 import { canSee } from '../tenancy.ts';
 import { open, seal } from '../secretBox.ts';
 
-const NO_HOUSEHOLD_KEY = 'Chi amministra Job Radar non ha messo una chiave di casa, o non la concede a questo profilo';
+const NO_HOUSEHOLD_KEY = 'Chi gestisce Job Radar non ha messo una chiave di casa, o non la concede a questo profilo';
 const CHANGED = 'Mentre controllavo la chiave il profilo è cambiato (di chi è, o la chiave di casa): riprova';
 
 /** A key checked with its company: undefined when it works, else why not (Italian), with the status to answer */
