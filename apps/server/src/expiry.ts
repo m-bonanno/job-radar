@@ -42,8 +42,11 @@ export interface ExpiryRun {
   error?: string;
   /** ClicLavoro Veneto's offers, when it was asked about some: read, said closed, no usable page, why it stopped */
   cliclavoro?: { asked: number; closed: number; failed: number; error?: string };
-  /** Adzuna's saved postings, when it was asked about some: asked, still listed, no longer found, no answer, why it stopped */
-  adzuna?: { asked: number; listed: number; missing: number; failed: number; error?: string };
+  /**
+   * Adzuna's saved postings, when it was asked about some: asked, still listed, no longer found (and which, «title»
+   * (company), for the log), no answer, why it stopped
+   */
+  adzuna?: { asked: number; listed: number; missing: number; gone: string[]; failed: number; error?: string };
 }
 
 type OfferState = (rif: string) => Promise<'open' | 'closed'>;
@@ -123,7 +126,8 @@ export async function checkExpiry(
   const az = run.adzuna;
   if (az) {
     log(`[expiry] Adzuna asked about ${az.asked} saved postings (${az.listed} still listed, ${az.missing} no longer found`
-      + `${az.failed ? `, ${az.failed} not answered` : ''})${az.error ? `; stopped: ${az.error}` : ''}`);
+      + `${az.failed ? `, ${az.failed} not answered` : ''})${az.gone.length ? `; no longer found: ${az.gone.join(', ')}` : ''}`
+      + `${az.error ? `; stopped: ${az.error}` : ''}`);
   }
   const cc = run.cliclavoro;
   if (cc) {
@@ -175,7 +179,7 @@ async function checkOffers(due: { id: string; sourceId: string }[], askOffer: Of
  * slow down, down or out of reach stops the rest until the next run.
  */
 async function checkListed(due: PostingToCheck[], askListed: ListedState, stamp: string) {
-  const run: NonNullable<ExpiryRun['adzuna']> = { asked: 0, listed: 0, missing: 0, failed: 0 };
+  const run: NonNullable<ExpiryRun['adzuna']> = { asked: 0, listed: 0, missing: 0, gone: [], failed: 0 };
   for (const c of due) {
     let answer;
     try {
@@ -196,7 +200,11 @@ async function checkListed(due: PostingToCheck[], askListed: ListedState, stamp:
     }
     run.asked++;
     if (answer === 'listed') run.listed++;
-    if (answer === 'missing') run.missing++;
+    if (answer === 'missing') {
+      run.missing++;
+      // Which one, so the log says it (the title and company as Adzuna gave them: nothing of the profile's)
+      run.gone.push(`«${c.title}»${c.company ? ` (${c.company})` : ''}`);
+    }
     saveOpenCheck(c.id, { listed: answer === 'unknown' ? undefined : answer === 'listed' }, stamp);
   }
   return run;

@@ -84,7 +84,7 @@ describe('Adzuna\'s saved postings, asked about once a day', () => {
     answers.set('104', 'refused');
     const r = await run(start);
     assert.deepEqual([...asked].sort(), ['101', '102', '103', '104']);
-    assert.deepEqual(r.adzuna, { asked: 3, listed: 1, missing: 1, failed: 1 });
+    assert.deepEqual(r.adzuna, { asked: 3, listed: 1, missing: 1, gone: ['«Impiegato/a 102» (Ditta 102)'], failed: 1 });
     assert.deepEqual(check(kept.id), { source: 'adzuna', listedAt: iso(start), missingSince: null });
     assert.deepEqual(check(gone.id), { source: 'adzuna', listedAt: null, missingSince: iso(start) });
     // Nothing concluded, a refusal: nothing to say on the card
