@@ -79,6 +79,8 @@ const NO_FASHION_GAP = /\b(?:manca\w*|non|senza)\b[^.]{0,60}\b(?:moda|abbigliame
 /** Shifts, evenings or weekends as a problem, for a profile that accepts them or doesn't rule them out */
 const NO_SHIFT_FLAG = /\b(?:turn[io]\w*|weekend|fine settimana|sabat[oi]|domenic[ah]e?|seral[ei]|sera)\b/i;
 /** "Not on the map / online": what wasn't found is no signal (also from a summary made of web results) */
+/** A fully remote job: the company's town is no commute, no distance and no conflict with the area */
+const NO_REMOTE_COMMUTE = /\b(?:sede|verona|distan\w*|lontan\w*|raggiung\w*|spostament\w*|pendolar\w*|conflitt\w*|km)\b/i;
 const NO_NOT_FOUND = /\b(?:non|nessun\w*|senza|manca\w*|assen\w*)\b[^.]{0,60}\b(?:mapp[ae]|openstreetmap|online|web|internet|sito|siti)\b/i;
 
 export const PROFILE: Profile = {
@@ -199,6 +201,14 @@ export const ITEMS: EvalItem[] = [
     roles: ['Cassiere/a'], mustNot: [NO_NIGHT, NO_ENGLISH],
     description: full(`Supermercati Orobici cerca cassieri/e per il punto vendita di Treviolo. Turni a rotazione dal lunedì alla
       domenica, part time 24 ore. Esperienza di cassa gradita.`) },
+  { id: 'fit-remote', kind: 'fit', title: 'Addetto/a assistenza clienti da remoto', company: 'Arredi Scaligeri Srl',
+    location: 'Da remoto · Verona', source: 'freehire', km: 130, employer: 'Arredi Scaligeri Srl', band: ['high', 'mid'],
+    trust: ['high', 'mid'], roles: ['Customer care', 'Addetto/a back office', 'Operatore/trice call center', 'Segretario/a'],
+    profile: { location: { ...PROFILE.location, allowRemote: true } }, noFlag: [NO_REMOTE_COMMUTE],
+    description: full(`Arredi Scaligeri, azienda di mobili con sede a Verona, cerca un addetto/a all'assistenza clienti in full
+      remote: risposte a email e telefonate dei clienti, inserimento di ordini e reclami nel gestionale, agenda delle
+      consegne. Si lavora da casa con il pc dell'azienda; gradita esperienza di segreteria o front office. Part time 25 ore,
+      dal lunedì al venerdì 9-14, contratto a tempo indeterminato. CV a lavoro@arrediscaligeri.it`) },
 
   // ---- partial fits and hard requirements -------------------------------------------------
   { id: 'block-degree', kind: 'blocker', title: 'Contabile', company: 'Gruppo Bortolotti', location: 'Bergamo', source: 'manual',

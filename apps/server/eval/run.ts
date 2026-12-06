@@ -111,6 +111,9 @@ const LINT: { name: string; re: RegExp; in: Part[] }[] = [
     re: /\b(?:non|nessun\w*|senza|manca\w*|assen\w*)\b[^.]{0,60}\b(?:mapp[ae]|openstreetmap|osm|online|web|internet|wikipedia|altr[ei] (?:annunci|pubblicazioni))\b|reperibil\w* online|irreperibil/i },
   // An excerpt is the job site's cut, not a problem of the posting
   { name: 'estratto', re: /estratt/i, in: ['redFlags'] },
+  // A gap is a problem, never a reason (shown with a tick next to the same gap as a warning)
+  { name: 'mancanza tra i motivi', in: ['reasons'],
+    re: /^\s*(?:manca(?:no)?|non (?:ha|possiede))\b|\bnon (?:corrispond|coincid|soddisf|possied)\w*/i },
 ];
 
 /** What the AI wrote that it must not: the global rules and the item's own */
