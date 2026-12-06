@@ -73,9 +73,11 @@ enters straight away, as before.
   Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what
   is running).
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role (not one's own: another admin
-  does it), «Togli il PIN» when someone forgot theirs (asked first; their devices sign in again; they can choose a new
-  one in «Il tuo PIN»), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni profilo», which lists
-  every profile by name only. A profile given to someone else, or left by a person removed, goes back to the AI on
+  does it; making someone manage Job Radar asks first, saying what they will see and change), «Togli il PIN» when
+  someone forgot theirs (asked first; their devices sign in again; they can choose a new one in «Il tuo PIN»), «Togli»
+  someone (asked first, saying they won't come in again and that their profiles stay, nobody's, back on the AI on
+  this computer), and «Di chi è ogni profilo», which lists every profile by name only. Each row says how its action
+  went next to its buttons. A profile given to someone else, or left by a person removed, goes back to the AI on
   this computer if it used one on the internet (its own key is deleted; the household's stays): giving it away asks
   first. Two people can't have the same name.
 - **A person who doesn't manage Job Radar** reads, where a step is someone else's (Telegram's bot, the AI not
@@ -378,7 +380,7 @@ posting is listed and sent once).
   computer was off for more than 6 hours a message says from when to when. A whole day of silence means the radar
   is stopped.
 - **Technical problems** (a source or the AI not working, backups, disk space) go to a chat of their own, «Avvisi
-  tecnici a» in Impostazioni → Telegram, usually the private chat with the bot of whoever installed it; without one
+  tecnici» in Impostazioni → Telegram, usually the private chat with the bot of whoever manages Job Radar; without one
   they show only on Stato. The channel with the postings hears only when alerts stop (not while the AI is still to
   install: there were no alerts yet): «Il radar è fermo da 26 ore:
   chi l'ha installato è stato avvisato.»
@@ -395,23 +397,39 @@ otherwise; it marks the section being read. The sections: Modello AI (download a
 tra annunci», the small optional model that picks the rated postings most like each new one by what they say; before
 any model is there, «Consigliato» comes first with «Scarica il consigliato · 6,6 GB» and the others wait under «Altri
 modelli»; while Ollama doesn't answer, how to open it, or install it, on this computer's system, with «Riprova», and
-it asks again by itself when you come back to the page; «Elimina» asks first, since the model must be downloaded
-again), Fonti degli annunci (freehire first, as it needs no key; ClicLavoro Veneto's switch, for profiles living near
-Veneto; the others' keys and switches, Adzuna's frequency),
+it asks again by itself when you come back to the page; «Togli» on a model asks first, since it must be downloaded
+again; the advice says to pick «Leggero» when each posting takes more than a minute; each model's messages show in
+its row), Fonti degli annunci (every source one block alike: its name, what it is, the switch «Cerca su …» and, for
+Jooble and Adzuna, the key under it; freehire first, as it needs no key; ClicLavoro Veneto for profiles living near
+Veneto; switching a source off keeps its key, one in the `.env` file too, and a source without its key waits for it;
+Adzuna's frequency under «Altre opzioni di Adzuna»; LinkedIn's risk in an amber box, its switch «Cerca anche su
+LinkedIn (a tuo rischio)»),
 Telegram (without a bot, how to make one with @BotFather in five numbered steps; with one, «Ora collega la tua chat»
-to the profile; a channel and «Avvisi tecnici a» folded under «Altre opzioni»), then the optional ones: AI su internet
-(below), Informazioni sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the
-address to open from a phone and its warnings), with sign-in at home Persone
+to the profile while a profile has nowhere for its alerts; a channel and «Avvisi tecnici» folded under «Altre
+opzioni»), then the optional ones: AI su internet (below), Aziende (the Brave key, and under «Altre opzioni di Brave
+Search» when to search a company again and searching the companies found before the key, shown only while there are
+some), Autobus (below), Dal telefono (whether a phone on the same Wi-Fi can come in now, «Accesso dal telefono:
+aperto» or «chiuso», the address to open from a phone and its warnings, and «Come fare con Tailscale», the guide's
+steps in a few Italian words with the link to the guide), with sign-in at home Persone
 ([above](#several-people-at-home-chi-sei); in the desktop app's window always, where «Accendi «Più persone in
 casa»» turns sign-in on and «Torna a una persona sola», asked first, turns it off: the people stay for next time,
 Job Radar restarts and the page loads again by itself), in the desktop app's window App sul computer («Avvia con il computer»,
-as the app says, «Apri la cartella dei dati», whose `.env` explains the advanced settings in Italian, and «Spegni Job
-Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme). In the desktop app Dal telefono
-names no settings: «Apri al telefono» with a password of at least 10 characters opens it to the same Wi-Fi (the
-phone asks for that password once), «Cambia la password» and «Chiudi l'accesso dal telefono» change it again; Job
-Radar restarts for a few seconds and the page comes back by itself (only from the computer itself). A key set here wins over the `.env` file and is never
-shown again; ids that aren't secret (Adzuna's App ID, Telegram's chats) stay visible. A good result's message fades
-after a while; an error stays until the next try.
+as the app says, «Apri la cartella dei dati», whose `.env` explains the advanced settings in Italian, the way to the
+copies in Stato, and «Spegni Job Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme).
+In the desktop app Dal telefono names no settings: «Apri al telefono» with a password of at least 10 characters
+(«Mostra» shows it) opens it to the same Wi-Fi (the phone asks for that password once), «Cambia la password» and
+«Chiudi l'accesso dal telefono» (asked first) change it again; Job Radar restarts for a few seconds and the page
+comes back by itself (only from the computer itself).
+
+A key set here wins over the `.env` file and is never shown again: once set it takes one line, where it is
+(«salvata in Job Radar», or «presa dal file delle impostazioni (.env)»), «Cambia» and «Togli». «Togli» asks first,
+with what it costs («Togliere il token? Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.»). A bot
+token is asked of Telegram when it is saved: one Telegram turns down isn't saved, and the line says «Collegato al bot
+@nome». A source's key is tried at its next search, never by a search just to try it («Chiave salvata: la proverò
+alla prossima ricerca.»); then its line says how that search went («Jooble risponde», or «Jooble rifiuta la chiave:
+controlla di averla copiata intera.»). Ids that aren't secret (Adzuna's App ID, Telegram's chats) stay visible; the
+chats the bot found are named as people know them («Mario (chat privata)»). A good result's message fades after a
+while; an error stays until the next try. On a phone the small links («Cambia · Togli») are as tall as a button.
 
 **Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
 the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its
@@ -420,8 +438,8 @@ company, area and licence, «non più aggiornato» when its company stopped upda
 and companies abroad aren't listed; if the town's buses are missing, their company hasn't published them in the
 catalogue) and press «Usa gli orari scelti»: they are
 downloaded and read in the background, and the page, the strip under the header and Stato say how far it is. Then
-the page says which timetable is in use and until when; they are checked once a week by themselves, «Aggiorna ora»
-does it at once, and «Non usare più» removes them (asked first). A timetable imported by hand is named as
+the page says which timetable is in use and until when; they are checked once a week by themselves, «Aggiorna gli
+orari» does it at once, and «Togli gli orari» removes them (asked first). A timetable imported by hand is named as
 such: the ones chosen here replace it.
 
 **Impostazioni → «AI su internet»** holds an optional household key for Claude and one for DeepSeek, paid with the
@@ -430,21 +448,26 @@ its company is Chinese and its servers are in China; each profile sees the whole
 them, «Quali profili possono usarla» (or «usarle») lists every profile by name, with «la sta usando» (or which one it
 uses) next to those that chose one; one leave covers both keys. Allowing a profile only offers the keys in its
 Profilo: each profile still chooses, and until then its CV stays on this computer. Unticking a profile that uses a
-key, or «Rimuovi» on a key, puts the profiles that used it back on the AI on this computer (the confirmation names
-them).
+key, or «Togli» on a key, puts the profiles that used it back on the AI on this computer (the confirmation names
+them). Each key says how its action went under it, the list of profiles under the list.
 
 **Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where
 it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», and the error as it came folded under «Dettagli
 tecnici»), what is still to do («Da completare»), what is happening now, today and the last 7 days, each source
-with how many fitting postings it brought in the last 7 days and its next search, the AI, Telegram, the backups
-(in the desktop app with «Apri la cartella delle copie»), the updates, the free limits. «Da completare» holds
+with how many fitting postings it brought in the last 7 days and its next search (a source switched off reads
+«Spenta», with or without its key; one without its key, «Manca la chiave»), the AI (with its speed: over a minute a
+posting it reads «Lento: circa 75 secondi per annuncio.» with «Prova un modello più leggero»), Telegram, the backups
+(«Ultima copia: oggi alle 3:00 · 7 copie, nella cartella dei dati (data/backups)», how to go back to one in a few
+words with the link to the guide, and in the desktop app «Apri la cartella delle copie»), the updates, the free
+limits. When nothing is wrong or still to do, a green box says «Tutto funziona», with the last search, the AI and the
+alerts in a few words («Ultima ricerca 5 min fa · AI pronta · avvisi attivi»). «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
 source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
 a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
 file, so that step has no button (in the desktop app's window «Cambiala» goes to Dal telefono; from another device
-the step says to change it on the computer); and a newer Job Radar («È uscita la versione…», «Aggiorna» goes to
-«Aggiornamenti»), which is no breakdown, so «Tutto funziona» still shows with it. Elsewhere too a failed action
+the step says to change it on the computer); and a newer Job Radar («È uscita la versione…», «Come aggiornare» goes
+to «Aggiornamenti»), which is no breakdown, so «Tutto funziona» still shows with it. Elsewhere too a failed action
 says what happened in plain words, with the error as it came under «Dettagli tecnici»: a test message Telegram
 refused, a letter the AI didn't write, a posting the AI couldn't score («L'AI non è riuscita a valutare questo
 annuncio. Riprovo domani…»).
@@ -454,10 +477,11 @@ missing, its button opens where it is set. Start here when something seems off; 
 
 **Stato → «Aggiornamenti»** says whether this is the newest Job Radar: once a day it asks GitHub the number of the
 latest release ([Privacy](privacy.md)). When a newer one is out it says when it came out, links «Cosa cambia» (the
-release notes) and says how to update: the command `./scripts/update.sh` with Docker; in the desktop app the
+release notes) and says how to update: with Docker «Come aggiornare» and the command `./scripts/update.sh`, with
+«Copia il comando»; in the desktop app the
 **«Aggiorna ora»** button, which downloads the new version, installs it and starts Job Radar again (the page shows
 how far it is, «Scarico la nuova versione…», and loads again by itself; if it can't, it says why and links the
-download page); else the guide ([Install → Updating](install.md#updating)) or the download page. On Mondays the technical warnings chat («Avvisi tecnici a») hears of it too, once; without that chat, the
+download page); else the guide ([Install → Updating](install.md#updating)) or the download page. On Mondays the technical warnings chat («Avvisi tecnici») hears of it too, once; without that chat, the
 weekly summary gets one line saying the page Stato tells whoever installed Job Radar how to update it. After a month
 without updating, it becomes a problem in «Cosa non funziona».
 

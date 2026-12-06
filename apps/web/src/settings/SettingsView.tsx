@@ -4,6 +4,10 @@ import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type DesktopApp, type Person, type SettingSource, type SettingsUpdate,
   type TelegramChat,
 } from '../api.ts';
+import {
+  botNote, chatLabel, type Ending, KEY_SAVED, KEYS_SAVED, type KeyNote, keySearchNote, phoneAccessLine, REMOVE, type RemoveAsk,
+  TAILSCALE_STEPS, tokenSaved, whereText,
+} from '../lib/settingsPage.ts';
 import { BusSettings } from './BusSettings.tsx';
 import { DesktopAppSettings, HouseholdSwitch, PhoneAccess } from './DesktopApp.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
@@ -18,13 +22,6 @@ import { PHONE_GUIDE_URL } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
 import { settingsIndex, type Go } from '../lib/sections.ts';
 
-/** «qui», «nel file .env», or both when the parts of a key come from different places */
-function whereText(sources: SettingSource[]): string {
-  if (sources.every((s) => s === 'env')) return 'nel file .env';
-  if (sources.every((s) => s === 'app')) return 'qui';
-  return 'qui e nel file .env';
-}
-
 interface SecretInput {
   /** Its name: read by screen readers, shown when there are two, and in «Manca: …» */
   label: string;
@@ -35,41 +32,63 @@ interface SecretInput {
 }
 
 /**
- * A secret, or a pair of them like Adzuna's. Once set it takes one line: where it is set (never its value)
- * and «Cambia». The explanation and the inputs show only while it is missing or being changed.
+ * A secret, or a pair of them like Adzuna's. Once set it takes one line: where it is set (never its value), «Cambia»
+ * and «Togli», which asks first with what it costs (#248); under it how the key last worked (`note`). The explanation
+ * and the inputs show only while it is missing or being changed.
  */
-function SecretField(props: {
+export function SecretField(props: {
   label: string;
   hint: ReactNode;
   inputs: SecretInput[];
-  /** «impostata» (la chiave), «impostato» (il token), «impostate» (le chiavi): the messages agree with it */
-  setWord?: string;
+  /** «salvata» (la chiave), «salvato» (il token), «salvate» (le chiavi): the words agree with it */
+  ending?: Ending;
   /** What is set, when it can be named without its value (the channel's title) */
   value?: string;
-  /** One value per input. undefined: left as it is; '': removed from the app (the .env one is used again) */
-  onSave: (values: (string | undefined)[]) => Promise<void>;
+  /** How it last worked, under its line: the bot's name, a source's last search */
+  note?: KeyNote | null;
+  /** Asked before it is removed from the app */
+  remove: RemoveAsk;
+  /**
+   * One value per input. undefined: left as it is; '': removed from the app (the .env one is used again). The message
+   * once saved, when it has more to say than «Salvata.»
+   */
+  onSave: (values: (string | undefined)[]) => Promise<string | void>;
   /** Other ways to fill it in, under the inputs (the channels found): `pick` saves those values */
   more?: (pick: (values: string[]) => void, busy: boolean) => ReactNode;
 }) {
-  const { label, hint, inputs, setWord = 'impostata', value, onSave, more } = props;
-  const ending = setWord.slice(-1); // a, o, e: «Salvata.», «Salvato.», «Salvate.»
+  const { label, hint, inputs, ending = 'a', value, note, remove, onSave, more } = props;
   const empty = () => inputs.map(() => '');
   const [values, setValues] = useState(empty);
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const save = useAction(6000);
   const hintId = useId();
   const set = inputs.every((i) => i.source);
   const missing = inputs.filter((i) => !i.source);
   const pair = inputs.length > 1;
+  const inApp = inputs.some((i) => i.source === 'app');
   // Saved or cancelled, the inputs give way to one line: the focus goes to its «Cambia»
   const change = useReturnFocus(!(set && !open));
+  const togli = useReturnFocus(asking);
 
   const submit = (next: (string | undefined)[], done: string) => void save.run(async () => {
-    await onSave(next);
+    const said = await onSave(next);
     setValues(empty());
     setOpen(false);
-    return done;
+    setAsking(false);
+    return said || done;
   });
+  const removing = asking && (
+    <div className="add-row confirm">
+      <span>{remove.question}</span>
+      <button type="button" className="btn danger" disabled={save.busy}
+        onClick={() => submit(inputs.map((i) => (i.source === 'app' ? '' : undefined)), remove.done)}>{remove.confirm}</button>
+      <button type="button" className="btn ghost" autoFocus disabled={save.busy} onClick={() => setAsking(false)}>Annulla</button>
+    </div>
+  );
+  const askRemove = inApp && !asking && (
+    <button type="button" className="link" ref={togli} aria-label={`Togli: ${label}`} onClick={() => setAsking(true)}>Togli</button>
+  );
 
   if (set && !open) {
     return (
@@ -77,10 +96,13 @@ function SecretField(props: {
         <p className="key-line">
           <span className="key-label">{label}</span>
           {value && <b>{value}</b>}
-          <span className="home-status ok">{setWord} {whereText(inputs.map((i) => i.source))}</span>
+          <span className="home-status ok">{whereText(inputs.map((i) => i.source), ending)}</span>
           <span aria-hidden="true">·</span>
           <button type="button" className="link" ref={change} aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</button>
+          {askRemove && <><span aria-hidden="true">·</span>{askRemove}</>}
         </p>
+        {note && <small className={`status-text ${note.tone}`}>{note.text}</small>}
+        {removing}
         <StatusText msg={save.msg} />
       </div>
     );
@@ -101,9 +123,9 @@ function SecretField(props: {
   const buttons = (
     <>
       <button type="submit" className="btn" disabled={save.busy || values.every((v) => !v.trim())}>Salva</button>
-      {inputs.some((i) => i.source === 'app') && (
-        <button type="button" className="btn ghost" disabled={save.busy}
-          onClick={() => submit(inputs.map((i) => (i.source === 'app' ? '' : undefined)), `Rimoss${ending}.`)}>Rimuovi</button>
+      {/* Changing a key: «Togli» is on its line; half a pair set in the app can still be taken away here */}
+      {!open && inApp && !asking && (
+        <button type="button" className="btn ghost" disabled={save.busy} onClick={() => setAsking(true)}>Togli</button>
       )}
       {open && (
         <button type="button" className="btn ghost" disabled={save.busy} onClick={() => {
@@ -113,6 +135,7 @@ function SecretField(props: {
       )}
     </>
   );
+  const saved = ending === 'e' ? 'Salvate.' : ending === 'o' ? 'Salvato.' : 'Salvata.';
   return (
     <div className="field">
       <span>{label}</span>
@@ -122,13 +145,57 @@ function SecretField(props: {
       )}
       <form className={pair ? 'stack key-form' : 'add-row'} onSubmit={(e) => {
         e.preventDefault();
-        submit(values.map((v) => v.trim() || undefined), `Salvat${ending}.`);
+        submit(values.map((v) => v.trim() || undefined), saved);
       }}>
         {fields}
         {pair ? <div className="add-row">{buttons}</div> : buttons}
       </form>
-      {more?.((picked) => submit(picked, `Salvat${ending}.`), save.busy)}
+      {removing}
+      {more?.((picked) => submit(picked, saved), save.busy)}
       <StatusText msg={save.msg} />
+    </div>
+  );
+}
+
+/**
+ * One source of postings (#248): its name, what it is, the switch «Cerca su …» and, for one that needs a key, the key
+ * under it. Every source is switched on and off the same way: off keeps its key. `needsKey`: the key is still missing,
+ * so the switch waits for it
+ */
+export function SourceSetting(props: {
+  name: string;
+  hint: ReactNode;
+  /** A risk to accept before switching it on (LinkedIn): amber, not an ordinary hint */
+  caution?: boolean;
+  switchLabel: string;
+  on: boolean;
+  needsKey?: boolean;
+  /** It keeps a key while off: said when it is switched off */
+  keeps?: string;
+  onSwitch: (on: boolean) => Promise<unknown>;
+  children?: ReactNode;
+}) {
+  const { name, hint, caution, switchLabel, on, needsKey = false, keeps, onSwitch, children } = props;
+  const toggle = useAction(6000);
+  const hintId = useId();
+  return (
+    <div className="field source-setting">
+      <span className="source-name">{name}</span>
+      {caution ? <p className="caution" id={hintId}>{hint}</p> : <small className="hint" id={hintId}>{hint}</small>}
+      <label className="check">
+        <input type="checkbox" checked={on && !needsKey} disabled={toggle.busy || needsKey} aria-describedby={hintId}
+          onChange={(e) => {
+            const want = e.target.checked;
+            void toggle.run(async () => {
+              await onSwitch(want);
+              return want ? `Job Radar cerca su ${name}.` : `${name} spento${keeps ? `: ${keeps}` : ''}.`;
+            });
+          }} />
+        {switchLabel}
+      </label>
+      {needsKey && <small className="hint">Si accende quando c&apos;è la chiave, qui sotto.</small>}
+      <StatusText msg={toggle.msg} />
+      {children}
     </div>
   );
 }
@@ -209,7 +276,8 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
     const t = window.setInterval(() => void load(), 3000);
     return () => window.clearInterval(t);
   }, [running]);
-  if (!plan) return null;
+  // Nothing left to search again, and nothing running: no button that only says so
+  if (!plan || (!plan.running && SCOPES.every((s) => plan.counts[s.id] === 0))) return null;
   const n = Math.min(plan.counts[scope], plan.left);
   return (
     <fieldset className="field" aria-describedby={hintId}>
@@ -227,7 +295,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
       ))}
       {plan.counts[scope] > plan.left && <small className="hint">Ne cerco {plan.left}, quelle rimaste questa settimana: le altre dalla prossima.</small>}
       <div>
-        <button type="button" className="btn primary" disabled={run.busy || n === 0 || plan.running !== null}
+        <button type="button" className="btn" disabled={run.busy || n === 0 || plan.running !== null}
           onClick={() => void run.run(async () => {
             const { started } = await api.startCompanyRefresh(scope);
             void load();
@@ -264,10 +332,9 @@ function useTelegramChats(enabled: boolean) {
   return { chats: enabled ? chats : undefined, reload };
 }
 
-/** Keys and switches: the AI model, job sources, Telegram, companies */
 /**
- * `me`: who is signed in (AUTH_MODE=household; then «Persone» is here too), null without sign-in; in the desktop app's
- * window «Persone» is there anyway, to turn sign-in on
+ * Keys and switches: the AI model, job sources, Telegram, companies. `me`: who is signed in (AUTH_MODE=household; then
+ * «Persone» is here too), null without sign-in; in the desktop app's window «Persone» is there anyway, to turn sign-in on
  */
 export function SettingsView(props: {
   lanUrls: string[]; onChanged: () => void; go: Go; me?: Person | null; desktop?: DesktopApp | null;
@@ -277,9 +344,6 @@ export function SettingsView(props: {
   const desktop = inAppWindow() ? (props.desktop ?? null) : null;
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
-  const freehire = useAction(6000);
-  const cliclavoro = useAction(6000);
-  const linkedin = useAction(6000);
   const braveMonths = useAction(6000);
   const braveId = useId();
   const { chats, reload: reloadChats } = useTelegramChats(Boolean(settings?.telegram.token));
@@ -289,17 +353,23 @@ export function SettingsView(props: {
   }, []);
 
   const update = async (patch: SettingsUpdate) => {
-    setSettings(await api.saveSettings(patch));
+    const next = await api.saveSettings(patch);
+    setSettings(next);
     onChanged();
+    return next;
   };
 
   if (error) return <p className="status-text bad">{error}</p>;
   if (!settings) return <p className="empty">Caricamento…</p>;
+  const { jooble, adzuna, telegram } = settings;
+  const adzunaSet = Boolean(adzuna.appId && adzuna.appKey);
+  const phoneOpen = desktop ? desktop.phone : lanUrls.length > 0;
+  const phoneLine = phoneAccessLine(phoneOpen);
 
   return (
     <div className="indexed">
     <SectionIndex entries={settingsIndex(Boolean(props.me), Boolean(desktop))} label="Sezioni di Impostazioni" />
-    <section className="page" aria-label="Impostazioni">
+    <section className="page settings-page" aria-label="Impostazioni">
       <div className="section" id="modello">
         <h2>Modello AI</h2>
         <ModelSettings />
@@ -308,102 +378,83 @@ export function SettingsView(props: {
       <div className="section" id="fonti">
         <h2>Fonti degli annunci</h2>
         {/* The one that needs no key first: the others are optional */}
-        <div className="field">
-          <span>freehire</span>
-          <small className="hint">
-            Raccoglie gli annunci dalle pagine «lavora con noi» delle aziende. Gratuito e senza chiave, per uso
+        <SourceSetting name="freehire" switchLabel="Cerca su freehire" on={settings.freehire.enabled}
+          hint={<>Raccoglie gli annunci dalle pagine «lavora con noi» delle aziende. Gratuito e senza chiave, per uso
             personale (<a href="https://freehire.me/terms" target="_blank" rel="noreferrer">termini</a>). Gli annunci che
-            freehire prende da LinkedIn sono esclusi.
-          </small>
-          <label className="check">
-            <input type="checkbox" checked={settings.freehire.enabled} disabled={freehire.busy}
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                void freehire.run(async () => {
-                  await update({ freehireEnabled: enabled });
-                  return enabled ? 'freehire attivato.' : 'freehire spento.';
-                });
-              }} />
-            Cerca su freehire
-          </label>
-          <StatusText msg={freehire.msg} />
-        </div>
-        <div className="field">
-          <span>ClicLavoro Veneto</span>
-          <small className="hint">
-            Le offerte dei Centri per l&apos;Impiego del Veneto, dal portale della Regione: senza chiave, per uso personale
+            freehire prende da LinkedIn sono esclusi.</>}
+          onSwitch={(on) => update({ freehireEnabled: on })} />
+        <SourceSetting name="ClicLavoro Veneto" switchLabel="Cerca su ClicLavoro Veneto" on={settings.cliclavoro.enabled}
+          hint={<>Le offerte dei Centri per l&apos;Impiego del Veneto, dal portale della Regione: senza chiave, per uso personale
             citando la fonte (<a href="https://www.cliclavoroveneto.it/note-legali" target="_blank" rel="noreferrer">note
             legali</a>). Cerca solo per i profili che abitano in Veneto o vicino. Per candidarti serve entrare nel portale
-            (SPID).
-          </small>
-          <label className="check">
-            <input type="checkbox" checked={settings.cliclavoro.enabled} disabled={cliclavoro.busy}
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                void cliclavoro.run(async () => {
-                  await update({ cliclavoroEnabled: enabled });
-                  return enabled ? 'ClicLavoro Veneto attivato.' : 'ClicLavoro Veneto spento.';
-                });
-              }} />
-            Cerca su ClicLavoro Veneto
-          </label>
-          <StatusText msg={cliclavoro.msg} />
-        </div>
-        <SecretField label="Chiave Jooble (facoltativa)"
-          inputs={[{ label: 'Chiave Jooble', placeholder: 'Incolla la chiave', source: settings.jooble.source }]}
-          hint={<>Gratuita: chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>. Jooble raccoglie gli annunci di molti siti.</>}
-          onSave={([key]) => update({ joobleKey: key })} />
-        <SecretField label="Chiavi Adzuna (facoltative)" setWord="impostate"
-          inputs={[
-            { label: 'App ID', placeholder: "Incolla l'App ID", source: settings.adzuna.appId, secret: false },
-            { label: 'App Key', placeholder: "Incolla l'App Key", source: settings.adzuna.appKey },
-          ]}
-          hint={<>Adzuna è un altro aggregatore di annunci. Le chiavi sono gratuite per la ricerca di lavoro personale: le
-            trovi su <a href="https://developer.adzuna.com/signup" target="_blank" rel="noreferrer">developer.adzuna.com</a>{' '}
-            (servono App ID e App Key). Il limite gratuito è stretto, quindi Job Radar cerca su Adzuna meno spesso. Adzuna
-            chiede di mostrare un link al suo sito vicino ai suoi annunci: Job Radar lo fa da solo.</>}
-          onSave={([appId, appKey]) => {
-            const patch: SettingsUpdate = {};
-            if (appId !== undefined) patch.adzunaAppId = appId;
-            if (appKey !== undefined) patch.adzunaAppKey = appKey;
-            return update(patch);
-          }} />
-        {settings.adzuna.appId && settings.adzuna.appKey && (
-          <AdzunaFrequency minHours={settings.adzuna.minHours} everyHours={settings.adzuna.everyHours}
-            onSave={(h) => update({ adzunaEveryHours: h })} />
-        )}
-        <div className="field">
-          <span>LinkedIn</span>
-          <small className="hint">
-            Legge le pagine pubbliche degli annunci di LinkedIn, piano e poche volte all'ora. I termini di LinkedIn non
-            permettono la lettura automatica: attivalo solo se accetti questo rischio, per uso personale.
-          </small>
-          <label className="check">
-            <input type="checkbox" checked={settings.linkedin.enabled} disabled={linkedin.busy}
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                void linkedin.run(async () => {
-                  await update({ linkedinEnabled: enabled });
-                  return enabled ? 'LinkedIn attivato.' : 'LinkedIn spento.';
-                });
-              }} />
-            Cerca anche su LinkedIn
-          </label>
-          <StatusText msg={linkedin.msg} />
-        </div>
+            (SPID).</>}
+          onSwitch={(on) => update({ cliclavoroEnabled: on })} />
+        <SourceSetting name="Jooble" switchLabel="Cerca su Jooble" on={jooble.enabled} needsKey={!jooble.source}
+          keeps="la chiave resta salvata, per quando lo riaccendi"
+          hint="Jooble raccoglie gli annunci di molti siti. Serve una chiave, gratuita."
+          onSwitch={(on) => update({ joobleEnabled: on })}>
+          <SecretField label="Chiave Jooble" remove={REMOVE.jooble}
+            inputs={[{ label: 'Chiave Jooble', placeholder: 'Incolla la chiave', source: jooble.source }]}
+            note={keySearchNote('Jooble', jooble.lastSearch, jooble.enabled)}
+            hint={<>Chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>:
+              arriva per email.</>}
+            onSave={async ([key]) => {
+              await update({ joobleKey: key });
+              return key ? KEY_SAVED : undefined;
+            }} />
+        </SourceSetting>
+        <SourceSetting name="Adzuna" switchLabel="Cerca su Adzuna" on={adzuna.enabled} needsKey={!adzunaSet}
+          keeps="le chiavi restano salvate, per quando lo riaccendi"
+          hint={<>Un altro aggregatore di annunci. Le chiavi sono gratuite per la ricerca di lavoro personale. Il limite
+            gratuito è stretto, quindi Job Radar cerca su Adzuna meno spesso. Adzuna chiede di mostrare un link al suo sito
+            vicino ai suoi annunci: Job Radar lo fa da solo.</>}
+          onSwitch={(on) => update({ adzunaEnabled: on })}>
+          <SecretField label="Chiavi Adzuna" ending="e" remove={REMOVE.adzuna}
+            inputs={[
+              { label: 'App ID', placeholder: "Incolla l'App ID", source: adzuna.appId, secret: false },
+              { label: 'App Key', placeholder: "Incolla l'App Key", source: adzuna.appKey },
+            ]}
+            note={keySearchNote('Adzuna', adzuna.lastSearch, adzuna.enabled)}
+            hint={<>Le trovi su <a href="https://developer.adzuna.com/signup" target="_blank" rel="noreferrer">developer.adzuna.com</a>{' '}
+              (servono App ID e App Key).</>}
+            onSave={async ([appId, appKey]) => {
+              const patch: SettingsUpdate = {};
+              if (appId !== undefined) patch.adzunaAppId = appId;
+              if (appKey !== undefined) patch.adzunaAppKey = appKey;
+              const next = await update(patch);
+              return next.adzuna.appId && next.adzuna.appKey && (appId || appKey) ? KEYS_SAVED : undefined;
+            }} />
+          {adzunaSet && (
+            <details className="more-options">
+              <summary>Altre opzioni di Adzuna</summary>
+              <div className="stack">
+                <AdzunaFrequency minHours={adzuna.minHours} everyHours={adzuna.everyHours}
+                  onSave={async (h) => {
+                    await update({ adzunaEveryHours: h });
+                  }} />
+              </div>
+            </details>
+          )}
+        </SourceSetting>
+        <SourceSetting name="LinkedIn" switchLabel="Cerca anche su LinkedIn (a tuo rischio)" on={settings.linkedin.enabled} caution
+          hint={<>Legge le pagine pubbliche degli annunci di LinkedIn, piano e poche volte all&apos;ora. I termini di LinkedIn
+            non permettono la lettura automatica: attivalo solo se accetti questo rischio, per uso personale.</>}
+          onSwitch={(on) => update({ linkedinEnabled: on })} />
       </div>
 
       <div className="section" id="telegram">
         <h2>Telegram</h2>
-        {settings.telegram.token ? (
+        {telegram.token ? (
           <div className="stack">
             <p className="hint">
-              Il bot è pronto. Ognuno collega la sua chat privata con il bot dal proprio profilo: gli annunci migliori
-              arrivano lì.
+              Ognuno collega la sua chat privata con il bot dal proprio profilo, in Avvisi: gli annunci migliori arrivano lì.
             </p>
-            <div>
-              <button type="button" className="btn primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</button>
-            </div>
+            {/* Only while a profile still has nowhere for its alerts */}
+            {telegram.toLink && !telegram.botRefused && (
+              <div>
+                <button type="button" className="btn primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="stack">
@@ -420,43 +471,47 @@ export function SettingsView(props: {
                 BotFather risponde con il token, una riga come <code>123456789:AAE…</code>: copiala. Se Telegram è solo sul
                 telefono, inoltra quel messaggio a «Messaggi salvati» e aprilo su questo computer da web.telegram.org.
               </li>
-              <li>Incollala qui sotto, in «Token del bot», e premi «Salva».</li>
+              <li>Incollala qui sotto, in «Token del bot», e premi «Salva»: Job Radar la controlla subito con Telegram.</li>
               <li>Poi ognuno collega la sua chat dal proprio profilo, in Avvisi e promemoria.</li>
             </ol>
           </div>
         )}
-        <SecretField label="Token del bot" setWord="impostato"
-          inputs={[{ label: 'Token del bot', placeholder: '123456789:AAE…', source: settings.telegram.token }]}
-          hint="Lo dà @BotFather quando crei il bot." onSave={([token]) => update({ telegramToken: token })} />
+        <SecretField label="Token del bot" ending="o" remove={REMOVE.token} note={botNote(telegram)}
+          inputs={[{ label: 'Token del bot', placeholder: '123456789:AAE…', source: telegram.token }]}
+          hint="Lo dà @BotFather quando crei il bot."
+          onSave={async ([token]) => {
+            const next = await update({ telegramToken: token });
+            return token ? tokenSaved(next.telegram.bot) : undefined;
+          }} />
         {/* A channel for everyone, and where technical problems go: optional, so folded (open once one is set) */}
-        <details className="more-options" open={Boolean(settings.telegram.chatId || settings.telegram.warnChatId) || undefined}>
+        <details className="more-options" open={Boolean(telegram.chatId || telegram.warnChatId) || undefined}>
           <summary>Altre opzioni: un canale, gli avvisi tecnici</summary>
           <div className="stack">
             <p className="hint">
               Invece della chat privata, gli annunci possono andare in un canale: crea un canale, aggiungi il bot come
               amministratore, poi sceglilo qui sotto. Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
             </p>
-            <SecretField label="Canale" setWord="impostato" value={chats?.find((c) => c.current)?.title}
-              inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: settings.telegram.chatId, secret: false }]}
+            <SecretField label="Canale" ending="o" remove={REMOVE.channel} value={chats?.find((c) => c.current)?.title}
+              inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: telegram.chatId, secret: false }]}
               hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
               onSave={async ([id]) => {
                 await update({ telegramChatId: id });
                 reloadChats();
               }}
-              more={settings.telegram.token
+              more={telegram.token
                 ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
                 : undefined} />
-            <SecretField label="Avvisi tecnici a" value={chats?.find((c) => c.warnings)?.title}
-              inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: settings.telegram.warnChatId, secret: false }]}
-              hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l'AI ferma, il disco quasi pieno, il computer
-                rimasto spento. Di solito è la chat privata con il bot di chi ha installato Job Radar: apri il bot su Telegram,
-                premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella pagina Stato. Sul
-                canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
+            <SecretField label="Avvisi tecnici" remove={REMOVE.warnings} value={chats?.find((c) => c.warnings)?.title}
+              inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: telegram.warnChatId, secret: false }]}
+              hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l&apos;AI ferma, il disco quasi pieno, il
+                computer rimasto spento. Di solito è la chat privata con il bot di chi gestisce Job Radar: apri il bot su
+                Telegram, premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella
+                pagina Stato. Sul canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
               onSave={async ([id]) => {
                 await update({ telegramWarnChatId: id });
                 reloadChats();
               }}
-              more={settings.telegram.token
+              more={telegram.token
                 ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
                 : undefined} />
           </div>
@@ -470,44 +525,53 @@ export function SettingsView(props: {
       </div>
 
       <div className="section" id="aziende">
-        <h2>Informazioni sulle aziende</h2>
+        <h2>Aziende</h2>
         <p className="hint">
-          Per ogni azienda Job Radar cerca il suo sito (dall'email o dai link dell'annuncio) e la pagina di Wikipedia;
-          per gli annunci adatti l'AI scrive in una riga chi è. Esce solo il nome dell'azienda.
+          Per ogni azienda Job Radar cerca il suo sito (dall&apos;email o dai link dell&apos;annuncio) e la pagina di
+          Wikipedia; per gli annunci adatti l&apos;AI scrive in una riga chi è. Esce solo il nome dell&apos;azienda.
         </p>
-        <SecretField label="Chiave Brave Search (facoltativa)"
+        <SecretField label="Chiave Brave Search (facoltativa)" remove={REMOVE.brave}
           inputs={[{ label: 'Chiave Brave Search', placeholder: 'Incolla la chiave', source: settings.brave.source }]}
           hint={<>Aggiunge una ricerca sul web per le aziende degli annunci adatti, utile per le piccole aziende. Chiedila su{' '}
             <a href="https://brave.com/search/api/" target="_blank" rel="noreferrer">brave.com/search/api</a>: ogni mese
             ci sono 5 $ di credito gratuito (circa 1000 ricerche, serve una carta). Job Radar ne usa al massimo 900 al mese,
             distribuite sulle settimane.</>}
-          onSave={([key]) => update({ braveKey: key })} />
+          onSave={async ([key]) => {
+            await update({ braveKey: key });
+            return key ? 'Chiave salvata: la userò per le prossime aziende da cercare.' : undefined;
+          }} />
+        {/* Rarely needed: folded */}
         {settings.brave.source && (
-          <div className="field">
-            <label htmlFor={braveId}>Cerca di nuovo un'azienda su Brave dopo</label>
-            <select id={braveId} className="fit" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
-              aria-describedby={`${braveId}-hint`}
-              onChange={(e) => {
-                const months = Number(e.target.value);
-                void braveMonths.run(async () => {
-                  await update({ braveRefreshMonths: months });
-                  return 'Salvato.';
-                });
-              }}>
-              <option value={1}>1 mese</option>
-              <option value={3}>3 mesi (consigliato)</option>
-              <option value={6}>6 mesi</option>
-              <option value={12}>1 anno</option>
-              <option value={0}>Mai</option>
-            </select>
-            <small className="hint" id={`${braveId}-hint`}>
-              Ogni 30 giorni il «chi è» si aggiorna dal sito dell'azienda e da Wikipedia, gratis; Brave solo dopo questo
-              tempo. Intanto quello che ha trovato resta nel riassunto.
-            </small>
-            <StatusText msg={braveMonths.msg} />
-          </div>
+          <details className="more-options">
+            <summary>Altre opzioni di Brave Search</summary>
+            <div className="stack">
+              <div className="field">
+                <label htmlFor={braveId}>Cerca di nuovo un&apos;azienda su Brave dopo</label>
+                <select id={braveId} className="fit" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
+                  aria-describedby={`${braveId}-hint`}
+                  onChange={(e) => {
+                    const months = Number(e.target.value);
+                    void braveMonths.run(async () => {
+                      await update({ braveRefreshMonths: months });
+                      return 'Salvato.';
+                    });
+                  }}>
+                  <option value={1}>1 mese</option>
+                  <option value={3}>3 mesi (consigliato)</option>
+                  <option value={6}>6 mesi</option>
+                  <option value={12}>1 anno</option>
+                  <option value={0}>Mai</option>
+                </select>
+                <small className="hint" id={`${braveId}-hint`}>
+                  Ogni 30 giorni il «chi è» si aggiorna dal sito dell&apos;azienda e da Wikipedia, gratis; Brave solo dopo
+                  questo tempo. Intanto quello che ha trovato resta nel riassunto.
+                </small>
+                <StatusText msg={braveMonths.msg} />
+              </div>
+              <CompanyRefresh monthly={settings.brave.monthly} />
+            </div>
+          </details>
         )}
-        {settings.brave.source && <CompanyRefresh monthly={settings.brave.monthly} />}
       </div>
 
       <div className="section" id="autobus">
@@ -517,33 +581,44 @@ export function SettingsView(props: {
 
       <div className="section" id="telefono">
         <h2>Dal telefono</h2>
+        <p className="small phone-state"><span className={`dot ${phoneLine.tone}`} aria-hidden="true" /> {phoneLine.text}</p>
         {lanUrls.length ? (
           <>
             <p className="hint">
               Con il telefono collegato allo stesso Wi-Fi di questo computer, apri{' '}
-              {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password scritta
-              {desktop ? ' scelta qui sotto' : ' in UI_PASSWORD'} (il nome utente non conta). Puoi aggiungerlo alla schermata
-              Home dal menu del browser.
+              {lanUrls.map((u, i) => <span key={u}>{i > 0 && ' oppure '}<b>{u}</b></span>)}: chiede la password
+              {desktop ? ' scelta qui sotto' : ' di casa (UI_PASSWORD nel file .env)'} (il nome utente non conta). Puoi
+              aggiungerlo alla schermata Home dal menu del browser.
             </p>
             <p className="caution">
-              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, come spiega{' '}
-              <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a> (in inglese).
+              Sul Wi-Fi password e annunci viaggiano in chiaro: meglio Tailscale, qui sotto.
             </p>
           </>
         ) : desktop ? (
           <p className="hint">
-            Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
-            dispositivi lo raggiungono (<a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a>, in
-            inglese). In alternativa, sullo stesso Wi-Fi di questo computer, apri Job Radar al telefono con una password.
+            Il modo consigliato è Tailscale: il telefono apre Job Radar in modo sicuro (HTTPS), anche fuori casa, e solo i
+            tuoi dispositivi lo raggiungono. In alternativa, sullo stesso Wi-Fi di questo computer, apri Job Radar al
+            telefono con una password, qui sotto.
           </p>
         ) : (
           <p className="hint">
-            Il modo consigliato è Tailscale: il telefono apre Job Radar in HTTPS, anche fuori casa, e solo i tuoi
-            dispositivi lo raggiungono. In alternativa, sullo stesso Wi-Fi, serve HOST=0.0.0.0 e una password in
-            UI_PASSWORD nel file .env. Lo spiega <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">la guida</a>{' '}
-            (in inglese).
+            Il modo consigliato è Tailscale: il telefono apre Job Radar in modo sicuro (HTTPS), anche fuori casa, e solo i
+            tuoi dispositivi lo raggiungono. In alternativa, sullo stesso Wi-Fi, Job Radar va aperto alla rete di casa
+            (HOST=0.0.0.0 nel file .env) con una password di casa (UI_PASSWORD), poi riavviato.
           </p>
         )}
+        <details className="more-options">
+          <summary>Come fare con Tailscale</summary>
+          <div className="stack">
+            <ol className="install-steps">
+              {TAILSCALE_STEPS.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+            <p className="hint">
+              I passi esatti, con i comandi da scrivere, sono nella{' '}
+              <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">guida</a> (in inglese).
+            </p>
+          </div>
+        </details>
         {desktop && <PhoneAccess desktop={desktop} />}
       </div>
 
@@ -554,15 +629,13 @@ export function SettingsView(props: {
         </div>
       )}
 
-      {desktop && <DesktopAppSettings desktop={desktop} />}
+      {desktop && <DesktopAppSettings desktop={desktop} go={go} />}
 
       <ThemeChoice />
     </section>
     </div>
   );
 }
-
-const CHAT_KIND: Record<string, string> = { channel: 'canale', private: 'chat privata' };
 
 /** Chats the bot was added to or written in: one tap saves the chat's id (`inUse`: the one set in this field) */
 function FoundChats(props: {
@@ -582,9 +655,10 @@ function FoundChats(props: {
         <ul className="found-chats">
           {chats.map((c) => (
             <li key={c.id}>
-              <span>{c.title} <small className="muted">({CHAT_KIND[c.type] ?? 'gruppo'} {c.id})</small></span>
+              {/* Who it is, as people know it; the number only on hover, for whoever compares it with Telegram */}
+              <span title={c.id}>{chatLabel(c)}</span>
               {inUse(c) ? <span className="muted small">in uso</span> : (
-                <button type="button" className="btn" disabled={busy} onClick={() => onPick(c.id)}>Usa questa</button>
+                <button type="button" className="btn" disabled={busy} aria-label={`Usa ${chatLabel(c)}`} onClick={() => onPick(c.id)}>Usa questa</button>
               )}
             </li>
           ))}

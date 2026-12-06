@@ -23,7 +23,7 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
     (`answered`: installed, so now closed) and the system Job Radar runs on (`os`; none in a container or WSL, whose
     host may be another system). Modello AI then shows how to open Ollama, or how to install it: a link to its
     download page (opened by the person, never fetched by the app) or, on Linux, its install command to copy; then
-    «Riprova», and «Annulla il download» for a download that was running. «Scarica», «Usa questo» and «Elimina»
+    «Riprova», and «Annulla il download» for a download that was running. «Scarica», «Usa questo» and «Togli»
     answer 503.
 - **Models** (Impostazioni → Modello AI, `models.ts`): Qwen3.5 only, as the prompt relies on its chat template with
   thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5) and «Preciso» (9B Q8), downloaded from Hugging Face,

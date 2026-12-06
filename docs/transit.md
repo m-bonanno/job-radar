@@ -28,7 +28,7 @@ so one can change between feeds). The import runs in the background, with its pr
 header, in Stato and in Impostazioni; if it fails, the timetable in use stays. Every 6 hours the app checks: once a
 week the chosen feeds are asked for again (with their ETag: only a newer version is downloaded) and read again, so
 the kinds of day follow the calendar; when a home moves (or a new profile gets one), they are read again from the
-files kept here. «Aggiorna ora» does it at once; «Non usare più» deletes the files and the timetable made from them.
+files kept here. «Aggiorna gli orari» does it at once; «Togli gli orari» (asked first) deletes the files and the timetable made from them.
 A timetable imported by hand (below) is never touched by the weekly check; choosing feeds replaces it, and the page
 says so first.
 
