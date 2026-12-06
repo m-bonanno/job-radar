@@ -113,8 +113,9 @@ unless it says hybrid), «Italia» or «Estero · Spagna» (a foreign country th
 also «Italia», «Europa» or «Tutto il mondo»: an Italian town needs no tag), and «Annuncio in inglese» (or in German,
 French or Spanish) when the posting is written in it, a hint that the job needs it. Each explains itself on hover;
 «Dettagli» lists them as «Dove», «Paese» and «Lingua dell'annuncio». It stays short: the roles the AI matched are written under the title only when the title doesn't say them
-already (all of them are in «Dettagli»); the pay is one figure, the take-home estimate when there is one («~1.420
-€/mese netti»), with the gross pay in its tooltip and in «Dettagli»; «Affidabile» or «Azienda non indicata» sits by
+already (all of them are in «Dettagli»); the pay is the take-home estimate when there is one («~1.420
+€/mese netti»), then the yearly gross as it is quoted in Italy («RAL ~24.000 €», «~» when estimated from the CCNL;
+none when the posting states a net figure), each explained in its tooltip and in «Dettagli»; «Affidabile» or «Azienda non indicata» sits by
 the source and the date; the stars share the line of the buttons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or
 once the posting was opened from its card (as under a Telegram alert); on an application, «Non era una
 candidatura» puts it back among the postings (the way an application ends is «A che punto è» → «Non è andata»).
