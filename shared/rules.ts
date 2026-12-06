@@ -53,7 +53,7 @@ export const DIGEST_NO_AI_MAX = 8;
 export const QUIET_DAY_HOUR = 20;
 /** Something arrives on Telegram every day: told where alerts are set up and in the test message */
 export const SILENCE_HINT =
-  "Se per un giorno intero non arriva niente, il radar è fermo: controlla che il computer dove gira sia acceso, o avvisa chi l'ha installato.";
+  "Se per un giorno intero non arriva niente, il radar è fermo: controlla che il computer dove gira sia acceso, o avvisa chi gestisce Job Radar.";
 /** Window for counting other postings by the same company */
 export const COMPANY_WINDOW_DAYS = 21;
 

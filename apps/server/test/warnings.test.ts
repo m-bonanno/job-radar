@@ -80,7 +80,7 @@ describe('alerts stopped', () => {
 
     await tellStopped(start + 26 * HOUR);
     assert.deepEqual(chats(before), [CHANNEL, OWN_CHANNEL]);
-    for (const m of since(before)) assert.equal(m.text, "⚠️ Il radar è fermo da 26 ore: chi l'ha installato è stato avvisato.");
+    for (const m of since(before)) assert.equal(m.text, "⚠️ Il radar è fermo da 26 ore: chi gestisce Job Radar è stato avvisato.");
     await tellStopped(start + 28 * HOUR);
     assert.equal(sent.length, before + 2, 'once per stop');
   });
@@ -100,7 +100,7 @@ describe('alerts stopped', () => {
     const before = sent.length;
     await tellStopped(Date.now() + 30 * HOUR);
     assert.deepEqual(chats(before), [CHANNEL, OWN_CHANNEL]);
-    assert.equal(sent.at(-1)!.text, "⚠️ Il radar è fermo da 30 ore: avvisa chi l'ha installato.");
+    assert.equal(sent.at(-1)!.text, "⚠️ Il radar è fermo da 30 ore: avvisa chi gestisce Job Radar.");
     await tellStopped(Date.now());
   });
 
@@ -143,7 +143,7 @@ describe('the weekly summary', () => {
     for (const id of ['anna', 'bruno']) db.setSetting(db.profileKey('weekly', id), '');
     const before = sent.length;
     await sendWeekly(day);
-    assert.match(sent.at(-1)!.text, /\n⚠️ Il radar è fermo da 30 ore: chi l'ha installato è stato avvisato\.$/);
+    assert.match(sent.at(-1)!.text, /\n⚠️ Il radar è fermo da 30 ore: chi gestisce Job Radar è stato avvisato\.$/);
     assert.equal(sent.length, before + 2);
   });
 });

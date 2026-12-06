@@ -220,7 +220,7 @@ export async function tellUpdate(chatId: string | undefined, now = new Date()): 
 export function weeklyUpdateLine(): string | undefined {
   const status = updateStatus();
   if (!status.enabled || !status.newer) return undefined;
-  return `🆕 È disponibile Job Radar ${esc(status.latest!.version)}: la pagina Stato dice a chi l'ha installato come aggiornarlo.`;
+  return `🆕 È disponibile Job Radar ${esc(status.latest!.version)}: la pagina Stato dice a chi gestisce Job Radar come aggiornarlo.`;
 }
 
 // ---- «Aggiorna ora» in the desktop app (#113) -------------------------------------------------------------------
