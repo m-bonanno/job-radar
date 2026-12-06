@@ -133,6 +133,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `taste.ts` | What the ratings taught: checks ratings, writes the summary with the AI (the user's own items kept), picks what the taste question reads (the examples by meaning when the comparing model is there), the inbox following it (`retaste`) |
 | `facts.ts` | Pay, CCNL, contract, hours, perks read from the posting |
 | `filters.ts` | The profile's rule filters |
+| `workTags.ts` | A card's fixed tags (#212): how the job is done (the posting's facts, the source's «Da remoto»), Italy or abroad (from the place), the posting's language (from its words, as the SQL function `jr_lang`) |
 | `company.ts` | Company check: OpenStreetMap, its other postings, the branch near a named place |
 | `about.ts` | Who the employer is: website, Wikipedia, Brave, the AI's summary |
 | `site.ts` | The employer's own domain from the posting's email or links (no network) |
@@ -182,7 +183,7 @@ the demo on invented data.
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`), the index of a long page's sections (`SectionIndex.tsx`, Impostazioni), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library) |
-| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation |
+| `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), a card's fixed tags and the place next to them (`workTags.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation |
 | `styles/` | Plain CSS: `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--pill-h`), `base.css`, `app.css` (one `.count`, one tag shape and one toggle height for every page; `test/styles.test.ts` keeps them so) |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

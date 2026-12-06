@@ -10,7 +10,7 @@ const match = (m: Partial<Match>): Match => ({
   firstSeenAt: '2026-11-21T10:00:00Z', applyBy: null, closedAt: null, status: 'scored', filterReason: null, score: 82, track: 'main',
   reasons: ['Anna ha già gestito un centralino'], redFlags: [], error: null, userState: 'new', application: null,
   notifiedAt: null, trust: 75, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi & Figli srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null, companyPostings: 1, telegramMessageId: null,
-  retryAfter: null, roles: [], facts: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null,
+  retryAfter: null, roles: [], facts: null, workMode: null, country: null, language: null, pay: null, distanceKm: null, distancePrecise: false, workAddress: null,
   workSource: 'area', workArea: null, busMinutes: null, busApprox: false, busWalk: false, partTime: false, excerpt: false, rating: null, tasteShift: 0, tasteNote: '', ...m,
 });
 

@@ -196,3 +196,21 @@ describe('alerts past 1000 postings', () => {
     assert.ok(!db.profilesWithDeferredAlerts().includes('cap'));
   });
 });
+
+// The fixed tags of a card (#212), worked out as the list is read: the language from the description (jr_lang)
+describe('how and where a job is done, and its language, on each match', () => {
+  it('come with the list and with one match', () => {
+    const remote = seed('tags', { location: 'Da remoto · Spain', facts: { workMode: null } });
+    const english = 'We are looking for an engineer to join our team. You will work with the product team and build the '
+      + 'services of the company. Your skills: experience with the cloud, and the will to learn with us.';
+    db.db.prepare('UPDATE jobs SET description = ? WHERE id = ?').run(english, remote);
+    const office = seed('tags', { location: 'Borgonuovo (XX)', facts: { workMode: 'sede' } });
+    const byId = new Map(db.listMatches('tags').map((m) => [m.jobId, m]));
+    assert.deepEqual(
+      [byId.get(remote)?.workMode, byId.get(remote)?.country, byId.get(remote)?.language],
+      ['remoto', 'Spagna', 'en'],
+    );
+    assert.deepEqual([byId.get(office)?.workMode, byId.get(office)?.country, byId.get(office)?.language], ['sede', null, null]);
+    assert.equal(db.getMatch(remote, 'tags')?.language, 'en');
+  });
+});

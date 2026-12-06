@@ -246,6 +246,18 @@ export interface Match {
   roles: string[];
   /** Details read off the posting by the LLM (pay, CCNL, contract…), null until extracted */
   facts: JobFacts | null;
+  /**
+   * How the job is done, for the card's tag (#212): «Ibrido» when the posting says so, else remote when the source
+   * lists it so, else what the posting says (workTags.ts); null when nobody says
+   */
+  workMode: WorkMode | null;
+  /**
+   * Where the employer is, for the card's tag (#212): a foreign country the location names («Spagna»); for a remote
+   * job also «Italia», «Europa» or «Tutto il mondo». Null when the location doesn't say (an Italian town needs no tag)
+   */
+  country: string | null;
+  /** The language the posting is written in when it isn't Italian (#212); null for Italian or a text too short to tell */
+  language: PostingLanguage | null;
   /** Pay to show (from the posting or estimated from the CCNL), null when unknown; computed by payView() */
   pay: PayView | null;
   /** Straight-line distance from the candidate's home, null when unknown (no home, remote, place not found) */
@@ -451,6 +463,8 @@ export interface PayAmount {
 export type ContractKind =
   | 'indeterminato' | 'determinato' | 'apprendistato' | 'stage' | 'somministrazione' | 'collaborazione' | 'partita-iva';
 export type WorkMode = 'sede' | 'ibrido' | 'remoto';
+/** The language a posting is written in when it isn't Italian (#212) */
+export type PostingLanguage = 'en' | 'de' | 'fr' | 'es';
 
 /** Details stated in a posting, read once per job by the local LLM (null / empty = not stated) */
 export interface JobFacts {

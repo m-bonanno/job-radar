@@ -4,6 +4,7 @@ import {
 } from '../../../../shared/rules.ts';
 import { payRank, payView } from '../../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../../shared/types.ts';
+import { postingLanguage } from '../workTags.ts';
 
 // The list rules of the web UI (shared/rules.ts) as SQL functions, so the archive is filtered, sorted and
 // paged here exactly as the UI filters the other lists (matchView.ts)
@@ -45,6 +46,8 @@ export function registerFunctions(db: DatabaseSync): void {
     work_lat, work_address, company_found, company_lat, company_address, company, posting_lat, posting_address,
     branch_found, branch_lat, branch_address,
   })) ? 1 : 0));
+  // The language of a posting (#212), so a list carries two letters and not every description
+  db.function('jr_lang', { deterministic: true }, (description) => postingLanguage(textOf(description)));
   db.function('jr_pay_written', { deterministic: true }, (salary, facts) =>
     (writesPay({ salary: textOf(salary), facts: factsOf(facts) }) ? 1 : 0));
   // The number «Stipendio più alto prima» sorts by: what the card's pay chip works out (payRank), NULL without one

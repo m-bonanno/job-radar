@@ -291,6 +291,12 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .expired-tag { background: var(--bad-soft); color: var(--bad); }
 .deadline-tag { background: var(--accent-soft); color: var(--accent); }
 .source-tag, .fact-tag { font-weight: var(--fw-medium); background: var(--panel-2); color: var(--muted); }
+/* How and where the job is done, and the posting's language (#212): fixed tags after the place, the same shape, outlined */
+.card-facts .tip.work-tag {
+  display: inline-block; margin-left: var(--s2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.5;
+  padding: 0 7px; border-radius: var(--radius-sm); border: 1px solid var(--control-border); color: var(--text); white-space: nowrap;
+}
+.card-facts > .tip.work-tag:first-child { margin-left: 0; }
 /* A source that asks for a link back (Adzuna): the same tag with an arrow, underlined on hover */
 a.source-tag { text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
 a.source-tag:hover { text-decoration: underline; color: var(--text); }
