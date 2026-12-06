@@ -136,7 +136,7 @@ To change the schema, or to update stored rows once:
 | 20 | what each rated posting says, as numbers, to find the rated postings most like a new one |
 | 21 | part-time read again: in a description only a week of hours counts, not a shift or a course |
 | 22 | whether a source still lists a posting: when it last did, and since when it no longer does |
-| 23 | a staffing agency read as the employer is the publisher: its lookups leave the posting, judged again |
+| 23 | a staffing agency read as the employer is the publisher: the lookups made for it leave the posting |
 
 <!-- end generated:migrations -->
 

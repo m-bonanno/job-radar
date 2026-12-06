@@ -135,9 +135,12 @@ say which kind it is («Dettagli» says it too); «tramite Atlas» for another p
 of the known ones (or calling itself «agenzia per il lavoro» or «ApL») that signs the posting is never taken for the
 employer, even when the AI reads it so: it reads «Azienda non indicata · tramite l'agenzia …», isn't counted by
 «Azienda indicata», its office and website aren't looked up as the employer's, and the AI judges the posting as any
-agency's. The exception is the agency's own staff: a title such as «Recruiter», «Selezionatore/trice del personale» or
-«Consulente per il lavoro» names the agency as the employer. Other names of the Albo (CAFs, trade unions, schools)
-stay the employer of their own postings. «Azienda non indicata» is said once: when the
+agency's. The exception is the agency's own staff: a title such as «Recruiter», «Consulente di filiale»,
+«Selezionatore/trice del personale» or «Stage in ricerca e selezione» names the agency as the employer (not
+«Selezione personale per nuova apertura - Addetti/e vendita» or «Recruiting day»: those are for a client). Another
+business named in an agency's posting is its client («Bar Tempi Moderni · tramite l'agenzia Adecco»), even when its
+name has a word of an agency's. Other names of the Albo (CAFs, trade unions, schools) stay the employer of their own
+postings. «Azienda non indicata» is said once: when the
 trust tag says it, the line reads «Pubblicato da Atlas». The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
 and town, with the employer's name when the posting names it; never the office of the agency that published it (the
 same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In

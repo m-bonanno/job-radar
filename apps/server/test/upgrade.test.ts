@@ -52,7 +52,8 @@ old.exec(`
   VALUES ('freehire:v1-3', 'example', 'segretario', 'filtered', 'Escluso: contiene "Provvigion"', '2026-01-13T08:05:00.000Z'),
          ('freehire:v1-4', 'example', 'segretario', 'filtered', 'Fuori zona: Pavia', '2026-01-13T08:05:00.000Z');
 `);
-// Step 23: a staffing agency the AI read as the employer, looked up and scored as one; its own recruiter's job; a shop
+// Step 23: a staffing agency the AI read as the employer, looked up and scored as one; its own recruiter's job; a shop;
+// a bar with a word of the agencies' list in its name
 const signed = JSON.stringify({ employer: 'Orizzonti ApL', intermediary: false });
 const insertJob = old.prepare(`INSERT INTO jobs (id, source, source_id, title, company, location, url, dedup_key, first_seen_at, facts, company_key)
   VALUES (?, 'freehire', ?, ?, ?, 'Rho (MI)', ?, ?, '2026-01-14T08:00:00.000Z', ?, ?)`);
@@ -62,6 +63,7 @@ for (const [id, title, company, facts, key] of [
   ['freehire:v23-1', 'Magazziniere/a', 'Orizzonti ApL S.r.l.', signed, 'orizzonti apl s r l|rho'],
   ['freehire:v23-2', 'Recruiter', 'Orizzonti ApL S.r.l.', signed, 'orizzonti apl s r l|rho'],
   ['freehire:v23-3', 'Commesso/a', 'Bar Centrale', JSON.stringify({ employer: null, intermediary: false }), 'bar centrale|rho'],
+  ['freehire:v23-4', 'Barista', 'Bar Tempi Moderni', JSON.stringify({ employer: 'Bar Tempi Moderni', intermediary: false }), 'bar tempi moderni|rho'],
 ] as const) {
   insertJob.run(id, id, title, company, `https://example.com/${id}`, `${title}|${company}|rho`, facts, key);
   insertMatch.run(id);
@@ -161,19 +163,19 @@ describe('updating an old database', () => {
     assert.equal(db.getMatch('jooble:v11-3', 'example')?.userState, 'saved');
   });
 
-  it('drops the lookups of a staffing agency read as the employer and judges its posting again (step 23)', () => {
+  it('drops the lookups of a staffing agency read as the employer, keeping its scores (step 23)', () => {
     const job = (id: string) => db.db.prepare('SELECT company_key, branch_key FROM jobs WHERE id = ?').get(id) as { company_key: string | null };
     const status = (id: string) => (db.db.prepare('SELECT status, generation FROM matches WHERE job_id = ?').get(id) as { status: string; generation: number });
     assert.deepEqual({ ...job('freehire:v23-1') }, { company_key: null, branch_key: null });
-    assert.deepEqual({ ...status('freehire:v23-1') }, { status: 'pending', generation: 1 });
     const card = db.getMatch('freehire:v23-1', 'example');
-    assert.deepEqual([card?.employer, card?.publisher], [null, 'Orizzonti ApL S.r.l.']);
-    // The agency's own recruiter, and a shop: left as they were
-    for (const id of ['freehire:v23-2', 'freehire:v23-3']) {
-      assert.notEqual(job(id).company_key, null, id);
+    assert.deepEqual([card?.employer, card?.publisher, card?.score], [null, 'Orizzonti ApL S.r.l.', 70]);
+    // The agency's own recruiter, a shop, a bar named like an agency: left as they were
+    for (const id of ['freehire:v23-2', 'freehire:v23-3', 'freehire:v23-4']) assert.notEqual(job(id).company_key, null, id);
+    for (const id of ['freehire:v23-1', 'freehire:v23-2', 'freehire:v23-3', 'freehire:v23-4']) {
       assert.deepEqual({ ...status(id) }, { status: 'scored', generation: 0 }, id);
     }
     assert.equal(db.getMatch('freehire:v23-2', 'example')?.employer, 'Orizzonti ApL S.r.l.');
+    assert.equal(db.getMatch('freehire:v23-4', 'example')?.employer, 'Bar Tempi Moderni');
   });
 
   it('ends with the same schema a new database gets', () => {

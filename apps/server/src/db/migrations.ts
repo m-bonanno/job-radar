@@ -607,25 +607,20 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
   },
   {
     version: 23,
-    name: 'a staffing agency read as the employer is the publisher: its lookups leave the posting, judged again',
+    name: 'a staffing agency read as the employer is the publisher: the lookups made for it leave the posting',
     up: (db) => {
       // employerOf since #232: a staffing agency the AI named as the employer published the posting for a client it
       // doesn't name (unless the job is one of its recruiters'). A posting with a company_key had an employer when it
       // was checked; one that has none now loses the lookups made for it, the agency's office and website (the company
-      // check leaves a new posting without them the same way), and its scores, made as if the employer were named, are
-      // made again. Its distance is worked out again as the app starts (initDistances), without the agency's office.
+      // check leaves a new posting without them the same way). Its distance is worked out again as the app starts
+      // (initDistances), without the agency's office. The scores stay: what the card says is worked out when read, and
+      // the AI was told then that the agency's real employer is a client (describeCheck, for a listed agency)
       const jobs = db.prepare('SELECT id, title, company, facts FROM jobs WHERE company_key IS NOT NULL AND facts IS NOT NULL').all() as {
         id: string; title: string; company: string | null; facts: string;
       }[];
       const forget = db.prepare('UPDATE jobs SET company_key = NULL, branch_key = NULL WHERE id = ?');
-      const again = db.prepare(
-        `UPDATE matches SET status = 'pending', error = NULL, attempts = 0, generation = generation + 1
-         WHERE job_id = ? AND status = 'scored'`,
-      );
       for (const j of jobs) {
-        if (employerOf({ company: j.company, facts: JSON.parse(j.facts) as JobFacts, title: j.title }).employer !== null) continue;
-        forget.run(j.id);
-        again.run(j.id);
+        if (employerOf({ company: j.company, facts: JSON.parse(j.facts) as JobFacts, title: j.title }).employer === null) forget.run(j.id);
       }
     },
   },

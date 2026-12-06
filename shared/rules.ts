@@ -359,17 +359,38 @@ export function isPartTime(job: { contract?: string | null; title?: string | nul
 // form); any company calling itself "agenzia per il lavoro" or "ApL" (not as its first word, "APL Logistics" is a
 // carrier) is one too. A name of two words is often written as one ("ManpowerGroup", "StartPeople"): the space is
 // optional in those. Whether a publisher is authorized also comes from the whole Albo (shared/agencies.ts).
-const AGENCIES = new RegExp(`(?:^| )(?:${[
+const AGENCY_NAMES = [
   'adecco', 'randstad', 'gi ?group', 'manpower(?: ?group)?', 'experis', 'umana', 'openjobmetis', 'openjob', 'synergie', 'etjca',
   'temporary', 'orienta', 'lavoro ?piu', 'during', 'e ?work', 'start ?people', 'staff s ?p ?a', 'maw',
   'men ?at ?work', 'tempor', 'kelly', 'axl', 'ali s ?p ?a', 'articolo ?1', 'eurointerim', 'generazione vincente', 'humangest',
   'iziwork', 'injob', 'job ?italia', 'lavorint', 'oasi lavoro', 'quanta s ?p ?a', 'quanta risorse umane', 'trenkwalder',
-  'tempi moderni', 'hays', 'page ?personnel', 'michael ?page', 'spring ?professional', 'hunters ?group', 'agenzia per il lavoro',
-  'impiegando', 'jobtech',
-].join('|')})(?: |$)|. apl(?: |$)`);
+  'tempi moderni', 'hays', 'page ?personnel', 'michael ?page', 'spring ?professional', 'hunters ?group', 'impiegando', 'jobtech',
+].join('|');
+/** Calls itself an agency: «… Agenzia per il Lavoro», «… ApL» */
+const CALLS_ITSELF_AGENCY = /(?:^| )agenzia per il lavoro(?: |$)|. apl(?: |$)/;
+const AGENCIES = new RegExp(`(?:^| )(?:${AGENCY_NAMES})(?: |$)|${CALLS_ITSELF_AGENCY.source}`);
 
 /** A staffing agency: its address is not where the work is */
 export const isStaffingAgency = (company: string | null | undefined) => AGENCIES.test(plain(company));
+
+// One of the list's names standing for the whole name, with only its legal form, «Italia», «Group» and the like, or a
+// branch («Adecco Italia S.p.A. - Filiale di Rho») after it. A word of the list inside another business's name («Bar
+// Tempi Moderni», «Kelly's Pub», «Cooperativa Sociale Promozione Umana») makes it a staffing agency for the workplace
+// (isStaffingAgency, which only skips its office), never for who hires
+const AGENCY_ITSELF = new RegExp(`^(?:${AGENCY_NAMES})(?: (?:${[
+  'italia', 'italy', 'group', 'holding', 'services', 'solutions', 'professionals?', 'recruitment', 'search', 'selection', 'staffing',
+  'hr', 'international', 's ?p ?a', 's ?r ?l ?s?', 's ?a ?s', 's ?n ?c', 'unipersonale', 'a socio unico', 'con socio unico',
+  'agenzia per il lavoro', 'apl',
+].join('|')}))*(?: (?:filiale|filiali|sede|branch|ufficio|divisione|agenzia)(?: .*)?)?$`);
+
+/**
+ * Surely a staffing agency, not a business with one of its words in the name: it calls itself one («… ApL», «…
+ * Agenzia per il Lavoro»), or its whole name is one of the list's (AGENCY_ITSELF)
+ */
+export function isAgencyItself(name: string | null | undefined): boolean {
+  const p = plain(name);
+  return CALLS_ITSELF_AGENCY.test(p) || AGENCY_ITSELF.test(p);
+}
 
 // Legal forms and the words an agency adds to its name: "Gi Group S.p.A." in the Albo, "GI GROUP SPA" or "Gi Group"
 // in a posting. Only words that can't be part of a name ("SA", "AG" or "ApL" can: "APL Logistics"), and never the
@@ -449,28 +470,50 @@ export function looksLikeDescription(name: string): boolean {
 }
 
 // The jobs of a staffing agency's own staff, who find and select the candidates (#232): «Recruiter», «Talent
-// acquisition», «HR consultant», «Consulente per il lavoro», «Selezionatore/trice del personale», «Stage in ricerca e
-// selezione». Not a «Recruiting day» for a client, a «selezionatrice» of fruit nor a «consulente del lavoro» (a
-// profession of its own); not the roles a client hires through an agency just as often («HR generalist», «Addetto/a
-// paghe», «Account manager»)
+// acquisition», «HR consultant», «Consulente di filiale», «Junior consultant», «Consulente per il lavoro»,
+// «Selezionatore/trice del personale», «Addetto/a alla selezione», «Stage in ricerca e selezione». Selection is the job
+// only with a role word next to it: «Selezione personale per nuova apertura» or «Impiegato/a contabile - Ricerca e
+// selezione» are an agency's postings for its clients. Not a «Recruiting day» or «Recruitment event» for a client, a
+// «selezionatrice» of fruit nor a «consulente del lavoro» (a profession of its own); not the roles a client hires
+// through an agency just as often («HR generalist», «Addetto/a paghe», «Account manager»)
 const RECRUITING_ROLE = new RegExp(`(?:^| )(?:${[
-  'recruiters?', 'recruitment', 'recruiting(?! day)', 'talent acquisition', 'head ?hunters?', 'ricerca e selezione',
-  'selezione (?:del |di )?personale', 'selezionat(?:ore|rice|ori|rici)(?: (?:trice|rice|ore|a|i|e))? (?:del |di )?personale',
-  '(?:hr|risorse umane|recruitment|job|talent|staffing) consultants?',
-  'consulente (?:hr|risorse umane|per il lavoro|(?:di |della |alla |in )?(?:ricerca e )?selezione)',
+  'recruit(?:er|ers|ing|ment)(?! (?:day|days|event|events|week|tour)(?: |$))', 'talent acquisition', 'head ?hunters?',
+  '(?:hr|risorse umane|recruitment|job|talent|staffing|branch|junior) consultants?',
+  'consulente (?:hr|risorse umane|per il lavoro|di filiale|(?:di |della |alla |in )?(?:ricerca e )?selezione)',
+  '(?:addett[oaie]|specialist[ae]?|stage|stagista|tirocini[oa]|tirocinante|assistente|responsabile|impiegat[oaie]|coordinat(?:ore|rice))'
+    + '(?: [aei])? (?:alla |di |in |della |area |ufficio )?(?:ricerca e )?selezione',
+  '(?:ricerca e )?selezione(?: (?:del |di )?personale)? (?:specialist|consultant|assistant|intern|junior|senior)',
+  'selezionat(?:ore|rice|ori|rici)(?: (?:trice|rice|ore|a|i|e))? (?:(?:del |di )?personale|hr|risorse umane)',
+].join('|')})(?= |$)`, 'g');
+/** Another job in the same title («Recruiting event magazzinieri/e», «Addetto/a alla selezione rifiuti»): a client's */
+const OTHER_JOB = new RegExp(`(?:^| )(?:${[
+  'addett\\w*', 'operai\\w*', 'operator\\w*', 'operatric\\w*', 'magazzin\\w*', 'impiegat\\w*', 'commess\\w*', 'cassier\\w*',
+  'carrellist\\w*', 'mulettist\\w*', 'autist\\w*', 'vendit\\w*', 'camerier\\w*', 'barist\\w*', 'cuoc\\w*', 'receptionist',
+  'segretari\\w*', 'contabil\\w*', 'amministrativ\\w*', 'infermier\\w*', 'oss', 'educat\\w*', 'manutent\\w*', 'elettricist\\w*',
+  'saldator\\w*', 'murator\\w*', 'idraulic\\w*', 'meccanic\\w*', 'tecnic\\w*', 'ingegner\\w*', 'sviluppat\\w*', 'developer\\w*',
+  'pulizi\\w*', 'facchin\\w*', 'confezion\\w*', 'cernit\\w*', 'bracciant\\w*', 'ortofrutt\\w*', 'frutta', 'rifiuti', 'materiali',
+  'produzione', 'generic\\w*', 'picker\\w*', 'driver\\w*',
 ].join('|')})(?: |$)`);
+/** «… per azienda cliente», «… per conto di …» in the title: for a client */
+const FOR_A_CLIENT = /(?:^| )(?:client[ei]|per conto)(?: |$)/;
 
-/** A title for someone who recruits: the one job a staffing agency publishes for itself */
-export const isRecruitingRole = (title: string | null | undefined) => RECRUITING_ROLE.test(plain(title));
+/** A title for someone who recruits, and for no other job: the one job a staffing agency publishes for itself */
+export function isRecruitingRole(title: string | null | undefined): boolean {
+  const p = plain(title);
+  const rest = p.replace(RECRUITING_ROLE, ' ');
+  return rest !== p && !OTHER_JOB.test(rest) && !FOR_A_CLIENT.test(p);
+}
 
 /**
  * Who hires and who published: the employer named in the posting's text wins over the company field (often a staffing
  * agency or the site that published it); a posting by an intermediary that doesn't name the employer has none, only
- * what the text says about it. A staffing agency (isStaffingAgency) hires only its own recruiters: for any other job it
- * published the posting for a client it doesn't name, even when the AI read it as the employer (#232), so the card
- * reads «Azienda non indicata · tramite l'agenzia …», «Azienda indicata» leaves it out, its office and website aren't
- * looked up as the employer's, and the judgement goes as for any agency's posting. Not every name of the Albo snapshot:
- * CAFs, trade unions, schools and other businesses registered there hire their own staff too.
+ * what the text says about it. A staffing agency hires only its own recruiters (isRecruitingRole): for any other job it
+ * published the posting for a client, even when the AI read it as the employer (#232), so the card reads «Azienda non
+ * indicata · tramite l'agenzia …», «Azienda indicata» leaves it out, its office and website aren't looked up as the
+ * employer's, and the judgement goes as for any agency's posting. The AI's employer is taken for an agency only when
+ * surely one (isAgencyItself: «Bar Tempi Moderni» is a bar), and another name than an agency's company field is its
+ * client (an agency doesn't publish through another one). Not every name of the Albo snapshot: CAFs, trade unions,
+ * schools and other businesses registered there hire their own staff too.
  */
 export function employerOf(job: { company: string | null; facts: JobFacts | null; title: string | null }): {
   employer: string | null;
@@ -481,21 +524,27 @@ export function employerOf(job: { company: string | null; facts: JobFacts | null
   const named = job.facts?.employer?.trim() || null;
   const about = job.facts?.employerAbout?.trim() || null;
   const same = named !== null && company !== null && (plain(company).includes(plain(named)) || plain(named).includes(plain(company)));
-  // An agency hires for itself only a recruiter, and only when the AI didn't say it publishes for someone else
-  const hires = (name: string) => !isStaffingAgency(name) || (job.facts?.intermediary !== true && isRecruitingRole(job.title));
+  // The one job an agency publishes for itself. The AI's intermediary flag is no help here: it is about the company
+  // field (a job site publishing the agency's own job is an intermediary too), and facts.ts turns it false whenever
+  // the employer is the company field
+  const ownJob = isRecruitingRole(job.title);
   // A description where the name should be: the employer is not named, only described
   const described = named !== null && !same && looksLikeDescription(named);
-  // ...unless the posting is the employer's own (no intermediary): then it is the company that published it
-  if (described && job.facts?.intermediary === false && company && hires(company)) {
+  // ...unless the posting is the employer's own (no intermediary): then it is the company that published it, if not
+  // an agency describing its client
+  if (described && job.facts?.intermediary === false && company && (ownJob || !isAgencyItself(company))) {
     return { employer: company, publisher: null, employerAbout: null };
   }
   if (named && !described) {
-    const employer = same && company ? company : named;
-    if (hires(employer) && hires(named)) return { employer, publisher: same ? null : company, employerAbout: null };
-    // The agency named as the employer: it is the publisher, of a posting that doesn't name the employer
-    return { employer: null, publisher: same ? company : named, employerAbout: about };
+    // The agency itself named as the employer: it is the publisher, of a posting that doesn't name the employer
+    if (!ownJob && (isAgencyItself(named) || (same && isAgencyItself(company)))) {
+      return { employer: null, publisher: company !== null && (same || isStaffingAgency(company)) ? company : named, employerAbout: about };
+    }
+    return { employer: same ? company : named, publisher: same ? null : company, employerAbout: null };
   }
-  if (described || job.facts?.intermediary || (company !== null && !hires(company))) {
+  // No name: the company field publishes for someone else (here the AI's flag means just that), or is an agency and
+  // the job isn't its own recruiter's
+  if (described || job.facts?.intermediary || (isStaffingAgency(company) && !ownJob)) {
     return { employer: null, publisher: company, employerAbout: about ?? (described ? named : null) };
   }
   return { employer: company, publisher: null, employerAbout: null };

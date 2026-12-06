@@ -124,8 +124,10 @@ sends it to the profile's company.
    many postings it published recently, the contact the posting gives. Who the employer is comes from `employerOf`
    (`shared/rules.ts`), the same answer the card, «Azienda indicata», the cover letter and the taste examples use: the
    name the text gives, else the company field. A staffing agency of the hand-written list is never the employer, even
-   when the facts name it, unless the title is one of its own recruiters' (`isRecruitingRole`, #232): the posting is
-   then the agency's for a client it doesn't name, and nothing is looked up about the agency as the employer.
+   when the facts name it (its whole name, or one calling itself «agenzia per il lavoro» / «ApL»: `isAgencyItself`,
+   not a bar with one of its words), unless the title is one of its own recruiters' and no other job
+   (`isRecruitingRole`, #232): the posting is then the agency's for a client it doesn't name, and nothing is looked up
+   about the agency as the employer. Another name in a posting by an agency is its client.
 3. **Distance** from home, when the profile has a home position: in a straight line, to the same workplace the card
    shows (`storedDistance` in `workplace.ts`: an address typed, the company with one site, the posting's address, the
    shop near the place the posting names, that place, else the town's centre). The card and Telegram say «in linea
