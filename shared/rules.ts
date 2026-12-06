@@ -309,10 +309,19 @@ export function mapsSearchUrl(query: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-/** Map link for a job: the company address when known, else company and location */
-export function jobMapsUrl(m: Pick<Match, 'companyAddress' | 'company' | 'location'>): string | undefined {
-  const query = m.companyAddress ?? [m.company, m.location].filter(Boolean).join(', ');
-  return query ? mapsSearchUrl(query) : undefined;
+/**
+ * Map link for a job: where the work is (#232). The workplace's address when known (typed by the user, the employer
+ * on the map, written in the posting, the branch); else the district and town the posting names, with the employer's
+ * name when it is named and isn't a staffing agency («Bar Centrale, Rho»). Never the publisher: an agency's office is
+ * not the workplace. A remote job with no place: none.
+ */
+export function jobMapsUrl(m: Pick<Match, 'workAddress' | 'workSource' | 'workArea' | 'employer' | 'location'>): string | undefined {
+  if (m.workSource !== 'area' && m.workAddress) return mapsSearchUrl(m.workAddress);
+  const town = (m.location ?? '').replace(/^Da remoto(?: · |$)/, '').trim();
+  const place = [m.workArea, town].filter(Boolean).join(', ');
+  if (!place) return undefined;
+  const employer = m.employer && !isStaffingAgency(m.employer) ? m.employer : null;
+  return mapsSearchUrl([employer, place].filter(Boolean).join(', '));
 }
 
 // Lowercase, no accents, words separated by single spaces

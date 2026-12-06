@@ -125,7 +125,9 @@ haven't rated yet («Da votare»: rating them teaches the AI). Only one of the l
 on turns the other off. Each shows how many postings it would keep. They work in every list, the archive's too.
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
-reasons. After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
+reasons. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
+and town, with the employer's name when the posting names it; never the office of the agency that published it (the
+same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
 sede» (what the posting says; a job the source lists as remote is «Da remoto» even when the posting names an office,
 unless it says hybrid), «Italia» or «Estero · Spagna» (a foreign country the place names, anywhere; for a remote job
 also «Italia», «Europa» or «Tutto il mondo»: an Italian town needs no tag), the languages the posting asks for, as the
