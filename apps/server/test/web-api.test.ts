@@ -58,11 +58,15 @@ describe("the web's API calls", () => {
     assert.equal(sent.at(-1), `GET /api/matches/${profile!.id}/freehire%3Aa`);
 
     const page = await api.archive(profile!.id, {
-      bucket: 'old', sort: 'recent', track: 'all', place: 'all', maxKm: 0, query: 'segretario', quick: ['employer', 'pay'], offset: 0, limit: 0,
+      bucket: 'old', sort: 'recent', track: 'all', place: 'all', maxKm: 0, mode: 'flessibile', country: 'all', lang: 'en', query: 'segretario',
+      quick: ['employer', 'pay'], offset: 0, limit: 0,
     });
     assert.equal(page.total, 0);
     const query = new URLSearchParams(sent.at(-1)!.split('?')[1]);
-    assert.deepEqual([...query.keys()].sort(), ['bucket', 'limit', 'maxKm', 'offset', 'place', 'profile', 'q', 'quick', 'sort', 'track']);
+    assert.deepEqual([...query.keys()].sort(), [
+      'bucket', 'country', 'lang', 'limit', 'maxKm', 'mode', 'offset', 'place', 'profile', 'q', 'quick', 'sort', 'track',
+    ]);
+    assert.equal(query.get('mode'), 'flessibile');
     assert.equal(query.get('q'), 'segretario');
     assert.equal(query.get('quick'), 'employer,pay');
 

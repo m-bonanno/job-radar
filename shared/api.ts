@@ -75,6 +75,12 @@ export interface ApiRoutes {
       profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number;
       /** Words to look for */
       q: string;
+      /** «Come si lavora» (#223): a ModeFilter; left out or unknown, any (the same for the next two) */
+      mode?: string;
+      /** «Paese»: a CountryFilter */
+      country?: string;
+      /** «Lingue»: a LanguageFilter */
+      lang?: string;
       /** The quick filters on, comma-separated */
       quick: string;
       offset: number; limit: number;

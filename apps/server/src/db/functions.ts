@@ -1,10 +1,11 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
-  employerOf, hasAddress, isStaffingAgency, namesEmployer, placeName, searchText, writesPay,
+  employerOf, hasAddress, isStaffingAgency, namesEmployer, passesWork, placeName, searchText, writesPay, type CountryFilter,
+  type LanguageFilter, type ModeFilter,
 } from '../../../../shared/rules.ts';
 import { payRank, payView } from '../../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../../shared/types.ts';
-import { postingLanguage } from '../workTags.ts';
+import { countryOf, postingLanguage, workModeOf } from '../workTags.ts';
 
 // The list rules of the web UI (shared/rules.ts) as SQL functions, so the archive is filtered, sorted and
 // paged here exactly as the UI filters the other lists (matchView.ts)
@@ -48,6 +49,16 @@ export function registerFunctions(db: DatabaseSync): void {
   })) ? 1 : 0));
   // The language of a posting (#212), so a list carries two letters and not every description
   db.function('jr_lang', { deterministic: true }, (description) => postingLanguage(textOf(description)));
+  // «Come si lavora», «Paese», «Lingue» (#223): the card's tags worked out as the match view does, the language
+  // read only when that filter is on
+  db.function('jr_work', { deterministic: true }, (facts, location, description, mode, country, lang) => {
+    const f = factsOf(facts);
+    const workMode = workModeOf(f, textOf(location));
+    return passesWork({
+      workMode, country: countryOf(textOf(location), workMode), facts: f,
+      language: lang === 'all' ? null : postingLanguage(textOf(description)),
+    }, { mode: mode as ModeFilter, country: country as CountryFilter, lang: lang as LanguageFilter }) ? 1 : 0;
+  });
   db.function('jr_pay_written', { deterministic: true }, (salary, facts) =>
     (writesPay({ salary: textOf(salary), facts: factsOf(facts) }) ? 1 : 0));
   // The number «Stipendio più alto prima» sorts by: what the card's pay chip works out (payRank), NULL without one

@@ -1,11 +1,11 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, ListSort, Match, QuickFilter, RatingReason,
-  Shift, TransitDay,
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, Language, ListSort, Match, QuickFilter,
+  RatingReason, Shift, TransitDay,
 } from './types.ts';
 import { ALBO_AGENCIES } from './agencies.ts';
-import { writtenPay } from './pay.ts';
+import { LANGUAGE_NAME, LANGUAGES, writtenPay } from './pay.ts';
 
 export type Level = 'high' | 'mid' | 'low';
 
@@ -138,6 +138,54 @@ export const quickWith = (on: readonly QuickFilter[], k: QuickFilter): QuickFilt
 
 /** Passes every quick filter that is on */
 export const passesQuick = (m: Match, on: readonly QuickFilter[]) => on.every((k) => QUICK_FILTER_TEST[k](m));
+
+// The card tags as filters (#223), in «Filtri»: how the job is done, where, and the languages. One rule for the web
+// lists and the archive (the jr_work SQL function), so the two can't drift.
+
+/** «Come si lavora»: one mode, remote or hybrid, or on site (most postings don't say: they count as on site) */
+export type ModeFilter = 'all' | 'remoto' | 'ibrido' | 'flessibile' | 'sede';
+export const MODE_FILTER_LABEL: Record<ModeFilter, string> = {
+  all: 'Tutti', remoto: 'Da remoto', ibrido: 'Ibrido', flessibile: 'Da remoto o ibrido', sede: 'In sede (o non detto)',
+};
+export const MODE_FILTERS = Object.keys(MODE_FILTER_LABEL) as ModeFilter[];
+
+/** «Paese»: abroad takes in a remote job open to all Europe or the whole world (the employer may be anywhere) */
+export type CountryFilter = 'all' | 'italia' | 'estero';
+export const COUNTRY_FILTER_LABEL: Record<CountryFilter, string> = {
+  all: "In Italia e all'estero", italia: 'In Italia', estero: "All'estero",
+};
+export const COUNTRY_FILTERS = Object.keys(COUNTRY_FILTER_LABEL) as CountryFilter[];
+
+/**
+ * «Lingue»: only Italian (written in Italian, asking for no other language: a welcome one is fine), or one language
+ * (written in it, or asking for it, required or welcome)
+ */
+export type LanguageFilter = 'all' | 'italiano' | Exclude<Language, 'it'>;
+export const LANGUAGE_FILTERS: readonly LanguageFilter[] = ['all', 'italiano', ...LANGUAGES.filter((l) => l !== 'it')];
+export const languageFilterLabel = (f: LanguageFilter): string =>
+  f === 'all' ? 'Tutte' : f === 'italiano' ? 'Solo italiano' : LANGUAGE_NAME[f].charAt(0).toUpperCase() + LANGUAGE_NAME[f].slice(1);
+
+export interface WorkFilters {
+  mode: ModeFilter;
+  country: CountryFilter;
+  lang: LanguageFilter;
+}
+export const ANY_WORK: WorkFilters = { mode: 'all', country: 'all', lang: 'all' };
+export const filtersWork = (f: WorkFilters) => f.mode !== 'all' || f.country !== 'all' || f.lang !== 'all';
+
+/** The card tags a work filter reads: the server works out the mode, country and language (workTags.ts) */
+export type WorkTagged = Pick<Match, 'workMode' | 'country' | 'language'> & { facts: Pick<JobFacts, 'languages'> | null };
+
+/** Passes the work filters: how, where, which languages */
+export function passesWork(m: WorkTagged, f: WorkFilters): boolean {
+  const remote = m.workMode === 'remoto' || m.workMode === 'ibrido';
+  if (f.mode === 'flessibile' ? !remote : f.mode === 'sede' ? remote : f.mode !== 'all' && m.workMode !== f.mode) return false;
+  const abroad = m.country !== null && m.country !== 'Italia';
+  if ((f.country === 'italia' && abroad) || (f.country === 'estero' && !abroad)) return false;
+  const asked = m.facts?.languages ?? [];
+  if (f.lang === 'italiano') return m.language === null && !asked.some((l) => l.lang !== 'it' && !l.plus);
+  return f.lang === 'all' || m.language === f.lang || asked.some((l) => l.lang === f.lang);
+}
 
 /**
  * Roles a posting can hire for: a closed list, so the LLM can only pick real ones (gender-neutral

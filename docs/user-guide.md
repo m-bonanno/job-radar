@@ -99,7 +99,11 @@ The lists:
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
 none, as «Più adatti prima»). «Candidature» has one order, the ones to follow up first, then the newest
 application: it says so in place of the menu. Filters by «Tipo di lavoro» (the profile's tracks), «Zona», «Distanza massima»,
-«Punteggio minimo», and a search box for words. The **quick filters** above the list, always in view, keep only
+«Punteggio minimo», and a search box for words. Three more read a card's tags (#223), in every list: «Come si lavora»
+(«Da remoto», «Ibrido», «Da remoto o ibrido», or «In sede (o non detto)»: most postings don't say, and count as on
+site), «Paese» («In Italia», or «All'estero», which takes in a remote job open to all Europe or the world) and
+«Lingue» («Solo italiano»: written in Italian and asking for no other language, a «gradita» one aside; or one
+language: written in it or asking for it, required or welcome). The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Con indirizzo»: the workplace address, typed by you, found on the map or
 in the posting, not just the town), who hires («Azienda indicata») or what it pays («Stipendio scritto», not the
 estimate from the national agreement), and the ones you gave stars to («Votati da te») or the AI scored and you

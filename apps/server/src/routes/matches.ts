@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import {
-  ARCHIVE_BUCKETS, assumedShift, DEFAULT_COMMUTE, DEFAULT_FOLLOW_UP_DAYS, parseHHMM, PLACE_REPORT_LIMITS, QUICK_FILTERS, SNOOZE_DAYS, SORTS,
+  ARCHIVE_BUCKETS, assumedShift, COUNTRY_FILTERS, DEFAULT_COMMUTE, DEFAULT_FOLLOW_UP_DAYS, LANGUAGE_FILTERS, MODE_FILTERS, parseHHMM,
+  PLACE_REPORT_LIMITS, QUICK_FILTERS, SNOOZE_DAYS, SORTS,
 } from '../../../../shared/rules.ts';
 import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
 import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
@@ -68,6 +69,12 @@ export function matchRoutes(app: FastifyInstance): void {
       query: q.q?.slice(0, 200),
       // "address,pay": the quick filters on (unknown names are left out)
       quick: QUICK_FILTERS.filter((k) => String(q.quick ?? '').split(',').includes(k)),
+      // Unknown values: any
+      work: {
+        mode: MODE_FILTERS.find((k) => k === q.mode) ?? 'all',
+        country: COUNTRY_FILTERS.find((k) => k === q.country) ?? 'all',
+        lang: LANGUAGE_FILTERS.find((k) => k === q.lang) ?? 'all',
+      },
       offset: whole(q.offset, Number.MAX_SAFE_INTEGER),
       limit: whole(q.limit ?? '50', ARCHIVE_MAX),
     });
