@@ -1,4 +1,4 @@
-import { pinInput } from '../../../../shared/rules.ts';
+import { PIN_PATTERN, pinInput } from '../../../../shared/rules.ts';
 import type { AuthMode, AuthState, Person, PersonDetail, Profile, UserRole } from '../api.ts';
 
 // Signing in at home (AUTH_MODE=household): the steps of «Chi sei?», who may open «Gestione», and «Persone». No
@@ -46,12 +46,25 @@ export async function backIn(
 /** Impostazioni and Stato: for admins, and for everyone when nobody signs in */
 export const canManage = (person: Person | null) => person === null || person.role === 'admin';
 
-export const ROLE_LABEL: Record<UserRole, string> = { admin: 'Amministra', member: 'Usa Job Radar' };
+/** The admin is «chi gestisce Job Radar» everywhere, as the «Gestione» tab (#248) */
+export const ROLE_LABEL: Record<UserRole, string> = { admin: 'Gestisce Job Radar', member: 'Usa Job Radar' };
+
+/** The PIN fields («Chi sei?», the account menu): digits only, the phone's number pad */
+export const PIN_FIELD = {
+  type: 'password', inputMode: 'numeric', autoComplete: 'off', pattern: PIN_PATTERN.source.replace(/^\^|\$$/g, ''), maxLength: 8,
+} as const;
 
 /** A PIN typed in a form: the PIN, null when left empty, or what is wrong with it */
 export function typedPin(text: string): string | null | { error: string } {
   return pinInput(text.trim());
 }
+
+/**
+ * Whether the profile on screen is the signed-in person's own, by its name: the header then shows the name once, on
+ * the account menu, without «per {nome}» beside the logo (#248)
+ */
+export const isOwnProfile = (profileName: string, person: Pick<Person, 'name'> | null): boolean =>
+  person !== null && profileName.trim().toLocaleLowerCase('it') === person.name.trim().toLocaleLowerCase('it');
 
 /** The person a profile is theirs, '' when nobody's */
 export const ownerOfProfile = (people: PersonDetail[], profileId: string) =>

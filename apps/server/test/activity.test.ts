@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activityLine, activityLines, aiState, etaText, transitImportText } from '../../../shared/activity.ts';
+import { activityLine, activityLines, aiState, etaText, OFFLINE_TEXT, transitImportText } from '../../../shared/activity.ts';
 import type { Activity, ActivityQueue, TransitImport } from '../../../shared/types.ts';
 
 const labels = { linkedin: 'LinkedIn', jooble: 'Jooble', freehire: 'freehire' };
@@ -75,11 +75,11 @@ describe('activity line', () => {
     const waits = line({ queue: queue({ phase: 'llm-down', total: 3, ready: 3 }), nextSearchAt: '2026-12-02T15:40:00.000Z' })!;
     assert.equal(waits.tone, 'bad');
     const setup = activityLine(activity({ queue: queue({ phase: 'llm-down', total: 3, ready: 3 }), searching: ['jooble'] }), true, labels, clock, 'no-ollama')!;
-    assert.deepEqual([setup.id, setup.tone, setup.text], ['setup', 'setup', "L'AI non è ancora installata: 3 annunci aspettano"]);
+    assert.deepEqual([setup.id, setup.tone, setup.text], ['setup', 'setup', 'AI da installare: 3 annunci aspettano']);
     assert.match(setup.detail, /manca Ollama.*Impostazioni → «Modello AI»/);
     // Nothing waiting yet (the first search hasn't run): still the first thing to say, never «Tutto aggiornato»
     const first = activityLine(activity({ nextSearchAt: '2026-12-02T15:40:00.000Z' }), true, labels, clock, 'no-model')!;
-    assert.equal(first.text, "L'AI non è ancora installata");
+    assert.deepEqual([first.text, first.short], ['AI da installare', 'AI da installare'], 'the header\'s words');
     assert.match(first.detail, /manca il modello/);
     // «Stato» lists the rest after it, and no "doesn't answer" line
     const all = activityLines(activity({ queue: queue({ phase: 'llm-down', ready: 1 }), searching: ['jooble'] }), true, labels, clock, 'no-model');
@@ -94,8 +94,17 @@ describe('activity line', () => {
     assert.match(off.detail, /Impostazioni → «Fonti degli annunci»/);
   });
 
+  it('tells a member whom to ask about what only whoever manages Job Radar can fix (#248)', () => {
+    const setup = activityLine(activity({ queue: queue({ phase: 'llm-down', ready: 2 }) }), true, labels, clock, 'no-model', false)!;
+    assert.deepEqual([setup.id, setup.tone, setup.text, setup.short],
+      ['setup', 'setup', "L'AI non è ancora pronta: la installa chi gestisce Job Radar", 'AI non ancora pronta']);
+    const off = activityLine(activity({ nextSearchAt: null }), true, labels, clock, null, false)!;
+    assert.deepEqual([off.id, off.text], ['nosource', 'Nessuna fonte accesa: chiedi a chi gestisce Job Radar']);
+  });
+
   it('says when the page lost the server, and nothing before the first data', () => {
     assert.equal(line({}, false)!.tone, 'offline');
+    assert.equal(line({}, false)!.text, OFFLINE_TEXT);
     assert.equal(activityLine(undefined, true, labels, clock), null);
   });
 

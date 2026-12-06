@@ -40,8 +40,8 @@ describe('the privacy hints', () => {
     assert.match(cv('anthropic'), /A leggerlo è Claude/);
     assert.match(cv('deepseek'), /A leggerlo è DeepSeek/);
     assert.match(cv(undefined), /PDF\)\.$/);
-    assert.deepEqual(firstSteps(true, 'anthropic').map((s) => s.id), ['cv', 'home', 'telegram', 'done']);
-    assert.deepEqual(firstSteps(true, 'deepseek').map((s) => s.id), ['cv', 'home', 'telegram', 'done']);
-    assert.deepEqual(firstSteps(true, false).map((s) => s.id), ['cv', 'model', 'home', 'telegram', 'done']);
+    assert.deepEqual(firstSteps(true, 'anthropic').map((s) => s.id), ['cv', 'source', 'home', 'telegram', 'done']);
+    assert.deepEqual(firstSteps(true, 'deepseek').map((s) => s.id), ['cv', 'source', 'home', 'telegram', 'done']);
+    assert.deepEqual(firstSteps(true, false).map((s) => s.id), ['cv', 'model', 'source', 'home', 'telegram', 'done']);
   });
 });

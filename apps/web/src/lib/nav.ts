@@ -1,9 +1,11 @@
 // The pages of the web UI and the header that opens them. Annunci and Profilo are the tabs of the person looking
-// for work; Impostazioni and Stato, for whoever installed Job Radar, sit behind «Gestione»: one more tab in the
-// header, with the two as sub-tabs. Each page keeps its own address and title.
+// for work; Impostazioni and Stato, for whoever manages Job Radar, sit behind «Gestione»: one more tab in the
+// header, with the two as sub-tabs. Each page keeps its own address and title. On a phone the same tabs are a bar at
+// the bottom of the screen (app.css).
 // No DOM here: tested in Node (apps/web/test).
 
-import type { AiState } from '../../../../shared/activity.ts';
+import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
+import { SETUP_TITLE } from './onboarding.ts';
 
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 /** The pages behind «Gestione» */
@@ -33,36 +35,65 @@ export const tabFromHash = (hash: string): Tab => {
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 
 /**
- * Why «Gestione» shows a dot: red when the AI can't be reached (the same rule as Stato's) or Stato lists a problem,
- * amber for a step still to take: the AI to install, every source switched off (nothing is searched), or a newer
- * Job Radar to install (#160). Never in the demo's screenshot view, which has no AI server.
+ * Why «Gestione» shows a mark: a problem when the AI can't be reached (the same rule as Stato's) or Stato lists one;
+ * a step still to take: the AI to install, every source switched off (nothing is searched), or a newer Job Radar to
+ * install (#160). Never in the demo's screenshot view, which has no AI server; not for the AI to install or the
+ * sources while «Primi passi» shows them as required steps (`guided`): one alarm for one problem (#248).
  */
 export type Trouble = 'ai' | 'problems' | 'setup' | 'nosource' | 'update';
-export function troubleOf(ai: AiState, problems: number, sourcesOn: boolean, screenshot: boolean, update = false): Trouble | null {
-  if (screenshot) return null;
-  if (ai === 'down') return 'ai';
-  if (problems > 0) return 'problems';
-  if (ai === 'setup') return 'setup';
-  if (!sourcesOn) return 'nosource';
-  return update ? 'update' : null;
+export function troubleOf(s: {
+  ai: AiState; problems: number; sourcesOn: boolean; screenshot?: boolean; update?: boolean; guided?: boolean;
+}): Trouble | null {
+  if (s.screenshot) return null;
+  if (s.ai === 'down') return 'ai';
+  if (s.problems > 0) return 'problems';
+  if (s.ai === 'setup' && !s.guided) return 'setup';
+  if (!s.sourcesOn && !s.guided) return 'nosource';
+  return s.update ? 'update' : null;
 }
 export const TROUBLE_TEXT: Record<Trouble, string> = {
   ai: 'AI non raggiungibile', problems: 'Qualcosa non funziona', setup: 'AI da installare', nosource: 'Nessuna fonte accesa',
   update: 'Nuova versione disponibile',
 };
-/** The dot's colour: red for a problem, amber for a step */
+/** A problem (red, a warning sign) or a step still to take (amber, a dot): not by colour alone (WCAG 1.4.1) */
 export const troubleTone = (trouble: Trouble): 'bad' | 'mid' => (trouble === 'ai' || trouble === 'problems' ? 'bad' : 'mid');
+/** The word beside «Gestione» on a wide screen */
+export const troubleWord = (trouble: Trouble): string => (troubleTone(trouble) === 'bad' ? 'problema' : 'da fare');
+/** The page of «Gestione» where it is dealt with, which carries the mark among its sub-tabs */
+export const troublePage = (trouble: Trouble): ManageTab => (trouble === 'setup' || trouble === 'nosource' ? 'settings' : 'status');
 
 /**
- * Where «Gestione» opens: Stato while its red dot is on (that is where the problem is explained), the place where an
- * amber step is taken (in Impostazioni, or Stato's «Aggiornamenti»), else the one of the two pages seen last, else
- * Impostazioni
+ * The line at the top of Impostazioni while «Gestione» has a mark (#248): what it is and the button to where it is
+ * dealt with. The gear always opens the page of the two seen last; Stato says it all at its top already (its
+ * problems and «Da completare»), so there is none there.
  */
-export function manageTarget(trouble: Trouble | null, last: ManageTab | undefined): {
-  tab: ManageTab; section?: 'modello' | 'fonti' | 'aggiornamenti';
-} {
-  if (trouble === 'setup') return { tab: 'settings', section: 'modello' };
-  if (trouble === 'nosource') return { tab: 'settings', section: 'fonti' };
-  if (trouble === 'update') return { tab: 'status', section: 'aggiornamenti' };
-  return { tab: trouble ? 'status' : last ?? 'settings' };
+export interface Callout {
+  tone: 'bad' | 'mid';
+  text: string;
+  action: string;
+  tab: ManageTab;
+  section?: 'modello' | 'fonti' | 'aggiornamenti';
 }
+export function troubleCallout(trouble: Trouble | null, page: ManageTab): Callout | null {
+  if (!trouble || page === 'status') return null;
+  const tone = troubleTone(trouble);
+  const text = TROUBLE_TEXT[trouble];
+  if (trouble === 'setup') return { tone, text, action: "Installa l'AI", tab: 'settings', section: 'modello' };
+  if (trouble === 'nosource') return { tone, text: `${text}: Job Radar non cerca annunci`, action: 'Accendi una fonte', tab: 'settings', section: 'fonti' };
+  if (trouble === 'update') return { tone, text, action: 'Vedi come aggiornare', tab: 'status', section: 'aggiornamenti' };
+  return { tone, text, action: 'Vedi in Stato', tab: 'status' };
+}
+
+/**
+ * Where a click on the strip under the header goes (whoever manages Job Radar): the AI to install where «Primi
+ * passi» asks for it too, its screen of the guide, while the box shows that step (`aiInGuide`), else Impostazioni →
+ * «Modello AI»; no source on, Impostazioni → «Fonti», as the box's step does; anything else, Stato
+ */
+export type StripTarget = { guide: 'model' } | { tab: ManageTab; section?: 'modello' | 'fonti' };
+export function stripTarget(line: ActivityLine['id'], aiInGuide: boolean): StripTarget {
+  if (line === 'setup') return aiInGuide ? { guide: 'model' } : { tab: 'settings', section: 'modello' };
+  if (line === 'nosource') return { tab: 'settings', section: 'fonti' };
+  return { tab: 'status' };
+}
+/** Its name for screen readers: "…, apri Primi passi" */
+export const stripTargetName = (t: StripTarget): string => ('guide' in t ? SETUP_TITLE : TAB_LABEL[t.tab]);

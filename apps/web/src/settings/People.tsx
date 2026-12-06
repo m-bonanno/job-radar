@@ -61,7 +61,7 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
                   <span>Senza PIN chiunque usi questo computer può entrare come {p.name}, finché non ne sceglie uno nuovo.</span>
                   <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
                     setUnpinning(undefined);
-                    void change(() => api.updateUser(p.id, { clearPin: true }), `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Il tuo PIN».`);
+                    void change(() => api.updateUser(p.id, { clearPin: true }), `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Metti un PIN», sotto il suo nome in alto.`);
                   }}>Sì, togli il PIN</button>
                   <button type="button" className="btn ghost" onClick={() => setUnpinning(undefined)}>Annulla</button>
                 </span>

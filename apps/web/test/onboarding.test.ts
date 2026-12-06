@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { onboardingSteps, onboardingView, type OnboardingState } from '../src/lib/onboarding.ts';
+import { afterEach, describe, it } from 'node:test';
+import {
+  hideSteps, missingText, onboardingSteps, onboardingView, setupStepIds, SETUP_TITLE, stepsHidden, type OnboardingState,
+} from '../src/lib/onboarding.ts';
 
-// «Per iniziare» above the jobs in the web UI (lib/onboarding.ts)
+// «Primi passi» above the jobs in the web UI (lib/onboarding.ts): the same steps as the guide, counted alike
 
 const state = (s: Partial<Omit<OnboardingState, 'telegram'>> & { telegram?: Partial<OnboardingState['telegram']> } = {}): OnboardingState => ({
   model: true, source: true, cv: true, home: true, ...s,
@@ -16,6 +18,12 @@ describe('onboarding steps', () => {
     assert.deepEqual(where, [
       'cv:profile#curriculum', 'model:settings#modello', 'source:settings#fonti', 'home:profile#dove', 'telegram:settings#telegram',
     ]);
+  });
+
+  it('are the same list for the box and the guide: the AI and the sources only for whoever manages Job Radar', () => {
+    assert.deepEqual(setupStepIds(true, false), ['cv', 'model', 'source', 'home', 'telegram']);
+    assert.deepEqual(setupStepIds(true, true), ['cv', 'source', 'home', 'telegram'], 'no AI to install with the AI on the internet');
+    assert.deepEqual(setupStepIds(false, false), ['cv', 'home', 'telegram']);
   });
 
   it('count Telegram only when a bot, a channel and the alerts are all on', () => {
@@ -38,39 +46,53 @@ describe('onboarding steps', () => {
     assert.equal(off.text, 'Ricevi gli annunci su Telegram');
   });
 
-  it('ask to install Ollama while it never answered, to open it once it did, then to download the model', () => {
+  it('ask to install the AI, with the header\'s verb: Ollama first while it never answered, to open it once it did', () => {
     const install = step(state({ model: false, ollamaOff: 'install' }), 'model');
     assert.deepEqual(
       [install.done, install.optional, install.text, install.tab, install.section],
-      [false, false, 'Installa e apri Ollama', 'settings', 'modello'],
+      [false, false, "Installa l'AI", 'settings', 'modello'],
     );
-    assert.match(install.hint, /i passi per questo computer/);
+    assert.match(install.hint, /prima Ollama.*i passi per questo computer/);
     const open = step(state({ model: false, ollamaOff: 'open' }), 'model');
     assert.deepEqual([open.done, open.text], [false, 'Apri Ollama']);
     assert.match(open.hint, /forse è chiuso/);
-    assert.deepEqual([step(state({ model: false }), 'model').done, step(state({ model: false }), 'model').text], [false, 'Scarica il modello AI']);
+    const model = step(state({ model: false }), 'model');
+    assert.deepEqual([model.done, model.text], [false, "Installa l'AI"]);
+    assert.match(model.hint, /scarica il modello/);
+    // The source's verb is the strip's too: «Nessuna fonte accesa»
+    assert.equal(step(state(), 'source').text, 'Accendi almeno una fonte di annunci');
   });
 
-  it('need no model for a profile on the AI on the internet, with or without Ollama', () => {
-    assert.equal(step(state({ model: false, cloudAi: true }), 'model').done, true);
-    assert.equal(step(state({ model: false, cloudAi: true, ollamaOff: 'install' }), 'model').done, true);
-    const steps = onboardingSteps(state({ model: false, cloudAi: true }));
-    assert.equal(onboardingView(steps, false), null, 'nothing left to do');
+  it('have no AI step for a profile on the AI on the internet, with or without Ollama', () => {
+    for (const ollamaOff of [undefined, 'install'] as const) {
+      const steps = onboardingSteps(state({ model: false, cloudAi: true, ollamaOff }));
+      assert.ok(!steps.some((s) => s.id === 'model'));
+      assert.equal(onboardingView(steps, false), null, 'nothing left to do');
+    }
   });
 
-  it('leave Impostazioni to whoever manages Job Radar: a member sees only the steps in their own Profilo', () => {
-    const member = (s: OnboardingState) => onboardingSteps(s, false).map((x) => x.id);
-    assert.deepEqual(member(state({ model: false, source: false, telegram: { token: false } })), ['cv', 'home']);
-    assert.deepEqual(member(state({ telegram: { configured: false } })), ['cv', 'home', 'telegram']);
+  it('leave Impostazioni to whoever manages Job Radar: a member sees only the steps of their own Profilo', () => {
+    const member = (s: OnboardingState) => onboardingSteps(s, false);
+    const noBot = member(state({ model: false, source: false, telegram: { token: false } }));
+    assert.deepEqual(noBot.map((x) => x.id), ['cv', 'home', 'telegram']);
+    // Telegram without a bot yet: whoever manages Job Radar creates it, then the member links it in Profilo
+    const telegram = noBot.find((x) => x.id === 'telegram')!;
+    assert.deepEqual([telegram.done, telegram.tab, telegram.section, telegram.guide], [false, 'profile', 'avvisi', true]);
+    assert.match(telegram.hint, /lo crea chi gestisce Job Radar/);
+    assert.deepEqual(member(state({ telegram: { configured: false } })).map((x) => x.id), ['cv', 'home', 'telegram']);
   });
 });
 
 describe('onboarding box', () => {
+  it('is «Primi passi», like the guide', () => {
+    assert.equal(SETUP_TITLE, 'Primi passi');
+  });
+
   it('shows every step while a required one is open, and cannot be hidden then', () => {
     const steps = onboardingSteps(state({ cv: false, home: false }));
     for (const hidden of [false, true]) {
       const view = onboardingView(steps, hidden);
-      assert.equal(view?.title, 'Per iniziare');
+      assert.equal(view?.required, true);
       assert.equal(view?.steps.length, 5);
       assert.equal(view?.canHide, false);
     }
@@ -79,7 +101,7 @@ describe('onboarding box', () => {
   it('keeps only the open optional steps once the required ones are done, until hidden', () => {
     const steps = onboardingSteps(state({ home: false, telegram: { on: false } }));
     const view = onboardingView(steps, false);
-    assert.equal(view?.title, 'Per completare');
+    assert.equal(view?.required, false);
     assert.deepEqual(view?.steps.map((s) => s.id), ['home', 'telegram']);
     assert.equal(view?.canHide, true);
     assert.equal(onboardingView(steps, true), null);
@@ -104,5 +126,41 @@ describe('onboarding box', () => {
 
   it('goes away when everything is done', () => {
     assert.equal(onboardingView(onboardingSteps(state()), false), null);
+  });
+});
+
+describe('the guide\'s last screen', () => {
+  it('says what is still missing, never «Fatto» while a required step is open (#248)', () => {
+    assert.equal(missingText(onboardingSteps(state({ cv: false }))), 'Manca ancora un passo');
+    assert.equal(missingText(onboardingSteps(state({ cv: false, model: false, source: false }))), 'Mancano ancora 3 passi');
+    // Only optional steps open: ready
+    assert.equal(missingText(onboardingSteps(state({ home: false }))), 'Tutto pronto');
+    assert.equal(missingText(onboardingSteps(state())), 'Tutto pronto');
+  });
+});
+
+describe('«Nascondi» and «Mostra di nuovo i primi passi»', () => {
+  afterEach(() => Reflect.deleteProperty(globalThis, 'localStorage'));
+
+  it('keep the choice per profile in this browser, and nothing breaks when the browser keeps nothing', () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, writable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    });
+    assert.equal(stepsHidden('p1'), false);
+    hideSteps('p1', true);
+    assert.equal(stepsHidden('p1'), true);
+    assert.equal(stepsHidden('p2'), false);
+    hideSteps('p1', false);
+    assert.equal(stepsHidden('p1'), false);
+    assert.equal(store.size, 0);
+    Reflect.deleteProperty(globalThis, 'localStorage');
+    assert.equal(stepsHidden('p1'), false);
+    assert.doesNotThrow(() => hideSteps('p1', true));
   });
 });

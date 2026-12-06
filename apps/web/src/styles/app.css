@@ -15,11 +15,15 @@
 .brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
 .brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
 .brand .who { color: var(--header-muted); font-size: var(--fs-sm); white-space: nowrap; }
-.brand select { background-color: transparent; color: var(--header-text); border-color: rgb(255 255 255 / 0.28); min-height: 32px; }
+/* On the dark header in both themes: its light chevron, and an edge of 3:1 on the band like the account's */
+.brand select {
+  background-color: transparent; background-image: var(--select-chevron-dark); color: var(--header-text);
+  border-color: rgb(255 255 255 / 0.45); min-height: var(--control-h);
+}
 .brand select option { background: var(--panel); color: var(--text); }
 .nav { display: flex; align-self: stretch; margin-left: auto; }
 .nav-item {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: var(--s1-5);
   border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none;
   padding: 3px 14px 0; color: var(--header-muted); font-weight: var(--fw-medium);
 }
@@ -27,9 +31,16 @@
 /* 'page' on Annunci and Profilo, 'true' on «Gestione» while one of its pages is open */
 .nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--header-text); }
 .nav-item .icon { width: 18px; height: 18px; }
-/* The dot on «Gestione»: the header's own red (readable on the petrol band), amber for a step still to take */
+/* The mark on «Gestione» and on its sub-tab: a warning sign for a problem (the header's own red on the petrol band),
+   an amber dot for a step still to take; on a wide screen the word beside it, «problema» or «da fare» */
+.trouble { display: inline-flex; align-items: center; gap: var(--s1); }
+.trouble .icon { width: 16px; height: 16px; }
+.trouble.bad .icon { color: var(--bad); }
+.topbar .trouble.bad .icon { color: var(--header-bad); }
 .topbar .dot.bad { background: var(--header-bad); }
 .topbar .dot.mid { background: var(--amber); }
+.trouble-word { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.topbar .trouble.bad .trouble-word { color: var(--header-bad); }
 
 /* ---- the desktop app's window (#113): the header is its title bar ----
    Only where the app marked the page, <html data-desktop> (lib/desktopWindow.ts): in a browser none of this applies.
@@ -139,15 +150,27 @@ html[data-desktop] button.activity-inner:hover { background: rgb(255 255 255 / 0
 .tabs .tab:focus-visible, .nav .nav-item:focus-visible { outline-offset: -4px; }
 .tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .tab {
-  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: var(--s1-5); white-space: nowrap;
   border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; background: none;
-  padding: 0 14px; min-height: 42px; color: var(--muted); font-weight: var(--fw-medium);
+  padding: 0 14px; min-height: var(--tab-h); color: var(--muted); font-weight: var(--fw-medium);
 }
 .tab:hover { color: var(--text); }
 .tab[aria-pressed='true'], .tab[aria-current='page'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
 .tab[aria-pressed='true'] .count:not(.due) { color: var(--text); }
 /* The sub-tabs of «Gestione» (Impostazioni, Stato), above its pages */
 .manage-tabs { margin-top: var(--s5); }
+/* One line at the top of a page, with its button: what the mark on «Gestione» is about (Impostazioni), and the way
+   back to «Primi passi» while the guide is open */
+.page-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0 0;
+  padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--radius-md); font-size: var(--fs-sm);
+  background: var(--accent-soft); color: var(--text);
+}
+.page-note > span { flex: 1 1 200px; }
+.page-note.mid { background: var(--amber-soft); }
+.page-note.bad { background: var(--bad-soft); }
+.page-note.bad > .icon { color: var(--bad); }
+main > .page-note:first-child { margin-top: var(--s5); }
 
 .toolbar-row { display: flex; gap: var(--s2); align-items: center; }
 .search { position: relative; flex: 1; display: flex; }
@@ -171,7 +194,7 @@ html[data-desktop] button.activity-inner:hover { background: rgb(255 255 255 / 0
 
 .popover { position: relative; }
 .popover-panel {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; width: min(320px, calc(100vw - 32px));
+  position: absolute; right: 0; top: calc(100% + var(--s1-5)); z-index: 4; width: min(320px, calc(100vw - 32px));
   /* One column that may shrink to the panel: an implicit `auto` column is as wide as the widest select or hint
      (the longest option, the hint's longest line), which pushed the fields out of the box */
   display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s4);
@@ -190,11 +213,11 @@ html[data-desktop] button.activity-inner:hover { background: rgb(255 255 255 / 0
 .count.due { background: var(--amber); color: var(--on-amber); border-color: transparent; }
 .count.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: var(--s1-5); }
 .field > span, .field > label:not(.check), .field > legend { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
 /* A group of choices (radio buttons) laid out like the other fields */
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
-fieldset.field > legend { padding: 0; margin-bottom: 6px; }
+fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .field .narrow { width: 96px; }
 .field select.fit { justify-self: start; max-width: 100%; }
 .check { display: flex; align-items: center; gap: var(--s2); font-weight: var(--fw-medium); }
@@ -242,7 +265,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: var(--s4) var(--s2); border-right: 1px solid var(--border); text-align: center;
 }
-.score-num { font-family: var(--font-mono); font-weight: 600; font-size: 1.55rem; line-height: 1; font-variant-numeric: tabular-nums; min-height: 1.55rem; }
+.score-num { font-family: var(--font-mono); font-weight: 600; font-size: var(--fs-score); line-height: 1; font-variant-numeric: tabular-nums; min-height: var(--fs-score); }
 .score-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .score-bar span { display: block; height: 100%; border-radius: 2px; background: currentColor; }
 .score-of { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; }
@@ -568,7 +591,7 @@ html[data-desktop] { --pinned: 0px; }
 .application.stage-offer { border-color: var(--good); }
 .application.stage-no { opacity: 1; background: var(--panel); }
 .track-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.track-label { flex: 1 1 220px; font-weight: var(--fw-semibold); font-size: var(--fs-lg, 1.05rem); }
+.track-label { flex: 1 1 220px; font-weight: var(--fw-semibold); font-size: var(--fs-lg); }
 /* Profilo, «Cosa ho imparato dai tuoi voti» */
 .taste-status { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .taste-lists { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -771,7 +794,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   font-size: var(--fs-xs); overflow-wrap: anywhere;
 }
 
-/* «Per iniziare» above the jobs: a compact card, the next step's button and the list folded (#159) */
+/* «Primi passi» above the jobs: a compact card, the next step's button and the list folded (#159) */
 .getting-started {
   margin: var(--s5) 0 var(--s4); padding: var(--s3) var(--s5) var(--s4); border-radius: var(--radius-lg);
   border: 1px solid var(--border); border-left: 4px solid var(--amber); background: var(--panel);
@@ -786,14 +809,16 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .getting-started li.done { color: var(--muted); }
 .gs-mark {
   width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--amber-text); display: grid; place-items: center;
-  font-size: 12px; font-weight: var(--fw-bold); color: var(--on-accent);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--on-accent);
 }
 .getting-started li.done .gs-mark { background: var(--good); border-color: var(--good); }
 .gs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
 .getting-started > p { margin: 0 0 var(--s2); }
-/* «Per completare»: only optional steps left, so a quieter box */
+/* Only optional steps left: a quieter box */
 .getting-started.later { border-left-color: var(--accent); }
 .getting-started.later .gs-mark { border-color: var(--control-border); }
+/* Just hidden: one line in its place, with «Annulla» */
+.gs-hidden { margin: var(--s5) 0 var(--s4); }
 
 /* The one-time link to the Telegram bot: its QR code beside what to do with it, under it on a phone (#159) */
 .tg-link { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: flex-start; }
@@ -810,6 +835,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .fs-dots li.past { background: var(--good); }
 .fs-dots li.now { background: var(--accent); }
 .first-steps h2 { margin: var(--s2) 0 0; }
+/* The one title of a page (#248): a step of the guide, the welcome; the cards' titles stay --fs-lg */
+.section .page-title { font-size: var(--fs-xl); }
 .fs-nav { justify-content: flex-end; margin-top: var(--s3); }
 /* The list of what is left, inside the last screen: no box of its own */
 .first-steps .getting-started { margin: 0; }
@@ -937,7 +964,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 
 /* ---- small screens ---- */
 @media (max-width: 760px) {
-  .app { padding: 0 var(--s4) 80px; }
+  .app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }
   .topbar { position: static; }
   .topbar-inner { flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s4) 0; }
   .activity-inner { padding: 0 var(--s4); }
@@ -947,7 +974,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .topbar-inner > .account { margin-left: auto; }
   .card { grid-template-columns: 1fr; }
   .score { flex-direction: row; justify-content: flex-start; gap: var(--s2); padding: var(--s2) var(--s4); border-right: 0; border-bottom: 1px solid var(--border); }
-  .score-num { font-size: 1.2rem; min-height: 0; }
+  .score-num { font-size: var(--fs-score-sm); min-height: 0; }
   /* Being scored: no number, so no gap before the bar */
   .score-num:empty { display: none; }
   .score-trust::before, .score-taste::before { content: '· '; color: var(--muted); }
@@ -957,10 +984,11 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .star { width: 40px; height: 40px; }
   .reason-chip { min-height: 40px; }
   .suggestion { min-height: 44px; }
-  .brand select { min-height: 40px; }
-  /* A link on its own (not inside a sentence) is a button for a finger too (#166): «Perché?», «Chiudi», «Altri
-     suggerimenti», «Togli il voto» */
-  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer) > button.link { min-height: 44px; }
+  /* A link on its own (not inside a sentence) is a button for a finger too (#166, #248): «Perché?», «Chiudi», «Altri
+     suggerimenti», «Togli il voto», «Correggi il punto di casa», «Mostra altre zone», a key's «Cambia» */
+  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line) > button.link {
+    min-height: 44px;
+  }
   .fs-head { align-items: center; }
   .card-head { flex-direction: column; gap: 2px; }
   /* Its tags (a last day to apply, «Nuovo», the source, when) wrap between them rather than run off the card */
@@ -989,7 +1017,6 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
     flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
     margin: -8px calc(-1 * var(--s4)) -4px; padding: 4px var(--s4); scroll-padding-inline: var(--s4);
   }
-  .quick-filter { min-height: 40px; }
   .popover-panel .sort-field { display: grid; }
   .add-job-more { display: none; }
   /* Fingers: segmented controls, zones, word chips and their × */
@@ -998,13 +1025,31 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   /* No sticky header on phones: the index pins to the top, in one row that scrolls sideways */
   .section[id] { scroll-margin-top: var(--s4); }
   .section-index { top: 0; margin: var(--s3) calc(-1 * var(--s4)) 0; padding: var(--s2) var(--s4); }
-  .section-index button { min-height: 40px; }
   /* Tooltips at the bottom of the screen, as wide as it: whole wherever the word is */
   .tip-bubble, .tip-bubble.end {
     position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px));
     width: auto; max-width: none;
   }
   .tip-bubble::before { display: none; }
+  /* The mark on «Gestione» without its word */
+  .trouble-word { display: none; }
+
+  /* The tabs in a bar at the bottom of the screen (#248): always in reach of a thumb, the page on screen always
+     marked, as phones' own apps do, and the header one row shorter. Not in the desktop app's window, whose header
+     never scrolls away. What sits at the bottom of the screen (the undo message, the bar of unsaved changes, a
+     tooltip) stays above it */
+  html:not([data-desktop]) { --bottom-bar: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  html:not([data-desktop]) .topbar-inner { padding-bottom: var(--s2); }
+  html:not([data-desktop]) .nav {
+    position: fixed; z-index: 20; inset: auto 0 0; width: auto; height: var(--bottom-bar); margin: 0; overflow: visible;
+    padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--header-bg);
+    box-shadow: 0 -1px 0 var(--header-edge), 0 -2px 8px rgb(0 0 0 / 0.12);
+  }
+  html:not([data-desktop]) .nav-item { border-bottom: 0; border-top: 3px solid transparent; padding: 0 var(--s2) 3px; }
+  html:not([data-desktop]) .nav-item[aria-current] { border-top-color: var(--header-text); }
+  html:not([data-desktop]) .toast { bottom: calc(var(--s3) + var(--bottom-bar)); }
+  html:not([data-desktop]) .savebar { bottom: calc(var(--s3) + var(--bottom-bar)); }
+  html:not([data-desktop]) .tip-bubble { bottom: calc(var(--s4) + var(--bottom-bar)); }
 }
 
 /* A button's words that fold into its icon on a phone */
@@ -1020,9 +1065,12 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .activity-text .long { display: none; }
   .activity-text .short { display: inline; }
   .activity-bar { flex: 1 1 56px; width: auto; }
-  /* «Gestione» is its gear alone: Annunci and Profilo share the rest of the row */
-  .nav-item.manage { flex: none; padding: 3px var(--s5) 0; }
-  .label-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* In the desktop app's narrow window «Gestione» is its gear alone: Annunci and Profilo share the rest of the row
+     (in a browser the bar at the bottom has room for its word) */
+  html[data-desktop] .nav-item.manage { flex: none; padding: 3px var(--s5) 0; }
+  html[data-desktop] .label-wide {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
   /* Tone and length of the letter: each label above its choices, which then fit the box */
   .letter-style { grid-template-columns: 1fr; gap: var(--s1); }
   .letter-style > span:not(:first-child) { margin-top: var(--s2); }
@@ -1036,20 +1084,24 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   width: min(380px, 100%); display: grid; gap: var(--s4); padding: var(--s5);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
 }
-.sign-in-card h2 { margin: 0; font-size: var(--fs-lg); }
+.sign-in-card h2 { margin: 0; font-size: var(--fs-xl); }
 .sign-in-card .status-text { margin: 0; }
 .people-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .people-pick .person { width: 100%; justify-content: flex-start; min-height: 48px; font-size: var(--fs-md); }
+/* The account menu's button: a person, the name, a chevron, so it reads as a menu (#248); its edge 3:1 on the band */
 .account > .btn {
-  background: transparent; color: var(--header-text); border-color: rgb(255 255 255 / 0.28); min-height: 32px;
-  max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: transparent; color: var(--header-text); border-color: rgb(255 255 255 / 0.45); min-height: var(--control-h);
+  max-width: 14em;
 }
+.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* On the dark header: the light hover of .btn would hide its white name */
 .account > .btn:hover:not(:disabled), .account > .btn[aria-expanded='true'] {
-  background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.45);
+  background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.7);
 }
+.account > .btn[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
 .topbar .popover-panel { color: var(--text); }
-/* The theme apart from the PIN form above it */
+.account-pin > summary { min-height: var(--control-h); align-content: center; }
+/* The theme apart from the PIN above it */
 .account .popover-panel > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
 .people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .person-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -1068,5 +1120,5 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   background: var(--panel); color: var(--text); box-shadow: var(--shadow-pop);
 }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
-.confirm-dialog h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
+.confirm-dialog h2 { margin: 0 0 var(--s2); font-size: var(--fs-xl); }
 .confirm-dialog p { margin: 0 0 var(--s4); color: var(--muted); }

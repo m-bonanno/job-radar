@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { PIN_PATTERN } from '../../../../shared/rules.ts';
 import { api, type AuthState, type Person } from '../api.ts';
-import { afterPick, firstStep, typedPin, type SignInStep } from '../lib/auth.ts';
+import { afterPick, firstStep, PIN_FIELD, typedPin, type SignInStep } from '../lib/auth.ts';
 import { WindowControls } from '../components/WindowControls.tsx';
 
-/** The PIN fields: digits only, the phone's number pad */
-const PIN_FIELD = { type: 'password', inputMode: 'numeric', autoComplete: 'off', pattern: PIN_PATTERN.source.replace(/^\^|\$$/g, ''), maxLength: 8 } as const;
+const ERROR_ID = 'sign-in-error';
 
 /**
  * «Chi sei?» (AUTH_MODE=household): the first person on this computer; on another device the household's password
@@ -19,13 +17,17 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  // A wrong PIN: the field gets the focus back with its digits selected, to type again at once (#166)
+  // A wrong PIN or password: the field gets the focus back with what was typed selected, to type again at once (#166),
+  // and its error, under it, is read with it
   const pinField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!error || step.kind !== 'pin') return;
-    pinField.current?.focus();
-    pinField.current?.select();
+    const field = !error ? null : step.kind === 'pin' ? pinField.current : step.kind === 'door' ? passwordField.current : null;
+    field?.focus();
+    field?.select();
   }, [error, step.kind]);
+  const invalid = { 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? ERROR_ID : undefined } as const;
+  const errorText = error && <p className="status-text bad" role="alert" id={ERROR_ID}>{error}</p>;
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -71,7 +73,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
           })}>
             <h2>Prima volta qui</h2>
             <p className="hint">
-              Crea la prima persona: è chi amministra Job Radar (Impostazioni, Stato e chi può entrare). I profili che ci
+              Crea la prima persona: è chi gestisce Job Radar (Impostazioni, Stato e chi può entrare). I profili che ci
               sono già diventano suoi; poi potrai aggiungere le altre persone di casa.
             </p>
             <label className="field">
@@ -114,14 +116,15 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
           })}>
             <h2>Password di casa</h2>
             <p className="hint">
-              La password scelta da chi ha installato Job Radar. Serve solo per entrare: poi questo dispositivo resta
+              La password scelta da chi gestisce Job Radar. Serve solo per entrare: poi questo dispositivo resta
               collegato.
             </p>
             <label className="field">
               <span>Password</span>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password"
-                required autoFocus />
+              <input ref={passwordField} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password" required autoFocus {...invalid} />
             </label>
+            {errorText}
             <button type="submit" className="btn primary" disabled={busy}>Avanti</button>
           </form>
         )}
@@ -144,20 +147,21 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             <h2>{step.person.name}</h2>
             <label className="field">
               <span>PIN</span>
-              <input {...PIN_FIELD} ref={pinField} value={pin} onChange={(e) => setPin(e.target.value)} required autoFocus
-                aria-invalid={error ? true : undefined} aria-describedby={error ? 'sign-in-error' : undefined} />
+              <input {...PIN_FIELD} ref={pinField} value={pin} onChange={(e) => setPin(e.target.value)} required autoFocus {...invalid} />
             </label>
+            {errorText}
             <div className="add-row">
               <button type="submit" className="btn primary" disabled={busy}>Entra</button>
               <button type="button" className="btn ghost" onClick={() => setStep({ kind: 'people', people: step.people })}>
                 Non sono io
               </button>
             </div>
-            <small className="hint">PIN dimenticato? Chi amministra Job Radar può toglierlo da Impostazioni → Persone.</small>
+            <small className="hint">PIN dimenticato? Chi gestisce Job Radar può toglierlo da Impostazioni → Persone.</small>
           </form>
         )}
 
-        {error && <p className="status-text bad" role="alert" id="sign-in-error">{error}</p>}
+        {/* Under its field for the password and the PIN; at the bottom for the other steps */}
+        {step.kind !== 'door' && step.kind !== 'pin' && errorText}
       </div>
     </main>
   );

@@ -333,7 +333,7 @@ function householdGate(req: FastifyRequest, reply: FastifyReply, publicFile: boo
   if (!user) return reply.code(401).send({ error: 'Chi sei? Entra di nuovo in Job Radar', signIn: true });
   req.person = user;
   if (ADMIN_ROUTES.has(key) && user.role !== 'admin') {
-    return reply.code(403).send({ error: 'Solo chi amministra Job Radar può farlo' });
+    return reply.code(403).send({ error: 'Solo chi gestisce Job Radar può farlo' });
   }
   return undefined;
 }

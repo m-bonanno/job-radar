@@ -1,9 +1,11 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
-import { aiState, type ActivityLine } from '../../../shared/activity.ts';
+import { aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
+import { useOnboarding, useStepsHidden } from './hooks/useOnboarding.ts';
+import { onboardingView } from './lib/onboarding.ts';
 import { TransitContext } from './lib/transit.ts';
 import { TelegramContext } from './lib/telegramReach.ts';
 import { JobsView } from './jobs/JobsView.tsx';
@@ -18,11 +20,13 @@ import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
 import type { Person } from './api.ts';
-import { canManage } from './lib/auth.ts';
-import { MainNav, ManageNav } from './components/SectionNav.tsx';
+import { canManage, isOwnProfile } from './lib/auth.ts';
+import { MainNav, ManageCallout, ManageNav } from './components/SectionNav.tsx';
 import { revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
-import { hashOf, isManage, manageTarget, TAB_LABEL, tabFromHash, troubleOf, type ManageTab, type Tab } from './lib/nav.ts';
+import {
+  hashOf, isManage, stripTarget, stripTargetName, TAB_LABEL, tabFromHash, troubleCallout, troubleOf, type ManageTab, type Tab,
+} from './lib/nav.ts';
 import type { SectionId } from './lib/sections.ts';
 import {
   FIRST_PROFILE_TAB, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab,
@@ -30,7 +34,7 @@ import {
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { newerVersion } from './lib/updates.ts';
-import { scrollByKeys } from './lib/desktopWindow.ts';
+import { pageScroller, scrollByKeys } from './lib/desktopWindow.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
@@ -52,7 +56,8 @@ export function App({ person = null, onPerson, onSignOut }: {
   const [profileTab, setProfileTab] = useState<ProfileTab>(() => profileTabFromHash(window.location.hash) ?? FIRST_PROFILE_TAB);
   const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
-  // «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from «Per iniziare»)
+  // The guide «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from the
+  // box above the jobs, and from the strip for the AI to install)
   const [guide, setGuide] = useState<{ profileId: string; step: FirstStepId }>();
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
@@ -150,25 +155,48 @@ export function App({ person = null, onPerson, onSignOut }: {
     () => matches.filter((m) => m.status === 'scored' && (m.score ?? 0) >= SCORE_OK + 10).map((m) => ({ track: m.track, title: m.title })),
     [matches],
   );
+  // «Primi passi» of the profile on screen: the box above the jobs, the guide, and what the header keeps quiet about
+  const setupSteps = useOnboarding(profile, status, manage);
+  const [stepsHidden, setStepsHidden] = useStepsHidden(profile?.id);
+  const setupView = setupSteps && onboardingView(setupSteps, stepsHidden);
   // The same rule as «Stato»: the live queue first, then the last check of the status
   const setup = status?.llm.setup ?? null;
   const ai = status ? aiState(activity?.queue.phase, status.llm.healthy, setup) : 'ready';
-  // The dot on «Gestione»: red for a problem, amber for a step (the AI to install, every source off)
-  const trouble = troubleOf(ai, status?.problems.length ?? 0, status?.sources.some((s) => s.enabled) ?? true, SHOT.static,
-    status ? newerVersion(status.update) !== null : false);
-  // On one of its pages the gear keeps it, like any tab already open
-  const openManage = () => {
-    if (isManage(tab)) return open(tab);
-    const target = manageTarget(trouble, lastManage.current);
-    if (target.section) go(target.tab, target.section);
+  // The mark on «Gestione»: a problem, or a step (the AI to install, every source off, a newer version); not for what
+  // the box above the jobs asks for as a required step (one alarm for one problem)
+  const trouble = troubleOf({
+    ai, problems: status?.problems.length ?? 0, sourcesOn: status?.sources.some((s) => s.enabled) ?? true, screenshot: SHOT.static,
+    update: status ? newerVersion(status.update) !== null : false, guided: setupView?.required ?? false,
+  });
+  // The gear always opens the page of «Gestione» seen last, Impostazioni the first time; on one of its pages it keeps
+  // it, like any tab already open. Its mark is explained at the top of Impostazioni (troubleCallout)
+  const openManage = () => open(isManage(tab) ? tab : lastManage.current ?? 'settings');
+  const callout = isManage(tab) ? troubleCallout(trouble, tab) : null;
+  // The strip opens what its line is about (lib/nav.ts): the AI to install where the box asks for it, the guide's
+  // screen; the sources in Impostazioni; anything else in Stato
+  const aiInGuide = setupView?.required === true && setupView.steps.some((s) => s.id === 'model' && !s.done);
+  const openGuide = (step: FirstStepId) => {
+    if (!profile) return;
+    setTab('jobs', () => {
+      setCreating(false);
+      setGuide({ profileId: profile.id, step });
+    });
+  };
+  const openFromStrip = (line: ActivityLine['id']) => {
+    const target = stripTarget(line, aiInGuide);
+    if ('guide' in target) openGuide(target.guide);
+    else if (target.section) go(target.tab, target.section);
     else open(target.tab);
   };
-  // The strip opens what its line is about: a step to take where it is taken, anything else in Stato
-  const openFromStrip = (line: ActivityLine['id']) => {
-    if (line === 'setup') go('settings', 'modello');
-    else if (line === 'nosource') go('settings', 'fonti');
-    else open('status');
+  // «Mostra di nuovo i primi passi», at the bottom of every page while the box's optional steps are hidden
+  const showSteps = () => {
+    setStepsHidden(false);
+    setTab('jobs', () => {
+      setCreating(false);
+      pageScroller().scrollTo(0, 0);
+    });
   };
+  const canShowSteps = stepsHidden && setupSteps !== undefined && onboardingView(setupSteps, false) !== null;
   // What Telegram can do here: «Manda su Telegram» shows on the cards only for a profile that can get messages
   const tgToken = status?.telegram.token ?? false;
   const tgConfigured = status?.telegram.configured ?? false;
@@ -194,14 +222,18 @@ export function App({ person = null, onPerson, onSignOut }: {
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           ) : (
-            profile && <span className="who">per {profile.name}</span>
+            // The signed-in person's own profile: the name once, on the account menu
+            profile && !isOwnProfile(profile.name, person) && <span className="who">per {profile.name}</span>
           )}
         </div>
         <MainNav tab={tab} trouble={manage ? trouble : null} onOpen={open} onManage={manage ? openManage : undefined} />
         {person && onPerson && onSignOut && <AccountMenu person={person} onPerson={onPerson} onSignOut={onSignOut} />}
        </div>
        <WindowControls />
-       {!SHOT.static && <ActivityStrip activity={activity} live={live} setup={setup} onOpen={manage ? openFromStrip : undefined} />}
+       {!SHOT.static && (
+         <ActivityStrip activity={activity} live={live} setup={setup} manage={manage} onOpen={manage ? openFromStrip : undefined}
+           openName={(line) => stripTargetName(stripTarget(line, aiInGuide))} />
+       )}
       </header>
 
       {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (app.css) */}
@@ -214,8 +246,9 @@ export function App({ person = null, onPerson, onSignOut }: {
           <button type="button" className="btn" onClick={() => void reload()} disabled={loading}>Riprova</button>
         </div>
       ) : offline && profiles ? (
+        // The strip's words, and what to check if it lasts
         <div className="banner info" role="status">
-          <span>Connessione con Job Radar persa: riprovo da solo. Se dura, controlla che il computer sia acceso.</span>
+          <span>{OFFLINE_TEXT}. Se dura, controlla che il computer di Job Radar sia acceso.</span>
         </div>
       ) : updated && (
         <div className="banner info" role="status">
@@ -227,7 +260,17 @@ export function App({ person = null, onPerson, onSignOut }: {
       <TransitContext.Provider value={status?.transit.available ?? false}>
       <TelegramContext.Provider value={telegramReach}>
       <main>
+        {/* The guide left for another page (Impostazioni → Telegram, the AI on the internet in Profilo): the way back */}
+        {guide && guide.profileId === profile?.id && tab !== 'jobs' && (
+          <p className="page-note guide-note">
+            <span>Stai seguendo i primi passi</span>
+            <button type="button" className="btn" onClick={() => open('jobs')}>Torna ai primi passi</button>
+          </p>
+        )}
         {isManage(tab) && <ManageNav tab={tab} trouble={trouble} onOpen={open} />}
+        {callout && (
+          <ManageCallout callout={callout} onAction={() => (callout.section ? go(callout.tab, callout.section) : open(callout.tab))} />
+        )}
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (
@@ -241,13 +284,13 @@ export function App({ person = null, onPerson, onSignOut }: {
             void reload();
           }} />
         ) : tab === 'jobs' && guide?.profileId === profile.id ? (
-          <FirstSteps profile={profile} status={status} manage={manage} step={guide.step} go={go} onSaved={patchProfile}
-            onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => setGuide(undefined)} />
+          <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go}
+            onSaved={patchProfile} onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => setGuide(undefined)} />
         ) : tab === 'jobs' ? (
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
             {!SHOT.static && (
-              <GettingStarted profile={profile} status={status} go={go} manage={manage}
+              <GettingStarted steps={setupSteps} go={go} hidden={stepsHidden} onHide={setStepsHidden}
                 onGuide={(step) => setGuide({ profileId: profile.id, step })} />
             )}
             <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
@@ -286,6 +329,9 @@ export function App({ person = null, onPerson, onSignOut }: {
           {status.sources.filter((s) => s.enabled && attributionOf(s.id)).map((s) => (
             <span key={s.id}> · <a href={attributionOf(s.id)!.url} target="_blank" rel="noreferrer">{attributionOf(s.id)!.text}</a></span>
           ))}
+          {canShowSteps && (
+            <span> · <button type="button" className="link" onClick={showSteps}>Mostra di nuovo i primi passi</button></span>
+          )}
         </footer>
       )}
       </div>

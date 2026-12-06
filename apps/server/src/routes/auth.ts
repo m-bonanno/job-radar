@@ -68,7 +68,7 @@ export function authRoutes(app: FastifyInstance): void {
     // The household's password alone would open Impostazioni to everyone who knows it
     if (!here && who.role === 'admin' && hash === null) {
       return reply.code(403).send({
-        error: 'Chi amministra entra da un altro dispositivo solo con un PIN: impostalo prima da questo computer («Il tuo PIN» in alto).',
+        error: 'Chi gestisce Job Radar entra da un altro dispositivo solo con un PIN: mettilo prima da questo computer (il tuo nome in alto → «Metti un PIN»).',
       });
     }
     if (hash !== null && (typeof req.body?.pin !== 'string' || !(await pinMatches(req.body.pin, hash)))) {
@@ -107,7 +107,7 @@ export function authRoutes(app: FastifyInstance): void {
     return authState(req, undefined);
   });
 
-  // «Il tuo PIN»: set, change or remove one's own (the current one first, if there is one); other devices sign in again
+  // The account menu's PIN («Cambia il PIN», «Togli il PIN»): set, change or remove one's own (the current one first, if there is one); other devices sign in again
   app.put<ServerRoute<'PUT /api/auth/pin'>>('/api/auth/pin', async (req, reply) => {
     const off = offUnlessHousehold(reply);
     if (off) return off;
@@ -122,7 +122,7 @@ export function authRoutes(app: FastifyInstance): void {
     const pin = pinInput(req.body?.pin);
     if (pin !== null && typeof pin !== 'string') return reply.code(400).send(pin);
     if (pin === null && me.role === 'admin' && !fromThisComputer(req)) {
-      return reply.code(403).send({ error: 'Chi amministra può togliere il PIN solo dal computer dove gira Job Radar' });
+      return reply.code(403).send({ error: 'Chi gestisce Job Radar può togliere il PIN solo dal computer dove gira Job Radar' });
     }
     updatePerson(me.id, { pinHash: pin ? await hashPin(pin) : null });
     rightGuess(req, pinKey(me.id));

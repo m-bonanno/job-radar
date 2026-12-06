@@ -3,7 +3,9 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { AuthState, Person, PersonDetail } from '../src/api.ts';
-import { afterPick, backIn, canManage, firstStep, orphanProfiles, ownerOfProfile, typedPin } from '../src/lib/auth.ts';
+import {
+  afterPick, backIn, canManage, firstStep, isOwnProfile, orphanProfiles, ownerOfProfile, ROLE_LABEL, typedPin,
+} from '../src/lib/auth.ts';
 
 // Signing in at home (AUTH_MODE=household): «Chi sei?», who gets «Gestione», «Persone». Invented names only.
 register('./tsx-loader.ts', import.meta.url);
@@ -123,9 +125,56 @@ describe('the header for a member', () => {
     assert.equal((await nav())('.nav-item.manage').length, 0);
   });
 
-  it('shows who is signed in, with «Il tuo PIN» and «Esci» behind it', async () => {
+  it('shows who is signed in on a button that looks like a menu, with the PIN, the theme and «Esci» behind it', async () => {
     const $ = await render('../src/auth/AccountMenu.tsx', 'AccountMenu', { person: sam, onPerson: () => undefined, onSignOut: () => undefined });
     assert.equal($('.account > button').text(), 'Sam Prova');
+    assert.equal($('.account > button .account-name').text(), 'Sam Prova');
+    assert.equal($('.account > button svg').length, 2, 'a person and a chevron');
+    assert.equal($('.account > button').attr('aria-label'), 'Sam Prova: PIN, tema ed esci');
     assert.equal($('.account > button').attr('aria-expanded'), 'false');
+  });
+
+  it('a profile named as the person signed in has no «per …» beside the name', () => {
+    assert.ok(isOwnProfile('Sam Prova', sam));
+    assert.ok(isOwnProfile(' sam prova ', sam));
+    assert.ok(!isOwnProfile('Alex Prova', sam));
+    assert.ok(!isOwnProfile('Sam Prova', null));
+  });
+});
+
+describe('the PIN in the account menu (#248)', () => {
+  const panel = (person: Person) => render('../src/auth/AccountMenu.tsx', 'AccountPanel', {
+    person, onPerson: () => undefined, onSignOut: () => undefined,
+  });
+
+  it('offers «Metti un PIN» to whoever has none, and nothing to remove', async () => {
+    const $ = await panel(sam);
+    assert.equal($('details.account-pin summary').text(), 'Metti un PIN');
+    assert.deepEqual($('details label > span').map((_, s) => $(s).text()).get(), ['Nuovo PIN']);
+    assert.ok(!$('button').map((_, b) => $(b).text()).get().includes('Togli il PIN'));
+  });
+
+  it('folds «Cambia il PIN», where the new PIN is required: an empty field never removes it', async () => {
+    const $ = await panel(alex);
+    assert.equal($('details.account-pin summary').text(), 'Cambia il PIN');
+    assert.equal($('details:not([open])').length, 1, 'folded');
+    assert.deepEqual($('details label > span').map((_, s) => $(s).text()).get(), ['PIN attuale', 'Nuovo PIN']);
+    const field = $('details label').last().find('input');
+    assert.ok(field.is('[required]'));
+    assert.equal(field.attr('pattern'), '\\d{4,8}');
+    assert.equal(field.attr('inputmode'), 'numeric');
+    assert.match($('details .hint').text(), /Chi gestisce Job Radar ne ha bisogno per entrare dal telefono/);
+  });
+
+  it('keeps «Togli il PIN» apart, a plain button that asks first', async () => {
+    const $ = await panel(alex);
+    const remove = $('.btn.ghost').filter((_, b) => $(b).text() === 'Togli il PIN');
+    assert.equal(remove.length, 1);
+    assert.equal(remove.parents('details').length, 0);
+    assert.equal($('.btn.danger').length, 0, 'the red «Sì, togli il PIN» only once asked');
+  });
+
+  it('names the roles with the words used everywhere', () => {
+    assert.deepEqual(ROLE_LABEL, { admin: 'Gestisce Job Radar', member: 'Usa Job Radar' });
   });
 });

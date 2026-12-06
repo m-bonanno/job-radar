@@ -1,7 +1,9 @@
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
-/* The pinned header (wide screens) and the bar of unsaved changes never cover what the keyboard moves to; in the desktop
-   app's window only the box under the header scrolls, with its own room (app.css) */
+/* The pinned header (wide screens), the tabs' bar at the bottom of a phone's screen and the bar of unsaved changes
+   never cover what the keyboard moves to; in the desktop app's window only the box under the header scrolls, with its
+   own room (app.css) */
+html { scroll-padding-bottom: var(--bottom-bar); }
 @media (min-width: 761px) {
   html { scroll-padding-top: 108px; }
 }
@@ -12,7 +14,7 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 760px) {
   html:has(.section-index) { scroll-padding-top: 64px; }
 }
-html:has(.savebar) { scroll-padding-bottom: 80px; }
+html:has(.savebar) { scroll-padding-bottom: calc(80px + var(--bottom-bar)); }
 body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 a { color: inherit; }
@@ -32,7 +34,7 @@ select, input:not([type='checkbox'], [type='range']) { min-height: var(--control
 select {
   appearance: none;
   padding-right: 34px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--select-chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 14px;
@@ -60,12 +62,13 @@ textarea { resize: vertical; width: 100%; }
 
 /* ---- buttons ---- */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s1-5);
   min-height: var(--control-h); padding: 6px 12px;
   font-size: var(--fs-sm); font-weight: var(--fw-semibold); text-decoration: none; white-space: nowrap;
   border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--panel); color: var(--text);
 }
-.btn:hover:not(:disabled) { border-color: var(--faint); background: var(--panel-2); }
+/* The edge stays as dark as at rest (3:1 on the panel): only the fill changes */
+.btn:hover:not(:disabled) { background: var(--panel-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn.ghost { border-color: transparent; background: none; color: var(--muted); }
