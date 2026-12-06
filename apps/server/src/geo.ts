@@ -34,6 +34,8 @@ export interface NominatimHit {
   /** 30: a house or building; 26-27: a street; lower: a postcode, district, town or wider */
   place_rank?: number;
   addresstype?: string;
+  /** With `details`: the parts of its address (city, town, village, municipality, county…) */
+  address?: Record<string, string>;
   display_name: string;
   lat: string;
   lon: string;
@@ -51,7 +53,9 @@ export function viewboxAround(c: Coords, km: number): string {
  * don't cache that). `viewbox` limits the results to that box (bounded search). `user` = asked for by the
  * user right now (1 request/s); background lookups wait their turn (one every 15 s).
  */
-export async function nominatim(query: string, limit = 5, viewbox?: string, priority: MapPriority = 'background'): Promise<NominatimHit[]> {
+export async function nominatim(
+  query: string, limit = 5, viewbox?: string, priority: MapPriority = 'background', details = false,
+): Promise<NominatimHit[]> {
   if (!osmEnabled()) throw new Error('OpenStreetMap disattivato (NOMINATIM_ENABLED=false)');
   if (priority === 'background') await waitBackground();
   await waitAny();
@@ -60,6 +64,8 @@ export async function nominatim(query: string, limit = 5, viewbox?: string, prio
     params.set('viewbox', viewbox);
     params.set('bounded', '1');
   }
+  // The parts of each hit's address, from the same answer: which town it is in (company.ts)
+  if (details) params.set('addressdetails', '1');
   if (config.osm.email) params.set('email', config.osm.email);
   // Nominatim sometimes stalls for a while: wait longer, and try once more on a timeout or network error
   const get = () => fetch(`${config.osm.nominatimUrl}?${params}`, {

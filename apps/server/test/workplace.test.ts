@@ -11,7 +11,7 @@ process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const { EACH_MAX, expiredTrips, needsLookup, recomputeDistances, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
 const { addClient } = await import('../src/events.ts');
-const { branchSearchable, LOOKUP_VERSION, pickBranch } = await import('../src/company.ts');
+const { branchSearchable, LOOKUP_VERSION, pickBranch, pickInTown } = await import('../src/company.ts');
 const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
 
@@ -149,6 +149,40 @@ describe('the distance a restart, a new home or a score works out', () => {
     assert.equal(after.distance_km, 1.5);
     assert.equal(after.distance_precise, 1);
     assert.deepEqual(await storedDistance({ id: row.id, title: row.title, location: row.location }, profile), { km: 1.5, precise: true });
+  });
+});
+
+describe('the employer on the map, in the town the posting names (#232)', () => {
+  // Invented: the town of Borgonuovo, its centre, and Altroborgo 40 km away in the same province
+  const area = { lat: 45.0, lon: 9.0 };
+  const hit = (name: string, lat: number, lon: number, town?: string) => ({
+    name, category: 'office', type: 'estate_agent', lat: String(lat), lon: String(lon),
+    display_name: `${name}, Via Roma, ${town ?? 'Borgonuovo'}, Provincia di Borgonuovo, Italia`,
+    ...(town !== undefined && { address: { town, county: 'Borgonuovo' } }),
+  });
+  const pick = (company: string, hits: ReturnType<typeof hit>[], at: typeof area | null = area) => pickInTown(company, 'Borgonuovo', at, hits);
+
+  it('takes no office in another town of the province, even named like the employer', () => {
+    assert.equal(pick('Immobiliare Esempio', [hit('Immobiliare Esempio Altroborgo', 45.36, 9.0, 'Altroborgo')]), undefined);
+    const here = hit('Immobiliare Esempio', 45.005, 9.0, 'Borgonuovo');
+    assert.equal(pick('Immobiliare Esempio', [hit('Immobiliare Esempio Altroborgo', 45.36, 9.0, 'Altroborgo'), here])?.hit, here);
+  });
+  it('takes one whose address names the town, or one close to its centre when the map gives no town', () => {
+    assert.equal(pick('Bar Centrale', [hit('Bar Centrale', 45.09, 9.0, 'Borgonuovo')])?.hit.name, 'Bar Centrale');
+    assert.equal(pick('Bar Centrale', [hit('Bar Centrale', 45.02, 9.0)])?.hit.name, 'Bar Centrale');
+    assert.equal(pick('Bar Centrale', [hit('Bar Centrale', 45.2, 9.0)]), undefined);
+    // Nothing to measure from and no town on the map: not taken
+    assert.equal(pick('Bar Centrale', [hit('Bar Centrale', 45.02, 9.0)], null), undefined);
+  });
+  it("calls a network's offices with different names in the town a chain, not another business with a word in common", () => {
+    const network = pick('Immobiliare Esempio', [
+      hit('Immobiliare Esempio Centro', 45.0, 9.0, 'Borgonuovo'), hit('Immobiliare Esempio Stazione', 45.02, 9.0, 'Borgonuovo'),
+    ]);
+    assert.equal(network?.several, true);
+    const one = pick('Bar Centrale', [hit('Bar Centrale', 45.0, 9.0, 'Borgonuovo'), hit('Pasticceria Centrale', 45.02, 9.0, 'Borgonuovo')]);
+    assert.equal(one?.several, false);
+    // The same name over 1 km apart, as before
+    assert.equal(pick('Bar Centrale', [hit('Bar Centrale', 45.0, 9.0, 'Borgonuovo'), hit('Bar Centrale', 45.02, 9.0, 'Borgonuovo')])?.several, true);
   });
 });
 
