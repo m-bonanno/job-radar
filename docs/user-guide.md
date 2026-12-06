@@ -13,8 +13,8 @@ is in Italian: words in «» are the ones on the screen.
   sits on the sub-tab where it is dealt with too, and a line at the top of Impostazioni says what it is, with its
   button: «AI non raggiungibile» or «Qualcosa non funziona» → «Vedi in Stato», «AI da installare» → «Installa
   l'AI», «Nessuna fonte accesa» → «Accendi una fonte», «Nuova versione disponibile» → «Vedi come aggiornare» (Stato
-  → «Aggiornamenti»). While «Primi passi» above the postings asks for the AI or a source as a required step, the
-  gear stays quiet about it: one alarm for one thing.
+  → «Aggiornamenti»). While «Primi passi» above the postings shows the AI's step or the sources' step still open, the
+  gear stays quiet about that one: one alarm for one thing.
 - **On a phone** the three tabs are a bar at the bottom of the screen, always in reach, with the page on screen
   marked; the header above has only the logo, the profile and the person's name. Messages at the bottom of the
   screen (the undo after a click, unsaved changes, tooltips) sit above the bar. In the desktop app's window the tabs
@@ -24,7 +24,9 @@ is in Italian: words in «» are the ones on the screen.
   installare: 12 annunci aspettano», «Nessuna fonte accesa: non cerco annunci». A click opens Stato, or where that is
   done: the AI's screen of «Primi passi» while the box above the postings asks for it (else Impostazioni → Modello
   AI), Impostazioni → Fonti for the sources. A member, who can't open either, reads whom to ask: «L'AI non è ancora
-  pronta: la installa chi gestisce Job Radar», «Nessuna fonte accesa: chiedi a chi gestisce Job Radar». A lost
+  pronta: la installa chi gestisce Job Radar», «Nessuna fonte accesa: chiedi a chi gestisce Job Radar». The AI to
+  install is said only while a profile the person sees has no AI at all: when each uses the AI on the internet,
+  nothing here waits for it, and neither the strip nor the gear mentions it. A lost
   connection reads «Connessione persa: riprovo da solo» in the strip, and in the same words over the page if it
   lasts. **Stato** shows everything.
 - **Theme:** light or dark in Impostazioni → Aspetto, and with sign-in at home in the menu under the person's name
@@ -91,7 +93,9 @@ enters straight away, as before.
   selected.
 - **The name at the top right** (with a person and a small arrow: it is a menu) opens the PIN, the theme and «Esci».
   «Cambia il PIN» (or «Metti un PIN») unfolds the form: the PIN in use, if any, and «Nuovo PIN», which can't be left
-  empty. «Togli il PIN» is apart and asks first («Togliere il PIN?», with the PIN in use, «Sì, togli il PIN»). After a
+  empty. «Togli il PIN» is apart and asks first («Togliere il PIN?», with the PIN in use, «Sì, togli il PIN»); whoever
+  manages Job Radar can remove theirs only on the computer where it runs, so on another device the menu says so
+  instead of offering it. After a
   change the person's other devices sign in again. After 5 wrong PINs or passwords the screen says how many minutes
   to wait. When the profile on screen has the person's own name, the header shows the name once, on this menu.
 - **Each person sees only their own profiles**: their postings, CVs, ratings, applications and letters, and the

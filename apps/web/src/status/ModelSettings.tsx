@@ -95,7 +95,7 @@ export function ModelSettings() {
   }, []);
   useEffect(load, [load]);
 
-  // Ollama off: back to this page (installed or opened meanwhile), it asks again by itself, as «Per iniziare» does
+  // Ollama off: back to this page (installed or opened meanwhile), it asks again by itself, as «Primi passi» does
   const off = state?.off === true;
   useEffect(() => {
     if (!off) return;

@@ -1,11 +1,11 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
-import { aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
+import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { useOnboarding, useStepsHidden } from './hooks/useOnboarding.ts';
-import { onboardingView } from './lib/onboarding.ts';
+import { onboardingView, openRequired } from './lib/onboarding.ts';
 import { TransitContext } from './lib/transit.ts';
 import { TelegramContext } from './lib/telegramReach.ts';
 import { JobsView } from './jobs/JobsView.tsx';
@@ -43,10 +43,12 @@ const SHOT = readShot(window.location.search);
 
 /**
  * The app once in: `person` is who is signed in (AUTH_MODE=household; null without sign-in). Members don't get
- * «Gestione» (Impostazioni, Stato): its address opens Annunci for them.
+ * «Gestione» (Impostazioni, Stato): its address opens Annunci for them. `thisComputer`: the page is open on the
+ * computer where Job Radar runs (AuthState), where alone whoever manages it can take their PIN away.
  */
-export function App({ person = null, onPerson, onSignOut }: {
+export function App({ person = null, thisComputer = true, onPerson, onSignOut }: {
   person?: Person | null;
+  thisComputer?: boolean;
   onPerson?: (p: Person) => void;
   onSignOut?: () => void;
 }) {
@@ -158,15 +160,16 @@ export function App({ person = null, onPerson, onSignOut }: {
   // «Primi passi» of the profile on screen: the box above the jobs, the guide, and what the header keeps quiet about
   const setupSteps = useOnboarding(profile, status, manage);
   const [stepsHidden, setStepsHidden] = useStepsHidden(profile?.id);
-  const setupView = setupSteps && onboardingView(setupSteps, stepsHidden);
-  // The same rule as «Stato»: the live queue first, then the last check of the status
-  const setup = status?.llm.setup ?? null;
-  const ai = status ? aiState(activity?.queue.phase, status.llm.healthy, setup) : 'ready';
-  // The mark on «Gestione»: a problem, or a step (the AI to install, every source off, a newer version); not for what
-  // the box above the jobs asks for as a required step (one alarm for one problem)
+  // The same rule as «Stato»: the live queue first, then the last check of the status. The AI here only if a profile
+  // this person sees has no other: one on the AI on the internet waits for nothing (aiNeeded)
+  const { setup, healthy } = status ? aiNeeded(status.llm) : { setup: null, healthy: true };
+  const ai = status ? aiState(activity?.queue.phase, healthy, setup) : 'ready';
+  // The required steps the box above the jobs still shows: the header doesn't say them again (one alarm for one problem)
+  const inBox = openRequired(setupSteps);
+  // The mark on «Gestione»: a problem, or a step (the AI to install, every source off, a newer version)
   const trouble = troubleOf({
     ai, problems: status?.problems.length ?? 0, sourcesOn: status?.sources.some((s) => s.enabled) ?? true, screenshot: SHOT.static,
-    update: status ? newerVersion(status.update) !== null : false, guided: setupView?.required ?? false,
+    update: status ? newerVersion(status.update) !== null : false, inBox,
   });
   // The gear always opens the page of «Gestione» seen last, Impostazioni the first time; on one of its pages it keeps
   // it, like any tab already open. Its mark is explained at the top of Impostazioni (troubleCallout)
@@ -174,7 +177,7 @@ export function App({ person = null, onPerson, onSignOut }: {
   const callout = isManage(tab) ? troubleCallout(trouble, tab) : null;
   // The strip opens what its line is about (lib/nav.ts): the AI to install where the box asks for it, the guide's
   // screen; the sources in Impostazioni; anything else in Stato
-  const aiInGuide = setupView?.required === true && setupView.steps.some((s) => s.id === 'model' && !s.done);
+  const aiInGuide = inBox.includes('model');
   const openGuide = (step: FirstStepId) => {
     if (!profile) return;
     setTab('jobs', () => {
@@ -227,7 +230,7 @@ export function App({ person = null, onPerson, onSignOut }: {
           )}
         </div>
         <MainNav tab={tab} trouble={manage ? trouble : null} onOpen={open} onManage={manage ? openManage : undefined} />
-        {person && onPerson && onSignOut && <AccountMenu person={person} onPerson={onPerson} onSignOut={onSignOut} />}
+        {person && onPerson && onSignOut && <AccountMenu person={person} thisComputer={thisComputer} onPerson={onPerson} onSignOut={onSignOut} />}
        </div>
        <WindowControls />
        {!SHOT.static && (

@@ -176,6 +176,17 @@ export function activityLine(
 export type AiState = 'setup' | 'down' | 'working' | 'ready';
 
 /**
+ * The AI on this computer as the person reading needs it (#248). What is still to install (the status's llm.setup,
+ * the same for the whole household) counts only while a profile they see has no AI at all (llm.noAi: every profile
+ * for whoever manages Job Radar, their own for a member). When each of those uses the AI on the internet, nobody
+ * waits for the AI here: nothing to install, and nothing "not answering" either.
+ */
+export function aiNeeded(llm: { setup: AiSetup | null; noAi: readonly string[]; healthy: boolean }): { setup: AiSetup | null; healthy: boolean } {
+  if (llm.setup && !llm.noAi.length) return { setup: null, healthy: true };
+  return { setup: llm.setup, healthy: llm.healthy };
+}
+
+/**
  * The AI as «Stato» and its tab show it: still to install, not answering, evaluating postings or ready. `phase` is
  * the live queue (pushed as it changes), `healthy` and `setup` the last check of the status.
  */

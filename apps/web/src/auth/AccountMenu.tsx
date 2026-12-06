@@ -9,6 +9,8 @@ import { PIN_FIELD, typedPin } from '../lib/auth.ts';
 
 interface Props {
   person: Person;
+  /** On the computer where Job Radar runs (AuthState.thisComputer): only there can whoever manages it remove their PIN */
+  thisComputer: boolean;
   onPerson: (p: Person) => void;
   onSignOut: () => void;
 }
@@ -34,14 +36,16 @@ export function AccountMenu(props: Props) {
 
 /**
  * The menu's panel. The PIN (#248): «Cambia il PIN» (or «Metti un PIN») folded, where an empty field never removes
- * it, and «Togli il PIN» on its own, asked first with what it changes
+ * it, and «Togli il PIN» on its own, asked first with what it changes. Whoever manages Job Radar needs the PIN on
+ * any other device (the server refuses to remove it from there): there, a line says where it can be removed instead
  */
-export function AccountPanel({ person, onPerson, onSignOut }: Props) {
+export function AccountPanel({ person, thisComputer, onPerson, onSignOut }: Props) {
   const [current, setCurrent] = useState('');
   const [pin, setPin] = useState('');
   const [removing, setRemoving] = useState(false);
   const save = useAction();
   const admin = person.role === 'admin';
+  const canRemove = person.hasPin && (!admin || thisComputer);
   // Sent with the PIN in use; the server answers whether it was right
   const setTo = (next: string | null) => save.run(async () => {
     const updated = await api.setPin({ current: person.hasPin ? current : undefined, pin: next });
@@ -79,7 +83,10 @@ export function AccountPanel({ person, onPerson, onSignOut }: Props) {
           <button type="submit" className="btn" disabled={save.busy}>Salva il PIN</button>
         </form>
       </details>
-      {person.hasPin && (removing ? (
+      {person.hasPin && !canRemove && (
+        <p className="hint">Il PIN si toglie solo dal computer dove gira Job Radar.</p>
+      )}
+      {canRemove && (removing ? (
         <form className="stack" onSubmit={(e) => {
           e.preventDefault();
           void setTo(null);

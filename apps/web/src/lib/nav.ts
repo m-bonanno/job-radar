@@ -5,7 +5,7 @@
 // No DOM here: tested in Node (apps/web/test).
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
-import { SETUP_TITLE } from './onboarding.ts';
+import { SETUP_TITLE, type StepId } from './onboarding.ts';
 
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 /** The pages behind «Gestione» */
@@ -37,18 +37,19 @@ export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || ta
 /**
  * Why «Gestione» shows a mark: a problem when the AI can't be reached (the same rule as Stato's) or Stato lists one;
  * a step still to take: the AI to install, every source switched off (nothing is searched), or a newer Job Radar to
- * install (#160). Never in the demo's screenshot view, which has no AI server; not for the AI to install or the
- * sources while «Primi passi» shows them as required steps (`guided`): one alarm for one problem (#248).
+ * install (#160). Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not
+ * for the AI to install while «Primi passi» shows its step still open, nor for the sources while it shows theirs
+ * (`inBox`: the ids of the required steps still open in the box above the jobs).
  */
 export type Trouble = 'ai' | 'problems' | 'setup' | 'nosource' | 'update';
 export function troubleOf(s: {
-  ai: AiState; problems: number; sourcesOn: boolean; screenshot?: boolean; update?: boolean; guided?: boolean;
+  ai: AiState; problems: number; sourcesOn: boolean; screenshot?: boolean; update?: boolean; inBox?: readonly StepId[];
 }): Trouble | null {
   if (s.screenshot) return null;
   if (s.ai === 'down') return 'ai';
   if (s.problems > 0) return 'problems';
-  if (s.ai === 'setup' && !s.guided) return 'setup';
-  if (!s.sourcesOn && !s.guided) return 'nosource';
+  if (s.ai === 'setup' && !s.inBox?.includes('model')) return 'setup';
+  if (!s.sourcesOn && !s.inBox?.includes('source')) return 'nosource';
   return s.update ? 'update' : null;
 }
 export const TROUBLE_TEXT: Record<Trouble, string> = {

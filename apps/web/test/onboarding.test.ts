@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
-  hideSteps, missingText, onboardingSteps, onboardingView, setupStepIds, SETUP_TITLE, stepsHidden, type OnboardingState,
+  hideSteps, missingText, onboardingSteps, onboardingView, openRequired, setupStepIds, SETUP_TITLE, stepsHidden, type OnboardingState,
 } from '../src/lib/onboarding.ts';
 
 // «Primi passi» above the jobs in the web UI (lib/onboarding.ts): the same steps as the guide, counted alike
@@ -126,6 +126,14 @@ describe('onboarding box', () => {
 
   it('goes away when everything is done', () => {
     assert.equal(onboardingView(onboardingSteps(state()), false), null);
+  });
+
+  it('names the required steps it still shows, for the header not to repeat them (#248)', () => {
+    assert.deepEqual(openRequired(onboardingSteps(state({ cv: false, source: false, home: false }))), ['cv', 'source']);
+    // The AI on the internet: no AI step, so the header still says the AI another profile waits for
+    assert.deepEqual(openRequired(onboardingSteps(state({ cv: false, model: false, cloudAi: true }))), ['cv']);
+    assert.deepEqual(openRequired(onboardingSteps(state({ home: false }))), [], 'optional steps only');
+    assert.deepEqual(openRequired(undefined), []);
   });
 });
 

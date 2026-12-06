@@ -169,6 +169,13 @@ export function onboardingView(steps: Step[], hidden: boolean): OnboardingView |
 }
 
 /**
+ * The required steps still open: the box shows them whether hidden or not, so the header doesn't say them again
+ * (troubleOf in lib/nav.ts, #248)
+ */
+export const openRequired = (steps: readonly Step[] | undefined): StepId[] =>
+  (steps ?? []).filter((s) => !s.optional && !s.done).map((s) => s.id);
+
+/**
  * The guide's last screen says what is still missing, not «Fatto» (#248): the required steps still open, or that
  * Job Radar is ready (the optional ones may still be open)
  */

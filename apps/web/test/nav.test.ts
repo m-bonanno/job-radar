@@ -7,12 +7,13 @@ import {
   type ManageTab, type Tab, type Trouble,
 } from '../src/lib/nav.ts';
 import type { AiState } from '../../../shared/activity.ts';
+import type { StepId } from '../src/lib/onboarding.ts';
 
 // The web UI's header: which page each address opens, «Gestione» (Impostazioni and Stato) and its mark, the line
 // at the top of Impostazioni, and the rows of tabs rendered to HTML (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
 
-const trouble = (ai: AiState, problems: number, sourcesOn: boolean, more: { screenshot?: boolean; update?: boolean; guided?: boolean } = {}) =>
+const trouble = (ai: AiState, problems: number, sourcesOn: boolean, more: { screenshot?: boolean; update?: boolean; inBox?: StepId[] } = {}) =>
   troubleOf({ ai, problems, sourcesOn, ...more });
 
 describe('pages and addresses', () => {
@@ -57,12 +58,20 @@ describe('the mark on «Gestione»', () => {
     assert.equal(trouble('setup', 1, false), 'problems');
   });
 
-  it('stays off for the AI and the sources while «Primi passi» asks for them: one alarm for one problem (#248)', () => {
-    assert.equal(trouble('setup', 0, false, { guided: true }), null);
-    assert.equal(trouble('setup', 0, true, { guided: true, update: true }), 'update');
+  it('stays off for the AI or the sources while «Primi passi» shows that very step open: one alarm for one problem (#248)', () => {
+    assert.equal(trouble('setup', 0, false, { inBox: ['cv', 'model', 'source'] }), null);
+    assert.equal(trouble('setup', 0, true, { inBox: ['model'], update: true }), 'update');
     // A real problem shows all the same
-    assert.equal(trouble('down', 0, false, { guided: true }), 'ai');
-    assert.equal(trouble('ready', 1, true, { guided: true }), 'problems');
+    assert.equal(trouble('down', 0, false, { inBox: ['model', 'source'] }), 'ai');
+    assert.equal(trouble('ready', 1, true, { inBox: ['model'] }), 'problems');
+  });
+
+  it('still says what the box doesn\'t: the AI for another profile while this one is on the internet, or the sources', () => {
+    // The profile on screen uses Claude and lacks its CV; another one waits for the AI here
+    assert.equal(trouble('setup', 0, true, { inBox: ['cv'] }), 'setup');
+    // The AI's step open, the sources off and their step not in the box (a member's box has none)
+    assert.equal(trouble('setup', 0, false, { inBox: ['model'] }), 'nosource');
+    assert.equal(trouble('ready', 0, false, { inBox: ['cv'] }), 'nosource');
   });
 
   it('is a step to take for a newer version to install, after every other trouble (#160)', () => {

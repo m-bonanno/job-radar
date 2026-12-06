@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activityLine, activityLines, aiState, etaText, OFFLINE_TEXT, transitImportText } from '../../../shared/activity.ts';
+import { activityLine, activityLines, aiNeeded, aiState, etaText, OFFLINE_TEXT, transitImportText } from '../../../shared/activity.ts';
 import type { Activity, ActivityQueue, TransitImport } from '../../../shared/types.ts';
 
 const labels = { linkedin: 'LinkedIn', jooble: 'Jooble', freehire: 'freehire' };
@@ -160,6 +160,18 @@ describe('aiState', () => {
     assert.equal(aiState(undefined, false, 'no-model'), 'setup');
     assert.equal(aiState('working', true, 'no-model'), 'working');
     assert.equal(aiState('llm-down', false, null), 'down');
+  });
+
+  it('asks for the AI here only while a profile the reader sees has no AI at all (#248)', () => {
+    // Nothing installed, a profile without the AI on the internet: still to install
+    assert.deepEqual(aiNeeded({ setup: 'no-ollama', noAi: ['p1'], healthy: false }), { setup: 'no-ollama', healthy: false });
+    // Every profile seen (a member: their own) on Claude or DeepSeek: nobody waits for the AI here, nor is it "down"
+    const cloud = aiNeeded({ setup: 'no-ollama', noAi: [], healthy: false });
+    assert.deepEqual(cloud, { setup: null, healthy: true });
+    assert.equal(aiState('idle', cloud.healthy, cloud.setup), 'ready');
+    assert.equal(activityLine(activity({ nextSearchAt: '2026-12-02T15:40:00.000Z' }), true, labels, clock, cloud.setup, false)!.id, 'idle');
+    // Installed: as the status says, down or not
+    assert.deepEqual(aiNeeded({ setup: null, noAi: [], healthy: false }), { setup: null, healthy: false });
   });
 });
 

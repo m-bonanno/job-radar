@@ -167,7 +167,7 @@ export function authRoutes(app: FastifyInstance): void {
     if (body.role !== undefined && !ROLES.includes(body.role as UserRole)) return reply.code(400).send({ error: 'Ruolo non valido' });
     const clearPin = body.clearPin === true;
     if (!updatePerson(id, { name, role: body.role as UserRole | undefined, pinHash: clearPin ? null : undefined })) {
-      return reply.code(409).send({ error: 'Serve almeno una persona che amministra Job Radar' });
+      return reply.code(409).send({ error: 'Serve almeno una persona che gestisce Job Radar' });
     }
     // A forgotten PIN may be known to someone else: the devices signed in with it sign in again
     if (clearPin) endSessionsOf(id, id === req.person?.id ? sessionKey(req) : undefined);
@@ -179,7 +179,7 @@ export function authRoutes(app: FastifyInstance): void {
     if (off) return off;
     if (!person(req.params.id)) return reply.code(404).send({ error: 'Persona non trovata' });
     const theirs = peopleWithProfiles().find((p) => p.id === req.params.id)?.profileIds ?? [];
-    if (!removePerson(req.params.id)) return reply.code(409).send({ error: 'Serve almeno una persona che amministra Job Radar' });
+    if (!removePerson(req.params.id)) return reply.code(409).send({ error: 'Serve almeno una persona che gestisce Job Radar' });
     // Their profiles become nobody's: the AI on the internet was their choice (and their own key, their credit), so
     // the profiles go back to the AI on this computer, as when a profile changes hands
     const backHome = theirs.filter((id) => profileAiRow(id) !== undefined);
