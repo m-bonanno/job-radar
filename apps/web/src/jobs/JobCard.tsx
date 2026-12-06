@@ -9,7 +9,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing, scoreSpoken } from '../components/ScoreRing.tsx';
 import { TechDetails } from '../components/Status.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
-import { deadlineTag, expiredTag } from '../lib/expiry.ts';
+import { deadlineTag, expiredTag, openCheckTag } from '../lib/expiry.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
 import { cardClock, cardRoles, deferredUntil, moreReasons, scoreErrorText } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
@@ -99,6 +99,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const roles = cardRoles(m.title, m.roles);
   const expired = expiredTag(m, now);
   const deadline = deadlineTag(m, now);
+  // Whether its source still lists it (#240): «Forse scaduto» by the other tags, or «controllato 2 h fa» by its age
+  const checked = openCheckTag(m, now);
   const deferred = deferredUntil(m, now)?.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   // Distance only where it means something (not the centre of Milano for someone living near it)
   const km = showDistance(m, profile) ? m.distanceKm : null;
@@ -173,6 +175,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           <span className="card-meta">
             {expired && <span className="expired-tag" title={expired.title}>{expired.text}</span>}
             {deadline && <span className="deadline-tag" title={deadline.title}>{deadline.text}</span>}
+            {checked?.gone && <span className="gone-tag" title={checked.title}>{checked.text}</span>}
             {props.isNew && <span className="new-tag">Nuovo</span>}
             {m.notifiedAt && (
               <span className="sent" title="Arrivato su Telegram"><Icon d={ICON.send} label="Arrivato su Telegram" /></span>
@@ -201,6 +204,12 @@ export const JobCard = memo(function JobCard(props: CardProps) {
             )}
             <span aria-hidden="true">·</span>
             <time dateTime={date}>{timeAgo(date, now)}</time>
+            {checked && !checked.gone && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="checked-at" title={checked.title}>{checked.text}</span>
+              </>
+            )}
           </span>
         </div>
 
@@ -255,7 +264,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         )}
 
         <div className="card-footer">
-          <CardActions m={m} onChange={onChange} strong={props.strong ?? false} visited={visited && !open} onVisit={() => setVisited(true)} />
+          <CardActions m={m} onChange={onChange} strong={props.strong ?? false} visited={(visited || Boolean(checked?.gone)) && !open} onVisit={() => setVisited(true)} />
           {/* The stars on the actions' line, their «Perché?» panel on a line of its own under it (#161) */}
           <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
           <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId} ref={toggle}

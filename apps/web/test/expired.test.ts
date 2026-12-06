@@ -97,3 +97,43 @@ describe('a posting that closed by itself, and the last day to apply', async () 
     assert.equal(expiredTag(match({ userState: 'new', closedAt: new Date(2026, 11, 3).toISOString() }), now), null);
   });
 });
+
+describe('whether the source still lists a posting (#240)', async () => {
+  const { openCheckTag } = await import('../src/lib/expiry.ts');
+  const now = new Date(2026, 11, 10, 12).getTime();
+  const ago = (min: number) => new Date(now - min * 60_000).toISOString();
+
+  it('says when the source last listed it, or since when it no longer finds it', () => {
+    assert.deepEqual(openCheckTag(match({ openCheck: { source: 'adzuna', listedAt: ago(120), missingSince: null } }), now),
+      { gone: false, text: 'controllato 2 h fa', title: 'Adzuna lo mostrava ancora 2 h fa' });
+    const gone = openCheckTag(match({ openCheck: { source: 'adzuna', listedAt: ago(3000), missingSince: new Date(2026, 11, 8, 9).toISOString() } }), now);
+    assert.equal(gone?.gone, true);
+    assert.equal(gone?.text, 'Forse scaduto');
+    assert.match(gone?.title ?? '', /^Adzuna non lo trova più dall'8 dicembre: forse è scaduto\. .*«Segna come scaduto»/);
+  });
+
+  it('says nothing when never asked, or in «Scaduti» (its own tag says why)', () => {
+    assert.equal(openCheckTag(match({}), now), null);
+    assert.equal(openCheckTag(match({ userState: 'expired', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(60) } }), now), null);
+  });
+
+  it('puts «Segna come scaduto» by «Apri annuncio» on a card whose source no longer finds it', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { JobCard } = await import('../src/jobs/JobCard.tsx');
+    const card = (m: ReturnType<typeof match>) => load(renderToStaticMarkup(createElement(JobCard, {
+      m, profile: {
+        id: 'p', name: 'Alex', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segreteria'] }],
+        location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 20, allowedPlaces: [], allowRemote: false },
+        hours: [], shiftsOk: false, exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [],
+        notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
+      } as never, onChange: async () => {}, now,
+    })));
+    const gone = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }));
+    assert.equal(gone('.gone-tag').text(), 'Forse scaduto');
+    assert.ok(gone('.card-actions button').map((_, b) => gone(b).text().trim()).get().some((t) => /Segna come scaduto/.test(t)));
+    const kept = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }));
+    assert.equal(kept('.checked-at').text(), 'controllato 30 min fa');
+    assert.equal(kept('.gone-tag').length, 0);
+  });
+});

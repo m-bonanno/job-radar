@@ -39,6 +39,8 @@ const COUNTERS = {
   braveWeek: { prefix: 'braveSearchesWeek:', period: (now: Date) => weekInMonth(localDay(now)).start },
   /** Adzuna calls today ("2026-12-02") */
   adzunaDay: { prefix: 'adzuna:calls:', period: (now: Date) => localDay(now) },
+  /** Of those, the ones that asked whether a saved posting is still listed (#240) */
+  adzunaChecksDay: { prefix: 'adzuna:checks:', period: (now: Date) => localDay(now) },
 } as const;
 export type Counter = keyof typeof COUNTERS;
 

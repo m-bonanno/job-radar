@@ -75,7 +75,7 @@ then:
 | Workplaces and bus times | `startWorkplaces` (`workplace.ts`) | One lookup every 20 s, when the scorer is not busy; bus minutes worked out again where they changed, yielding between rows |
 | Newer version | `startUpdateChecks` (`updates.ts`) | Hourly, from 3 minutes after the start: GitHub asked for the latest release a day after the last answer, 6 hours after none (off with `UPDATE_CHECK=false`); the Monday line goes with the health checks |
 | Bus timetables | `startTransitFeeds` (`transit/feedImport.ts`) | Every 6 hours, from 2 minutes after the start, only with feeds chosen in Impostazioni → «Autobus»: asked for again once a week (only a newer version is downloaded) and read again; read again from the files kept here when a home moved |
-| Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day, and ClicLavoro Veneto's pages read for at most 30 (when on); the closed ones and the ones past their last day to apply go to «Scaduti» |
+| Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day, ClicLavoro Veneto's pages read for at most 30 (when on), and Adzuna asked whether it still lists its postings in «Salvati» (at most 10 a day, with its keys); the closed ones and the ones past their last day to apply go to «Scaduti» |
 | What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change; rated postings turned into numbers by the comparing model (`embeddings.ts`) |
 
 At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
@@ -113,7 +113,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/connection.ts` | Opens the database, the copy before an upgrade |
 | `db/migrations.ts` | The schema's numbered steps ([Data model](data-model.md#migrations)) |
 | `db/jobs.ts`, `db/matches.ts` | Postings; a job for a profile (queue, score, state, application, alert) |
-| `db/expiry.ts` | Whether postings are still open: the freehire and ClicLavoro Veneto postings to ask about, their answers, the move to «Scaduti» |
+| `db/expiry.ts` | Whether postings are still open: the freehire, ClicLavoro Veneto and Adzuna postings to ask about, their answers (closed, still listed, no longer found), the move to «Scaduti» |
 | `db/users.ts` | The `users` and `sessions` tables, and whose each profile is (`profiles.user_id`) |
 | `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
 | `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted |
@@ -151,7 +151,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing; the Mobility Database's catalogue (`feeds.ts`) and the chosen feeds' import and weekly check (`feedImport.ts`) ([Transit](transit.md)) |
 | `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `cliclavoro.ts` (+ `cliclavoro-map.ts`), `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |
-| `expiry.ts` | Postings no longer open: freehire asked and ClicLavoro Veneto's pages read once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
+| `expiry.ts` | Postings no longer open: freehire asked, ClicLavoro Veneto's pages read and Adzuna's saved postings searched once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
 | `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day, Stato's «Aggiornamenti» with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
 | `desktop.ts` | The desktop app's settings in Impostazioni (#163): whether it starts with the computer, as its shell says on the server's input, and the asks to change that or to quit, on the server's output; «Dal telefono» and «Più persone in casa», which write the `.env` (`envFile.ts`: only its lines change, values quoted to read back the same) and ask the shell to start the server again |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |

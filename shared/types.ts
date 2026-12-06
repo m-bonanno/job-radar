@@ -198,6 +198,11 @@ export interface Match {
   applyBy: string | null;
   /** When the source says the posting closed (ISO): it was then moved to «Scaduti» by itself, unless put back */
   closedAt: string | null;
+  /**
+   * What the source answered last when asked whether it still lists the posting (#240): when it last did, and since
+   * when it no longer finds it (ISO). Through the posting's copies: a copy still listed first. Null when never asked.
+   */
+  openCheck: OpenCheck | null;
   status: MatchStatus;
   filterReason: string | null;
   score: number | null;
@@ -1101,4 +1106,13 @@ export interface RouteResult {
   backNote?: string;
   /** Timetable in use, e.g. "Orario invernale 15/11/2026 - 8/6/2027" */
   timetable?: string;
+}
+
+/** A source's answer about whether it still lists a posting (Match.openCheck, #240) */
+export interface OpenCheck {
+  source: SourceId;
+  /** When it last said it lists the posting */
+  listedAt: string | null;
+  /** Since when it no longer finds it: «Forse scaduto» on the card, never moved to «Scaduti» by this alone */
+  missingSince: string | null;
 }

@@ -1,7 +1,8 @@
 import { config } from '../config.ts';
-import { counterKey, getSetting, setSetting } from '../db.ts';
-import { listProfiles } from '../profiles.ts';
+import { counterKey, getSetting, savedToCheck, setSetting, type PostingToCheck } from '../db.ts';
+import { getProfile, listProfiles } from '../profiles.ts';
 import { adzunaEveryHours, adzunaKeys } from '../settings.ts';
+import { normalize } from '../text.ts';
 import type { RawJob, Source } from '../types.ts';
 import { fetchJson, SourcePausedError, stripHtml, throttle } from './http.ts';
 
@@ -23,7 +24,7 @@ export interface AdzunaJob {
   contract_time?: string;
 }
 
-interface AdzunaResponse {
+export interface AdzunaResponse {
   count: number;
   results: AdzunaJob[];
 }
@@ -32,9 +33,22 @@ interface AdzunaResponse {
 // day): the polling interval stretches with the number of searches to stay within it, and a day's
 // calls are counted in the database (they survive restarts).
 const DAILY_BUDGET = 80;
+/**
+ * Of those, at most this many a day ask whether a saved posting is still listed (#240): the searches keep the rest,
+ * and keep it all when nothing is saved
+ */
+export const ADZUNA_CHECKS_PER_DAY = 10;
+/** Results asked for in one call: a search, or a check by the exact title */
+const PER_PAGE = 50;
 const wait = throttle(3000);
 const countKey = () => counterKey('adzunaDay');
 const callsToday = () => Number(getSetting(countKey()) ?? 0);
+const checksKey = () => counterKey('adzunaChecksDay');
+const checksToday = () => Number(getSetting(checksKey()) ?? 0);
+/** Calls a day kept for the checks: one per saved posting, up to ADZUNA_CHECKS_PER_DAY */
+const checksKept = () => Math.min(ADZUNA_CHECKS_PER_DAY, savedToCheck('adzuna'));
+/** Checks still allowed today: within both the checks' share and the whole daily budget */
+export const adzunaChecksLeft = () => Math.max(0, Math.min(ADZUNA_CHECKS_PER_DAY - checksToday(), DAILY_BUDGET - callsToday()));
 
 /** Calls made today and the daily maximum */
 export const adzunaUsage = () => ({ used: callsToday(), max: DAILY_BUDGET });
@@ -76,10 +90,56 @@ export function mapAdzunaJob(j: AdzunaJob): RawJob {
   };
 }
 
-/** The shortest interval that keeps all the searches within the daily budget */
+/** The shortest interval that keeps all the searches within the daily budget, less the calls kept for the checks */
 export function adzunaMinMinutes(): number {
   const queries = listProfiles().reduce((n, p) => n + p.tracks.reduce((m, t) => m + t.queries.length, 0), 0);
-  return Math.max(config.pollMinutes, Math.ceil((queries * 24 * 60) / DAILY_BUDGET));
+  return Math.max(config.pollMinutes, Math.ceil((queries * 24 * 60) / (DAILY_BUDGET - checksKept())));
+}
+
+/** Whether Adzuna still lists a posting: 'unknown' when its answer concludes nothing */
+export type ListedAnswer = 'listed' | 'missing' | 'unknown';
+
+/**
+ * What one search by a posting's exact title says about it (#240): listed when it comes back (its id, or the same
+ * title and company under a new id, as a repost); missing when the whole list of results is in hand (fewer than a
+ * page) and it isn't there; else unknown (a full page: a search that didn't narrow, or the posting beyond it).
+ */
+export function listedIn(c: Pick<PostingToCheck, 'sourceId' | 'title' | 'company'>, data: AdzunaResponse): ListedAnswer {
+  const results = data.results ?? [];
+  const same = (r: AdzunaJob) => String(r.id) === c.sourceId
+    || (normalize(stripHtml(r.title) ?? r.title) === normalize(c.title) && Boolean(c.company)
+      && normalize(r.company?.display_name ?? '') === normalize(c.company ?? ''));
+  if (results.some(same)) return 'listed';
+  return results.length < PER_PAGE && (data.count ?? results.length) <= results.length ? 'missing' : 'unknown';
+}
+
+/**
+ * Asks Adzuna whether it still lists one of its saved postings (#240): a search by the exact title (`what_phrase`),
+ * where the profile searches, through the official API (its link is never opened: it counts clicks). Counts in the
+ * daily budget and in the checks' share.
+ */
+export async function adzunaListed(c: PostingToCheck): Promise<ListedAnswer> {
+  const profile = getProfile(c.profileId);
+  if (!profile) return 'unknown';
+  if (adzunaChecksLeft() <= 0) throw new SourcePausedError(tomorrow(), 'daily limit');
+  await wait();
+  setSetting(countKey(), String(callsToday() + 1));
+  setSetting(checksKey(), String(checksToday() + 1));
+  const { appId, appKey } = adzunaKeys();
+  const params = new URLSearchParams({
+    app_id: appId!,
+    app_key: appKey!,
+    what_phrase: c.title,
+    where: profile.location.searchWhere,
+    distance: String(Math.max(1, Math.round(profile.location.radiusKm))),
+    sort_by: 'date',
+    results_per_page: String(PER_PAGE),
+    'content-type': 'application/json',
+  });
+  const data = await fetchJson<AdzunaResponse>(`https://api.adzuna.com/v1/api/jobs/it/search/1?${params}`, {
+    headers: { Accept: 'application/json' },
+  });
+  return listedIn(c, data);
 }
 
 export const adzuna: Source = {
@@ -103,7 +163,7 @@ export const adzuna: Source = {
       distance: String(Math.max(1, Math.round(profile.location.radiusKm))),
       max_days_old: '3',
       sort_by: 'date',
-      results_per_page: '50',
+      results_per_page: String(PER_PAGE),
       'content-type': 'application/json',
     });
     const data = await fetchJson<AdzunaResponse>(`https://api.adzuna.com/v1/api/jobs/it/search/1?${params}`, {

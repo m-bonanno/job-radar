@@ -58,7 +58,9 @@ page in the same pull request.
 - **The sources** (Jooble, freehire, Adzuna, and LinkedIn and ClicLavoro Veneto when on) receive the searches: jobs
   and towns (ClicLavoro Veneto: jobs and the province). freehire
   is also asked, at most once a day, whether each of its postings still in «Da vedere» or «Salvati» is still open:
-  only the posting's id goes, saying who we are.
+  only the posting's id goes, saying who we are. Adzuna is asked, at most once a day and 10 times a day in all,
+  whether it still lists each of its postings in «Salvati»: a search by the posting's title (as Adzuna wrote it),
+  where the profile searches, like the searches themselves.
 - **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
   the workplace's address. ClicLavoro Veneto's offer pages are read by the source itself: once for the description,
   then once a day while the offer is in «Da vedere» or «Salvati», to see whether it closed (only its number goes).

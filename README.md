@@ -107,7 +107,7 @@ Then open http://127.0.0.1:4320.
   filtered here: the position isn't sent).
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
   names; **the sources** receive the searches (jobs and towns), and freehire and ClicLavoro Veneto the ids of their postings you still have
-  to look at, to know which have closed.
+  to look at, to know which have closed (Adzuna the titles of its postings you saved, to know which it still lists).
 - **GitHub** is asked once a day for the latest release's number (`UPDATE_CHECK=false` turns it off), and gives the
   desktop app its new version when you press «Aggiorna ora».
 - **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.

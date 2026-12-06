@@ -4,10 +4,10 @@ import {
   type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
-import { listedApplyBy, listedClosedAt } from './expiry.ts';
+import { listedApplyBy, listedClosedAt, listedOpenCheck } from './expiry.ts';
 import type {
   AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
-  QuickFilter,
+  OpenCheck, QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
 import type { MatchStatus, SourceId, UserState } from '../types.ts';
@@ -20,9 +20,10 @@ import { countryOf, workModeOf } from '../workTags.ts';
 // it is read in: "Da vedere", saved jobs and applications, the archive page by page, alerts
 
 // Columns of the job shown with a match (not the description: that is loaded on demand)
-// (the last day to apply and when it closed are read through the posting's copies: db/expiry.ts)
+// (the last day to apply, when it closed and whether its source still lists it are read through the posting's
+// copies: db/expiry.ts)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
-  ${listedApplyBy()} AS apply_by, ${listedClosedAt()} AS closed_at,
+  ${listedApplyBy()} AS apply_by, ${listedClosedAt()} AS closed_at, ${listedOpenCheck()} AS open_check,
   j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len,
   jr_lang(j.description) AS posting_lang`;
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
@@ -293,6 +294,7 @@ function toView(r: Record<string, unknown>): MatchView {
     firstSeenAt: r.first_seen_at as string,
     applyBy: (r.apply_by as string | null) ?? null,
     closedAt: (r.closed_at as string | null) ?? null,
+    openCheck: r.open_check ? JSON.parse(r.open_check as string) as OpenCheck : null,
     status: r.status as MatchStatus,
     // Worded now from the rule (a reason stored before rules had kinds keeps its text)
     filterReason: typeof r.filter_kind === 'string'
