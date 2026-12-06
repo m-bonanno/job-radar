@@ -1,0 +1,131 @@
+// Profilo's form (#248): what the bar at the bottom says after a save and what it asks then, what keeps «Salva» from
+// working, and the plain words for the choices the cards show (the hours for the bus, which postings go to Telegram,
+// how often the AI learns from the ratings, an exclusion already covered). No DOM here: tested in Node (apps/web/test).
+
+import { RELEARN_EVERY, SCORE_GREAT, SCORE_LABEL, SCORE_OK, scoreLevel } from '../../../../shared/rules.ts';
+import type { ExcludePreset } from '../../../../shared/suggestions.ts';
+import type { Commute, Profile, Shift, Shifts, WeekdayPeriod } from '../../../../shared/types.ts';
+
+/** Said on a card whose changes are saved as they are made, not by «Salva» in the bar at the bottom */
+export const SAVES_NOW = 'Si salva subito, senza «Salva».';
+
+/** What keeps «Salva» from working (the server would refuse the profile), said in the bar with the tab to fix it in */
+export function draftProblems(draft: Profile): string[] {
+  return [
+    !draft.name.trim() && 'Scrivi il nome di chi cerca lavoro (in «Chi sei»).',
+    !draft.location.searchWhere.trim() && 'Scrivi la città o il paese dove cercare lavoro (in «Dove»).',
+  ].filter((p): p is string => Boolean(p));
+}
+
+/**
+ * Did a save change what the AI reads to score, so the postings already scored may deserve a new look? Not a rename
+ * (the name only fills the explanations), the search words, the alerts or the home address
+ */
+export function scoringChanged(a: Profile, b: Profile): boolean {
+  const pick = (p: Profile) => JSON.stringify([
+    p.notes, p.languages, p.hours, p.shiftsOk, p.travel, p.cvFiles, p.birthYear, p.naspi,
+    p.tracks.map((t) => [t.id, t.label, t.priority]), p.location.label, p.location.allowedPlaces, p.location.blockedPlaces,
+    p.location.allowRemote,
+  ]);
+  return pick(a) !== pick(b);
+}
+
+/** The message after a save, with what the save started and what to know (the home not found, a source paused) */
+export function savedText(searchStarted: boolean, notes: readonly (string | null | undefined)[] = []): string {
+  return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', ...notes].filter(Boolean).join(' ');
+}
+
+/** How long «Salvato» stays in the bar: about 4 seconds, longer when it has more to read */
+export const savedShownFor = (text: string): number => Math.min(12_000, Math.max(4_000, text.length * 60));
+
+/** The rows of the bar at the bottom of Profilo, top to bottom */
+export type SaveBarRow = 'edits' | 'saved' | 'send-best' | 'rescore' | 'result';
+
+/**
+ * What the bar shows, on every tab: the edits not saved yet (and nothing else meanwhile); else «✓ Salvato» for a few
+ * seconds, the questions a save raises (alerts just switched on: the best recent postings now? What the AI reads
+ * changed: score the postings again?) until they are answered, and the answer's result. Nothing: no bar
+ */
+export function saveBarRows(s: {
+  dirty: boolean;
+  saved?: boolean;
+  askSendBest?: boolean;
+  askRescore?: boolean;
+  result?: boolean;
+}): SaveBarRow[] {
+  if (s.dirty) return ['edits'];
+  const rows: [SaveBarRow, boolean | undefined][] = [
+    ['saved', s.saved], ['send-best', s.askSendBest], ['rescore', s.askRescore], ['result', s.result],
+  ];
+  return rows.filter(([, on]) => on).map(([row]) => row);
+}
+
+// ---- «Come ti sposti»: the hours for the bus and the train -------------------------------------------------------
+
+/** Which bus timetable Monday to Friday follows */
+export const PERIOD_LABEL: Record<WeekdayPeriod, string> = {
+  'weekday-school': 'Periodo di scuola',
+  'weekday-holiday': 'Estate e vacanze di scuola',
+};
+
+const time = (t: string) => t.replace(/^0(\d)/, '$1');
+const span = (s: Shift) => `${time(s.start)}–${time(s.end)}`;
+const shifts = (s: Shifts) => `tempo pieno ${span(s.fullTime)}, part-time ${span(s.partTime)}`;
+const sameShift = (a: Shift, b: Shift) => a.start === b.start && a.end === b.end;
+
+/** The working hours in three short lines, shown instead of eight time fields until «Cambia» is pressed */
+export function commuteSummary(c: Commute): string[] {
+  // Profiles saved before the weekend hours existed: the same as on weekdays
+  const weekend = c.weekend ?? { fullTime: c.fullTime, partTime: c.partTime };
+  const same = sameShift(weekend.fullTime, c.fullTime) && sameShift(weekend.partTime, c.partTime);
+  return [
+    `Lunedì–venerdì: ${shifts(c)}.`,
+    `Sabato e domenica: ${same ? 'gli stessi orari' : shifts(weekend)}.`,
+    `Orari degli autobus: ${PERIOD_LABEL[c.day].toLowerCase()}.`,
+  ];
+}
+
+// ---- «Avvisi»: which postings go to Telegram ---------------------------------------------------------------------
+
+export type ScoreChoice = 'great' | 'ok' | 'custom';
+
+/** The threshold in the words of the cards: only «Molto adatto», «Adatto» too, or a score picked by hand */
+export const SCORE_CHOICES: readonly { id: ScoreChoice; label: string; min?: number }[] = [
+  { id: 'great', label: `Solo «${SCORE_LABEL.high}» (punteggio da ${SCORE_GREAT})`, min: SCORE_GREAT },
+  { id: 'ok', label: `Anche «${SCORE_LABEL.mid}» (punteggio da ${SCORE_OK})`, min: SCORE_OK },
+  { id: 'custom', label: 'Scegli il punteggio…' },
+];
+
+/** The choice a saved threshold reads as */
+export const scoreChoiceOf = (min: number): ScoreChoice => (min === SCORE_GREAT ? 'great' : min === SCORE_OK ? 'ok' : 'custom');
+
+/** «da 70 · Adatto»: a threshold picked by hand, with the word a card shows for that score */
+export const scoreWords = (min: number): string => `da ${min} · ${SCORE_LABEL[scoreLevel(min)]}`;
+
+// ---- «Cosa l'AI ha imparato dai tuoi voti»: how often it learns -------------------------------------------------
+
+/** The choices of «Impara dai tuoi voti»: off, or after so many new ratings */
+export const RELEARN_CHOICES: readonly number[] = [0, 5, RELEARN_EVERY, 20];
+
+/** Its options, the one saved included when it is none of the usual (a number from before, or from a file) */
+export function relearnOptions(current: number): { value: number; label: string }[] {
+  const values = RELEARN_CHOICES.includes(current) ? RELEARN_CHOICES : [...RELEARN_CHOICES, current].sort((a, b) => a - b);
+  return values.map((n) => ({
+    value: n,
+    label: n === 0 ? 'Mai' : `${n === 1 ? 'A ogni voto' : `Ogni ${n} voti`}${n === RELEARN_EVERY ? ' (consigliato)' : ''}`,
+  }));
+}
+
+// ---- «Parole da escludere» -------------------------------------------------------------------------------------
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * A preset that a broader word already ticked covers («solo provvigioni» under «provvigion*»): that word, as shown
+ * («provvigion…»). None when the broader one is off, or when this one is ticked too (it can still be taken away)
+ */
+export function coveredBy(preset: ExcludePreset, words: readonly string[]): string | undefined {
+  const { within } = preset;
+  if (!within || words.some((w) => same(w, preset.word)) || !words.some((w) => same(w, within))) return undefined;
+  return within.replace(/\*$/, '…');
+}

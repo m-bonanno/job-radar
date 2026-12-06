@@ -79,7 +79,7 @@ export function tasteInput(body: unknown): TasteSummary | null | string {
 
 // ---- what the page shows ---------------------------------------------------------------------------
 
-/** «Cosa Job Radar ha imparato dai tuoi voti» */
+/** «Cosa l'AI ha imparato dai tuoi voti» */
 export function tasteView(profileId: string): Taste {
   const row = tasteRow(profileId);
   return {

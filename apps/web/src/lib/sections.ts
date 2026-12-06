@@ -6,7 +6,8 @@ export type SectionTab = 'profile' | 'settings' | 'status';
 
 /** Profilo's sections, each in one of its tabs */
 export type ProfileSectionId =
-  | 'cerca' | 'escludi' | 'dove' | 'spostamenti' | 'curriculum' | 'elimina' | 'avvisi' | 'gusti'
+  // «Dove» is the home («Casa»), «Spostamenti» how one gets to work («Come ti sposti»)
+  | 'cerca' | 'escludi' | 'dove' | 'zone' | 'spostamenti' | 'persona' | 'curriculum' | 'elimina' | 'avvisi' | 'gusti'
   // «Quale AI usa» and «Rivaluta gli annunci» (the id of the old «Avanzate», kept for the links)
   | 'avanzate';
 

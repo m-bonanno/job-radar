@@ -18,14 +18,15 @@ describe('a private chat with the bot', () => {
 });
 
 describe('the Telegram settings of a profile', () => {
-  const render = async (notify: Partial<Profile['notify']>, opts: { hasToken?: boolean; manage?: boolean; noAi?: boolean; home?: boolean } = {}) => {
+  type Opts = { hasToken?: boolean; manage?: boolean; noAi?: boolean; home?: boolean; dirty?: boolean; configured?: boolean };
+  const render = async (notify: Partial<Profile['notify']>, opts: Opts = {}) => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { TelegramSettings } = await import('../src/profile/TelegramSettings.tsx') as typeof import('../src/profile/TelegramSettings.tsx');
     return load(renderToStaticMarkup(createElement(TelegramSettings, {
-      profileId: 'p', notify: { telegram: false, minScore: 75, ...notify }, onChange: () => undefined,
-      configured: false, hasToken: opts.hasToken ?? true, dirty: false, manage: opts.manage ?? true, go: () => undefined,
-      noAi: opts.noAi, home: opts.home,
+      profileId: 'p', notify: { telegram: false, minScore: 75, ...notify }, onChange: () => undefined, onUnlink: async () => undefined,
+      configured: opts.configured ?? false, hasToken: opts.hasToken ?? true, dirty: opts.dirty ?? false, manage: opts.manage ?? true,
+      go: () => undefined, noAi: opts.noAi, home: opts.home,
     })));
   };
 
@@ -37,11 +38,44 @@ describe('the Telegram settings of a profile', () => {
     assert.match($('p.muted').first().text(), /lo imposta chi lo gestisce/);
   });
 
-  it('offers «Collega Telegram» first, and a channel as the other way', async () => {
-    const $ = await render({});
+  it('offers «Collega Telegram» first, and a channel as the other way, folded unless one is in use (#248)', async () => {
+    let $ = await render({});
     const buttons = $('button').toArray().map((b) => $(b).text());
     assert.ok(buttons.includes('Collega Telegram'));
-    assert.equal($('select').first().closest('label').find('span').first().text(), 'Oppure un canale');
+    const channel = $('select').first().closest('details');
+    assert.equal(channel.find('summary').text(), 'Usa un canale invece della chat privata');
+    assert.equal(channel.attr('open'), undefined);
+    $ = await render({ chatId: '-1001234567890' });
+    assert.notEqual($('details').first().attr('open'), undefined, 'its own channel');
+    $ = await render({}, { configured: true });
+    assert.notEqual($('details').first().attr('open'), undefined, 'the channel of Impostazioni');
+  });
+
+  it('asks which postings to send in the cards\' words, a score only when picked by hand (#248)', async () => {
+    let $ = await render({ chatId: '555001', telegram: true });
+    const which = $('select').first();
+    assert.equal(which.prev('label').text(), 'Quali annunci inviare');
+    assert.equal(which.find('option[selected]').text(), 'Solo «Molto adatto» (punteggio da 75)');
+    assert.equal($('input[type=range]').length, 0);
+    $ = await render({ chatId: '555001', telegram: true, minScore: 50 });
+    assert.equal($('select').first().find('option[selected]').text(), 'Anche «Adatto» (punteggio da 50)');
+    $ = await render({ chatId: '555001', telegram: true, minScore: 70 });
+    assert.equal($('select').first().find('option[selected]').text(), 'Scegli il punteggio…');
+    assert.equal($('input[type=range]').length, 1);
+    assert.equal($('.score-pick b').text(), 'da 70 · Adatto');
+  });
+
+  it('says what «Messaggi essenziali» leaves out, and folds the tests under «Prova e rinvia» (#248)', async () => {
+    let $ = await render({ chatId: '555001', telegram: true });
+    assert.ok($('label.check').toArray().some((l) => $(l).text() === "Messaggi essenziali (senza i motivi dell'AI)"));
+    assert.ok($('summary').toArray().some((s) => $(s).text() === 'Prova e rinvia'));
+    assert.doesNotMatch($.text(), /Strumenti/);
+    // «Rinvia» can't go with edits not saved: the reason is in view, not in a tooltip
+    $ = await render({ chatId: '555001', telegram: true }, { dirty: true });
+    const resend = $('button').filter((_, b) => $(b).text() === 'Rinvia');
+    assert.ok(resend.is('[disabled]'));
+    assert.equal($(`#${resend.attr('aria-describedby')}`).text(), 'Prima salva le modifiche del profilo.');
+    assert.equal(resend.attr('title'), undefined);
   });
 
   it('without any AI, says that only the daily summary brings postings, and asks for its hour (#225)', async () => {
@@ -58,20 +92,21 @@ describe('the Telegram settings of a profile', () => {
     assert.match($.text(), /quanto dista ogni annuncio da casa/);
     $ = await render({ ...on, digestHour: 9, brief: true }, { noAi: true });
     assert.match($.text(), /al massimo 8, i più recenti prima/);
-    assert.match($.text(), /niente distanza da casa/);
+    assert.match($.text(), /Messaggi essenziali \(senza la distanza da casa\)/);
 
     // With an AI, the threshold and the message per posting as before
     $ = await render(on);
-    assert.equal($('input[type=range]').length, 1);
+    assert.equal($('select').first().prev('label').text(), 'Quali annunci inviare');
     assert.match($.text(), /il radar funziona/);
     assert.doesNotMatch($.text(), /Senza AI/);
   });
 
-  it('once linked, says where the alerts go and offers «Scollega», without the channel picker', async () => {
+  it('once linked, says where the alerts go and offers «Scollega», acting at once, without the channel picker', async () => {
     const $ = await render({ chatId: '555001', telegram: true });
     assert.match($('.field').first().text(), /chat privata con il bot/);
     assert.ok($('button').toArray().some((b) => $(b).text() === 'Scollega'));
-    assert.equal($('select').toArray().some((s) => $(s).closest('label').text().includes('Oppure un canale')), false);
+    assert.match($('.field').first().find('small.hint').text(), /^Vale subito, senza «Salva»\./);
+    assert.equal($('summary').toArray().some((s) => $(s).text().includes('canale')), false);
   });
 });
 

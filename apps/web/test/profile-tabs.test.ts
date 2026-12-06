@@ -30,7 +30,7 @@ async function render(tab: ProfileTab) {
   const none = () => undefined;
   return load(renderToStaticMarkup(createElement(ProfileView, {
     profile: profile(), telegramConfigured: false, telegramToken: false, seenPlaces: [], exclusionCounts: {}, goodTitles: [],
-    onSaved: none, onNew: none, onDeleted: none, go: none, tasteVersion: 0, manage: true, tab, onTab: none,
+    onSaved: none, onDeleted: none, go: none, tasteVersion: 0, manage: true, tab, onTab: none,
   })));
 }
 
@@ -39,18 +39,14 @@ describe('the tabs of Profilo', () => {
     const parts = PROFILE_TABS.flatMap((t) => t.parts);
     assert.equal(new Set(parts).size, parts.length, 'a section in two tabs');
     assert.ok(PROFILE_TABS.length >= 4 && PROFILE_TABS.length <= 6);
-    // Every section the page renders sits in one panel, the one of its tab (Spostamenti only with bus timetables)
+    // Every section the page renders sits in one panel, the one of its tab
     const $ = await render(FIRST_PROFILE_TAB);
     const sections = $('.page .section').toArray();
-    assert.ok(sections.length >= 6);
+    assert.equal(sections.length, parts.length);
     for (const s of sections) assert.equal($(s).parents('.profile-panel').length, 1, $(s).find('h2').first().text());
     for (const t of PROFILE_TABS) {
-      for (const part of t.parts.filter((p) => p !== 'spostamenti')) {
-        assert.equal($(`#${part}`).closest('.profile-panel').attr('data-tab'), t.id, part);
-      }
+      for (const part of t.parts) assert.equal($(`#${part}`).closest('.profile-panel').attr('data-tab'), t.id, part);
     }
-    const source = await readFile(new URL('../src/profile/ProfileView.tsx', import.meta.url), 'utf8');
-    assert.ok(source.includes('id="spostamenti"'));
   });
 
   it('use the row of the lists of Annunci, its first tab chosen by default', async () => {
@@ -70,9 +66,11 @@ describe('the tabs of Profilo', () => {
     assert.equal($('[data-tab="cerca"] textarea').text(), 'Note di prova');
     assert.equal($('[data-tab="cerca"] .track-label').attr('value'), 'Ufficio');
     assert.equal($('[data-tab="chi-sei"] input[aria-label="Anno di nascita"]').length, 1);
-    // The name and the save message stay above and below the tabs, on screen whatever tab is open
-    assert.equal($('.profile-top input').closest('.profile-panel').length, 0);
-    assert.equal($('.save-msg').closest('.profile-panel').length, 0);
+    // The name is in «Chi sei» with the rest about the person (#248); nothing above the tabs
+    assert.equal($('[data-tab="chi-sei"] #persona input[autocomplete="given-name"]').attr('value'), 'Alex Prova');
+    assert.equal($('.page').children().first().is('nav.profile-tabs'), true);
+    // No edits, nothing just saved: no bar at the bottom (it shows on every tab when there is something to say)
+    assert.equal($('.savebar').length, 0);
   });
 });
 
@@ -83,7 +81,9 @@ describe('edits not saved yet', () => {
     assert.deepEqual(editedTabs({ ...saved, notes: 'Altro' }, saved), ['cerca']);
     assert.deepEqual(editedTabs({ ...saved, home: { address: 'Via Prova 1' } }, saved), ['dove']);
     assert.deepEqual(editedTabs({ ...saved, birthYear: 1990, notify: { ...saved.notify, minScore: 70 } }, saved), ['chi-sei', 'avvisi']);
-    assert.deepEqual(editedTabs({ ...saved, relearnEvery: 0 }, saved), ['ai']);
+    assert.deepEqual(editedTabs({ ...saved, name: 'Alex' }, saved), ['chi-sei'], 'the name, now in «Chi sei»');
+    // How often the AI learns saves on its own (#248): never an edit waiting for «Salva»
+    assert.deepEqual(editedTabs({ ...saved, relearnEvery: 0 }, saved), []);
   });
 
   it('mark «AI e voti» for «Correggi» in what the AI learned, which saves on its own', () => {
@@ -134,7 +134,9 @@ describe('links into Profilo', () => {
     assert.equal(profileTabOf('curriculum'), 'chi-sei');
     assert.equal(profileTabOf('elimina'), 'chi-sei');
     assert.equal(profileTabOf('dove'), 'dove');
+    assert.equal(profileTabOf('zone'), 'dove');
     assert.equal(profileTabOf('spostamenti'), 'dove');
+    assert.equal(profileTabOf('persona'), 'chi-sei');
     assert.equal(profileTabOf('escludi'), 'cerca');
     assert.equal(profileTabOf('avvisi'), 'avvisi');
     assert.equal(profileTabOf('gusti'), 'ai');

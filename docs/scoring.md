@@ -188,7 +188,7 @@ tags lose their power.
 once a profile has ratings («Ti piace?», postings hidden with «Non mi interessa»), the fit is still scored with the
 prompt above, unchanged, and the fixed rules below are applied to it: that is the **fit** (`matches.fit_score`). Only
 for a posting whose fit is at least «Adatto» (50), a second, short question gives the AI the posting and a
-`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»)
+`PERSONAL TASTE` section: the summary of likes, dislikes and deal-breakers (Profilo, «Cosa l'AI ha imparato dai tuoi voti»)
 and up to 5 rated postings most like this one (see «Which rated postings are the examples» below), each with its
 stars, reasons and note. It answers with a short note and a shift from -15 to +15; being unlike the
 liked postings is never a reason to go down (only resembling the disliked or hidden ones, or a dislike). The code
@@ -229,7 +229,7 @@ poliambulatorio» no word with «Segretario/a studio medico». The prompt is the
 as the card, keeping its chips that still fit the new stars and its note; pressing the stars already given takes them
 back. A rating changed on the page redraws the stars under the posting's message (`syncButtons`).
 
-**Whether learning helps** (`ratingAgreement` in `db/ratings.ts`; «Quanto il radar ti capisce» in Profilo): the
+**Whether learning helps** (`ratingAgreement` in `db/ratings.ts`; «Quanto l'AI ti capisce» in Profilo): the
 newest 30 star ratings are compared with the score each posting had when rated (`ratings.score`): 4–5 stars agree
 with «Molto adatto», 3 with «Adatto», 1–2 with «Poco adatto» (`starsLevel`). The same count for the 30 before them
 shows the trend. Postings hidden without stars are left out; ratings given before «Ricomincia da zero» count (the

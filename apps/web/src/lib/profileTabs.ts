@@ -17,14 +17,14 @@ export interface ProfileTabEntry {
 }
 
 /**
- * In the order a job seeker needs them: what is searched (changed most often), where, who they are (the CV, once;
- * deleting the profile at its bottom), the alerts (once), then the AI: what it learned from the ratings, which AI
- * scores and scoring again
+ * In the order a job seeker needs them: what is searched (changed most often), where (the home, the zones of work
+ * around the search town, how one gets there), who they are (the name, the CV; deleting the profile folded at the
+ * bottom), the alerts (once), then the AI: what it learned from the ratings, which AI scores and scoring again
  */
 export const PROFILE_TABS: readonly ProfileTabEntry[] = [
   { id: 'cerca', label: 'Cosa cerchi', parts: ['cerca', 'escludi'] },
-  { id: 'dove', label: 'Dove', parts: ['dove', 'spostamenti'] },
-  { id: 'chi-sei', label: 'Chi sei', parts: ['curriculum', 'elimina'] },
+  { id: 'dove', label: 'Dove', parts: ['dove', 'zone', 'spostamenti'] },
+  { id: 'chi-sei', label: 'Chi sei', parts: ['persona', 'curriculum', 'elimina'] },
   { id: 'avvisi', label: 'Avvisi', parts: ['avvisi'] },
   { id: 'ai', label: 'AI e voti', parts: ['gusti', 'avanzate'] },
 ];
@@ -46,13 +46,16 @@ export function profileTabFromHash(hash: string): ProfileTab | undefined {
   return PROFILE_TABS.find((t) => t.id === tab)?.id;
 }
 
-/** The profile's fields each tab edits (the name is above the tabs) */
+/**
+ * The profile's fields each tab edits and «Salva» saves (the CVs save on their own, like how often the AI learns from
+ * the ratings: no field of «AI e voti» waits for «Salva»)
+ */
 const TAB_FIELDS: Record<ProfileTab, readonly (keyof Profile)[]> = {
   cerca: ['tracks', 'shiftsOk', 'notes', 'exclude'],
   dove: ['home', 'location', 'travel', 'commute'],
-  'chi-sei': ['cvFiles', 'birthYear', 'naspi'],
+  'chi-sei': ['name', 'birthYear', 'naspi'],
   avvisi: ['notify'],
-  ai: ['relearnEvery'],
+  ai: [],
 };
 
 /**

@@ -5,7 +5,7 @@ import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary, UserS
 import { plural } from './format.ts';
 import { bucket } from './matches.ts';
 
-// «Ti piace?» on the cards and «Cosa Job Radar ha imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
+// «Ti piace?» on the cards and «Cosa l'AI ha imparato dai tuoi voti» in Profilo: what is sent and what is shown, out of
 // the components so it can be tested
 
 /** What a rating sends: stars (null only for a hidden posting), the chips of «Perché?», a note */
@@ -174,7 +174,7 @@ export function tasteShiftText(n: number | null | undefined): { short: string; w
   return { short: `${n > 0 ? '+' : '−'}${Math.abs(n)}`, words: `${plural(Math.abs(n), 'punto', 'punti')} in ${n > 0 ? 'più' : 'meno'} dai tuoi voti` };
 }
 
-// ---- «Cosa Job Radar ha imparato dai tuoi voti» -------------------------------------------------------------------
+// ---- «Cosa l'AI ha imparato dai tuoi voti» -------------------------------------------------------------------
 
 export const NO_TASTE: TasteSummary = { likes: [], dislikes: [], dealBreakers: [] };
 
@@ -199,7 +199,7 @@ export function tasteStatus(t: Taste, every: number): string {
   return `${from} · ${left > 0 ? `si aggiorna tra ${plural(left, 'voto', 'voti')}` : 'si aggiorna a breve'}.`;
 }
 
-/** «Quanto il radar ti capisce», in words: the share as «7 volte su 10» (null while too few), what it means, and before */
+/** «Quanto l'AI ti capisce», in words: the share as «7 volte su 10» (null while too few), what it means, and before */
 export interface AgreementView {
   share: string | null;
   text: string;
@@ -213,7 +213,7 @@ export function agreementView(a: Agreement): AgreementView {
   if (a.rated < AGREEMENT_MIN) {
     return {
       share: null,
-      text: `Dopo ${AGREEMENT_MIN} voti con le stelle qui vedrai quante volte il punteggio del radar era d'accordo con te `
+      text: `Dopo ${AGREEMENT_MIN} voti con le stelle qui vedrai quante volte il punteggio dell'AI era d'accordo con te `
         + `(finora ${plural(a.rated, 'voto', 'voti')}).`,
       before: null,
     };

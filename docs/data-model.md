@@ -340,7 +340,7 @@ The stars a profile gave a posting («Ti piace?») and why, and the postings it 
 | `roles` | TEXT, not null, default '[]' | Copy: JSON list of its roles |
 | `pay` | TEXT | Copy: the pay as the card showed it |
 | `distance_km` | REAL | Copy: the distance from home |
-| `score` | INTEGER | Copy: the AI's score when it was rated («Quanto il radar ti capisce» compares it with the stars) |
+| `score` | INTEGER | Copy: the AI's score when it was rated («Quanto l'AI ti capisce» compares it with the stars) |
 | `vector` | BLOB | What the rated posting says, as numbers: 1024 float32 made by the comparing model from its title, employer, town and the start of its description (`embeddings.ts`); null until made |
 | `vector_model` | TEXT | The comparing model that made `vector`; another model's numbers are made again |
 
@@ -348,7 +348,7 @@ Indexes: `ratings_rated_at` (profile_id, rated_at).
 
 ### `taste`
 
-What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa Job Radar ha imparato dai tuoi voti», `taste.ts`).
+What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa l'AI ha imparato dai tuoi voti», `taste.ts`).
 
 | Column | Type | Meaning |
 |---|---|---|

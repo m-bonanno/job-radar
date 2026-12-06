@@ -318,7 +318,7 @@ export interface TasteSummary {
   dealBreakers: string[];
 }
 
-/** GET /api/profiles/:id/taste: «Cosa Job Radar ha imparato dai tuoi voti» */
+/** GET /api/profiles/:id/taste: «Cosa l'AI ha imparato dai tuoi voti» */
 export interface Taste {
   /** null: nothing learned yet (or reset) */
   summary: TasteSummary | null;
@@ -336,7 +336,7 @@ export interface Taste {
   learning: boolean;
   /** When the scores in «Da vedere» and «Salvati» were last adapted to the ratings, null when never */
   rescoredAt: string | null;
-  /** «Quanto il radar ti capisce» */
+  /** «Quanto l'AI ti capisce» */
   agreement: Agreement;
   /**
    * How the rated postings shown to the AI next to a new one are picked: by what the postings say ('meaning': the
@@ -346,7 +346,7 @@ export interface Taste {
 }
 
 /**
- * «Quanto il radar ti capisce»: how often the score a posting had when it was rated is the one its stars ask for
+ * «Quanto l'AI ti capisce»: how often the score a posting had when it was rated is the one its stars ask for
  * (starsLevel). Every star rating of the profile counts, those given before «Ricomincia da zero» too.
  */
 export interface Agreement {

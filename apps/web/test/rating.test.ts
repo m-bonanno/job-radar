@@ -10,7 +10,7 @@ import {
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
-// «Ti piace?» on the cards (stars, the chips of «Perché?», a note) and «Cosa Job Radar ha imparato dai tuoi voti» in Profilo
+// «Ti piace?» on the cards (stars, the chips of «Perché?», a note) and «Cosa l'AI ha imparato dai tuoi voti» in Profilo
 register('./tsx-loader.ts', import.meta.url);
 
 describe('the chips of «Perché?»', () => {
@@ -209,7 +209,7 @@ describe('what the AI learned', () => {
   });
 });
 
-describe('«Quanto il radar ti capisce»', () => {
+describe("«Quanto l'AI ti capisce»", () => {
   it('waits for enough star ratings, saying how many there are', () => {
     const v = agreementView({ rated: 4, agree: 3, before: null });
     assert.equal(v.share, null);
@@ -238,7 +238,7 @@ describe('«Quanto il radar ti capisce»', () => {
     const { AgreementBox } = await import(path) as { AgreementBox: Box };
     const view = agreementView({ rated: 30, agree: 21, before: { rated: 30, agree: 15 } });
     const $ = load(renderToStaticMarkup(createElement(AgreementBox, { view })));
-    assert.equal($('h3').text(), 'Quanto il radar ti capisce');
+    assert.equal($('h3').text(), "Quanto l'AI ti capisce");
     assert.equal($('.agreement-share').text(), '7 volte su 10');
     assert.equal($('.hint').length, 2);
     const waiting = load(renderToStaticMarkup(createElement(AgreementBox, { view: agreementView({ rated: 3, agree: 1, before: null }) })));

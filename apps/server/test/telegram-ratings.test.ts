@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import type { Match, Taste } from '../../../shared/types.ts';
 
-// «Ti piace?» from Telegram: the stars under an alert, the same rating as on the page, and «Quanto il radar ti
+// «Ti piace?» from Telegram: the stars under an alert, the same rating as on the page, and «Quanto l'AI ti
 // capisce». Telegram is a fake here: fetch is replaced and nothing is sent; any other address is refused (the AI
 // is never asked: too few ratings to learn from). Invented profiles and postings only.
 const sent: { method: string; body: Record<string, unknown> }[] = [];
@@ -143,7 +143,7 @@ describe('stars under a Telegram alert', () => {
   });
 });
 
-describe('«Quanto il radar ti capisce»', () => {
+describe("«Quanto l'AI ti capisce»", () => {
   const p = profile('tr2222');
 
   /** Ratings oldest first: [stars, score] each, given a minute apart, on new postings named after `batch` */
