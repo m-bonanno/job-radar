@@ -132,6 +132,21 @@ export const placeOf = (m: Match): string => placeName(m.location);
 export type Sort = ListSort;
 
 /**
+ * The order a list is in. Without an AI (#225) «Punteggio» means nothing: the nearest first when the profile has a
+ * home, else the newest. Any other order chosen stays
+ */
+export const sortFor = (sort: Sort, noAi: boolean, home: boolean): Sort => (noAi && sort === 'score' ? (home ? 'near' : 'recent') : sort);
+
+/**
+ * The line above «Da vedere» for a profile with no AI at all (#225): there is no score, and in what order the postings
+ * are (said only for the two a list without AI starts with)
+ */
+export function noAiText(sort: Sort): string {
+  const order = sort === 'near' ? ', dal più vicino a casa' : sort === 'recent' ? ', dal più recente' : '';
+  return `Senza un'AI gli annunci non hanno un punteggio: qui trovi tutti quelli che rispettano le regole del profilo${order}.`;
+}
+
+/**
  * Compares two numbers that may be missing, the missing ones last: `dir` 1 puts the smaller first (a distance),
  * -1 the larger first (a pay); 0 when both are alike or both missing, so the next rule decides
  */
@@ -146,6 +161,11 @@ export interface Filters extends Partial<WorkFilters> {
   sort: Sort;
   /** Inbox jobs first seen after this are listed first, as new since the last visit */
   since: string | null;
+  /**
+   * The profile has no AI at all (#225): its postings not scored yet are listed and counted like the others in «Da
+   * vedere», instead of waiting folded for a score that won't come
+   */
+  noAi?: boolean;
   minScore: number;
   track: string;
   place: string;
@@ -177,7 +197,7 @@ export interface Filtered {
   list: Match[];
   /**
    * "Da vedere" only: the postings the AI hasn't scored yet, listed after the others and folded under one
-   * line (unfoldPending); they are not in `list`, `fresh` or the tab's count
+   * line (unfoldPending); they are not in `list`, `fresh` or the tab's count. Empty without an AI (`noAi`)
    */
   pending: Match[];
   /** How many jobs at the top of the list are new since the last visit */
@@ -208,11 +228,11 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (q && !searchText(m).includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
     if (f.quick && !passesQuick(m, f.quick)) continue;
-    // Not scored yet: after the list, folded (no score or trust to filter on). A posting opened in this visit
-    // stays: scored while its details are being read, it doesn't vanish with them. One sent to Telegram is
-    // always found with the search or «arrivati su Telegram», even if a later rescore put it under the filters
-    // (otherwise the filters apply to it like to any other)
-    if (inbox && m.status === 'pending') pending.push(m);
+    // Not scored yet: after the list, folded (no score or trust to filter on), unless the profile has no AI to
+    // score it. A posting opened in this visit stays: scored while its details are being read, it doesn't vanish
+    // with them. One sent to Telegram is always found with the search or «arrivati su Telegram», even if a later
+    // rescore put it under the filters (otherwise the filters apply to it like to any other)
+    if (inbox && m.status === 'pending' && !f.noAi) pending.push(m);
     else if (f.keep?.has(m.jobId) || (m.notifiedAt && (f.sentOnly || q))) list.push(m);
     else if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
     else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
@@ -260,10 +280,11 @@ export function quickCounts(matches: Match[], f: Filters): Record<QuickFilter, n
 /**
  * Numbers for the summary line above the list, counting only what the list shows (the score filter and, with
  * `hideFluff`, the trust one, as filterMatches): very good ones (not suspicious), scored in the last day (the ones
- * still waiting for the AI have their own line); and the ones sent, found with «arrivati su Telegram» whatever the filters
+ * still waiting for the AI have their own line, except without an AI: `noAi`); and the ones sent, found with
+ * «arrivati su Telegram» whatever the filters
  */
 export function summarize(
-  matches: Match[], minScore: number, hideFluff: boolean, now = Date.now(),
+  matches: Match[], minScore: number, hideFluff: boolean, now = Date.now(), noAi = false,
 ): { great: number; today: number; sent: number } {
   const dayAgo = new Date(now - 86_400_000).toISOString();
   let great = 0;
@@ -272,7 +293,7 @@ export function summarize(
   for (const m of matches) {
     if (bucket(m, now) !== 'inbox') continue;
     if (m.notifiedAt) sent++;
-    if (m.status === 'pending') continue;
+    if (m.status === 'pending' && !noAi) continue;
     if (m.status === 'scored' && ((m.score ?? 0) < minScore || (hideFluff && m.trust !== null && m.trust < TRUST_MIN))) continue;
     if (isGreat(m)) great++;
     if (m.firstSeenAt >= dayAgo) today++;

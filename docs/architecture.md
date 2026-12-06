@@ -122,7 +122,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/sources.ts`, `db/stats.ts` | Source runs; counts for health, Stato and the weekly summary |
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
-| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
+| `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the profiles with none (`withoutAi`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
 | `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
 | `cloudAi.ts` | A profile's AI on the internet (Claude or DeepSeek): where its requests go, whether they can go now (paused after a key error), the calls and their cost |
 | `claude.ts` | Claude through the official `@anthropic-ai/sdk`: the request (structured outputs, prompt cache, no reasoning pass where it can), its answer and errors, the key check |

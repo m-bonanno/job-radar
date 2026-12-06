@@ -702,9 +702,10 @@ export interface Status {
   /**
    * model: the model's name (catalog label or file), null when none is set up; msPerPosting: median time per
    * posting, null before 3; setup: what is still to install before the AI can work (null: installed, though it
-   * may be down)
+   * may be down); noAi: the profiles with no AI at all (#225), nothing installed here and no AI on the internet
+   * chosen, whose postings are listed without a score (a signed-in person learns only about their own)
    */
-  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null; setup: AiSetup | null };
+  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null; setup: AiSetup | null; noAi: string[] };
   pending: number;
   /**
    * Limited free services: used and maximum (Brave this month, with this week's share; Adzuna today); null

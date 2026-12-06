@@ -225,6 +225,15 @@ describe('lists', () => {
     assert.equal(db.openPlaceReports([ids.bea]).length, 0);
   });
 
+  it('tell each person which of their own profiles have no AI, and nobody else\'s (#225)', async () => {
+    const status = async (cookie: string) => (await call('GET', '/api/status', cookie)).json<Status>();
+    assert.equal((await status(who.alex)).llm.setup, 'no-model', 'no model in the scratch folder: no profile here has an AI');
+    assert.deepEqual((await status(who.cris)).llm.noAi, [ids.cris]);
+    assert.deepEqual((await status(who.bea)).llm.noAi, [ids.bea]);
+    // An admin: their own and the ones that are nobody's
+    assert.deepEqual((await status(who.alex)).llm.noAi, [ids.nobody]);
+  });
+
   it('leave Stato\'s technical parts out for members', async () => {
     const member = (await call('GET', '/api/status', who.cris)).json<Status>();
     assert.deepEqual([member.problems, member.lanUrls, member.usage, member.backup], [[], [], { brave: null, adzuna: null }, { lastAt: null, count: 0 }]);

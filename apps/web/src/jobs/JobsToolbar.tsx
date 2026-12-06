@@ -45,6 +45,8 @@ export function JobsToolbar(props: {
   places: [string, number][];
   /** The inbox has the score and trust filters too */
   inbox: boolean;
+  /** The profile has no AI (#225): nothing has a score or a trust, so no order or filter by them */
+  noAi?: boolean;
   /** The quick filters on, how many jobs of the list each keeps (once known), and a change to them */
   quick: readonly QuickFilter[];
   quickCounts: Record<QuickFilter, number> | undefined;
@@ -57,6 +59,7 @@ export function JobsToolbar(props: {
   const { filters: f, defaults: d, onFilters } = props;
   const set = (patch: Partial<ToolbarFilters>) => onFilters({ ...f, ...patch });
   const id = useId();
+  const scores = props.inbox && !props.noAi;
   const changed = [
     f.track !== d.track,
     f.place !== d.place,
@@ -64,8 +67,8 @@ export function JobsToolbar(props: {
     f.mode !== d.mode,
     f.country !== d.country,
     f.lang !== d.lang,
-    props.inbox && f.minScore !== d.minScore,
-    props.inbox && f.hideFluff !== d.hideFluff,
+    scores && f.minScore !== d.minScore,
+    scores && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
   const byDate = props.view === 'applied';
   // On a narrow phone the lists' tabs scroll sideways: the row's end fades while more of it is hidden there
@@ -90,7 +93,7 @@ export function JobsToolbar(props: {
   useEffect(measure);
   const sortSelect = (
     <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
-      {SORTS.map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
+      {SORTS.filter((s) => !(props.noAi && s === 'score')).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
     </select>
   );
 
@@ -186,7 +189,7 @@ export function JobsToolbar(props: {
               quella lingua o che la chiedono.
             </small>
           </div>
-          {props.inbox && (
+          {scores && (
             <>
               <label className="field">
                 {/* The number is the slider's own value: in the name it would change at every step */}

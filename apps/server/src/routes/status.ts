@@ -9,7 +9,7 @@ import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
 import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
 import { currentStatus } from '../status.ts';
-import { memberStatus, sessionAudience } from '../tenancy.ts';
+import { canSee, memberStatus, sessionAudience } from '../tenancy.ts';
 import { startInstall, updateStatus } from '../updates.ts';
 
 /** «Stato», a search started by hand, the distances and their reports, and the live updates (Server-Sent Events) */
@@ -17,7 +17,11 @@ export function statusRoutes(app: FastifyInstance): void {
   // A member of the household (AUTH_MODE=household) gets what the page needs, not Stato's technical parts
   app.get<ServerRoute<'GET /api/status'>>('/api/status', async (req) => {
     const status = await currentStatus();
-    return req.person && req.person.role !== 'admin' ? memberStatus(status) : status;
+    const person = req.person;
+    if (!person) return status;
+    // Signed in, each person learns which of their own profiles have no AI
+    const own = { ...status, llm: { ...status.llm, noAi: status.llm.noAi.filter((id) => canSee(person, id)) } };
+    return person.role !== 'admin' ? memberStatus(own) : own;
   });
 
   // «Aggiorna ora» (the desktop app): asked of the app's shell; how it goes comes as the `update` event

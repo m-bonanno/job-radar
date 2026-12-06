@@ -357,6 +357,45 @@ describe('Ollama as the AI server', () => {
     }
   });
 
+  it('lists the profiles with no AI at all: nothing installed here and none on the internet chosen (#225)', async () => {
+    const { saveProfile, validateProfile } = await import('../src/profiles.ts');
+    const { clearProfileAi, saveProfileAi } = await import('../src/db.ts');
+    for (const id of ['senza-ai', 'con-claude']) {
+      const p = validateProfile({
+        id, name: 'Alex', location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 15, allowedPlaces: [], allowRemote: false },
+        tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segretario'] }], hours: [], shiftsOk: false,
+        exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [], notify: { telegram: false, minScore: 75 },
+      }, id);
+      if (typeof p === 'string') throw new Error(p);
+      saveProfile(p);
+    }
+    // Claude chosen: it has an AI, even while its key doesn't work
+    saveProfileAi('con-claude', 'anthropic', 'claude-haiku-5-5', 'household');
+    const noAi = async () => (await call('GET', '/api/status')).json<Status>().llm.noAi;
+    const saved = ollama.models;
+    const seen = getSetting('llm:server');
+    try {
+      ollama.up = false;
+      db.prepare("DELETE FROM settings WHERE key = 'llm:server'").run();
+      assert.deepEqual(await noAi(), ['senza-ai']);
+      // Installed once, only closed now: its postings wait for it, folded as before
+      setSetting('llm:server', 'ollama');
+      assert.deepEqual(await noAi(), []);
+      // Open, with no model to evaluate with
+      ollama.up = true;
+      ollama.models = [];
+      assert.deepEqual(await noAi(), ['senza-ai']);
+      ollama.models = [{ name: 'qwen3.5:9b-q8_0', size: 1.1e10 }];
+      assert.deepEqual(await noAi(), []);
+    } finally {
+      ollama.up = true;
+      ollama.models = saved;
+      setSetting('llm:server', seen!);
+      clearProfileAi('con-claude');
+      db.prepare("DELETE FROM profiles WHERE id IN ('senza-ai', 'con-claude')").run();
+    }
+  });
+
   it('is still Ollama at the next start while Ollama is off, and on Ollama\'s port before it ever answered', async () => {
     ollama.up = false;
     try {

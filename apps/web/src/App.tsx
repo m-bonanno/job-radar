@@ -222,7 +222,8 @@ export function App({ person = null, onPerson, onSignOut }: {
                 onGuide={(step) => setGuide({ profileId: profile.id, step })} />
             )}
             <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
-              listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} activity={activity} manage={manage} go={go} />
+              listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} activity={activity} manage={manage} go={go}
+              noAi={status?.llm.noAi.includes(profile.id) ?? false} />
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}

@@ -154,6 +154,11 @@ Impostazioni → «AI su internet» works too (Profilo → Avanzate → «Quale 
 local AI stays the default and the recommended choice; a few things that are no profile's (the details of older
 postings while idle, «Aggiorna le aziende») still need it.
 
+**With no AI at all**, Job Radar still searches the sources, applies the profile's rules (zones, words to avoid) and
+keeps the saved postings and the applications with their reminders, but scores nothing: «Da vedere» lists every
+posting, nearest or newest first, with no score, reasons or pay estimate
+([User guide](user-guide.md#annunci-the-postings)).
+
 ## With Docker: install
 
 ```bash
