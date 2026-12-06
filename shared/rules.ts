@@ -483,15 +483,22 @@ export function employerLabel(m: { employer: string | null; employerAbout: strin
 }
 
 /**
- * The publisher is a staffing agency («agenzia per il lavoro»): a known one or one in the Albo snapshot. A recruiter
- * or a job site that publishes for others is not (the posting's text, with its ministerial authorization, isn't here)
+ * The publisher is an «agenzia per il lavoro»: a known one or one in the Albo snapshot (any of its sections: temp
+ * staffing, search and selection, outplacement…). A job site that publishes for others is not (the posting's text,
+ * with its ministerial authorization, isn't here)
  */
 export const isAgencyPublisher = (publisher: string | null | undefined) => !!publisher && isAuthorizedAgency(publisher);
 
-/** What an agency's posting means for the job seeker, in plain words (the card's tooltip and its details) */
-export const AGENCY_DEAL = "di solito il colloquio e il contratto sono con l'agenzia, che poi ti manda a lavorare dall'azienda";
-/** The card's tooltip on «tramite l'agenzia …» */
-export const AGENCY_HINT = `Annuncio pubblicato da un'agenzia per il lavoro: ${AGENCY_DEAL}.`;
+/**
+ * What to ask an agency, in plain words (the card's tooltip and its details). True for every Albo section: a temp
+ * agency hires and sends you to the employer, a headhunter's employer hires you directly, and the snapshot doesn't
+ * say which one it is. `named`: the posting names the employer, so only who hires is left to ask
+ */
+export const agencyAsk = (named: boolean) =>
+  `chiedi ${named ? '' : "per quale azienda è il lavoro e "}chi ti assume, l'agenzia o l'azienda stessa`;
+/** The card's tooltip on «tramite l'agenzia …», for the employer it names (or none) */
+export const agencyHint = (employer: string | null) =>
+  `Annuncio pubblicato da un'agenzia per il lavoro${employer ? ` per conto di ${employer}` : ''}: ${agencyAsk(employer !== null)}.`;
 
 /**
  * Who hires and through whom, as a card and a Telegram message word it (#232): `who` is the employer, what the

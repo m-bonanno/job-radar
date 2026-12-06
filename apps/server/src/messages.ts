@@ -186,10 +186,11 @@ export function stoppedMessage(ago: string, installerTold: boolean): string {
 
 /**
  * A summary's line under the title: who hires, through whom, and where («Rossi srl · Rho», «Azienda non indicata ·
- * tramite l'agenzia Adecco · Bergamo»), escaped; '' when it says neither
+ * tramite l'agenzia Adecco · Bergamo»), escaped; '' when it says neither. `asked`: the summary adds the reminder to ask
+ * for the name (askEmployer), so «Azienda non indicata» isn't said here too; the summary without an AI never adds it
  */
-function whoWhere(m: Match): string {
-  return [companyText(m, askEmployer(m) !== ''), m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+function whoWhere(m: Match, asked: boolean): string {
+  return [companyText(m, asked && askEmployer(m) !== ''), m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
 }
 
 /** "💶 netto circa 1.450 €/mese (stima)", '' without a monthly figure */
@@ -202,7 +203,7 @@ export function digestMessage(matches: Match[], profile: Profile): string {
   const shown = matches.slice(0, DIGEST_MAX);
   const lines = [`📬 <b>${matches.length === 1 ? '1 annuncio nuovo' : `${matches.length} annunci nuovi`}</b>`, ''];
   shown.forEach((m, i) => {
-    const where = whoWhere(m);
+    const where = whoWhere(m, true);
     const pay = netPay(m) && ` · ${netPay(m)}`;
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push(`🎯 ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
@@ -226,7 +227,7 @@ export function unscoredDigestMessage(matches: Match[], profile: Profile, near: 
   const which = matches.length > shown.length ? `: ecco ${near ? 'i più vicini a casa' : 'i più recenti'}` : '';
   const lines = [`📬 <b>${count}</b>${which}`, 'Senza AI non hanno un punteggio: sono quelli che rispettano le regole del profilo.', ''];
   shown.forEach((m, i) => {
-    const where = whoWhere(m);
+    const where = whoWhere(m, false);
     const km = !profile.notify.brief && showDistance(m, profile) ? `📍 ${homeDistanceText(m.distanceKm!, m, true)}` : '';
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push([km, netPay(m), link(m.url, 'Apri')].filter(Boolean).join(' · '));

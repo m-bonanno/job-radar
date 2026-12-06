@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, cleanPlace, companyParts, companyText, DEFAULT_COMMUTE, employerOf, isAgencyPublisher, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
+import { agencyAsk, agencyHint, assumedShift, cleanPlace, companyParts, companyText, DEFAULT_COMMUTE, employerOf, isAgencyPublisher, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -223,6 +223,17 @@ describe('companyParts: who hires and through whom (#232)', () => {
   });
   it('is empty when the posting says nothing about the company', () => {
     assert.equal(companyText(m(null, null)), '');
+  });
+  it('asks who hires instead of saying it: true for temp agencies and headhunters alike', () => {
+    // A search-and-selection name of the agencies' list is an «agenzia per il lavoro» too, and its employer hires directly
+    assert.ok(isAgencyPublisher('Valli Hunters Group Srl'));
+    assert.equal(companyText(m(null, 'Valli Hunters Group Srl')), "Azienda non indicata · tramite l'agenzia Valli Hunters Group Srl");
+    for (const said of [agencyHint(null), agencyHint('Bar Centrale'), agencyAsk(true), agencyAsk(false)]) {
+      assert.doesNotMatch(said, /contratto (?:è|sono) con l'agenzia|ti manda|di solito/, said);
+      assert.match(said, /chi ti assume, l'agenzia o l'azienda stessa/);
+    }
+    assert.equal(agencyHint(null),
+      "Annuncio pubblicato da un'agenzia per il lavoro: chiedi per quale azienda è il lavoro e chi ti assume, l'agenzia o l'azienda stessa.");
   });
 });
 

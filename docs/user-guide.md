@@ -126,10 +126,11 @@ on turns the other off. Each shows how many postings it would keep. They work in
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
 reasons. A posting published for someone else says through whom (#232): «Azienda non indicata · tramite l'agenzia
-Orizzonti ApL» for a staffing agency (a known one or one in the ministry's Albo; what the posting says about the
-employer, or its name, in place of «Azienda non indicata» when there is one), whose tooltip says that the interview
-and the contract are usually with the agency, which then sends you to the employer («Dettagli» says it too);
-«tramite Atlas» for another publisher (a recruiter or a job site). «Azienda non indicata» is said once: when the
+Orizzonti ApL» for an employment agency (a known one or one in the ministry's Albo, any section: temp staffing,
+search and selection…; what the posting says about the employer, or its name, in place of «Azienda non indicata» when
+there is one), whose tooltip says to ask which business the job is for and who hires, the agency or the business
+itself: a temp agency hires and sends you there, a headhunter's client hires you directly, and the Albo snapshot doesn't
+say which kind it is («Dettagli» says it too); «tramite Atlas» for another publisher (a job site). «Azienda non indicata» is said once: when the
 trust tag says it, the line reads «Pubblicato da Atlas». The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
 and town, with the employer's name when the posting names it; never the office of the agency that published it (the
 same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In

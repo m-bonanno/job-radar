@@ -143,6 +143,14 @@ describe('a posting through a staffing agency (#232)', () => {
       assert.match(text, /Pubblicato da Selezioni Rapide/);
     }
   });
+
+  it('keeps «Azienda non indicata» in the summary without an AI, which has no reminder to ask', () => {
+    // Trust and «anonymous» kept from an earlier scoring on a profile that now has no AI (Rivaluta, requeueUnnamed)
+    const pending = match({ employer: null, publisher: 'Selezioni Rapide', location: 'Bergamo', trust: 60, anonymous: true, status: 'pending', score: null });
+    const text = unscoredDigestMessage([pending], profile(), false);
+    assert.match(text, /\nAzienda non indicata · tramite Selezioni Rapide · Bergamo\n/, text);
+    assert.doesNotMatch(text, /Pubblicato da/);
+  });
 });
 
 describe('digestMessage', () => {

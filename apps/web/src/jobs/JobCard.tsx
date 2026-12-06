@@ -2,7 +2,7 @@ import { attributionOf } from '../../../../shared/sources.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
-  AGENCY_HINT, ASK_EMPLOYER, companyParts, DEFAULT_FOLLOW_UP_DAYS, homeDistanceText, isAgencyPublisher, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
+  agencyHint, ASK_EMPLOYER, companyParts, DEFAULT_FOLLOW_UP_DAYS, homeDistanceText, isAgencyPublisher, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
 } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -139,12 +139,12 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // mark too, with the date of the search)
   const about = m.employer && m.companyAbout ? clipWords(m.companyAbout, 80) : null;
   // The employer, and who published the posting for it ("Azienda non indicata · tramite l'agenzia Adecco", #232):
-  // what an agency means on its part. «Azienda non indicata» once: not when the trust tag above says it
+  // what to ask the agency on its part. «Azienda non indicata» once: not when the trust tag above says it
   const { who, via } = companyParts(m, level === 'unnamed');
   const whoPart = who && (about ? <Tip tabbable={false} text={about}>{who}</Tip> : who);
   const viaPart = via && (
     <Tip tabbable={false} text={isAgencyPublisher(m.publisher)
-      ? `${AGENCY_HINT}${m.employer ? ` Qui l'azienda è ${m.employer}.` : ''}`
+      ? agencyHint(m.employer)
       : m.employer
         ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`
         : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>

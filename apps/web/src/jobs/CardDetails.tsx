@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { AGENCY_DEAL, COMPANY_WINDOW_DAYS, isAgencyPublisher, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
+import { agencyAsk, COMPANY_WINDOW_DAYS, isAgencyPublisher, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -85,7 +85,8 @@ export function CardDetails(props: {
               {isAgencyPublisher(m.publisher)
                 ? `${m.employer
                   ? `Annuncio pubblicato dall'agenzia per il lavoro ${m.publisher} per conto dell'azienda`
-                  : `L'annuncio non dice il nome dell'azienda${m.employerAbout ? ` (la descrive come «${m.employerAbout}»)` : ''}: lo pubblica l'agenzia per il lavoro ${m.publisher}, a cui puoi chiederlo`}. ${AGENCY_DEAL.charAt(0).toUpperCase()}${AGENCY_DEAL.slice(1)}.`
+                  : `L'annuncio non dice il nome dell'azienda${m.employerAbout ? ` (la descrive come «${m.employerAbout}»)` : ''}: lo pubblica l'agenzia per il lavoro ${m.publisher}`}. `
+                  + `${agencyAsk(m.employer !== null).replace(/^c/, 'C')}.`
                 : m.employer
                   ? `Annuncio pubblicato da ${m.publisher} per conto dell'azienda.`
                   : `L'annuncio non dice il nome dell'azienda${m.employerAbout ? ` (la descrive come «${m.employerAbout}»)` : ''}: lo pubblica ${m.publisher}, un'agenzia o un sito di annunci. Puoi chiedere il nome quando li contatti.`}
