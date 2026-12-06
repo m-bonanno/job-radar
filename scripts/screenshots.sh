@@ -9,8 +9,9 @@ CHROME=$(command -v google-chrome || command -v google-chrome-stable || command 
 WORK=${DEMO_DIR:-$(mktemp -d)}
 mkdir -p "$WORK" docs/screenshots
 
-# Never the real AI server: the demo's scores are already there
-LLM_BASE_URL=http://127.0.0.1:9/v1 DEMO_DIR="$WORK/demo" \
+# Never the real AI server: the demo's scores are already there. A model named, so the pages show a profile with
+# an AI (scores, «Punteggio» order), not the list without one; its address answers nothing
+LLM_BASE_URL=http://127.0.0.1:9/v1 LLM_MODEL=demo DEMO_DIR="$WORK/demo" \
   node --disable-warning=ExperimentalWarning apps/server/demo/run.ts > "$WORK/demo.log" 2>&1 &
 DEMO=$!
 trap 'kill $DEMO 2>/dev/null || true' EXIT
