@@ -349,6 +349,27 @@ export async function recomputeDistances(profile: Profile): Promise<void> {
   }
 }
 
+/**
+ * The distance from home of new postings that no AI will score (#225): scoring is what works it out otherwise. From
+ * what is stored, as at start (the town's centre looked up once if needed, in the background); then the profile's
+ * list again, so «Più vicini prima» and the cards have it.
+ */
+export async function distancesFor(profileId: string, jobIds: readonly string[]): Promise<void> {
+  const profile = listProfiles().find((p) => p.id === profileId);
+  if (!profile || !homeCoords(profile) || jobIds.length === 0) return;
+  try {
+    for (const id of jobIds) {
+      const job = getJob(id);
+      if (!job) continue;
+      const d = await storedDistance(job, profile);
+      setDistance(id, profileId, d?.km ?? null, d?.precise ?? false);
+    }
+    broadcast('jobs', { profileId });
+  } catch (err) {
+    log('[workplace] distances:', err instanceof Error ? err.message : err);
+  }
+}
+
 /** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
 export async function initDistances(): Promise<void> {
   for (const profile of listProfiles()) {
