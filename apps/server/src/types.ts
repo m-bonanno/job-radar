@@ -23,8 +23,10 @@ export interface RawJob {
 /** A job source's searching side (its name and terms for people: SOURCES in shared/sources.ts) */
 export interface Source {
   id: SourceId;
-  /** False when the source is missing its API key */
+  /** False when the source is switched off, or missing its API key */
   enabled(): boolean;
+  /** A source that needs a key: whether it has one (switched off with its key, it is off, not «Manca la chiave») */
+  hasKey?(): boolean;
   pollMinutes(): number;
   /** Send one OR-combined search per track instead of one per query (fewer requests) */
   combineQueries?: boolean;

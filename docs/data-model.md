@@ -63,7 +63,8 @@ One row per key, value as text. The keys fall into a few families:
 | Keys | What |
 |---|---|
 | `secret:jooble.apiKey`, `secret:brave.apiKey`, `secret:adzuna.appId`, `secret:adzuna.appKey`, `secret:telegram.token`, `secret:telegram.chatId`, `secret:telegram.warnChatId` | Keys set in Impostazioni: they win over `.env`; cleared in the app, `.env` counts again (`settings.ts`) |
-| `option:linkedin.enabled`, `option:freehire.enabled`, `option:cliclavoro.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni |
+| `option:linkedin.enabled`, `option:freehire.enabled`, `option:cliclavoro.enabled`, `option:jooble.enabled`, `option:adzuna.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni (Jooble and Adzuna are on unless switched off: off keeps their keys) |
+| `option:jooble.keyAt`, `option:adzuna.keyAt` | When the key was last changed in Impostazioni: its line there tells only the searches made after it |
 | `<mark>:<profile id>` with `notifyEnabledAt`, `digestSentOn`, `weekly`, `quietDay`, `stoppedTold`, `telegramLink` | Marks kept per profile (since when alerts are on, the last daily summary, weekly summary, quiet-day line, the «radar fermo» message, and the pending link to a private chat: the hash of its code and when it expires): removed with the profile (`db/settings.ts`) |
 | `braveSearches:<month>`, `braveSearchesWeek:<day>`, `adzuna:calls:<day>` | Counters per period, for the free limits; past periods are removed by the daily clean-up |
 | `jooble:cooldown`, `linkedin:cooldown`, `cliclavoro:cooldown` | A source's pause after it asked to slow down: survives restarts |

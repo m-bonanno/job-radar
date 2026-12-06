@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 
-// Which Telegram chat gets what: the technical warnings go to «Avvisi tecnici a» (none by default), the job
+// Which Telegram chat gets what: the technical warnings go to «Avvisi tecnici» (none by default), the job
 // seeker's channel only hears when alerts stop. The database and the profiles are on the scratch folders of
 // test/setup.ts; Telegram is set up with a fake bot and fetch is replaced below: nothing is ever sent.
 process.env.TZ = 'Europe/Rome';
@@ -51,7 +51,7 @@ const since = (from: number) => sent.slice(from);
 const chats = (from: number) => since(from).map((m) => m.chat).sort();
 
 describe('technical warnings', () => {
-  it('go nowhere on Telegram until «Avvisi tecnici a» is chosen: they show on Stato', async () => {
+  it('go nowhere on Telegram until «Avvisi tecnici» is chosen: they show on Stato', async () => {
     db.recordSourceRun('freehire', { found: 0, fresh: 0, ok: false, error: 'segretario: fetch failed' });
     const before = sent.length;
     await sendWarnings();

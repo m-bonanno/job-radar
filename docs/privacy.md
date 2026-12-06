@@ -105,7 +105,9 @@ page in the same pull request.
   **Messaggi essenziali** (on by default for new profiles) only title, company, place, pay (from the posting or
   estimated from the national agreement), score and link are sent, never the distance from home or the bus times;
   full messages add those and the reasons written by the AI, which mention the name and the experience in the CV.
-  The technical warnings («Avvisi tecnici a») say which source or service isn't working, nothing about the person.
+  The technical warnings («Avvisi tecnici») say which source or service isn't working, nothing about the person.
+  When a bot token is saved, and every 15 minutes after, Job Radar asks Telegram only who the bot is (`getMe`, with
+  the token and nothing else): a token Telegram turns down isn't saved, and Impostazioni names the bot.
   From Telegram, Job Radar reads only button presses (the stars under an alert included: a rating stays on this
   computer, as one given on the page) and, in a private chat with the bot, /start with a link's
   code and /stop: any other message is neither answered nor kept. A link's code is used once and lasts an hour;
