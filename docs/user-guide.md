@@ -102,7 +102,9 @@ filters hide by default is said there too, at the top rather than after the whol
 (under the «Punteggio minimo») and «2 poco affidabili nascosti», each with «mostra». When nothing is left to see, the
 page says so in one sentence with what is hidden («Nessun annuncio adatto per ora: 12 hanno un punteggio più basso e
 2 sembrano poco affidabili.») and when the next search runs, with «Mostrali»; a list emptied by your own filters
-offers «Togli i filtri», which brings back the filters a list starts with.
+offers «Togli i filtri», which takes off the words, the quick filters, «arrivati su Telegram» and the filters that
+narrow the list («Tipo di lavoro», «Zona», «Distanza massima», «Come si lavora», «Paese», «Lingue»); «Punteggio
+minimo» and the doubtful postings stay as they are.
 
 **Postings the AI hasn't scored yet** wait at the end of «Da vedere» under one line, «12 annunci in valutazione»,
 with «Mostra»; they aren't counted in the tab until they have a score. A posting opened in this visit, or just added
@@ -136,7 +138,8 @@ archive's too.
 
 **A card** has three bands, always in the same order (#248). First what decides: the title (two lines at most; the
 whole of it is in «Dettagli»), its age, then on a line of its own **one status tag**, the one that stops you first:
-in «Scaduti» why it is there («Chiuso il 3 dic», «Scaduto»), «Forse scaduto», the last day to apply («Candidati
+in «Scaduti» why it is there («Chiuso il 3 dic», «Scaduto»), «Forse scaduto» (followed by the last day to apply,
+when the posting states one: a search can miss a posting still open), the last day to apply («Candidati
 entro il 24 dic» in amber, «Ultimo giorno per candidarti» filled in amber, «Termine passato: 1 dic»), else «Nuovo»
 (in amber) for a posting new since your last visit. A posting no longer open, or maybe not, has a neutral outline:
 never red. Under it the employer, the place, how far and how long, and the pay. Then why: the AI's first reason and
@@ -160,12 +163,14 @@ keep it on the card too, next to the age. The roles the AI matched and the exper
 
 A posting published for someone else says through whom (#232): «Azienda non indicata · tramite l'agenzia
 Orizzonti ApL» for an employment agency (a known one or one in the ministry's Albo, any section: temp staffing,
-search and selection…; what the posting says about the employer, or its name, in place of «Azienda non indicata» when
-there is one), whose tooltip says to ask which business the job is for and who hires, the agency or the business
-itself: a temp agency hires and sends you there, a headhunter's client hires you directly, and the Albo snapshot doesn't
-say which kind it is («Dettagli» says it too); «tramite Atlas» for another publisher (a job site). «Azienda non
-indicata» is said once, on this line; for a posting from someone who isn't an authorised agency or a public body,
-its tooltip says to ask for the company's name before sending the CV. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
+search and selection…; the employer's name in place of «Azienda non indicata» when the posting gives it, and what
+it says about an employer it doesn't name in brackets: «Azienda non indicata («studio professionale») · tramite
+l'agenzia Orizzonti ApL», cut short on the card and whole in its tooltip), whose tooltip says to ask which business
+the job is for and who hires, the agency or the business itself: a temp agency hires and sends you there, a
+headhunter's client hires you directly, and the Albo snapshot doesn't say which kind it is («Dettagli» says it too);
+«tramite Atlas» for another publisher (a job site). Whenever the posting doesn't name the employer, «Azienda non
+indicata» is said on this line, once; for a posting from someone who isn't an authorised agency or a public body,
+its tooltip says to ask for the company's name before sending the CV, and screen readers hear it on the line itself. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
 and town, with the employer's name when the posting names it; never the office of the agency that published it (the
 same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
 sede» (what the posting says; a job the source lists as remote is «Da remoto» even when the posting names an office,
@@ -247,7 +252,8 @@ stars.
   «Dettagli».
 
 **The details** (one click away), in reading order: all the reasons, the facts (with the roles the AI matched, the
-distance from home in words and the minutes by car and by bike), the source line, «Testo dell'annuncio» (the
+last day to apply when the posting states one, whatever its tag says, the distance from home in words and the
+minutes by car and by bike), the source line, «Testo dell'annuncio» (the
 posting's own words), the «Azienda» box (who the employer is, below), «Come arrivare» (below), the application;
 then the secondary actions (send it on Telegram again, …).
 
@@ -407,8 +413,8 @@ posting is listed and sent once).
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
   given on the card), or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
-  hour to each chat: the rest are counted in one «Altri N annunci adatti» message. The company is worded as on the
-  card, in the alert and in the summary: «🏢 Azienda non indicata · tramite l'agenzia Orizzonti ApL» (#232), and
+  hour to each chat: the rest are counted in one «Altri N annunci adatti» message. In the alert and in the summary
+  the company reads «🏢 Azienda non indicata · tramite l'agenzia Orizzonti ApL» (#232), and
   «Azienda non indicata» once (with the reminder to ask for the name, the company line reads «Pubblicato da …»).
 - **Without any AI** (#225) postings have no score, so none is sent on its own: they come only in the daily summary
   (Profilo → Avvisi → «Quando», an hour). It lists the new postings of the last 24 hours that passed the profile's

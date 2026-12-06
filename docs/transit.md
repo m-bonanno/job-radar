@@ -123,7 +123,7 @@ Wrong workplaces, km and bus times are measured and collected (#110, `placeRepor
   workplace source (`manual`, `company`, `posting`, `branch`, the named `place`, only the `town`), and bus times
   missing, slower than walking the straight line (× 1.3 at 4.5 km/h) or over an hour; with how the home's point was
   placed (`home.pinned`, `home.precision`). «Copia i numeri» gives the numbers alone, in English, for the issue.
-- **«Posizione sbagliata?»** (the card's flag, Dettagli) stores a `place_reports` row with what the card showed:
+- **«Posizione sbagliata?»** (in a card's «Dettagli») stores a `place_reports` row with what the card showed:
   the workplace (`workplaceOf`, from what is stored: no lookup, nothing written) and its lookup version, the stored
   km and minutes, how home was placed. The right address, if given, is saved as the job's workplace by its own
   call, after the report. Each case is meant to be grouped by cause and fixed with a test on invented places.

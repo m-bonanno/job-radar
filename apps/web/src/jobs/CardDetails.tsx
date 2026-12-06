@@ -6,7 +6,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL } from '../lib/constants.ts';
-import { openCheckTag } from '../lib/expiry.ts';
+import { applyByText, openCheckTag } from '../lib/expiry.ts';
 import { timeAgo } from '../lib/format.ts';
 import { canExpire, moreReasons, travelOf } from '../lib/matches.ts';
 import { TransitContext } from '../lib/transit.ts';
@@ -28,6 +28,12 @@ const hostOf = (url: string) => {
 };
 
 /** How far and how long, written out (the card has the short «~12 km» and one time at most) */
+/** The last day to apply the posting states, always here: the card's tag may give its place to «Forse scaduto» */
+function deadlineFact(m: Match, now: number): ExtraFact[] {
+  const text = applyByText(m, now);
+  return text ? [{ key: 'applyBy', label: 'Ultimo giorno per candidarti', value: text }] : [];
+}
+
 function travelFacts(m: Match, profile: Profile): ExtraFact[] {
   const t = travelOf(m, profile);
   if (t.km === null) return [];
@@ -118,7 +124,7 @@ export function CardDetails(props: {
 
       {/* The kind of job only means something when the profile looks for more than one */}
       <JobChips m={m} track={m.status === 'scored' && profile.tracks.length > 1 ? track ?? 'Altro' : undefined}
-        extra={travelFacts(m, profile)} />
+        extra={[...deadlineFact(m, props.now), ...travelFacts(m, profile)]} />
 
       <SourceLine m={m} now={props.now} />
 

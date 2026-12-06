@@ -291,8 +291,8 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .card:has(.card-details) .card-title-text { display: block; overflow: visible; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .card-meta .icon { width: 13px; height: 13px; }
-/* What stops you first, on its own line under the title (#248) */
-.card-status { margin: calc(-1 * var(--s1)) 0 0; display: flex; }
+/* What stops you first, on its own line under the title (#248); «Forse scaduto» keeps the last day to apply after it */
+.card-status { margin: calc(-1 * var(--s1)) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 /* A tag (#167): one shape, a tone each (#248, the roles of tokens.css): amber for what needs you («Nuovo», the last day
    to apply, filled on the day itself), a neutral outline for a posting no longer open or maybe not (lib/matches.ts,
    statusTag); the source and «stima» are metadata (neutral) */

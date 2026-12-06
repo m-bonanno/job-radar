@@ -120,8 +120,7 @@ export function PlaceCheck() {
 
         {data.reports.length === 0 && (
           <p className="muted small">
-            Nessuna segnalazione «Posizione sbagliata?» da guardare. Si fanno dai Dettagli di un annuncio, o con la bandierina
-            accanto ai km.
+            Nessuna segnalazione «Posizione sbagliata?» da guardare. Si fanno dai Dettagli di un annuncio.
           </p>
         )}
         {data.closed > 0 && <p className="muted small">Segnalazioni già viste: {data.closed} ({CLOSED_KEPT}).</p>}

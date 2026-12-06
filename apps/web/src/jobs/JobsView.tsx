@@ -6,7 +6,7 @@ import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  arrivedText, bucket, emptyInbox, filterMatches, foldPublishers, noAiText, placeOf, quickCounts, sortFor, summarize, tabCounts, unfoldPending,
+  arrivedText, bucket, emptyInbox, filterMatches, foldPublishers, noAiText, placeOf, quickCounts, sortFor, summarize, tabCounts, unfoldPending, unnarrowed,
   type Bucket, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
@@ -306,13 +306,13 @@ export function JobsView(props: {
   const loading = inArchive ? archived.loading : !props.loaded;
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
     || quick.length > 0;
-  // «Togli i filtri»: back to the filters a list starts with (the low scores and the doubtful postings stay hidden,
-  // and say so with their own «Mostrali»), not every filter switched off, which the «Filtri» badge then counted (#248)
+  // «Togli i filtri»: takes off what narrowed the list (the words, the quick filters, «arrivati su Telegram» and the
+  // toolbar's narrowing ones), not the minimum score or the doubtful postings (unnarrowed, #248)
   const clearFilters = () => {
     setQuery('');
     setSentOnly(false);
     setQuick([]);
-    setFilters((f) => ({ ...DEFAULTS, sort: f.sort }));
+    setFilters(unnarrowed);
   };
   // What the default filters hide, shown on request (the «Filtri» badge then counts what was changed)
   const showLow = () => setFilters((f) => ({ ...f, minScore: 0 }));

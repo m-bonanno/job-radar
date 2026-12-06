@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  arrivedText, bucket, cardClock, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, isGreat, listedWhole, order,
-  placeOf, scoreErrorText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending,
+  arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, isGreat, listedWhole, order,
+  placeOf, scoreErrorText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -447,10 +447,17 @@ describe('a card\'s status tag and how far it is (#248)', () => {
 
   it('is the one that stops you first: closed, maybe closed, the last day, then «Nuovo»', () => {
     const gone = { source: 'adzuna' as const, listedAt: null, missingSince: new Date(2026, 11, 8).toISOString() };
-    assert.deepEqual(statusTag(match({ userState: 'expired', applyBy: '2026-12-05' }), t, true),
-      { text: 'Scaduto il 5 dic', title: "L'annuncio accettava candidature fino al 5 dicembre", tone: 'closed', alsoNew: false });
+    assert.deepEqual(statusTag(match({ userState: 'expired', applyBy: '2026-12-05' }), t, true), {
+      text: 'Scaduto il 5 dic', title: "L'annuncio accettava candidature fino al 5 dicembre", tone: 'closed', alsoNew: false,
+      deadline: null,
+    });
     const maybe = statusTag(match({ openCheck: gone, applyBy: '2026-12-24' }), t, true);
     assert.deepEqual([maybe?.text, maybe?.tone, maybe?.alsoNew], ['Forse scaduto', 'closed', true]);
+    // A search can miss a posting still open: its last day to apply stays in view, after «Forse scaduto»
+    assert.deepEqual([maybe?.deadline?.text, maybe?.deadline?.tone], ['Candidati entro il 24 dic', 'attention']);
+    assert.equal(statusTag(match({ openCheck: gone, applyBy: '2026-12-10' }), t, false)?.deadline?.tone, 'urgent');
+    assert.equal(statusTag(match({ openCheck: gone }), t, false)?.deadline, null);
+    assert.equal(statusTag(match({ applyBy: '2026-12-24' }), t, false)?.deadline, null, 'the deadline is the tag itself');
     assert.equal(statusTag(match({ applyBy: '2026-12-24' }), t, false)?.tone, 'attention');
     assert.equal(statusTag(match({ applyBy: '2026-12-10' }), t, false)?.tone, 'urgent');
     assert.equal(statusTag(match({ applyBy: '2026-12-01' }), t, false)?.tone, 'closed');
@@ -464,6 +471,29 @@ describe('a card\'s status tag and how far it is (#248)', () => {
     assert.deepEqual(travelOf(far, profile), { km: 6, car: 20, bike: 30, bus: true });
     // Home 1 km from the centre of its own town, the posting naming only the town: no km at all
     assert.deepEqual(travelOf(match({ distanceKm: 1, location: 'Rho' }), profile), { km: null, car: null, bike: null, bus: false });
+  });
+
+  it('names the employer, else always says «Azienda non indicata», with what the posting says about it in short', () => {
+    assert.deepEqual(cardCompany({ employer: 'Bar Centrale', employerAbout: null, publisher: null }), { who: 'Bar Centrale', via: null, about: null });
+    assert.deepEqual(cardCompany({ employer: null, employerAbout: 'negozio in centro', publisher: 'Atlas' }),
+      { who: 'Azienda non indicata («negozio in centro»)', via: 'tramite Atlas', about: null });
+    const long = 'importante azienda del settore alimentare con sede in provincia';
+    assert.deepEqual(cardCompany({ employer: null, employerAbout: long, publisher: null }),
+      { who: 'Azienda non indicata («importante azienda del settore alimentare con sede…»)', via: null, about: long });
+    assert.deepEqual(cardCompany({ employer: null, employerAbout: null, publisher: null }), { who: 'Azienda non indicata', via: null, about: null });
+  });
+});
+
+describe('«Togli i filtri» (#248)', () => {
+  it('takes off what narrowed the list, and leaves the order, the minimum score and the doubtful postings as they are', () => {
+    const narrowed = {
+      sort: 'near', track: 'main', place: 'Borgo Prova', minScore: 0, hideFluff: false, maxKm: 15,
+      mode: 'remoto', country: 'estero', lang: 'italiano',
+    } as const;
+    assert.deepEqual(unnarrowed(narrowed), {
+      sort: 'near', track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0, mode: 'all', country: 'all', lang: 'all',
+    });
+    assert.equal(unnarrowed({ ...narrowed, minScore: 50, hideFluff: true }).minScore, 50);
   });
 });
 

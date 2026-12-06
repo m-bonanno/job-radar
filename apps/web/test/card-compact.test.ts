@@ -26,10 +26,10 @@ async function card(m: Match, open = false, p: Profile = profile) {
   return load(renderToStaticMarkup(createElement(JobCard, { m, profile: p, onChange: async () => {}, now: Date.now(), startOpen: open })));
 }
 
-/** What the eyes read in a part of the card, without the tooltips' text */
+/** What the eyes read in a part of the card, without the tooltips' text and what is only for screen readers */
 function seen($: Awaited<ReturnType<typeof card>>, selector: string): string {
   const part = $(selector).clone();
-  part.find('[role=tooltip]').remove();
+  part.find('[role=tooltip], .sr-only').remove();
   return part.text();
 }
 

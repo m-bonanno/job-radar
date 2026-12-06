@@ -1,12 +1,12 @@
 import {
-  ANY_WORK, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText,
-  showDistance, travelMinutes, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
+  ANY_WORK, companyParts, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText,
+  showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { payRank } from '../../../../shared/pay.ts';
 import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
-import { clock, plural, timeAgo } from './format.ts';
+import { clipWords, clock, plural, timeAgo } from './format.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
@@ -123,23 +123,35 @@ export const canExpire = (m: Pick<Match, 'userState'>): boolean => m.userState =
  * that its source no longer finds it («Forse scaduto»), its last day to apply, and last «Nuovo» (new since the last
  * visit: the line over the new ones says it too). `tone`: 'attention' amber (it needs you), 'urgent' filled amber (the
  * last day), 'closed' a neutral outline (no longer open, or maybe not). `alsoNew`: «Nuovo» gave its place to a stop
- * tag, so screen readers hear it after it (the line over the new ones is only for the eyes)
+ * tag, so screen readers hear it after it (the line over the new ones is only for the eyes). `deadline`: the last day
+ * to apply, when «Forse scaduto» took the place (a search can miss a posting still open: its last day still counts)
  */
-export interface StatusTag extends CardTag {
-  tone: 'attention' | 'urgent' | 'closed';
+export interface StatusTag extends ToneTag {
   alsoNew: boolean;
+  deadline: ToneTag | null;
 }
+interface ToneTag extends CardTag {
+  tone: 'attention' | 'urgent' | 'closed';
+}
+
+/** The last day to apply as a tag, amber until it, filled amber on it, neutral after it */
+function deadlineStatus(m: Match, now: number): ToneTag | null {
+  const deadline = deadlineTag(m, now);
+  if (!deadline || !m.applyBy) return null;
+  const t = today(now);
+  return { ...deadline, tone: m.applyBy > t ? 'attention' : m.applyBy === t ? 'urgent' : 'closed' };
+}
+
 export function statusTag(m: Match, now: number, isNew: boolean): StatusTag | null {
   const expired = expiredTag(m, now);
-  if (expired) return { ...expired, tone: 'closed', alsoNew: false };
+  if (expired) return { ...expired, tone: 'closed', alsoNew: false, deadline: null };
+  const deadline = deadlineStatus(m, now);
   const checked = openCheckTag(m, now);
-  if (checked?.gone) return { text: checked.text, title: checked.title, tone: 'closed', alsoNew: isNew };
-  const deadline = deadlineTag(m, now);
-  if (deadline && m.applyBy) {
-    const t = today(now);
-    return { ...deadline, tone: m.applyBy > t ? 'attention' : m.applyBy === t ? 'urgent' : 'closed', alsoNew: isNew };
-  }
-  return isNew ? { text: 'Nuovo', title: "Arrivato dopo la tua ultima visita all'elenco", tone: 'attention', alsoNew: false } : null;
+  if (checked?.gone) return { text: checked.text, title: checked.title, tone: 'closed', alsoNew: isNew, deadline };
+  if (deadline) return { ...deadline, alsoNew: isNew, deadline: null };
+  return isNew
+    ? { text: 'Nuovo', title: "Arrivato dopo la tua ultima visita all'elenco", tone: 'attention', alsoNew: false, deadline: null }
+    : null;
 }
 
 /** The line of a posting its source no longer finds, before its «Segna come scaduto» */
@@ -161,6 +173,30 @@ export function followUpLine(
   if (visited) return { note: isNew ? 'Hai mandato il CV?' : null, apply: isNew, expire: "Non c'è più: segna come scaduto" };
   if (gone) return { note: GONE_NOTE, apply: false, expire: 'Segna come scaduto' };
   return null;
+}
+
+/** How much of what a posting says about the employer it doesn't name fits on the card's company line */
+const ABOUT_MAX = 50;
+
+/**
+ * The company line of a card (#248): the employer, or «Azienda non indicata» whenever the posting doesn't name it,
+ * with what it says about it in short: «Azienda non indicata («importante azienda del settore…») · tramite
+ * l'agenzia Atlas». It is the one place the card says it (the trust slot under the score doesn't). `about`: all of
+ * what the posting says, for the tooltip, when the line had to cut it. Who published it as companyParts says (#243,
+ * the words Telegram uses too)
+ */
+export function cardCompany(m: Pick<Match, 'employer' | 'employerAbout' | 'publisher'>): {
+  who: string | null; via: string | null; about: string | null;
+} {
+  const { via } = companyParts(m);
+  if (m.employer) return { who: m.employer, via, about: null };
+  const said = m.employerAbout?.trim() || null;
+  const short = said && clipWords(said, ABOUT_MAX);
+  return {
+    who: short ? `${TRUST_LABEL.unnamed} («${short}»)` : TRUST_LABEL.unnamed,
+    via,
+    about: said && short !== said ? said : null,
+  };
 }
 
 /** Where a card's distance is measured to, for its tooltip */
@@ -201,6 +237,14 @@ export function travelOf(m: Match, profile: Pick<Profile, 'travel' | 'home' | 'l
 
 /** The summary's count of the last day: «arrivati», as «nuovi» is the word for new since the last visit */
 export const arrivedText = (n: number): string => `${plural(n, 'arrivato', 'arrivati')} nelle ultime 24 ore`;
+
+/**
+ * «Togli i filtri» (#248): the toolbar's filters without what narrowed the list (the kind of job, the zone, the
+ * distance, how and where the job is done). The order, the minimum score and the doubtful postings stay as they are:
+ * hidden by default, they say so with their own «mostra»; shown on request, they stay shown
+ */
+export const unnarrowed = <F extends WorkFilters & { track: string; place: string; maxKm: number }>(f: F): F =>
+  ({ ...f, track: 'all', place: 'all', maxKm: 0, ...ANY_WORK });
 
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export const placeOf = (m: Match): string => placeName(m.location);

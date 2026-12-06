@@ -144,5 +144,19 @@ describe('whether the source still lists a posting (#240)', async () => {
     assert.match(kept('.detail-source').text(), /Adzuna lo mostrava ancora 30 min fa/);
     assert.equal(kept('.card-status').length, 0);
     assert.equal(kept('.card-followup').length, 0);
+    // «Forse scaduto» doesn't hide the last day to apply: after it on the card, and in «Dettagli» always (#248)
+    const both = card(match({ userState: 'saved', applyBy: '2026-12-24', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
+    assert.deepEqual(both('.card-status .status-tag').map((_, t) => both(t).text()).get(), ['Forse scaduto', 'Candidati entro il 24 dic']);
+    assert.match(both('.job-facts-grid').text(), /Ultimo giorno per candidarti24 dicembre/);
+    const applied = card(match({ userState: 'applied', applyBy: '2026-12-10' }), true);
+    assert.match(applied('.job-facts-grid').text(), /Ultimo giorno per candidartioggi, 10 dicembre/);
+  });
+
+  it('says the last day to apply in «Dettagli», today and past ones too', async () => {
+    const { applyByText } = await import('../src/lib/expiry.ts');
+    assert.equal(applyByText(match({ applyBy: '2026-12-24' }), now), '24 dicembre');
+    assert.equal(applyByText(match({ applyBy: '2026-12-10' }), now), 'oggi, 10 dicembre');
+    assert.equal(applyByText(match({ applyBy: '2026-12-01' }), now), '1 dicembre (passato)');
+    assert.equal(applyByText(match({}), now), null);
   });
 });

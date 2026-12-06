@@ -40,6 +40,17 @@ export function deadlineTag(m: Open, now = Date.now()): CardTag | null {
   return { text: `Termine passato: ${day(m.applyBy)}`, title: `L'annuncio accettava candidature fino ${untilDay(m.applyBy)}` };
 }
 
+/**
+ * The last day to apply among the facts in «Dettagli», whatever the posting's state (#248): «24 dicembre», «oggi, 10
+ * dicembre», «1 dicembre (passato)». Null when the posting states none
+ */
+export function applyByText(m: Pick<Match, 'applyBy'>, now = Date.now()): string | null {
+  if (!m.applyBy) return null;
+  const t = today(now);
+  const long = day(m.applyBy, 'long');
+  return m.applyBy === t ? `oggi, ${long}` : m.applyBy < t ? `${long} (passato)` : long;
+}
+
 /** Why a posting is in «Scaduti»: closed at its source, its last day to apply past, or marked as such */
 export function expiredTag(m: Open, now = Date.now()): CardTag | null {
   if (m.userState !== 'expired') return null;

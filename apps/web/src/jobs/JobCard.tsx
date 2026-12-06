@@ -2,7 +2,7 @@ import { attributionOf } from '../../../../shared/sources.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
-  agencyHint, ASK_EMPLOYER, companyParts, DEFAULT_FOLLOW_UP_DAYS, isAgencyPublisher, jobMapsUrl, trustLevelOf,
+  agencyHint, ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, isAgencyPublisher, jobMapsUrl, trustLevelOf,
 } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -12,7 +12,7 @@ import { SOURCE_LABEL } from '../lib/constants.ts';
 import { openCheckTag } from '../lib/expiry.ts';
 import { clipWords, displayTitle, timeAgo } from '../lib/format.ts';
 import {
-  cardClock, deferredUntil, distanceShort, distanceTip, followUpLine, moreReasons, scoreErrorText, statusTag, travelOf,
+  cardClock, cardCompany, deferredUntil, distanceShort, distanceTip, followUpLine, moreReasons, scoreErrorText, statusTag, travelOf,
 } from '../lib/matches.ts';
 import { tasteLine } from '../lib/rating.ts';
 import { markOpened, wasOpened } from '../lib/visits.ts';
@@ -139,10 +139,13 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // mark too, with the date of the search)
   const about = m.employer && m.companyAbout ? clipWords(m.companyAbout, 80) : null;
   // The employer, and who published the posting for it: «Azienda non indicata · tramite l'agenzia Adecco» (#232),
-  // with what to ask in the tooltips. Said once, here (#248)
-  const { who, via } = companyParts(m);
-  const whoTip = about ?? (unnamed && !m.employer ? `${ASK_EMPLOYER.charAt(0).toUpperCase()}${ASK_EMPLOYER.slice(1)}.` : null);
-  const whoPart = who && (whoTip ? <Tip tabbable={false} className="underlined" text={whoTip}>{who}</Tip> : who);
+  // with what to ask in the tooltips. Said once, here (#248), whenever the posting doesn't name the employer
+  const { who, via, about: said } = cardCompany(m);
+  // A publisher that may not keep the name quiet: what to ask, in the tooltip and, for screen readers, in the line
+  const ask = unnamed && !m.employer ? `${ASK_EMPLOYER.charAt(0).toUpperCase()}${ASK_EMPLOYER.slice(1)}.` : null;
+  const whoTip = about ?? ([said && `L'annuncio dice: «${said}».`, ask].filter(Boolean).join(' ') || null);
+  const whoText = <>{who}{ask && <span className="sr-only">: {ASK_EMPLOYER}</span>}</>;
+  const whoPart = who && (whoTip ? <Tip tabbable={false} className="underlined" text={whoTip}>{whoText}</Tip> : whoText);
   const viaPart = via && (
     <Tip tabbable={false} className="underlined" text={isAgencyPublisher(m.publisher)
       ? agencyHint(m.employer)
@@ -196,10 +199,17 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </span>
         </div>
 
-        {/* What stops you first, on its own line (#248): closed, maybe closed, the last day to apply, «Nuovo» */}
+        {/* What stops you first, on its own line (#248): closed, maybe closed (with the last day to apply, if any),
+            the last day to apply, «Nuovo» */}
         {status && (
           <p className="card-status">
             <span className={`status-tag is-${status.tone}`} title={status.title}>{status.text}</span>
+            {status.deadline && (
+              <>
+                <span className="sr-only"> · </span>
+                <span className={`status-tag is-${status.deadline.tone}`} title={status.deadline.title}>{status.deadline.text}</span>
+              </>
+            )}
             {status.alsoNew && <span className="sr-only"> · Nuovo</span>}
           </p>
         )}
