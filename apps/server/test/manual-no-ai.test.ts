@@ -112,7 +112,8 @@ describe('«Aggiungi un annuncio» without any AI', () => {
     ]);
     // One read of the page the user chose, saying who we are
     assert.deepEqual(served.map((s) => s.path), ['/annunci/segretario-1']);
-    assert.match(served[0]!.agent ?? '', /^job-radar\/.*github\.com\/m-bonanno\/job-radar/);
+    const agent = served[0]!.agent ?? '';
+    assert.ok(agent.startsWith('job-radar/') && agent.includes('(+https://github.com/m-bonanno/job-radar'), agent);
     // Its distance from home from what is stored, as for the postings a search finds
     await settled(() => distanceOf(match.jobId, 'senza-ai') !== null);
     const km = distanceOf(match.jobId, 'senza-ai');
