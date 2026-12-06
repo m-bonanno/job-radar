@@ -851,25 +851,27 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 
 .remote-area { margin-top: var(--s2); }
 
-/* "«…» salvato: lo trovi in «Salvati» · Annulla", at the bottom of the screen for 20 seconds */
+/* "«…» salvato: lo trovi in «Salvati» · Annulla · ×", at the bottom of the screen for 8 seconds, in the theme's colours:
+   the sentence, «Annulla» and «Chiudi» on one line, «Perché?» after «Non mi interessa» under them (#210) */
 .toast {
   position: fixed; z-index: 30; left: 50%; translate: -50% 0;
   bottom: calc(var(--s5) + env(safe-area-inset-bottom, 0px));
-  display: flex; align-items: center; gap: var(--s3); max-width: min(560px, calc(100vw - 32px));
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s2);
+  width: max-content; max-width: min(560px, calc(100vw - 32px));
   padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--radius-lg);
-  background: var(--tip-bg); color: var(--tip-text); box-shadow: var(--shadow-pop); font-size: var(--fs-sm);
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-pop);
+  font-size: var(--fs-sm);
 }
-.toast { flex-wrap: wrap; width: max-content; }
 /* Two lines if needed: where the posting went is at the end of the sentence */
-.toast > span[aria-hidden] { flex: 1 1 0; min-width: 0; }
-/* Reached from the keyboard: how to go back to the list without undoing */
-.toast-keys { display: none; font-size: var(--fs-xs); opacity: 0.8; }
-.toast:has(:focus-visible) .toast-keys { display: inline; }
-/* «Perché?» after «Non mi interessa», under the text and «Annulla» */
-.hide-why { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s1); }
-.hide-why .hint { color: inherit; opacity: 0.8; }
-.hide-why .reason-chip { background: transparent; color: inherit; border-color: currentColor; }
-.hide-why .reason-chip[aria-pressed='true'] { background: var(--panel); color: var(--text); }
+.toast-text { min-width: 0; margin-right: var(--s1); }
+.toast-error { color: var(--bad); }
+/* Reached from the keyboard: Esc closes it without undoing */
+.toast-keys { display: none; grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--muted); }
+.toast:has(:focus-visible) .toast-keys { display: block; }
+.hide-why {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
+  margin-right: var(--s2); padding: var(--s2) 0 var(--s1); border-top: 1px solid var(--border);
+}
 
 /* A suggestion after an action ("Rivaluta ora") */
 .notice {

@@ -116,9 +116,10 @@ candidatura» puts it back among the postings (the way an application ends is «
 They read the same on a phone. «Apri annuncio» is the strong (filled) button on one card only: the first
 «Molto adatto» one in the list, never a suspicious one. «Dettagli» opens the rest across the whole card (the full
 title too), and «Chiudi dettagli» at their end folds them and brings the card's head back into view. Every move between lists (saved, applied, hidden, expired, put back) is said at the
-bottom of the screen, with where the posting is now, and «Annulla» puts it back where it was for 20 seconds (longer
-while the pointer or the focus is on it); if that fails, the message stays and says to try again. An action made
-from the keyboard puts the focus on «Annulla»; Esc closes the message and goes back to the list.
+bottom of the screen, in the colours of the theme, with where the posting is now, and «Annulla» puts it back where it
+was for 8 seconds (longer while the pointer or the focus is on it); if that fails, the message stays and says to try
+again. «Chiudi» (×) closes it. An action made from the keyboard puts the focus on «Annulla»; Esc closes the message
+and goes back to the list.
 
 **A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
 scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
@@ -142,7 +143,8 @@ lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro», «C
 all of them on hover). Nothing is required, and the panel never blocks the list. Stars don't save a posting: after 4 or 5 stars on one still in «Da
 vedere», the panel offers «Salva» too. One panel is open at a time: rating another card, or moving to it with the
 keyboard, closes the one before. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
-mild «no», and its toast offers the same chips. Every few ratings the local AI sums up what you like and dislike
+mild «no», and its message offers the same chips, unless the posting already has a reason (picked with its stars, or
+a note): then it says «Motivo già dato: …», with «Cambia» to show the chips. Every few ratings the local AI sums up what you like and dislike
 (Profilo, «Cosa Job Radar ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
 postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious

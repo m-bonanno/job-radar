@@ -1,4 +1,6 @@
-import { AGREEMENT_MIN, personalize, RATING_REASONS, reasonsFor, SCORE_LABEL, STAR_LABEL, STARS } from '../../../../shared/rules.ts';
+import {
+  AGREEMENT_MIN, personalize, RATING_REASON_LABEL, RATING_REASONS, reasonsFor, SCORE_LABEL, STAR_LABEL, STARS,
+} from '../../../../shared/rules.ts';
 import type { Agreement, Match, Rating, RatingReason, Taste, TasteSummary, UserState } from '../api.ts';
 import { plural } from './format.ts';
 import { bucket } from './matches.ts';
@@ -108,6 +110,22 @@ export function undoText(u: Undo, now = Date.now()): string {
  */
 export const undoAfterRating = (undo: Undo | null, m: Match): Undo | null =>
   (undo && undo.m.jobId === m.jobId && undo.m.profileId === m.profileId ? { ...undo, m } : undo);
+
+/** The note as «Motivo già dato» quotes it: one line */
+const NOTE_SHOWN = 60;
+
+/**
+ * «Non mi interessa» on a posting that already has a reason (the chips of its rating, or its note): the toast says
+ * that reason stands, with «Cambia», instead of asking «Perché?» again (#210). Null when there is none: it asks.
+ */
+export function reasonGiven(r: Rating | null): string | null {
+  if (!r) return null;
+  const why = r.reasons.map((x) => RATING_REASON_LABEL[x]).join(', ');
+  if (why) return `Motivo già dato: ${why}.`;
+  const note = r.note.trim();
+  if (!note) return null;
+  return `Motivo già dato: «${note.length > NOTE_SHOWN ? `${note.slice(0, NOTE_SHOWN - 1).trimEnd()}…` : note}».`;
+}
 
 /** The same rating (nothing to send) */
 /** Stars that say «I like it»: on a posting not saved yet, the «Perché?» panel offers to save it (#162) */

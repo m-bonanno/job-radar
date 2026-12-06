@@ -4,7 +4,8 @@ import { api, type Match, type RatingReason } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import {
-  chipsFor, draftOf, latestOnly, offersSave, panelOpened, sameDraft, starsText, toggleReason, withStars, type RatingDraft,
+  chipsFor, draftOf, latestOnly, offersSave, panelOpened, reasonGiven, sameDraft, starsText, toggleReason, withStars,
+  type RatingDraft,
 } from '../lib/rating.ts';
 import type { StateChange } from './CardActions.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -151,13 +152,30 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
 
 /**
  * «Perché?» in the toast after «Non mi interessa»: optional chips that tell the AI why (a hidden posting is a weak
- * low rating; stars given before stay).
+ * low rating; stars given before stay). A posting that already has a reason (its rating's chips or note) isn't asked
+ * again: the toast says it stands, and «Cambia» shows the chips (#210). Which of the two is decided when the toast
+ * comes, so a chip picked here doesn't turn the chips into «Motivo già dato».
  */
 export function HideWhy({ m, onChange }: { m: Match; onChange: (m: Match) => void }) {
   const { draft, error, send } = useRatingSender(m, onChange);
   const shown = draft ?? draftOf(m.rating);
+  const [given] = useState(() => reasonGiven(m.rating));
+  const [changing, setChanging] = useState(false);
+  const chips = useRef<HTMLSpanElement>(null);
+  // «Cambia» leaves with its line: the focus goes to the first chip
+  useEffect(() => {
+    if (changing) chips.current?.querySelector('button')?.focus();
+  }, [changing]);
+  if (given && !changing) {
+    return (
+      <span className="hide-why">
+        <span>{given}</span>
+        <button type="button" className="link" onClick={() => setChanging(true)}>Cambia</button>
+      </span>
+    );
+  }
   return (
-    <span className="hide-why" role="group" aria-label="Perché? (facoltativo)">
+    <span className="hide-why" role="group" aria-label="Perché? (facoltativo)" ref={chips}>
       <span className="hint">Perché? (facoltativo)</span>
       <ReasonChips stars={null} picked={shown.reasons} onToggle={(r) => send({ ...shown, reasons: toggleReason(shown.reasons, r) })} />
       {error && <span role="alert" className="status-text bad">{error}</span>}

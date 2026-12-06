@@ -438,12 +438,17 @@ export function JobsView(props: {
             e.preventDefault();
             closeUndo();
           }}>
-          <span aria-hidden="true">{undoText(undo)}{undoFailed && <b className="toast-error"> {UNDO_FAILED}</b>}</span>
-          <button type="button" className="btn" ref={undoButton} aria-keyshortcuts="Escape" onClick={() => void restore()}>
+          <span className="toast-text" aria-hidden="true">{undoText(undo)}{undoFailed && <b className="toast-error"> {UNDO_FAILED}</b>}</span>
+          <button type="button" className="btn" ref={undoButton} onClick={() => void restore()}>
             <Icon d={ICON.undo} /> Annulla
           </button>
-          <span className="toast-keys" aria-hidden="true">Esc: torna all'elenco</span>
-          {undo.m.userState === 'hidden' && <HideWhy m={undo.m} onChange={rated} />}
+          {/* From the keyboard the focus goes back to the list, as with Esc; a click leaves the page where it is */}
+          <button type="button" className="btn ghost icon-only" aria-label="Chiudi" title="Chiudi" aria-keyshortcuts="Escape"
+            onClick={() => (keyboard.current ? closeUndo() : setUndo(null))}>
+            <Icon d={ICON.x} />
+          </button>
+          <span className="toast-keys" aria-hidden="true">Esc: chiudi e torna all&apos;elenco</span>
+          {undo.m.userState === 'hidden' && <HideWhy key={`${undo.m.profileId}:${undo.m.jobId}`} m={undo.m} onChange={rated} />}
         </div>
       )}
 
@@ -479,8 +484,8 @@ function ApplicationsSummary({ matches }: { matches: Match[] }) {
   return <p className="summary"><b>{plural(total, 'candidatura', 'candidature')}</b>{parts.length > 0 && ` · ${parts.join(' · ')}`}</p>;
 }
 
-/** How long the toast with «Annulla» stays (it waits while the pointer or the focus is on it) */
-const UNDO_MS = 20_000;
+/** How long the toast with «Annulla» stays (it waits while the pointer or the focus is on it; «Chiudi» closes it) */
+const UNDO_MS = 8_000;
 const UNDO_FAILED = 'Non sono riuscito ad annullare: riprova.';
 
 /** " (12)" after an archive list's name, once its count is known and not zero */
