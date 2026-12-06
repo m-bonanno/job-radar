@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
-import { ANTHROPIC_KEY, cloudModel, DEFAULT_CLOUD_MODEL, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
+import { CLOUD_PROVIDERS, cloudModel, defaultModelOf, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { checkClaudeKey, claude } from '../claude.ts';
 import { checkDeepSeekKey } from '../deepseek.ts';
 import { householdAiView, householdKeyFor, keyHint, profileAiView } from '../cloudAi.ts';
@@ -122,33 +122,36 @@ export function cloudAiRoutes(app: FastifyInstance): void {
     return profileAiView(id);
   });
 
-  // ---- the household's key (admins only: access.ts) -----------------------------------------------------
+  // ---- the household's keys, one for each company (admins only: access.ts) ------------------------------
 
   app.get<ServerRoute<'GET /api/household-ai'>>('/api/household-ai', async () => householdAiView(allProfiles()));
 
   app.put<ServerRoute<'PUT /api/household-ai'>>('/api/household-ai', { bodyLimit: 4096 }, async (req, reply) => {
     const body = req.body ?? {};
-    if (body.provider !== 'anthropic') return reply.code(400).send({ error: 'Per ora la chiave di casa è solo di Anthropic' });
+    const provider = CLOUD_PROVIDERS.find((p) => p === body.provider);
+    if (!provider) return reply.code(400).send({ error: 'Scegli Anthropic o DeepSeek' });
     const typed = typeof body.key === 'string' ? body.key.trim() : '';
-    if (!ANTHROPIC_KEY.test(typed)) return reply.code(400).send({ error: notTheirKey('anthropic') });
-    const failed = await checkKey('anthropic', typed, DEFAULT_CLOUD_MODEL);
+    if (!PROVIDER[provider].key.test(typed)) return reply.code(400).send({ error: notTheirKey(provider) });
+    const failed = await checkKey(provider, typed, defaultModelOf(provider));
     if (failed) return reply.code(failed.code).send({ error: failed.error });
-    const sealedKey = sealed(typed, 'household key');
+    const sealedKey = sealed(typed, `${provider} household key`);
     if (!sealedKey) return reply.code(500).send({ error: CANT_SEAL });
-    saveHouseholdAi('anthropic', sealedKey, keyHint(typed));
+    saveHouseholdAi(provider, sealedKey, keyHint(typed));
     // A new key: what the old one met (credit finished, key refused) says nothing about it
-    const users = householdKeyUsers('anthropic');
+    const users = householdKeyUsers(provider);
     for (const id of users) setProfileAiProblem(id, null);
-    log(`[ai] new household key, used by ${users.length} profile(s)`);
+    log(`[ai] new ${provider} household key, used by ${users.length} profile(s)`);
     wakeScorer();
     broadcast('status', {});
     return householdAiView(allProfiles());
   });
 
-  app.delete<ServerRoute<'DELETE /api/household-ai'>>('/api/household-ai', async () => {
-    if (householdAiRow('anthropic')) {
-      const back = clearHouseholdAi('anthropic');
-      log(`[ai] household key deleted: ${back.length} profile(s) back on the AI of this computer`);
+  app.delete<ServerRoute<'DELETE /api/household-ai/:provider'>>('/api/household-ai/:provider', async (req, reply) => {
+    const provider = CLOUD_PROVIDERS.find((p) => p === req.params.provider);
+    if (!provider) return reply.code(404).send({ error: 'Azienda sconosciuta' });
+    if (householdAiRow(provider)) {
+      const back = clearHouseholdAi(provider);
+      log(`[ai] ${provider} household key deleted: ${back.length} profile(s) back on the AI of this computer`);
       wakeScorer();
       broadcast('status', {});
     }

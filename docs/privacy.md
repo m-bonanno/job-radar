@@ -28,8 +28,8 @@ page in the same pull request.
   profiles, and work that is no profile's (the details of older postings, refreshing the companies), stay on the
   local AI. A key is checked once with its company's model list, kept sealed in the database (AES-256-GCM, by a key
   file in `private/` that is not in the database or its copies) and never sent back to the browser; going back to the
-  local AI deletes the profile's own key. Setting a household key sends nothing about any profile: only the profiles
-  that choose it send their work. Removing it, or taking a profile's leave away, puts the profiles that used it back
+  local AI deletes the profile's own key. Setting a household key (one for Anthropic, one for DeepSeek) sends nothing
+  about any profile: only the profiles that choose it send their work, to that key's company. Removing it, or taking a profile's leave away, puts the profiles that used it back
   on the local AI, and so does giving a profile to another person or removing its person. Each company's own terms
   say how long it keeps what it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's).
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;

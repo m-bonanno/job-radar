@@ -198,7 +198,7 @@ describe('people and what they may do', () => {
     for (const [method, url] of [
       ['GET', '/api/settings'], ['PUT', '/api/settings'], ['GET', '/api/models'], ['POST', '/api/models/download'], ['POST', '/api/poll'],
       ['GET', '/api/companies/refresh'], ['GET', '/api/users'], ['PUT', `/api/users/${admin.id}`], ['PUT', '/api/profiles/aaa000000001/owner'],
-      ['GET', '/api/household-ai'], ['PUT', '/api/household-ai'], ['DELETE', '/api/household-ai'],
+      ['GET', '/api/household-ai'], ['PUT', '/api/household-ai'], ['DELETE', '/api/household-ai/deepseek'],
       ['PUT', '/api/household-ai/profiles/aaa000000001'],
     ] as [Method, string][]) {
       const r = await call(method, url, { cookie: memberCookie, body: method === 'GET' ? undefined : {} });

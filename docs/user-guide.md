@@ -292,8 +292,8 @@ here:
   working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
   key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
   the key were the previous person's.
-- **The household's key** (Claude only): when an admin set one in Impostazioni → «AI su internet» and lets the
-  profile use it, the form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
+- **The household's key**, for Claude or for DeepSeek: when an admin set one for the company chosen in Impostazioni →
+  «AI su internet» and lets the profile use it, the form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
   chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato. «Usa una chiave tua»
   and «Usa la chiave di casa» switch between the two: going to the household's deletes your own key from this
   computer (it asks first), so going back means pasting it again. «Torna all'AI di questo computer» leaves the
@@ -364,11 +364,13 @@ the page says which timetable is in use and until when; they are checked once a 
 does it at once, and «Non usare più» removes them (asked first). A timetable imported by hand is named as
 such: the ones chosen here replace it.
 
-**Impostazioni → «AI su internet»** holds an optional household key for Claude, paid with the admin's credit: checked
-with Anthropic, kept sealed, shown only by its last 4 characters. Under it, «Quali profili possono usarla» lists every
-profile by name, with «la sta usando» next to those that chose it. Allowing a profile only offers the key in its
-Profilo: each profile still chooses, and until then its CV stays on this computer. Unticking a profile that uses the
-key, or «Rimuovi» on the key, puts the profiles that used it back on the AI on this computer (the confirmation names
+**Impostazioni → «AI su internet»** holds an optional household key for Claude and one for DeepSeek, paid with the
+admin's credit: each checked with its company, kept sealed, shown only by its last 4 characters (DeepSeek's says that
+its company is Chinese and its servers are in China; each profile sees the whole warning before choosing it). Under
+them, «Quali profili possono usarla» (or «usarle») lists every profile by name, with «la sta usando» (or which one it
+uses) next to those that chose one; one leave covers both keys. Allowing a profile only offers the keys in its
+Profilo: each profile still chooses, and until then its CV stays on this computer. Unticking a profile that uses a
+key, or «Rimuovi» on a key, puts the profiles that used it back on the AI on this computer (the confirmation names
 them).
 
 **Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where

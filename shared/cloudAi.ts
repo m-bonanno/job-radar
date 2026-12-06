@@ -150,8 +150,8 @@ export interface ProfileAi {
     /** Why the last call failed because of the key, the credit or the model (Italian); null when it works */
     problem: string | null;
   } | null;
-  /** An admin set a household key and lets this profile use it (Anthropic's: the only household key for now) */
-  household: boolean;
+  /** The companies whose household key an admin set and lets this profile use (#187: Anthropic's, DeepSeek's) */
+  household: CloudProvider[];
   /** Calls to the AI on the internet: this calendar month and since it was first turned on */
   usage: { month: CloudUsage; total: CloudUsage };
 }
@@ -167,16 +167,19 @@ export interface ProfileAiChoice {
   household?: boolean;
 }
 
-/** Impostazioni → «AI su internet» (admins only): the household's key and the profiles that may use it */
+/** Impostazioni → «AI su internet» (admins only): the household's keys and the profiles that may use them */
 export interface HouseholdAi {
-  /** null: none set */
-  key: {
+  /** One for each company that has one, in CLOUD_PROVIDERS' order; empty: none set */
+  keys: {
     provider: CloudProvider;
     /** Its last 4 characters */
     keyHint: string;
     /** It can't be read on this computer (Italian); null when it can */
     problem: string | null;
-  } | null;
-  /** Every profile, by name only: whether it may use the household's key, and whether it does */
-  profiles: { id: string; name: string; granted: boolean; using: boolean }[];
+  }[];
+  /**
+   * Every profile, by name only: whether it may use the household's keys (one leave for all of them), and the
+   * company whose household key it uses (null: none)
+   */
+  profiles: { id: string; name: string; granted: boolean; using: CloudProvider | null }[];
 }

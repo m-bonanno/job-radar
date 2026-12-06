@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import type { ProfileAi } from '../../../shared/cloudAi.ts';
+import type { HouseholdAi, ProfileAi } from '../../../shared/cloudAi.ts';
 import { costOf, monthlyEstimate, peakHour } from '../../../shared/cloudAi.ts';
 import type { Profile } from '../../../shared/types.ts';
 
@@ -22,7 +22,7 @@ const { open } = await import('../src/secretBox.ts');
 const { buildApp } = await import('../src/app.ts');
 const app = await buildApp();
 await app.ready();
-const local = (opts: { method: 'GET' | 'PUT' | 'POST'; url: string; payload?: object }) =>
+const local = (opts: { method: 'GET' | 'PUT' | 'POST' | 'DELETE'; url: string; payload?: object }) =>
   app.inject({ ...opts, remoteAddress: '127.0.0.1', headers: { host: '127.0.0.1:4317' } });
 after(async () => {
   await app.close();
@@ -218,6 +218,55 @@ describe('«Quale AI usa» in Profilo, with DeepSeek', async () => {
     await assert.rejects(withProfileLlm(id, { priority: 'user' }, () => askJson('s', 'u', 'x', SCHEMA)), CloudBusyError);
     assert.equal(aiNotReady(id), 'DeepSeek non risponde ora: riprova tra qualche minuto');
     await assert.rejects(withProfileLlm(id, { priority: 'user' }, () => askJson('s', 'u', 'x', SCHEMA)), /DeepSeek non risponde ora/);
+  });
+});
+
+describe('a household key for DeepSeek, next to Anthropic\'s (#187)', async () => {
+  const created = await local({ method: 'POST', url: '/api/profiles', payload: { name: 'Cris Prova', town: 'Borgo di Prova', queries: ['segretario'] } });
+  const id = created.json<Profile>().id;
+  const HOUSE_KEY = `sk-${'h'.repeat(28)}Casa`;
+  const household = (method: 'GET' | 'PUT' | 'DELETE', payload?: object, provider = 'deepseek') =>
+    local({ method, url: method === 'DELETE' ? `/api/household-ai/${provider}` : '/api/household-ai', ...(payload && { payload }) });
+
+  it('takes only a DeepSeek key, checked with DeepSeek, kept sealed and shown by its last characters', async () => {
+    const seen = fakeDeepSeek();
+    const wrong = await household('PUT', { provider: 'deepseek', key: ANTHROPIC_KEY });
+    assert.equal(wrong.statusCode, 400);
+    assert.match(wrong.json<{ error: string }>().error, /Non sembra una chiave DeepSeek/);
+    assert.equal((await household('PUT', { provider: 'mistral', key: HOUSE_KEY })).statusCode, 400);
+    assert.equal(seen.calls.length, 0);
+    const r = await household('PUT', { provider: 'deepseek', key: HOUSE_KEY });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.ok(!r.body.includes(HOUSE_KEY));
+    assert.deepEqual(r.json<HouseholdAi>().keys, [{ provider: 'deepseek', keyHint: '…Casa', problem: null }]);
+    assert.deepEqual(seen.calls.map((c) => [c.path, c.key]), [['/models', HOUSE_KEY]]);
+    assert.equal(open(db.householdAiRow('deepseek')!.key_sealed), HOUSE_KEY);
+  });
+
+  it('is offered with DeepSeek to the profiles allowed, and carries their work', async () => {
+    assert.deepEqual((await local({ method: 'GET', url: `/api/profiles/${id}/ai` })).json<ProfileAi>().household, []);
+    await local({ method: 'PUT', url: `/api/household-ai/profiles/${id}`, payload: { granted: true } });
+    assert.deepEqual((await local({ method: 'GET', url: `/api/profiles/${id}/ai` })).json<ProfileAi>().household, ['deepseek']);
+    // There is no household key for Claude: choosing it with the household's is refused
+    const claude = await local({ method: 'PUT', url: `/api/profiles/${id}/ai`, payload: { provider: 'anthropic', model: 'claude-haiku-5-5', household: true } });
+    assert.equal(claude.statusCode, 400);
+    const seen = fakeDeepSeek();
+    const r = await local({ method: 'PUT', url: `/api/profiles/${id}/ai`, payload: { provider: 'deepseek', model: 'deepseek-flash', household: true } });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'deepseek', model: 'deepseek-flash', keyFrom: 'household', keyHint: '…Casa', problem: null });
+    assert.equal((await household('GET')).json<HouseholdAi>().profiles.find((p) => p.id === id)?.using, 'deepseek');
+    await withProfileLlm(id, { priority: 'user' }, () => askJson('Istruzioni', 'Domanda', 'prova', SCHEMA));
+    assert.deepEqual(seen.calls.filter((c) => c.path === '/chat/completions').map((c) => c.key), [HOUSE_KEY]);
+  });
+
+  it('removed, puts the profiles that used it back on the AI on this computer; an unknown company is not found', async () => {
+    assert.equal((await household('DELETE', undefined, 'mistral')).statusCode, 404);
+    // Removing Anthropic's, which isn't there, leaves DeepSeek's alone
+    assert.equal((await household('DELETE', undefined, 'anthropic')).json<HouseholdAi>().keys.length, 1);
+    const r = (await household('DELETE')).json<HouseholdAi>();
+    assert.deepEqual(r.keys, []);
+    assert.equal(db.householdAiRow('deepseek'), undefined);
+    assert.equal(db.profileAiRow(id), undefined);
   });
 });
 

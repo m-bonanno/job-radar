@@ -86,17 +86,22 @@ export function namesText(names: readonly string[]): string {
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
 }
 
-/** Asked in Impostazioni before the household's key goes: the profiles that use it go back to the AI on this computer */
-export function householdRemoveText(using: readonly string[]): string {
-  if (using.length === 0) return 'Rimuovere la chiave di casa? Viene cancellata da questo computer.';
+/**
+ * Asked in Impostazioni before a company's household key goes: the profiles that use it go back to the AI on this
+ * computer
+ */
+export function householdRemoveText(using: readonly string[], provider: CloudProvider): string {
+  const ask = `Rimuovere la chiave di casa per ${PROVIDER[provider].ai}? Viene cancellata da questo computer`;
+  if (using.length === 0) return `${ask}.`;
   const who = using.length === 1 ? `il profilo ${using[0]} torna` : `i profili ${namesText(using)} tornano`;
-  return `Rimuovere la chiave di casa? Viene cancellata da questo computer, e ${who} all'AI di questo computer.`;
+  return `${ask}, e ${who} all'AI di questo computer.`;
 }
 
-/** Said in Impostazioni when a profile may use the household's key, or no longer */
-export function grantSaved(profile: string, granted: boolean, wasUsing: boolean): string {
-  if (granted) return `Il profilo ${profile} ora può scegliere la chiave di casa, in Profilo → Avanzate → «Quale AI usa».`;
+/** Said in Impostazioni when a profile may use the household's keys (one or two), or no longer */
+export function grantSaved(profile: string, granted: boolean, wasUsing: boolean, keys = 1): string {
+  const them = keys > 1 ? 'le chiavi di casa' : 'la chiave di casa';
+  if (granted) return `Il profilo ${profile} ora può scegliere ${them}, in Profilo → Avanzate → «Quale AI usa».`;
   return wasUsing
-    ? `Il profilo ${profile} non può più usare la chiave di casa: ora valuta l'AI di questo computer.`
-    : `Il profilo ${profile} non può più usare la chiave di casa.`;
+    ? `Il profilo ${profile} non può più usare ${them}: ora valuta l'AI di questo computer.`
+    : `Il profilo ${profile} non può più usare ${them}.`;
 }

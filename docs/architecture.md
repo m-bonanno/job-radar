@@ -95,7 +95,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 |---|---|
 | `index.ts` | Start: listens, then the background loops |
 | `app.ts` | `buildApp()`: hooks, security headers, `routes/*.ts`, the built UI; no loops, so tests use `inject` |
-| `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa», the household's key), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
+| `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa», the household's keys), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
 | `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
@@ -181,7 +181,7 @@ the demo on invented data.
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram (the one-time link to the bot, with its QR code: `TelegramLink.tsx`), which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
-| `settings/` | Impostazioni, «Persone», «AI su internet» (the household's key), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
+| `settings/` | Impostazioni, «Persone», «AI su internet» (the household's keys), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included) and the AI model |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before unsaved edits are lost (`ConfirmDialog.tsx`), the index of a long page's sections (`SectionIndex.tsx`, Impostazioni), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, onboarding and «Primi passi» (`firstSteps.ts`), the steps to install Ollama (`ollama.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI and Telegram lines (`statusPage.ts`), the privacy hints that follow the profile's AI (`privacyHints.ts`), a card's fixed tags and the place next to them (`workTags.ts`), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation |

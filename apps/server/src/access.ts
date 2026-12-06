@@ -307,7 +307,7 @@ export const ADMIN_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/poll', 'POST /api/update/install', 'PUT /api/desktop', 'PUT /api/desktop/phone', 'PUT /api/desktop/household', 'POST /api/desktop/quit', 'POST /api/desktop/open', 'GET /api/users', 'POST /api/users', 'PUT /api/users/:id', 'DELETE /api/users/:id', 'PUT /api/profiles/:id/owner',
   'GET /api/place-reports', 'PUT /api/place-reports/:id',
   'GET /api/transit/feeds', 'GET /api/transit/catalog', 'PUT /api/transit/feeds', 'POST /api/transit/feeds/refresh', 'DELETE /api/transit/feeds',
-  'GET /api/household-ai', 'PUT /api/household-ai', 'DELETE /api/household-ai', 'PUT /api/household-ai/profiles/:profileId',
+  'GET /api/household-ai', 'PUT /api/household-ai', 'DELETE /api/household-ai/:provider', 'PUT /api/household-ai/profiles/:profileId',
 ]);
 
 /**
