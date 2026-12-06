@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { isPartTime, ROLE_RENAMES } from '../../../../shared/rules.ts';
+import { employerOf, isPartTime, ROLE_RENAMES } from '../../../../shared/rules.ts';
+import type { JobFacts } from '../../../../shared/types.ts';
 import { dedupKey, normalize, textKey } from '../text.ts';
 
 // The schema as numbered steps: a database is at the step in its PRAGMA user_version, and each start runs the
@@ -602,6 +603,25 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
         ALTER TABLE jobs ADD COLUMN open_listed_at TEXT;
         ALTER TABLE jobs ADD COLUMN open_missing_at TEXT;
       `);
+    },
+  },
+  {
+    version: 23,
+    name: 'a staffing agency read as the employer is the publisher: the lookups made for it leave the posting',
+    up: (db) => {
+      // employerOf since #232: a staffing agency the AI named as the employer published the posting for a client it
+      // doesn't name (unless the job is one of its recruiters'). A posting with a company_key had an employer when it
+      // was checked; one that has none now loses the lookups made for it, the agency's office and website (the company
+      // check leaves a new posting without them the same way). Its distance is worked out again as the app starts
+      // (initDistances), without the agency's office. The scores stay: what the card says is worked out when read, and
+      // the AI was told then that the agency's real employer is a client (describeCheck, for a listed agency)
+      const jobs = db.prepare('SELECT id, title, company, facts FROM jobs WHERE company_key IS NOT NULL AND facts IS NOT NULL').all() as {
+        id: string; title: string; company: string | null; facts: string;
+      }[];
+      const forget = db.prepare('UPDATE jobs SET company_key = NULL, branch_key = NULL WHERE id = ?');
+      for (const j of jobs) {
+        if (employerOf({ company: j.company, facts: JSON.parse(j.facts) as JobFacts, title: j.title }).employer === null) forget.run(j.id);
+      }
     },
   },
 ];
