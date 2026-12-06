@@ -47,6 +47,8 @@ interface CardProps {
   startOpen?: boolean;
   /** The one card with the strong «Apri annuncio»: the list's first very good match */
   strong?: boolean;
+  /** The profile has no AI at all (#225): a posting not scored isn't waiting for one */
+  noAi?: boolean;
 }
 
 /** A tick of the clock redraws only the cards whose time text changes (every other prop compared as memo does) */
@@ -158,7 +160,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
 
   return (
     <li className={`card is-${m.status}`} data-job={m.jobId} ref={card}>
-      <ScoreRing m={m} now={now} />
+      <ScoreRing m={m} now={now} noAi={props.noAi} />
       <div className="card-body">
         <div className="card-head">
           <h3 className="card-title">
@@ -167,7 +169,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
             ) : displayTitle(m.title)}
           </h3>
           {/* The score column, as screen readers hear it: after the title, where a move by headings lands (#166) */}
-          <span className="sr-only">{scoreSpoken(m, now)}</span>
+          <span className="sr-only">{scoreSpoken(m, now, props.noAi)}</span>
           <span className="card-meta">
             {expired && <span className="expired-tag" title={expired.title}>{expired.text}</span>}
             {deadline && <span className="deadline-tag" title={deadline.title}>{deadline.text}</span>}
@@ -238,7 +240,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         )}
         {fromRatings && <p className="card-note taste-note"><Icon d={ICON.star} /> {fromRatings}</p>}
         {m.status === 'filtered' && <p className="card-note">{m.filterReason}</p>}
-        {m.status === 'pending' && (
+        {m.status === 'pending' && !props.noAi && (
           <p className="card-note">
             {!deferred ? "L'AI sta per valutare questo annuncio…"
               : m.source === 'linkedin' ? `In attesa della descrizione da LinkedIn: riprovo alle ${deferred}`

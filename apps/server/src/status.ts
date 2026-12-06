@@ -11,7 +11,7 @@ import { desktopApp } from './desktop.ts';
 import { currentProblems, sourceHealth } from './health.ts';
 import { aiSetup, currentModel, modelLabel } from './models.ts';
 import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
-import { llmHealthy } from './scorer.ts';
+import { llmHealthy, withoutAi } from './scorer.ts';
 import { cloudAiStatus } from './cloudAi.ts';
 import { listProfiles } from './profiles.ts';
 import { braveKey, telegramToken } from './settings.ts';
@@ -35,7 +35,7 @@ export async function currentStatus(): Promise<Status> {
     version: VERSION,
     llm: {
       healthy: await llmHealthy(), state: scorerState, model: setup || model === 'local' ? null : modelLabel(model),
-      msPerPosting: msPerPosting(), setup,
+      msPerPosting: msPerPosting(), setup, noAi: withoutAi(listProfiles().map((p) => p.id), setup),
     },
     pending: pendingCount(),
     usage: {

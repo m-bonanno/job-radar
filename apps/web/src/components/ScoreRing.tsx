@@ -8,9 +8,11 @@ const suspiciousOf = (m: Match) => m.trust !== null && trustLevel(m.trust) === '
 /**
  * The score in words, for screen readers: «Molto adatto: punteggio 92 su 100», «In valutazione». The card says it
  * right after its title (#166): the column comes first on screen, but a person moving by headings would skip it.
+ * `noAi`: the profile has no AI to score its postings (#225), so none is «in valutazione».
  */
-export function scoreSpoken(m: Match, now?: number): string {
+export function scoreSpoken(m: Match, now?: number, noAi = false): string {
   if (m.status !== 'scored' || m.score === null) {
+    if (noAi) return 'Senza punteggio';
     const deferred = deferredUntil(m, now) !== undefined;
     return m.status === 'pending' && !deferred ? 'In valutazione' : deferred ? 'In attesa' : 'Senza punteggio';
   }
@@ -20,17 +22,18 @@ export function scoreSpoken(m: Match, now?: number): string {
 
 /**
  * The card's score column: the number in mono, a bar as long as the score and the score in words, coloured by level.
- * Only for the eyes: screen readers hear scoreSpoken after the title.
+ * Only for the eyes: screen readers hear scoreSpoken after the title. Without an AI (`noAi`, #225) a posting not
+ * scored says so, instead of a score on its way.
  */
-export function ScoreRing({ m, now }: { m: Match; now?: number }) {
+export function ScoreRing({ m, now, noAi = false }: { m: Match; now?: number; noAi?: boolean }) {
   if (m.status !== 'scored' || m.score === null) {
-    const deferred = deferredUntil(m, now) !== undefined;
-    const pending = m.status === 'pending' && !deferred;
+    const deferred = !noAi && deferredUntil(m, now) !== undefined;
+    const pending = !noAi && m.status === 'pending' && !deferred;
     return (
       <div className={`score muted ${pending ? 'working' : ''}`} aria-hidden="true">
         <span className="score-num">{pending ? '' : '–'}</span>
         <span className="score-bar"><span /></span>
-        <span className="score-of">{pending ? 'in corso' : deferred ? 'in attesa' : ''}</span>
+        <span className="score-of">{pending ? 'in corso' : deferred ? 'in attesa' : noAi && m.status === 'pending' ? 'senza AI' : ''}</span>
       </div>
     );
   }

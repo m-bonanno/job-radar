@@ -49,6 +49,17 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 - **The model behind a score:** `matches.model` keeps it next to `prompt_v`, so scores from different models can be
   told apart.
 
+## Without any AI
+
+A profile has no AI at all when nothing is installed on this computer (`aiSetup()` in `models.ts`: Ollama never
+answered here, or there is no model to evaluate with) and it chose no AI on the internet (`withoutAi` in `scorer.ts`,
+#225). Its matches stay `pending`, as for an AI that is down: the scorer skips them, so they get no facts, score,
+reasons or trust, and no alert. `GET /api/status` lists such profiles (`llm.noAi`, only one's own when signed in), and
+«Da vedere» shows their postings without a score, counted and in order of distance or date
+([User guide](user-guide.md#annunci-the-postings)). An AI installed and down (Ollama closed after it answered once,
+the llm container stopped, `LLM_MODEL` set to a server of one's own) or a key on the internet paused is not this case:
+its postings wait, folded, for the AI to come back.
+
 ## The AI on the internet (optional, per profile)
 
 A profile can use Claude or DeepSeek (#187) instead of the local AI («Quale AI usa» in Profilo → Avanzate; what

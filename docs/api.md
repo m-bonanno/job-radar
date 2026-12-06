@@ -32,7 +32,8 @@ not a public API and may change in any release. The tables below are **generated
   devices: from a phone nobody could start the app again, nor see the folder open. Each person reaches only their own profiles (admins also nobody's): a route
   that names a profile (`/api/profiles/:id…`, `:profileId`, `?profile=`, a body's `profileId`) answers 404 for
   someone else's, as for one that doesn't exist (`profileHook` in `tenancy.ts`); `GET /api/profiles` lists only
-  theirs, `GET /api/status` leaves Stato's technical parts empty for members, and `/api/events` sends each page only
+  theirs, `GET /api/status` leaves Stato's technical parts empty for members and lists only their own profiles
+  without an AI (`llm.noAi`), and `/api/events` sends each page only
   the events about its person's profiles. A new route that names a profile some other way must check it itself:
   `test/tenancy.test.ts` lists every route and fails on one it doesn't know.
 - **Side effects.** `POST /api/poll` searches the sources now, `POST /api/telegram/test` and `/resend` write to a

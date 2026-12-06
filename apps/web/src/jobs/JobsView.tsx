@@ -6,8 +6,8 @@ import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  bucket, emptyInbox, filterMatches, foldPublishers, placeOf, quickCounts, strongCard, summarize, tabCounts, unfoldPending, type Bucket, type Filters,
-  type ListItem,
+  bucket, emptyInbox, filterMatches, foldPublishers, noAiText, placeOf, quickCounts, sortFor, strongCard, summarize, tabCounts, unfoldPending,
+  type Bucket, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
@@ -50,12 +50,20 @@ export function JobsView(props: {
   /** Whoever manages Job Radar can switch a source on from there (go: Impostazioni → Fonti); a member is told to ask */
   manage?: boolean;
   go?: Go;
+  /**
+   * The profile has no AI at all (#225): «Da vedere» lists the postings without a score, counted and in order of date
+   * or distance, and says why
+   */
+  noAi?: boolean;
 }) {
   const { profile, matches, onChange } = props;
+  const noAi = props.noAi ?? false;
   const [view, setView] = useState<View>('inbox');
   const [archive, setArchive] = useState<ArchiveBucket>('hidden');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULTS);
+  // «Punteggio» means nothing without an AI: the nearest first with a home, else the newest (another order chosen stays)
+  const sort = sortFor(filters.sort, noAi, Boolean(profile.home));
   const [sentOnly, setSentOnly] = useState(false);
   // «Con indirizzo», «Azienda indicata», «Stipendio scritto»: on in every list, like the filters
   const [quick, setQuick] = useState<readonly QuickFilter[]>([]);
@@ -167,7 +175,7 @@ export function JobsView(props: {
     profile.id,
     inArchive
       ? {
-        bucket: archive, sort: filters.sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, mode: filters.mode,
+        bucket: archive, sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, mode: filters.mode,
         country: filters.country, lang: filters.lang, query, quick,
       }
       : null,
@@ -176,13 +184,13 @@ export function JobsView(props: {
   );
 
   const summary = useMemo(
-    () => summarize(matches, filters.minScore, filters.hideFluff, now), [matches, filters.minScore, filters.hideFluff, now],
+    () => summarize(matches, filters.minScore, filters.hideFluff, now, noAi), [matches, filters.minScore, filters.hideFluff, now, noAi],
   );
-  // The inbox count is what the list shows with the current filters (not the postings still in valutazione),
-  // not every posting found
+  // The inbox count is what the list shows with the current filters (not the postings still in valutazione, but
+  // those without an AI to score them), not every posting found
   const inboxShown = useMemo(
-    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', quick, now }).list.length,
-    [matches, since, filters, quick, now],
+    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', quick, now, noAi }).list.length,
+    [matches, since, filters, quick, now, noAi],
   );
   const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const counts = useMemo(() => tabCounts(matches, followUpDays, now), [matches, followUpDays, now]);
@@ -202,7 +210,7 @@ export function JobsView(props: {
 
   // A zone that isn't in the current view anymore no longer filters anything
   const place = inArchive ? archived.place : places.some(([p]) => p === filters.place) ? filters.place : 'all';
-  const active = { ...filters, place };
+  const active = { ...filters, place, sort };
   // Postings opened in this visit stay in the list when their new score is under the filters, or when their
   // days in "Da vedere" run out meanwhile: what is being read or written in their details doesn't vanish (a
   // new visit starts clean). The live list holds on to them too, though the server files them in the archive.
@@ -219,10 +227,10 @@ export function JobsView(props: {
   const holdDue = useCallback((jobId: string) => setHeldDue((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
   const ownFilters = useMemo<Filters | null>(
     () => (inArchive ? null : {
-      bucket: current, query, since, ...filters, place, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
+      bucket: current, query, since, ...filters, place, sort, noAi, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
       followUpDays, heldDue,
     }),
-    [inArchive, current, query, since, filters, place, sentOnly, quick, kept, now, followUpDays, heldDue],
+    [inArchive, current, query, since, filters, place, sort, noAi, sentOnly, quick, kept, now, followUpDays, heldDue],
   );
   const own = useMemo(() => ownFilters && filterMatches(matches, ownFilters), [matches, ownFilters]);
   // What each quick filter would leave in the list
@@ -290,7 +298,7 @@ export function JobsView(props: {
     <Fragment key={m.jobId}>
       {before}
       <JobCard m={m} profile={profile} onChange={change} onRated={rated} isNew={isNew(m)} onOpen={keep} now={now}
-        onFollowedUp={holdDue} startOpen={m.jobId === props.open} strong={m.jobId === strong} />
+        onFollowedUp={holdDue} startOpen={m.jobId === props.open} strong={m.jobId === strong} noAi={noAi} />
       {after}
     </Fragment>
   );
@@ -324,7 +332,7 @@ export function JobsView(props: {
         tabs={tabs} view={view} onView={setView}
         query={query} onQuery={setQuery}
         filters={active} defaults={DEFAULTS} onFilters={setFilters}
-        profile={profile} places={places} inbox={current === 'inbox'}
+        profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}
         quick={quick} quickCounts={chipCounts} onQuick={setQuick}
         quickShown={!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0)}
       >
@@ -335,7 +343,9 @@ export function JobsView(props: {
 
       {view === 'inbox' && (summary.great > 0 || summary.today > 0 || summary.sent > 0) && (
         <p className="summary">
-          {plural(summary.great, SCORE_LABEL.high.toLowerCase(), SCORE_LABEL.high.toLowerCase().replace(/o$/, 'i'))} · {plural(summary.today, 'nuovo', 'nuovi')} nelle ultime 24 ore
+          {/* Without an AI nothing is «molto adatto» */}
+          {!noAi && `${plural(summary.great, SCORE_LABEL.high.toLowerCase(), SCORE_LABEL.high.toLowerCase().replace(/o$/, 'i'))} · `}
+          {plural(summary.today, 'nuovo', 'nuovi')} nelle ultime 24 ore
           {summary.sent > 0 && (
             <>
               {' · '}
@@ -346,6 +356,7 @@ export function JobsView(props: {
           )}
         </p>
       )}
+      {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
       {view === 'applied' && <ApplicationsSummary matches={matches} />}
       {(view === 'saved' || view === 'applied') && list.length > 0 && (
         <p className="export-row">
@@ -471,6 +482,28 @@ export function JobsView(props: {
         </p>
       )}
     </section>
+  );
+}
+
+/** «Da vedere» without an AI (#225): there is no score, and where to get one (installing it is for whoever manages Job Radar) */
+function NoAiNote({ sort, manage, go }: { sort: Sort; manage: boolean; go?: Go }) {
+  return (
+    <p className="summary">
+      {noAiText(sort)}{' '}
+      {go && manage && (
+        <>
+          <button type="button" className="link" onClick={() => go('settings', 'modello')}>Installa l&apos;AI</button>
+          {' o '}
+          <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>usane una su internet</button>.
+        </>
+      )}
+      {go && !manage && (
+        <>
+          <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>Usa un&apos;AI su internet</button>, o chiedi a chi
+          gestisce Job Radar di installarla.
+        </>
+      )}
+    </p>
   );
 }
 

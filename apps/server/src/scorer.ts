@@ -12,7 +12,7 @@ import { cvText } from './profiles.ts';
 import { talksToTheRater } from './rater.ts';
 import type { Profile, RatedPosting, Score, TastePrompt } from './types.ts';
 import { workModeOf } from './workTags.ts';
-import type { JobFacts, TravelMode } from '../../../shared/types.ts';
+import type { AiSetup, JobFacts, TravelMode } from '../../../shared/types.ts';
 
 // Talks to llama.cpp's llama-server through its OpenAI-compatible API (other OpenAI-compatible servers, e.g. LM
 // Studio, work too: LLM_BASE_URL, LLM_MODEL, and LLM_API_KEY when they want a token). Ollama is recognised and
@@ -503,6 +503,13 @@ export function withProfileLlm<T>(profileId: string, call: Omit<LlmCall, 'cloud'
 export async function aiReadyFor(profileId: string): Promise<boolean> {
   return usesCloud(profileId) ? cloudReady(profileId) : llmHealthy();
 }
+
+/**
+ * The profiles with no AI at all (#225): nothing installed on this computer (`setup`, from aiSetup) and no AI on the
+ * internet chosen. Not one whose AI is only down or busy (installed once, a key paused): its postings wait for it.
+ */
+export const withoutAi = (profileIds: readonly string[], setup: AiSetup | null): string[] =>
+  (setup ? profileIds.filter((id) => !usesCloud(id)) : []);
 
 /** Said when a profile's AI can't answer now (Italian): Stato is only for whoever manages Job Radar (`manage`) */
 export function aiNotReady(profileId: string, manage = true): string {
