@@ -65,7 +65,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/profiles/:id/cv` | — | `fileName: string; data: string` | `{ profile: Profile; file: string; chars: number }` | A PDF CV as base64; chars: how many characters of text were read from it |
 | `POST /api/profiles/:id/cv/remove` | — | `file: string` | `Profile` | — |
 | `POST /api/profiles/:id/rescore` | — | — | `{ count: number }` | Every job of the profile scored again: how many |
-| `POST /api/profiles/:id/jobs` | — | `text: string; url: string` | `{ match: Match; notes: string[] }` | A posting added by hand (text and/or link): its card and what was checked |
+| `POST /api/profiles/:id/jobs` | — | `text: string; url: string` | `{ match: Match; notes: string[] }` | A posting added by hand (text and/or link; a link only for a profile with no AI): its card and what was checked |
 | `GET /api/areas` | `profile: string` | — | `AreaPlaces` | Districts and nearby towns of the profile's town |
 | `GET /api/profiles/:id/taste` | — | — | `Taste` | «Cosa Job Radar ha imparato dai tuoi voti» |
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |

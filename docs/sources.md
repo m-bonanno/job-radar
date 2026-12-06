@@ -15,7 +15,9 @@ its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
 
 A posting from any site can still be **added by hand** (Annunci → «Aggiungi un annuncio»): the link the user gives
 is read once (`sources/page.ts` reads a schema.org `JobPosting` when the page has one, else its main text); a site
-that refuses automated reads (403) is not worked around and the pasted text is used.
+that refuses automated reads (403) is not worked around and the pasted text is used. LinkedIn, Jooble, freehire and
+Adzuna links are never read, not even when the user gives them (`manual.ts`, also after a redirect). A profile with
+no AI at all adds a posting from its link only, with the page's data as they are (#229).
 
 ## How each source is read
 

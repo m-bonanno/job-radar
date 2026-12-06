@@ -15,12 +15,24 @@ describe('readJobPage', () => {
     })}</script></head><body><h1>Altro titolo</h1></body></html>`;
     assert.deepEqual(readJobPage(html), {
       title: 'Segretario/a di direzione', company: 'Rossi Srl', location: 'Rho, MI',
-      description: 'Gestione agenda e telefono.', salary: '1400 - 1600 €/mese', contract: 'FULL_TIME', postedAt: '2026-11-20',
+      description: 'Gestione agenda e telefono.', salary: '1400 - 1600 €/mese', contract: 'Tempo pieno', postedAt: '2026-11-20',
+      structured: true,
     });
+  });
+
+  it('says the employment types in Italian, keeping the ones it does not know as written', () => {
+    const page = (employmentType: unknown) => readJobPage(`<script type="application/ld+json">${JSON.stringify({
+      '@type': 'JobPosting', title: 'Commesso/a', employmentType,
+    })}</script>`);
+    assert.equal(page(['PART_TIME', 'TEMPORARY']).contract, 'Part-time, Tempo determinato');
+    assert.equal(page('full-time').contract, 'Tempo pieno');
+    assert.equal(page('Apprendistato').contract, 'Apprendistato');
+    assert.equal(page(undefined).contract, undefined);
   });
 
   it('falls back to the main text without scripts and menus', () => {
     const page = readJobPage('<html><body><nav>Menu</nav><main><h1>Commessa</h1><p>Negozio in centro.</p></main><script>x()</script></body></html>');
+    assert.equal(page.structured, false);
     assert.equal(page.title, 'Commessa');
     assert.match(page.description!, /Commessa\s*Negozio in centro\./);
     assert.doesNotMatch(page.description!, /Menu|x\(\)/);

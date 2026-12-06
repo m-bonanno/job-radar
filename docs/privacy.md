@@ -110,7 +110,9 @@ page in the same pull request.
 Every page named by a posting (its link, its contact's website, a link added by hand) is fetched through `safeFetch`
 (`net.ts`): public addresses only, on standard ports, every redirect checked again, so a posting can't make the
 server call the home network, the router or the local AI ([SECURITY.md](../SECURITY.md)). Those pages are
-read with the project User-Agent, which names the repository.
+read with the project User-Agent, which names the repository. LinkedIn's and Jooble's pages, and freehire's and
+Adzuna's click-counting links, are never read, not even a link added by hand. Without any AI, a link added by hand
+is the same single read; only the page's own data is kept, nothing is sent anywhere else.
 
 **The desktop app** starts the server on the computer and shows the page in its window (links to other sites open in the
 browser only when you click them). Its installers download nothing, except on Windows the system's WebView2 when it is
