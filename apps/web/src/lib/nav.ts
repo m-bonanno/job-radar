@@ -19,10 +19,16 @@ export const MANAGE_TABS = ['settings', 'status'] as const satisfies readonly Ma
 export const TAB_LABEL: Record<Tab, string> = { jobs: 'Annunci', profile: 'Profilo', settings: 'Impostazioni', status: 'Stato' };
 export const MANAGE_LABEL = 'Gestione';
 
-/** The page in the address ("#profilo"), so a reload or a bookmark opens it */
+/**
+ * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" the page's own tab
+ * ("#profilo/dove", lib/profileTabs.ts)
+ */
 const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };
 export const hashOf = (tab: Tab): string => `#${HASH[tab]}`;
-export const tabFromHash = (hash: string): Tab => TABS.find((t) => hashOf(t) === hash) ?? 'jobs';
+export const tabFromHash = (hash: string): Tab => {
+  const page = hash.split('/')[0];
+  return TABS.find((t) => hashOf(t) === page) ?? 'jobs';
+};
 
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 

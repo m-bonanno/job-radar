@@ -65,7 +65,7 @@ its postings wait, folded, for the AI to come back.
 
 ## The AI on the internet (optional, per profile)
 
-A profile can use Claude or DeepSeek (#187) instead of the local AI («Quale AI usa» in Profilo → Avanzate; what
+A profile can use Claude or DeepSeek (#187) instead of the local AI («Quale AI usa» in Profilo → AI e voti; what
 leaves the computer: [Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the
 recommended choice. The key is the person's own, or for Claude the household's (Impostazioni → «AI su internet»,
 #133) while an admin lets the profile use it: `keyOf` in `cloudAi.ts` picks it for each request, and `askCloud`

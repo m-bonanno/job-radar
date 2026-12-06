@@ -24,6 +24,7 @@ import { revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import { hashOf, isManage, manageTarget, TAB_LABEL, tabFromHash, troubleOf, type ManageTab, type Tab } from './lib/nav.ts';
 import type { SectionId } from './lib/sections.ts';
+import { FIRST_PROFILE_TAB, profileHash, profileTabFromHash, profileTabOf, type ProfileTab } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { newerVersion } from './lib/updates.ts';
@@ -45,6 +46,8 @@ export function App({ person = null, onPerson, onSignOut }: {
 }) {
   const manage = canManage(person);
   const [shownTab, setTabState] = useState<Tab>(() => tabFromHash(window.location.hash));
+  // Profilo's own tab ("#profilo/dove"): kept while another page is open, so Profilo opens again where it was
+  const [profileTab, setProfileTab] = useState<ProfileTab>(() => profileTabFromHash(window.location.hash) ?? FIRST_PROFILE_TAB);
   const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
   // «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from «Per iniziare»)
@@ -60,7 +63,12 @@ export function App({ person = null, onPerson, onSignOut }: {
   const ask = (leave: () => void) => setLeaving(() => leave);
   const showTab = (t: Tab) => {
     setTabState(t);
-    window.history.replaceState(null, '', hashOf(t));
+    window.history.replaceState(null, '', t === 'profile' ? profileHash(profileTab) : hashOf(t));
+  };
+  // A tab of Profilo: the same form (no question about unsaved edits), only another part of it on screen
+  const openProfileTab = (t: ProfileTab) => {
+    setProfileTab(t);
+    window.history.replaceState(null, '', profileHash(t));
   };
   // `then` runs once the tab is shown (at once when it already is)
   const setTab = (t: Tab, then?: () => void) => {
@@ -74,8 +82,13 @@ export function App({ person = null, onPerson, onSignOut }: {
   };
   // A tab of the header (or the strip under it): that page, never the new profile's form
   const open = (t: Tab) => setTab(t, () => setCreating(false));
-  // A link to a part of another tab: open it, then scroll to that section once it is on screen
-  const go = (t: Tab, section?: SectionId) => setTab(t, section ? () => revealSection(section) : undefined);
+  // A link to a part of another tab: open it (in Profilo, the tab holding that part), then scroll to that section
+  // once it is on screen
+  const go = (t: Tab, section?: SectionId) => setTab(t, section ? () => {
+    const inProfile = t === 'profile' ? profileTabOf(section) : undefined;
+    if (inProfile) openProfileTab(inProfile);
+    revealSection(section);
+  } : undefined);
   // The page of «Gestione» seen last (however it was reached), where the gear goes back to
   const lastManage = useRef<ManageTab>(undefined);
   useEffect(() => {
@@ -85,7 +98,11 @@ export function App({ person = null, onPerson, onSignOut }: {
     if (id !== profileId) whenSaved(() => switchProfile(id), ask);
   };
   useEffect(() => {
-    const onHash = () => setTabState(tabFromHash(window.location.hash));
+    const onHash = () => {
+      setTabState(tabFromHash(window.location.hash));
+      const inProfile = profileTabFromHash(window.location.hash);
+      if (inProfile) setProfileTab(inProfile);
+    };
     const onUnload = (e: BeforeUnloadEvent) => {
       if (hasUnsaved()) e.preventDefault();
     };
@@ -229,6 +246,7 @@ export function App({ person = null, onPerson, onSignOut }: {
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token ?? false}
             telegramNote={status?.telegram.buttonsNote} noAi={status?.llm.noAi.includes(profile.id) ?? false} go={go} tasteVersion={tasteVersion} manage={manage}
+            tab={profileTab} onTab={openProfileTab}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               showTab('jobs');

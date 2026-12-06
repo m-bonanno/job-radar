@@ -67,13 +67,13 @@ function telegramStep(t: OnboardingState['telegram']): Pick<Step, 'done' | 'hint
   if (!t.configured && !t.ownChat) {
     return {
       done: false, tab: 'profile', section: 'avvisi', guide: true,
-      hint: 'Profilo → Avvisi e promemoria: «Collega Telegram», poi premi «Avvia» nella chat con il bot.',
+      hint: 'Profilo → Avvisi: «Collega Telegram», poi premi «Avvia» nella chat con il bot.',
     };
   }
   // Linked, the alerts turned off: the switch is in Profilo, the guide has nothing for it
   return {
     done: t.on, tab: 'profile', section: 'avvisi', guide: false,
-    hint: 'Profilo → Avvisi e promemoria: Telegram è pronto, accendi «Invia i nuovi annunci adatti su Telegram».',
+    hint: 'Profilo → Avvisi: Telegram è pronto, accendi «Invia i nuovi annunci adatti su Telegram».',
   };
 }
 
@@ -103,7 +103,7 @@ export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
   const steps: Record<StepId, Step> = {
     cv: {
       id: 'cv', done: s.cv, optional: false, tab: 'profile', section: 'curriculum', guide: true, text: 'Carica il CV',
-      hint: "Profilo → Curriculum. L'AI lo legge per capire quanto ogni annuncio è adatto.",
+      hint: "Profilo → Chi sei. L'AI lo legge per capire quanto ogni annuncio è adatto.",
     },
     model: { id: 'model', optional: false, tab: 'settings', section: 'modello', guide: true, ...modelStep(s) },
     source: {

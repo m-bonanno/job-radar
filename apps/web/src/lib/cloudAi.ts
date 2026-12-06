@@ -100,7 +100,7 @@ export function householdRemoveText(using: readonly string[], provider: CloudPro
 /** Said in Impostazioni when a profile may use the household's keys (one or two), or no longer */
 export function grantSaved(profile: string, granted: boolean, wasUsing: boolean, keys = 1): string {
   const them = keys > 1 ? 'le chiavi di casa' : 'la chiave di casa';
-  if (granted) return `Il profilo ${profile} ora può scegliere ${them}, in Profilo → Avanzate → «Quale AI usa».`;
+  if (granted) return `Il profilo ${profile} ora può scegliere ${them}, in Profilo → AI e voti → «Quale AI usa».`;
   return wasUsing
     ? `Il profilo ${profile} non può più usare ${them}: ora valuta l'AI di questo computer.`
     : `Il profilo ${profile} non può più usare ${them}.`;

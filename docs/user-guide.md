@@ -31,7 +31,7 @@ is in Italian: words in «» are the ones on the screen.
 **«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
 what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
 model: «Scarica il consigliato» first, the others folded; its download says about how long it still takes and goes on
-by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → Avanzate; only for whoever manages Job
+by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e voti; only for whoever manages Job
 Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram: the link to the chat with
 the bot, or the bot to create first in Impostazioni). Every screen has «Avanti», done or not (an address typed and not
 saved yet is saved first), and «Chiudi» leaves the guide; the last screen, «Fatto», shows what is still open, each
@@ -44,7 +44,7 @@ below the minimum score or looks doubtful: those are counted under it, each with
 filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
 Above the list, **«Per iniziare»** is a small card with the same steps as the guide, in the same order: «Carica il CV»
-(Profilo → Curriculum), «Scarica il modello AI» (Impostazioni → Modello AI), «Attiva almeno una fonte di annunci»
+(Profilo → Chi sei), «Scarica il modello AI» (Impostazioni → Modello AI), «Attiva almeno una fonte di annunci»
 (Impostazioni → Fonti; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo → Dove, for the
 distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Per iniziare · 2 di 5 fatti»), one
 button opens the next step (in «Primi passi» when the guide has a screen for it, else its section) and «Tutti i
@@ -105,7 +105,7 @@ lists them all anyway, counted in its tab. The nearest come first when the profi
 worked out after each search), else the newest; the
 other orders still work, without «Più adatti prima», and «Punteggio minimo» and «Nascondi annunci poco affidabili»
 are left out. A line above the list says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
-l'AI» for whoever manages Job Radar and «Usa un'AI su internet» (Profilo → Avanzate). The card's score column reads
+l'AI» for whoever manages Job Radar and «Usa un'AI su internet» (Profilo → AI e voti). The card's score column reads
 «senza AI». An AI that is only busy, closed or not answering is not this case: its postings wait folded, as above.
 On Telegram they come only in the daily summary ([Telegram](#telegram)).
 
@@ -273,12 +273,33 @@ workplace and the km, and the form says so. Reporting the same job again adds to
 ## Profilo
 
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
-here:
+here, in tabs: the same row as the lists of Annunci (on a phone it scrolls sideways), in the order they are needed
+most: **Cosa cerchi** (Cosa cerca, Parole da escludere), **Dove** (Dove, Spostamenti), **Chi sei** (Curriculum, and
+«Elimina il profilo» at the bottom), **Avvisi** (Avvisi e promemoria) and **AI e voti** (what the AI learned from the
+ratings, «Quale AI usa», «Rivaluta gli annunci»). The name and «+ Nuovo profilo» stay above the tabs. The tabs are one
+form: what is changed in one stays while another is open (an amber dot marks each tab with edits not saved yet), and
+«Salva» in the bar at the bottom saves all of it from any tab; changing tab never asks about unsaved edits. Each tab
+has its own address (`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Per iniziare», «Profilo →
+Dove» in Impostazioni → «Autobus», «Usa un'AI su internet») open the tab holding that section.
 
-- **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
-  internet: «Avanzate»).
 - **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved
   at equal fit. Suggestions come from well-scored postings and a curated list.
+- **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with
+  common ones to tick and how many postings each has discarded.
+- **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
+  and towns suggested from OpenStreetMap, plus free text) and the excluded ones. When the lookup found only the
+  street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
+  a few hundred metres off. «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
+  attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
+  pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
+  changes, and the distances follow it in a few minutes.
+- **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with
+  one, cards show a driving time), remote work (or remote only), and the usual working hours, weekdays and weekend, for «Come arrivare».
+- **Curriculum**: the CVs (PDF). The AI reads them on this computer only (unless the profile uses an AI on the
+  internet: «AI e voti»).
+- **Elimina il profilo** (at the bottom of «Chi sei»): [what it deletes](privacy.md#retention-and-deletion).
+- **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
+  «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
 - **Cosa Job Radar ha imparato dai tuoi voti**: what the AI learned from the stars and the hidden postings, in three lists
   («Ti piace», «Non ti piace», «Da evitare sempre», at most 5, 5 and 3), with how many ratings it comes from.
   «Correggi» lets you fix it: what you write yourself stays when the AI writes it again, and the scores in «Da
@@ -291,22 +312,8 @@ here:
   and the scores in «Da vedere» and «Salvati» follow it (at most once a day; only the short question about your
   taste is asked again, never the whole scoring, and no Telegram alert goes out for it). 0 turns it off: the ratings
   stop changing the scores.
-- **Dove**: the town, the home address (looked up once to find its position), the accepted zones (nearby districts
-  and towns suggested from OpenStreetMap, plus free text) and the excluded ones. When the lookup found only the
-  street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
-  a few hundred metres off. «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
-  attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
-  pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
-  changes, and the distances follow it in a few minutes.
-- **Spostamenti**: «Come ti sposti?» (car, bus, train, bike: without a car, postings that need one count less; with
-  one, cards show a driving time), remote work (or remote only), and the usual working hours, weekdays and weekend, for «Come arrivare».
-- **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with
-  common ones to tick and how many postings each has discarded.
-- **Avvisi e promemoria**: Telegram alerts (one message per posting or a daily summary), the minimum score,
-  «Messaggi essenziali», and after how many days an application is due for a follow-up (5, 7, 10 or 14).
-- **Avanzate**: «Quale AI usa», «Rivaluta gli annunci» (the postings still to see,
-  from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores) and «Elimina il
-  profilo» ([what it deletes](privacy.md#retention-and-deletion)). «Quale AI usa» is the AI on this computer
+- **AI che dà i punteggi** (in «AI e voti»): «Quale AI usa» and «Rivaluta gli annunci» (the postings still to see,
+  from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores). «Quale AI usa» is the AI on this computer
   unless you choose otherwise: «Usa un'AI su internet…» asks «Quale AI su internet»: Claude (Anthropic, an American
   company) or DeepSeek (a Chinese company, servers in China; the warning adds that in January 2025 the Garante per la
   protezione dei dati personali ordered it to stop processing the data of people in Italy). It explains that the CV,

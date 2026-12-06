@@ -724,6 +724,9 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 /* Profile: new-profile button and CV list */
 .profile-top { display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; }
 .profile-top .profile-name { flex: 1 1 240px; margin: 0; }
+/* Its tabs (lib/profileTabs.ts), the row of the lists of Annunci; every panel stays mounted, one shown */
+.profile-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.profile-panel[hidden] { display: none; }
 .cv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .cv-list li {
   display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
@@ -1009,8 +1012,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   /* The lists' tabs: tighter, the counts without their box, so «Archivio» fits more often; when it doesn't, the
      row's end fades (.more, while part of the row is hidden there) */
   .tabs .tab { padding: 0 7px; gap: 3px; font-size: var(--fs-sm); }
-  /* The lists' row from the screen's edge to the other, its first word still in line with the page */
-  .toolbar > .tabs { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); scroll-padding-inline: var(--s2); }
+  /* The lists' row (and Profilo's tabs) from the screen's edge to the other, its first word still in line with the page */
+  .toolbar > .tabs, .page > .profile-tabs { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); scroll-padding-inline: var(--s2); }
   .tabs .tab .count { border-color: transparent; padding: 0 3px; min-width: 0; }
   .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
   .activity-text { flex: 0 1 auto; }

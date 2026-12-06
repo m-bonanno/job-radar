@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -18,6 +18,8 @@ import { HomePoint } from './HomePoint.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
+import { ProfileTabs } from './ProfileTabs.tsx';
+import { editedTabs, PROFILE_TABS, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { homeText } from '../lib/firstSteps.ts';
 import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints.ts';
@@ -80,10 +82,13 @@ export function ProfileView(props: {
   tasteVersion: number;
   /** Whoever manages Job Radar: links to Impostazioni; a member is told who sets things up */
   manage: boolean;
+  /** The tab of the profile shown (in the address: App.tsx), and a click on another */
+  tab: ProfileTab;
+  onTab: (tab: ProfileTab) => void;
 }) {
   const {
     profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted, go,
-    tasteVersion, manage, noAi = false,
+    tasteVersion, manage, noAi = false, tab, onTab,
   } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -106,6 +111,7 @@ export function ProfileView(props: {
   }, [chatId, telegram]);
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
+  const edited = dirty ? editedTabs(normalize(draft), normalize(profile)) : [];
   useDirty(`profile:${profile.id}`, dirty);
   // After a change the AI reads (CV, notes, kinds of job, travel…): the scores already given stay as they were
   const [rescoreHint, setRescoreHint] = useState(false);
@@ -140,44 +146,11 @@ export function ProfileView(props: {
     return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', skippedText(skipped)].filter(Boolean).join(' ');
   });
 
-  return (
-    <section className="page" aria-label="Profilo">
-      <div className="profile-top">
-        <label className="field profile-name">
-          <span>Nome</span>
-          <input type="text" value={draft.name} maxLength={LIMITS.name} required onChange={(e) => set('name', e.target.value)} />
-        </label>
-        <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
-      </div>
-
-      <div className="section" id="curriculum">
-        <h2>Curriculum</h2>
-        <p className="hint">{cvHint(cloud)}</p>
-        <CvFiles profile={profile} onChange={(p) => {
-          onSaved(p);
-          setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
-          setRescoreHint(true);
-        }} />
-        <div className="field">
-          <span>Anno di nascita (facoltativo)</span>
-          <small className="hint">{birthYearHint(cloud)}</small>
-          <div className="add-row">
-            <input type="number" className="narrow" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990"
-              aria-label="Anno di nascita" value={draft.birthYear ?? ''}
-              onChange={(e) => {
-                const y = e.target.valueAsNumber;
-                set('birthYear', Number.isFinite(y) ? Math.round(y) : undefined);
-              }} />
-            <label className="check">
-              <input type="checkbox" checked={draft.naspi ?? false}
-                onChange={(e) => set('naspi', e.target.checked || undefined)} />
-              Prendo la NASpI (indennità di disoccupazione)
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div className="section" ref={searchBox}>
+  // Each part of the profile, shown in its tab (lib/profileTabs.ts). All the tabs stay mounted, only one shown:
+  // one draft for the whole form, so edits (and what is typed in a field) survive a change of tab
+  const parts: Record<ProfilePart, ReactNode> = {
+    cerca: (
+      <div className="section" id="cerca" ref={searchBox}>
         <h2>Cosa cerca</h2>
         <p className="hint">
           Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro. Ogni parola è una ricerca in più:
@@ -251,9 +224,22 @@ export function ProfileView(props: {
             onChange={(e) => set('notes', e.target.value)} />
         </label>
       </div>
-
+    ),
+    gusti: (
       <TasteSection profileId={profile.id} every={draft.relearnEvery} onEvery={(n) => set('relearnEvery', n)} version={tasteVersion} />
-
+    ),
+    escludi: (
+      <div className="section" id="escludi">
+        <h2>Parole da escludere</h2>
+        <p className="hint">
+          Gli annunci con queste parole finiscono in «Esclusi dal profilo». Vale per titolo, azienda e testo, anche in
+          frasi come «non serve partita IVA». Con * alla fine vale ogni finale: «provvigion*» scarta anche «provvigioni».
+        </p>
+        <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
+          onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
+      </div>
+    ),
+    dove: (
       <div className="section" id="dove">
         <h2>Dove</h2>
         <label className="field">
@@ -287,32 +273,53 @@ export function ProfileView(props: {
           onChange={(travel, allowRemote) => setDraft((d) => ({ ...d, travel, location: { ...d.location, allowRemote } }))}
           onRemoteArea={(remoteArea) => setDraft((d) => ({ ...d, location: { ...d.location, remoteArea } }))} />
       </div>
-
-      {transit && usesTransit(draft) && <div className="section">
+    ),
+    spostamenti: transit && usesTransit(draft) && (
+      <div className="section" id="spostamenti">
         <h2>Spostamenti</h2>
         <p className="hint">Orari di lavoro usati per calcolare autobus e treni di ogni annuncio (in Dettagli, «Come arrivare»). Puoi cambiarli annuncio per annuncio.</p>
         <CommuteSettings commute={draft.commute ?? DEFAULT_COMMUTE} onChange={(commute) => set('commute', commute)} />
-      </div>}
-
-      <div className="section">
-        <h2>Parole da escludere</h2>
-        <p className="hint">
-          Gli annunci con queste parole finiscono in «Esclusi dal profilo». Vale per titolo, azienda e testo, anche in
-          frasi come «non serve partita IVA». Con * alla fine vale ogni finale: «provvigion*» scarta anche «provvigioni».
-        </p>
-        <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
-          onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
       </div>
-
+    ),
+    curriculum: (
+      <div className="section" id="curriculum">
+        <h2>Curriculum</h2>
+        <p className="hint">{cvHint(cloud)}</p>
+        <CvFiles profile={profile} onChange={(p) => {
+          onSaved(p);
+          setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
+          setRescoreHint(true);
+        }} />
+        <div className="field">
+          <span>Anno di nascita (facoltativo)</span>
+          <small className="hint">{birthYearHint(cloud)}</small>
+          <div className="add-row">
+            <input type="number" className="narrow" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990"
+              aria-label="Anno di nascita" value={draft.birthYear ?? ''}
+              onChange={(e) => {
+                const y = e.target.valueAsNumber;
+                set('birthYear', Number.isFinite(y) ? Math.round(y) : undefined);
+              }} />
+            <label className="check">
+              <input type="checkbox" checked={draft.naspi ?? false}
+                onChange={(e) => set('naspi', e.target.checked || undefined)} />
+              Prendo la NASpI (indennità di disoccupazione)
+            </label>
+          </div>
+        </div>
+      </div>
+    ),
+    avvisi: (
       <div className="section" id="avvisi">
         <h2>Avvisi e promemoria</h2>
         <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken} note={telegramNote} dirty={dirty}
           manage={manage} noAi={noAi} home={profile.home?.lat !== undefined} go={go}
           onChange={(notify) => set('notify', notify)} />
       </div>
-
-      <details className="section disclosure" id="avanzate">
-        <summary>Avanzate</summary>
+    ),
+    avanzate: (
+      <div className="section" id="avanzate">
+        <h2>AI che dà i punteggi</h2>
         <div className="stack">
           <CloudAiSettings profileId={profile.id} name={profile.name} />
           <div className="field">
@@ -341,28 +348,49 @@ export function ProfileView(props: {
             )}
             <StatusText msg={rescore.msg} />
           </div>
-          <div className="field">
-            <span>Elimina il profilo</span>
-            <small className="hint">
-              Valutazioni, candidature, note e lettere di questo profilo si cancellano subito, anche dalle copie di
-              sicurezza. Il profilo e i CV caricati qui restano 30 giorni nella cartella private/.deleted, per
-              recuperarli in caso di errore, poi si cancellano da soli.
-            </small>
-            {confirmDelete ? (
-              <div className="add-row">
-                <button type="button" className="btn danger" disabled={remove.busy} onClick={() => remove.run(async () => {
-                  await api.deleteProfile(profile.id);
-                  onDeleted();
-                })}>Sì, elimina {profile.name}</button>
-                <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</button>
-              </div>
-            ) : (
-              <div><button type="button" className="btn" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</button></div>
-            )}
-            <StatusText msg={remove.msg} />
-          </div>
         </div>
-      </details>
+      </div>
+    ),
+    elimina: (
+      <div className="section" id="elimina">
+        <h2>Elimina il profilo</h2>
+        <p className="hint">
+          Valutazioni, candidature, note e lettere di questo profilo si cancellano subito, anche dalle copie di
+          sicurezza. Il profilo e i CV caricati qui restano 30 giorni nella cartella private/.deleted, per
+          recuperarli in caso di errore, poi si cancellano da soli.
+        </p>
+        {confirmDelete ? (
+          <div className="add-row">
+            <button type="button" className="btn danger" disabled={remove.busy} onClick={() => remove.run(async () => {
+              await api.deleteProfile(profile.id);
+              onDeleted();
+            })}>Sì, elimina {profile.name}</button>
+            <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</button>
+          </div>
+        ) : (
+          <div><button type="button" className="btn" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</button></div>
+        )}
+        <StatusText msg={remove.msg} />
+      </div>
+    ),
+  };
+
+  return (
+    <section className="page" aria-label="Profilo">
+      <div className="profile-top">
+        <label className="field profile-name">
+          <span>Nome</span>
+          <input type="text" value={draft.name} maxLength={LIMITS.name} required onChange={(e) => set('name', e.target.value)} />
+        </label>
+        <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
+      </div>
+
+      <ProfileTabs tab={tab} onTab={onTab} edited={edited} />
+      {PROFILE_TABS.map((t) => (
+        <div key={t.id} className="profile-panel" role="group" aria-label={t.label} data-tab={t.id} hidden={t.id !== tab}>
+          {t.parts.map((p) => <Fragment key={p}>{parts[p]}</Fragment>)}
+        </div>
+      ))}
 
       {sendBestHint && !dirty && !noAi && (
         <div className="notice" role="status">

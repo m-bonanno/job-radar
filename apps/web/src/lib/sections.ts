@@ -1,13 +1,20 @@
 // Parts of Profilo and Impostazioni that other places link to: each is the id of its section, so
-// go(tab, section) opens the tab and scrolls to it (see revealSection in reveal.ts).
+// go(tab, section) opens the tab and scrolls to it (see revealSection in reveal.ts). Profilo's sections are in its
+// own tabs (lib/profileTabs.ts): go() opens the one holding the section first.
 
 export type SectionTab = 'profile' | 'settings' | 'status';
+
+/** Profilo's sections, each in one of its tabs */
+export type ProfileSectionId =
+  | 'cerca' | 'escludi' | 'dove' | 'spostamenti' | 'curriculum' | 'elimina' | 'avvisi' | 'gusti'
+  // «Quale AI usa» and «Rivaluta gli annunci» (the id of the old «Avanzate», kept for the links)
+  | 'avanzate';
 
 export type SectionId =
   // Impostazioni
   | 'modello' | 'fonti' | 'telegram' | 'ai-internet' | 'aziende' | 'autobus' | 'telefono' | 'persone' | 'app' | 'aspetto'
   // Profilo
-  | 'curriculum' | 'gusti' | 'dove' | 'avvisi' | 'avanzate'
+  | ProfileSectionId
   // Stato
   | 'aggiornamenti';
 
