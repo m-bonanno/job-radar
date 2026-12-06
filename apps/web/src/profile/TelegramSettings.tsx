@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_FOLLOW_UP_DAYS, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, DIGEST_NO_AI_MAX, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -23,9 +23,15 @@ export function TelegramSettings(props: {
   dirty: boolean;
   /** Whoever manages Job Radar sets the bot up in Impostazioni; a member is told who does */
   manage: boolean;
+  /**
+   * The profile has no AI at all (#225): no score, so postings reach Telegram only in the daily summary, the nearest
+   * first when the home's position is known (`home`), else the newest
+   */
+  noAi?: boolean;
+  home?: boolean;
   go: Go;
 }) {
-  const { profileId, notify, onChange, configured, hasToken, dirty, manage, go } = props;
+  const { profileId, notify, onChange, configured, hasToken, dirty, manage, noAi = false, home = false, go } = props;
   const followUp = notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
   const { busy, msg, run } = useAction();
   const [days, setDays] = useState(3);
@@ -112,17 +118,17 @@ export function TelegramSettings(props: {
       <label className="check">
         <input type="checkbox" checked={notify.telegram} disabled={!ready}
           onChange={(e) => onChange({ ...notify, telegram: e.target.checked })} />
-        Invia i nuovi annunci adatti su Telegram
+        {noAi ? 'Invia i nuovi annunci su Telegram' : 'Invia i nuovi annunci adatti su Telegram'}
       </label>
       {notify.telegram && (
         <>
-          <label className="field">
+          {!noAi && <label className="field">
             <span>Invia solo annunci con punteggio da <b>{notify.minScore}</b></span>
             {/* Narrower than PROFILE_LIMITS.minScore on purpose: below 40 nearly every posting goes, above 95 nearly none */}
             <input type="range" min={40} max={95} step={5} value={notify.minScore}
               onChange={(e) => onChange({ ...notify, minScore: Number(e.target.value) })} />
             <small className="hint">Solo gli annunci trovati dopo l'attivazione, mai quelli vecchi.</small>
-          </label>
+          </label>}
           <label className="field">
             <span>Quando</span>
             <select className="fit" value={notify.digestHour ?? -1} onChange={(e) => {
@@ -132,19 +138,26 @@ export function TelegramSettings(props: {
               <option value={-1}>Subito, un messaggio per annuncio</option>
               {DIGEST_HOURS.map((h) => <option key={h} value={h}>Un riepilogo al giorno, alle {h}:00</option>)}
             </select>
-            <small className="hint">
-              {notify.digestHour !== undefined
-                ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
-                : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`}
-              {' '}{SILENCE_HINT}
-            </small>
+            {noAi && notify.digestHour === undefined ? (
+              // Without an AI no posting gets a score, so none goes on its own: only the summary lists them
+              <small className="hint">Senza AI arriva solo il riepilogo del giorno: scegli l&apos;ora qui sopra.</small>
+            ) : (
+              <small className="hint">
+                {noAi
+                  ? `Un solo messaggio con gli annunci nuovi delle ultime 24 ore che rispettano le regole del profilo: senza AI non hanno un punteggio, quindi al massimo ${DIGEST_NO_AI_MAX}, ${home ? 'i più vicini a casa' : 'i più recenti'} prima (anche quando non ce ne sono).`
+                  : notify.digestHour !== undefined
+                    ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
+                    : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`}
+                {' '}{SILENCE_HINT}
+              </small>
+            )}
           </label>
           <label className="check">
             <input type="checkbox" checked={notify.brief ?? false}
               onChange={(e) => onChange({ ...notify, brief: e.target.checked || undefined })} />
             Messaggi essenziali
           </label>
-          {notify.digestHour === undefined && (
+          {notify.digestHour === undefined && !noAi && (
             <p className="hint">
               Sotto ogni annuncio ci sono i pulsanti «Salva», «Non mi interessa» e «Ho inviato la candidatura»: Job Radar
               si aggiorna da solo (quando è acceso). Ti piace? Tocca le stelle: Job Radar impara dai tuoi voti.
@@ -152,9 +165,13 @@ export function TelegramSettings(props: {
           )}
           {props.note && <p className="hint bad">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</p>}
           <p className="hint">
-            {notify.brief
-              ? "Su Telegram arrivano solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
-              : "I messaggi contengono anche i motivi dell'AI, che citano il nome e le esperienze del CV: passano dai server di Telegram."}
+            {noAi
+              ? notify.brief
+                ? 'Su Telegram arrivano solo titolo, azienda, luogo, stipendio e link: niente distanza da casa.'
+                : 'I messaggi dicono anche quanto dista ogni annuncio da casa: passa dai server di Telegram.'
+              : notify.brief
+                ? "Su Telegram arrivano solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
+                : "I messaggi contengono anche i motivi dell'AI, che citano il nome e le esperienze del CV: passano dai server di Telegram."}
           </p>
         </>
       )}
@@ -181,7 +198,7 @@ export function TelegramSettings(props: {
                 return 'Messaggio di prova inviato.';
               })}>Invia messaggio di prova</button>
             </div>
-            <div className="add-row">
+            {!noAi && <div className="add-row">
               <span>Rinvia i migliori degli ultimi</span>
               <select value={days} aria-label="Periodo" onChange={(e) => setDays(Number(e.target.value))}>
                 {[1, 3, 7].map((d) => <option key={d} value={d}>{d === 1 ? '1 giorno' : `${d} giorni`}</option>)}
@@ -195,10 +212,10 @@ export function TelegramSettings(props: {
                     ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
                     : `Niente da inviare negli ultimi ${days === 1 ? 'giorno' : `${days} giorni`}.${there}`;
                 })}>Rinvia</button>
-            </div>
-            <p className="hint">
+            </div>}
+            {!noAi && <p className="hint">
               Annunci con punteggio da {notify.minScore} in su e non sospetti, che non sono già su Telegram (max {RESEND_MAX}).
-            </p>
+            </p>}
             <StatusText msg={msg} />
           </div>
         </details>

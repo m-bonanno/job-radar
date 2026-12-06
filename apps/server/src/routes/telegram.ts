@@ -4,6 +4,9 @@ import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import { resendJobs, seenChats } from '../bot.ts';
 import { getMatch } from '../db.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
+import { arrivesText } from '../messages.ts';
+import { aiSetup } from '../models.ts';
+import { withoutAi } from '../scorer.ts';
 import { chatOf, jobMessage, sendTelegram, telegramReady } from '../telegram.ts';
 import { visibleChats, visibleProfiles } from '../tenancy.ts';
 import { newLink } from '../telegramLink.ts';
@@ -23,11 +26,12 @@ export function telegramRoutes(app: FastifyInstance): void {
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const match = typeof jobId === 'string' && jobId ? getMatch(jobId, profile.id) : undefined;
     try {
+      const noAi = withoutAi([profile.id], await aiSetup()).length > 0;
+      // Without any AI and no daily summary nothing arrives every day: the silence hint would be wrong
+      const silence = noAi && profile.notify.digestHour === undefined ? '' : `\n${SILENCE_HINT}`;
+      const arrives = arrivesText(profile, profile.name, noAi);
       await sendTelegram(
-        match
-          ? jobMessage(match, profile)
-          : `👋 Job Radar collegato. Qui arriveranno i nuovi annunci adatti a ${profile.name} `
-            + `(punteggio da ${profile.notify.minScore} in su).\n${SILENCE_HINT}`,
+        match ? jobMessage(match, profile) : `👋 Job Radar collegato: ${arrives}${silence}`,
         undefined,
         chatOf(profile),
       );

@@ -228,7 +228,7 @@ export function App({ person = null, onPerson, onSignOut }: {
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token ?? false}
-            telegramNote={status?.telegram.buttonsNote} go={go} tasteVersion={tasteVersion} manage={manage}
+            telegramNote={status?.telegram.buttonsNote} noAi={status?.llm.noAi.includes(profile.id) ?? false} go={go} tasteVersion={tasteVersion} manage={manage}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
             onDeleted={() => {
               showTab('jobs');

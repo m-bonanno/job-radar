@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { digestMessage, jobKeyboard, jobMessage } from '../src/messages.ts';
-import { followUpDue } from '../../../shared/rules.ts';
+import { arrivesText, digestMessage, jobKeyboard, jobMessage, quietDayMessage, unscoredDigestMessage } from '../src/messages.ts';
+import { DIGEST_NO_AI_MAX, followUpDue } from '../../../shared/rules.ts';
 import type { Match, Profile } from '../../../shared/types.ts';
 
 const match = (m: Partial<Match>): Match => ({
@@ -148,5 +148,50 @@ describe('followUpDue', () => {
     const putOff = (until: string) => ({ ...app('2026-12-01T12:00:00Z'), remindedAt: '2026-12-08T12:00:00Z', remindAfter: until });
     assert.equal(followUpDue(putOff('2026-12-12T12:00:00Z'), 7, now), null);
     assert.equal(followUpDue(putOff('2026-12-10T11:00:00Z'), 7, now), 9);
+  });
+});
+
+describe('the daily summary without an AI (#225)', () => {
+  const unscored = (i: number, m: Partial<Match> = {}) => match({
+    jobId: String(i), title: `Lavoro ${i}`, status: 'pending', score: null, trust: null, reasons: [], location: 'Pavia', ...m,
+  });
+
+  it('lists the postings in the order given, at most eight, with no score, and counts the rest', () => {
+    const jobs = Array.from({ length: 11 }, (_, i) => unscored(i + 1, { distanceKm: i + 1 }));
+    const text = unscoredDigestMessage(jobs, profile(), true);
+    assert.equal(DIGEST_NO_AI_MAX, 8);
+    assert.match(text, /^📬 <b>11 annunci nuovi<\/b>: ecco i più vicini a casa\nSenza AI non hanno un punteggio: sono quelli che rispettano le regole del profilo\./);
+    assert.match(text, /1\. <b>Lavoro 1<\/b>[^]*8\. <b>Lavoro 8<\/b>/);
+    assert.doesNotMatch(text, /Lavoro 9/);
+    assert.match(text, /…e altri 3 in Job Radar\./);
+    assert.doesNotMatch(text, /🎯|punteggio da|\/100/);
+    assert.match(text, /📍 circa 1 km in linea d'aria da casa al centro · <a href="https:\/\/example\.com\/1">Apri<\/a>/);
+    assert.match(unscoredDigestMessage(jobs, profile(), false), /: ecco i più recenti\n/);
+    assert.ok(text.length < 4096);
+  });
+
+  it('says only how many when they all fit, and the distance never in brief messages', () => {
+    const jobs = [unscored(1, { distanceKm: 4, pay: pay(true) }), unscored(2)];
+    const full = unscoredDigestMessage(jobs, profile(), true);
+    assert.match(full, /^📬 <b>2 annunci nuovi<\/b>\n/);
+    assert.match(full, /📍 circa 4 km in linea d'aria da casa al centro · 💶 netto circa 1\.450 €\/mese \(stima\) · <a/);
+    assert.doesNotMatch(full, /altri/);
+    const brief = unscoredDigestMessage(jobs, profile({ brief: true }), true);
+    assert.doesNotMatch(brief, /📍|km/);
+    assert.match(brief, /^💶 netto circa 1\.450 €\/mese \(stima\) · <a/m);
+    assert.match(unscoredDigestMessage([unscored(1)], profile(), false), /^📬 <b>1 annuncio nuovo<\/b>\n/);
+  });
+
+  it('says what the chat will get: the summary, or where to choose one', () => {
+    assert.equal(arrivesText(profile(), 'Anna', false), 'qui arriveranno i nuovi annunci adatti a Anna (punteggio da 70 in su).');
+    assert.equal(arrivesText(profile({ digestHour: 9 }), 'Anna', true),
+      'qui arriverà ogni giorno alle 9:00 il riepilogo degli annunci nuovi per Anna che rispettano le regole del profilo (senza AI non hanno un punteggio).');
+    assert.match(arrivesText(profile(), 'Anna', true), /^senza AI gli annunci di Anna arrivano solo nel riepilogo del giorno: scegli l'ora in Job Radar → Profilo → Avvisi\.$/);
+  });
+
+  it('tells a quiet day by the rules, not by a score', () => {
+    assert.equal(quietDayMessage(12, 75, true),
+      '📭 Oggi nessun annuncio nuovo che rispetti le regole del profilo. Il radar funziona: 12 annunci letti nelle ultime 24 ore.');
+    assert.match(quietDayMessage(12, 75), /^📭 Oggi nessun annuncio nuovo con punteggio da 75 in su\./);
   });
 });
