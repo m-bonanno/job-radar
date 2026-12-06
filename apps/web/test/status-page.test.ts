@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { aiLine, steps, telegramLine, updateStep } from '../src/lib/statusPage.ts';
+import { aiLine, allGoodFacts, RESTORE_STEPS, speedLine, steps, telegramLine, updateStep } from '../src/lib/statusPage.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -42,10 +42,10 @@ describe('«Da completare» at the top of Stato', () => {
 });
 
 describe('a newer version at the top of Stato (#160)', () => {
-  it('is a step with the way to «Aggiornamenti», and nothing without one', () => {
+  it('is a step with the way to «Aggiornamenti», saying it shows how (#248), and nothing without one', () => {
     assert.deepEqual(updateStep('1.4.0'), {
       tone: 'mid', text: 'È uscita la versione 1.4.0 di Job Radar.',
-      action: { label: 'Aggiorna', tab: 'status', section: 'aggiornamenti' },
+      action: { label: 'Come aggiornare', tab: 'status', section: 'aggiornamenti' },
     });
     assert.equal(updateStep(null), null);
   });
@@ -76,7 +76,8 @@ describe('a short password for the other devices (#168)', () => {
   it('is a step to take, with where to change it and no button (it is in the .env file)', () => {
     const [step] = steps('ready', null, true, true);
     assert.equal(step?.tone, 'mid');
-    assert.match(step!.text, /almeno 10 caratteri in UI_PASSWORD, nel file \.env/);
+    // Plain words first, the setting and the file as an aside (#248)
+    assert.match(step!.text, /almeno 10 caratteri nel file delle impostazioni \(UI_PASSWORD nel file \.env\)/);
     assert.equal(step?.action, undefined);
     assert.deepEqual(steps('ready', null, true), []);
   });
@@ -89,6 +90,32 @@ describe('a short password for the other devices (#168)', () => {
     assert.match(phone!.text, /dal computer di Job Radar, in Impostazioni → Dal telefono\.$/);
     assert.equal(phone?.action, undefined);
     for (const s of [step, phone]) assert.doesNotMatch(s!.text, /UI_PASSWORD|\.env/);
+  });
+});
+
+describe('«Tutto funziona» (#248)', () => {
+  const NOW = Date.parse('2026-12-07T10:00:00Z');
+  it('says what it is made of: the last search, the AI and the alerts', () => {
+    assert.equal(allGoodFacts('2026-12-07T09:55:00Z', 'ready', true, NOW), 'Ultima ricerca 5 min fa · AI pronta · avvisi attivi');
+    assert.equal(allGoodFacts('2026-12-07T09:59:50Z', 'working', false, NOW), 'Ultima ricerca un momento fa · AI al lavoro');
+    assert.equal(allGoodFacts(null, 'ready', false, NOW), 'AI pronta');
+  });
+});
+
+describe('going back to a backup (#248)', () => {
+  it('has the database\'s two side files deleted too: left there, they would be laid over the older copy', () => {
+    assert.match(RESTORE_STEPS, /spegni Job Radar.*job-radar\.db .*cancella i file job-radar\.db-wal e job-radar\.db-shm.*riaccendilo/);
+  });
+});
+
+describe('the AI\'s speed in Stato (#248)', () => {
+  it('is a plain line until it takes over a minute a posting, then amber with the way to a lighter model', () => {
+    assert.deepEqual(speedLine(null), { tone: '', text: 'La velocità si vede dopo i primi annunci.' });
+    assert.deepEqual(speedLine(42_000), { tone: '', text: 'Circa 42 secondi per annuncio.' });
+    assert.deepEqual(speedLine(75_000), {
+      tone: 'mid', text: 'Lento: circa 75 secondi per annuncio.',
+      action: { label: 'Prova un modello più leggero', tab: 'settings', section: 'modello' },
+    });
   });
 });
 

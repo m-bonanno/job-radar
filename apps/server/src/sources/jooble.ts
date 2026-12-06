@@ -1,6 +1,6 @@
 import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
-import { joobleKey } from '../settings.ts';
+import { joobleEnabled, joobleKey } from '../settings.ts';
 import { getSetting, setSetting } from '../db.ts';
 import { log } from '../log.ts';
 import { fetchText, HttpError, SourcePausedError, stripHtml, throttle } from './http.ts';
@@ -54,7 +54,8 @@ function pause(): SourcePausedError {
 
 export const jooble: Source = {
   id: 'jooble',
-  enabled: () => Boolean(joobleKey()),
+  hasKey: () => Boolean(joobleKey()),
+  enabled: () => Boolean(joobleKey()) && joobleEnabled(),
   pollMinutes: () => config.jooblePollMinutes,
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),
   backingOff: () => cooldown.lastMs > 0,

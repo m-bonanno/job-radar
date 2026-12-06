@@ -11,12 +11,12 @@ const NONE: Wrong = { place: false, km: false, bus: false };
 /**
  * «Posizione sbagliata?» (#110): the person says what is wrong (the workplace, the km, the time to get there) and,
  * if they know it, the right address. The report stays on this computer, for whoever manages Job Radar (Stato); the
- * address becomes the job's workplace at once, as «Scrivi l'indirizzo giusto». `openSignal` going up opens it (the
- * card's flag); 0 leaves it closed.
+ * address becomes the job's workplace at once, as «Scrivi l'indirizzo giusto». Opened from «Dettagli» only (the card's
+ * flag went with #248); `startOpen` shows the form from the start.
  */
-export function PlaceReport(props: { m: Match; busShown: boolean; openSignal?: number; onChange: (m: Match) => void }) {
-  const { m, busShown, openSignal = 0, onChange } = props;
-  const [open, setOpen] = useState(openSignal > 0);
+export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: boolean; onChange: (m: Match) => void }) {
+  const { m, busShown, onChange } = props;
+  const [open, setOpen] = useState(props.startOpen ?? false);
   const [wrong, setWrong] = useState<Wrong>(NONE);
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
@@ -24,15 +24,12 @@ export function PlaceReport(props: { m: Match; busShown: boolean; openSignal?: n
   const opener = useReturnFocus(open);
   const form = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    if (openSignal > 0) setOpen(true);
-  }, [openSignal]);
-  // Opened (from the card too): into view, the first choice ready for the keyboard
+  // Opened: into view, the first choice ready for the keyboard
   useEffect(() => {
     if (!open) return;
     form.current?.scrollIntoView({ block: 'nearest' });
     form.current?.querySelector('input')?.focus();
-  }, [open, openSignal]);
+  }, [open]);
 
   const close = () => {
     setOpen(false);

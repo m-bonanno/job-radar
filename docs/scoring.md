@@ -23,7 +23,7 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
     (`answered`: installed, so now closed) and the system Job Radar runs on (`os`; none in a container or WSL, whose
     host may be another system). Modello AI then shows how to open Ollama, or how to install it: a link to its
     download page (opened by the person, never fetched by the app) or, on Linux, its install command to copy; then
-    «Riprova», and «Annulla il download» for a download that was running. «Scarica», «Usa questo» and «Elimina»
+    «Riprova», and «Annulla il download» for a download that was running. «Scarica», «Usa questo» and «Togli»
     answer 503.
 - **Models** (Impostazioni → Modello AI, `models.ts`): Qwen3.5 only, as the prompt relies on its chat template with
   thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5) and «Preciso» (9B Q8), downloaded from Hugging Face,
@@ -121,7 +121,13 @@ sends it to the profile's company.
    employer is and who published it for them. Read with their own prompt (`FACTS_VERSION`; older ones are read again while the AI is
    idle), separate from scoring because they don't depend on the profile.
 2. **Company check** (`company.ts`): the employer on OpenStreetMap, its website and Wikipedia page (`about.ts`), how
-   many postings it published recently, the contact the posting gives.
+   many postings it published recently, the contact the posting gives. Who the employer is comes from `employerOf`
+   (`shared/rules.ts`), the same answer the card, «Nome dell'azienda», the cover letter and the taste examples use: the
+   name the text gives, else the company field. A staffing agency of the hand-written list is never the employer, even
+   when the facts name it (its whole name, or one calling itself «agenzia per il lavoro» / «ApL»: `isAgencyItself`,
+   not a bar with one of its words), unless the title is one of its own recruiters' and no other job
+   (`isRecruitingRole`, #232): the posting is then the agency's for a client it doesn't name, and nothing is looked up
+   about the agency as the employer. Another name in a posting by an agency is its client.
 3. **Distance** from home, when the profile has a home position: in a straight line, to the same workplace the card
    shows (`storedDistance` in `workplace.ts`: an address typed, the company with one site, the posting's address, the
    shop near the place the posting names, that place, else the town's centre). The card and Telegram say «in linea

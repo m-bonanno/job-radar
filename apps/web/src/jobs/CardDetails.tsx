@@ -1,16 +1,20 @@
 import { useContext, useEffect, useState } from 'react';
-import { agencyAsk, COMPANY_WINDOW_DAYS, isAgencyPublisher, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
+import { attributionOf } from '../../../../shared/sources.ts';
+import { agencyAsk, COMPANY_WINDOW_DAYS, homeDistanceText, isAgencyPublisher, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { moreReasons } from '../lib/matches.ts';
+import { SOURCE_LABEL } from '../lib/constants.ts';
+import { applyByText, openCheckTag } from '../lib/expiry.ts';
+import { timeAgo } from '../lib/format.ts';
+import { canExpire, moreReasons, travelOf } from '../lib/matches.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { canSendTo, TelegramContext } from '../lib/telegramReach.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
-import { canExpire, EXPIRED_HINT, type StateChange } from './CardActions.tsx';
-import { JobChips } from './JobChips.tsx';
+import { EXPIRED_HINT, type StateChange } from './CardActions.tsx';
+import { JobChips, type ExtraFact } from './JobChips.tsx';
 import { PlaceReport } from './PlaceReport.tsx';
 import { PostingText } from './PostingText.tsx';
 import { Reasons } from './Reasons.tsx';
@@ -23,19 +27,67 @@ const hostOf = (url: string) => {
   }
 };
 
+/** How far and how long, written out (the card has the short «~12 km» and one time at most) */
+/** The last day to apply the posting states, always here: the card's tag may give its place to «Forse scaduto» */
+function deadlineFact(m: Match, now: number): ExtraFact[] {
+  const text = applyByText(m, now);
+  return text ? [{ key: 'applyBy', label: 'Ultimo giorno per candidarti', value: text }] : [];
+}
+
+function travelFacts(m: Match, profile: Profile): ExtraFact[] {
+  const t = travelOf(m, profile);
+  if (t.km === null) return [];
+  return [
+    { key: 'km', label: 'Distanza da casa', value: homeDistanceText(t.km, m) },
+    ...(t.car !== null ? [{ key: 'car', label: 'In auto', value: `circa ${t.car} min, traffico e parcheggio esclusi` }] : []),
+    ...(t.bike !== null ? [{ key: 'bike', label: 'In bici', value: `circa ${t.bike} min` }] : []),
+  ];
+}
+
 /**
- * Everything that is one click away, in reading order: all the reasons, the facts, the posting's own
- * text, who the employer is, how to get there, the application; then the secondary actions
+ * Where the posting comes from, when it was published or found, whether its site still lists it and whether it
+ * reached Telegram: what the card's head said in small print before #248, now one line here. A source that asks for
+ * a link back (Adzuna) has it on the card too
+ */
+function SourceLine({ m, now }: { m: Match; now: number }) {
+  const label = SOURCE_LABEL[m.source] ?? m.source;
+  const attribution = attributionOf(m.source);
+  const site = m.source === 'manual' && /^https?:/.test(m.url) ? hostOf(m.url) : null;
+  const checked = openCheckTag(m, now);
+  return (
+    <p className="detail-source">
+      Fonte:{' '}
+      {attribution
+        ? <a href={attribution.url} target="_blank" rel="noreferrer" title={attribution.text}>{label}<Icon d={ICON.external} /></a>
+        : label}
+      {site && ` · ${site}`}
+      {' · '}{m.postedAt ? 'pubblicato' : 'trovato'} {timeAgo(m.postedAt ?? m.firstSeenAt, now)}
+      {checked && ` · ${checked.title}`}
+      {m.notifiedAt && <> · <Icon d={ICON.send} /> arrivato su Telegram</>}
+    </p>
+  );
+}
+
+/**
+ * Everything that is one click away, in reading order: all the reasons, the facts (with how far and how long), where
+ * the posting comes from, the posting's own text, who the employer is, how to get there, the application; then the
+ * secondary actions
  */
 export function CardDetails(props: {
   id: string; m: Match; profile: Profile; track?: string; maps?: string; onChange: StateChange;
-  /** Goes up when the card's «Posizione sbagliata?» flag is pressed: the report opens */
-  reportSignal?: number;
+  /** The list's clock, to the minute */
+  now: number;
+  /**
+   * The card's line over its buttons (FollowUp), when shown: it offers «Segna come scaduto», and with `apply` «Ho
+   * inviato la candidatura», so they aren't here a second time
+   */
+  followUp?: { apply: boolean } | null;
   /** «Chiudi dettagli» at the end: on a phone the toggle at the top is a long way up */
   onClose?: () => void;
 }) {
   const transit = useContext(TransitContext);
-  const { id, m, profile, track, maps, onChange, reportSignal, onClose } = props;
+  const { id, m, profile, track, maps, onChange, followUp, onClose } = props;
+  const expire = canExpire(m) && !followUp;
   const bus = transit && usesTransit(profile);
   const telegram = canSendTo(useContext(TelegramContext), profile.notify);
   // Something placed that can be wrong: a workplace, the km the card shows, a bus time
@@ -60,8 +112,9 @@ export function CardDetails(props: {
       alive = false;
     };
   }, [m.profileId, m.jobId, m.status]);
-  // A posting dropped by the filters has no «Candidatura» box: «Ho inviato la candidatura» stays down here
-  const sentHere = m.status === 'filtered' && m.userState === 'new';
+  // A posting dropped by the filters has no «Candidatura» box: «Ho inviato la candidatura» stays down here, unless
+  // the card's line offers it
+  const sentHere = m.status === 'filtered' && m.userState === 'new' && !followUp?.apply;
 
   return (
     <div className="card-details" id={id}>
@@ -70,7 +123,10 @@ export function CardDetails(props: {
       )}
 
       {/* The kind of job only means something when the profile looks for more than one */}
-      <JobChips m={m} track={m.status === 'scored' && profile.tracks.length > 1 ? track ?? 'Altro' : undefined} />
+      <JobChips m={m} track={m.status === 'scored' && profile.tracks.length > 1 ? track ?? 'Altro' : undefined}
+        extra={[...deadlineFact(m, props.now), ...travelFacts(m, profile)]} />
+
+      <SourceLine m={m} now={props.now} />
 
       <PostingText text={description} excerpt={m.excerpt} />
 
@@ -135,15 +191,15 @@ export function CardDetails(props: {
 
       {bus && <Commute m={m} profile={profile} onChange={onChange} />}
 
-      {placed && <PlaceReport m={m} busShown={bus} openSignal={reportSignal} onChange={onChange} />}
+      {placed && <PlaceReport m={m} busShown={bus} onChange={onChange} />}
 
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
 
-      {(sentHere || canExpire(m) || (telegram && m.status === 'scored' && m.userState !== 'expired') || maps) && (
+      {(sentHere || expire || (telegram && m.status === 'scored' && m.userState !== 'expired') || maps) && (
         <div className="card-actions">
           {sentHere && (
             <button type="button" className="btn" disabled={state.busy}
-              onClick={() => state.run(async () => onChange(await api.setState(m, 'applied')))}>
+              onClick={() => state.run(async () => onChange(await api.setState(m, 'applied'), m.userState))}>
               <Icon d={ICON.check} /> Ho inviato la candidatura
             </button>
           )}
@@ -159,7 +215,7 @@ export function CardDetails(props: {
           {maps && (
             <a className="btn" href={maps} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Mappa</a>
           )}
-          {canExpire(m) && (
+          {expire && (
             <button type="button" className="btn" disabled={state.busy} title={EXPIRED_HINT}
               onClick={() => state.run(async () => onChange(await api.setState(m, 'expired'), m.userState))}>
               <Icon d={ICON.clock} /> Segna come scaduto

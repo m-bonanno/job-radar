@@ -44,3 +44,38 @@ export function touchVisit(profileId: string) {
   const prev = read(profileId);
   write(profileId, { since: prev?.since ?? null, at: new Date().toISOString() });
 }
+
+// The postings opened from their card («Apri annuncio»), per profile: the card keeps its line «Hai mandato il CV?»
+// after a reload (#248). The newest OPENED_MAX only, in this browser only; without storage, until the page closes.
+
+const OPENED_MAX = 300;
+const openedKey = (profileId: string) => `job-radar:opened:${profileId}`;
+/** The last list read, by its text: a hundred cards ask one after another */
+let parsed: { raw: string; ids: Set<string> } | null = null;
+
+function opened(profileId: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(openedKey(profileId)) ?? '[]';
+    if (parsed?.raw !== raw) {
+      const list: unknown = JSON.parse(raw);
+      parsed = { raw, ids: new Set(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []) };
+    }
+    return parsed.ids;
+  } catch {
+    return new Set();
+  }
+}
+
+/** The posting was opened from its card in this browser */
+export const wasOpened = (profileId: string, jobId: string): boolean => opened(profileId).has(jobId);
+
+/** Remembers that the posting was opened from its card (the newest last, the oldest dropped past OPENED_MAX) */
+export function markOpened(profileId: string, jobId: string) {
+  const ids = [...opened(profileId)].filter((id) => id !== jobId);
+  ids.push(jobId);
+  try {
+    localStorage.setItem(openedKey(profileId), JSON.stringify(ids.slice(-OPENED_MAX)));
+  } catch {
+    // storage blocked: the card remembers it until the page closes
+  }
+}

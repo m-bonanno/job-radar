@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { startVisit, touchVisit } from '../src/lib/visits.ts';
+import { markOpened, startVisit, touchVisit, wasOpened } from '../src/lib/visits.ts';
 
 // "New since your last visit" (lib/visits.ts): kept in the browser's localStorage, here a map in memory
 
@@ -93,5 +93,39 @@ describe('visits', () => {
     });
     assert.equal(startVisit('p'), null);
     assert.doesNotThrow(() => touchVisit('p'));
+  });
+});
+
+// The postings opened from their card (#248): the card keeps «Hai mandato il CV?» after a reload
+describe('the postings opened from their card', () => {
+  it('are remembered per profile, in this browser', () => {
+    assert.equal(wasOpened('a', 'j1'), false);
+    markOpened('a', 'j1');
+    assert.equal(wasOpened('a', 'j1'), true);
+    assert.equal(wasOpened('b', 'j1'), false);
+    markOpened('a', 'j1');
+    assert.deepEqual(JSON.parse(store.get('job-radar:opened:a')!), ['j1'], 'once each');
+  });
+
+  it('keep only the newest 300', () => {
+    for (let i = 0; i < 301; i++) markOpened('a', `j${i}`);
+    assert.equal(wasOpened('a', 'j0'), false);
+    assert.equal(wasOpened('a', 'j1'), true);
+    assert.equal(wasOpened('a', 'j300'), true);
+  });
+
+  it('break nothing when the storage is blocked or holds something else', () => {
+    setGlobal('localStorage', { getItem: () => 'not json', setItem: () => undefined });
+    assert.equal(wasOpened('a', 'j1'), false);
+    setGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+    });
+    assert.equal(wasOpened('a', 'j1'), false);
+    assert.doesNotThrow(() => markOpened('a', 'j1'));
   });
 });

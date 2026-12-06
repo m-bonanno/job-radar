@@ -83,9 +83,11 @@ export function OllamaGuide(props: {
 export function ModelSettings() {
   const [state, setState] = useState<ModelsState>();
   const [error, setError] = useState<string>();
-  // «Elimina» asks first: the file is gigabytes, downloaded again only on purpose
+  // «Togli» asks first: the file is gigabytes, downloaded again only on purpose
   const [removing, setRemoving] = useState<string>();
   const action = useAction(8000);
+  // The model the last action was about: its message shows in its row, next to its buttons (#248)
+  const [target, setTarget] = useState<string>();
 
   const load = useCallback(() => {
     api.models().then((s) => {
@@ -143,7 +145,8 @@ export function ModelSettings() {
   }, [state]);
 
   // A failed action (Ollama turned off meanwhile, say) shows the page as it is now, with its message
-  const act = (fn: () => Promise<ModelsState>, done?: string) => action.run(async () => {
+  const act = (fn: () => Promise<ModelsState>, done?: string, model?: string) => action.run(async () => {
+    setTarget(model);
     try {
       setState(await fn());
     } catch (err) {
@@ -155,6 +158,7 @@ export function ModelSettings() {
   });
 
   const retry = () => action.run(async () => {
+    setTarget(undefined);
     const now = await api.models();
     setState(now);
     const said = retryMessage(now);
@@ -213,31 +217,34 @@ export function ModelSettings() {
             <>
               {ai && !inUse && (
                 <button type="button" className="btn" disabled={action.busy}
-                  onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`)}>Usa questo</button>
+                  onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`, m.id)}>Usa questo</button>
               )}
               {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
               {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (removing === m.id ? (
                 <span className="add-row confirm">
-                  <span>Per usarlo di nuovo va riscaricato: {gb(m.sizeGb)}.</span>
+                  <span>Togliere {name}? Il file si cancella da questo computer: per usarlo di nuovo va riscaricato, {gb(m.sizeGb)}.</span>
                   <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
                     setRemoving(undefined);
-                    void act(() => api.removeModel(m.id), 'Modello eliminato.');
-                  }}>Sì, elimina</button>
-                  <button type="button" className="btn ghost" onClick={() => setRemoving(undefined)}>Annulla</button>
+                    void act(() => api.removeModel(m.id), `Modello tolto: ${gb(m.sizeGb)} liberati.`, m.id);
+                  }}>Sì, togli il modello</button>
+                  <button type="button" className="btn ghost" autoFocus onClick={() => setRemoving(undefined)}>Annulla</button>
                 </span>
               ) : (
-                <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setRemoving(m.id)}>Elimina</button>
+                <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setRemoving(m.id)}>Togli</button>
               ))}
             </>
           ) : thisDl && !thisDl.error ? (
-            <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload)}>Annulla</button>
+            <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload, undefined, m.id)}>
+              Annulla il download
+            </button>
           ) : (
             <button type="button" className={`btn${first ? ' primary' : ''}`} disabled={action.busy || Boolean(downloading)}
-              onClick={() => act(() => api.downloadModel(m.id))}>
+              onClick={() => act(() => api.downloadModel(m.id), undefined, m.id)}>
               {thisDl?.error ? 'Riprova' : first ? `Scarica il consigliato · ${gb(m.sizeGb)}` : 'Scarica'}
             </button>
           )}
         </div>
+        <StatusText msg={target === m.id ? action.msg : undefined} />
       </li>
     );
   };
@@ -256,8 +263,8 @@ export function ModelSettings() {
   return (
     <div className="stack">
       <p className="hint">
-        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}. Puoi scaricare
-        un modello più leggero o più preciso a seconda della scheda video.
+        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}. Se ogni annuncio
+        richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.
         {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
       </p>
       {state.current === null && !first && (
@@ -284,7 +291,7 @@ export function ModelSettings() {
           {comparer}
         </>
       )}
-      <StatusText msg={action.msg} />
+      <StatusText msg={target === undefined ? action.msg : undefined} />
     </div>
   );
 }

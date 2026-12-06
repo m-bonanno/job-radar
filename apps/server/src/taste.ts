@@ -106,7 +106,7 @@ export function tasteView(profileId: string): Taste {
 export async function tasteFor(profile: Profile, job: JobRow): Promise<TastePrompt | undefined> {
   if (relearnEvery(profile) === 0) return undefined;
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
-  const { employer, publisher } = employerOf({ company: job.company, facts });
+  const { employer, publisher } = employerOf({ company: job.company, facts, title: job.title });
   const town = (job.location ?? '').split(/[,(]/)[0]!.trim() || null;
   const roles = getMatch(job.id, profile.id)?.roles ?? [];
   const posting = { jobId: job.id, title: job.title, employer: employer ?? publisher ?? job.company, town, roles };

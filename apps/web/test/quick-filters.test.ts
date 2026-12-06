@@ -4,7 +4,7 @@ import { payView } from '../../../shared/pay.ts';
 import { filterMatches, quickCounts } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
 
-// «Con indirizzo», «Azienda indicata», «Stipendio scritto», «Votati da te», «Da votare» and «Più stelle prima» in the
+// «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», «Con le tue stelle», «Senza stelle» and «Più stelle prima» in the
 // lists of the web UI (lib/matches.ts). The rules
 // (shared/rules.ts) and the archive the server pages in SQL, which must agree with these lists on every posting,
 // are tested with the server (apps/server/test/quick-filters.test.ts)
@@ -46,7 +46,7 @@ describe('the quick filters in the lists', () => {
   });
 });
 
-describe('«Votati da te», «Da votare» and «Più stelle prima»', () => {
+describe('«Con le tue stelle», «Senza stelle» and «Più stelle prima»', () => {
   const rating = (stars: number | null) => ({ stars, reasons: [], note: '', at: '2026-12-01T10:00:00Z' });
   const list = [
     match({ jobId: 'five', score: 60, rating: rating(5) }),

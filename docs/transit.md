@@ -28,7 +28,7 @@ so one can change between feeds). The import runs in the background, with its pr
 header, in Stato and in Impostazioni; if it fails, the timetable in use stays. Every 6 hours the app checks: once a
 week the chosen feeds are asked for again (with their ETag: only a newer version is downloaded) and read again, so
 the kinds of day follow the calendar; when a home moves (or a new profile gets one), they are read again from the
-files kept here. «Aggiorna ora» does it at once; «Non usare più» deletes the files and the timetable made from them.
+files kept here. «Aggiorna gli orari» does it at once; «Togli gli orari» (asked first) deletes the files and the timetable made from them.
 A timetable imported by hand (below) is never touched by the weekly check; choosing feeds replaces it, and the page
 says so first.
 
@@ -123,7 +123,7 @@ Wrong workplaces, km and bus times are measured and collected (#110, `placeRepor
   workplace source (`manual`, `company`, `posting`, `branch`, the named `place`, only the `town`), and bus times
   missing, slower than walking the straight line (× 1.3 at 4.5 km/h) or over an hour; with how the home's point was
   placed (`home.pinned`, `home.precision`). «Copia i numeri» gives the numbers alone, in English, for the issue.
-- **«Posizione sbagliata?»** (the card's flag, Dettagli) stores a `place_reports` row with what the card showed:
+- **«Posizione sbagliata?»** (in a card's «Dettagli») stores a `place_reports` row with what the card showed:
   the workplace (`workplaceOf`, from what is stored: no lookup, nothing written) and its lookup version, the stored
   km and minutes, how home was placed. The right address, if given, is saved as the job's workplace by its own
   call, after the report. Each case is meant to be grouped by cause and fixed with a test on invented places.

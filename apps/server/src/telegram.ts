@@ -1,4 +1,4 @@
-import { telegramChatId, telegramToken } from './settings.ts';
+import { noteBot, telegramChatId, telegramToken } from './settings.ts';
 import { RESEND_SPACING_S } from '../../../shared/rules.ts';
 import type { Keyboard } from './messages.ts';
 import { PlainError } from './plainError.ts';
@@ -31,20 +31,52 @@ interface BotReply<T> {
 export async function botCall<T>(
   method: string,
   params: Record<string, unknown>,
-  opts: { chat?: boolean; chatId?: string; timeoutMs?: number } = {},
+  opts: { chat?: boolean; chatId?: string; timeoutMs?: number; token?: string } = {},
 ): Promise<BotReply<T>> {
   const chatId = opts.chatId ?? telegramChatId();
+  // A token to check before it is saved (askBot), else the one in use
+  const token = opts.token ?? telegramToken();
   // Calls that don't write to a channel only need the token
-  if (!telegramToken() || (opts.chat !== false && !chatId)) {
+  if (!token || (opts.chat !== false && !chatId)) {
     throw new PlainError('Telegram non è impostato: servono il token del bot e l\'ID del canale in Impostazioni → Telegram.');
   }
-  const res = await fetch(`https://api.telegram.org/bot${telegramToken()}/${method}`, {
+  // Only a token and a method made of plain characters go into the address (no «/», «?», «@» or «.»), so nothing typed
+  // in Impostazioni can change where the request goes; settings.ts checks the token's full shape before saving it
+  if (!/^[A-Za-z0-9_:-]+$/.test(token) || !/^[A-Za-z]+$/.test(method)) throw new PlainError('Il token Telegram non sembra valido.');
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
     body: JSON.stringify(opts.chat === false ? params : { chat_id: chatId, ...params }),
   });
   return (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}`, error_code: res.status }))) as BotReply<T>;
+}
+
+/**
+ * Telegram's answer about a bot token (getMe): its @username, or why not. `reached`: Telegram answered (not a network
+ * failure); `refused`: it said the token is wrong (401, or 404 for one it can't read)
+ */
+export type BotCheck = { ok: true; name: string } | { ok: false; reached: boolean; refused: boolean; detail: string };
+
+/**
+ * Asks Telegram who the bot of `token` is (the one in use by default), and remembers the answer for Impostazioni's
+ * line «Collegato al bot @nome» (settings.ts noteBot): on saving a token, every 15 minutes (health.ts), for a link
+ */
+export async function askBot(token = telegramToken()): Promise<BotCheck> {
+  if (!token) return { ok: false, reached: false, refused: false, detail: 'no token' };
+  try {
+    const r = await botCall<{ username?: string }>('getMe', {}, { chat: false, token, timeoutMs: 10_000 });
+    if (r.ok && r.result?.username) {
+      noteBot(token, r.result.username);
+      return { ok: true, name: r.result.username };
+    }
+    const refused = r.error_code === 401 || r.error_code === 404;
+    // A token typed to replace the one in use and turned down isn't saved: the bot in use keeps its name
+    if (refused && token === telegramToken()) noteBot(token, null);
+    return { ok: false, reached: true, refused, detail: String(r.description ?? r.error_code ?? 'getMe') };
+  } catch (err) {
+    return { ok: false, reached: false, refused: false, detail: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 // Every message (alerts, resends, tests) goes through one queue: at least RESEND_SPACING_S

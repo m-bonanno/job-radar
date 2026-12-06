@@ -3,10 +3,10 @@ import type { AiSetup } from '../../../shared/types.ts';
 import { arrivesText, esc } from './messages.ts';
 import { getSetting, profileKey, setSetting } from './db.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
-import { botCall } from './telegram.ts';
+import { askBot } from './telegram.ts';
 import { PlainError } from './plainError.ts';
 import { withoutAi } from './scorer.ts';
-import { telegramToken } from './settings.ts';
+import { knownBot, telegramToken } from './settings.ts';
 import type { Profile } from './types.ts';
 
 // Alerts in a private chat with the install's bot, without a channel: Profilo makes a link
@@ -39,16 +39,15 @@ export function linkPending(now = Date.now()): boolean {
   return listProfiles().some((p) => pendingOf(p.id, now) !== undefined);
 }
 
-// The bot's @username, for the link: asked once per token
-let known: { token: string; username: string } | undefined;
+// The bot's @username, for the link: asked once per token (the same answer Impostazioni shows, settings.ts knownBot)
 export async function botUsername(): Promise<string> {
   const token = telegramToken();
   if (!token) throw new PlainError('Telegram non è collegato: imposta il bot in Impostazioni → Telegram.');
-  if (known?.token === token) return known.username;
-  const r = await botCall<{ username?: string }>('getMe', {}, { chat: false });
-  if (!r.ok || !r.result?.username) throw new Error(`Telegram non risponde: ${r.description ?? 'riprova tra poco'}`);
-  known = { token, username: r.result.username };
-  return known.username;
+  const known = knownBot();
+  if (known) return known;
+  const r = await askBot(token);
+  if (!r.ok) throw new Error(`Telegram non risponde: ${r.detail || 'riprova tra poco'}`);
+  return r.name;
 }
 
 /** A new link for the profile (the one made before stops working) */

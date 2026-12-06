@@ -17,7 +17,7 @@ export type SectionId =
   // Profilo
   | ProfileSectionId
   // Stato
-  | 'aggiornamenti';
+  | 'aggiornamenti' | 'copie';
 
 /** Open a tab and, when given, scroll to one of its sections */
 export type Go = (tab: SectionTab, section?: SectionId) => void;
@@ -34,7 +34,7 @@ export interface IndexEntry {
 export function settingsIndex(household: boolean, desktopApp = false): IndexEntry[] {
   const all: IndexEntry[] = [
     { id: 'modello', label: 'Modello AI' },
-    { id: 'fonti', label: 'Fonti' },
+    { id: 'fonti', label: 'Fonti degli annunci' },
     { id: 'telegram', label: 'Telegram' },
     { id: 'ai-internet', label: 'AI su internet' },
     { id: 'aziende', label: 'Aziende' },

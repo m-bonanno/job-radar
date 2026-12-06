@@ -1,6 +1,7 @@
 import type { AiState } from '../../../../shared/activity.ts';
 import { isPrivateChat, UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import type { AiSetup, Profile, Status } from '../api.ts';
+import { timeAgo } from './format.ts';
 import type { SectionId, SectionTab } from './sections.ts';
 
 // «Stato»'s lines that need more than a label: the AI (still to install is a step, not a breakdown) and Telegram
@@ -70,24 +71,67 @@ export function steps(
       ? { tone: 'mid', text: `${short}.`, action: { label: 'Cambiala', tab: 'settings', section: 'telefono' } }
       : { tone: 'mid', text: `${short} dal computer di Job Radar, in Impostazioni → Dal telefono.` });
   } else if (weakPassword) {
-    // Set in the .env file, not in a page: no button, the sentence says where
+    // Set in the .env file, not in a page: no button, the sentence says where, plain words first (#248)
     list.push({
       tone: 'mid',
-      text: `La password per entrare dagli altri dispositivi è corta: scrivine una di almeno ${UI_PASSWORD_MIN} caratteri in `
-        + 'UI_PASSWORD, nel file .env, poi riavvia Job Radar.',
+      text: `La password per entrare dagli altri dispositivi è corta: scrivine una di almeno ${UI_PASSWORD_MIN} caratteri nel `
+        + 'file delle impostazioni (UI_PASSWORD nel file .env), poi riavvia Job Radar.',
     });
   }
   return list;
 }
 
-/** A newer Job Radar out (newerVersion): a step at the top of «Stato», to its «Aggiornamenti» (#160) */
+/**
+ * A newer Job Radar out (newerVersion): a step at the top of «Stato», to its «Aggiornamenti» (#160). The button says
+ * where it goes: the update itself is done there (#248)
+ */
 export function updateStep(version: string | null): StatusLine | null {
   if (!version) return null;
   return {
     tone: 'mid', text: `È uscita la versione ${version} di Job Radar.`,
-    action: { label: 'Aggiorna', tab: 'status', section: 'aggiornamenti' },
+    action: { label: 'Come aggiornare', tab: 'status', section: 'aggiornamenti' },
   };
 }
+
+/** Over this, the AI is slow enough to suggest a lighter model (the advice in Modello AI says «più di un minuto») */
+export const SLOW_MS = 60_000;
+
+/** The AI's speed in «Stato»: slow over a minute a posting, with the way to a lighter model (#248) */
+export function speedLine(msPerPosting: number | null): StatusLine {
+  if (msPerPosting === null) return { tone: '', text: 'La velocità si vede dopo i primi annunci.' };
+  const seconds = Math.max(1, Math.round(msPerPosting / 1000));
+  if (msPerPosting <= SLOW_MS) return { tone: '', text: `Circa ${seconds} secondi per annuncio.` };
+  return {
+    tone: 'mid', text: `Lento: circa ${seconds} secondi per annuncio.`,
+    action: { label: 'Prova un modello più leggero', tab: 'settings', section: 'modello' },
+  };
+}
+
+/**
+ * Under «Tutto funziona» (#248): the last search of any source, the AI and the alerts, in a few words («Ultima ricerca
+ * 5 min fa · AI pronta · avvisi attivi»). Only what is known: no searches yet, no AI line while it works on others
+ */
+export function allGoodFacts(lastSearch: string | null, ai: AiState, alerts: boolean, now = Date.now()): string {
+  const parts: string[] = [];
+  if (lastSearch) {
+    const ago = timeAgo(lastSearch, now);
+    parts.push(`Ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}`);
+  }
+  if (ai === 'ready') parts.push('AI pronta');
+  else if (ai === 'working') parts.push('AI al lavoro');
+  if (alerts) parts.push('avvisi attivi');
+  return parts.join(' · ');
+}
+
+/** How to go back to a copy of the database: the guide, in English (stop, replace the file, start again) */
+export const RESTORE_GUIDE_URL = 'https://github.com/m-bonanno/job-radar/blob/main/docs/install.md#backups-and-moving';
+
+/**
+ * The same steps in a few words. The database keeps its latest changes in two files beside it (-wal, -shm): left
+ * there, they would be laid over the older copy and spoil it, so they go too
+ */
+export const RESTORE_STEPS = 'Per usare una copia: spegni Job Radar, mettila al posto del file job-radar.db (nella cartella dei '
+  + 'dati), cancella i file job-radar.db-wal e job-radar.db-shm se ci sono, poi riaccendilo.';
 
 /**
  * Telegram in «Stato», for the profile on screen: connected when its alerts have somewhere to go (its own chat or

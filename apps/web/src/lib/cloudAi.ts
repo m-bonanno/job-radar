@@ -91,7 +91,7 @@ export function namesText(names: readonly string[]): string {
  * computer
  */
 export function householdRemoveText(using: readonly string[], provider: CloudProvider): string {
-  const ask = `Rimuovere la chiave di casa per ${PROVIDER[provider].ai}? Viene cancellata da questo computer`;
+  const ask = `Togliere la chiave di casa per ${PROVIDER[provider].ai}? Viene cancellata da questo computer`;
   if (using.length === 0) return `${ask}.`;
   const who = using.length === 1 ? `il profilo ${using[0]} torna` : `i profili ${namesText(using)} tornano`;
   return `${ask}, e ${who} all'AI di questo computer.`;

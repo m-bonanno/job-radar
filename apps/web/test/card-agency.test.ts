@@ -25,10 +25,10 @@ async function card(m: Match, open = false) {
   return load(renderToStaticMarkup(createElement(JobCard, { m, profile, onChange: async () => {}, now: Date.now(), startOpen: open })));
 }
 
-/** The company line as read, without the tooltips' text */
+/** The company line as the eyes read it, without the tooltips' text and what is only for screen readers */
 function companyLine($: Awaited<ReturnType<typeof card>>): string {
   const first = $('.card-facts > span').first().clone();
-  first.find('[role="tooltip"]').remove();
+  first.find('[role="tooltip"], .sr-only').remove();
   return first.text();
 }
 
@@ -59,7 +59,7 @@ describe('a posting through a staffing agency on the card', () => {
     assert.equal(named('.card-facts .via').closest('.tip').find('[role="tooltip"]').text(),
       "Annuncio pubblicato da un'agenzia per il lavoro per conto di Bar Centrale: chiedi chi ti assume, l'agenzia o l'azienda stessa.");
     const about = await card(match({ ...viaAgency, employerAbout: 'studio professionale cliente' }));
-    assert.equal(companyLine(about), "Studio professionale cliente · tramite l'agenzia Orizzonti ApL");
+    assert.equal(companyLine(about), "Azienda non indicata («studio professionale cliente») · tramite l'agenzia Orizzonti ApL");
   });
 
   it('calls another publisher by its name, as an agency or a job site it may be', async () => {
@@ -68,12 +68,26 @@ describe('a posting through a staffing agency on the card', () => {
     assert.match($('.card-facts .via').closest('.tip').find('[role="tooltip"]').text(), /agenzia o sito di annunci/);
   });
 
-  it('says «Azienda non indicata» once when the trust tag says it', async () => {
+  it('says «Azienda non indicata» once, on the company line, also for a publisher that may not keep it quiet (#248)', async () => {
     const $ = await card(match({ company: 'Selezioni Rapide', employer: null, publisher: 'Selezioni Rapide', trust: 60, anonymous: true }));
-    const visible = $('.card-head, .card-facts').clone();
-    visible.find('[role="tooltip"]').remove();
+    const visible = $('li.card').clone();
+    visible.find('[role="tooltip"], .sr-only').remove();
     assert.equal(visible.text().split('Azienda non indicata').length - 1, 1, visible.text());
-    assert.equal(companyLine($), 'Pubblicato da Selezioni Rapide');
+    assert.equal(companyLine($), 'Azienda non indicata · tramite Selezioni Rapide');
+  });
+
+  it('says «Azienda non indicata» whenever the employer isn\'t named, with what the posting says about it, and what to ask', async () => {
+    const $ = await card(match({
+      company: 'Atlas Lavoro', employer: null, publisher: 'Atlas Lavoro', trust: 60, anonymous: true,
+      employerAbout: 'importante azienda del settore alimentare con sede in provincia',
+    }));
+    assert.equal(companyLine($), 'Azienda non indicata («importante azienda del settore alimentare con sede…») · tramite Atlas Lavoro');
+    const tip = $('.card-facts > span').first().find('.tip').first().find('[role="tooltip"]').text();
+    assert.equal(tip, "L'annuncio dice: «importante azienda del settore alimentare con sede in provincia». Chiedi il nome dell'azienda prima di mandare il CV.");
+    // Screen readers hear what to ask on the line itself (the card's tooltips aren't reached with Tab)
+    assert.equal($('.card-facts > span').first().find('.sr-only').text(), ": chiedi il nome dell'azienda prima di mandare il CV");
+    // Nothing known about who hires at all: said too
+    assert.equal(companyLine(await card(match({ company: null, employer: null, publisher: null }))), 'Azienda non indicata');
   });
 
   it('tells in «Dettagli» what to ask the agency', async () => {

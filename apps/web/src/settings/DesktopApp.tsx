@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { backIn } from '../lib/auth.ts';
+import type { Go } from '../lib/sections.ts';
+import { CLOSE_PHONE } from '../lib/settingsPage.ts';
 
 /**
  * The desktop app's own settings (#163), in its window only: whether it starts with the computer, and how to stop it.
@@ -12,7 +14,7 @@ import { backIn } from '../lib/auth.ts';
  * Windows tucks away and GNOME shows only with an extension. The page asks the app through the server (desktop.ts);
  * what the app did comes back with Stato's data
  */
-export function DesktopAppSettings(props: { desktop: DesktopApp }) {
+export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
   const known = props.desktop.startsWithComputer;
   // Ticked at once; the app's answer follows
   const [on, setOn] = useState(known);
@@ -58,6 +60,13 @@ export function DesktopAppSettings(props: { desktop: DesktopApp }) {
           note, spiega ogni riga.
         </small>
         <OpenFolder folder="data" />
+        {/* The copies are looked after in Stato, with how to go back to one (#248) */}
+        <small className="hint">
+          Le copie di sicurezza sono in Stato
+          {props.go ? (
+            <>: <button type="button" className="link" onClick={() => props.go!('status', 'copie')}>Apri le copie di sicurezza</button>.</>
+          ) : '.'}
+        </small>
       </div>
       <div className="field">
         <div>
@@ -94,7 +103,11 @@ export function DesktopAppSettings(props: { desktop: DesktopApp }) {
 export function PhoneAccess(props: { desktop: DesktopApp }) {
   const { phone, phonePassword } = props.desktop;
   const [password, setPassword] = useState('');
+  const [shown, setShown] = useState(false);
+  // Closing it is asked first: the phone can't come in again until it is opened here (#248)
+  const [closing, setClosing] = useState(false);
   const change = useAction();
+  const fieldId = useId();
   const send = (on: boolean, chosen?: string) => void change.run(async () => {
     await api.desktopPhone(on, chosen);
     setPassword('');
@@ -103,22 +116,27 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
   const long = password.length >= UI_PASSWORD_MIN;
   return (
     <div className="stack">
-      <label className="field">
-        <span>{phone ? 'Nuova password per il telefono' : 'Password per il telefono'}</span>
-        <input type="password" value={password} maxLength={200} autoComplete="new-password"
-          onChange={(e) => setPassword(e.target.value)} />
-        <small className="hint">
+      <div className="field">
+        <label htmlFor={fieldId}>{phone ? 'Nuova password per il telefono' : 'Password per il telefono'}</label>
+        <span className="add-row">
+          <input id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
+            spellCheck={false} aria-describedby={`${fieldId}-hint`} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" className="btn ghost" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
+            {shown ? 'Nascondi' : 'Mostra'}
+          </button>
+        </span>
+        <small className="hint" id={`${fieldId}-hint`}>
           Almeno {UI_PASSWORD_MIN} caratteri: il telefono la chiede la prima volta (il nome utente non conta).
           {!phone && phonePassword && ' Lasciala vuota per tenere quella scelta l\'altra volta.'}
         </small>
-      </label>
+      </div>
       <div className="add-row">
         {phone ? (
           <>
             <button type="button" className="btn" disabled={change.busy || !long} onClick={() => send(true, password)}>
               Cambia la password
             </button>
-            <button type="button" className="btn ghost" disabled={change.busy} onClick={() => send(false)}>
+            <button type="button" className="btn ghost" disabled={change.busy} onClick={() => setClosing(true)}>
               Chiudi l'accesso dal telefono
             </button>
           </>
@@ -131,6 +149,14 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
       </div>
       <small className="hint">Job Radar si riavvia per qualche secondo.</small>
       <StatusText msg={change.msg} />
+      {closing && (
+        <ConfirmDialog {...CLOSE_PHONE}
+          onCancel={() => setClosing(false)}
+          onConfirm={() => {
+            setClosing(false);
+            send(false);
+          }} />
+      )}
     </div>
   );
 }

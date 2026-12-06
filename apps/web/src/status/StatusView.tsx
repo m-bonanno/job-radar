@@ -5,6 +5,7 @@ import {
   api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status, type StatusProblem,
   type UpdateStatus,
 } from '../api.ts';
+import { CopyButton } from '../components/CopyButton.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -12,7 +13,9 @@ import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
-import { aiLine, steps, telegramLine, updateStep, type StatusLine } from '../lib/statusPage.ts';
+import {
+  aiLine, allGoodFacts, RESTORE_GUIDE_URL, RESTORE_STEPS, speedLine, steps, telegramLine, updateStep, type StatusLine,
+} from '../lib/statusPage.ts';
 import { type InstallView, newerVersion, updateView } from '../lib/updates.ts';
 import { OpenFolder } from '../settings/DesktopApp.tsx';
 import { PlaceCheck } from './PlaceCheck.tsx';
@@ -92,7 +95,8 @@ function SourceRow({ s, busy, onPoll, go }: { s: SourceStatus; busy: boolean; on
         <span className="small">{label}</span>
       </div>
       {settings && (
-        // The label beside the name already says off or without its key: here the way to change it
+        // The label beside the name already says off or without its key: here the way to change it, the same words
+        // for every source (#248)
         <p className="small source-facts">
           <button type="button" className="link" onClick={() => go('settings', 'fonti')}>
             {state === 'off' ? 'Si accende in Impostazioni' : 'La chiave si mette in Impostazioni'}
@@ -177,7 +181,15 @@ export function Updates({ update, version }: { update: UpdateStatus; version: st
       {view.notes && (
         <p className="small"><a href={view.notes.url} target="_blank" rel="noreferrer">{view.notes.label}</a></p>
       )}
-      {view.command && <p className="small">Per aggiornare, dal terminale nella cartella di Job Radar: <code>{view.command}</code></p>}
+      {view.command && (
+        <div className="small">
+          <p className="small">Come aggiornare: apri il terminale nella cartella di Job Radar e scrivi questo comando.</p>
+          <span className="install-command">
+            <code>{view.command}</code>
+            <CopyButton text={view.command} label="Copia il comando" className="ghost" />
+          </span>
+        </div>
+      )}
       {view.download && (
         <p className="small">
           La nuova versione si scarica dalla <a href={view.download} target="_blank" rel="noreferrer">pagina delle versioni</a>.
@@ -275,6 +287,10 @@ export function StatusView(props: {
   // A newer version is a step too, but nothing is broken: «Tutto funziona» still shows with it
   const update = updateStep(newerVersion(status.update));
   const todo = update ? [...blocking, update] : blocking;
+  const telegram = telegramLine(status.telegram, profile);
+  const lastSearch = status.sources.filter((s) => s.enabled && s.lastRunAt).map((s) => s.lastRunAt!).sort().at(-1) ?? null;
+  const facts = allGoodFacts(lastSearch, ai, telegram.tone === 'good');
+  const speed = speedLine(status.llm.msPerPosting);
 
   return (
     <section className="status" aria-labelledby="status-title">
@@ -301,8 +317,13 @@ export function StatusView(props: {
         </div>
       )}
       {status.problems.length === 0 && blocking.length === 0 && ai !== 'down' && (
-        // The AI is a problem only after half an hour with postings waiting; until then its section says it
-        <p className="all-good"><span className="dot good" aria-hidden="true" /> Tutto funziona: fonti, AI e avvisi rispondono.</p>
+        // The AI is a problem only after half an hour with postings waiting; until then its section says it. As visible
+        // as a problem would be (#248): the answer most visits come for. Only the title is a live region: the facts
+        // line changes every 30 s («5 min fa», the AI at work) and would be read out each time
+        <div className="all-good">
+          <p className="all-good-title" role="status"><span className="dot good" aria-hidden="true" /> Tutto funziona</p>
+          {facts && <p className="small">{facts}</p>}
+        </div>
       )}
 
       <div className="status-grid">
@@ -361,12 +382,13 @@ export function StatusView(props: {
             {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}
             {ai !== 'setup' && (
               <>
-                <p className="small muted">
-                  {status.llm.msPerPosting !== null
-                    ? `Circa ${Math.max(1, Math.round(status.llm.msPerPosting / 1000))} secondi per annuncio.`
-                    : 'La velocità si vede dopo i primi annunci.'}
-                </p>
-                <button type="button" className="link small" onClick={() => go('settings', 'modello')}>Cambia modello in Impostazioni</button>
+                {/* Slow (over a minute a posting): said in amber, with the way to a lighter model (#248) */}
+                {speed.action ? <Line line={speed} go={go} /> : <p className="small muted">{speed.text}</p>}
+                {!speed.action && (
+                  <div>
+                    <button type="button" className="btn ghost" onClick={() => go('settings', 'modello')}>Cambia modello in Impostazioni</button>
+                  </div>
+                )}
               </>
             )}
             {status.cloudAi.length > 0 && (
@@ -385,7 +407,7 @@ export function StatusView(props: {
 
           <div className="section">
             <h3>Telegram</h3>
-            <Line line={telegramLine(status.telegram, profile)} go={go} />
+            <Line line={telegram} go={go} />
             {profile && notify && (notify.telegram ? (
               <>
                 <p className="small">
@@ -405,14 +427,19 @@ export function StatusView(props: {
             {status.telegram.buttonsNote && <p className="small mid">{status.telegram.buttonsNote}</p>}
           </div>
 
-          <div className="section">
+          <div className="section" id="copie">
             <h3>Copie di sicurezza</h3>
             <p className="small">
               {status.backup.lastAt
-                ? `Ultima copia: ${past(status.backup.lastAt)} · ${plural(status.backup.count, 'copia', 'copie')} in data/backups`
+                ? `Ultima copia: ${past(status.backup.lastAt)} · ${plural(status.backup.count, 'copia', 'copie')}, nella cartella dei dati (data/backups)`
                 : 'Ancora nessuna copia: la prima si fa poco dopo l\'avvio.'}
             </p>
             <p className="small muted">Ogni tanto copiale su una chiavetta: se il disco si rompe, restano quelle.</p>
+            {/* Going back to one (#248): the steps in a few words, the exact ones in the guide */}
+            <p className="small">
+              {RESTORE_STEPS} Segui la{' '}
+              <a href={RESTORE_GUIDE_URL} target="_blank" rel="noreferrer">guida al ripristino</a> (in inglese).
+            </p>
             {status.desktop && inAppWindow() && <OpenFolder folder="backups" />}
           </div>
 

@@ -7,7 +7,7 @@ import {
 import type { JobFacts, ListSort, QuickFilter } from '../../../shared/types.ts';
 import { filterMatches, quickCounts, type Filters } from '../../web/src/lib/matches.ts';
 
-// «Con indirizzo», «Azienda indicata», «Stipendio scritto», «Votati da te», «Da votare»: the rules
+// «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», «Con le tue stelle», «Senza stelle»: the rules
 // (shared/rules.ts), and the archive the server pages in SQL (listArchive), which must agree on every posting with
 // the lists of the web UI (lib/matches.ts, tested in apps/web/test/quick-filters.test.ts), in its order too
 
@@ -33,11 +33,16 @@ describe('the quick filter rules', () => {
   });
 
   it('counts the employer only when the posting names it', () => {
-    assert.ok(namesEmployer(employerOf({ company: 'Bar Centrale', facts: null })));
-    assert.ok(namesEmployer(employerOf({ company: 'Agenzia Lavoro Facile', facts: facts({ employer: 'Studio Dentistico Sorriso' }) })));
+    const title = 'Receptionist';
+    assert.ok(namesEmployer(employerOf({ company: 'Bar Centrale', facts: null, title })));
+    assert.ok(namesEmployer(employerOf({ company: 'Agenzia Lavoro Facile', facts: facts({ employer: 'Studio Dentistico Sorriso' }), title })));
     // A staffing agency that keeps it anonymous, or a description where the name should be
-    assert.ok(!namesEmployer(employerOf({ company: 'Adecco Italia Spa', facts: facts({ intermediary: true }) })));
-    assert.ok(!namesEmployer(employerOf({ company: 'Selezioni Orobiche', facts: facts({ employer: 'azienda attiva nel settore delle forniture' }) })));
+    assert.ok(!namesEmployer(employerOf({ company: 'Adecco Italia Spa', facts: facts({ intermediary: true }), title })));
+    assert.ok(!namesEmployer(employerOf({ company: 'Selezioni Orobiche', facts: facts({ employer: 'azienda attiva nel settore delle forniture' }), title })));
+    // A staffing agency the AI read as the employer (#232), unless the job is one of its own recruiters'
+    const signed = facts({ employer: 'Orizzonti ApL', intermediary: false });
+    assert.ok(!namesEmployer(employerOf({ company: 'Orizzonti ApL', facts: signed, title })));
+    assert.ok(namesEmployer(employerOf({ company: 'Orizzonti ApL', facts: signed, title: 'Recruiter' })));
   });
 
   it('counts as rated a posting with stars, and to rate a scored one without (a weak «no» alone is no stars)', () => {
@@ -84,14 +89,14 @@ describe('the quick filters in the archive', () => {
     const P = 'quick';
     let n = 0;
     const seed = (s: {
-      company: string; facts?: JobFacts; salary?: string; manual?: boolean; posting?: boolean;
+      company: string; title?: string; facts?: JobFacts; salary?: string; manual?: boolean; posting?: boolean;
       map?: { found: number; lat: number | null };
       /** «Ti piace?» (null: the weak «no» of «Non mi interessa» alone) */
       stars?: number | null;
       status?: 'error';
     }) => {
       const job = db.upsertJob({
-        source: 'freehire', sourceId: `q-${++n}`, title: `Receptionist ${n}`, company: s.company, location: 'Borgonuovo (XX)',
+        source: 'freehire', sourceId: `q-${++n}`, title: s.title ?? `Receptionist ${n}`, company: s.company, location: 'Borgonuovo (XX)',
         url: `https://example.com/q/${n}`, salary: s.salary,
       }).row;
       if (s.facts) db.saveFacts(job.id, s.facts, 3);
@@ -124,6 +129,10 @@ describe('the quick filters in the archive', () => {
       [seed({ company: 'Adecco Italia Spa', map: { found: 1, lat: 45.3 }, posting: true, facts: anonymous, salary: '10 €/ora', stars: 2 }),
         [true, false, true, true, false]],
       [seed({ company: 'Adecco Italia Spa', map: { found: 1, lat: 45.3 }, facts: anonymous, stars: null }), [false, false, false, false, true]],
+      // An agency the AI read as the employer (#232): the employer is not named; its own recruiter's job names it
+      [seed({ company: 'Orizzonti ApL', facts: facts({ employer: 'Orizzonti ApL', intermediary: false }) }), [false, false, false, false, true]],
+      [seed({ company: 'Orizzonti ApL', title: 'Recruiter junior', facts: facts({ employer: 'Orizzonti ApL', intermediary: false }) }),
+        [false, true, false, false, true]],
       // Looked up but not found, or found without a position: the town only
       [seed({ company: 'Bar Centrale', map: { found: 0, lat: null }, stars: 2 }), [false, true, false, true, false]],
       [seed({ company: 'Panificio Rossi', map: { found: 1, lat: null }, salary: 'RAL 25k' }), [false, true, true, false, true]],
@@ -141,6 +150,9 @@ describe('the quick filters in the archive', () => {
     for (const m of all) {
       assert.deepEqual(QUICK_FILTERS.map((k) => passesQuick(m, [k])), expected.get(m.jobId), m.company ?? '');
     }
+    // The card of the agency read as the employer: published by it, the employer not named
+    const agency = all.find((m) => m.company === 'Orizzonti ApL' && m.title.startsWith('Receptionist'));
+    assert.deepEqual([agency?.employer, agency?.publisher], [null, 'Orizzonti ApL']);
     for (const quick of SUBSETS) {
       const server = page(quick);
       const browser = filterMatches(all, filters({ bucket: 'hidden', quick }));
@@ -148,9 +160,9 @@ describe('the quick filters in the archive', () => {
       assert.equal(server.total, browser.list.length, quick.join(','));
       assert.deepEqual(server.quickCounts, quickCounts(all, filters({ bucket: 'hidden', quick })), quick.join(','));
     }
-    // «Da votare» counts what it would show even while «Votati da te» is on
-    assert.equal(page(['rated']).quickCounts.unrated, 4);
-    assert.equal(page(['employer', 'rated']).quickCounts.unrated, 2);
+    // «Senza stelle» counts what it would show even while «Con le tue stelle» is on
+    assert.equal(page(['rated']).quickCounts.unrated, 6);
+    assert.equal(page(['employer', 'rated']).quickCounts.unrated, 3);
     // The same order: by your stars, then as «Più adatti prima»
     const order = (list: { jobId: string }[]) => list.map((m) => m.jobId);
     for (const sort of ['score', 'stars'] as ListSort[]) {

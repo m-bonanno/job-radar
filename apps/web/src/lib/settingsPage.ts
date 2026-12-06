@@ -1,0 +1,159 @@
+import type { AppSettings, KeySearch, SettingSource, TelegramChat } from '../api.ts';
+import { timeAgo } from './format.ts';
+
+// Impostazioni's words that need more than a label (#248): where a key is set, plain words first and the file's name
+// as an aside; what removing each key costs, asked before it goes; how a key's last search went; the bot's name; who
+// a found chat is; whether the phone can come in; and what removing or promoting a person means. No DOM: tested in Node.
+
+/** The ending a key's words agree with: «la chiave» (a), «il token», «il canale» (o), «le chiavi» (e) */
+export type Ending = 'a' | 'o' | 'e';
+
+/** Saved in Job Radar (the .env file may have one too, behind it: 'both') */
+const inApp = (s: SettingSource) => s === 'app' || s === 'both';
+
+/**
+ * Where a key is set: «salvata in Job Radar», «presa dal file delle impostazioni (.env)», or both. One saved here
+ * over one in the file says so: taking it away goes back to the file's
+ */
+export function whereText(sources: SettingSource[], ending: Ending = 'a'): string {
+  if (sources.every((s) => s === 'env')) return `pres${ending} dal file delle impostazioni (.env)`;
+  if (sources.every((s) => s === 'both')) return `salvat${ending} in Job Radar, al posto di quell${ending} del file delle impostazioni (.env)`;
+  if (sources.every(inApp)) return `salvat${ending} in Job Radar`;
+  return `salvat${ending} in Job Radar e nel file delle impostazioni (.env)`;
+}
+
+/** Removing a key: the question with what it costs, the button that confirms it, and the message once done */
+export interface RemoveAsk {
+  question: string;
+  confirm: string;
+  done: string;
+  /** The words when the .env file has a key too: taking this one away goes back to that one, nothing stops */
+  envToo?: { question: string; done: string };
+}
+
+/**
+ * The words for taking away what a key's inputs hold in the app: when each of them has the .env file's behind it
+ * ('both'), that one comes back and nothing stops, so the cost the plain question names doesn't apply
+ */
+export function removeAsk(ask: RemoveAsk, sources: SettingSource[]): RemoveAsk {
+  const back = sources.some(inApp) && !sources.includes('app') && sources.every(Boolean);
+  return back && ask.envToo ? { ...ask, ...ask.envToo } : ask;
+}
+
+/** What each key costs when it goes («Togli», asked first): the token stops every profile's alerts */
+export const REMOVE: Record<'jooble' | 'adzuna' | 'brave' | 'token' | 'channel' | 'warnings', RemoveAsk> = {
+  token: {
+    question: 'Togliere il token? Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.',
+    confirm: 'Sì, togli il token', done: 'Token tolto: Telegram non manda più avvisi.',
+    envToo: {
+      question: 'Togliere il token salvato in Job Radar? Torna quello del file delle impostazioni (.env): gli avvisi arrivano dal suo bot.',
+      done: 'Token tolto: ora si usa quello del file delle impostazioni (.env).',
+    },
+  },
+  jooble: {
+    question: 'Togliere la chiave Jooble? Job Radar smette di cercare su Jooble.',
+    confirm: 'Sì, togli la chiave', done: 'Chiave Jooble tolta.',
+    envToo: {
+      question: 'Togliere la chiave Jooble salvata in Job Radar? Torna quella del file delle impostazioni (.env).',
+      done: 'Chiave Jooble tolta: ora si usa quella del file delle impostazioni (.env).',
+    },
+  },
+  adzuna: {
+    question: 'Togliere le chiavi Adzuna? Job Radar smette di cercare su Adzuna.',
+    confirm: 'Sì, togli le chiavi', done: 'Chiavi Adzuna tolte.',
+    envToo: {
+      question: 'Togliere le chiavi Adzuna salvate in Job Radar? Tornano quelle del file delle impostazioni (.env).',
+      done: 'Chiavi Adzuna tolte: ora si usano quelle del file delle impostazioni (.env).',
+    },
+  },
+  brave: {
+    question: 'Togliere la chiave Brave Search? Le aziende si cercano solo sul loro sito e su Wikipedia.',
+    confirm: 'Sì, togli la chiave', done: 'Chiave Brave Search tolta.',
+    envToo: {
+      question: 'Togliere la chiave Brave Search salvata in Job Radar? Torna quella del file delle impostazioni (.env).',
+      done: 'Chiave Brave Search tolta: ora si usa quella del file delle impostazioni (.env).',
+    },
+  },
+  channel: {
+    question: 'Togliere il canale? Gli avvisi dei profili senza una chat loro non arrivano più finché non scegli un altro canale.',
+    confirm: 'Sì, togli il canale', done: 'Canale tolto.',
+    envToo: {
+      question: 'Togliere il canale scelto in Job Radar? Torna quello del file delle impostazioni (.env).',
+      done: 'Canale tolto: ora si usa quello del file delle impostazioni (.env).',
+    },
+  },
+  warnings: {
+    question: 'Togliere la chat degli avvisi tecnici? I problemi si vedono solo nella pagina Stato.',
+    confirm: 'Sì, togli la chat', done: 'Chat degli avvisi tecnici tolta.',
+  },
+};
+
+/** A line under a key: its colour and words */
+export interface KeyNote {
+  tone: 'ok' | 'bad' | '';
+  text: string;
+}
+
+/** Saved, a source's key is tried at its next search (never a search just to try it: Adzuna allows 80 a day) */
+export const KEY_SAVED = 'Chiave salvata: la proverò alla prossima ricerca.';
+export const KEYS_SAVED = 'Chiavi salvate: le proverò alla prossima ricerca.';
+
+/**
+ * How the last search after the key went, under its line (null: none yet, or the source is off): «Jooble risponde»,
+ * or that it turned the key down
+ */
+export function keySearchNote(name: string, search: KeySearch | null, on: boolean, now = Date.now()): KeyNote | null {
+  if (!on || !search) return null;
+  if (search.ok) {
+    const ago = timeAgo(search.at, now);
+    return { tone: 'ok', text: `${name} risponde (ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}).` };
+  }
+  if (search.keyRefused) return { tone: 'bad', text: `${name} rifiuta la chiave: controlla di averla copiata intera.` };
+  return { tone: 'bad', text: `L'ultima ricerca su ${name} non è riuscita: i dettagli sono in Stato.` };
+}
+
+/** The bot token's line: the bot's name once Telegram told it, or that Telegram turned the token down */
+export function botNote(t: Pick<AppSettings['telegram'], 'bot' | 'botRefused'>): KeyNote | null {
+  if (t.bot) return { tone: 'ok', text: `Collegato al bot @${t.bot}` };
+  if (t.botRefused) return { tone: 'bad', text: 'Telegram rifiuta questo token: copialo di nuovo da @BotFather.' };
+  return null;
+}
+
+/** Said once a token is saved: checked with Telegram, or to be checked again when it answers */
+export const tokenSaved = (bot: string | null) =>
+  (bot ? `Collegato al bot @${bot}.` : 'Token salvato. Telegram ora non risponde: lo ricontrollo da solo tra poco.');
+
+const CHAT_KIND: Record<string, string> = { channel: 'canale', private: 'chat privata' };
+
+/** A chat the bot found, as people know it: «Mario (chat privata)», «Offerte di lavoro (canale)», never its number */
+export const chatLabel = (c: Pick<TelegramChat, 'title' | 'type'>) => `${c.title} (${CHAT_KIND[c.type] ?? 'gruppo'})`;
+
+/** «Dal telefono»: whether a phone on the same Wi-Fi can open Job Radar now */
+export function phoneAccessLine(open: boolean): { tone: 'good' | ''; text: string } {
+  return open
+    ? { tone: 'good', text: 'Accesso dal telefono: aperto, sullo stesso Wi-Fi.' }
+    : { tone: '', text: 'Accesso dal telefono sullo stesso Wi-Fi: chiuso.' };
+}
+
+/** Closing the phone's way in, asked first */
+export const CLOSE_PHONE = {
+  title: 'Chiudere l\'accesso dal telefono?',
+  text: 'Il telefono non potrà più aprire Job Radar finché non lo riapri. Job Radar si riavvia per qualche secondo.',
+  confirm: 'Chiudi l\'accesso', cancel: 'Annulla',
+};
+
+/** The guide's Tailscale steps in a few Italian words (the guide itself is in English) */
+export const TAILSCALE_STEPS = [
+  'Installa Tailscale, gratuito per uso personale, su questo computer e sul telefono, con lo stesso account.',
+  'Sul computer, con «tailscale serve», dai a Job Radar un indirizzo sicuro (HTTPS) che finisce con .ts.net.',
+  'Scrivi quell\'indirizzo nel file delle impostazioni (ALLOWED_HOSTS nel file .env) e scegli la password per entrare.',
+  'Sul telefono apri quell\'indirizzo, scrivi la password e, dal menu del browser, aggiungilo alla schermata Home.',
+];
+
+/** Removing a person, said before: who can't come in any more, and what happens to their profiles */
+export const removePersonText = (name: string) =>
+  `${name} non potrà più entrare. I suoi profili restano e li vedi tu; se usavano l'AI su internet tornano all'AI di questo computer.`;
+
+/** Making a person one who manages Job Radar, said before */
+export const promoteText = (name: string) =>
+  `${name} potrà gestire Job Radar come te: vedrà Impostazioni e Stato e potrà cambiare le chiavi e le persone.`;
