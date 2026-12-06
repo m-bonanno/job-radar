@@ -181,7 +181,7 @@ export function offMessage(from: number, to: number): string {
  * in the technical warnings chat (`installerTold`), else the person is asked to tell them
  */
 export function stoppedMessage(ago: string, installerTold: boolean): string {
-  return `⚠️ Il radar è fermo da ${ago}: ${installerTold ? "chi l'ha installato è stato avvisato." : "avvisa chi l'ha installato."}`;
+  return `⚠️ Il radar è fermo da ${ago}: ${installerTold ? "chi gestisce Job Radar è stato avvisato." : "avvisa chi gestisce Job Radar."}`;
 }
 
 /**

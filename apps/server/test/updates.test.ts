@@ -286,7 +286,7 @@ describe('telling it on Telegram', () => {
     if (typeof p === 'string') throw new Error(p);
     saveProfile(p);
     await found('v1.3.0');
-    const LINE = '🆕 È disponibile Job Radar 1.3.0: la pagina Stato dice a chi l\'ha installato come aggiornarlo.';
+    const LINE = '🆕 È disponibile Job Radar 1.3.0: la pagina Stato dice a chi gestisce Job Radar come aggiornarlo.';
 
     const before = sent.length;
     await sendWeekly(monday);
