@@ -70,9 +70,10 @@ const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natu
 
 /**
  * Lookups made with an older method are done again (v2 could pick a far-away branch; v3 picked one of a chain's
- * branches in the town)
+ * branches in the town; v4 could take an office in another town of the same province, and a network's offices with
+ * different names for one place, #232)
  */
-export const LOOKUP_VERSION = 4;
+export const LOOKUP_VERSION = 5;
 /** Hits with the same name further apart than this (km) are a chain's branches, not one place */
 const ONE_SITE_KM = 1;
 /** A business found by name alone must be this close to the job's town or district centre (km) */
@@ -81,23 +82,51 @@ const NEAR_AREA_KM = 6;
 /** Same name on the map, legal forms and filler words aside ("EuroSpin" and "Eurospin") */
 const mapName = (name: string) => normalize(name).split(' ').filter((t) => !NOISE.has(t)).join(' ');
 
+/** The towns a hit's address details name it in (city, town, village, municipality), normalized */
+const townsOf = (h: NominatimHit) => {
+  const a = h.address ?? {};
+  return [a.city, a.town, a.village, a.municipality].filter((t): t is string => Boolean(t)).map(normalize);
+};
+
 /**
- * Nominatim searches: "<company>, <town>", then the name alone around the job's town (a business
- * listed with another town or none); throws when the service doesn't answer properly (not cached then).
- * A chain (branches of the same name over 1 km apart in the town) is `several`: no one place is the workplace.
+ * The employer's place among the hits of "<company>, <town>" (#232). Only hits in the job's town count: its address
+ * details name the town, or it is within NEAR_AREA_KM of the town's centre (`area`). «Gabetti, Perugia» also
+ * finds «Gabetti Todi», in the province of Perugia: not the workplace. The first one left is the place; it is a
+ * chain (`several`: no one place is the workplace) when another one over ONE_SITE_KM away has its name, or names
+ * the employer ("Gabetti Todi" and "Gabetti Perugia Centro" are one network's offices). Undefined: none in the town.
+ */
+export function pickInTown(
+  company: string, where: string, area: Coords | null, hits: NominatimHit[],
+): { hit: NominatimHit; several: boolean } | undefined {
+  const town = normalize(where);
+  const inTown = (h: NominatimHit) => {
+    if (townsOf(h).includes(town)) return true;
+    const c = coordsOf(h);
+    return area !== null && c !== null && haversineKm(c, area) <= NEAR_AREA_KM;
+  };
+  const ok = hits.filter((h) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where) && inTown(h));
+  const hit = ok[0];
+  if (!hit) return undefined;
+  const at = coordsOf(hit);
+  const employer = mapName(company);
+  const ofNetwork = (h: NominatimHit) => mapName(h.name!) === mapName(hit.name!)
+    || (employer.length >= 4 && ` ${mapName(h.name!)} `.includes(` ${employer} `) && ` ${mapName(hit.name!)} `.includes(` ${employer} `));
+  const several = at !== null && ok.some((h) => {
+    const c = coordsOf(h);
+    return c !== null && ofNetwork(h) && haversineKm(at, c) > ONE_SITE_KM;
+  });
+  return { hit, several };
+}
+
+/**
+ * Nominatim searches: "<company>, <town>" (only the hits in the town: pickInTown), then the name alone around the
+ * job's town (a business listed with another town or none); throws when the service doesn't answer properly (not
+ * cached then).
  */
 async function lookup(company: string, where: string, area: Coords | null, priority: MapPriority): Promise<{ hit: NominatimHit; several: boolean } | undefined> {
   const ok = (h: NominatimHit) => h.name && !NOT_A_BUSINESS.has(h.category ?? '') && sameName(company, h.name, where);
-  const hits = (await nominatim(`${company}, ${where}`, 10, undefined, priority)).filter(ok);
-  const hit = hits[0];
-  if (hit) {
-    const at = coordsOf(hit);
-    const several = at !== null && hits.some((h) => {
-      const c = coordsOf(h);
-      return c !== null && mapName(h.name!) === mapName(hit.name!) && haversineKm(at, c) > ONE_SITE_KM;
-    });
-    return { hit, several };
-  }
+  const found = pickInTown(company, where, area, await nominatim(`${company}, ${where}`, 10, undefined, priority, true));
+  if (found) return found;
   // By name alone only near the job's area, and only when it is one place: a chain with several
   // shops would be a guess
   if (!area) return undefined;

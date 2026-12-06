@@ -80,7 +80,12 @@ the background, scored matches from 50 get their door-to-door minutes with those
 
 1. **manual**: an address the user typed on the job;
 2. **company**: the company on OpenStreetMap, when it has one place in the town (not a chain's branches, and not
-   staffing agencies: their office isn't the workplace);
+   staffing agencies: their office isn't the workplace). Only an office in the town the posting names counts: the
+   map's address details name that town, or it is within 6 km of its centre. «Gabetti, Perugia» also finds an office
+   in Todi, in the province of Perugia, which is not the workplace (#232). Offices named like the employer over 1 km
+   apart («Gabetti Todi», «Gabetti Perugia Centro») are a network: no one place, so «circa … fino al centro»
+   (`pickInTown` in `company.ts`). Changing this bumps `LOOKUP_VERSION`, so stored lookups are done again in the
+   background;
 3. **posting**: an address written in the posting (its text, and the original page unless it is LinkedIn), picked
    by the LLM but kept only when it appears word for word in the text;
 4. **branch**: the employer's shop on OpenStreetMap nearest the district or village of the area the posting names
