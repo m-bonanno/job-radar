@@ -1,5 +1,5 @@
-import { BENEFITS, CONTRACT_KINDS, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
-import type { JobFacts, PayAmount } from '../../../shared/types.ts';
+import { BENEFITS, CONTRACT_KINDS, LANGUAGE_LEVELS, LANGUAGES, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
+import type { JobFacts, Language, LanguageNeed, PayAmount } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { askJson } from './scorer.ts';
 
@@ -19,6 +19,12 @@ when the posting doesn't say something, use null (or an empty list).
 - weeklyHours: hours per week when stated (e.g. "part-time 24 ore" → 24).
 - workMode: sede (on site), ibrido (hybrid) or remoto (fully remote), only when stated.
 - experienceYears: minimum years of experience asked ("esperienza di almeno 2 anni" → 2, "anche senza esperienza" → 0).
+- languages: the languages the posting asks the candidate to speak or write (Italian too, when it asks for it), each
+  once, in the posting's order; empty when it asks for none (a posting written in English asks for English only when it
+  says so). lang: one of ${LANGUAGES.join(', ')} (other languages left out). level: base (A1-A2, "scolastico", basic),
+  buono (B1-B2, "buono", "discreto", good), ottimo (C1-C2, "fluente", "ottimo", "avanzato", fluent, advanced),
+  madrelingua (native), null when not said. plus: true when it is only welcome ("gradito", "preferibile", "è un plus",
+  nice to have), false when required.
 - benefits: perks the posting names word for word, mapped to the allowed list. Each must be written in the posting:
   "Buoni pasto" is not "Mensa"; a bonus counts only when the posting mentions a bonus or prize. When unsure, leave it out.
 - employer: the name of the business that will hire, only as written in the description. The Company field can be a
@@ -34,9 +40,9 @@ Reply with JSON only.`;
 
 /**
  * Facts read with an older prompt are read again (2-3: employer, intermediary; 4: the contract, which the grammar
- * turned from "a tempo indeterminato" into the only value starting with "a", "apprendistato")
+ * turned from "a tempo indeterminato" into the only value starting with "a", "apprendistato"; 5: the languages, #212)
  */
-export const FACTS_VERSION = 4;
+export const FACTS_VERSION = 5;
 
 const nullable = (schema: object) => ({ anyOf: [schema, { type: 'null' }] });
 
@@ -59,14 +65,27 @@ const SCHEMA = {
     weeklyHours: nullable({ type: 'integer', minimum: 1, maximum: 48 }),
     workMode: nullable({ type: 'string', enum: WORK_MODES }),
     experienceYears: nullable({ type: 'integer', minimum: 0, maximum: 20 }),
+    languages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          lang: { type: 'string', enum: LANGUAGES },
+          level: nullable({ type: 'string', enum: LANGUAGE_LEVELS }),
+          plus: { type: 'boolean' },
+        },
+        required: ['lang', 'level', 'plus'],
+      },
+      maxItems: 4,
+    },
     benefits: { type: 'array', items: { type: 'string', enum: BENEFITS }, maxItems: 6 },
     employer: nullable({ type: 'string', maxLength: 80 }),
     employerAbout: nullable({ type: 'string', maxLength: 100 }),
     intermediary: nullable({ type: 'boolean' }),
   },
   required: [
-    'pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'benefits', 'employer', 'employerAbout',
-    'intermediary',
+    'pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'languages', 'benefits', 'employer',
+    'employerAbout', 'intermediary',
   ],
 };
 
@@ -106,6 +125,38 @@ const BENEFIT_EVIDENCE: Record<(typeof BENEFITS)[number], RegExp> = {
   'Smart working': /smart[\s-]*working|lavoro agile|da remoto|ibrid/i,
 };
 
+/** Words that must appear in the posting for a language to count (small models add English to many postings) */
+const LANGUAGE_EVIDENCE: Record<Language, RegExp> = {
+  it: /italian/i,
+  en: /ingles|english/i,
+  de: /tedesc|german|deutsch/i,
+  fr: /frances|french|fran[cç]ais/i,
+  es: /spagnol|spanish|espa[nñ]ol|castellan/i,
+  pt: /portoghes|portugu/i,
+  nl: /oland|dutch|nederland|fiamming/i,
+  ru: /russ/i,
+  zh: /cines|chinese|mandarin/i,
+  ar: /arab/i,
+};
+
+/** The languages asked: each once, from the list, written in the posting */
+function cleanLanguages(raw: unknown, text: string): LanguageNeed[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<Language>();
+  const out: LanguageNeed[] = [];
+  for (const item of raw as Partial<LanguageNeed>[]) {
+    const lang = item?.lang;
+    if (!lang || !LANGUAGES.includes(lang) || seen.has(lang) || !LANGUAGE_EVIDENCE[lang].test(text)) continue;
+    seen.add(lang);
+    out.push({
+      lang,
+      level: item.level && LANGUAGE_LEVELS.includes(item.level) ? item.level : null,
+      plus: item.plus === true,
+    });
+  }
+  return out.slice(0, 4);
+}
+
 /**
  * Words that must appear in the posting for a contract type to count: the grammar forces one of the listed values
  * once the model starts writing, so "a tempo indeterminato" came out as "apprendistato" (and an apprenticeship is
@@ -135,6 +186,7 @@ export function cleanFacts(raw: Partial<JobFacts>, text: string, company?: strin
     weeklyHours: int(raw.weeklyHours, 1, 48),
     workMode: pick(raw.workMode, WORK_MODES),
     experienceYears: int(raw.experienceYears, 0, 20),
+    languages: cleanLanguages(raw.languages, text),
     benefits: [...new Set(raw.benefits ?? [])].filter(
       (b) => (BENEFITS as readonly string[]).includes(b) && BENEFIT_EVIDENCE[b as (typeof BENEFITS)[number]].test(text),
     ),

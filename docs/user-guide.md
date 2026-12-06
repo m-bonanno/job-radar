@@ -110,9 +110,12 @@ on turns the other off. Each shows how many postings it would keep. They work in
 reasons. After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
 sede» (what the posting says; a job the source lists as remote is «Da remoto» even when the posting names an office,
 unless it says hybrid), «Italia» or «Estero · Spagna» (a foreign country the place names, anywhere; for a remote job
-also «Italia», «Europa» or «Tutto il mondo»: an Italian town needs no tag), and «Annuncio in inglese» (or in German,
-French or Spanish) when the posting is written in it, a hint that the job needs it. Each explains itself on hover;
-«Dettagli» lists them as «Dove», «Paese» and «Lingua dell'annuncio». It stays short: the roles the AI matched are written under the title only when the title doesn't say them
+also «Italia», «Europa» or «Tutto il mondo»: an Italian town needs no tag), the languages the posting asks for, as the
+local AI reads them («Inglese ottimo», «Francese richiesto», «Tedesco gradito»: the required ones first, two at most;
+Italian only on a posting written in another language), and «Annuncio in inglese» (or in German, French or Spanish)
+when the posting is written in a language it doesn't already ask for, a hint that the job needs it. Each explains
+itself on hover, with the level («ottimo (C1-C2, fluente)»); «Dettagli» lists them as «Dove», «Paese», «Lingue
+richieste» and «Lingua dell'annuncio». It stays short: the roles the AI matched are written under the title only when the title doesn't say them
 already (all of them are in «Dettagli»); the pay is one figure, the take-home estimate when there is one («~1.420
 €/mese netti»), with the gross pay in its tooltip and in «Dettagli»; «Affidabile» or «Azienda non indicata» sits by
 the source and the date; the stars share the line of the buttons. Its buttons: «Salva», «Non mi interessa» (or put it back), and «Ho inviato la candidatura» once saved or

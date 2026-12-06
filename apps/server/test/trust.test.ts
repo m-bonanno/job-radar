@@ -264,6 +264,23 @@ describe('the contract the facts reader returns', () => {
   });
 });
 
+describe('the languages the facts reader returns (#212)', () => {
+  const languages = (value: unknown, text: string) => cleanFacts({ languages: value as never }, text).languages;
+  it('keeps the ones from the list written in the posting, each once, with their level and whether only welcome', () => {
+    const text = 'Requisiti: inglese fluente (C1), ottima conoscenza del tedesco gradita.';
+    assert.deepEqual(languages([
+      { lang: 'en', level: 'ottimo', plus: false },
+      { lang: 'de', level: 'ottimo', plus: true },
+      // Not written: small models add English or French to many postings
+      { lang: 'fr', level: null, plus: false },
+      { lang: 'en', level: 'base', plus: true },
+    ], text), [{ lang: 'en', level: 'ottimo', plus: false }, { lang: 'de', level: 'ottimo', plus: true }]);
+    assert.deepEqual(languages([{ lang: 'es', level: 'fluent', plus: 'yes' }], 'Spagnolo richiesto.'), [{ lang: 'es', level: null, plus: false }]);
+    assert.deepEqual(languages([{ lang: 'xx', level: null, plus: false }], 'Lingua xx'), []);
+    assert.deepEqual(languages(undefined, 'Inglese fluente.'), []);
+  });
+});
+
 describe('who the employer is (about.ts)', () => {
   it('drops job pages from the web search', () => {
     const r = (title: string, url: string, snippet = '') => ({ title, url, snippet });

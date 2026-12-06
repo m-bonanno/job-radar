@@ -166,11 +166,15 @@ for (const item of items) {
 }
 
 // ---- the facts reader -------------------------------------------------------------------
-/** A text field matches when one contains the other (case aside); the rest must be equal */
+/** A text field matches when one contains the other (case aside); a list matches in any order; the rest must be equal */
 function sameFact(want: unknown, got: unknown): boolean {
   if (typeof want === 'string' && typeof got === 'string') {
     const [a, b] = [want.toLowerCase(), got.toLowerCase()];
     return a.includes(b) || b.includes(a);
+  }
+  if (Array.isArray(want) && Array.isArray(got)) {
+    const sorted = (list: unknown[]) => list.map((x) => JSON.stringify(x)).sort().join();
+    return sorted(want) === sorted(got);
   }
   return want === got || (want === null && got === undefined);
 }

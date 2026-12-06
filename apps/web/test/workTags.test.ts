@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { placeText, workTags } from '../src/lib/workTags.ts';
+import { languageTag, placeText, workTags } from '../src/lib/workTags.ts';
+import type { JobFacts, LanguageNeed } from '../src/api.ts';
 
 // The fixed tags of a card (#212): how the job is done, Italy or abroad, the posting's language
 
@@ -20,6 +21,32 @@ describe('the tags on a card', () => {
     assert.equal(text('Italia'), 'Italia');
     assert.equal(text('Europa'), 'Europa');
     assert.equal(text('Tutto il mondo'), 'Tutto il mondo');
+  });
+
+  it('name the languages asked, the required ones first, two on a card and all in «Dettagli»', () => {
+    const languages: LanguageNeed[] = [
+      { lang: 'de', level: 'ottimo', plus: true },
+      { lang: 'en', level: 'ottimo', plus: false },
+      { lang: 'fr', level: null, plus: false },
+    ];
+    const facts = { languages } as JobFacts;
+    const card = workTags({ workMode: null, country: null, language: null, facts });
+    assert.deepEqual(card.map((t) => t.text), ['Inglese ottimo', 'Francese richiesto']);
+    assert.deepEqual(workTags({ workMode: null, country: null, language: null, facts }, true).map((t) => t.text),
+      ['Inglese ottimo', 'Francese richiesto', 'Tedesco gradito']);
+    assert.equal(languageTag(languages[0]!).tip, 'Gradito, non obbligatorio: tedesco, livello ottimo (C1-C2, fluente).');
+    assert.equal(languageTag(languages[2]!).tip, "Richiesto dall'annuncio: francese.");
+  });
+
+  it('say the posting\'s language only when it is not asked already, and Italian only on a posting in another language', () => {
+    const en = { languages: [{ lang: 'en', level: 'buono', plus: false }] } as JobFacts;
+    assert.deepEqual(workTags({ workMode: null, country: null, language: 'en', facts: en }).map((t) => t.text), ['Inglese buono']);
+    const it = { languages: [{ lang: 'it', level: 'madrelingua', plus: false }] } as JobFacts;
+    assert.deepEqual(workTags({ workMode: null, country: null, language: null, facts: it }), []);
+    assert.deepEqual(workTags({ workMode: null, country: 'Spagna', language: 'en', facts: it }).map((t) => t.text),
+      ['Estero · Spagna', 'Italiano madrelingua', 'Annuncio in inglese']);
+    // Facts read before the languages were: nothing to say about them
+    assert.deepEqual(workTags({ workMode: null, country: null, language: null, facts: {} as JobFacts }), []);
   });
 
   it('leave out of the place what the tags already say', () => {
