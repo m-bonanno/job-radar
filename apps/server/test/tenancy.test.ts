@@ -133,8 +133,8 @@ const OTHER_ROUTES: Record<string, string> = {
   'POST /api/auth/first-user': 'signing in', 'POST /api/auth/sign-out': 'signing in', 'PUT /api/auth/pin': 'one\'s own PIN',
   'GET /api/users': 'admins only', 'POST /api/users': 'admins only', 'PUT /api/users/:id': 'admins only',
   'DELETE /api/users/:id': 'admins only',
-  'GET /api/household-ai': 'admins only: the household\'s key, and every profile by name as in «Persone»',
-  'PUT /api/household-ai': 'admins only', 'DELETE /api/household-ai': 'admins only',
+  'GET /api/household-ai': 'admins only: the household\'s keys, and every profile by name as in «Persone»',
+  'PUT /api/household-ai': 'admins only', 'DELETE /api/household-ai/:provider': 'admins only',
   'PUT /api/household-ai/profiles/:profileId': 'admins only: whether any profile may use the household\'s key',
 };
 

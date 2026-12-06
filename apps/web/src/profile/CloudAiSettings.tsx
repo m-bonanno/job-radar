@@ -8,8 +8,8 @@ import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, P
 
 /**
  * Profilo, «Quale AI usa»: the AI on this computer (the default) or one on the internet, Claude or DeepSeek (#187),
- * with the person's own key or the household's (Anthropic's) when an admin lets the profile use it, after a warning
- * that the CV and the postings go to that company. Saved on its own, apart from «Salva».
+ * with the person's own key or the household's for that company when an admin set one and lets the profile use it,
+ * after a warning that the CV and the postings go to that company. Saved on its own, apart from «Salva».
  */
 export function CloudAiSettings({ profileId, name }: { profileId: string; name: string }) {
   const [view, setView] = useState<ProfileAi>();
@@ -78,8 +78,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   if (!view) return <p className="hint">Caricamento…</p>;
   const cloud = view.cloud;
   const ownKey = cloud?.keyFrom !== 'household';
-  // The household's key is Anthropic's: offered only with Claude
-  const householdOffered = view.household && provider === 'anthropic';
+  // The household's key for the company being chosen, when there is one for this profile
+  const householdOffered = view.household.includes(provider);
   // Turning it on with the household's key: no key to paste
   const household = form === 'on' && householdOffered && withHousehold;
   const company = PROVIDER[provider];
@@ -115,7 +115,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                 onChange={(e) => choose(cloud.provider, e.target.value)}>
                 {modelOptions(cloud.provider).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
-              {ownKey && view.household && cloud.provider === 'anthropic' && (
+              {ownKey && view.household.includes(cloud.provider) && (
                 <button type="button" className="btn" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</button>
               )}
               <button type="button" className="btn" onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</button>

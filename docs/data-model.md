@@ -488,19 +488,19 @@ AI on this computer, and go with the profile.
 
 ### `household_ai`
 
-The household's key for the AI on the internet, set by an admin in Impostazioni → «AI su internet» (#133). Deleted,
-the profiles that used it go back to the AI on this computer.
+The household's keys for the AI on the internet, one for each company, set by an admin in Impostazioni → «AI su
+internet» (#133, #187). Deleted, the profiles that used it go back to the AI on this computer.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `provider` | TEXT, primary key | Whose AI the key is for: `anthropic` (Claude) |
+| `provider` | TEXT, primary key | Whose AI the key is for: `anthropic` (Claude) or `deepseek` |
 | `key_sealed` | TEXT, not null | The key, sealed as in `profile_ai`; never sent to the browser |
 | `key_hint` | TEXT, not null | Its last 4 characters, shown in Impostazioni and in the Profilo of the profiles that use it |
 | `updated_at` | TEXT, not null | When it was last set |
 
 ### `household_ai_grants`
 
-The profiles an admin lets use the household's key. Allowed is not chosen: each profile still chooses it in Profilo.
+The profiles an admin lets use the household's keys (one leave for both). Allowed is not chosen: each profile still chooses in Profilo.
 Taken away, a profile that used it goes back to the AI on this computer.
 
 | Column | Type | Meaning |
