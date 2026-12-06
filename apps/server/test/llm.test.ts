@@ -173,10 +173,12 @@ describe('asking again after a bad answer', () => {
     await scoreJob(job({ facts: JSON.stringify({ workMode: 'ibrido' }) }), profile, 'check', 'Distance: ~5 km.', 'CV');
     await scoreJob(job({}), profile, 'check', 'Distance: ~5 km.', 'CV');
     const posting = (i: number) => asked[i]!.messages[1]!.content.split('JOB POSTING\n')[1]!.split('\n<posting>')[0];
-    assert.equal(posting(0), 'Work mode: fully remote (the job is done from home).\nDistance: ~130 km.');
+    // A remote job's distance is to the company's office: left out, it can't read as a commute
+    assert.equal(posting(0), 'Work mode: fully remote (the job is done from home: no commute, wherever the company is).');
     assert.equal(posting(1), 'Work mode: hybrid (partly from home, partly at the office).\nDistance: ~5 km.');
     assert.equal(posting(2), 'Distance: ~5 km.');
     // Reasons speak for the fit; a gap is only a red flag
     assert.match(asked[0]!.messages[0]!.content, /Example red flag: "Manca la patente C richiesta"/);
+    assert.match(asked[0]!.messages[0]!.content, /with no problem, leave it empty/);
   });
 });

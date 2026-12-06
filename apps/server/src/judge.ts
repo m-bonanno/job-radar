@@ -180,6 +180,13 @@ export function claimsNotFound(note: string): boolean {
 }
 
 /**
+ * A red flag that takes itself back: «I turni serali potrebbero pesare, sebbene non siano turni notturni», «inglese
+ * forse insufficiente, sebbene non richiesto». Shown as a warning, it says the opposite of what it means (#216)
+ */
+const SELF_DENIED = /\b(?:sebbene|benché)\s[^.]{0,60}?\bnon\s+(?:l[oaie]\s+)?(?:sia|siano|è|sono|risult\p{L}*|esplicitat\p{L}*|richiest\p{L}*|indicat\p{L}*|menzionat\p{L}*|propriamente|tecnicamente)(?!\p{L})/iu;
+export const takesItselfBack = (flag: string): boolean => SELF_DENIED.test(flag);
+
+/**
  * "il candidato", "della candidata", "al/alla candidato/a"…: preposition (or article) and the word; not the
  * posting's "candidato ideale", which is not the person
  */
@@ -204,7 +211,8 @@ export function nameTheCandidate(text: string, firstName: string): string {
 
 /**
  * The model's notes without what it must not write: "not found on the map / online / in other postings"
- * (trust notes and red flags), an excerpt as a red flag; and the profile's first name instead of "il candidato".
+ * (trust notes and red flags), an excerpt or a red flag that takes itself back; and the profile's first name instead
+ * of "il candidato".
  */
 export function scrubNotes(score: Score, name: string): Score {
   const firstName = name.trim().split(/\s+/)[0] ?? '';
@@ -212,7 +220,7 @@ export function scrubNotes(score: Score, name: string): Score {
   return {
     ...score,
     reasons: fix(score.reasons),
-    redFlags: fix(score.redFlags.filter((f) => !claimsNotFound(f) && !/estratt/i.test(f))),
+    redFlags: fix(score.redFlags.filter((f) => !claimsNotFound(f) && !/estratt/i.test(f) && !takesItselfBack(f))),
     trustNotes: fix(score.trustNotes.filter((n) => !claimsNotFound(n))),
   };
 }

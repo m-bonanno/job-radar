@@ -113,7 +113,7 @@ const LINT: { name: string; re: RegExp; in: Part[] }[] = [
   { name: 'estratto', re: /estratt/i, in: ['redFlags'] },
   // A gap is a problem, never a reason (shown with a tick next to the same gap as a warning)
   { name: 'mancanza tra i motivi', in: ['reasons'],
-    re: /^\s*(?:manca(?:no)?|non (?:ha|possiede))\b|\bnon (?:corrispond|coincid|soddisf|possied)\w*/i },
+    re: /^\s*(?:\p{Lu}\p{Ll}+\s+)?(?:manca(?:no)?|non (?:ha|possiede))\b|\bnon (?:corrispond|coincid|soddisf)\w*/iu },
 ];
 
 /** What the AI wrote that it must not: the global rules and the item's own */

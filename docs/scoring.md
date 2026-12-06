@@ -137,8 +137,10 @@ them from there.
 - rate the **fit** on the whole scale (85-100 only when the experience covers the core duties almost exactly),
   writing reasons and problems first and the score that follows from them; prefer the priority-1 track (an equal
   fit in another track scores 5-10 less); be strict on hard requirements without inventing any;
-- keep **reasons** for what speaks for the fit (the card shows them with a tick) and every gap, missing requirement
-  or doubt in **redFlags** (shown as a warning), never the same point in both;
+- keep **reasons** for what speaks for the fit (the card shows them with a tick); a missing requirement or a mismatch
+  is only a **redFlag** (shown as a warning), and red flags are only real problems with what the posting states
+  (none when there are none), never the same point in both; a language, licence, sector or schedule the posting
+  doesn't ask for is no gap;
 - give **20 or less** for: public-sector transfers («mobilità») and public competitions needing what the CV lacks,
   postings reserved to «categorie protette» unless the profile qualifies, a required degree, register, licence or
   certification the CV doesn't show, a role far above the experience, an apprenticeship at 30 or older without
@@ -161,7 +163,7 @@ them from there.
 **The user message** holds the profile (area, reachable and not reachable places, age range and NASpI when given,
 hours, shifts, how they travel, languages, tracks, notes), the CV text (first 6000 characters), the company check
 and contact line, the work mode when known (remote, hybrid or on site: `workModeOf` in `workTags.ts`, the same
-as the card's tag), the distance, and the posting (title, company, place, contract, salary, description up to 5000
+as the card's tag), the distance (none for a fully remote job: it would be to the company's office), and the posting (title, company, place, contract, salary, description up to 5000
 characters). Text written by others is defused first (`quoted()`): lines that imitate the prompt's own sections or
 tags lose their power.
 
@@ -241,8 +243,8 @@ After the answer, `applyRules`:
   postings show it: a job site's cut text alone may have left out the name). An excerpt alone only stops it from
   being «Affidabile».
 - The notes a rule replaces are dropped, so what the user reads doesn't contradict itself. Notes that a small model
-  writes despite the prompt ("not found on the map", "no website") are removed, and «il candidato» becomes the
-  person's name.
+  writes despite the prompt ("not found on the map", "no website", or a red flag that takes itself back: «turni
+  serali, sebbene non siano notturni») are removed, and «il candidato» becomes the person's name.
 
 «Sospetto» (trust below 40) is kept for real warning signs: a fee to pay, commission-only pay, text aimed at the AI,
 or such a publisher.
