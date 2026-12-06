@@ -313,29 +313,30 @@ let startedAt = Date.now();
 /**
  * Since when alerts stopped entirely (ms), or null: no enabled source had a working search for a day (and
  * Job Radar has been running for a while, so it isn't only the time it was off), or the AI hasn't answered
- * for 2 hours. A source that never worked doesn't count: that is an install not finished yet.
+ * for 2 hours. A source that never worked doesn't count, nor an AI still to install (`setup`, aiSetup: there were
+ * no alerts to stop, #225): that is an install not finished yet.
  */
 export function stoppedSince(
   all: Pick<Source, 'id' | 'enabled'>[], rows: Pick<SourceStatusRow, 'source' | 'last_ok_at'>[], llmDown: number | null,
-  now = Date.now(), runningSince = startedAt,
+  now = Date.now(), runningSince = startedAt, setup: AiSetup | null = null,
 ): number | null {
   const on = new Set(all.filter((s) => s.enabled()).map((s) => s.id));
   const oks = rows.filter((r) => on.has(r.source) && r.last_ok_at).map((r) => Date.parse(r.last_ok_at!));
   const since: number[] = [];
   const lastOk = oks.length ? Math.max(...oks) : null;
   if (lastOk !== null && now - lastOk > STOP_SOURCES_MS && now - runningSince > START_GRACE_MS) since.push(lastOk);
-  if (llmDown !== null && now - llmDown > STOP_LLM_MS) since.push(llmDown);
+  if (llmDown !== null && !setup && now - llmDown > STOP_LLM_MS) since.push(llmDown);
   return since.length ? Math.min(...since) : null;
 }
 
-const stopped = (now: number) => stoppedSince(sources, sourceStatuses(), llmDownSince(), now);
+const stopped = async (now: number) => stoppedSince(sources, sourceStatuses(), llmDownSince(), now, startedAt, await aiSetup());
 
 /**
  * The job seeker's one line when alerts stop, once per stop on each channel (none where the technical warnings
  * already go: they have the details); forgotten when the radar works again, so the next stop is told too
  */
 export async function tellStopped(now = Date.now()): Promise<void> {
-  const since = stopped(now);
+  const since = await stopped(now);
   if (since === null) {
     for (const p of listProfiles()) if (getSetting(profileKey('stoppedTold', p.id))) setSetting(profileKey('stoppedTold', p.id), '');
     return;
@@ -372,7 +373,7 @@ export async function sendWeekly(now = new Date()): Promise<void> {
     const since = new Date(now.getTime() - 7 * 24 * HOUR).toISOString();
     const w = weekStats(profile.id, since, profile.notify.minScore, TRUST_MIN);
     const due = followUpsDue(profile.id, new Date(now.getTime() - followUpDays(profile) * 24 * HOUR).toISOString()).length;
-    const stop = stopped(now.getTime());
+    const stop = await stopped(now.getTime());
     const lines = [
       `📊 <b>La settimana di Job Radar${listProfiles().length > 1 ? ` · ${esc(profile.name)}` : ''}</b>`,
       `Annunci trovati: ${w.seen}, adatti: ${w.good}`,
