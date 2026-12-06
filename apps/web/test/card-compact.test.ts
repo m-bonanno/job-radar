@@ -60,17 +60,32 @@ describe('the roles on a card', () => {
 });
 
 describe('the pay on a card', () => {
-  it('is one figure, the take-home estimate, with the gross in its tooltip', async () => {
+  it('is the take-home estimate, then the RAL as Italians quote it, with the gross in the tooltips', async () => {
     const $ = await card(match({ pay: pay(true) }));
     const line = $('.fact-line');
     assert.equal(line.find('.fact.net').length, 1);
     const seen = line.clone();
     seen.find('[role=tooltip]').remove();
-    assert.ok(!seen.text().includes('lordi'), `no second figure: ${seen.text()}`);
+    assert.ok(!seen.text().includes('lordi'), `the long gross text stays in the tooltip: ${seen.text()}`);
     assert.ok(line.find('.fact.net').text().startsWith('~1.420 €/mese netti stima'), line.text());
+    // The yearly gross, estimated: «~», no second «stima»
+    const ral = line.find('.fact.ral').clone();
+    ral.find('[role=tooltip]').remove();
+    assert.equal(ral.text(), 'RAL ~24.000 €');
+    assert.ok(seen.text().indexOf('netti') < seen.text().indexOf('RAL'), 'the net first');
     const tip = line.find('.fact.net [role=tooltip]').text();
     assert.ok(tip.includes("Lordo: circa 24.000 € lordi l'anno (stima)."), tip);
     assert.ok(line.find('.fact.net').hasClass('is-estimate'), 'an estimate keeps its look');
+  });
+
+  it('writes the RAL as it is when the posting states the pay, a range as a range', async () => {
+    const stated = await card(match({ pay: { ...pay(false)!, ral: [26000, 30000] } }));
+    const ral = stated('.fact-line .fact.ral').clone();
+    ral.find('[role=tooltip]').remove();
+    assert.equal(ral.text(), 'RAL 26.000–30.000 €');
+    // A net stated by the posting has no gross to show
+    const net = await card(match({ pay: { ...pay(false)!, ral: null } }));
+    assert.equal(net('.fact-line .fact.ral').length, 0);
   });
 
   it('keeps the gross figure in «Dettagli»', async () => {

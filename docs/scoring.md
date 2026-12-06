@@ -263,7 +263,7 @@ while the app is scoring, both share the AI and the eval is just slower.
 npm run eval                               # the whole set
 npm run eval -- --only fit-dental,scam-anon  # some items
 npm run eval -- --repeat 3                 # each item three times (spread)
-npm run eval -- --model Qwen3.5-9B-Q5_K_M  # another model
+npm run eval -- --model Qwen3.5-9B-Q5_K_M  # another model (default: the first the AI server lists, not the comparing one)
 npm run eval -- --save-baseline            # the new results become the reference
 npm run eval -- --cloud claude-haiku-5-5   # a model on the internet, with ANTHROPIC_API_KEY (it costs money)
 npm run eval -- --cloud deepseek-flash     # a DeepSeek model, with DEEPSEEK_API_KEY (it costs money)

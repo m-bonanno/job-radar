@@ -43,6 +43,7 @@ type JobRow = import('../src/db.ts').JobRow;
 type JobFacts = import('../../../shared/types.ts').JobFacts;
 
 const { llmServer, ollamaModels } = await import('../src/llmServer.ts');
+const { COMPARER } = await import('../src/models.ts');
 
 // --cloud: a model on the internet, with the key in ANTHROPIC_API_KEY or DEEPSEEK_API_KEY, after its company (each
 // run costs money: see the cost at the end).
@@ -55,10 +56,13 @@ if (args.cloud) {
   if (!key) throw new Error(`Manca ${variable}: la chiave della tua API ${chosen.provider === 'deepseek' ? 'DeepSeek' : 'Anthropic'}`);
   sendEveryRequestTo({ profileId: 'eval', provider: chosen.provider, model: chosen.id, key });
 } else if (!process.env.LLM_MODEL) {
-  // The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama)
+  // The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama), but
+  // never the small comparing model (#104), which sorts first and is not an AI that can score
+  const comparer = (name: string) => name === COMPARER.id || name === COMPARER.ollama.name;
   const id = (await llmServer()) === 'ollama'
-    ? (await ollamaModels())?.[0]?.name
-    : ((await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] }).data?.[0]?.id;
+    ? (await ollamaModels())?.find((m) => !comparer(m.name))?.name
+    : ((await fetch(`${config.llm.baseUrl}/models`, { headers: llmHeaders() }).then((r) => r.json())) as { data?: { id: string }[] })
+      .data?.find((m) => !comparer(m.id))?.id;
   if (!id) throw new Error('Nessun modello sul server AI: usa --model');
   config.llm.model = id;
 }
