@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
   COUNTRY_FILTER_LABEL, COUNTRY_FILTERS, LANGUAGE_FILTERS, languageFilterLabel, MODE_FILTER_LABEL, MODE_FILTERS, SORT_LABEL, SORTS, TRUST_MIN,
   type CountryFilter, type LanguageFilter, type ModeFilter, type WorkFilters,
@@ -6,6 +6,7 @@ import {
 import type { Profile, QuickFilter } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
+import { useMoreAfter } from '../hooks/useMoreAfter.ts';
 import type { Sort } from '../lib/matches.ts';
 import type { View } from './JobsView.tsx';
 import { QuickFilters } from './QuickFilters.tsx';
@@ -72,25 +73,7 @@ export function JobsToolbar(props: {
   ].filter(Boolean).length;
   const byDate = props.view === 'applied';
   // On a narrow phone the lists' tabs scroll sideways: the row's end fades while more of it is hidden there
-  const tabsRow = useRef<HTMLElement>(null);
-  const [more, setMore] = useState(false);
-  const measure = useCallback(() => {
-    const el = tabsRow.current;
-    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
-  }, []);
-  useEffect(() => {
-    const el = tabsRow.current;
-    if (!el) return;
-    el.addEventListener('scroll', measure, { passive: true });
-    const resized = new ResizeObserver(measure);
-    resized.observe(el);
-    return () => {
-      el.removeEventListener('scroll', measure);
-      resized.disconnect();
-    };
-  }, [measure]);
-  // The counts change the tabs' width
-  useEffect(measure);
+  const { row: tabsRow, more } = useMoreAfter<HTMLElement>();
   const sortSelect = (
     <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
       {SORTS.filter((s) => !(props.noAi && s === 'score')).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}

@@ -156,7 +156,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   if (kind === 'ask') {
     return (
       <p className="muted">
-        Il bot di Job Radar lo imposta chi lo gestisce. Quando c'è, Telegram si collega da Profilo → Avvisi e promemoria.
+        Il bot di Job Radar lo imposta chi lo gestisce. Quando c'è, Telegram si collega da Profilo → Avvisi.
       </p>
     );
   }
@@ -167,7 +167,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
         <div>
           <button type="button" className="btn" onClick={() => go('settings', 'telegram')}>Crea il bot in Impostazioni → Telegram</button>
         </div>
-        <small className="hint">Poi torna in Annunci per continuare i primi passi, o collega Telegram da Profilo → Avvisi e promemoria.</small>
+        <small className="hint">Poi torna in Annunci per continuare i primi passi, o collega Telegram da Profilo → Avvisi.</small>
       </>
     );
   }

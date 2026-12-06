@@ -37,7 +37,7 @@ export function HouseholdAiSettings() {
     <>
       <p className="hint">
         Di solito ogni profilo usa l&apos;AI di questo computer. Chi vuole un&apos;AI su internet, Claude (di Anthropic) o
-        DeepSeek, la sceglie in Profilo → Avanzate → «Quale AI usa» con una chiave sua. Qui puoi mettere una{' '}
+        DeepSeek, la sceglie in Profilo → AI e voti → «Quale AI usa» con una chiave sua. Qui puoi mettere una{' '}
         <strong>chiave di casa</strong> per ciascuna, pagata con il tuo credito, e dire quali profili possono usarle. Ogni
         profilo decide comunque da sé: finché non ne sceglie una, il suo CV resta su questo computer.
       </p>

@@ -22,7 +22,7 @@ export function revealSection(id: string): void {
     window.clearTimeout(limit);
     const el = document.getElementById(id);
     if (!el) return;
-    // A folded part (Profilo → «Avanzate») opens first
+    // A folded part (a <details>) opens first
     const folded = el.closest('details');
     if (folded && !folded.open) folded.open = true;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

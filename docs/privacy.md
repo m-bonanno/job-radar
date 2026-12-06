@@ -16,7 +16,7 @@ page in the same pull request.
   also on this computer, even for a profile whose AI is on the internet). They are never sent to Telegram (nor is the
   note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies and
   in the CSV export (stars and why), and are deleted with the profile.
-- **An AI on the internet** (optional, per profile, off by default): «Quale AI usa» in Profilo → Avanzate can send a
+- **An AI on the internet** (optional, per profile, off by default): «Quale AI usa» in Profilo → AI e voti can send a
   profile's AI work to **Anthropic (Claude)** or to **DeepSeek** (a Chinese company, with servers in China: in
   January 2025 Italy's data protection authority, the Garante, ordered it to stop processing the data of people in
   Italy, and the warning says so) instead of the local AI, after a warning, with the person's own API key, or for
@@ -136,7 +136,7 @@ profiles stay, nobody's). A «Posizione sbagliata?» report stays until it is lo
 Messages already sent stay in the Telegram channel until you delete
 them. Details: [Data model → Retention](data-model.md#retention).
 
-**Deleting a profile** (Profilo → Avanzate → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI
+**Deleting a profile** (Profilo → Chi sei → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI
 learned from them, applications, notes, letters and place reports at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
 other profiles stay) and, with its CVs, from the CV copies. Its JSON and the CVs uploaded for it wait 30 days in
 `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/profiles/` and
@@ -147,7 +147,7 @@ elsewhere, such as on a USB stick, are yours to delete.
 
 Job Radar is a **personal tool for job seekers**: it is not for selecting candidates, and must not be used for that.
 If you install it for someone else, do it with their consent and show them what their profile contains; they can
-ask at any time to delete it (Profilo → Avanzate → Elimina il profilo). Its matches go at once, from the backups
+ask at any time to delete it (Profilo → Chi sei → Elimina il profilo). Its matches go at once, from the backups
 too; its JSON and CVs wait 30 days in `private/.deleted/` unless you delete that folder (see
 [Retention and deletion](#retention-and-deletion)). Whoever uses it for work (agencies, career advisers, job centres)
 handles other people's data and must comply with the GDPR as data controller.

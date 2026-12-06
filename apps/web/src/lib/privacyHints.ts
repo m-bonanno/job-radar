@@ -1,5 +1,5 @@
 // Where the CV, the notes, the ratings and the letters go, as the hints say it (#168): the AI on this computer (the
-// default), or Claude or DeepSeek on the internet when the profile chose it in Profilo → Avanzate → «Quale AI usa».
+// default), or Claude or DeepSeek on the internet when the profile chose it in Profilo → AI e voti → «Quale AI usa».
 // Not known yet (undefined): the hint says what the AI does and promises nothing about where.
 
 import { PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
@@ -17,14 +17,14 @@ export const HOME_HINT = "L'indirizzo viene cercato una volta sola su OpenStreet
 
 /** Where the CV goes, for the guide's CV step (empty while not known) */
 export function cvWhere(cloud: CloudChoice): string {
-  if (cloud) return `A leggerlo è ${named(cloud)}, come scelto in Avanzate → «Quale AI usa»: il file resta su questo computer.`;
+  if (cloud) return `A leggerlo è ${named(cloud)}, come scelto in «AI e voti» → «Quale AI usa»: il file resta su questo computer.`;
   return cloud === false ? 'Resta solo su questo computer.' : '';
 }
 
 /** Profilo → «Curriculum» */
 export function cvHint(cloud: CloudChoice): string {
   if (cloud) {
-    return `${named(cloud)} legge il testo del CV per capire quanto ogni annuncio è adatto, come scelto in Avanzate → «Quale AI `
+    return `${named(cloud)} legge il testo del CV per capire quanto ogni annuncio è adatto, come scelto in «AI e voti» → «Quale AI `
       + 'usa». Il file resta su questo computer.';
   }
   const what = "L'AI legge il CV per capire quanto ogni annuncio è adatto.";
