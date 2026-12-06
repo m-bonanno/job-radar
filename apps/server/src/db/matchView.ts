@@ -1,6 +1,6 @@
 import type { SQLInputValue } from 'node:sqlite';
 import {
-  COMPANY_WINDOW_DAYS, employerOf, filterText, filtersWork, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
+  cleanPlace, COMPANY_WINDOW_DAYS, employerOf, filterText, filtersWork, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
   type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
@@ -284,7 +284,8 @@ function toView(r: Record<string, unknown>): MatchView {
     source: r.source as SourceId,
     title: r.title as string,
     company: r.company as string | null,
-    location: r.location as string | null,
+    // Postings stored before #238 may still have a lone comma for a place
+    location: cleanPlace(r.location as string | null),
     url: r.url as string,
     postedAt: r.posted_at as string | null,
     salary: r.salary as string | null,

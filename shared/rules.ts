@@ -73,6 +73,17 @@ export function placeName(location: string | null): string {
   return first || 'Non indicata';
 }
 
+/**
+ * A source's place without stray separators (#238): «Milano,» → «Milano», «Da remoto · ,» → «Da remoto»,
+ * «Rho, , Lombardia» → «Rho, Lombardia»; null when no letter or digit is left (a lone comma)
+ */
+export function cleanPlace(location: string | null | undefined): string | null {
+  const parts = (location ?? '').replace(/\s+/g, ' ').split(' · ')
+    .map((p) => p.replace(/\s*,(?:\s*,)+/g, ',').replace(/^[\s,;:·|/–-]+|[\s,;:·|/–-]+$/g, ''))
+    .filter((p) => /[\p{L}\p{N}]/u.test(p));
+  return parts.join(' · ') || null;
+}
+
 /** What the search box of the job list looks in, lower case */
 export function searchText(m: {
   title: string; company: string | null; employer: string | null; employerAbout: string | null; location: string | null;

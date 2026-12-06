@@ -156,7 +156,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `source_id` | TEXT, not null | The posting's id at its source (for `manual`, made from its link or text) |
 | `title` | TEXT, not null | The posting's title |
 | `company` | TEXT | The company as the source names it (may be a recruiter or job site) |
-| `location` | TEXT | The place as the source writes it ("Rho (MI)", "Da remoto") |
+| `location` | TEXT | The place as the source writes it ("Rho (MI)", "Da remoto"), without stray separators: a lone comma is no place (#238) |
 | `description` | TEXT | The posting's text: the source's excerpt, or the whole text when the source or the posting's own page gave it |
 | `url` | TEXT, not null | Link to the posting (freehire's and Adzuna's are click-counting redirects, never opened by the app) |
 | `posted_at` | TEXT | When the source says it was published, if it says |
