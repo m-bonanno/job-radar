@@ -12,7 +12,9 @@ import { aiSetup } from '../models.ts';
 import { addManualJob } from '../manual.ts';
 import { failure } from '../plainError.ts';
 import { notifyKey, pollForNewProfile, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
-import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
+import {
+  addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, validateProfile,
+} from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withoutAi, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
 import { visibleProfiles } from '../tenancy.ts';
@@ -80,6 +82,9 @@ export function profileRoutes(app: FastifyInstance): void {
     if (!before) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const profile = validateProfile(req.body, before.id);
     if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+    // A new search town (Profilo → Dove): accepted as a zone, and the area's name follows. The search below starts
+    // there, and its districts and nearby towns are looked up when Profilo asks for them (GET /api/areas)
+    moveTown(before.location, profile.location);
     // Coordinates never come from the client: kept for the same address, else looked up again
     const homeWarning = await locateHome(profile, before);
     saveProfile(profile);
@@ -127,7 +132,7 @@ export function profileRoutes(app: FastifyInstance): void {
     return { profile, movedMeters };
   });
 
-  // «Cosa Job Radar ha imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. The
+  // «Cosa l'AI ha imparato dai tuoi voti»: what the AI learned from the ratings, corrected or forgotten by the user. The
   // scores in «Da vedere» and «Salvati» follow a change in the background (taste.ts)
   app.get<ServerRoute<'GET /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {
     const profile = getProfile(req.params.id);
