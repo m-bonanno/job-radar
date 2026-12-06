@@ -1,4 +1,4 @@
-import { isExcerptText, isPartTime } from '../../../../shared/rules.ts';
+import { cleanPlace, isExcerptText, isPartTime } from '../../../../shared/rules.ts';
 import type { JobFacts } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
 import { dedupKey, normalize, textKey } from '../text.ts';
@@ -50,6 +50,8 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   const id = `${job.source}:${job.sourceId}`;
   // A link from a source is kept only as a web address (never javascript:, data: or file:)
   if (!/^https?:\/\//i.test(job.url)) job = { ...job, url: '' };
+  // A place with no town in it («,», «Da remoto · ,») is stored without the stray separators (#238)
+  job = { ...job, location: cleanPlace(job.location) ?? undefined };
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) {
     // A last day to apply stated now, or moved (each copy keeps its own: expiry.ts reads them together)

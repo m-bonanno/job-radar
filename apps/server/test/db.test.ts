@@ -18,6 +18,16 @@ describe('database', () => {
     assert.equal(db.schemaVersion(), db.SCHEMA_VERSION);
   });
 
+  it('stores a place without stray commas, and reads one stored before without them (#238)', () => {
+    assert.equal(db.upsertJob(raw(9001, { location: 'Da remoto · ,' })).row.location, 'Da remoto');
+    assert.equal(db.upsertJob(raw(9002, { location: ' , ' })).row.location, null);
+    assert.equal(db.upsertJob(raw(9003, { location: 'Borgonuovo,' })).row.location, 'Borgonuovo');
+    const old = db.upsertJob(raw(9004, { location: 'Borgonuovo' })).row;
+    db.db.prepare(`UPDATE jobs SET location = ',' WHERE id = ?`).run(old.id);
+    db.createMatch(old.id, 'places', 's', null);
+    assert.equal(db.getMatch(old.id, 'places')!.location, null);
+  });
+
   it('keeps branches of a chain in different towns apart, and never merges postings without a company', () => {
     const a = db.upsertJob(raw(1, { title: 'Commesso/a', location: 'Rho (MI)' })).row;
     const b = db.upsertJob(raw(2, { title: 'Commesso/a', location: 'Milano' })).row;

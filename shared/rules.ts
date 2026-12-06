@@ -73,6 +73,17 @@ export function placeName(location: string | null): string {
   return first || 'Non indicata';
 }
 
+/**
+ * A source's place without stray separators (#238): «Milano,» → «Milano», «Da remoto · ,» → «Da remoto»,
+ * «Rho, , Lombardia» → «Rho, Lombardia»; null when no letter or digit is left (a lone comma)
+ */
+export function cleanPlace(location: string | null | undefined): string | null {
+  const parts = (location ?? '').replace(/\s+/g, ' ').split(' · ')
+    .map((p) => p.replace(/\s*,(?:\s*,)+/g, ',').replace(/^[\s,;:·|/–-]+|[\s,;:·|/–-]+$/g, ''))
+    .filter((p) => /[\p{L}\p{N}]/u.test(p));
+  return parts.join(' · ') || null;
+}
+
 /** What the search box of the job list looks in, lower case */
 export function searchText(m: {
   title: string; company: string | null; employer: string | null; employerAbout: string | null; location: string | null;
@@ -346,13 +357,14 @@ export function isPartTime(job: { contract?: string | null; title?: string | nul
 // workplace). The names are national agencies of the ministry's Albo informatico delle Agenzie per il lavoro, with
 // the ways postings write them (only names that can't be another business: "Quanta" and "Ali" only with their legal
 // form); any company calling itself "agenzia per il lavoro" or "ApL" (not as its first word, "APL Logistics" is a
-// carrier) is one too. Whether a publisher is authorized also comes from the whole Albo (shared/agencies.ts).
+// carrier) is one too. A name of two words is often written as one ("ManpowerGroup", "StartPeople"): the space is
+// optional in those. Whether a publisher is authorized also comes from the whole Albo (shared/agencies.ts).
 const AGENCIES = new RegExp(`(?:^| )(?:${[
-  'adecco', 'randstad', 'gi group', 'gigroup', 'manpower', 'experis', 'umana', 'openjobmetis', 'openjob', 'synergie', 'etjca',
-  'temporary', 'orienta', 'lavoropiu', 'lavoro piu', 'during', 'e work', 'ework', 'start people', 'staff s ?p ?a', 'maw',
-  'men at work', 'tempor', 'kelly', 'axl', 'ali s ?p ?a', 'articolo ?1', 'eurointerim', 'generazione vincente', 'humangest',
+  'adecco', 'randstad', 'gi ?group', 'manpower(?: ?group)?', 'experis', 'umana', 'openjobmetis', 'openjob', 'synergie', 'etjca',
+  'temporary', 'orienta', 'lavoro ?piu', 'during', 'e ?work', 'start ?people', 'staff s ?p ?a', 'maw',
+  'men ?at ?work', 'tempor', 'kelly', 'axl', 'ali s ?p ?a', 'articolo ?1', 'eurointerim', 'generazione vincente', 'humangest',
   'iziwork', 'injob', 'job ?italia', 'lavorint', 'oasi lavoro', 'quanta s ?p ?a', 'quanta risorse umane', 'trenkwalder',
-  'tempi moderni', 'hays', 'page personnel', 'michael page', 'spring professional', 'hunters group', 'agenzia per il lavoro',
+  'tempi moderni', 'hays', 'page ?personnel', 'michael ?page', 'spring ?professional', 'hunters ?group', 'agenzia per il lavoro',
   'impiegando', 'jobtech',
 ].join('|')})(?: |$)|. apl(?: |$)`);
 

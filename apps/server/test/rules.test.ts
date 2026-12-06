@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, cleanPlace, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -240,6 +240,15 @@ describe('who may publish without naming the employer', () => {
     assert.equal(isStaffingAgency('Impiegando.com'), true);
     assert.equal(isAuthorizedAgency('Impiegando.com'), false);
   });
+  it('knows an agency whose two-word name is written as one (#232)', () => {
+    for (const name of ['ManpowerGroup', 'MANPOWERGROUP S.P.A.', 'Manpower Group', 'GiGroup', 'StartPeople', 'MichaelPage', 'HuntersGroup']) {
+      assert.equal(isStaffingAgency(name), true, name);
+      assert.equal(isAuthorizedAgency(name), true, name);
+      assert.equal(mayHideEmployer(name), true, name);
+    }
+    // Not a longer word that starts the same way
+    for (const name of ['Manpowerful Srl', 'Hayseed Bar', 'Ewok Studio']) assert.equal(isStaffingAgency(name), false, name);
+  });
   it('knows every agency of the dated Albo informatico snapshot, however the posting writes its name', () => {
     // Registered in the Albo, not in the hand-written list (which still tells a staffing agency, whose office isn't the workplace)
     for (const name of ['Chebellavoro S.r.l.', 'CHEBELLAVORO SRL', 'Chebellavoro', 'M.C. Engineering S.r.l.', 'MC Engineering', 'JobTech']) {
@@ -312,5 +321,19 @@ describe('isExcerptText', () => {
     assert.equal(isExcerptText('linkedin', 250), true);
     assert.equal(isExcerptText('linkedin', 2000), false);
     assert.equal(isExcerptText('manual', 100), false);
+  });
+});
+
+describe('cleanPlace (#238)', () => {
+  it('drops stray separators, and gives nothing when no town is left', () => {
+    assert.equal(cleanPlace(','), null);
+    assert.equal(cleanPlace(' , ; '), null);
+    assert.equal(cleanPlace(null), null);
+    assert.equal(cleanPlace('Da remoto · ,'), 'Da remoto');
+    assert.equal(cleanPlace('Da remoto · Borgonuovo,'), 'Da remoto · Borgonuovo');
+    assert.equal(cleanPlace('Borgonuovo, , Lombardia'), 'Borgonuovo, Lombardia');
+    assert.equal(cleanPlace('  Borgonuovo  (XX) '), 'Borgonuovo (XX)');
+    assert.equal(cleanPlace('20017 Rho'), '20017 Rho');
+    assert.equal(cleanPlace('Sant\'Angelo Lodigiano'), 'Sant\'Angelo Lodigiano');
   });
 });
