@@ -1,19 +1,32 @@
 # User guide
 
-What the person looking for work sees, and what whoever installed Job Radar finds behind «Gestione». The interface
+What the person looking for work sees, and what whoever manages Job Radar finds behind «Gestione». The interface
 is in Italian: words in «» are the ones on the screen.
 
 ## The page at a glance
 
 - **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
-  they look for). **Impostazioni** and **Stato**, for whoever installed Job Radar, sit behind the **«Gestione»**
-  gear, which shows a red dot when something stops working (it opens Stato), and an amber one for a step still to
-  take: the AI to install or every source switched off (it opens that part of Impostazioni), or a newer Job Radar
-  to install («Nuova versione disponibile»: it opens Stato → «Aggiornamenti»).
+  they look for). **Impostazioni** and **Stato**, for whoever manages Job Radar, sit behind the **«Gestione»**
+  gear. It always opens the one of the two seen last (Impostazioni the first time). It carries a red warning sign
+  when something stops working («Gestione · problema» on a wide screen), and an amber dot for a step still to take
+  («Gestione · da fare»): the AI to install, every source switched off, or a newer Job Radar to install. The mark
+  sits on the sub-tab where it is dealt with too, and a line at the top of Impostazioni says what it is, with its
+  button: «AI non raggiungibile» or «Qualcosa non funziona» → «Vedi in Stato», «AI da installare» → «Installa
+  l'AI», «Nessuna fonte accesa» → «Accendi una fonte», «Nuova versione disponibile» → «Vedi come aggiornare» (Stato
+  → «Aggiornamenti»). While «Primi passi» above the postings asks for the AI or a source as a required step, the
+  gear stays quiet about it: one alarm for one thing.
+- **On a phone** the three tabs are a bar at the bottom of the screen, always in reach, with the page on screen
+  marked; the header above has only the logo, the profile and the person's name. Messages at the bottom of the
+  screen (the undo after a click, unsaved changes, tooltips) sit above the bar. In the desktop app's window the tabs
+  stay in the header, which never scrolls away.
 - **The strip under the header** says in one line what is running in the background (searching a source, the AI
-  reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «L'AI non
-  è ancora installata», «Nessuna fonte accesa». A click opens Stato, or the place in Impostazioni where that is done.
-  **Stato** shows everything.
+  reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «AI da
+  installare: 12 annunci aspettano», «Nessuna fonte accesa: non cerco annunci». A click opens Stato, or where that is
+  done: the AI's screen of «Primi passi» while the box above the postings asks for it (else Impostazioni → Modello
+  AI), Impostazioni → Fonti for the sources. A member, who can't open either, reads whom to ask: «L'AI non è ancora
+  pronta: la installa chi gestisce Job Radar», «Nessuna fonte accesa: chiedi a chi gestisce Job Radar». A lost
+  connection reads «Connessione persa: riprovo da solo» in the strip, and in the same words over the page if it
+  lasts. **Stato** shows everything.
 - **Theme:** light or dark in Impostazioni → Aspetto, and with sign-in at home in the menu under the person's name
   (per device; «Automatico» follows the system).
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
@@ -28,14 +41,23 @@ is in Italian: words in «» are the ones on the screen.
 
 ## Getting started
 
+**The new profile's form** asks for three things: the name, the town and the jobs to look for. «Crea il profilo» is
+never greyed out: a job typed and not added yet (Invio or «Aggiungi» forgotten) is added when it is pressed, and what
+is still missing is said under the button, with the cursor moved to its field («Manca il lavoro da cercare: scrivilo
+e premi Invio, o tocca un suggerimento.»).
+
 **«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
-what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
-model: «Scarica il consigliato» first, the others folded; its download says about how long it still takes and goes on
-by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e voti; only for whoever manages Job
-Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram: the link to the chat with
-the bot, or the bot to create first in Impostazioni). Every screen has «Avanti», done or not (an address typed and not
-saved yet is saved first), and «Chiudi» leaves the guide; the last screen, «Fatto», shows what is still open, each
-step reopening its screen. «Per iniziare» opens the guide again, at the next step.
+what Job Radar needs, one thing a screen («Primi passi · Passo 1 di 5»): «Il curriculum» (upload the CV), «L'AI che
+valuta gli annunci» (the AI model: «Scarica il consigliato» first, the others folded; its download says about how
+long it still takes and goes on by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e
+voti), «Dove cercare gli annunci» (which sources are on, with the way to Impostazioni → Fonti; these two only for
+whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram: the
+link to the chat with the bot, or the bot to create first in Impostazioni). The way on reads «Salta per ora» while a
+step isn't done, «Avanti» once it is (an address typed and not saved yet is saved first), and «Chiudi» leaves the
+guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI e voti), a line at its top, «Stai
+seguendo i primi passi», has «Torna ai primi passi». The last screen says what is still missing («Manca ancora un
+passo», «Mancano ancora 2 passi», or «Tutto pronto»), counts the steps done as the box does, and lists them, each
+reopening its screen. The box above the postings opens the guide again, at the next step.
 
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
@@ -43,15 +65,17 @@ Impostazioni» for whoever manages Job Radar; a member is told to ask them). It 
 below the minimum score or looks doubtful: those are counted under it, each with «mostra». «Nessun annuncio con questi
 filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
 
-Above the list, **«Per iniziare»** is a small card with the same steps as the guide, in the same order: «Carica il CV»
-(Profilo → Chi sei), «Scarica il modello AI» (Impostazioni → Modello AI), «Attiva almeno una fonte di annunci»
+Above the list, the **«Primi passi»** box has the same steps as the guide, in the same order and counted alike:
+«Carica il CV» (Profilo → Chi sei), «Installa l'AI» (Impostazioni → Modello AI: Ollama first when it isn't there, then
+the model; «Apri Ollama» when it has worked here and is closed now), «Accendi almeno una fonte di annunci»
 (Impostazioni → Fonti; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo → Dove, for the
-distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Per iniziare · 2 di 5 fatti»), one
-button opens the next step (in «Primi passi» when the guide has a screen for it, else its section) and «Tutti i
-passi» unfolds the list. A profile that uses the AI on the internet needs no model. With Ollama as the AI and Ollama
-not answering, the AI step is «Installa e apri Ollama» instead, or «Apri Ollama» once it has worked here. Once the
-required steps are done, **«Per completare»** keeps the optional steps still open, which can be hidden. With sign-in
-at home (below), a member sees only the steps in their own Profilo: the rest is for whoever manages Job Radar.
+distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Primi passi · 2 di 5 fatti»), one
+button opens the next step (in the guide when it can do it there, else its section) and «Tutti i passi» unfolds the
+list. A profile that uses the AI on the internet has no AI step. Once the required steps are done, the box keeps the
+optional steps still open («Job Radar è pronto. Questi passi sono facoltativi.»), and «Nascondi» hides them: a line
+in its place has «Annulla», and «Mostra di nuovo i primi passi», at the bottom of every page, brings them back. With
+sign-in at home (below), a member sees only the steps in their own Profilo: the AI and the sources are for whoever
+manages Job Radar, and without a Telegram bot yet the Telegram step says that they create it.
 
 ## Several people at home: «Chi sei?»
 
@@ -63,18 +87,22 @@ enters straight away, as before.
   (4-8 digits): that person manages Job Radar, and the profiles that already exist become theirs.
 - **From another device** (a phone) the household's password (`UI_PASSWORD`) comes first, once: then the names.
   Whoever manages Job Radar needs a PIN to enter from another device. A device stays signed in for 60 days after it
-  was last used.
-- **The name at the top right** opens «Il tuo PIN» (set, change or remove it: the person's other devices then sign
-  in again), the theme and «Esci». After 5 wrong PINs or passwords the screen says how many minutes to wait.
+  was last used. A wrong password or PIN is said under its field, which gets the cursor back with what was typed
+  selected.
+- **The name at the top right** (with a person and a small arrow: it is a menu) opens the PIN, the theme and «Esci».
+  «Cambia il PIN» (or «Metti un PIN») unfolds the form: the PIN in use, if any, and «Nuovo PIN», which can't be left
+  empty. «Togli il PIN» is apart and asks first («Togliere il PIN?», with the PIN in use, «Sì, togli il PIN»). After a
+  change the person's other devices sign in again. After 5 wrong PINs or passwords the screen says how many minutes
+  to wait. When the profile on screen has the person's own name, the header shows the name once, on this menu.
 - **Each person sees only their own profiles**: their postings, CVs, ratings, applications and letters, and the
   live updates about them. A new profile is whoever made it. A profile that is nobody's (its person was removed)
   is seen by whoever manages Job Radar.
-- **Who can do what.** «Amministra» also has «Gestione» (Impostazioni and Stato). «Usa Job Radar» has Annunci and
-  Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still says what
-  is running).
+- **Who can do what.** «Gestisce Job Radar» also has «Gestione» (Impostazioni and Stato). «Usa Job Radar» has
+  Annunci and Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still
+  says what is running). The screens call the first one «chi gestisce Job Radar», as the «Gestione» tab.
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role (not one's own: another admin
   does it), «Togli il PIN» when someone forgot theirs (asked first; their devices sign in again; they can choose a new
-  one in «Il tuo PIN»), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni profilo», which lists
+  one with «Metti un PIN» under their name), «Rimuovi» someone (their profiles stay, nobody's), and «Di chi è ogni profilo», which lists
   every profile by name only. A profile given to someone else, or left by a person removed, goes back to the AI on
   this computer if it used one on the internet (its own key is deleted; the household's stays): giving it away asks
   first. Two people can't have the same name.
@@ -217,7 +245,7 @@ goes to the chat (daytime only). Under the suggestion, «Ho sollecitato» waits 
 too, and the card stays where it is until the next visit. **Cover letters** are written by the local AI from the CV,
 formal or friendly, short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own
 corrections asks first, under the button («Sì, riscrivi»). Leaving a section or switching profile with edits not
-saved yet (the profile, a letter) asks in a small window of the page: «Esci senza salvare» or «Resta».
+saved yet (the profile, a letter) asks in a small window of the page: «Sì, esci senza salvare» or «Resta».
 
 **Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
@@ -294,7 +322,7 @@ form: what is changed in one stays while another is open, and «Salva» in the b
 any tab; changing tab never asks about unsaved edits. An amber dot marks each tab with edits not saved yet («Correggi»
 in what the AI learned included); a red one marks «Dove» while the home address could not be found, which the save
 message also says. Another profile (new, deleted or picked) opens on the first tab. Each tab has its own address
-(`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Per iniziare», «Profilo → Dove» in Impostazioni
+(`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Primi passi», «Profilo → Dove» in Impostazioni
 → «Autobus», «Usa un'AI su internet») open the tab holding that section.
 
 - **Cosa cerchi**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved

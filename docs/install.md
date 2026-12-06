@@ -33,8 +33,8 @@ by hand. On a Mac, move the old app to the Bin first; if the crash comes back an
 (0.54.0's Node is `job-radar-node`), the old app is still the one starting.
 
 **The first time**, the window opens by itself and asks for a name, a town and the jobs to look for. Then **Primi
-passi** go through the rest, one thing a screen (each can be skipped; the **Per iniziare** list above the postings
-keeps what is left and opens the guide at the next step):
+passi** go through the rest, one thing a screen (each can be skipped with «Salta per ora»; the same **Primi passi**
+box above the postings keeps what is left and opens the guide at the next step):
 
 1. **Upload the CV** (PDF): it stays on this computer.
 2. **Install and open [Ollama](https://ollama.com)**, the free program that runs the AI on this computer (the page
@@ -42,8 +42,10 @@ keeps what is left and opens the guide at the next step):
    it. A graphics card makes it much faster (NVIDIA on Windows and Linux; a Mac with Apple Silicon uses its own);
    without one, choose the «Leggero» model, or an AI on the internet for a profile (see «Without a graphics card»
    below).
-3. **The home address** (for the distance of each posting) and **Telegram** (the best postings on the phone), both
-   optional; the Jooble key, also optional, goes in Impostazioni → Fonti, as with Docker.
+3. **The sources**: freehire is on from the start and needs no key; the Jooble key, optional, goes in Impostazioni →
+   Fonti, as with Docker.
+4. **The home address** (for the distance of each posting) and **Telegram** (the best postings on the phone), both
+   optional.
 
 **Only its window opens without a password.** Every account of a computer reaches `127.0.0.1`, so the app gives its
 window a new secret at each start ([SECURITY.md](../SECURITY.md)). A browser on the same computer needs `UI_PASSWORD`
@@ -169,7 +171,8 @@ cd job-radar
 
 The script checks Docker, prepares the folders and the `.env` file (with a random key for the local AI), picks the
 AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and create the profile:
-**Primi passi** go through the CV, the AI model, the home and Telegram; enter the Jooble key in Impostazioni → Fonti.
+**Primi passi** go through the CV, the AI model, the sources, the home and Telegram; enter the Jooble key in
+Impostazioni → Fonti.
 
 **Telegram:** create a bot with @BotFather (Impostazioni → Telegram lists the steps) and paste its token there. Then
 each person taps «Collega Telegram» in Profilo → Avvisi and presses «Avvia» in the chat it opens: the postings arrive
