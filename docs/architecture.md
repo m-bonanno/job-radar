@@ -54,7 +54,8 @@ sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages,
    summary (`sendDigest`, [Scoring](scoring.md#without-any-ai)).
 9. **Workplace** (`workplace.ts`). In the background, scored matches from 50 get their workplace placed and their
    bus time computed ([Transit](transit.md)). Below 50, only those whose precise distance may be wrong: placed by
-   an older company lookup, or measured to a position no longer stored.
+   an older company lookup, or measured to a position no longer stored. A profile with no AI at all gets its
+   unscored postings placed instead, nearest first, without the AI's reading of the posting's address (#230).
 
 Every step sends live events, so open pages update at once ([API → Live events](api.md#live-events)).
 

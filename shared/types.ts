@@ -1055,7 +1055,10 @@ export interface PlaceReport {
   closedAt: string | null;
 }
 
-/** How a profile's distances stand, over its scored postings from 50 that aren't hidden or expired: numbers only, no places */
+/**
+ * How a profile's distances stand, over its scored postings from 50 that aren't hidden or expired (for a profile with no AI
+ * at all, its unscored ones to see, saved or applied: #230): numbers only, no places
+ */
 export interface PlaceNumbers {
   profileId: string;
   name: string;

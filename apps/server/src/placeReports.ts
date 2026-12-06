@@ -4,7 +4,7 @@ import type {
 } from '../../../shared/types.ts';
 import {
   addPlaceReport, closedPlaceReports, getPlace, getWorkplaceRow, normalize, openPlaceReports, placeRows, type PlaceReportRow,
-  type WorkplaceRow,
+  unscoredWorkplaces, type WorkplaceRow,
 } from './db.ts';
 import { workplaceOf } from './db/functions.ts';
 import { homeCoords } from './geo.ts';
@@ -101,9 +101,10 @@ const walkingMinutes = (km: number) => walkMinutes(km * DETOUR);
 /**
  * How a profile's distances stand, over its scored postings from PLACE_MIN_SCORE that aren't hidden or expired (the ones whose
  * workplace is looked up), as their cards show them: no km, «circa», where the workplace comes from, and the bus
- * times missing or unlikely
+ * times missing or unlikely. `ai` false: the profile has no AI at all, and the loop places its unscored postings too
+ * (to see, saved or applied: #230)
  */
-export function placeNumbers(profile: Profile, transit: boolean): PlaceNumbers {
+export function placeNumbers(profile: Profile, transit: boolean, ai = true): PlaceNumbers {
   const n: PlaceNumbers = {
     profileId: profile.id,
     name: profile.name,
@@ -115,7 +116,8 @@ export function placeNumbers(profile: Profile, transit: boolean): PlaceNumbers {
     bySource: { manual: 0, company: 0, posting: 0, branch: 0, place: 0, town: 0 },
     bus: transit && usesTransit(profile) && homeCoords(profile) ? { expected: 0, missing: 0, slowerThanWalking: 0, overAnHour: 0 } : null,
   };
-  for (const r of placeRows(profile.id, PLACE_MIN_SCORE)) {
+  const rows = placeRows(profile.id, PLACE_MIN_SCORE);
+  for (const r of ai ? rows : [...rows, ...unscoredWorkplaces(profile.id)]) {
     if (isRemote(r)) {
       n.remote++;
       continue;
@@ -172,13 +174,16 @@ function toReport(r: PlaceReportRow, profileName: string): PlaceReport {
   };
 }
 
-/** Stato's numbers and open reports, of every profile (Stato is for whoever manages Job Radar) */
-export function placeCheck(profiles: Profile[]): PlaceCheck {
+/**
+ * Stato's numbers and open reports, of every profile (Stato is for whoever manages Job Radar). `noAi`: the profiles
+ * with no AI at all (withoutAi), whose unscored postings are counted
+ */
+export function placeCheck(profiles: Profile[], noAi: ReadonlySet<string> = new Set()): PlaceCheck {
   const transit = loadNetwork() !== null;
   const ids = profiles.map((p) => p.id);
   const names = new Map(profiles.map((p) => [p.id, p.name]));
   return {
-    profiles: profiles.map((p) => placeNumbers(p, transit)),
+    profiles: profiles.map((p) => placeNumbers(p, transit, !noAi.has(p.id))),
     reports: openPlaceReports(ids).map((r) => toReport(r, names.get(r.profile_id) ?? r.profile_id)),
     closed: closedPlaceReports(ids),
   };

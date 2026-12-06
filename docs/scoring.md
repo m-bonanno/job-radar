@@ -57,7 +57,8 @@ answered here, or there is no model to evaluate with) and it chose no AI on the 
 reasons or trust, and no alert of their own: with a daily summary chosen, `sendDigest` (`bot.ts`) lists the ones of
 the last 24 hours once a day, the nearest or the newest first (`unscoredCandidates`, at most `DIGEST_NO_AI_MAX`).
 Their distance from home, which scoring works out otherwise, is worked out after each search from what is stored
-(`distancesFor` in `workplace.ts`). `GET /api/status` lists such profiles (`llm.noAi`, only one's own when signed in), and
+(`distancesFor` in `workplace.ts`), and the background workplace loop places them and works out their bus time
+([Transit](transit.md#where-the-work-is), #230). `GET /api/status` lists such profiles (`llm.noAi`, only one's own when signed in), and
 «Da vedere» shows their postings without a score, counted and in order of distance or date
 ([User guide](user-guide.md#annunci-the-postings)). An AI installed and down (Ollama closed after it answered once,
 the llm container stopped, `LLM_MODEL` set to a server of one's own) or a key on the internet paused is not this case:

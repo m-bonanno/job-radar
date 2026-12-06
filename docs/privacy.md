@@ -49,7 +49,9 @@ page in the same pull request.
   name within a small box around the district a posting names). Background lookups are at most one every 15
   seconds, as its [policy](https://operations.osmfoundation.org/policies/nominatim/) asks, and the ones you wait for
   (the home address, «Come arrivare», an address typed on a job) at most one a second; `NOMINATIM_ENABLED=false`
-  turns them off. `NOMINATIM_EMAIL` is an optional contact sent with them.
+  turns them off. `NOMINATIM_EMAIL` is an optional contact sent with them. For a profile with no AI at all, the
+  background lookups are made for its unscored postings (to see, saved or applied) instead of the scored ones: the
+  same kinds of request, at the same pace.
 - **The Mobility Database** (`files.mobilitydatabase.org`, by MobilityData): only when Impostazioni → «Autobus» is
   used. «Cerca gli orari della zona» downloads its whole catalogue of transport timetables and filters it on this
   computer, so the home's position isn't sent; the chosen timetables are downloaded from its copies, and asked for
@@ -69,7 +71,9 @@ page in the same pull request.
 - **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
   the job is remote); Brave's results are never stored, only the summary (when the AI can't sum them up, they
   wait in memory for a day at most). The company's website, when the posting names it, is read once. A posting
-  added with a link is read from that link.
+  added with a link is read from that link. For a profile with no AI at all, Wikipedia and the website are asked
+  about the employers of its unscored postings when the background loop places them (never Brave: it is only for
+  the postings that fit).
 - **The web page on a phone** (optional): with `HOST=0.0.0.0` it travels over the Wi-Fi as plain HTTP, password
   and postings included; through Tailscale serve it is encrypted and reaches only your devices (see
   [Install → From a phone](install.md#from-a-phone)).
