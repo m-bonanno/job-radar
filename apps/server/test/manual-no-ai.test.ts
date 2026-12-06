@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import dnsPromises from 'node:dns/promises';
 import http, { createServer, type IncomingHttpHeaders, type RequestOptions } from 'node:http';
+import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it, mock } from 'node:test';
@@ -27,10 +28,23 @@ const PAGES: Record<string, string> = {
   })}</script></head><body><h1>Lavora con noi</h1></body></html>`,
   '/benvenuti': '<html><body><p>Benvenuti nel nostro sito.</p></body></html>',
 };
-/** What the fake site was asked: path and User-Agent */
-const served: { path: string; agent: string | undefined }[] = [];
+/** Short links of the fake site that send the reader elsewhere */
+const REDIRECTS: Record<string, string> = {
+  '/vai/adzuna': 'http://www.adzuna.it/land/ad/321?se=x',
+  '/vai/linkedin': 'https://lnkd.in/abc123',
+  '/vai/freehire': 'https://FREEHIRE.ME./api/v1/go/789',
+};
+/** What was asked of the fake site, which answers for every host: the address asked, its path and User-Agent */
+const served: { asked: string; path: string; agent: string | undefined }[] = [];
 const site = createServer((req, res) => {
-  served.push({ path: req.url ?? '', agent: (req.headers as IncomingHttpHeaders)['user-agent'] });
+  const headers = req.headers as IncomingHttpHeaders;
+  served.push({ asked: String(headers['x-asked']), path: req.url ?? '', agent: headers['user-agent'] });
+  const to = REDIRECTS[req.url ?? ''];
+  if (to) {
+    res.writeHead(302, { location: to });
+    res.end();
+    return;
+  }
   const page = PAGES[req.url ?? ''];
   res.writeHead(page ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
   res.end(page ?? 'Non trovato');
@@ -40,10 +54,14 @@ const port = (site.address() as AddressInfo).port;
 const realRequest = http.request;
 
 before(() => {
-  // offerte.example looks public to safeFetch, and its connection comes to the fake site
+  // Every name looks public to safeFetch, and every connection, http or https, comes to the fake site, saying the
+  // address it was for
   mock.method(dnsPromises, 'lookup', async () => [{ address: '93.184.216.34', family: 4 }]);
-  mock.method(http, 'request', (url: URL, options: RequestOptions, callback: (res: http.IncomingMessage) => void) =>
-    realRequest({ host: '127.0.0.1', port, path: url.pathname + url.search, headers: options.headers, signal: options.signal }, callback));
+  const toSite = (url: URL, options: RequestOptions, callback: (res: http.IncomingMessage) => void) => realRequest({
+    host: '127.0.0.1', port, path: url.pathname + url.search, headers: { ...options.headers, 'x-asked': url.href }, signal: options.signal,
+  }, callback);
+  mock.method(http, 'request', toSite);
+  mock.method(https, 'request', toSite);
   syncBuiltinESMExports();
 });
 
@@ -53,6 +71,7 @@ const { db, saveProfileAi, savePlace } = await import('../src/db.ts');
 const { normalize } = await import('../src/text.ts');
 const { aiSetup } = await import('../src/models.ts');
 const { pageReport } = await import('../src/manual.ts');
+const { neverRead } = await import('../src/workplace.ts');
 
 const app = await buildApp();
 await app.ready();
@@ -146,13 +165,24 @@ describe('«Aggiungi un annuncio» without any AI', () => {
 
   it('never reads a LinkedIn, Jooble, freehire or Adzuna link', async () => {
     served.length = 0;
-    for (const url of ['https://www.linkedin.com/jobs/view/123', 'https://it.jooble.org/desc/456', 'https://freehire.me/j/789?src=api',
-      'https://www.adzuna.it/land/ad/321']) {
+    for (const url of ['https://www.linkedin.com/jobs/view/123', 'https://lnkd.in/xyz', 'https://it.jooble.org/desc/456',
+      'https://freehire.me/j/789?src=api', 'https://www.adzuna.it/land/ad/321', 'https://www.linkedin.com./jobs/view/123']) {
       const res = await add('senza-ai', { text: '', url });
       assert.equal(res.statusCode, 400, url);
       assert.match((res.json() as { error: string }).error, /^Le pagine di LinkedIn, Jooble, freehire e Adzuna non si leggono in automatico/);
     }
     assert.equal(served.length, 0);
+  });
+
+  it('never follows a link that redirects there: the refused address is not asked at all', async () => {
+    served.length = 0;
+    for (const path of Object.keys(REDIRECTS)) {
+      const res = await add('senza-ai', { text: '', url: `http://offerte.example${path}` });
+      assert.equal(res.statusCode, 400, path);
+      assert.match((res.json() as { error: string }).error, /^Le pagine di LinkedIn, Jooble, freehire e Adzuna non si leggono in automatico: prova/);
+    }
+    // Only the short links on the fake site were asked
+    assert.deepEqual(served.map((s) => s.asked), Object.keys(REDIRECTS).map((path) => `http://offerte.example${path}`));
   });
 });
 
@@ -166,6 +196,19 @@ describe('«Aggiungi un annuncio» with an AI that is only down', () => {
     assert.equal(res.statusCode, 503);
     assert.match((res.json() as { error: string }).error, /Quale AI usa/);
     assert.equal(served.length, 0);
+  });
+});
+
+describe('the hosts never read, not even from a link added by hand', () => {
+  it('are LinkedIn (its short links too), Jooble, freehire and Adzuna in any country, and nothing that only looks alike', () => {
+    for (const host of ['www.linkedin.com', 'it.linkedin.com', 'lnkd.in', 'it.jooble.org', 'freehire.me', 'www.adzuna.it', 'www.adzuna.co.uk',
+      'linkedin.com.']) {
+      assert.equal(neverRead(host), true, host);
+    }
+    // ClicLavoro Veneto's pages are only not read automatically (its source reads them): a link added by hand is
+    for (const host of ['notlinkedin.com', 'linkedin.com.example', 'offerte.example', 'cpi-lavoratore.cliclavoroveneto.it']) {
+      assert.equal(neverRead(host), false, host);
+    }
   });
 });
 

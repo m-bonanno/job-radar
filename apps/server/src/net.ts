@@ -17,6 +17,9 @@ const MAX_REDIRECTS = 5;
 
 export class BlockedUrlError extends Error {}
 
+/** A host the caller refused (SafeFetchInit.refuse), the first address or a redirect's: nothing was asked of it */
+export class RefusedHostError extends Error {}
+
 /**
  * Addresses a page from a posting may never make us call: private, loopback, link-local, carrier-grade NAT,
  * benchmarking, multicast and reserved ranges, and the IPv6 forms that reach them (IPv4-compatible, NAT64,
@@ -60,6 +63,8 @@ export async function checkPublicUrl(raw: string): Promise<URL> {
 export interface SafeFetchInit {
   headers?: Record<string, string>;
   timeoutMs?: number;
+  /** Hosts never to ask (its name lower case, no final dot): checked before every request, redirects included */
+  refuse?: (host: string) => boolean;
 }
 
 /** Resolves a name for a connection, refusing it when any answer is a private address */
@@ -111,10 +116,20 @@ export function toResponse(msg: IncomingMessage, url: URL): Response {
   return res;
 }
 
-/** GET a public page, following redirects only to public addresses; `res.url` is the final address */
+/** The next address to ask: refused by the caller (before even its name is looked up), else checkPublicUrl's */
+async function nextUrl(raw: string, refuse: SafeFetchInit['refuse']): Promise<URL> {
+  const host = URL.canParse(raw) ? new URL(raw).hostname.replace(/\.$/, '') : '';
+  if (host && refuse?.(host)) throw new RefusedHostError(host);
+  return checkPublicUrl(raw);
+}
+
+/**
+ * GET a public page, following redirects only to public addresses; `res.url` is the final address. `init.refuse`
+ * is asked before every request, the first and each redirect's, so a refused host is never asked anything.
+ */
 export async function safeFetch(raw: string, init: SafeFetchInit = {}): Promise<Response> {
   const signal = AbortSignal.timeout(init.timeoutMs ?? 15_000);
-  let url = await checkPublicUrl(raw);
+  let url = await nextUrl(raw, init.refuse);
   for (let hop = 0; ; hop++) {
     const msg = await get(url, init.headers, signal);
     const location = msg.headers.location;
@@ -122,7 +137,7 @@ export async function safeFetch(raw: string, init: SafeFetchInit = {}): Promise<
     if (status < 300 || status >= 400 || !location) return toResponse(msg, url);
     msg.destroy();
     if (hop >= MAX_REDIRECTS) throw new BlockedUrlError('troppi reindirizzamenti');
-    url = await checkPublicUrl(new URL(location, url).href);
+    url = await nextUrl(new URL(location, url).href, init.refuse);
   }
 }
 

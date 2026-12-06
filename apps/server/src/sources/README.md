@@ -16,8 +16,9 @@ Telegram messages read: a new source needs no change in the UI.
 3. **Respect the source**: official APIs first; identify with `USER_AGENT` from `config.ts`; never bypass a
    bot check or a login; if the terms ask for an attribution, add it to `SOURCES` (cards, footer and Telegram
    show it). Ask for the whole description when the API offers it (set `fullText` on the `RawJob`): the AI
-   judges an excerpt worse. If the posting links are click-counting redirects, add their host to `NOT_READ` in
-   `workplace.ts` so the app never opens them by itself.
+   judges an excerpt worse. If the posting links are click-counting redirects, add their host to `NEVER_READ` in
+   `workplace.ts` so the app never opens them, not even from a link added by hand or a redirect (`safeFetch`'s
+   `refuse` checks it before every request).
 4. **Test the mapping** with a fixture in `test/fixtures/` (invented postings in the documented shape) and a test
    like `test/adzuna.test.ts`.
 5. **Document it**: `docs/sources.md` (the table and how it is read), `docs/privacy.md` (what it receives),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import type { Profile } from '../src/api.ts';
+import type { Match, Profile } from '../src/api.ts';
 import { addedText, canAdd } from '../src/lib/addJob.ts';
 
 register('./tsx-loader.ts', import.meta.url);
@@ -43,9 +43,20 @@ describe('«Aggiungi un annuncio» without an AI', () => {
     assert.equal(canAdd(' ', ' ', false), false);
   });
 
+  const added = (m: Partial<Match>) => ({ title: 'Segretario/a', status: 'pending', score: null, userState: 'new', ...m }) as Match;
+
   it('says the posting has no score, never that the AI is scoring it', () => {
-    assert.equal(addedText('Segretario/a', 'pending', true), 'Aggiunto: «Segretario/a». Lo trovi tra gli annunci da vedere, senza punteggio.');
-    assert.match(addedText('Segretario/a', 'pending', false), /L'AI lo sta valutando/);
-    assert.equal(addedText('Segretario/a', 'scored', false), 'Aggiunto: «Segretario/a». Lo trovi tra gli annunci.');
+    assert.equal(addedText(added({}), true), 'Aggiunto: «Segretario/a». Lo trovi tra gli annunci da vedere, senza punteggio.');
+    assert.match(addedText(added({}), false), /L'AI lo sta valutando/);
+    assert.equal(addedText(added({ status: 'scored', score: 70 }), false), 'Aggiunto: «Segretario/a». Lo trovi tra gli annunci.');
+  });
+
+  it('follows the posting already stored: where the person put it, and the score it had from a time with an AI', () => {
+    assert.equal(addedText(added({ userState: 'saved' }), true), 'Aggiunto: «Segretario/a». Era già tra i Salvati: lo trovi lì.');
+    assert.equal(addedText(added({ userState: 'applied', status: 'scored', score: 80 }), true),
+      'Aggiunto: «Segretario/a». Era già tra le Candidature: lo trovi lì.');
+    assert.match(addedText(added({ userState: 'hidden' }), false), /L'avevi nascosto: lo trovi in Archivio, tra i «Nascosti da te»\.$/);
+    // An old score is still a score: not «senza punteggio»
+    assert.equal(addedText(added({ status: 'scored', score: 64 }), true), 'Aggiunto: «Segretario/a». Lo trovi tra gli annunci.');
   });
 });

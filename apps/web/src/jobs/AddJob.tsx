@@ -46,7 +46,7 @@ export function AddJob(props: { profile: Profile; noAi?: boolean; onClose: () =>
         setUrl('');
         // Kept in the list while it waits for the AI (not folded with the other postings in valutazione)
         props.onAdded(r.match.jobId);
-        return addedText(r.match.title, r.match.status, noAi);
+        return addedText(r.match, noAi);
       }).then(() => {
         // «Aggiungi» was disabled while it worked, which drops the focus: back to the text (the link without an AI)
         if (focusLost(document.activeElement, document.body)) (noAi ? link : textArea).current?.focus();

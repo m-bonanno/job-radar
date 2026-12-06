@@ -4,12 +4,12 @@ import { syncButtons } from './bot.ts';
 import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, setUserState, upsertJob, type MatchView } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
-import { BlockedUrlError, readCapped, safeFetch } from './net.ts';
+import { BlockedUrlError, readCapped, RefusedHostError, safeFetch } from './net.ts';
 import { wakeScorer } from './pipeline.ts';
 import { askJson } from './scorer.ts';
 import { readJobPage, type PageJob } from './sources/page.ts';
 import type { Profile, RawJob } from './types.ts';
-import { distancesFor } from './workplace.ts';
+import { distancesFor, neverRead } from './workplace.ts';
 
 // A posting the user adds by hand: pasted text and/or a link, from any site (Subito, Indeed, a
 // Facebook group, a newspaper). One page fetch when a link is given (the page the user chose, like
@@ -21,37 +21,29 @@ import { distancesFor } from './workplace.ts';
 const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar; link added by the user)`;
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-/**
- * Links never read, even when the user gives them: LinkedIn and Jooble (their terms forbid automated reads), and
- * freehire's and Adzuna's, redirects that count a click for the employer (a robot would count fake ones)
- */
-const NOT_READ = /(^|\.)(linkedin\.com|jooble\.org|freehire\.me|adzuna\.[a-z.]+)$/i;
-const NOT_READ_SAID = 'Le pagine di LinkedIn, Jooble, freehire e Adzuna non si leggono in automatico';
-
 export interface ManualResult {
   match: MatchView;
   /** What happened, in Italian: page read or not, fields corrected */
   notes: string[];
 }
 
-/** The linked page's data, or why it couldn't be read (an Italian sentence, without its full stop) */
+/**
+ * The linked page's data, or why it couldn't be read (an Italian sentence, without its full stop). LinkedIn, Jooble,
+ * freehire and Adzuna are never asked (neverRead, workplace.ts), not even when the link only redirects there.
+ */
 async function fetchPage(url: string): Promise<{ page?: PageJob; why?: string }> {
-  if (NOT_READ.test(new URL(url).hostname)) return { why: NOT_READ_SAID };
   try {
     const res = await safeFetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
       timeoutMs: 20_000,
+      refuse: neverRead,
     });
-    // Redirected there: nothing read
-    if (NOT_READ.test(new URL(res.url || url).hostname)) {
-      await res.body?.cancel();
-      return { why: NOT_READ_SAID };
-    }
     if (!res.ok) return { why: `Il sito (${new URL(url).hostname}) non si lascia leggere in automatico` };
     if (!(res.headers.get('content-type') ?? '').includes('html')) return { why: 'Il link non porta a una pagina web' };
     return { page: readJobPage(await readCapped(res, 2_000_000)) };
   } catch (err) {
     log('[manual] page:', err instanceof Error ? err.message : err);
+    if (err instanceof RefusedHostError) return { why: 'Le pagine di LinkedIn, Jooble, freehire e Adzuna non si leggono in automatico' };
     if (err instanceof BlockedUrlError) return { why: `Questo link non si può aprire (${err.message})` };
     return { why: 'Non riesco ad aprire il link' };
   }
