@@ -19,9 +19,9 @@ import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { ProfileTabs } from './ProfileTabs.tsx';
-import { editedTabs, PROFILE_TABS, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
+import { editedTabs, PROFILE_TABS, tabProblems, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
 import { useDirty } from '../lib/dirty.ts';
-import { homeText } from '../lib/firstSteps.ts';
+import { homeSaveNote, homeText } from '../lib/firstSteps.ts';
 import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints.ts';
 import type { Go } from '../lib/sections.ts';
 import { DEFAULT_COMMUTE, INBOX_DAYS, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
@@ -111,7 +111,9 @@ export function ProfileView(props: {
   }, [chatId, telegram]);
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
-  const edited = dirty ? editedTabs(normalize(draft), normalize(profile)) : [];
+  // «Correggi» in what the AI learned saves on its own, but leaving with it unsaved asks too: its tab gets a dot
+  const [tasteDirty, setTasteDirty] = useState(false);
+  const edited = editedTabs(normalize(draft), normalize(profile), tasteDirty ? ['gusti'] : []);
   useDirty(`profile:${profile.id}`, dirty);
   // After a change the AI reads (CV, notes, kinds of job, travel…): the scores already given stay as they were
   const [rescoreHint, setRescoreHint] = useState(false);
@@ -143,7 +145,8 @@ export function ProfileView(props: {
     onSaved(saved);
     if (scoringChanged(before, normalize(saved))) setRescoreHint(true);
     if (!before.notify.telegram && saved.notify.telegram) setSendBestHint(true);
-    return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', skippedText(skipped)].filter(Boolean).join(' ');
+    return [searchStarted ? 'Salvato. Nuova ricerca avviata.' : 'Salvato.', homeSaveNote(saved.home, warning), skippedText(skipped)]
+      .filter(Boolean).join(' ');
   });
 
   // Each part of the profile, shown in its tab (lib/profileTabs.ts). All the tabs stay mounted, only one shown:
@@ -151,7 +154,7 @@ export function ProfileView(props: {
   const parts: Record<ProfilePart, ReactNode> = {
     cerca: (
       <div className="section" id="cerca" ref={searchBox}>
-        <h2>Cosa cerca</h2>
+        <h2>Cosa cerchi</h2>
         <p className="hint">
           Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro. Ogni parola è una ricerca in più:
           meglio poche e precise. Tocca un suggerimento per aggiungerlo.
@@ -226,7 +229,8 @@ export function ProfileView(props: {
       </div>
     ),
     gusti: (
-      <TasteSection profileId={profile.id} every={draft.relearnEvery} onEvery={(n) => set('relearnEvery', n)} version={tasteVersion} />
+      <TasteSection profileId={profile.id} every={draft.relearnEvery} onEvery={(n) => set('relearnEvery', n)} version={tasteVersion}
+        onDirty={setTasteDirty} />
     ),
     escludi: (
       <div className="section" id="escludi">
@@ -385,7 +389,7 @@ export function ProfileView(props: {
         <button type="button" className="btn ghost" onClick={onNew}>+ Nuovo profilo</button>
       </div>
 
-      <ProfileTabs tab={tab} onTab={onTab} edited={edited} />
+      <ProfileTabs tab={tab} onTab={onTab} edited={edited} problems={tabProblems(profile)} />
       {PROFILE_TABS.map((t) => (
         <div key={t.id} className="profile-panel" role="group" aria-label={t.label} data-tab={t.id} hidden={t.id !== tab}>
           {t.parts.map((p) => <Fragment key={p}>{parts[p]}</Fragment>)}

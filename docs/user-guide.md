@@ -244,7 +244,7 @@ The trip from home to work by bus (or train, tram, metro, when the timetables ha
 your area's timetables in GTFS format (what most transport companies publish), chosen in Impostazioni → «Autobus»,
 or from Perugia's PDF timetables ([Transit](transit.md)); shown to profiles that go by bus or train, hidden when
 there are no timetables. Pick the day and the working hours; the defaults are the profile's usual hours (Profilo →
-Spostamenti).
+Dove → Spostamenti).
 
 - The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
   and walking minutes follow the real route.
@@ -274,15 +274,17 @@ workplace and the km, and the form says so. Reporting the same job again adds to
 
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
 here, in tabs: the same row as the lists of Annunci (on a phone it scrolls sideways), in the order they are needed
-most: **Cosa cerchi** (Cosa cerca, Parole da escludere), **Dove** (Dove, Spostamenti), **Chi sei** (Curriculum, and
+most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Dove, Spostamenti), **Chi sei** (Curriculum, and
 «Elimina il profilo» at the bottom), **Avvisi** (Avvisi e promemoria) and **AI e voti** (what the AI learned from the
 ratings, «Quale AI usa», «Rivaluta gli annunci»). The name and «+ Nuovo profilo» stay above the tabs. The tabs are one
-form: what is changed in one stays while another is open (an amber dot marks each tab with edits not saved yet), and
-«Salva» in the bar at the bottom saves all of it from any tab; changing tab never asks about unsaved edits. Each tab
-has its own address (`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Per iniziare», «Profilo →
-Dove» in Impostazioni → «Autobus», «Usa un'AI su internet») open the tab holding that section.
+form: what is changed in one stays while another is open, and «Salva» in the bar at the bottom saves all of it from
+any tab; changing tab never asks about unsaved edits. An amber dot marks each tab with edits not saved yet («Correggi»
+in what the AI learned included); a red one marks «Dove» while the home address could not be found, which the save
+message also says. Another profile (new, deleted or picked) opens on the first tab. Each tab has its own address
+(`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Per iniziare», «Profilo → Dove» in Impostazioni
+→ «Autobus», «Usa un'AI su internet») open the tab holding that section.
 
-- **Cosa cerca**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved
+- **Cosa cerchi**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both forms); the preferred track gets a few points more. «Togli» on a track with searches asks first, under it; it is final only once the profile is saved
   at equal fit. Suggestions come from well-scored postings and a curated list.
 - **Parole da escludere**: words that discard a posting (a trailing `*` matches any ending, «provvigion*»), with
   common ones to tick and how many postings each has discarded.

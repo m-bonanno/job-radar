@@ -24,7 +24,9 @@ import { revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import { hashOf, isManage, manageTarget, TAB_LABEL, tabFromHash, troubleOf, type ManageTab, type Tab } from './lib/nav.ts';
 import type { SectionId } from './lib/sections.ts';
-import { FIRST_PROFILE_TAB, profileHash, profileTabFromHash, profileTabOf, type ProfileTab } from './lib/profileTabs.ts';
+import {
+  FIRST_PROFILE_TAB, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab,
+} from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { newerVersion } from './lib/updates.ts';
@@ -130,6 +132,16 @@ export function App({ person = null, onPerson, onSignOut }: {
   }, [live]);
 
   const profile = profiles?.find((p) => p.id === profileId);
+  // Another profile (a new one, one deleted, another picked): Profilo opens again on its first tab. Only a change of
+  // profile moves it, so the effect follows the profile alone
+  const profileBefore = useRef(profileId);
+  useEffect(() => {
+    const next = profileTabAfter(profileBefore.current, profileId, profileTab);
+    profileBefore.current = profileId;
+    if (next === profileTab) return;
+    setProfileTab(next);
+    if (profileTabFromHash(window.location.hash)) window.history.replaceState(null, '', profileHash(next));
+  }, [profileId]);
   // Places of the postings found so far (archive included, counted by the server), most frequent first:
   // suggestions for the accepted zones. How many postings each excluded word discarded comes with them.
   const seenPlaces = useMemo(() => allPlaces.filter((p) => !REMOTE_PLACE.test(p)), [allPlaces]);

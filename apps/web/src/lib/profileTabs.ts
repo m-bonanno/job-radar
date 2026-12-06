@@ -55,8 +55,32 @@ const TAB_FIELDS: Record<ProfileTab, readonly (keyof Profile)[]> = {
   ai: ['relearnEvery'],
 };
 
-/** The tabs holding edits not saved yet (a dot on each), in the tabs' order */
-export function editedTabs(draft: Profile, saved: Profile): ProfileTab[] {
+/**
+ * The tabs holding edits not saved yet (a dot on each), in the tabs' order: the profile's fields, and the parts that
+ * save on their own (`own`: «Correggi» in what the AI learned, with its own entry in lib/dirty.ts) that have some
+ */
+export function editedTabs(draft: Profile, saved: Profile, own: readonly ProfilePart[] = []): ProfileTab[] {
   const same = (key: keyof Profile) => JSON.stringify(draft[key]) === JSON.stringify(saved[key]);
-  return PROFILE_TABS.filter((t) => TAB_FIELDS[t.id].some((key) => !same(key))).map((t) => t.id);
+  return PROFILE_TABS
+    .filter((t) => TAB_FIELDS[t.id].some((key) => !same(key)) || own.some((part) => t.parts.includes(part)))
+    .map((t) => t.id);
+}
+
+/** Something to fix in a tab of the saved profile, marked on it so it is seen from any tab */
+export interface TabProblem {
+  tab: ProfileTab;
+  text: string;
+}
+
+/** The home address that OpenStreetMap could not place: no distances until it is fixed, in «Dove» */
+export function tabProblems(saved: Profile): TabProblem[] {
+  return saved.home?.address && saved.home.lat === undefined ? [{ tab: 'dove', text: 'indirizzo di casa non trovato' }] : [];
+}
+
+/**
+ * The tab Profilo opens on after the profile changed (a new one, one deleted, another picked): the first, like the
+ * lists of Annunci that start again from «Da vedere». The first profile loaded keeps the tab in the address
+ */
+export function profileTabAfter(before: string | undefined, now: string | undefined, tab: ProfileTab): ProfileTab {
+  return before !== undefined && before !== now ? FIRST_PROFILE_TAB : tab;
 }

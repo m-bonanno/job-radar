@@ -32,13 +32,15 @@ const LISTS: { key: keyof TasteSummary; title: string; hint: string }[] = [
  * uses to fine-tune the scores), to correct or start over, and how often it is written again. `every` is part of the
  * profile's draft (saved with «Salva»); the summary is saved on its own.
  */
-export function TasteSection({ profileId, every, onEvery, version }: {
+export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
   profileId: string;
   /** «Aggiorna i punteggi dopo N voti nuovi», as in the draft (undefined: the default) */
   every: number | undefined;
   onEvery: (n: number | undefined) => void;
   /** Bumped when the ratings or the summary change (live event): read again */
   version: number;
+  /** «Correggi» has edits not saved yet: Profilo marks its tab */
+  onDirty?: (dirty: boolean) => void;
 }) {
   const cloud = useCloudAi(profileId);
   const [taste, setTaste] = useState<Taste>();
@@ -68,7 +70,9 @@ export function TasteSection({ profileId, every, onEvery, version }: {
   const edited: TasteSummary | null = editing && {
     likes: fromLines(editing.likes), dislikes: fromLines(editing.dislikes), dealBreakers: fromLines(editing.dealBreakers),
   };
-  useDirty(`taste:${profileId}`, edited !== null && JSON.stringify(edited) !== JSON.stringify(taste?.summary ?? NO_TASTE));
+  const dirty = edited !== null && JSON.stringify(edited) !== JSON.stringify(taste?.summary ?? NO_TASTE);
+  useDirty(`taste:${profileId}`, dirty);
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
   const save = useAction(6000);
   const reset = useAction(6000);
   const [confirmReset, setConfirmReset] = useState(false);

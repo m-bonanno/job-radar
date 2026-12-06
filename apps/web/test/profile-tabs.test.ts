@@ -4,8 +4,10 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { hashOf, tabFromHash } from '../src/lib/nav.ts';
+import { homeSaveNote } from '../src/lib/firstSteps.ts';
 import {
-  editedTabs, FIRST_PROFILE_TAB, PROFILE_TABS, profileHash, profileTabFromHash, profileTabOf, type ProfileTab,
+  editedTabs, FIRST_PROFILE_TAB, PROFILE_TABS, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, tabProblems,
+  type ProfileTab,
 } from '../src/lib/profileTabs.ts';
 import type { Profile } from '../../../shared/types.ts';
 
@@ -84,6 +86,12 @@ describe('edits not saved yet', () => {
     assert.deepEqual(editedTabs({ ...saved, relearnEvery: 0 }, saved), ['ai']);
   });
 
+  it('mark «AI e voti» for «Correggi» in what the AI learned, which saves on its own', () => {
+    const saved = profile();
+    assert.deepEqual(editedTabs(saved, saved, ['gusti']), ['ai']);
+    assert.deepEqual(editedTabs({ ...saved, notes: 'Altro' }, saved, ['gusti']), ['cerca', 'ai']);
+  });
+
   it('show a dot on those tabs, named for screen readers', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
@@ -92,6 +100,32 @@ describe('edits not saved yet', () => {
     const names = $('button.tab').toArray().map((b) => $(b).text());
     assert.deepEqual(names.slice(0, 2), ['Cosa cerchi', 'Dove: modifiche non salvate']);
     assert.equal($('.dot').length, 1);
+  });
+});
+
+describe('the home address not found', () => {
+  const lost = { address: 'Via Prova 1, Paese' };
+  const found = { address: 'Via Prova 1, Paese', lat: 45, lon: 9, found: 'Via Prova, Paese' };
+
+  it('is marked on «Dove», whatever tab is open', async () => {
+    assert.deepEqual(tabProblems(profile({ home: lost })), [{ tab: 'dove', text: 'indirizzo di casa non trovato' }]);
+    assert.deepEqual(tabProblems(profile({ home: found })), []);
+    assert.deepEqual(tabProblems(profile()), []);
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { ProfileTabs } = await import('../src/profile/ProfileTabs.tsx');
+    const $ = load(renderToStaticMarkup(createElement(ProfileTabs, {
+      tab: 'avvisi', onTab: () => undefined, problems: tabProblems(profile({ home: lost })),
+    })));
+    assert.equal($('button.tab').eq(1).text(), 'Dove: indirizzo di casa non trovato');
+    assert.equal($('.dot.bad').length, 1);
+  });
+
+  it('is said in the save message too, which shows on any tab', () => {
+    assert.equal(homeSaveNote(lost, 'Indirizzo non trovato: controlla il CAP'), 'Casa (in «Dove»): Indirizzo non trovato: controlla il CAP.');
+    assert.match(homeSaveNote(lost) ?? '', /^Casa \(in «Dove»\): Indirizzo non trovato/);
+    assert.equal(homeSaveNote(found), null);
+    assert.equal(homeSaveNote(undefined), null);
   });
 });
 
@@ -122,6 +156,13 @@ describe('links into Profilo', () => {
       }
     }
     assert.ok(links >= 8);
+  });
+
+  it('start again from the first tab after the profile changed, the first profile keeping the address\'s', () => {
+    assert.equal(profileTabAfter(undefined, 'p1', 'dove'), 'dove', 'loaded from #profilo/dove');
+    assert.equal(profileTabAfter('p1', 'p1', 'ai'), 'ai');
+    assert.equal(profileTabAfter('p1', 'p2', 'ai'), FIRST_PROFILE_TAB, 'a new profile, or another picked');
+    assert.equal(profileTabAfter('p1', undefined, 'chi-sei'), FIRST_PROFILE_TAB, 'the last profile deleted');
   });
 
   it('keep the tab in the address, so a reload, a bookmark or a link opens it', () => {
