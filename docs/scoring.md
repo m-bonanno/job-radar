@@ -101,7 +101,8 @@ sends it to the profile's company.
 `judgeMatch` (`pipeline.ts`) runs, for one job and one profile:
 
 1. **Facts** (`facts.ts`), once per job: pay, CCNL, contract, hours, how the job is done, experience, the languages
-   asked (each with its level and whether only welcome, kept only when the posting names the language), perks, who the
+   asked (each with its level and whether only welcome, kept only when the posting names the language; the level word
+   the posting writes next to it, «ottima conoscenza del tedesco», wins over the AI's), perks, who the
    employer is and who published it for them. Read with their own prompt (`FACTS_VERSION`; older ones are read again while the AI is
    idle), separate from scoring because they don't depend on the profile.
 2. **Company check** (`company.ts`): the employer on OpenStreetMap, its website and Wikipedia page (`about.ts`), how

@@ -279,6 +279,20 @@ describe('the languages the facts reader returns (#212)', () => {
     assert.deepEqual(languages([{ lang: 'xx', level: null, plus: false }], 'Lingua xx'), []);
     assert.deepEqual(languages(undefined, 'Inglese fluente.'), []);
   });
+
+  it('takes the level the posting writes next to the language over the model\'s', () => {
+    const level = (lang: string, text: string, said: string | null = null) => languages([{ lang, level: said, plus: false }], text)?.[0]?.level;
+    // The eval's case: the model read «ottima conoscenza del tedesco» as buono
+    assert.equal(level('de', 'Inglese fluente (C1) parlato e scritto, ottima conoscenza del tedesco gradita.', 'buono'), 'ottimo');
+    // The nearest level word in the clause, not the first
+    assert.equal(level('en', 'Buona conoscenza di Excel e inglese base.', 'buono'), 'base');
+    assert.equal(level('de', 'Inglese e tedesco fluenti.'), 'ottimo');
+    assert.equal(level('en', 'Inglese B2; tedesco madrelingua.'), 'buono');
+    assert.equal(level('en', 'English: native speaker.'), 'madrelingua');
+    // Another clause, or a driving licence, says nothing about the language: the model's level stays
+    assert.equal(level('en', 'Ottima dialettica, conoscenza dell\'inglese.', 'buono'), 'buono');
+    assert.equal(level('en', 'Patente C1 e inglese.', null), null);
+  });
 });
 
 describe('who the employer is (about.ts)', () => {

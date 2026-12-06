@@ -1,5 +1,5 @@
 import { BENEFITS, CONTRACT_KINDS, LANGUAGE_LEVELS, LANGUAGES, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
-import type { JobFacts, Language, LanguageNeed, PayAmount } from '../../../shared/types.ts';
+import type { JobFacts, Language, LanguageLevel, LanguageNeed, PayAmount } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { askJson } from './scorer.ts';
 
@@ -19,12 +19,6 @@ when the posting doesn't say something, use null (or an empty list).
 - weeklyHours: hours per week when stated (e.g. "part-time 24 ore" → 24).
 - workMode: sede (on site), ibrido (hybrid) or remoto (fully remote), only when stated.
 - experienceYears: minimum years of experience asked ("esperienza di almeno 2 anni" → 2, "anche senza esperienza" → 0).
-- languages: the languages the posting asks the candidate to speak or write (Italian too, when it asks for it), each
-  once, in the posting's order; empty when it asks for none (a posting written in English asks for English only when it
-  says so). lang: one of ${LANGUAGES.join(', ')} (other languages left out). level: base (A1-A2, "scolastico", basic),
-  buono (B1-B2, "buono", "discreto", good), ottimo (C1-C2, "fluente", "ottimo", "avanzato", fluent, advanced),
-  madrelingua (native), null when not said. plus: true when it is only welcome ("gradito", "preferibile", "è un plus",
-  nice to have), false when required.
 - benefits: perks the posting names word for word, mapped to the allowed list. Each must be written in the posting:
   "Buoni pasto" is not "Mensa"; a bonus counts only when the posting mentions a bonus or prize. When unsure, leave it out.
 - employer: the name of the business that will hire, only as written in the description. The Company field can be a
@@ -36,6 +30,12 @@ when the posting doesn't say something, use null (or an empty list).
 - intermediary: true when Company publishes for another business (an agency, "per azienda cliente", "per conto di",
   or the description presents a different business than Company; OTHER POSTINGS of Company for very different
   businesses also suggest it); false when Company itself hires; null when unclear.
+- languages: the languages the posting asks the candidate to speak or write (Italian too, when it asks for it), each
+  once, in the posting's order; empty when it asks for none (a posting written in English asks for English only when it
+  says so). lang: one of ${LANGUAGES.join(', ')} (other languages left out). level: base (A1-A2, "scolastico", basic),
+  buono (B1-B2, "buono", "discreto", good), ottimo (C1-C2, "fluente", "ottimo", "avanzato", fluent, advanced),
+  madrelingua (native), null when not said. plus: true when it is only welcome ("gradito", "preferibile", "è un plus",
+  nice to have), false when required.
 Reply with JSON only.`;
 
 /**
@@ -65,6 +65,11 @@ const SCHEMA = {
     weeklyHours: nullable({ type: 'integer', minimum: 1, maximum: 48 }),
     workMode: nullable({ type: 'string', enum: WORK_MODES }),
     experienceYears: nullable({ type: 'integer', minimum: 0, maximum: 20 }),
+    benefits: { type: 'array', items: { type: 'string', enum: BENEFITS }, maxItems: 6 },
+    employer: nullable({ type: 'string', maxLength: 80 }),
+    employerAbout: nullable({ type: 'string', maxLength: 100 }),
+    intermediary: nullable({ type: 'boolean' }),
+    // Last: written before the employer, this list changed how the model read it (the eval's scam-agency-ok)
     languages: {
       type: 'array',
       items: {
@@ -78,14 +83,10 @@ const SCHEMA = {
       },
       maxItems: 4,
     },
-    benefits: { type: 'array', items: { type: 'string', enum: BENEFITS }, maxItems: 6 },
-    employer: nullable({ type: 'string', maxLength: 80 }),
-    employerAbout: nullable({ type: 'string', maxLength: 100 }),
-    intermediary: nullable({ type: 'boolean' }),
   },
   required: [
-    'pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'languages', 'benefits', 'employer',
-    'employerAbout', 'intermediary',
+    'pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'benefits', 'employer', 'employerAbout',
+    'intermediary', 'languages',
   ],
 };
 
@@ -139,6 +140,35 @@ const LANGUAGE_EVIDENCE: Record<Language, RegExp> = {
   ar: /arab/i,
 };
 
+/** The words that state a level; a CEFR code only when it isn't a driving licence («patente C1») */
+const LEVEL_WORDS: [LanguageLevel, RegExp][] = [
+  ['madrelingua', /madrelingua|mother tongue|native/gi],
+  ['ottimo', /ottim|fluent|avanzat|eccellent|perfett|advanced|proficien|(?<!patente )\bc[12]\b/gi],
+  ['buono', /\bbuon[ao]?\b|discret|\bgood\b|intermediate|(?<!patente )\bb[12]\b/gi],
+  ['base', /\bbase\b|basic|scolastic|elementar|\ba[12]\b/gi],
+];
+
+/**
+ * The level the posting writes next to a language, when it names one: the level word nearest to the language in the
+ * same clause (between commas). «Ottima conoscenza del tedesco» is ottimo whatever the model wrote; «Excel buono e
+ * inglese base» gives English base; «inglese e tedesco fluenti» both ottimo
+ */
+function statedLevel(lang: Language, text: string): LanguageLevel | null {
+  for (const clause of text.split(/[,;.\n•]+/)) {
+    const at = clause.search(LANGUAGE_EVIDENCE[lang]);
+    if (at < 0) continue;
+    let best: { level: LanguageLevel; distance: number } | null = null;
+    for (const [level, re] of LEVEL_WORDS) {
+      for (const m of clause.matchAll(re)) {
+        const distance = Math.abs(m.index - at);
+        if (!best || distance < best.distance) best = { level, distance };
+      }
+    }
+    if (best) return best.level;
+  }
+  return null;
+}
+
 /** The languages asked: each once, from the list, written in the posting */
 function cleanLanguages(raw: unknown, text: string): LanguageNeed[] {
   if (!Array.isArray(raw)) return [];
@@ -150,7 +180,7 @@ function cleanLanguages(raw: unknown, text: string): LanguageNeed[] {
     seen.add(lang);
     out.push({
       lang,
-      level: item.level && LANGUAGE_LEVELS.includes(item.level) ? item.level : null,
+      level: statedLevel(lang, text) ?? (item.level && LANGUAGE_LEVELS.includes(item.level) ? item.level : null),
       plus: item.plus === true,
     });
   }
