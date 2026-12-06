@@ -60,7 +60,8 @@ page in the same pull request.
   is also asked, at most once a day, whether each of its postings still in «Da vedere» or «Salvati» is still open:
   only the posting's id goes, saying who we are.
 - **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
-  the workplace's address. ClicLavoro Veneto's offer pages are read once by the source itself, for the description.
+  the workplace's address. ClicLavoro Veneto's offer pages are read by the source itself: once for the description,
+  then once a day while the offer is in «Da vedere» or «Salvati», to see whether it closed (only its number goes).
   Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
   for the employers: a program would count fake ones).
 - **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless

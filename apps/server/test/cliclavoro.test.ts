@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { isListing, parseListing, parseOffer, provincesFor } from '../src/sources/cliclavoro-map.ts';
+import { isListing, offerState, parseListing, parseOffer, provincesFor } from '../src/sources/cliclavoro-map.ts';
 import { cliclavoroEnabled, updateSettings } from '../src/settings.ts';
 import { isExcerptText } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
@@ -49,6 +49,16 @@ describe('an offer\'s page', () => {
       'RAL: 22.000 €',
       'Intermediata da: Ambito Provinciale - Centro per l\'Impiego di Prova',
     ].join('\n'));
+  });
+
+  it('says whether the offer is still open: the site keeps closed ones, with a notice', () => {
+    const open = page('cliclavoro-offer.html');
+    assert.equal(offerState(open), 'open');
+    const closed = open.replace('<div class="row border-bottom">',
+      '<div class="alert alert-warning" role="alert">\n<p>Richiesta chiusa o scaduta</p>\n</div>\n<div class="row border-bottom">');
+    assert.equal(offerState(closed), 'closed');
+    // A page in another shape concludes nothing
+    assert.equal(offerState('<h1>500</h1><p>Errore interno</p>'), undefined);
   });
 
   it('gives nothing for a page without an offer', () => {

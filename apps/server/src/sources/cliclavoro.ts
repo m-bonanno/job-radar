@@ -4,7 +4,7 @@ import { log } from '../log.ts';
 import { listProfiles } from '../profiles.ts';
 import { cliclavoroEnabled } from '../settings.ts';
 import type { RawJob, Source } from '../types.ts';
-import { CLICLAVORO_HOST, isListing, offerUrl, parseListing, parseOffer, provincesFor } from './cliclavoro-map.ts';
+import { CLICLAVORO_HOST, isListing, offerState, offerUrl, parseListing, parseOffer, provincesFor } from './cliclavoro-map.ts';
 import { HttpError, SourcePausedError, throttle } from './http.ts';
 
 // ClicLavoro Veneto (#117): the offers of the Veneto job centres, from the public HTML page the regional portal
@@ -89,3 +89,13 @@ export const cliclavoro: Source = {
     return parseOffer(await get(new URL(offerUrl(sourceId)).pathname));
   },
 };
+
+/** The page answered, but isn't an offer's page: nothing is concluded from it (expiry.ts) */
+export class UnexpectedPageError extends Error {}
+
+/** Whether an offer is still open, from its page (expiry.ts, once a day for the offers still to look at) */
+export async function cliclavoroOfferState(rif: string): Promise<'open' | 'closed'> {
+  const state = offerState(await get(new URL(offerUrl(rif)).pathname));
+  if (!state) throw new UnexpectedPageError('la pagina dell\'offerta non ha la forma attesa');
+  return state;
+}

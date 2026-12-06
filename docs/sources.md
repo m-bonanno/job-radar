@@ -50,7 +50,10 @@ that refuses automated reads (403) is not worked around and the pasted text is u
   category (as the title), the town and the day: each offer's page (description, contract, CCNL, RAL, the job
   centre) is read once, through `details`, only for offers that pass the place filters, and never again for a
   workplace (`NOT_READ`). The offers never name the employer, and applying goes through the portal's sign-in
-  (SPID). A 403, 429 or 503 pauses it for an hour, doubling up to 12; the pause survives restarts (the
+  (SPID). The site keeps closed offers, with «Richiesta chiusa o scaduta» on their page: `expiry.ts` reads the page
+  of each offer still in «Da vedere» or «Salvati» once a day (at most 30 an hour), and one that says so goes to
+  «Scaduti». A page in another shape, or a 4xx for one offer, concludes nothing (that offer waits a day); a pause,
+  a 5xx or no answer stops the run until the next hour. A 403, 429 or 503 pauses it for an hour, doubling up to 12; the pause survives restarts (the
   `cliclavoro:cooldown` setting). Every posting shows «Fonte: Regione del Veneto, www.cliclavoroveneto.it», the
   citation the portal's [legal notes](https://www.cliclavoroveneto.it/note-legali) ask for.
 - **LinkedIn** (`linkedin.ts`). Off by default: `LINKEDIN_ENABLED=true` in `.env` turns it on, and the switch in
