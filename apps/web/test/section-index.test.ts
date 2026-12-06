@@ -45,7 +45,8 @@ describe('the index of Impostazioni', () => {
     const { SectionIndex } = await import('../src/components/SectionIndex.tsx');
     const $ = load(renderToStaticMarkup(createElement(SectionIndex, { entries: settingsIndex(false), label: 'Sezioni di Impostazioni' })));
     assert.equal($('nav.section-index').attr('aria-label'), 'Sezioni di Impostazioni');
-    assert.deepEqual($('button').map((_, b) => $(b).text()).get().slice(0, 3), ['Modello AI', 'Fonti', 'Telegram']);
+    // The same words as the sections' headings (#248)
+    assert.deepEqual($('button').map((_, b) => $(b).text()).get().slice(0, 3), ['Modello AI', 'Fonti degli annunci', 'Telegram']);
     assert.equal($('[aria-current]').length, 0);
   });
 });

@@ -1,7 +1,7 @@
 import { config } from '../config.ts';
 import { counterKey, getSetting, savedToCheck, setSetting, type PostingToCheck } from '../db.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
-import { adzunaEveryHours, adzunaKeys } from '../settings.ts';
+import { adzunaEnabled, adzunaEveryHours, adzunaKeys } from '../settings.ts';
 import { normalize } from '../text.ts';
 import type { RawJob, Source } from '../types.ts';
 import { fetchJson, SourcePausedError, stripHtml, throttle } from './http.ts';
@@ -144,7 +144,8 @@ export async function adzunaListed(c: PostingToCheck): Promise<ListedAnswer> {
 
 export const adzuna: Source = {
   id: 'adzuna',
-  enabled: () => Boolean(adzunaKeys().appId && adzunaKeys().appKey),
+  hasKey: () => Boolean(adzunaKeys().appId && adzunaKeys().appKey),
+  enabled: () => Boolean(adzunaKeys().appId && adzunaKeys().appKey) && adzunaEnabled(),
   // As often as the free limit allows, or less often if chosen in Impostazioni
   pollMinutes: () => Math.max(adzunaMinMinutes(), (adzunaEveryHours() ?? 0) * 60),
   pausedUntil: () => (callsToday() >= DAILY_BUDGET ? tomorrow() : 0),

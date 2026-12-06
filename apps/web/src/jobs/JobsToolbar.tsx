@@ -28,8 +28,9 @@ const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
 export interface Tab {
   id: View;
   label: string;
+  /** How many the list holds: always the same thing, on a phone too (#248) */
   count?: number;
-  /** The count is of things to do (applications to follow up): amber, with these words after it (not on phones) */
+  /** Things to do in it («2 da sollecitare»): an amber dot after the count, with these words (not on phones) */
   due?: string;
 }
 
@@ -85,13 +86,10 @@ export function JobsToolbar(props: {
       <nav ref={tabsRow} className={`tabs${more ? ' more' : ''}`} aria-label="Elenchi">
         {props.tabs.map((t) => (
           <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}
-            aria-label={t.due && t.count ? `${t.label}, ${t.count} ${t.due}` : undefined}>
+            aria-label={t.due ? `${t.label}, ${t.count ?? 0}, ${t.due}` : undefined}>
             {t.label}
-            {t.count ? (
-              <span className={`count${t.due ? ' due' : ''}`}>
-                {t.count}{t.due && <span className="label-wide"> {t.due}</span>}
-              </span>
-            ) : null}
+            {t.count ? <span className="count">{t.count}</span> : null}
+            {t.due && <span className="due-text"><span className="due-dot" /><span className="label-wide">{t.due}</span></span>}
           </button>
         ))}
       </nav>

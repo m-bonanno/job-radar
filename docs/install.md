@@ -172,13 +172,13 @@ cd job-radar
 The script checks Docker, prepares the folders and the `.env` file (with a random key for the local AI), picks the
 AI build that suits the graphics card and starts everything. Then open http://127.0.0.1:4317 and create the profile:
 **Primi passi** go through the CV, the AI model, the sources, the home and Telegram; enter the Jooble key in
-Impostazioni → Fonti.
+Impostazioni → Fonti degli annunci.
 
-**Telegram:** create a bot with @BotFather (Impostazioni → Telegram lists the steps) and paste its token there. Then
+**Telegram:** create a bot with @BotFather (Impostazioni → Telegram lists the steps) and paste its token there (Job Radar asks Telegram at once: a wrong token isn't saved, a right one shows «Collegato al bot @nome»). Then
 each person taps «Collega Telegram» in Profilo → Avvisi and presses «Avvia» in the chat it opens: the postings arrive
 in their private chat with the bot, no channel needed. A channel still works: add the bot as an administrator of it
 and Job Radar finds it by itself. If you install it for someone else, press «Avvia» in your own private chat with the
-bot and choose it in «Avvisi tecnici a»: the technical warnings come to you, not to their chat.
+bot and choose it in «Avvisi tecnici»: the technical warnings come to you, not to their chat.
 
 ### What `start.sh` does
 
@@ -336,8 +336,8 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 
 Job Radar copies its database every day into `data/backups/` (the last 7 copies) and before a new version first
 starts (the last 3, named after both versions: `job-radar-v0.26.1-before-v0.27.0.db` is the database as 0.26.1 left
-it). The Stato page says when the last copy was made; when there has been none for two days, or the disk is almost
-full, Job Radar says so there and in the «Avvisi tecnici a» chat. The copies are on the same disk: copy
+it). The Stato page says when the last copy was made, and links «Going back to a copy» below; when there has been none for two days, or the disk is almost
+full, Job Radar says so there and in the «Avvisi tecnici» chat. The copies are on the same disk: copy
 `data/backups/` to a USB stick from time to time.
 
 The profiles are in the database, so in its copies. Their CVs are copied every day too, into

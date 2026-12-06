@@ -113,7 +113,7 @@ export interface ArchiveQuery {
 // "Più vicini prima" (the ones with no figure last; then as "Più adatti"), "Più stelle prima" (your stars, the
 // most first; the same or none, as "Più adatti"). The job id keeps pages stable.
 const BY_SCORE = `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) WHEN 'pending' THEN 500 ELSE 0 END DESC,
-          jr_named(j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`;
+          jr_named(j.title, j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`;
 const PAY_RANK = 'jr_pay_rank(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time)';
 const ARCHIVE_ORDER: Record<ListSort, string> = {
   score: BY_SCORE,
@@ -126,7 +126,7 @@ const ARCHIVE_ORDER: Record<ListSort, string> = {
 // The quick filters on the columns toView() works the same fields out of (functions.ts): 1 when a job passes
 const QUICK_SQL: Record<QuickFilter, string> = {
   address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address, b.found, b.lat, b.address)',
-  employer: 'jr_named(j.company, j.facts)',
+  employer: 'jr_named(j.title, j.company, j.facts)',
   pay: 'jr_pay_written(j.salary, j.facts)',
   // Your stars (ratings joined as rt): given, or not yet on a scored posting
   rated: '(rt.stars IS NOT NULL)',
@@ -163,7 +163,7 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
     where.push('instr(jr_search(j.title, j.company, j.location, j.facts), ?) > 0');
     params.push(text);
   }
-  // The quick filters on that no other one turns off narrow the rows; the others («Votati da te», «Da votare») are
+  // The quick filters on that no other one turns off narrow the rows; the others («Con le tue stelle», «Senza stelle») are
   // conditions on them, so each button can count what it would show (quickWith)
   const on = q.quick ?? [];
   const paired = (k: QuickFilter) => QUICK_FILTER_EXCLUDES[k] !== undefined;
@@ -279,7 +279,7 @@ function toView(r: Record<string, unknown>): MatchView {
   const facts = typeof r.facts === 'string' ? (JSON.parse(r.facts) as JobFacts) : null;
   const roles = parse(r.roles);
   const view: MatchView = {
-    ...employerOf({ company: r.company as string | null, facts }),
+    ...employerOf({ company: r.company as string | null, facts, title: r.title as string }),
     jobId: r.job_id as string,
     profileId: r.profile_id as string,
     source: r.source as SourceId,

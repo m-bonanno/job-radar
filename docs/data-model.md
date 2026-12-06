@@ -63,7 +63,8 @@ One row per key, value as text. The keys fall into a few families:
 | Keys | What |
 |---|---|
 | `secret:jooble.apiKey`, `secret:brave.apiKey`, `secret:adzuna.appId`, `secret:adzuna.appKey`, `secret:telegram.token`, `secret:telegram.chatId`, `secret:telegram.warnChatId` | Keys set in Impostazioni: they win over `.env`; cleared in the app, `.env` counts again (`settings.ts`) |
-| `option:linkedin.enabled`, `option:freehire.enabled`, `option:cliclavoro.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni |
+| `option:linkedin.enabled`, `option:freehire.enabled`, `option:cliclavoro.enabled`, `option:jooble.enabled`, `option:adzuna.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni (Jooble and Adzuna are on unless switched off: off keeps their keys) |
+| `option:jooble.keyAt`, `option:adzuna.keyAt` | When the key was last changed in Impostazioni: its line there tells only the searches made after it |
 | `<mark>:<profile id>` with `notifyEnabledAt`, `digestSentOn`, `weekly`, `quietDay`, `stoppedTold`, `telegramLink` | Marks kept per profile (since when alerts are on, the last daily summary, weekly summary, quiet-day line, the «radar fermo» message, and the pending link to a private chat: the hash of its code and when it expires): removed with the profile (`db/settings.ts`) |
 | `braveSearches:<month>`, `braveSearchesWeek:<day>`, `adzuna:calls:<day>` | Counters per period, for the free limits; past periods are removed by the daily clean-up |
 | `jooble:cooldown`, `linkedin:cooldown`, `cliclavoro:cooldown` | A source's pause after it asked to slow down: survives restarts |
@@ -136,6 +137,7 @@ To change the schema, or to update stored rows once:
 | 20 | what each rated posting says, as numbers, to find the rated postings most like a new one |
 | 21 | part-time read again: in a description only a week of hours counts, not a shift or a course |
 | 22 | whether a source still lists a posting: when it last did, and since when it no longer does |
+| 23 | a staffing agency read as the employer is the publisher: the lookups made for it leave the posting |
 
 <!-- end generated:migrations -->
 
@@ -187,7 +189,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `apply_by` | TEXT | The last day to apply, inclusive (YYYY-MM-DD), when this copy's source states one (freehire, in its search or when asked). The posting listed shows the latest of its copies' days; the day after, it goes to «Scaduti» by itself (`expiry.ts`) |
 | `closed_at` | TEXT | When freehire says this copy closed, once asked about it (ClicLavoro Veneto: when its page was first seen saying «Richiesta chiusa o scaduta»). The posting listed counts as closed when a copy is and no freehire or ClicLavoro Veneto copy is still open; then it goes to «Scaduti» by itself |
 | `open_checked_at` | TEXT | When freehire was last asked (or ClicLavoro Veneto's page last read) whether the posting is still open (at most once a day, only while it is in «Da vedere» or «Salvati»); null when never |
-| `open_listed_at` | TEXT | When this copy's source last said it still lists the posting (freehire shows it, ClicLavoro Veneto's page is still open, Adzuna's search by the exact title finds it, #240): the card's «controllato 2 h fa». Kept when an answer concludes nothing; null when never |
+| `open_listed_at` | TEXT | When this copy's source last said it still lists the posting (freehire shows it, ClicLavoro Veneto's page is still open, Adzuna's search by the exact title finds it, #240): «freehire lo mostrava ancora 2 h fa» in a card's «Dettagli». Kept when an answer concludes nothing; null when never |
 | `open_missing_at` | TEXT | Since when this copy's source no longer finds the posting (freehire's 404, Adzuna's search by the exact title with every result in hand): «Forse scaduto» on the card, unless another copy is still listed; never moves it to «Scaduti» by itself. Cleared when found again; null when never missing |
 
 Indexes: `jobs_company` (company_norm, first_seen_at); `jobs_dedup` (dedup_key); `jobs_duplicate_of` (duplicate_of); `jobs_first_seen` (first_seen_at); `jobs_text_key` (text_key).

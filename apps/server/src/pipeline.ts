@@ -166,7 +166,7 @@ export function requeueUnnamed(profile: Profile): number {
   const hides = new Map<string, boolean>();
   for (const job of unnamedRuleMatches(profile.id, HARVEST_POSTINGS, since, TRUST_MIN)) {
     const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
-    const { employer, publisher } = employerOf({ company: job.company, facts });
+    const { employer, publisher } = employerOf({ company: job.company, facts, title: job.title });
     if (employer || !publisher) continue;
     const excerpt = isExcerpt(job);
     let again: boolean;

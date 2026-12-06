@@ -47,20 +47,20 @@ describe('the report form', () => {
     assert.match(reportSent(true, 'Indirizzo non trovato'), /^Segnalazione salvata, ma .*Indirizzo non trovato$/);
   });
 
-  async function render(m: Match, openSignal: number, busShown = true) {
+  async function render(m: Match, startOpen: boolean, busShown = true) {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const path = new URL('../src/jobs/PlaceReport.tsx', import.meta.url).href;
-    type Form = (p: { m: Match; busShown: boolean; openSignal?: number; onChange: (m: Match) => void }) => null;
+    type Form = (p: { m: Match; busShown: boolean; startOpen?: boolean; onChange: (m: Match) => void }) => null;
     const { PlaceReport: Form } = await import(path) as { PlaceReport: Form };
-    return load(renderToStaticMarkup(createElement(Form, { m, busShown, openSignal, onChange: () => undefined })));
+    return load(renderToStaticMarkup(createElement(Form, { m, busShown, startOpen, onChange: () => undefined })));
   }
 
   it('is a link until opened, then named checkboxes, the address and a note, «Segnala» off until something is ticked', async () => {
-    const closed = await render(match({ busMinutes: 14 }), 0);
+    const closed = await render(match({ busMinutes: 14 }), false);
     assert.equal(closed('button.link').text(), 'Posizione sbagliata?');
     assert.equal(closed('form').length, 0);
-    const $ = await render(match({ busMinutes: 14 }), 1);
+    const $ = await render(match({ busMinutes: 14 }), true);
     assert.equal($('legend').text(), 'Cosa non torna?');
     assert.deepEqual($('label.check').map((_, l) => $(l).text()).get(), ['Il posto di lavoro', 'I km da casa', 'Il tempo per arrivarci']);
     assert.equal($('input[type=text]').attr('maxlength'), '200');

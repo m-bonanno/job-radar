@@ -19,6 +19,8 @@ interface Fact {
 const MAX_BENEFITS = 3;
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
+/** «24.000», «26.000–30.000» */
+const range = ([lo, hi]: readonly [number, number]) => (lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`);
 
 /** The posting's key facts: pay first, then contract, hours, place, CCNL, experience, perks */
 function factsOf(m: Match): Fact[] {
@@ -35,11 +37,9 @@ function factsOf(m: Match): Fact[] {
     });
   }
   if (m.pay?.netMonthly && m.pay.netDetail) {
-    const [lo, hi] = m.pay.netMonthly;
     const [title, ...rest] = m.pay.netDetail.split(': ');
-    const range = lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`;
     facts.push({
-      key: 'net', label: 'Netto in busta', value: `circa ${range} €/mese`, short: `~${range} €/mese netti`,
+      key: 'net', label: 'Netto in busta', value: `circa ${range(m.pay.netMonthly)} €/mese`,
       className: 'net', tag: 'stima',
       tip: { title, text: capitalize(rest.join(': ')) },
     });
@@ -80,34 +80,41 @@ function factsOf(m: Match): Fact[] {
   return facts;
 }
 
-/** What a card shows in one line: pay (or the take-home estimate), contract, hours, experience */
-const CARD_FACTS = new Set(['pay', 'net', 'contract', 'hours', 'exp']);
+/**
+ * What a card shows in one line: pay (or the take-home estimate), contract, hours. The experience asked, like every
+ * other fact, is in «Dettagli» (#248)
+ */
+const CARD_FACTS = new Set(['pay', 'net', 'contract', 'hours']);
 
 /**
  * The pay on a card: the take-home estimate when there is one (#161), in the gross pay's colour (green when the
- * posting states it), then the yearly gross as Italians quote it, «RAL 24.000 €» («~» when estimated), with the pay's
- * own explanation in its tooltip (#196 had left it only in the tooltip and «Dettagli»)
+ * posting states it), then the yearly gross, each with its own explanation in its tooltip (#196). In plain words
+ * and marked as an estimate once (#248): «circa 1.420 € netti al mese · 24.000 € lordi l'anno stima» («circa» because
+ * the net is always worked out here; «stima» when the gross is too, from the national agreement), not «RAL ~24.000 €»
  */
-function cardFacts(facts: Fact[], ral: [number, number] | null): Fact[] {
+function cardFacts(facts: Fact[], view: Match['pay']): Fact[] {
   const pay = facts.find((f) => f.key === 'pay');
   const net = facts.find((f) => f.key === 'net');
-  if (!pay || !net) return facts;
+  if (!pay || !net || !view?.netMonthly) return facts;
   const gross = `Lordo: ${pay.value}${pay.tag ? ` (${pay.tag})` : ''}.`;
-  const estimated = pay.tag !== undefined;
-  const yearly: Fact | null = ral && {
-    ...pay, key: 'ral', tag: undefined, className: `ral ${pay.className ?? ''}`.trim(),
-    short: `RAL ${estimated ? '~' : ''}${ral[0] === ral[1] ? eur(ral[0]) : `${eur(ral[0])}–${eur(ral[1])}`} €`,
+  const yearly: Fact | null = view.ral && {
+    ...pay, key: 'ral', className: `ral ${pay.className ?? ''}`.trim(), short: `${range(view.ral)} € lordi l'anno`,
   };
   return facts.flatMap((f) => {
     if (f === pay) return [];
     if (f !== net) return [f];
-    const shown = { ...net, className: `net ${pay.className ?? ''}`.trim(), tip: net.tip && { ...net.tip, text: `${net.tip.text} ${gross}` } };
+    const shown: Fact = {
+      ...net, className: `net ${pay.className ?? ''}`.trim(), short: `circa ${range(view.netMonthly!)} € netti al mese`,
+      // The estimate is marked on the gross after it; alone, on the net
+      tag: yearly ? undefined : pay.tag,
+      tip: net.tip && { ...net.tip, text: `${net.tip.text} ${gross}` },
+    };
     return yearly ? [shown, yearly] : [shown];
   });
 }
 
 export function JobFactLine(props: { m: Match }) {
-  const facts = cardFacts(factsOf(props.m).filter((f) => CARD_FACTS.has(f.key)), props.m.pay?.ral ?? null);
+  const facts = cardFacts(factsOf(props.m).filter((f) => CARD_FACTS.has(f.key)), props.m.pay);
   if (!facts.length) return null;
   return (
     <p className="fact-line">
@@ -129,13 +136,24 @@ export function JobFactLine(props: { m: Match }) {
   );
 }
 
-/** All the facts as a small labelled grid, in the details, with the kind of job when given */
-export function JobChips(props: { m: Match; track?: string }) {
+/** A fact of the details that isn't the posting's own: how far, how long by car or bike (CardDetails) */
+export interface ExtraFact {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/**
+ * All the facts as a small labelled grid, in the details, with the kind of job when given, the roles and how far and
+ * how long (`extra`): the card shows only some of them (#248)
+ */
+export function JobChips(props: { m: Match; track?: string; extra?: readonly ExtraFact[] }) {
   const { m, track } = props;
   const facts = factsOf(m);
   if (track) facts.push({ key: 'track', label: 'Tipo di lavoro', value: track });
-  // The card shows them only when the title doesn't say the role (cardRoles)
+  // The roles the AI matched: only here, the card's title says the job (#248)
   if (m.roles.length) facts.push({ key: 'roles', label: m.roles.length > 1 ? 'Ruoli' : 'Ruolo', value: m.roles.join(', ') });
+  facts.push(...(props.extra ?? []));
   const note = payNote(m.pay);
   if (!facts.length) return null;
   return (

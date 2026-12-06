@@ -83,8 +83,8 @@ describe('the household\'s key, as Impostazioni says it', () => {
   });
 
   it('asks before removing it, naming the profiles that go back to the AI on this computer', () => {
-    assert.equal(householdRemoveText([], 'anthropic'), 'Rimuovere la chiave di casa per Claude? Viene cancellata da questo computer.');
-    assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /^Rimuovere la chiave di casa per DeepSeek\?/);
+    assert.equal(householdRemoveText([], 'anthropic'), 'Togliere la chiave di casa per Claude? Viene cancellata da questo computer.');
+    assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /^Togliere la chiave di casa per DeepSeek\?/);
     assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /e il profilo Alex Prova torna all'AI di questo computer\.$/);
     assert.match(householdRemoveText(['Alex Prova', 'Bea Prova'], 'anthropic'), /e i profili Alex Prova e Bea Prova tornano all'AI/);
   });

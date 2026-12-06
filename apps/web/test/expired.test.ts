@@ -9,11 +9,13 @@ import { filters, match } from './fixtures.ts';
 // A posting that is no longer open: «Segna come scaduto», the archive's «Scaduti» (#128)
 register('./tsx-loader.ts', import.meta.url);
 
-async function actions(props: object) {
-  const { createElement } = await import('react');
+/** The buttons on a card and on the line over them once the posting was opened (`visited`) */
+async function actions(props: { m: ReturnType<typeof match>; visited: boolean }) {
+  const { createElement, Fragment } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { CardActions } = await import('../src/jobs/CardActions.tsx');
-  const html = renderToStaticMarkup(createElement(CardActions, { onChange: () => undefined, onVisit: () => undefined, ...props } as never));
+  const { CardActions, FollowUp } = await import('../src/jobs/CardActions.tsx');
+  const all = { onChange: () => undefined, onVisit: () => undefined, gone: false, ...props } as never;
+  const html = renderToStaticMarkup(createElement(Fragment, null, createElement(FollowUp, all), createElement(CardActions, all)));
   return load(html)('button').map((_, b) => load(b).text().trim()).get();
 }
 
@@ -28,7 +30,7 @@ describe('a posting marked as expired', () => {
   });
 
   it('is offered on a card once the posting was opened from it, for a new or saved one, never an application', async () => {
-    const expire = (labels: string[]) => labels.some((l) => l.startsWith('Segna come scaduto'));
+    const expire = (labels: string[]) => labels.some((l) => /segna come scaduto/i.test(l));
     assert.ok(!expire(await actions({ m: match({ userState: 'new' }), visited: false })));
     assert.ok(expire(await actions({ m: match({ userState: 'new' }), visited: true })));
     assert.ok(expire(await actions({ m: match({ userState: 'saved' }), visited: true })));
@@ -117,23 +119,44 @@ describe('whether the source still lists a posting (#240)', async () => {
     assert.equal(openCheckTag(match({ userState: 'expired', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(60) } }), now), null);
   });
 
-  it('puts «Segna come scaduto» by «Apri annuncio» on a card whose source no longer finds it', async () => {
+  it('says «Forse scaduto» under the title of a card whose source no longer finds it, and what to do over its buttons', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { JobCard } = await import('../src/jobs/JobCard.tsx');
-    const card = (m: ReturnType<typeof match>) => load(renderToStaticMarkup(createElement(JobCard, {
+    const card = (m: ReturnType<typeof match>, startOpen = false) => load(renderToStaticMarkup(createElement(JobCard, {
       m, profile: {
         id: 'p', name: 'Alex', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segreteria'] }],
         location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 20, allowedPlaces: [], allowRemote: false },
         hours: [], shiftsOk: false, exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [],
         notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
-      } as never, onChange: async () => {}, now,
+      } as never, onChange: async () => {}, now, startOpen,
     })));
     const gone = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }));
-    assert.equal(gone('.gone-tag').text(), 'Forse scaduto');
-    assert.ok(gone('.card-actions button').map((_, b) => gone(b).text().trim()).get().some((t) => /Segna come scaduto/.test(t)));
-    const kept = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }));
-    assert.equal(kept('.checked-at').text(), 'controllato 30 min fa');
-    assert.equal(kept('.gone-tag').length, 0);
+    assert.equal(gone('.card-status .status-tag').text(), 'Forse scaduto');
+    assert.ok(gone('.status-tag').hasClass('is-closed'));
+    assert.match(gone('.card-followup').text(), /^Forse non è più aperto: aprilo per controllare/);
+    assert.ok(gone('.card-followup button').map((_, b) => gone(b).text().trim()).get().some((t) => /Segna come scaduto/.test(t)));
+    // Not a second time in «Dettagli» while the line offers it
+    const open = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
+    assert.equal(open('.card-details button').filter((_, b) => /Segna come scaduto/.test(open(b).text())).length, 0);
+    // Still listed: when, in «Dettagli» (no longer small print on the card)
+    const kept = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }), true);
+    assert.match(kept('.detail-source').text(), /Adzuna lo mostrava ancora 30 min fa/);
+    assert.equal(kept('.card-status').length, 0);
+    assert.equal(kept('.card-followup').length, 0);
+    // «Forse scaduto» doesn't hide the last day to apply: after it on the card, and in «Dettagli» always (#248)
+    const both = card(match({ userState: 'saved', applyBy: '2026-12-24', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
+    assert.deepEqual(both('.card-status .status-tag').map((_, t) => both(t).text()).get(), ['Forse scaduto', 'Candidati entro il 24 dic']);
+    assert.match(both('.job-facts-grid').text(), /Ultimo giorno per candidarti24 dicembre/);
+    const applied = card(match({ userState: 'applied', applyBy: '2026-12-10' }), true);
+    assert.match(applied('.job-facts-grid').text(), /Ultimo giorno per candidartioggi, 10 dicembre/);
+  });
+
+  it('says the last day to apply in «Dettagli», today and past ones too', async () => {
+    const { applyByText } = await import('../src/lib/expiry.ts');
+    assert.equal(applyByText(match({ applyBy: '2026-12-24' }), now), '24 dicembre');
+    assert.equal(applyByText(match({ applyBy: '2026-12-10' }), now), 'oggi, 10 dicembre');
+    assert.equal(applyByText(match({ applyBy: '2026-12-01' }), now), '1 dicembre (passato)');
+    assert.equal(applyByText(match({}), now), null);
   });
 });

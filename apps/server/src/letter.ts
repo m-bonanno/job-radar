@@ -71,7 +71,7 @@ const SCHEMA = {
  */
 function companyLines(job: JobRow): string {
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
-  const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts });
+  const { employer, publisher, employerAbout } = employerOf({ company: job.company, facts, title: job.title });
   const lines = [`Employer: ${employer ?? `not named${employerAbout ? ` (${employerAbout})` : ''}`}`];
   if (publisher) lines.push(`Published by: ${publisher} (recruiter or job site; write to the employer, through them)`);
   const about = employer && job.company_key ? getCompanyInfo(job.company_key)?.about : undefined;

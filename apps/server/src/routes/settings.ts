@@ -1,21 +1,44 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
+import type { Person } from '../../../../shared/types.ts';
 import { braveUsage } from '../about.ts';
 import { companyRefreshPlan, startCompanyRefresh } from '../companyRefresh.ts';
 import { broadcast } from '../events.ts';
 import { cancelDownload, modelsState, OLLAMA_DOWN, removeModel, selectModel, startDownload } from '../models.ts';
 import { pushActivity, reschedule, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
-import { appSettings, updateSettings } from '../settings.ts';
+import { listProfiles } from '../profiles.ts';
+import { appSettings, settingsError, telegramChatId, tokenToCheck, updateSettings } from '../settings.ts';
 import { adzunaMinMinutes } from '../sources/adzuna.ts';
+import { askBot } from '../telegram.ts';
+import { visibleProfiles } from '../tenancy.ts';
 
-/** The settings for the UI, with the shortest Adzuna interval its free limit allows */
-const settingsView = () => appSettings(Math.ceil(adzunaMinMinutes() / 60), braveUsage());
+/**
+ * The settings for the UI, with the shortest Adzuna interval its free limit allows, and whether a profile `person`
+ * sees still has nowhere for its alerts (no chat of its own and no channel): then Telegram offers to link a chat
+ */
+function settingsView(person: Person | undefined) {
+  const toLink = !telegramChatId() && visibleProfiles(person, listProfiles()).some((p) => !p.notify.chatId);
+  return appSettings(Math.ceil(adzunaMinMinutes() / 60), braveUsage(), toLink);
+}
 
 /** Impostazioni: keys and switches, the company refresh on Brave, the AI models */
 export function settingsRoutes(app: FastifyInstance): void {
   // Keys and switches set from the UI (never sent back: only whether they are set)
-  app.get<ServerRoute<'GET /api/settings'>>('/api/settings', async () => settingsView());
+  app.get<ServerRoute<'GET /api/settings'>>('/api/settings', async (req) => settingsView(req.person));
   app.put<ServerRoute<'PUT /api/settings'>>('/api/settings', async (req, reply) => {
+    const invalid = settingsError(req.body);
+    if (invalid) return reply.code(400).send({ error: invalid });
+    // A new bot token is asked of Telegram first (#248): one it turns down isn't saved; when Telegram doesn't answer it
+    // is saved, and the line in Impostazioni waits for the next check (every 15 minutes, health.ts)
+    const token = tokenToCheck(req.body);
+    if (token) {
+      const bot = await askBot(token);
+      if (!bot.ok && bot.refused) {
+        return reply.code(400).send({
+          error: 'Telegram non riconosce questo token: copialo di nuovo da @BotFather, intero.', detail: bot.detail,
+        });
+      }
+    }
     const before = new Map(sources.map((s) => [s.id, s.enabled()]));
     const error = updateSettings(req.body);
     if (error) return reply.code(400).send({ error });
@@ -25,7 +48,7 @@ export function settingsRoutes(app: FastifyInstance): void {
     if (req.body && typeof req.body === 'object' && 'adzunaEveryHours' in req.body) reschedule('adzuna');
     broadcast('status', {});
     pushActivity();
-    return settingsView();
+    return settingsView(req.person);
   });
 
   // Companies found before the Brave Search key was set: look them up again on request

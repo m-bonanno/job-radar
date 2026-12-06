@@ -22,8 +22,23 @@ describe('the colours of a score', () => {
     assert.match(rule('.score.low'), /var\(--muted\)/);
   });
 
-  it('keep red for «Sospetto»', () => {
-    assert.match(rule('.score-trust'), /var\(--bad\)/);
+  it('keep red for «Sospetto», green for «Affidabile», in the one trust slot (#248)', () => {
+    assert.match(rule('.score-trust.low'), /var\(--bad\)/);
+    assert.match(rule('.score-trust.high'), /var\(--good\)/);
+  });
+});
+
+describe('the status tags of a card (#248)', () => {
+  it('are amber for what needs you and a neutral outline for a posting no longer open: not red, not the selected petrol', () => {
+    assert.match(rule('.status-tag.is-attention'), /var\(--amber-soft\)/);
+    assert.match(rule('.status-tag.is-urgent'), /var\(--amber\)/);
+    assert.doesNotMatch(rule('.status-tag.is-closed'), /--bad|--accent/);
+  });
+
+  it('give «Apri annuncio» the same soft petrol everywhere, and the stars a finger\'s size on a phone', () => {
+    assert.match(rule('.card-actions .btn.open'), /var\(--accent-soft\)/);
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    assert.match(phone, /\n {2}\.star \{ width: 44px; height: 44px; \}/);
   });
 });
 
@@ -36,7 +51,7 @@ describe('amber', () => {
 
   it('marks a step still to take and a follow-up due', () => {
     assert.match(rule('.tone-setup .activity-dot'), /var\(--amber\)/);
-    assert.match(rule('.count.due'), /var\(--amber\)/);
+    assert.match(rule('.due-dot'), /var\(--amber\)/);
   });
 });
 
@@ -60,9 +75,9 @@ describe('the small parts every page repeats (#167)', () => {
   });
 
   it('have one tag shape, with a tone each', () => {
-    const shape = rule('.new-tag, .expired-tag, .gone-tag, .deadline-tag, .source-tag, .fact-tag');
+    const shape = rule('.status-tag, .source-tag, .fact-tag');
     assert.match(shape, /border-radius/);
-    for (const tone of ['.new-tag', '.gone-tag']) assert.doesNotMatch(rule(tone), /padding|border-radius|font-size/, tone);
+    for (const tone of ['.status-tag.is-attention', '.status-tag.is-closed']) assert.doesNotMatch(rule(tone), /padding|border-radius|font-size/, tone);
   });
 
   it('give the toggles one height', () => {

@@ -587,12 +587,28 @@ export interface ModelsState {
 
 // ---- Settings (keys from the UI) --------------------------------------------------------------
 
-/** Where a key comes from: set in the app, in .env, or nowhere */
-export type SettingSource = 'app' | 'env' | null;
+/**
+ * Where a key comes from: set in the app, in .env, or nowhere. 'both': the app's is in use and .env has one too, so
+ * taking the app's away goes back to the .env one instead of leaving none
+ */
+export type SettingSource = 'app' | 'env' | 'both' | null;
 
-/** GET /api/settings: whether each key is set (never its value) */
+/**
+ * How the last search of a source that needs a key went, since its key was last changed in the app (null: no
+ * search since, or never): `ok` when it answered, `keyRefused` when the site turned the key down (401/403)
+ */
+export interface KeySearch {
+  at: string;
+  ok: boolean;
+  keyRefused: boolean;
+}
+
+/**
+ * GET /api/settings: whether each key is set (never its value). A source that needs a key searches when it has one
+ * and is switched on (`enabled`, on unless switched off here): switching it off keeps the key.
+ */
 export interface AppSettings {
-  jooble: { source: SettingSource };
+  jooble: { source: SettingSource; enabled: boolean; lastSearch: KeySearch | null };
   /**
    * used / monthly: Brave searches made this month, and the most Job Radar makes; week / weekly: made this week,
    * and this week's share of the month; refreshMonths: after how many months a company is searched on Brave
@@ -600,9 +616,20 @@ export interface AppSettings {
    */
   brave: { source: SettingSource; used: number; monthly: number; week: number; weekly: number; refreshMonths: number };
   /** everyHours: chosen interval between searches (null: as often as the free limit allows); minHours: that limit */
-  adzuna: { appId: SettingSource; appKey: SettingSource; everyHours: number | null; minHours: number };
-  /** warnChatId: the chat for technical warnings («Avvisi tecnici a»), only set in the app */
-  telegram: { token: SettingSource; chatId: SettingSource; warnChatId: SettingSource };
+  adzuna: {
+    appId: SettingSource; appKey: SettingSource; enabled: boolean; lastSearch: KeySearch | null; everyHours: number | null;
+    minHours: number;
+  };
+  /**
+   * warnChatId: the chat for technical warnings («Avvisi tecnici»), only set in the app. bot: the bot's @username as
+   * Telegram last told it for the token in use (null: not asked yet, or Telegram didn't answer); botRefused: Telegram
+   * turned that token down. toLink: a profile the person sees has nowhere for its alerts (no chat of its own and no
+   * channel), so linking a chat is still to do
+   */
+  telegram: {
+    token: SettingSource; chatId: SettingSource; warnChatId: SettingSource; bot: string | null; botRefused: boolean;
+    toLink: boolean;
+  };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
   freehire: { enabled: boolean };
   /** ClicLavoro Veneto: off unless switched on (here or with CLICLAVORO_ENABLED=true) */
@@ -618,7 +645,7 @@ export interface TelegramChat {
   type: string;
   /** It is the channel set in Impostazioni */
   current: boolean;
-  /** It is the chat set in «Avvisi tecnici a» */
+  /** It is the chat set in «Avvisi tecnici» */
   warnings: boolean;
 }
 
@@ -634,8 +661,11 @@ export interface SettingsUpdate {
   braveRefreshMonths?: number;
   telegramToken?: string;
   telegramChatId?: string;
-  /** The chat for technical warnings («Avvisi tecnici a») */
+  /** The chat for technical warnings («Avvisi tecnici») */
   telegramWarnChatId?: string;
+  /** Jooble and Adzuna on or off: off keeps the key */
+  joobleEnabled?: boolean;
+  adzunaEnabled?: boolean;
   linkedinEnabled?: boolean;
   freehireEnabled?: boolean;
   cliclavoroEnabled?: boolean;
