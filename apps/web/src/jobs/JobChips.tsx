@@ -17,6 +17,7 @@ interface Fact {
 
 const MAX_BENEFITS = 3;
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
 
 /** The posting's key facts: pay first, then contract, hours, place, CCNL, experience, perks */
 function factsOf(m: Match): Fact[] {
@@ -34,7 +35,6 @@ function factsOf(m: Match): Fact[] {
   }
   if (m.pay?.netMonthly && m.pay.netDetail) {
     const [lo, hi] = m.pay.netMonthly;
-    const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
     const [title, ...rest] = m.pay.netDetail.split(': ');
     const range = lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`;
     facts.push({
@@ -76,22 +76,30 @@ function factsOf(m: Match): Fact[] {
 const CARD_FACTS = new Set(['pay', 'net', 'contract', 'hours', 'exp']);
 
 /**
- * One pay figure on a card (#161): the take-home estimate when there is one, in the gross pay's colour (green when
- * the posting states it), the gross in its tooltip and in «Dettagli»
+ * The pay on a card: the take-home estimate when there is one (#161), in the gross pay's colour (green when the
+ * posting states it), then the yearly gross as Italians quote it, «RAL 24.000 €» («~» when estimated), with the pay's
+ * own explanation in its tooltip (#196 had left it only in the tooltip and «Dettagli»)
  */
-function cardFacts(facts: Fact[]): Fact[] {
+function cardFacts(facts: Fact[], ral: [number, number] | null): Fact[] {
   const pay = facts.find((f) => f.key === 'pay');
   const net = facts.find((f) => f.key === 'net');
   if (!pay || !net) return facts;
   const gross = `Lordo: ${pay.value}${pay.tag ? ` (${pay.tag})` : ''}.`;
-  return facts.filter((f) => f !== pay).map((f) => (f === net ? {
-    ...net, className: `net ${pay.className ?? ''}`.trim(),
-    tip: net.tip && { ...net.tip, text: `${net.tip.text} ${gross}` },
-  } : f));
+  const estimated = pay.tag !== undefined;
+  const yearly: Fact | null = ral && {
+    ...pay, key: 'ral', tag: undefined, className: `ral ${pay.className ?? ''}`.trim(),
+    short: `RAL ${estimated ? '~' : ''}${ral[0] === ral[1] ? eur(ral[0]) : `${eur(ral[0])}–${eur(ral[1])}`} €`,
+  };
+  return facts.flatMap((f) => {
+    if (f === pay) return [];
+    if (f !== net) return [f];
+    const shown = { ...net, className: `net ${pay.className ?? ''}`.trim(), tip: net.tip && { ...net.tip, text: `${net.tip.text} ${gross}` } };
+    return yearly ? [shown, yearly] : [shown];
+  });
 }
 
 export function JobFactLine(props: { m: Match }) {
-  const facts = cardFacts(factsOf(props.m).filter((f) => CARD_FACTS.has(f.key)));
+  const facts = cardFacts(factsOf(props.m).filter((f) => CARD_FACTS.has(f.key)), props.m.pay?.ral ?? null);
   if (!facts.length) return null;
   return (
     <p className="fact-line">
