@@ -5,8 +5,6 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { grantSaved, householdRemoveText, keyError } from '../lib/cloudAi.ts';
 
-type Action = ReturnType<typeof useAction>;
-
 /**
  * Impostazioni → «AI su internet» (#133, #187): a household key for Claude and one for DeepSeek, paid with the admin's
  * credit, and the profiles that may use them (every profile by name, as in «Persone»; one leave for both keys). Each
@@ -15,6 +13,7 @@ type Action = ReturnType<typeof useAction>;
 export function HouseholdAiSettings() {
   const [view, setView] = useState<HouseholdAi>();
   const [loadError, setLoadError] = useState<string>();
+  // The profiles' leave has its own message, under the list; each key its own, under the key (#248)
   const action = useAction(8000);
 
   useEffect(() => {
@@ -43,7 +42,7 @@ export function HouseholdAiSettings() {
       </p>
 
       {CLOUD_PROVIDERS.map((provider) => (
-        <HouseholdKey key={provider} provider={provider} view={view} onView={setView} action={action} />
+        <HouseholdKey key={provider} provider={provider} view={view} onView={setView} />
       ))}
 
       {keys > 0 && view.profiles.length > 0 && (
@@ -74,11 +73,12 @@ export function HouseholdAiSettings() {
   );
 }
 
-/** One company's household key: its last characters, «Cambia» and «Rimuovi»; or the field to put one */
-function HouseholdKey({ provider, view, onView, action }: {
-  provider: CloudProvider; view: HouseholdAi; onView: (v: HouseholdAi) => void; action: Action;
+/** One company's household key: its last characters, «Cambia» and «Togli»; or the field to put one. Its messages under it */
+function HouseholdKey({ provider, view, onView }: {
+  provider: CloudProvider; view: HouseholdAi; onView: (v: HouseholdAi) => void;
 }) {
   const company = PROVIDER[provider];
+  const action = useAction(8000);
   const set = view.keys.find((k) => k.provider === provider);
   // The key's form, while one is set: to change it
   const [open, setOpen] = useState(false);
@@ -100,9 +100,10 @@ function HouseholdKey({ provider, view, onView, action }: {
             <span className="key-label">Chiave di casa per {company.ai}</span>
             <b>{set.keyHint}</b>
             <span aria-hidden="true">·</span>
-            <button type="button" className="link" onClick={() => setOpen(true)}>Cambia</button>
+            <button type="button" className="link" aria-label={`Cambia: chiave di casa per ${company.ai}`} onClick={() => setOpen(true)}>Cambia</button>
             <span aria-hidden="true">·</span>
-            <button type="button" className="link" onClick={() => setConfirmRemove(true)}>Rimuovi</button>
+            <button type="button" className="link" aria-label={`Togli: chiave di casa per ${company.ai}`}
+              onClick={() => setConfirmRemove(true)}>Togli</button>
           </p>
           {set.problem && <p className="hint bad" role="alert">{set.problem}</p>}
         </div>
@@ -139,16 +140,17 @@ function HouseholdKey({ provider, view, onView, action }: {
       )}
 
       {confirmRemove && (
-        <div className="add-row">
+        <div className="add-row confirm">
           <span>{householdRemoveText(using, provider)}</span>
           <button type="button" className="btn danger" disabled={action.busy} onClick={() => void action.run(async () => {
             onView(await api.removeHouseholdKey(provider));
             setConfirmRemove(false);
-            return 'Chiave di casa cancellata.';
-          })}>Sì, rimuovi</button>
+            return 'Chiave di casa tolta.';
+          })}>Sì, togli la chiave</button>
           <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmRemove(false)}>Annulla</button>
         </div>
       )}
+      <StatusText msg={action.msg} />
     </>
   );
 }

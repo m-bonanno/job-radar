@@ -64,9 +64,13 @@ async function phone(desktop: DesktopApp) {
 describe('«Dal telefono» in the desktop app', () => {
   it('asks for a password of 10 characters at least, without naming a setting or a file', async () => {
     const $ = await phone(app(true));
-    const field = $('label.field:contains("Password per il telefono") input[type=password]');
-    assert.equal(field.length, 1);
+    const label = $('.field label:contains("Password per il telefono")');
+    const field = $(`#${label.attr('for')}`);
+    assert.equal(field.attr('type'), 'password');
     assert.equal(field.attr('autocomplete'), 'new-password');
+    // It can be shown, to check it before the phone asks for it (#248)
+    const show = $('button:contains("Mostra")');
+    assert.equal(show.attr('aria-pressed'), 'false');
     assert.match($.text(), /Almeno 10 caratteri: il telefono la chiede la prima volta/);
     assert.doesNotMatch($.text(), /UI_PASSWORD|HOST|\.env/);
     // Nothing typed yet and no password set before: nothing to open with
@@ -80,13 +84,17 @@ describe('«Dal telefono» in the desktop app', () => {
     assert.match($.text(), /Lasciala vuota per tenere quella scelta l'altra volta/);
   });
 
-  it('once open, changes the password or closes it again', async () => {
+  it('once open, changes the password or closes it again, asked first', async () => {
     const $ = await phone(app(true, { phone: true, phonePassword: true }));
-    assert.equal($('label.field span').text(), 'Nuova password per il telefono');
+    assert.equal($('.field label').text(), 'Nuova password per il telefono');
     assert.equal($('button:contains("Apri al telefono")').length, 0);
     assert.equal($('button:contains("Cambia la password")').prop('disabled'), true, 'until a new one is typed');
     assert.equal($('button:contains("Chiudi l\'accesso dal telefono")').prop('disabled'), false);
+    assert.equal($('dialog').length, 0, 'the question only once pressed');
     assert.doesNotMatch($.text(), /Lasciala vuota/);
+    const { CLOSE_PHONE } = await import('../src/lib/settingsPage.ts');
+    assert.equal(CLOSE_PHONE.title, 'Chiudere l\'accesso dal telefono?');
+    assert.match(CLOSE_PHONE.text, /Il telefono non potrà più aprire Job Radar finché non lo riapri/);
   });
 });
 

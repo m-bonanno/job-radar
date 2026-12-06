@@ -22,7 +22,7 @@ describe('chats the bot has seen', () => {
     assert.deepEqual(seenChats().filter((c) => c.current).map((c) => c.title), ['Lavoro negozi']);
   });
 
-  it('include private chats with the bot, for «Avvisi tecnici a», marked apart from the channel', () => {
+  it('include private chats with the bot, for «Avvisi tecnici», marked apart from the channel', () => {
     remember({ id: 123456789, type: 'private', first_name: 'Alex', username: 'alex_r' });
     remember({ id: 987654321, type: 'private', username: 'sam_b' });
     remember({ id: 5, type: 'bot' } as never);

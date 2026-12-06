@@ -16,8 +16,8 @@ import { llmDownSince, sources } from './pipeline.ts';
 import { withoutAi } from './scorer.ts';
 import { followUpDays } from './applications.ts';
 import { listProfiles } from './profiles.ts';
-import { botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
-import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
+import { askBot, botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
+import { keyRefused, telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
 import type { Source } from './types.ts';
 import { isMonday, localDay, localHour, localMidnight, localTime, TIME_ZONE } from './time.ts';
 import { tellUpdate, updateProblem, weeklyUpdateLine } from './updates.ts';
@@ -71,13 +71,15 @@ type SourceRun = Pick<SourceStatusRow, 'last_run_at' | 'last_ok_at' | 'last_erro
  * partial (its last run worked but some searches failed), failing (its last run failed entirely) or ok.
  */
 export function sourceHealth(
-  s: Pick<Source, 'id' | 'enabled' | 'pausedUntil' | 'pauseNote'>,
+  s: Pick<Source, 'id' | 'enabled' | 'hasKey' | 'pausedUntil' | 'pauseNote'>,
   row: SourceRun | undefined,
   at: { running: boolean; nextRunAt: string | null; now?: number },
 ): SourceHealth {
   const now = at.now ?? Date.now();
   if (!s.enabled()) {
-    return SOURCES[s.id]?.needsKey ? { state: 'nokey', label: 'Manca la chiave', note: null } : { state: 'off', label: 'Spenta', note: null };
+    // A source with its key but switched off is off like the others (#248)
+    const noKey = s.hasKey ? !s.hasKey() : SOURCES[s.id]?.needsKey;
+    return noKey ? { state: 'nokey', label: 'Manca la chiave', note: null } : { state: 'off', label: 'Spenta', note: null };
   }
   if (at.running) return { state: 'searching', label: 'Sta cercando…', note: null };
   const lastOk = row?.last_ok_at ? ` Ultima ricerca riuscita ${ago(now - Date.parse(row.last_ok_at))} fa.` : '';
@@ -95,7 +97,7 @@ export function sourceHealth(
     return { state: 'partial', label: 'Funziona in parte', note: `Alcune ricerche dell'ultimo giro non sono riuscite, le altre sì${retry}.` };
   }
   let note = `L'ultima ricerca non è riuscita${retry}.${lastOk}`;
-  if (/\b(401|403)\b/.test(error) && SOURCES[s.id]?.needsKey) note = 'La chiave non funziona: controllala in Impostazioni.';
+  if (keyRefused(error) && SOURCES[s.id]?.needsKey) note = 'La chiave non funziona: controllala in Impostazioni.';
   else if (/timeout|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRE|fetch failed|aborted/i.test(error)) {
     note = 'Il sito non ha risposto: controlla la connessione a internet.';
   }
@@ -235,11 +237,12 @@ async function checkTelegram(): Promise<void> {
     return;
   }
   try {
-    const me = await botCall('getMe', {}, { chat: false });
+    // Also what Impostazioni shows: «Collegato al bot @nome», or that Telegram turned the token down
+    const me = await askBot();
+    // Telegram unreachable: not the bot's fault, the alerts are retried anyway
+    if (!me.ok && !me.reached) return;
     if (!me.ok) {
-      telegramProblem = {
-        text: 'Telegram rifiuta il bot: controlla il token in Impostazioni → Telegram.', detail: String(me.description ?? me.error_code),
-      };
+      telegramProblem = { text: 'Telegram rifiuta il bot: controlla il token in Impostazioni → Telegram.', detail: me.detail };
       return;
     }
     // Every chat in use: the channel in Impostazioni, the profiles' own and the one for technical warnings
@@ -267,7 +270,7 @@ async function checkTelegram(): Promise<void> {
 const alertsOn = (): Profile[] => listProfiles().filter((p) => p.notify.telegram && telegramReady(p));
 
 // Two audiences on Telegram. The technical warnings (each problem, the time Job Radar was off) go to the chat
-// chosen in «Avvisi tecnici a», usually whoever installed it: none by default, and then they show only on the
+// chosen in «Avvisi tecnici», usually whoever manages Job Radar: none by default, and then they show only on the
 // Stato page. The job seeker's channel hears only what changes what they get: alerts stopped, postings of the
 // hours it was off may be missing, a quiet day, and the weekly summary.
 

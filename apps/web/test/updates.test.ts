@@ -58,6 +58,9 @@ describe('«Aggiornamenti»', () => {
     assert.equal($('h3').text(), 'Aggiornamenti');
     assert.equal($('a').attr('href'), `${RELEASES}/tag/v1.3.0`);
     assert.equal($('a').attr('target'), '_blank');
+    // «Come aggiornare», with the command to copy rather than type (#248)
+    assert.match($.text(), /Come aggiornare: apri il terminale nella cartella di Job Radar/);
+    assert.equal($('button:contains("Copia il comando")').length, 1);
     assert.equal($('code').text(), './scripts/update.sh');
   });
 
@@ -144,11 +147,11 @@ describe('«Aggiornamenti»', () => {
 
   it('says when the check is off', async () => {
     const view = updateView(update({ enabled: false }), '1.2.3', NOW);
-    assert.equal(view.text, 'Il controllo degli aggiornamenti è spento (UPDATE_CHECK=false nel file .env).');
+    assert.equal(view.text, 'Il controllo degli aggiornamenti è spento nel file delle impostazioni (UPDATE_CHECK=false nel file .env).');
     assert.equal(view.note, '');
-    // The desktop app names no variable: where the file is
+    // Plain words first, the variable as an aside; the desktop app names no variable: where the file is
     assert.equal(updateView(update({ enabled: false, how: 'app' }), '1.2.3', NOW).text,
-      'Il controllo degli aggiornamenti è spento nel file .env della cartella dei dati (Impostazioni → App sul computer).');
+      'Il controllo degli aggiornamenti è spento nel file delle impostazioni, nella cartella dei dati (Impostazioni → App sul computer).');
     const $ = await section(update({ enabled: false }));
     assert.equal($('a').length, 0);
     assert.equal($('p.muted').length, 0);

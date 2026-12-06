@@ -100,7 +100,7 @@ export function BusSettings({ go }: { go: Go }) {
             <button type="button" className="btn" disabled={running || action.busy} onClick={() => action.run(async () => {
               setState(await api.refreshTransitFeeds());
               return undefined;
-            })}>Aggiorna ora</button>
+            })}>Aggiorna gli orari</button>
             {confirmStop ? (
               <>
                 <span>Togliere gli orari? Gli annunci non mostreranno più «Come arrivare».</span>
@@ -112,7 +112,7 @@ export function BusSettings({ go }: { go: Go }) {
                 <button type="button" className="btn" autoFocus onClick={() => setConfirmStop(false)}>Annulla</button>
               </>
             ) : (
-              <button type="button" className="btn ghost" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Non usare più</button>
+              <button type="button" className="btn ghost" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</button>
             )}
           </div>
         </div>

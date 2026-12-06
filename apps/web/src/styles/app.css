@@ -912,7 +912,13 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .problems h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--bad); }
 .problems ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s1); font-size: var(--fs-sm); }
 .problems .btn { margin-left: var(--s1); }
-.all-good { margin: 0; display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
+/* «Tutto funziona»: as visible as a problem would be, in green, with the last search, the AI and the alerts (#248) */
+.all-good {
+  display: grid; gap: var(--s1); padding: var(--s3) var(--s4); border-radius: var(--radius-lg);
+  background: var(--good-soft); border: 1px solid var(--border); color: var(--text);
+}
+.all-good p { margin: 0; }
+.all-good-title { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--good); }
 /* «Da completare»: steps still to take (the AI to install, a source to switch on), each with its button */
 .steps { padding: var(--s3) var(--s4); border-radius: var(--radius-lg); background: var(--amber-soft); color: var(--text); }
 .steps h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--amber-text); }
@@ -925,6 +931,19 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .key-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); margin: 0; font-size: var(--fs-sm); }
 .key-line .key-label { font-weight: var(--fw-semibold); }
 .key-form .field input { max-width: 360px; }
+/* Impostazioni → Fonti (#248): every source one block alike (name, what it is, «Cerca su …», its key), apart from the
+   next one */
+.source-setting + .source-setting { padding-top: var(--s3); border-top: 1px solid var(--border); }
+.source-setting .source-name { font-size: var(--fs-md); }
+.phone-state { display: flex; align-items: center; gap: var(--s2); margin: 0; }
+/* A message after a row's action, under its buttons; out of the way while empty (still a live region) */
+:is(.person-row, .model-list li) > .status-text { flex-basis: 100%; }
+:is(.person-row, .model-list li) > .status-text:empty { position: absolute; }
+/* Phones: the small links of Gestione are buttons for a finger too (#248): «Cambia · Togli» on a key's line, the way
+   from a source in Stato to Impostazioni, the copies in Stato from «App sul computer» */
+@media (max-width: 760px) {
+  :is(.key-line, .source-facts) > button.link, .settings-page .hint > button.link { min-height: 44px; }
+}
 
 /* "Altri 23 annunci di Atlas…": an anonymous publisher's other postings, folded */
 .folded {

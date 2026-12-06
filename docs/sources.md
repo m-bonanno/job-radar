@@ -7,8 +7,8 @@ its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
 | Source | Method | Notes |
 |---|---|---|
 | [freehire](https://freehire.me) | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn are skipped |
-| [Jooble](https://jooble.org/api/about) | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
-| [Adzuna](https://developer.adzuna.com) | Official API | Optional, free keys for personal job search. Searched within its free limits (80 calls a day); a slider in Impostazioni makes it search less often, down to once a day; its postings carry the link to Adzuna its terms ask for |
+| [Jooble](https://jooble.org/api/about) | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days. On with a key, unless switched off in Impostazioni (off keeps the key, one in `.env` too) |
+| [Adzuna](https://developer.adzuna.com) | Official API | Optional, free keys for personal job search. Searched within its free limits (80 calls a day); a slider in Impostazioni makes it search less often, down to once a day; switched off there, it keeps its keys; its postings carry the link to Adzuna its terms ask for |
 | [ClicLavoro Veneto](https://www.cliclavoroveneto.it) | Public pages, no key | **Off by default** (switch in Impostazioni). The Veneto job centres' offers, for profiles living near Veneto; personal, non-commercial reuse citing «Regione del Veneto, www.cliclavoroveneto.it», shown with every posting |
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
 | Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
