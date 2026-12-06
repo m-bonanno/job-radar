@@ -1,4 +1,4 @@
-import { CONTRACT_LABEL, levelName, normalizeLevel, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
+import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
 import { payNote } from '../lib/format.ts';
@@ -48,7 +48,9 @@ function factsOf(m: Match): Fact[] {
   if (f?.weeklyHours) {
     facts.push({ key: 'hours', label: 'Orario', value: `${f.weeklyHours < 40 ? 'Part-time, ' : ''}${f.weeklyHours} h a settimana` });
   }
-  if (f?.workMode) facts.push({ key: 'mode', label: 'Dove', value: WORK_MODE_LABEL[f.workMode] });
+  if (m.workMode) facts.push({ key: 'mode', label: 'Dove', value: WORK_MODE_LABEL[m.workMode] });
+  if (m.country) facts.push({ key: 'country', label: 'Paese', value: m.country });
+  if (m.language) facts.push({ key: 'language', label: "Lingua dell'annuncio", value: capitalize(LANGUAGE_NAME[m.language]) });
   if (f?.ccnl) {
     const lv = normalizeLevel(f.level);
     facts.push({ key: 'ccnl', label: 'Contratto nazionale (CCNL)', value: `${f.ccnl.replace(/^ccnl\s+/i, '')}${lv ? `, ${levelName(lv)}` : ''}` });

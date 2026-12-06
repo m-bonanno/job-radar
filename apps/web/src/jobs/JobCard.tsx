@@ -18,6 +18,7 @@ import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobFactLine } from './JobChips.tsx';
+import { placeText, workTags } from '../lib/workTags.ts';
 import { RateRow } from './RateRow.tsx';
 import { Reasons } from './Reasons.tsx';
 
@@ -141,11 +142,14 @@ export const JobCard = memo(function JobCard(props: CardProps) {
       {employerLabel(m)} <span className="via">· tramite {m.publisher}</span>
     </Tip>
   ) : about ? <Tip tabbable={false} key="co" text={about}>{m.employer}</Tip> : m.employer;
+  // How and where the job is done, and the posting's language, as fixed tags (#212); the location without what they say
+  const tags = workTags(m);
+  const place = placeText(m.location, tags);
   const facts = [
     company,
-    m.location && (maps
-      ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{m.location}</a>
-      : m.location),
+    place && (maps
+      ? <a key="loc" href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{place}</a>
+      : place),
     distance,
     car,
     bike,
@@ -201,9 +205,12 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         {/* Only when the title doesn't say the role already: all the roles are in «Dettagli» (#161) */}
         {roles.length > 0 && <p className="card-roles"><span className="sr-only">Ruoli: </span>{roles.join(' · ')}</p>}
 
-        {facts.length > 0 && (
+        {(facts.length > 0 || tags.length > 0) && (
           <p className="card-facts">
             {facts.map((f, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{f}</span>)}
+            {tags.map((t) => (
+              <Tip key={t.key} tabbable={false} text={t.tip} className={`work-tag is-${t.key}`}>{t.text}</Tip>
+            ))}
             {m.status === 'scored' && (distance || bus) && (
               <button type="button" className="place-flag" aria-label="Posizione sbagliata?" aria-controls={detailsId}
                 title="Sede, km o tempo sbagliati? Segnalalo"

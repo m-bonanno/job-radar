@@ -50,10 +50,10 @@ const facts = (f: Partial<Facts>): Facts => ({
   pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
 });
 const FACTS: Record<string, Facts> = {
-  'fit-dental': facts({ ccnl: 'Studi professionali', level: '3', contract: 'indeterminato', weeklyHours: 40, experienceYears: 2 }),
+  'fit-dental': facts({ ccnl: 'Studi professionali', level: '3', contract: 'indeterminato', weeklyHours: 40, experienceYears: 2, workMode: 'sede' }),
   'fit-clinic': facts({ contract: 'determinato', weeklyHours: 30 }),
   'fit-school': facts({ ccnl: 'AGIDAE', contract: 'indeterminato', weeklyHours: 40 }),
-  'fit-backoffice': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 40 }),
+  'fit-backoffice': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 40, workMode: 'ibrido' }),
   'fit-shop': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 30, benefits: ['Sconti per i dipendenti', 'Formazione'] }),
   'fit-caf': facts({ contract: 'determinato', weeklyHours: 40 }),
   'scam-agency-ok': facts({ contract: 'somministrazione', weeklyHours: 40, employerAbout: 'studio professionale cliente', intermediary: true }),

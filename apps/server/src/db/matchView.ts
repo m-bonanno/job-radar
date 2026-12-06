@@ -5,13 +5,15 @@ import {
 import { payView } from '../../../../shared/pay.ts';
 import { listedApplyBy, listedClosedAt } from './expiry.ts';
 import type {
-  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, QuickFilter,
+  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
+  QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
 import type { MatchStatus, SourceId, UserState } from '../types.ts';
 import { db } from './connection.ts';
 import { workplaceOf } from './functions.ts';
 import { ratingOfRow } from './ratings.ts';
+import { countryOf, workModeOf } from '../workTags.ts';
 
 // A match as the UI shows it (Match: the job, its employer, the score, the state, the workplace), and the lists
 // it is read in: "Da vedere", saved jobs and applications, the archive page by page, alerts
@@ -20,7 +22,8 @@ import { ratingOfRow } from './ratings.ts';
 // (the last day to apply and when it closed are read through the posting's copies: db/expiry.ts)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
   ${listedApplyBy()} AS apply_by, ${listedClosedAt()} AS closed_at,
-  j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len`;
+  j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len,
+  jr_lang(j.description) AS posting_lang`;
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
   b.address AS branch_address, b.found AS branch_found, b.lat AS branch_lat`;
@@ -300,6 +303,9 @@ function toView(r: Record<string, unknown>): MatchView {
     retryAfter: (r.retry_after as string | null) ?? null,
     roles,
     facts,
+    workMode: null,
+    country: null,
+    language: (r.posting_lang as PostingLanguage | null) ?? null,
     pay: null,
     distanceKm: (r.distance_km as number | null) ?? null,
     distancePrecise: r.distance_precise === 1,
@@ -315,6 +321,8 @@ function toView(r: Record<string, unknown>): MatchView {
     tasteNote: (r.taste_note as string | null) ?? '',
   };
   view.pay = payView({ ...view, facts, roles });
+  view.workMode = workModeOf(facts, view.location);
+  view.country = countryOf(view.location, view.workMode);
   return view;
 }
 
