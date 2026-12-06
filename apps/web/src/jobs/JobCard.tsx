@@ -2,7 +2,7 @@ import { attributionOf } from '../../../../shared/sources.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
-  ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, homeDistanceText, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
+  agencyHint, ASK_EMPLOYER, companyParts, DEFAULT_FOLLOW_UP_DAYS, homeDistanceText, isAgencyPublisher, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
 } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -138,14 +138,20 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // Who the employer is, in short, on its name (all of it, and where it comes from, in Dettagli → Azienda: Brave's
   // mark too, with the date of the search)
   const about = m.employer && m.companyAbout ? clipWords(m.companyAbout, 80) : null;
-  // The employer, and who published the posting for it ("Negozio di abbigliamento · tramite Atlas")
-  const company = m.publisher ? (
-    <Tip tabbable={false} key="co" text={m.employer
-      ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.${about ? ` ${about}` : ''}`
-      : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>
-      {employerLabel(m)} <span className="via">· tramite {m.publisher}</span>
+  // The employer, and who published the posting for it ("Azienda non indicata · tramite l'agenzia Adecco", #232):
+  // what to ask the agency on its part. «Azienda non indicata» once: not when the trust tag above says it
+  const { who, via } = companyParts(m, level === 'unnamed');
+  const whoPart = who && (about ? <Tip tabbable={false} text={about}>{who}</Tip> : who);
+  const viaPart = via && (
+    <Tip tabbable={false} text={isAgencyPublisher(m.publisher)
+      ? agencyHint(m.employer)
+      : m.employer
+        ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`
+        : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>
+      <span className="via">{who ? '· ' : ''}{via}</span>
     </Tip>
-  ) : about ? <Tip tabbable={false} key="co" text={about}>{m.employer}</Tip> : m.employer;
+  );
+  const company = (whoPart || viaPart) && <span key="co">{whoPart}{whoPart && viaPart ? ' ' : ''}{viaPart}</span>;
   // How and where the job is done, and the posting's language, as fixed tags (#212); the location without what they say
   const tags = workTags(m);
   const place = placeText(m.location, tags);

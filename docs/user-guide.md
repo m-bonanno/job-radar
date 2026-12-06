@@ -125,7 +125,13 @@ haven't rated yet («Da votare»: rating them teaches the AI). Only one of the l
 on turns the other off. Each shows how many postings it would keep. They work in every list, the archive's too.
 
 **A card** shows the title, the employer, the place and distance, the pay, the fit in words and the AI's first
-reasons. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
+reasons. A posting published for someone else says through whom (#232): «Azienda non indicata · tramite l'agenzia
+Orizzonti ApL» for an employment agency (a known one or one in the ministry's Albo, any section: temp staffing,
+search and selection…; what the posting says about the employer, or its name, in place of «Azienda non indicata» when
+there is one), whose tooltip says to ask which business the job is for and who hires, the agency or the business
+itself: a temp agency hires and sends you there, a headhunter's client hires you directly, and the Albo snapshot doesn't
+say which kind it is («Dettagli» says it too); «tramite Atlas» for another publisher (a job site). «Azienda non indicata» is said once: when the
+trust tag says it, the line reads «Pubblicato da Atlas». The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
 and town, with the employer's name when the posting names it; never the office of the agency that published it (the
 same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
 sede» (what the posting says; a job the source lists as remote is «Da remoto» even when the posting names an office,
@@ -344,7 +350,9 @@ posting is listed and sent once).
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
   given on the card), or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
-  hour to each chat: the rest are counted in one «Altri N annunci adatti» message.
+  hour to each chat: the rest are counted in one «Altri N annunci adatti» message. The company is worded as on the
+  card, in the alert and in the summary: «🏢 Azienda non indicata · tramite l'agenzia Orizzonti ApL» (#232), and
+  «Azienda non indicata» once (with the reminder to ask for the name, the company line reads «Pubblicato da …»).
 - **Without any AI** (#225) postings have no score, so none is sent on its own: they come only in the daily summary
   (Profilo → Avvisi → «Quando», an hour). It lists the new postings of the last 24 hours that passed the profile's
   rules, at most 8, the nearest to home first (else the newest), and says how many more wait in «Da vedere»; it says

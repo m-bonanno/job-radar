@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, cleanPlace, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
+import { agencyAsk, agencyHint, assumedShift, cleanPlace, companyParts, companyText, DEFAULT_COMMUTE, employerOf, isAgencyPublisher, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -196,6 +196,44 @@ describe('employerOf', () => {
   });
   it('reads the same name written differently as one company', () => {
     assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({ employer: 'Rossi' }) }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
+  });
+});
+
+describe('companyParts: who hires and through whom (#232)', () => {
+  const m = (employer: string | null, publisher: string | null, employerAbout: string | null = null) => ({ employer, publisher, employerAbout });
+  it('says a staffing agency publishes it, by its name or as «agenzia per il lavoro»', () => {
+    assert.deepEqual(companyParts(m(null, 'Orizzonti ApL')), { who: 'Azienda non indicata', via: "tramite l'agenzia Orizzonti ApL" });
+    assert.equal(companyText(m(null, 'Lavoro Sereno Agenzia per il Lavoro S.p.A.')),
+      "Azienda non indicata · tramite l'agenzia Lavoro Sereno Agenzia per il Lavoro S.p.A.");
+    assert.equal(companyText(m('Bar Centrale', 'Orizzonti ApL')), "Bar Centrale · tramite l'agenzia Orizzonti ApL");
+    assert.equal(companyText(m(null, 'Orizzonti ApL', 'studio professionale cliente')), "Studio professionale cliente · tramite l'agenzia Orizzonti ApL");
+    assert.ok(isAgencyPublisher('Orizzonti ApL'));
+  });
+  it('names another publisher (a recruiter, a job site) without calling it an agency', () => {
+    assert.equal(companyText(m('Bar Centrale', 'Annunci Veloci')), 'Bar Centrale · tramite Annunci Veloci');
+    assert.equal(companyText(m(null, 'Impiegando.com')), 'Azienda non indicata · tramite Impiegando.com', 'a job board, not an agency');
+    assert.ok(!isAgencyPublisher('Annunci Veloci'));
+    assert.ok(!isAgencyPublisher(null));
+  });
+  it('leaves out «Azienda non indicata» when it is already said next to it', () => {
+    assert.deepEqual(companyParts(m(null, 'Selezioni Rapide'), true), { who: null, via: 'Pubblicato da Selezioni Rapide' });
+    assert.equal(companyText(m(null, 'Orizzonti ApL'), true), "Tramite l'agenzia Orizzonti ApL");
+    assert.equal(companyText(m(null, 'Selezioni Rapide', 'negozio in centro'), true), 'Negozio in centro · tramite Selezioni Rapide');
+    assert.equal(companyText(m('Rossi srl', null), true), 'Rossi srl');
+  });
+  it('is empty when the posting says nothing about the company', () => {
+    assert.equal(companyText(m(null, null)), '');
+  });
+  it('asks who hires instead of saying it: true for temp agencies and headhunters alike', () => {
+    // A search-and-selection name of the agencies' list is an «agenzia per il lavoro» too, and its employer hires directly
+    assert.ok(isAgencyPublisher('Valli Hunters Group Srl'));
+    assert.equal(companyText(m(null, 'Valli Hunters Group Srl')), "Azienda non indicata · tramite l'agenzia Valli Hunters Group Srl");
+    for (const said of [agencyHint(null), agencyHint('Bar Centrale'), agencyAsk(true), agencyAsk(false)]) {
+      assert.doesNotMatch(said, /contratto (?:è|sono) con l'agenzia|ti manda|di solito/, said);
+      assert.match(said, /chi ti assume, l'agenzia o l'azienda stessa/);
+    }
+    assert.equal(agencyHint(null),
+      "Annuncio pubblicato da un'agenzia per il lavoro: chiedi per quale azienda è il lavoro e chi ti assume, l'agenzia o l'azienda stessa.");
   });
 });
 

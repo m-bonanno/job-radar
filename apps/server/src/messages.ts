@@ -1,5 +1,5 @@
 import {
-  ASK_EMPLOYER, DIGEST_NO_AI_MAX, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
+  ASK_EMPLOYER, DIGEST_NO_AI_MAX, companyText, displayTitle, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
 } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
@@ -80,10 +80,13 @@ function mapsLink(match: Match): string {
   return url ? link(url, '🗺️ Mappa') : '';
 }
 
-/** "🏢 Bar Centrale (tramite Agenzia Rossi)", empty when the posting says nothing about the company */
+/**
+ * "🏢 Bar Centrale · tramite l'agenzia Adecco", "🏢 Azienda non indicata · tramite l'agenzia Adecco" (#232), empty when
+ * the posting says nothing about the company. «Azienda non indicata» once: not when the reminder to ask says it
+ */
 function companyLine(m: Match): string {
-  if (!m.employer && !m.employerAbout && !m.publisher) return '';
-  return `🏢 ${esc(employerLabel(m))}${m.publisher ? ` (tramite ${esc(m.publisher)})` : ''}`;
+  const text = companyText(m, askEmployer(m) !== '');
+  return text ? `🏢 ${esc(text)}` : '';
 }
 
 /** The link a source's terms ask for next to its postings ("Annunci forniti da Adzuna"), else '' */
@@ -181,10 +184,13 @@ export function stoppedMessage(ago: string, installerTold: boolean): string {
   return `⚠️ Il radar è fermo da ${ago}: ${installerTold ? "chi l'ha installato è stato avvisato." : "avvisa chi l'ha installato."}`;
 }
 
-/** A summary's line under the title: who hires and where («Rossi srl · Rho»), escaped; '' when it says neither */
-function whoWhere(m: Match): string {
-  const who = m.employer || m.employerAbout || m.publisher ? employerLabel(m) : null;
-  return [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+/**
+ * A summary's line under the title: who hires, through whom, and where («Rossi srl · Rho», «Azienda non indicata ·
+ * tramite l'agenzia Adecco · Bergamo»), escaped; '' when it says neither. `asked`: the summary adds the reminder to ask
+ * for the name (askEmployer), so «Azienda non indicata» isn't said here too; the summary without an AI never adds it
+ */
+function whoWhere(m: Match, asked: boolean): string {
+  return [companyText(m, asked && askEmployer(m) !== ''), m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
 }
 
 /** "💶 netto circa 1.450 €/mese (stima)", '' without a monthly figure */
@@ -197,7 +203,7 @@ export function digestMessage(matches: Match[], profile: Profile): string {
   const shown = matches.slice(0, DIGEST_MAX);
   const lines = [`📬 <b>${matches.length === 1 ? '1 annuncio nuovo' : `${matches.length} annunci nuovi`}</b>`, ''];
   shown.forEach((m, i) => {
-    const where = whoWhere(m);
+    const where = whoWhere(m, true);
     const pay = netPay(m) && ` · ${netPay(m)}`;
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push(`🎯 ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
@@ -221,7 +227,7 @@ export function unscoredDigestMessage(matches: Match[], profile: Profile, near: 
   const which = matches.length > shown.length ? `: ecco ${near ? 'i più vicini a casa' : 'i più recenti'}` : '';
   const lines = [`📬 <b>${count}</b>${which}`, 'Senza AI non hanno un punteggio: sono quelli che rispettano le regole del profilo.', ''];
   shown.forEach((m, i) => {
-    const where = whoWhere(m);
+    const where = whoWhere(m, false);
     const km = !profile.notify.brief && showDistance(m, profile) ? `📍 ${homeDistanceText(m.distanceKm!, m, true)}` : '';
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push([km, netPay(m), link(m.url, 'Apri')].filter(Boolean).join(' · '));
