@@ -339,7 +339,7 @@ export function JobsView(props: {
         <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
       </JobsToolbar>
 
-      {adding && <div className="add-job-row"><AddJob profile={profile} onClose={() => setAdding(false)} onAdded={keep} /></div>}
+      {adding && <div className="add-job-row"><AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} /></div>}
 
       {view === 'inbox' && (summary.great > 0 || summary.today > 0 || summary.sent > 0) && (
         <p className="summary">

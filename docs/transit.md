@@ -98,7 +98,7 @@ A posting that names only the town gets «circa» the distance and the bus to it
 the home's own town when home is 3 km or more from its centre (an outlying village). The card then says «circa 6 km in
 linea d'aria fino al centro» (the town is written just before it; «… fino al centro di Borgo» for a district the
 posting names), and Telegram «… da casa al centro» (`homeDistanceText`). Original pages are read once, saying who we are, and
-never from LinkedIn, Jooble, freehire, Adzuna or ClicLavoro Veneto (`NOT_READ`; the last one's pages are read by
+never from LinkedIn, Jooble, freehire, Adzuna or ClicLavoro Veneto (`notRead` in `workplace.ts`; the last one's pages are read by
 its source, and name no address). Only workplace addresses, company names, place names
 and the job's own URL go out; the home position never does ([Privacy](privacy.md)).
 
@@ -133,4 +133,4 @@ centro», and that it is mostly the postings, not a bug: three in four come from
 don't name the employer (their office isn't the workplace, so the town is all there is); most of the businesses that
 are named aren't on OpenStreetMap under that name (small firms, consultancies) or are chains with several shops in the
 town; and no posting text had a street address, three in four being only the beginning of the posting from sources
-whose pages are never read (`NOT_READ`).
+whose pages are never read (`neverRead`).

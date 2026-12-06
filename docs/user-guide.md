@@ -221,8 +221,15 @@ saved yet (the profile, a letter) asks in a small window of the page: «Esci sen
 
 **Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
-worked around, and the pasted text is used instead. No zone or word filters apply: the posting is scored like the
-others.
+worked around, and the pasted text is used instead. Links to LinkedIn, Jooble, freehire and Adzuna are never read
+(their terms, or a click counted for the employer): the pasted text is used. No zone or word filters apply: the
+posting is scored like the others. **Without any AI** (#229) the form asks only for «Link dell'annuncio»: the
+title, company, place, description, contract and pay are the ones the page itself declares (its schema.org
+`JobPosting`, else its heading and main text), taken as they are. The notes under the form say what the page gave
+and what it didn't («La pagina non dice lo stipendio.»); a page that gives no posting is refused with a plain
+sentence asking for the link on the company's or agency's own site. The posting then sits in «Da vedere» without a
+score, with its distance from home. Adding one from copied text needs an AI; a profile whose AI is only down is told
+to try later.
 
 **Export:** «Esporta salvati e candidature (CSV)», under Salvati and Candidature: a file that Excel or LibreOffice in
 Italian opens into columns, with your stars and why.

@@ -38,7 +38,7 @@ export interface ApiRoutes {
   'POST /api/profiles/:id/cv/remove': { body: { file: string }; reply: Profile };
   /** Every job of the profile scored again: how many */
   'POST /api/profiles/:id/rescore': { reply: { count: number } };
-  /** A posting added by hand (text and/or link): its card and what was checked */
+  /** A posting added by hand (text and/or link; a link only for a profile with no AI): its card and what was checked */
   'POST /api/profiles/:id/jobs': { body: { text: string; url: string }; reply: { match: Match; notes: string[] } };
   /** Districts and nearby towns of the profile's town */
   'GET /api/areas': { query: { profile: string }; reply: AreaPlaces };

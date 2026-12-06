@@ -13,6 +13,8 @@ export interface PageJob {
   salary?: string;
   contract?: string;
   postedAt?: string;
+  /** Read from the page's schema.org JobPosting (false: only its heading and main text) */
+  structured: boolean;
 }
 
 type Json = Record<string, unknown>;
@@ -61,6 +63,17 @@ function salary(v: unknown): string | undefined {
   return `${min}${max !== undefined && max !== min ? ` - ${max}` : ''} €${unit ? `/${unit}` : ''}`;
 }
 
+/** schema.org employment types, as a posting says them in Italian (other values are kept as written) */
+const EMPLOYMENT: Record<string, string> = {
+  FULL_TIME: 'Tempo pieno', PART_TIME: 'Part-time', TEMPORARY: 'Tempo determinato', CONTRACTOR: 'Collaborazione',
+  INTERN: 'Stage', PER_DIEM: 'A giornata', VOLUNTEER: 'Volontariato', OTHER: 'Altro',
+};
+
+function contract(v: unknown): string | undefined {
+  const list = (Array.isArray(v) ? v : [v]).map(str).filter((x): x is string => Boolean(x));
+  return list.length ? list.map((x) => EMPLOYMENT[x.toUpperCase().replace(/[\s-]+/g, '_')] ?? x).join(', ') : undefined;
+}
+
 /** The job described by a page's HTML: its JobPosting data when present, else the main text */
 export function readJobPage(html: string): PageJob {
   const $ = cheerio.load(html);
@@ -72,12 +85,13 @@ export function readJobPage(html: string): PageJob {
       location: place(posting.jobLocation),
       description: stripHtml(str(posting.description)),
       salary: salary(posting.baseSalary),
-      contract: Array.isArray(posting.employmentType) ? posting.employmentType.join(', ') : str(posting.employmentType),
+      contract: contract(posting.employmentType),
       postedAt: str(posting.datePosted),
+      structured: true,
     };
   }
   $('script, style, noscript, nav, header, footer, aside, form, svg, iframe').remove();
   const main = $('main').first().length ? $('main').first() : $('article').first().length ? $('article').first() : $('body');
   const text = main.text().replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
-  return { title: str($('h1').first().text()) ?? str($('title').text()), description: text.slice(0, 12_000) || undefined };
+  return { title: str($('h1').first().text()) ?? str($('title').text()), description: text.slice(0, 12_000) || undefined, structured: false };
 }

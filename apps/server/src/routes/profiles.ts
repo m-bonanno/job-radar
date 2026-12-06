@@ -8,11 +8,12 @@ import { broadcast } from '../events.ts';
 import { homeCoords, locateHome, pinHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
 import { log } from '../log.ts';
+import { aiSetup } from '../models.ts';
 import { addManualJob } from '../manual.ts';
 import { failure } from '../plainError.ts';
 import { notifyKey, pollForNewProfile, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, removeCv, saveProfile, validateProfile } from '../profiles.ts';
-import { aiNotReady, aiReadyFor, withProfileLlm } from '../scorer.ts';
+import { aiNotReady, aiReadyFor, withoutAi, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
 import { visibleProfiles } from '../tenancy.ts';
 import type { Profile } from '../types.ts';
@@ -162,14 +163,18 @@ export function profileRoutes(app: FastifyInstance): void {
     return { count };
   });
 
-  // A posting added by hand: pasted text and/or a link (read once to check and complete it)
+  // A posting added by hand: pasted text and/or a link (read once to check and complete it). A profile with no AI at
+  // all (#229): from a link only, with its page's data; one whose AI is only down waits for it (503)
   app.post<ServerRoute<'POST /api/profiles/:id/jobs'>>('/api/profiles/:id/jobs', { bodyLimit: 256 * 1024 }, async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    if (!(await aiReadyFor(profile.id))) return reply.code(503).send({ error: aiNotReady(profile.id, req.person?.role !== 'member') });
+    const noAi = withoutAi([profile.id], await aiSetup()).length > 0;
+    if (!noAi && !(await aiReadyFor(profile.id))) return reply.code(503).send({ error: aiNotReady(profile.id, req.person?.role !== 'member') });
     try {
-      // Someone is waiting: the AI reads it before the scorer's queue
-      const result = await withProfileLlm(profile.id, { priority: 'user' }, () => addManualJob(profile, req.body));
+      // Someone is waiting: the AI, when there is one, reads it before the scorer's queue
+      const result = noAi
+        ? await addManualJob(profile, req.body, false)
+        : await withProfileLlm(profile.id, { priority: 'user' }, () => addManualJob(profile, req.body));
       return typeof result === 'string' ? reply.code(400).send({ error: result }) : result;
     } catch (err) {
       return reply.code(502).send(failure("Non sono riuscito ad aggiungere l'annuncio: riprova tra poco.", err));

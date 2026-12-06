@@ -114,7 +114,11 @@ page in the same pull request.
 Every page named by a posting (its link, its contact's website, a link added by hand) is fetched through `safeFetch`
 (`net.ts`): public addresses only, on standard ports, every redirect checked again, so a posting can't make the
 server call the home network, the router or the local AI ([SECURITY.md](../SECURITY.md)). Those pages are
-read with the project User-Agent, which names the repository.
+read with the project User-Agent, which names the repository. LinkedIn's and Jooble's pages (LinkedIn's `lnkd.in`
+short links too), and freehire's and Adzuna's click-counting links, are never asked anything, not even for a link
+added by hand or one that only redirects there: `safeFetch` refuses those hosts before every request. Without any AI,
+a link added by hand is the same single read, and only the page's own data is kept; as for any posting, its town may
+then be looked up on OpenStreetMap for the distance from home (see above).
 
 **The desktop app** starts the server on the computer and shows the page in its window (links to other sites open in the
 browser only when you click them). Its installers download nothing, except on Windows the system's WebView2 when it is

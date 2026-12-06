@@ -18,7 +18,7 @@ import { aiSetup } from './models.ts';
 import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
-import { readCapped, safeFetch } from './net.ts';
+import { readCapped, RefusedHostError, safeFetch } from './net.ts';
 import { mayHaveStreet, namedPlace, STREET, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
@@ -44,19 +44,28 @@ export const isRemote = (row: { title: string; location: string | null }) =>
   REMOTE.test(normalize(row.location ?? '')) || REMOTE.test(normalize(row.title));
 
 /**
- * Pages never read automatically: LinkedIn (its terms forbid it, and its text is already in the DB),
- * Jooble's own pages (its terms allow the API only), and the links of freehire and Adzuna: they are
- * redirects that count a click for the employer, and a robot reading them would count fake ones
- * (freehire already sends the whole text). ClicLavoro Veneto's offer pages are read whole by its source already,
- * and never name an address. Other sites are read once, saying who we are.
+ * Pages never read, not even from a link the user adds by hand (manual.ts): LinkedIn (its terms forbid it, and its
+ * text is already in the DB; lnkd.in is its short link), Jooble's own pages (its terms allow the API only), and the
+ * links of freehire and Adzuna: they are redirects that count a click for the employer, and a robot reading them
+ * would count fake ones (freehire already sends the whole text). Given to safeFetch as `refuse`, so a link that only
+ * redirects there is not followed either. Other sites are read once, saying who we are.
  */
-const NOT_READ = /(^|\.)(linkedin\.com|jooble\.org|freehire\.me|adzuna\.[a-z.]+|cliclavoroveneto\.it)$/i;
+const NEVER_READ = /(^|\.)(linkedin\.com|lnkd\.in|jooble\.org|freehire\.me|adzuna\.[a-z.]+)$/i;
+export const neverRead = (host: string): boolean => NEVER_READ.test(host.replace(/\.$/, ''));
+
+/** Not read automatically either: ClicLavoro Veneto's offer pages, read whole by its source already, naming no address */
+const notRead = (host: string): boolean => neverRead(host) || /(^|\.)cliclavoroveneto\.it$/i.test(host.replace(/\.$/, ''));
 
 /** Text of the original posting page, read once with the project's User-Agent ('' when not allowed or not text) */
 async function pageText(url: string): Promise<string> {
-  if (NOT_READ.test(new URL(url).hostname)) return '';
-  const res = await safeFetch(url, { headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' }, timeoutMs: 15_000 });
-  if (!res.ok || NOT_READ.test(new URL(res.url).hostname)) return '';
+  let res: Response;
+  try {
+    res = await safeFetch(url, { headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'it' }, timeoutMs: 15_000, refuse: notRead });
+  } catch (err) {
+    if (err instanceof RefusedHostError) return '';
+    throw err;
+  }
+  if (!res.ok) return '';
   if (!/html|text\/plain/.test(res.headers.get('content-type') ?? '')) return '';
   const html = (await readCapped(res, 3_000_000));
   const $ = cheerio.load(html);

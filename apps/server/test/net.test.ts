@@ -6,7 +6,9 @@ import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { BlockedUrlError, checkPublicUrl, isPrivateAddress, publicLookup, readCapped, safeFetch, toResponse } from '../src/net.ts';
+import {
+  BlockedUrlError, checkPublicUrl, isPrivateAddress, publicLookup, readCapped, RefusedHostError, safeFetch, toResponse,
+} from '../src/net.ts';
 
 describe('addresses a posting may not make us call', () => {
   it('blocks private, loopback and reserved addresses, also in their IPv6 forms', () => {
@@ -66,6 +68,27 @@ describe('the address is checked again when connecting', () => {
       assert.equal(await readCapped(res, 1_000), '<p>Offerta di lavoro</p>');
     } finally {
       server.close();
+    }
+  });
+});
+
+describe('hosts the caller refuses', () => {
+  it('asks nothing of a refused host, not even its name, also written with a final dot', async (t) => {
+    const lookups = t.mock.method(dnsPromises, 'lookup', async () => [{ address: '93.184.216.34', family: 4 }]);
+    syncBuiltinESMExports();
+    const hosts: string[] = [];
+    const refuse = (host: string) => {
+      hosts.push(host);
+      return host === 'lnkd.in' || host.endsWith('.linkedin.com');
+    };
+    try {
+      await assert.rejects(safeFetch('https://lnkd.in/abc', { refuse }), RefusedHostError);
+      await assert.rejects(safeFetch('https://WWW.LinkedIn.com./jobs/view/1', { refuse }), RefusedHostError);
+      assert.deepEqual(hosts, ['lnkd.in', 'www.linkedin.com']);
+      assert.equal(lookups.mock.callCount(), 0);
+    } finally {
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
     }
   });
 });

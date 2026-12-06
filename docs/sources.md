@@ -15,7 +15,10 @@ its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
 
 A posting from any site can still be **added by hand** (Annunci → «Aggiungi un annuncio»): the link the user gives
 is read once (`sources/page.ts` reads a schema.org `JobPosting` when the page has one, else its main text); a site
-that refuses automated reads (403) is not worked around and the pasted text is used.
+that refuses automated reads (403) is not worked around and the pasted text is used. LinkedIn (its `lnkd.in` short
+links too), Jooble, freehire and Adzuna are never asked anything, not even for a link the user gives or one that only
+redirects there (`neverRead` in `workplace.ts`, checked by `safeFetch` before every request, redirects included). A
+profile with no AI at all adds a posting from its link only, with the page's data as they are (#229).
 
 ## How each source is read
 
@@ -55,7 +58,7 @@ that refuses automated reads (403) is not worked around and the pasted text is u
   Every 6 hours at most, 4-6 s between requests, with the project User-Agent. The listing has only the ISTAT
   category (as the title), the town and the day: each offer's page (description, contract, CCNL, RAL, the job
   centre) is read once, through `details`, only for offers that pass the place filters, and never again for a
-  workplace (`NOT_READ`). The offers never name the employer, and applying goes through the portal's sign-in
+  workplace (`notRead` in `workplace.ts`). The offers never name the employer, and applying goes through the portal's sign-in
   (SPID). The site keeps closed offers, with «Richiesta chiusa o scaduta» on their page: `expiry.ts` reads the page
   of each offer still in «Da vedere» or «Salvati» once a day (at most 30 an hour), and one that says so goes to
   «Scaduti». A page in another shape, or a 4xx for one offer, concludes nothing (that offer waits a day); a pause,
