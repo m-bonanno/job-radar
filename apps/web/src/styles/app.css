@@ -809,10 +809,7 @@ details.danger-zone > summary { font-size: var(--fs-md); color: var(--muted); }
 details.danger-zone[open] > summary { color: var(--text); }
 @media (max-width: 760px) {
   .brand .new-profile-text { display: none; }
-  .brand .new-profile { min-height: 40px; min-width: 40px; justify-content: center; font-size: var(--fs-lg); }
-  /* Links on their own in Profilo are buttons for a finger too: «Correggi il punto di casa», «Mostra altre N zone
-     più piccole», «+ Escludi una zona» */
-  :is(.home-point, .area) > button.link { min-height: 44px; }
+  .brand .new-profile { min-height: var(--control-h); min-width: var(--control-h); justify-content: center; font-size: var(--fs-lg); }
 }
 
 /* Stato: AI models */
@@ -1063,7 +1060,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .reason-chip { min-height: 40px; }
   .suggestion { min-height: 44px; }
   /* A link on its own (not inside a sentence) is a button for a finger too (#166, #248): «Perché?», «Chiudi», «Altri
-     suggerimenti», «Togli il voto», «Correggi il punto di casa», «Mostra altre zone», a key's «Cambia» */
+     suggerimenti», «Togli il voto», «Correggi il punto di casa», «Mostra altre zone», «+ Escludi una zona», a key's
+     «Cambia» */
   :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line) > button.link {
     min-height: 44px;
   }
