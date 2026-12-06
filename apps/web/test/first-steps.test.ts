@@ -101,16 +101,16 @@ describe('«Primi passi»', () => {
     assert.match($('.fs-head p').text(), /Primi passi · Riepilogo/);
   });
 
-  it('show which sources are on, and send to Impostazioni → Fonti', async () => {
+  it('show which sources are on, and send to Impostazioni → Fonti degli annunci', async () => {
     let $ = await screen('source');
     assert.equal($('h2').text(), 'Dove cercare gli annunci');
     assert.equal($('.home-status.ok').text(), 'Accesa: freehire.');
-    assert.ok(buttons($, '.section').includes('Altre fonti in Impostazioni → Fonti'));
+    assert.ok(buttons($, '.section').includes('Altre fonti in Impostazioni → Fonti degli annunci'));
     $ = await screen('source', { sources: ['freehire', 'jooble'] });
     assert.equal($('.home-status.ok').text(), 'Accese: freehire, Jooble.');
     $ = await screen('source', { sources: [], steps: setup({ source: false }) });
     assert.match($('.home-status.bad').text(), /Nessuna fonte accesa/);
-    assert.ok(buttons($, '.section').includes('Accendi una fonte in Impostazioni → Fonti'));
+    assert.ok(buttons($, '.section').includes('Accendi una fonte in Impostazioni → Fonti degli annunci'));
     assert.deepEqual(buttons($), ['Indietro', 'Salta per ora']);
   });
 

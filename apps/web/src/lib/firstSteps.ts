@@ -33,8 +33,8 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'> & { short: string }> = {
   source: {
     short: 'le fonti',
     title: 'Dove cercare gli annunci',
-    intro: 'Job Radar cerca gli annunci da solo, più volte al giorno, sui siti accesi in Impostazioni → Fonti. freehire '
-      + 'non chiede nessuna chiave.',
+    intro: 'Job Radar cerca gli annunci da solo, più volte al giorno, sui siti accesi in Impostazioni → Fonti degli annunci. '
+      + 'freehire non chiede nessuna chiave.',
   },
   home: {
     short: 'la casa',

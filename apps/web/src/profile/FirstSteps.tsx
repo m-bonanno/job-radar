@@ -180,7 +180,7 @@ function SourceStep({ status, go }: { status: Status | undefined; go: Go }) {
         : <p className="home-status bad">Nessuna fonte accesa: Job Radar non cerca annunci.</p>}
       <div>
         <button type="button" className="btn" onClick={() => go('settings', 'fonti')}>
-          {on.length ? 'Altre fonti in Impostazioni → Fonti' : 'Accendi una fonte in Impostazioni → Fonti'}
+          {on.length ? 'Altre fonti in Impostazioni → Fonti degli annunci' : 'Accendi una fonte in Impostazioni → Fonti degli annunci'}
         </button>
       </div>
       <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui.</small>

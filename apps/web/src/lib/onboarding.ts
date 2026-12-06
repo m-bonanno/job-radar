@@ -128,7 +128,7 @@ export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
     source: {
       id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', guide: false,
       text: 'Accendi almeno una fonte di annunci',
-      hint: 'Impostazioni → Fonti: freehire non chiede nessuna chiave.',
+      hint: 'Impostazioni → Fonti degli annunci: freehire non chiede nessuna chiave.',
     },
     home: {
       id: 'home', done: s.home, optional: true, tab: 'profile', section: 'dove', guide: true, text: "Scrivi l'indirizzo di casa",

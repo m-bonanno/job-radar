@@ -23,9 +23,9 @@ is in Italian: words in «» are the ones on the screen.
   reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «AI da
   installare: 12 annunci aspettano», «Nessuna fonte accesa: non cerco annunci». A click opens Stato, or where that is
   done: the AI's screen of «Primi passi» while the box above the postings asks for it (else Impostazioni → Modello
-  AI), Impostazioni → Fonti for the sources. A member, who can't open either, reads whom to ask: «L'AI non è ancora
-  pronta: la installa chi gestisce Job Radar», «Nessuna fonte accesa: chiedi a chi gestisce Job Radar». The AI to
-  install is said only while a profile the person sees has no AI at all: when each uses the AI on the internet,
+  AI), Impostazioni → Fonti degli annunci for the sources. A member, who can't open either, reads whom to ask: «L'AI non
+  è ancora pronta: la installa chi gestisce Job Radar», «Nessuna fonte accesa: chiedi a chi gestisce Job Radar». The AI
+  to install is said only while a profile the person sees has no AI at all: when each uses the AI on the internet,
   nothing here waits for it, and neither the strip nor the gear mentions it. A lost
   connection reads «Connessione persa: riprovo da solo» in the strip, and in the same words over the page if it
   lasts. **Stato** shows everything.
@@ -52,9 +52,9 @@ e premi Invio, o tocca un suggerimento.»).
 what Job Radar needs, one thing a screen («Primi passi · Passo 1 di 5»): «Il curriculum» (upload the CV), «L'AI che
 valuta gli annunci» (the AI model: «Scarica il consigliato» first, the others folded; its download says about how
 long it still takes and goes on by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e
-voti), «Dove cercare gli annunci» (which sources are on, with the way to Impostazioni → Fonti; these two only for
-whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram: the
-link to the chat with the bot, or the bot to create first in Impostazioni). The way on reads «Salta per ora» while a
+voti), «Dove cercare gli annunci» (which sources are on, with the way to Impostazioni → Fonti degli annunci; these two
+only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram:
+the link to the chat with the bot, or the bot to create first in Impostazioni). The way on reads «Salta per ora» while a
 step isn't done, «Avanti» once it is (an address typed and not saved yet is saved first), and «Chiudi» leaves the
 guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI e voti), a line at its top, «Stai
 seguendo i primi passi», has «Torna ai primi passi». The last screen says what is still missing («Manca ancora un
@@ -70,13 +70,13 @@ filtri» comes only from a search or a filter chosen here. The quick filters app
 Above the list, the **«Primi passi»** box has the same steps as the guide, in the same order and counted alike:
 «Carica il CV» (Profilo → Chi sei), «Installa l'AI» (Impostazioni → Modello AI: Ollama first when it isn't there, then
 the model; «Apri Ollama» when it has worked here and is closed now), «Accendi almeno una fonte di annunci»
-(Impostazioni → Fonti; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo → Dove, for the
-distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Primi passi · 2 di 5 fatti»), one
-button opens the next step (in the guide when it can do it there, else its section) and «Tutti i passi» unfolds the
-list. A profile that uses the AI on the internet has no AI step. Once the required steps are done, the box keeps the
-optional steps still open («Job Radar è pronto. Questi passi sono facoltativi.»), and «Nascondi» hides them: a line
-in its place has «Annulla», and «Mostra di nuovo i primi passi», at the bottom of every page, brings them back. With
-sign-in at home (below), a member sees only the steps in their own Profilo: the AI and the sources are for whoever
+(Impostazioni → Fonti degli annunci; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo →
+Dove, for the distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Primi passi · 2 di 5
+fatti»), one button opens the next step (in the guide when it can do it there, else its section) and «Tutti i passi»
+unfolds the list. A profile that uses the AI on the internet has no AI step. Once the required steps are done, the box
+keeps the optional steps still open («Job Radar è pronto. Questi passi sono facoltativi.»), and «Nascondi» hides them: a
+line in its place has «Annulla», and «Mostra di nuovo i primi passi», at the bottom of every page, brings them back.
+With sign-in at home (below), a member sees only the steps in their own Profilo: the AI and the sources are for whoever
 manages Job Radar, and without a Telegram bot yet the Telegram step says that they create it.
 
 ## Several people at home: «Chi sei?»
