@@ -102,7 +102,7 @@ describe('a source that needs a key, switched on and off', () => {
   });
 
   it('starts no search to try a key (no profile, and no request but Telegram\'s)', () => {
-    assert.ok(asked.every((u) => u.includes('api.telegram.org')));
+    assert.ok(asked.every((u) => new URL(u).hostname === 'api.telegram.org'));
   });
 });
 

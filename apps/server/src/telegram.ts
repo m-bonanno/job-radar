@@ -40,6 +40,9 @@ export async function botCall<T>(
   if (!token || (opts.chat !== false && !chatId)) {
     throw new PlainError('Telegram non è impostato: servono il token del bot e l\'ID del canale in Impostazioni → Telegram.');
   }
+  // Only a token and a method made of plain characters go into the address (no «/», «?», «@» or «.»), so nothing typed
+  // in Impostazioni can change where the request goes; settings.ts checks the token's full shape before saving it
+  if (!/^[A-Za-z0-9_:-]+$/.test(token) || !/^[A-Za-z]+$/.test(method)) throw new PlainError('Il token Telegram non sembra valido.');
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
