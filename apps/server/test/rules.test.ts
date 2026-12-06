@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
+import { assumedShift, DEFAULT_COMMUTE, employerOf, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -18,6 +18,30 @@ describe('roles', () => {
   it('has no duplicates and ends with "Altro"', () => {
     assert.equal(new Set(JOB_ROLES).size, JOB_ROLES.length);
     assert.equal(JOB_ROLES.at(-1), 'Altro');
+  });
+});
+
+describe('the map link', () => {
+  const at = (m: Partial<Parameters<typeof jobMapsUrl>[0]>) => {
+    const url = jobMapsUrl({ workAddress: null, workSource: 'area', workArea: null, employer: null, location: 'Borgonuovo (XX)', ...m });
+    return url && new URL(url).searchParams.get('query');
+  };
+  it('opens the workplace when its address is known, whoever found it', () => {
+    for (const workSource of ['manual', 'company', 'posting', 'branch'] as const) {
+      assert.equal(at({ workSource, workAddress: 'Via Roma 1, Borgonuovo', employer: 'Bar Centrale' }), 'Via Roma 1, Borgonuovo', workSource);
+    }
+  });
+  it('else the district and town, with the employer only when it is named and is not an agency (#232)', () => {
+    assert.equal(at({ employer: 'Bar Centrale' }), 'Bar Centrale, Borgonuovo (XX)');
+    assert.equal(at({ workArea: 'Santa Giulia', employer: 'Bar Centrale' }), 'Bar Centrale, Santa Giulia, Borgonuovo (XX)');
+    // A posting that doesn't name the employer: the town, not the agency that published it
+    assert.equal(at({}), 'Borgonuovo (XX)');
+    assert.equal(at({ employer: 'Adecco Italia Spa' }), 'Borgonuovo (XX)');
+  });
+  it('drops «Da remoto» from the place, and gives no link for a remote job with no place', () => {
+    assert.equal(at({ location: 'Da remoto · Borgonuovo' }), 'Borgonuovo');
+    assert.equal(at({ location: 'Da remoto' }), undefined);
+    assert.equal(at({ location: null }), undefined);
   });
 });
 
