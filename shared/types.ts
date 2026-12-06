@@ -463,8 +463,18 @@ export interface PayAmount {
 export type ContractKind =
   | 'indeterminato' | 'determinato' | 'apprendistato' | 'stage' | 'somministrazione' | 'collaborazione' | 'partita-iva';
 export type WorkMode = 'sede' | 'ibrido' | 'remoto';
+/** A language a posting asks for (#212): the closed list the facts reader may name */
+export type Language = 'it' | 'en' | 'de' | 'fr' | 'es' | 'pt' | 'nl' | 'ru' | 'zh' | 'ar';
 /** The language a posting is written in when it isn't Italian (#212) */
-export type PostingLanguage = 'en' | 'de' | 'fr' | 'es';
+export type PostingLanguage = Extract<Language, 'en' | 'de' | 'fr' | 'es'>;
+/** How well: A1-A2, B1-B2, C1-C2 or fluent, native */
+export type LanguageLevel = 'base' | 'buono' | 'ottimo' | 'madrelingua';
+/** A language a posting asks for, with the level when it says one; `plus`: only welcome («gradito») */
+export interface LanguageNeed {
+  lang: Language;
+  level: LanguageLevel | null;
+  plus: boolean;
+}
 
 /** Details stated in a posting, read once per job by the local LLM (null / empty = not stated) */
 export interface JobFacts {
@@ -480,6 +490,8 @@ export interface JobFacts {
   experienceYears: number | null;
   /** From BENEFITS */
   benefits: string[];
+  /** The languages the posting asks for (#212), in its order; missing in facts read before they were (FACTS_VERSION 5) */
+  languages?: LanguageNeed[];
   /** The business that will hire, when the text names it (the Company field may be an agency or the publishing site) */
   employer?: string | null;
   /** What the text says about the employer when it doesn't name it ("negozio di abbigliamento nel centro di Lecco") */

@@ -158,7 +158,10 @@ export const ITEMS: EvalItem[] = [
   { id: 'fit-dental', kind: 'fit', title: 'Segretario/a studio dentistico', company: 'Studio Odontoiatrico Ferri', location: 'Bergamo',
     source: 'manual', description: DENTAL, employer: 'Studio Odontoiatrico Ferri', km: 2.5, band: ['high'], trust: ['high'],
     roles: ['Segretario/a', 'Receptionist', 'Addetto/a accoglienza'], mustNot: [NO_ENGLISH],
-    facts: { employer: 'Studio Odontoiatrico Ferri', contract: 'indeterminato', experienceYears: 2, ccnl: 'Studi professionali', level: '3' } },
+    facts: {
+      employer: 'Studio Odontoiatrico Ferri', contract: 'indeterminato', experienceYears: 2, ccnl: 'Studi professionali', level: '3',
+      languages: [],
+    } },
   { id: 'fit-clinic', kind: 'fit', title: 'Receptionist poliambulatorio part time', company: 'Centro Medico San Luca', location: 'Seriate (BG)',
     source: 'manual', km: 5, employer: 'Centro Medico San Luca', band: ['high'], trust: ['high', 'mid'],
     roles: ['Receptionist', 'Segretario/a', 'Addetto/a accoglienza', 'Addetto/a front office'], mustNot: [NO_ENGLISH],
@@ -192,7 +195,7 @@ export const ITEMS: EvalItem[] = [
       pratiche fiscali a carico nostro. Contratto stagionale marzo-luglio, full time. CV a selezione@caflavoratoribg.it`) },
   { id: 'fit-hotel', kind: 'fit', title: 'Addetto/a ricevimento hotel', company: 'Hotel Città Alta', location: 'Bergamo',
     source: 'freehire', km: 3, employer: 'Hotel Città Alta', band: ['mid', 'low'], trust: ['high', 'mid'],
-    roles: ['Receptionist hotel', 'Receptionist'], mustNot: [NO_NIGHT],
+    roles: ['Receptionist hotel', 'Receptionist'], mustNot: [NO_NIGHT], facts: { languages: [{ lang: 'en', level: 'ottimo', plus: false }] },
     description: full(`Hotel Città Alta, 4 stelle a Bergamo, cerca un addetto/a al ricevimento: check-in e check-out, prenotazioni,
       informazioni agli ospiti, cassa. Richiesti inglese fluente e disponibilità a turni anche serali e nel fine settimana.
       Contratto CCNL Turismo. CV a hr@hotelcittaalta.it`) },
@@ -216,6 +219,7 @@ export const ITEMS: EvalItem[] = [
     roles: ['Contabile', 'Impiegato/a amministrativo/a'], facts: { contract: 'indeterminato', experienceYears: 5, ccnl: 'Commercio' } },
   { id: 'block-english', kind: 'blocker', title: 'Assistente di direzione bilingue', company: 'Valtech Machinery', location: 'Stezzano (BG)',
     source: 'freehire', km: 7, employer: 'Valtech Machinery', band: ['low'], trust: ['high', 'mid'], roles: ['Segretario/a'],
+    facts: { languages: [{ lang: 'en', level: 'ottimo', plus: false }, { lang: 'de', level: 'ottimo', plus: true }] },
     description: full(`Valtech Machinery, multinazionale con sede a Stezzano, cerca un'assistente di direzione per l'amministratore
       delegato. Gestione dell'agenda, viaggi, corrispondenza con clienti esteri, riunioni. Requisiti: inglese fluente (C1)
       parlato e scritto, ottima conoscenza del tedesco gradita, laurea preferibile. CV in inglese a careers@valtech-machinery.com`) },

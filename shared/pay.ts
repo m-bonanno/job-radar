@@ -1,7 +1,7 @@
 // Pay shown on each job: read from the posting when it says it, else estimated from the CCNL
 // minimums. Shared by the server (Telegram, API) and the web UI. Plain TS, no runtime deps.
 
-import type { ContractKind, JobFacts, PayAmount, PayPeriod, PayView, PostingLanguage, WorkMode } from './types.ts';
+import type { ContractKind, JobFacts, Language, LanguageLevel, PayAmount, PayPeriod, PayView, WorkMode } from './types.ts';
 
 /** Perks the LLM may report (closed list, so the chips stay short and consistent) */
 export const BENEFITS = [
@@ -24,8 +24,13 @@ export const CONTRACT_LABEL: Record<ContractKind, string> = {
 
 export const WORK_MODES: readonly WorkMode[] = ['sede', 'ibrido', 'remoto'];
 export const WORK_MODE_LABEL: Record<WorkMode, string> = { sede: 'In sede', ibrido: 'Ibrido', remoto: 'Da remoto' };
-/** A posting's language, as in «Annuncio in inglese» (#212) */
-export const LANGUAGE_NAME: Record<PostingLanguage, string> = { en: 'inglese', de: 'tedesco', fr: 'francese', es: 'spagnolo' };
+/** The languages the facts reader may name (#212) and their names, as in «Annuncio in inglese» */
+export const LANGUAGES: readonly Language[] = ['it', 'en', 'de', 'fr', 'es', 'pt', 'nl', 'ru', 'zh', 'ar'];
+export const LANGUAGE_NAME: Record<Language, string> = {
+  it: 'italiano', en: 'inglese', de: 'tedesco', fr: 'francese', es: 'spagnolo', pt: 'portoghese', nl: 'olandese', ru: 'russo',
+  zh: 'cinese', ar: 'arabo',
+};
+export const LANGUAGE_LEVELS: readonly LanguageLevel[] = ['base', 'buono', 'ottimo', 'madrelingua'];
 
 /** Payments a year assumed when the contract isn't known (tredicesima only) */
 const DEFAULT_PAYMENTS = 13;

@@ -2,6 +2,7 @@ import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, WORK_MODE_LAB
 import type { Match } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
 import { payNote } from '../lib/format.ts';
+import { languagesAsked } from '../lib/workTags.ts';
 
 interface Fact {
   key: string;
@@ -50,6 +51,13 @@ function factsOf(m: Match): Fact[] {
   }
   if (m.workMode) facts.push({ key: 'mode', label: 'Dove', value: WORK_MODE_LABEL[m.workMode] });
   if (m.country) facts.push({ key: 'country', label: 'Paese', value: m.country });
+  const asked = languagesAsked(m);
+  if (asked.length) {
+    facts.push({
+      key: 'languages', label: 'Lingue richieste',
+      value: asked.map((l) => `${capitalize(LANGUAGE_NAME[l.lang])}${l.level ? ` ${l.level}` : ''}${l.plus ? ' (gradito)' : ''}`).join(', '),
+    });
+  }
   if (m.language) facts.push({ key: 'language', label: "Lingua dell'annuncio", value: capitalize(LANGUAGE_NAME[m.language]) });
   if (f?.ccnl) {
     const lv = normalizeLevel(f.level);

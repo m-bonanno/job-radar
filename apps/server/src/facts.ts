@@ -1,5 +1,5 @@
-import { BENEFITS, CONTRACT_KINDS, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
-import type { JobFacts, PayAmount } from '../../../shared/types.ts';
+import { BENEFITS, CONTRACT_KINDS, LANGUAGE_LEVELS, LANGUAGES, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
+import type { JobFacts, Language, LanguageLevel, LanguageNeed, PayAmount } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { askJson } from './scorer.ts';
 
@@ -30,13 +30,19 @@ when the posting doesn't say something, use null (or an empty list).
 - intermediary: true when Company publishes for another business (an agency, "per azienda cliente", "per conto di",
   or the description presents a different business than Company; OTHER POSTINGS of Company for very different
   businesses also suggest it); false when Company itself hires; null when unclear.
+- languages: the languages the posting asks the candidate to speak or write (Italian too, when it asks for it), each
+  once, in the posting's order; empty when it asks for none (a posting written in English asks for English only when it
+  says so). lang: one of ${LANGUAGES.join(', ')} (other languages left out). level: base (A1-A2, "scolastico", basic),
+  buono (B1-B2, "buono", "discreto", good), ottimo (C1-C2, "fluente", "ottimo", "avanzato", fluent, advanced),
+  madrelingua (native), null when not said. plus: true when it is only welcome ("gradito", "preferibile", "è un plus",
+  nice to have), false when required.
 Reply with JSON only.`;
 
 /**
  * Facts read with an older prompt are read again (2-3: employer, intermediary; 4: the contract, which the grammar
- * turned from "a tempo indeterminato" into the only value starting with "a", "apprendistato")
+ * turned from "a tempo indeterminato" into the only value starting with "a", "apprendistato"; 5: the languages, #212)
  */
-export const FACTS_VERSION = 4;
+export const FACTS_VERSION = 5;
 
 const nullable = (schema: object) => ({ anyOf: [schema, { type: 'null' }] });
 
@@ -63,10 +69,24 @@ const SCHEMA = {
     employer: nullable({ type: 'string', maxLength: 80 }),
     employerAbout: nullable({ type: 'string', maxLength: 100 }),
     intermediary: nullable({ type: 'boolean' }),
+    // Last: written before the employer, this list changed how the model read it (the eval's scam-agency-ok)
+    languages: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          lang: { type: 'string', enum: LANGUAGES },
+          level: nullable({ type: 'string', enum: LANGUAGE_LEVELS }),
+          plus: { type: 'boolean' },
+        },
+        required: ['lang', 'level', 'plus'],
+      },
+      maxItems: 4,
+    },
   },
   required: [
     'pay', 'ccnl', 'level', 'contract', 'weeklyHours', 'workMode', 'experienceYears', 'benefits', 'employer', 'employerAbout',
-    'intermediary',
+    'intermediary', 'languages',
   ],
 };
 
@@ -106,6 +126,67 @@ const BENEFIT_EVIDENCE: Record<(typeof BENEFITS)[number], RegExp> = {
   'Smart working': /smart[\s-]*working|lavoro agile|da remoto|ibrid/i,
 };
 
+/** Words that must appear in the posting for a language to count (small models add English to many postings) */
+const LANGUAGE_EVIDENCE: Record<Language, RegExp> = {
+  it: /italian/i,
+  en: /ingles|english/i,
+  de: /tedesc|german|deutsch/i,
+  fr: /frances|french|fran[cç]ais/i,
+  es: /spagnol|spanish|espa[nñ]ol|castellan/i,
+  pt: /portoghes|portugu/i,
+  nl: /oland|dutch|nederland|fiamming/i,
+  ru: /russ/i,
+  zh: /cines|chinese|mandarin/i,
+  ar: /arab/i,
+};
+
+/** The words that state a level; a CEFR code only when it isn't a driving licence («patente C1») */
+const LEVEL_WORDS: [LanguageLevel, RegExp][] = [
+  ['madrelingua', /madrelingua|mother tongue|native/gi],
+  ['ottimo', /ottim|fluent|avanzat|eccellent|perfett|advanced|proficien|(?<!patente )\bc[12]\b/gi],
+  ['buono', /\bbuon[ao]?\b|discret|\bgood\b|intermediate|(?<!patente )\bb[12]\b/gi],
+  ['base', /\bbase\b|basic|scolastic|elementar|\ba[12]\b/gi],
+];
+
+/**
+ * The level the posting writes next to a language, when it names one: the level word nearest to the language in the
+ * same clause (between commas). «Ottima conoscenza del tedesco» is ottimo whatever the model wrote; «Excel buono e
+ * inglese base» gives English base; «inglese e tedesco fluenti» both ottimo
+ */
+function statedLevel(lang: Language, text: string): LanguageLevel | null {
+  for (const clause of text.split(/[,;.\n•]+/)) {
+    const at = clause.search(LANGUAGE_EVIDENCE[lang]);
+    if (at < 0) continue;
+    let best: { level: LanguageLevel; distance: number } | null = null;
+    for (const [level, re] of LEVEL_WORDS) {
+      for (const m of clause.matchAll(re)) {
+        const distance = Math.abs(m.index - at);
+        if (!best || distance < best.distance) best = { level, distance };
+      }
+    }
+    if (best) return best.level;
+  }
+  return null;
+}
+
+/** The languages asked: each once, from the list, written in the posting */
+function cleanLanguages(raw: unknown, text: string): LanguageNeed[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<Language>();
+  const out: LanguageNeed[] = [];
+  for (const item of raw as Partial<LanguageNeed>[]) {
+    const lang = item?.lang;
+    if (!lang || !LANGUAGES.includes(lang) || seen.has(lang) || !LANGUAGE_EVIDENCE[lang].test(text)) continue;
+    seen.add(lang);
+    out.push({
+      lang,
+      level: statedLevel(lang, text) ?? (item.level && LANGUAGE_LEVELS.includes(item.level) ? item.level : null),
+      plus: item.plus === true,
+    });
+  }
+  return out.slice(0, 4);
+}
+
 /**
  * Words that must appear in the posting for a contract type to count: the grammar forces one of the listed values
  * once the model starts writing, so "a tempo indeterminato" came out as "apprendistato" (and an apprenticeship is
@@ -135,6 +216,7 @@ export function cleanFacts(raw: Partial<JobFacts>, text: string, company?: strin
     weeklyHours: int(raw.weeklyHours, 1, 48),
     workMode: pick(raw.workMode, WORK_MODES),
     experienceYears: int(raw.experienceYears, 0, 20),
+    languages: cleanLanguages(raw.languages, text),
     benefits: [...new Set(raw.benefits ?? [])].filter(
       (b) => (BENEFITS as readonly string[]).includes(b) && BENEFIT_EVIDENCE[b as (typeof BENEFITS)[number]].test(text),
     ),
