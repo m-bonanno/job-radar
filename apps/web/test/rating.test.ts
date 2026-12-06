@@ -5,7 +5,7 @@ import { load } from 'cheerio';
 import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
-  agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, offersSave, panelOpened, sameDraft, starsText,
+  agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, offersSave, panelOpened, reasonGiven, sameDraft, starsText,
   tasteLine, tasteStatus, toggleReason, toLines, undoAfterChange, undoAfterRating, undoText, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
@@ -112,6 +112,18 @@ describe('sending ratings', () => {
     assert.equal(undoAfterRating(null, ratedOther), null);
     const why = { ...hidden.m, rating: { stars: null, reasons: ['far' as const], note: '', at: '2026-12-01T10:00:00Z' } };
     assert.deepEqual(undoAfterRating(hidden, why), { m: why, to: 'new' });
+  });
+
+  it('after «Non mi interessa», says the reason already given instead of asking «Perché?» again (#210)', () => {
+    const at = '2026-12-01T10:00:00Z';
+    assert.equal(reasonGiven(null), null);
+    assert.equal(reasonGiven({ stars: 4, reasons: [], note: '  ', at }), null);
+    assert.equal(reasonGiven({ stars: 2, reasons: ['far', 'hours'], note: 'turni', at }), 'Motivo già dato: Troppo lontano, Orari / turni.');
+    assert.equal(reasonGiven({ stars: null, reasons: [], note: ' troppi turni nel weekend ', at }), 'Motivo già dato: «troppi turni nel weekend».');
+    const long = reasonGiven({ stars: 1, reasons: [], note: 'parola '.repeat(30), at })!;
+    // One line: the note cut at 60 characters
+    assert.match(long, /^Motivo già dato: «parola parola .*…»\.$/);
+    assert.equal(long.slice('Motivo già dato: «'.length, -'».'.length).length, 60);
   });
 
   it('offers «Annulla» when a posting leaves the list, back to where it was, and only then', () => {
@@ -224,6 +236,30 @@ describe('«Quanto il radar ti capisce»', () => {
     assert.equal($('.hint').length, 2);
     const waiting = load(renderToStaticMarkup(createElement(AgreementBox, { view: agreementView({ rated: 3, agree: 1, before: null }) })));
     assert.equal(waiting('.agreement-share').length, 0);
+  });
+});
+
+describe('«Perché?» after «Non mi interessa»', () => {
+  async function render(m: Match) {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const path = new URL('../src/jobs/RateRow.tsx', import.meta.url).href;
+    type Why = (p: { m: Match; onChange: (m: Match) => void }) => null;
+    const { HideWhy } = await import(path) as { HideWhy: Why };
+    return load(renderToStaticMarkup(createElement(HideWhy, { m, onChange: () => undefined })));
+  }
+
+  it('asks with the chips of a low rating when the posting has no reason yet', async () => {
+    const $ = await render(match({ userState: 'hidden', rating: { stars: 3, reasons: [], note: '', at: '2026-12-01T10:00:00Z' } }));
+    assert.equal($('[role="group"]').attr('aria-label'), 'Perché? (facoltativo)');
+    assert.deepEqual($('.reason-chip').toArray().map((c) => $(c).text()), chipsFor(null, []).map((r) => RATING_REASON_LABEL[r]));
+  });
+
+  it('says the reason given with the stars stands, with «Cambia», and asks nothing', async () => {
+    const $ = await render(match({ userState: 'hidden', rating: { stars: 2, reasons: ['far'], note: '', at: '2026-12-01T10:00:00Z' } }));
+    assert.equal($('.hide-why > span').first().text(), 'Motivo già dato: Troppo lontano.');
+    assert.equal($('.hide-why button').text(), 'Cambia');
+    assert.equal($('.reason-chip').length, 0);
   });
 });
 
