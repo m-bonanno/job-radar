@@ -83,9 +83,10 @@ describe('the household\'s key, as Impostazioni says it', () => {
   });
 
   it('asks before removing it, naming the profiles that go back to the AI on this computer', () => {
-    assert.equal(householdRemoveText([]), 'Rimuovere la chiave di casa? Viene cancellata da questo computer.');
-    assert.match(householdRemoveText(['Alex Prova']), /e il profilo Alex Prova torna all'AI di questo computer\.$/);
-    assert.match(householdRemoveText(['Alex Prova', 'Bea Prova']), /e i profili Alex Prova e Bea Prova tornano all'AI/);
+    assert.equal(householdRemoveText([], 'anthropic'), 'Rimuovere la chiave di casa per Claude? Viene cancellata da questo computer.');
+    assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /^Rimuovere la chiave di casa per DeepSeek\?/);
+    assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /e il profilo Alex Prova torna all'AI di questo computer\.$/);
+    assert.match(householdRemoveText(['Alex Prova', 'Bea Prova'], 'anthropic'), /e i profili Alex Prova e Bea Prova tornano all'AI/);
   });
 
   it('warns before a profile changes hands, by whose key it uses (Persone)', () => {
@@ -99,5 +100,8 @@ describe('the household\'s key, as Impostazioni says it', () => {
     assert.match(grantSaved('Alex Prova', true, false), /ora può scegliere la chiave di casa, in Profilo/);
     assert.equal(grantSaved('Alex Prova', false, false), 'Il profilo Alex Prova non può più usare la chiave di casa.');
     assert.match(grantSaved('Alex Prova', false, true), /ora valuta l'AI di questo computer\.$/);
+    // With a key for Claude and one for DeepSeek
+    assert.match(grantSaved('Alex Prova', true, false, 2), /ora può scegliere le chiavi di casa/);
+    assert.equal(grantSaved('Alex Prova', false, false, 2), 'Il profilo Alex Prova non può più usare le chiavi di casa.');
   });
 });

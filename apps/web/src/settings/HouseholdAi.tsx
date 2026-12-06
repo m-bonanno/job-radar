@@ -1,24 +1,21 @@
 import { useEffect, useId, useState } from 'react';
+import { CLOUD_PROVIDERS, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type HouseholdAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { grantSaved, householdRemoveText, keyError } from '../lib/cloudAi.ts';
 
+type Action = ReturnType<typeof useAction>;
+
 /**
- * Impostazioni → «AI su internet» (#133): a household key for Claude, paid with the admin's credit, and the profiles
- * that may use it (every profile by name, as in «Persone»). Each profile still chooses in Profilo whether to use it:
- * until it does, its CV stays on this computer.
+ * Impostazioni → «AI su internet» (#133, #187): a household key for Claude and one for DeepSeek, paid with the admin's
+ * credit, and the profiles that may use them (every profile by name, as in «Persone»; one leave for both keys). Each
+ * profile still chooses in Profilo whether to use one: until it does, its CV stays on this computer.
  */
 export function HouseholdAiSettings() {
   const [view, setView] = useState<HouseholdAi>();
   const [loadError, setLoadError] = useState<string>();
-  // The key's form, while one is set: to change it
-  const [open, setOpen] = useState(false);
-  const [key, setKey] = useState('');
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const action = useAction(8000);
-  const ids = { key: useId(), hint: useId() };
-  const typedError = key ? keyError(key, 'anthropic') : null;
 
   useEffect(() => {
     let stale = false;
@@ -32,9 +29,64 @@ export function HouseholdAiSettings() {
     };
   }, []);
 
-  if (loadError) return <p className="hint bad">Non riesco a leggere la chiave di casa: {loadError}</p>;
+  if (loadError) return <p className="hint bad">Non riesco a leggere le chiavi di casa: {loadError}</p>;
   if (!view) return <p className="hint">Caricamento…</p>;
-  const using = view.profiles.filter((p) => p.using).map((p) => p.name);
+  const keys = view.keys.length;
+
+  return (
+    <>
+      <p className="hint">
+        Di solito ogni profilo usa l&apos;AI di questo computer. Chi vuole un&apos;AI su internet, Claude (di Anthropic) o
+        DeepSeek, la sceglie in Profilo → Avanzate → «Quale AI usa» con una chiave sua. Qui puoi mettere una{' '}
+        <strong>chiave di casa</strong> per ciascuna, pagata con il tuo credito, e dire quali profili possono usarle. Ogni
+        profilo decide comunque da sé: finché non ne sceglie una, il suo CV resta su questo computer.
+      </p>
+
+      {CLOUD_PROVIDERS.map((provider) => (
+        <HouseholdKey key={provider} provider={provider} view={view} onView={setView} action={action} />
+      ))}
+
+      {keys > 0 && view.profiles.length > 0 && (
+        <div className="field">
+          <span>{keys > 1 ? 'Quali profili possono usarle' : 'Quali profili possono usarla'}</span>
+          <ul className="people-list">
+            {view.profiles.map((p) => (
+              <li key={p.id} className="person-row">
+                <label className="check">
+                  <input type="checkbox" checked={p.granted} disabled={action.busy}
+                    onChange={(e) => {
+                      const granted = e.target.checked;
+                      void action.run(async () => {
+                        setView(await api.grantHouseholdKey(p.id, granted));
+                        return grantSaved(p.name, granted, p.using !== null, keys);
+                      });
+                    }} />
+                  {p.name}
+                </label>
+                {p.using && <span className="hint">{keys > 1 ? `usa quella per ${PROVIDER[p.using].ai}` : 'la sta usando'}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <StatusText msg={action.msg} />
+    </>
+  );
+}
+
+/** One company's household key: its last characters, «Cambia» and «Rimuovi»; or the field to put one */
+function HouseholdKey({ provider, view, onView, action }: {
+  provider: CloudProvider; view: HouseholdAi; onView: (v: HouseholdAi) => void; action: Action;
+}) {
+  const company = PROVIDER[provider];
+  const set = view.keys.find((k) => k.provider === provider);
+  // The key's form, while one is set: to change it
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const ids = { key: useId(), hint: useId() };
+  const typedError = key ? keyError(key, provider) : null;
+  const using = view.profiles.filter((p) => p.using === provider).map((p) => p.name);
   const close = () => {
     setOpen(false);
     setKey('');
@@ -42,43 +94,40 @@ export function HouseholdAiSettings() {
 
   return (
     <>
-      <p className="hint">
-        Di solito ogni profilo usa l&apos;AI di questo computer. Chi vuole Claude, l&apos;AI di Anthropic su internet, lo
-        sceglie in Profilo → Avanzate → «Quale AI usa» con una chiave sua. Qui puoi mettere una <strong>chiave di casa</strong>, pagata
-        con il tuo credito, e dire quali profili possono usarla. Ogni profilo decide comunque da sé: finché non la sceglie,
-        il suo CV resta su questo computer.
-      </p>
-
-      {view.key && !open ? (
+      {set && !open ? (
         <div className="field">
           <p className="key-line">
-            <span className="key-label">Chiave di casa</span>
-            <b>{view.key.keyHint}</b>
+            <span className="key-label">Chiave di casa per {company.ai}</span>
+            <b>{set.keyHint}</b>
             <span aria-hidden="true">·</span>
             <button type="button" className="link" onClick={() => setOpen(true)}>Cambia</button>
             <span aria-hidden="true">·</span>
             <button type="button" className="link" onClick={() => setConfirmRemove(true)}>Rimuovi</button>
           </p>
-          {view.key.problem && <p className="hint bad" role="alert">{view.key.problem}</p>}
+          {set.problem && <p className="hint bad" role="alert">{set.problem}</p>}
         </div>
       ) : (
         <div className="field">
-          <label htmlFor={ids.key}>{open ? 'Nuova chiave di casa' : 'Chiave di casa (facoltativa)'}</label>
+          <label htmlFor={ids.key}>{open ? `Nuova chiave di casa per ${company.ai}` : `Chiave di casa per ${company.ai} (facoltativa)`}</label>
           <small className="hint" id={ids.hint}>
-            Una chiave API di Anthropic, creata nella{' '}
-            <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console di Anthropic</a>{' '}
+            Una chiave API di {company.company}, creata{' '}
+            <a href={company.keyUrl} target="_blank" rel="noreferrer">{company.inConsole}</a>{' '}
             con il credito che ci metti. Resta su questo computer, protetta: nessuno la può rileggere.
+            {provider === 'deepseek' && (
+              <> DeepSeek è un&apos;azienda cinese: il CV e gli annunci dei profili che la scelgono vanno {company.servers}.
+                Ogni profilo vede l&apos;avviso completo prima di sceglierla.</>
+            )}
           </small>
           <form className="add-row" onSubmit={(e) => {
             e.preventDefault();
             if (!key || typedError) return;
             void action.run(async () => {
-              setView(await api.saveHouseholdKey(key.trim()));
+              onView(await api.saveHouseholdKey(provider, key.trim()));
               close();
               return open ? 'Chiave di casa cambiata.' : 'Chiave di casa salvata. Ora scegli quali profili possono usarla.';
             });
           }}>
-            <input id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={key}
+            <input id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${company.keyStart}…`} value={key}
               onChange={(e) => setKey(e.target.value)} aria-describedby={ids.hint} aria-invalid={typedError ? true : undefined} />
             <button type="submit" className="btn" disabled={action.busy || !key || typedError !== null}>
               {action.busy ? 'Controllo la chiave…' : 'Salva'}
@@ -91,40 +140,15 @@ export function HouseholdAiSettings() {
 
       {confirmRemove && (
         <div className="add-row">
-          <span>{householdRemoveText(using)}</span>
+          <span>{householdRemoveText(using, provider)}</span>
           <button type="button" className="btn danger" disabled={action.busy} onClick={() => void action.run(async () => {
-            setView(await api.removeHouseholdKey());
+            onView(await api.removeHouseholdKey(provider));
             setConfirmRemove(false);
             return 'Chiave di casa cancellata.';
           })}>Sì, rimuovi</button>
           <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmRemove(false)}>Annulla</button>
         </div>
       )}
-
-      {view.key && view.profiles.length > 0 && (
-        <div className="field">
-          <span>Quali profili possono usarla</span>
-          <ul className="people-list">
-            {view.profiles.map((p) => (
-              <li key={p.id} className="person-row">
-                <label className="check">
-                  <input type="checkbox" checked={p.granted} disabled={action.busy}
-                    onChange={(e) => {
-                      const granted = e.target.checked;
-                      void action.run(async () => {
-                        setView(await api.grantHouseholdKey(p.id, granted));
-                        return grantSaved(p.name, granted, p.using);
-                      });
-                    }} />
-                  {p.name}
-                </label>
-                {p.using && <span className="hint">la sta usando</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <StatusText msg={action.msg} />
     </>
   );
 }

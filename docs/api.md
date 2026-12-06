@@ -72,10 +72,10 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
 | `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed; or the household's key, when an admin lets the profile use it |
 | `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: its own key is deleted (the household's stays) |
-| `GET /api/household-ai` | — | — | `HouseholdAi` | Impostazioni → «AI su internet» (admins only): the household's key (never itself) and every profile's leave |
-| `PUT /api/household-ai` | — | `provider: CloudProvider; key: string` | `HouseholdAi` | The household's key, checked with the provider, then kept sealed; it replaces the one before |
-| `DELETE /api/household-ai` | — | — | `HouseholdAi` | The household's key deleted: the profiles that used it go back to the AI on this computer |
-| `PUT /api/household-ai/profiles/:profileId` | — | `granted: boolean` | `HouseholdAi` | Let a profile use the household's key, or no longer (admins only, any profile): then it goes back to the AI on this computer |
+| `GET /api/household-ai` | — | — | `HouseholdAi` | Impostazioni → «AI su internet» (admins only): the household's keys (never themselves) and every profile's leave |
+| `PUT /api/household-ai` | — | `provider: CloudProvider; key: string` | `HouseholdAi` | A company's household key (Anthropic's or DeepSeek's), checked with it, then kept sealed; it replaces the one before |
+| `DELETE /api/household-ai/:provider` | — | — | `HouseholdAi` | A company's household key deleted: the profiles that used it go back to the AI on this computer |
+| `PUT /api/household-ai/profiles/:profileId` | — | `granted: boolean` | `HouseholdAi` | Let a profile use the household's keys, or no longer (admins only, any profile): then it goes back to the AI on this computer |
 
 ### Jobs (routes/matches.ts)
 

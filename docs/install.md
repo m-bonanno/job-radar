@@ -149,8 +149,8 @@ app's files, and writes the installers in `apps/desktop/src-tauri/target/release
 graphics card.
 
 **Without a graphics card**, a profile can use an AI on the internet instead, paid by use: Claude, with the
-person's own Anthropic API key or a household key an admin sets in Impostazioni → «AI su internet», or DeepSeek,
-with the person's own key (Profilo → Avanzate → «Quale AI usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
+person's own Anthropic API key, or DeepSeek, with the person's own key; for either, a household key an admin sets in
+Impostazioni → «AI su internet» works too (Profilo → Avanzate → «Quale AI usa»: [what it sends](privacy.md#what-leaves-your-computer)). The
 local AI stays the default and the recommended choice; a few things that are no profile's (the details of older
 postings while idle, «Aggiorna le aziende») still need it.
 

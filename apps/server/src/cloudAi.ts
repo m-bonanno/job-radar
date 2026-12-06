@@ -1,4 +1,4 @@
-import { cloudModel, costOf, PROVIDER, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
+import { CLOUD_PROVIDERS, cloudModel, costOf, PROVIDER, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
 import type { CloudAiStatus } from '../../../shared/types.ts';
 import { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import { askClaude, claude, type CloudAnswer, type CloudQuestion } from './claude.ts';
@@ -78,7 +78,6 @@ export function cloudReady(profileId: string, at = Date.now()): boolean {
 /** What Profilo shows of a profile's AI: never the key, only its last characters */
 export function profileAiView(profileId: string, at = new Date()): ProfileAi {
   const row = profileAiRow(profileId);
-  const household = householdAiRow('anthropic');
   const monthStart = `${localDay(at).slice(0, 7)}-01`;
   const fromHousehold = row?.key_from === 'household';
   return {
@@ -87,26 +86,27 @@ export function profileAiView(profileId: string, at = new Date()): ProfileAi {
           provider: row.provider as CloudProvider,
           model: row.model,
           keyFrom: fromHousehold ? 'household' : 'own',
-          keyHint: fromHousehold ? household?.key_hint ?? '' : row.key_hint,
+          keyHint: fromHousehold ? householdAiRow(row.provider)?.key_hint ?? '' : row.key_hint,
           problem: keyOf(row) === undefined ? (fromHousehold ? HOUSEHOLD_KEY_LOST : KEY_LOST) : row.problem,
         }
       : null,
-    household: household !== undefined && householdGranted(profileId),
+    household: householdGranted(profileId) ? CLOUD_PROVIDERS.filter((p) => householdAiRow(p) !== undefined) : [],
     usage: { month: aiUsageOf(profileId, monthStart), total: aiUsageOf(profileId) },
   };
 }
 
-/** Impostazioni → «AI su internet»: the household's key (never itself) and every profile, by name, with its leave */
+/** Impostazioni → «AI su internet»: the household's keys (never themselves) and every profile, by name, with its leave */
 export function householdAiView(profiles: readonly { id: string; name: string }[]): HouseholdAi {
-  const row = householdAiRow('anthropic');
   const grants = householdGrants();
   return {
-    key: row
-      ? { provider: 'anthropic', keyHint: row.key_hint, problem: open(row.key_sealed) === undefined ? HOUSEHOLD_KEY_LOST : null }
-      : null,
-    profiles: profiles.map((p) => ({
-      id: p.id, name: p.name, granted: grants.has(p.id), using: profileAiRow(p.id)?.key_from === 'household',
-    })),
+    keys: CLOUD_PROVIDERS.flatMap((provider) => {
+      const row = householdAiRow(provider);
+      return row ? [{ provider, keyHint: row.key_hint, problem: open(row.key_sealed) === undefined ? HOUSEHOLD_KEY_LOST : null }] : [];
+    }),
+    profiles: profiles.map((p) => {
+      const row = profileAiRow(p.id);
+      return { id: p.id, name: p.name, granted: grants.has(p.id), using: row?.key_from === 'household' ? row.provider as CloudProvider : null };
+    }),
   };
 }
 

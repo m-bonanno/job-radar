@@ -3,7 +3,7 @@ import type {
   ArchiveBucket, CompanyRefreshScope, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
   TasteSummary, TransitDay, UserState,
 } from '../../../shared/types.ts';
-import type { ProfileAiChoice } from '../../../shared/cloudAi.ts';
+import type { CloudProvider, ProfileAiChoice } from '../../../shared/cloudAi.ts';
 
 export type * from '../../../shared/types.ts';
 export type { CloudKeyFrom, HouseholdAi, ProfileAi, ProfileAiChoice } from '../../../shared/cloudAi.ts';
@@ -113,10 +113,10 @@ export const api = {
   profileAi: (id: string) => call('GET /api/profiles/:id/ai', { params: { id } }),
   chooseCloudAi: (id: string, body: ProfileAiChoice) => call('PUT /api/profiles/:id/ai', { params: { id }, body }),
   useLocalAi: (id: string) => call('DELETE /api/profiles/:id/ai', { params: { id } }),
-  /** Impostazioni → «AI su internet»: the household's key and the profiles that may use it (admins) */
+  /** Impostazioni → «AI su internet»: the household's keys, one for each company, and the profiles that may use them (admins) */
   householdAi: () => call('GET /api/household-ai'),
-  saveHouseholdKey: (key: string) => call('PUT /api/household-ai', { body: { provider: 'anthropic', key } }),
-  removeHouseholdKey: () => call('DELETE /api/household-ai'),
+  saveHouseholdKey: (provider: CloudProvider, key: string) => call('PUT /api/household-ai', { body: { provider, key } }),
+  removeHouseholdKey: (provider: CloudProvider) => call('DELETE /api/household-ai/:provider', { params: { provider } }),
   grantHouseholdKey: (profileId: string, granted: boolean) =>
     call('PUT /api/household-ai/profiles/:profileId', { params: { profileId }, body: { granted } }),
   /** Date, stage and notes of an application */

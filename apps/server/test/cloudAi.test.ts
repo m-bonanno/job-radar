@@ -241,7 +241,7 @@ describe('«Quale AI usa» in Profilo', async () => {
   it('starts with the AI on this computer', async () => {
     const r = await ai('GET');
     assert.equal(r.statusCode, 200);
-    assert.deepEqual(r.json<ProfileAi>(), { cloud: null, household: false, usage: { month: { calls: 0, cost: 0 }, total: { calls: 0, cost: 0 } } });
+    assert.deepEqual(r.json<ProfileAi>(), { cloud: null, household: [], usage: { month: { calls: 0, cost: 0 }, total: { calls: 0, cost: 0 } } });
   });
 
   it('refuses a model not in the list, a missing key and one that does not look like Anthropic\'s', async () => {
@@ -422,7 +422,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
   const HOUSE_KEY = `sk-ant-api03-${'h'.repeat(40)}Casa`;
   const NEW_HOUSE_KEY = `sk-ant-api03-${'n'.repeat(40)}Nuov`;
   const household = (method: 'GET' | 'PUT' | 'DELETE', payload?: object) =>
-    local({ method, url: '/api/household-ai', ...(payload && { payload }) });
+    local({ method, url: method === 'DELETE' ? '/api/household-ai/anthropic' : '/api/household-ai', ...(payload && { payload }) });
   const grant = async (id: string, granted: boolean) =>
     (await local({ method: 'PUT', url: `/api/household-ai/profiles/${id}`, payload: { granted } })).json<HouseholdAi>();
   const ai = (id: string, method: 'GET' | 'PUT' | 'DELETE', payload?: object) =>
@@ -432,8 +432,8 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
 
   it('starts with none, and lists every profile by name, none allowed', async () => {
     const v = (await household('GET')).json<HouseholdAi>();
-    assert.equal(v.key, null);
-    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: false });
+    assert.deepEqual(v.keys, []);
+    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: null });
   });
 
   it('is checked with Anthropic, kept sealed, and shown only by its last characters', async () => {
@@ -446,7 +446,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     const r = await household('PUT', { provider: 'anthropic', key: ` ${HOUSE_KEY} ` });
     assert.equal(r.statusCode, 200);
     assert.ok(!r.body.includes(HOUSE_KEY));
-    assert.deepEqual(r.json<HouseholdAi>().key, { provider: 'anthropic', keyHint: '…Casa', problem: null });
+    assert.deepEqual(r.json<HouseholdAi>().keys, [{ provider: 'anthropic', keyHint: '…Casa', problem: null }]);
     assert.ok(!db.householdAiRow('anthropic')!.key_sealed.includes(HOUSE_KEY));
     assert.equal(open(db.householdAiRow('anthropic')!.key_sealed), HOUSE_KEY);
     assert.deepEqual(seen.checked, ['Casa:claude-haiku-5-5', 'Casa:claude-haiku-5-5']);
@@ -454,14 +454,14 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
 
   it('is offered in Profilo only to the profiles the admin lets use it', async () => {
     fakeClaude();
-    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, false);
+    assert.deepEqual((await ai(bea, 'GET')).json<ProfileAi>().household, []);
     const refused = await useHousehold(bea);
     assert.equal(refused.statusCode, 400);
     assert.match(refused.json<{ error: string }>().error, /chiave di casa/);
     assert.equal(db.profileAiRow(bea), undefined);
     assert.equal((await grant(bea, true)).profiles.find((p) => p.id === bea)?.granted, true);
-    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, true);
-    assert.equal((await ai(cris, 'GET')).json<ProfileAi>().household, false);
+    assert.deepEqual((await ai(bea, 'GET')).json<ProfileAi>().household, ['anthropic']);
+    assert.deepEqual((await ai(cris, 'GET')).json<ProfileAi>().household, []);
     // Allowed is not chosen: the profile still uses the AI on this computer
     assert.equal((await ai(bea, 'GET')).json<ProfileAi>().cloud, null);
   });
@@ -481,7 +481,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     // Stato and Impostazioni say whose key
     const status = (await local({ method: 'GET', url: '/api/status' })).json<Status>();
     assert.equal(status.cloudAi.find((c) => c.profileId === bea)?.household, true);
-    assert.equal((await household('GET')).json<HouseholdAi>().profiles.find((p) => p.id === bea)?.using, true);
+    assert.equal((await household('GET')).json<HouseholdAi>().profiles.find((p) => p.id === bea)?.using, 'anthropic');
   });
 
   it('a new household key carries the work at once, and forgets what the old one met', async () => {
@@ -509,7 +509,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     await ai(bea, 'DELETE');
     assert.equal(db.profileAiRow(bea), undefined);
     assert.ok(db.householdAiRow('anthropic'));
-    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, true);
+    assert.deepEqual((await ai(bea, 'GET')).json<ProfileAi>().household, ['anthropic']);
   });
 
   it('taking the leave away puts a profile that used it back on the AI on this computer; an own key stays', async () => {
@@ -518,7 +518,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     await grant(cris, true);
     await ai(cris, 'PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: OTHER_KEY });
     const v = await grant(bea, false);
-    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: false });
+    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: null });
     assert.equal(db.profileAiRow(bea), undefined);
     assert.equal(cloudRoute(bea), undefined);
     await grant(cris, false);
@@ -532,17 +532,17 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     await grant(bea, true);
     await useHousehold(bea);
     const r = (await household('DELETE')).json<HouseholdAi>();
-    assert.equal(r.key, null);
+    assert.deepEqual(r.keys, []);
     assert.equal(db.householdAiRow('anthropic'), undefined);
     assert.equal(db.profileAiRow(bea), undefined);
     assert.equal(db.profileAiRow(cris)?.key_from, 'own');
-    assert.equal((await ai(bea, 'GET')).json<ProfileAi>().household, false, 'the leave stays, but there is no key');
+    assert.deepEqual((await ai(bea, 'GET')).json<ProfileAi>().household, [], 'the leave stays, but there is no key');
   });
 
   it('says when it can\'t be read on this computer, and is then not used', async () => {
     db.saveHouseholdAi('anthropic', 'v1.AAAA.BBBB.CCCC', '…Rott');
     db.saveProfileAi(bea, 'anthropic', 'claude-haiku-5-5', 'household');
-    assert.match((await household('GET')).json<HouseholdAi>().key?.problem ?? '', /non si può leggere/);
+    assert.match((await household('GET')).json<HouseholdAi>().keys[0]?.problem ?? '', /non si può leggere/);
     assert.match((await ai(bea, 'GET')).json<ProfileAi>().cloud?.problem ?? '', /chiave di casa non si può leggere/);
     assert.equal(cloudRoute(bea), undefined);
     assert.equal(cloudReady(bea), false);

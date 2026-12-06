@@ -57,13 +57,13 @@ export interface ApiRoutes {
   'PUT /api/profiles/:id/ai': { body: ProfileAiChoice; reply: ProfileAi };
   /** Back to the AI on this computer: its own key is deleted (the household's stays) */
   'DELETE /api/profiles/:id/ai': { reply: ProfileAi };
-  /** Impostazioni → «AI su internet» (admins only): the household's key (never itself) and every profile's leave */
+  /** Impostazioni → «AI su internet» (admins only): the household's keys (never themselves) and every profile's leave */
   'GET /api/household-ai': { reply: HouseholdAi };
-  /** The household's key, checked with the provider, then kept sealed; it replaces the one before */
+  /** A company's household key (Anthropic's or DeepSeek's), checked with it, then kept sealed; it replaces the one before */
   'PUT /api/household-ai': { body: { provider: CloudProvider; key: string }; reply: HouseholdAi };
-  /** The household's key deleted: the profiles that used it go back to the AI on this computer */
-  'DELETE /api/household-ai': { reply: HouseholdAi };
-  /** Let a profile use the household's key, or no longer (admins only, any profile): then it goes back to the AI on this computer */
+  /** A company's household key deleted: the profiles that used it go back to the AI on this computer */
+  'DELETE /api/household-ai/:provider': { reply: HouseholdAi };
+  /** Let a profile use the household's keys, or no longer (admins only, any profile): then it goes back to the AI on this computer */
   'PUT /api/household-ai/profiles/:profileId': { body: { granted: boolean }; reply: HouseholdAi };
 
   // Jobs (routes/matches.ts)
