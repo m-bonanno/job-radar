@@ -40,6 +40,17 @@ export function deadlineTag(m: Open, now = Date.now()): CardTag | null {
   return { text: `Termine passato: ${day(m.applyBy)}`, title: `L'annuncio accettava candidature fino ${untilDay(m.applyBy)}` };
 }
 
+/**
+ * The last day to apply among the facts in «Dettagli», whatever the posting's state (#248): «24 dicembre», «oggi, 10
+ * dicembre», «1 dicembre (passato)». Null when the posting states none
+ */
+export function applyByText(m: Pick<Match, 'applyBy'>, now = Date.now()): string | null {
+  if (!m.applyBy) return null;
+  const t = today(now);
+  const long = day(m.applyBy, 'long');
+  return m.applyBy === t ? `oggi, ${long}` : m.applyBy < t ? `${long} (passato)` : long;
+}
+
 /** Why a posting is in «Scaduti»: closed at its source, its last day to apply past, or marked as such */
 export function expiredTag(m: Open, now = Date.now()): CardTag | null {
   if (m.userState !== 'expired') return null;
@@ -54,8 +65,9 @@ export function expiredTag(m: Open, now = Date.now()): CardTag | null {
 }
 
 /**
- * Whether the source still lists a posting, by the card's age (#240): «controllato 2 h fa» when it last did, or
- * «Forse scaduto» since it no longer finds it. Nothing in «Scaduti» (that tag says why) or when never asked.
+ * Whether the source still lists a posting (#240): «controllato 2 h fa» when it last did (its title, «Adzuna lo
+ * mostrava ancora 2 h fa», is on the source line in «Dettagli», #248), or «Forse scaduto» since it no longer finds it
+ * (the card's status tag). Nothing in «Scaduti» (that tag says why) or when never asked.
  */
 export function openCheckTag(m: Pick<Match, 'userState' | 'openCheck'>, now = Date.now()): (CardTag & { gone: boolean }) | null {
   const c = m.openCheck;

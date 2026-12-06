@@ -58,8 +58,11 @@ describe('the reasons on a card', () => {
 // The score column comes first on screen; screen readers hear it right after the title (#166)
 describe('the score for screen readers', () => {
   it('follows the title, and the column itself is only for the eyes', async () => {
-    const $ = await card(match({ score: 92 }), false);
+    const $ = await card(match({ score: 92, trust: 55 }), false);
     assert.equal($('.card-head h3 + .sr-only').text(), 'Molto adatto: punteggio 92 su 100');
+    // With the trust slot under the score (#248)
+    const trusted = await card(match({ score: 92, trust: 80 }), false);
+    assert.equal(trusted('.card-head h3 + .sr-only').text(), 'Molto adatto: punteggio 92 su 100. Affidabile: affidabilità 80 su 100');
     assert.equal($('.score').attr('aria-hidden'), 'true');
     assert.equal($('.score[role]').length, 0);
   });
@@ -90,12 +93,13 @@ describe('the details of a card', () => {
 });
 
 describe('the points from the ratings on a card (#236)', () => {
-  it('puts them under the score and keeps only why under the reasons', async () => {
+  it('puts them under the score in words, and keeps only why under the reasons, without the star (#248)', async () => {
     const $ = await card(match({ score: 73, tasteShift: -3, tasteNote: 'Simile ad annunci che non ti sono piaciuti.' }), true);
-    assert.equal($('.score .score-taste').text(), '★−3');
-    assert.equal($('.score .score-taste').attr('title'), '3 punti in meno dai tuoi voti');
+    assert.equal($('.score .score-taste').text(), '−3 dai voti');
+    assert.match($('.score').attr('title')!, /\(3 punti in meno dai tuoi voti\)/);
     assert.match($('.sr-only').first().text(), /punteggio 73 su 100 \(3 punti in meno dai tuoi voti\)/);
     assert.equal($('.taste-note').text().trim(), 'Dai tuoi voti: Simile ad annunci che non ti sono piaciuti');
+    assert.doesNotMatch($('.score, .taste-note').text(), /★/);
   });
 
   it('shows nothing when the ratings moved nothing', async () => {

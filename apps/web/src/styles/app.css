@@ -154,9 +154,11 @@ html[data-desktop] button.activity-inner:hover { background: rgb(255 255 255 / 0
 .search .icon { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--faint); }
 .search input { flex: 1; padding-left: 34px; min-width: 0; }
 
-/* «Con indirizzo», «Azienda indicata», «Stipendio scritto»: on/off pills under the search row, with how many
-   postings each keeps. On: a tick and the soft petrol fill, not the colour alone */
-.quick-filters { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», then your stars: on/off pills under the search row,
+   with how many postings each keeps. On: a tick and the soft petrol fill, not the colour alone */
+.quick-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+/* What the posting says, apart from your stars (#248) */
+.quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px var(--s1); background: var(--border-strong); }
 .quick-filter {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
   min-height: var(--pill-h); padding: 4px 8px 4px 12px; border-radius: var(--radius-pill);
@@ -180,15 +182,18 @@ html[data-desktop] button.activity-inner:hover { background: rgb(255 255 255 / 0
 }
 .popover-panel .link { justify-self: start; }
 .popover-panel select, .popover-panel input[type='range'] { width: 100%; min-width: 0; }
-/* A count (#167), one shape everywhere: the lists' tabs, the quick filters, «Filtri», the words' chips. Neutral; .due
-   is something to do (amber), .on what you chose (petrol) */
+/* A count (#167), one shape everywhere: the lists' tabs, the quick filters, «Filtri», the words' chips. Neutral;
+   .on what you chose (petrol) */
 .count {
   display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; min-width: 20px;
   text-align: center; white-space: nowrap; border-radius: var(--radius-pill); padding: 0 6px;
   background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
 }
-.count.due { background: var(--amber); color: var(--on-amber); border-color: transparent; }
 .count.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+/* Something to do in a list («2 da sollecitare», #248): an amber dot after its count, which stays the total */
+.due-text { display: inline-flex; align-items: center; gap: 4px; color: var(--amber-text); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.summary .due-text { font-size: inherit; }
+.due-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
 
 .field { display: grid; gap: 6px; }
 .field > span, .field > label:not(.check), .field > legend { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
@@ -252,12 +257,14 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .score.mid { color: var(--accent); }
 .score.low { color: var(--muted); }
 .score.muted { color: var(--muted); }
-/* Suspicious: said under the score, and the bar goes grey however high the score */
+/* The trust slot, the one place a card says it (#248): «Affidabile» green, «Sospetto» red (and the bar goes grey
+   however high the score); nothing for «Da verificare» */
 .score.suspicious .score-bar span { background: var(--muted); }
-.score-trust { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--bad); line-height: 1.3; }
-/* The points from your ratings, under the score's words (#236) */
-.score-taste { display: inline-flex; align-items: baseline; gap: 3px; font-size: var(--fs-xs); font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); line-height: 1.3; white-space: nowrap; }
-.taste-star { font-family: var(--font-sans); color: var(--amber-text); }
+.score-trust { font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.3; }
+.score-trust.high { color: var(--good); }
+.score-trust.low { color: var(--bad); }
+/* The points from your ratings, under the score's words (#236), in words: «+6 dai voti» */
+.score-taste { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--muted); line-height: 1.3; }
 .score.working .score-bar span { width: 40%; background: var(--accent); animation: scan 1.1s ease-in-out infinite alternate; }
 @keyframes scan { from { transform: translateX(-70%); } to { transform: translateX(160%); } }
 /* Standing still, a short bar would read as a low score: a faint full one instead */
@@ -271,41 +278,46 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 /* Buttons keep their words whole ("Dettagliata", not "Dettaglia ta") */
 .card-body :is(button, .btn), .card-details :is(button, .btn) { overflow-wrap: normal; }
 .card-head { display: flex; align-items: baseline; gap: var(--s3); }
-.card-title {
-  flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.005em;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+.card-title { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.005em; }
+/* The title opens «Dettagli» (#248): a button that looks like the title, its text clamped to two lines (the focus ring
+   is the button's, outside the clamp) */
+.card-title-btn {
+  display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none;
+  color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
 }
-/* The clamp would cut the focus ring: the whole title while its link has the keyboard focus, and while the details
-   are open (they don't repeat it) */
-.card-title:has(a:focus-visible), .card:has(.card-details) .card-title { display: block; overflow: visible; }
-.card-title a { text-decoration: none; }
-.card-title a:hover { text-decoration: underline; }
+.card-title-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-title-btn:hover .card-title-text { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+/* While the details are open the whole title (they don't repeat it) */
+.card:has(.card-details) .card-title-text { display: block; overflow: visible; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
-.card-meta .sent { display: inline-flex; color: var(--muted); }
 .card-meta .icon { width: 13px; height: 13px; }
-/* The roles, only when the title doesn't name one (#161) */
-.card-roles { margin: calc(-1 * var(--s1)) 0 0; color: var(--muted); font-size: var(--fs-sm); }
-/* A tag (#167): one shape, a tone each. «Nuovo» needs you (amber); a posting no longer open (the archive's «Scaduti»)
-   and the last day to apply one still is (lib/expiry.ts); the source and «stima» are metadata (neutral) */
-.new-tag, .expired-tag, .gone-tag, .deadline-tag, .source-tag, .fact-tag {
+/* What stops you first, on its own line under the title (#248); «Forse scaduto» keeps the last day to apply after it */
+.card-status { margin: calc(-1 * var(--s1)) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+/* A tag (#167): one shape, a tone each (#248, the roles of tokens.css): amber for what needs you («Nuovo», the last day
+   to apply, filled on the day itself), a neutral outline for a posting no longer open or maybe not (lib/matches.ts,
+   statusTag); the source and «stima» are metadata (neutral) */
+.status-tag, .source-tag, .fact-tag {
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px; border-radius: var(--radius-sm);
 }
-.new-tag { background: var(--amber-soft); color: var(--amber-text); }
-.expired-tag { background: var(--bad-soft); color: var(--bad); }
-/* Its source no longer finds it (#240): maybe closed, not moved to «Scaduti», so outlined rather than filled */
-.gone-tag { color: var(--bad); box-shadow: inset 0 0 0 1px currentColor; }
-/* When its source last said it still lists it, after the posting's age */
-.checked-at { color: var(--muted); white-space: nowrap; }
-.deadline-tag { background: var(--accent-soft); color: var(--accent); }
+.status-tag { font-size: var(--fs-sm); }
+.status-tag.is-attention { background: var(--amber-soft); color: var(--amber-text); }
+.status-tag.is-urgent { background: var(--amber); color: var(--on-amber); }
+.status-tag.is-closed { color: var(--muted); box-shadow: inset 0 0 0 1px var(--control-border); }
 .source-tag, .fact-tag { font-weight: var(--fw-medium); background: var(--panel-2); color: var(--muted); }
-/* How and where the job is done, and the posting's language (#212): fixed tags after the place, the same shape, outlined */
+/* How and where the job is done, and the posting's language (#212): fixed tags after the place, the same shape, outlined;
+   their explanation has the cue of every card tooltip, a dotted underline (#248) */
 .card-facts .tip.work-tag {
   display: inline-block; margin-left: var(--s2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.5;
   padding: 0 7px; border-radius: var(--radius-sm); border: 1px solid var(--control-border); color: var(--text); white-space: nowrap;
+  text-decoration: underline dotted var(--muted); text-underline-offset: 3px;
 }
 .card-facts > .tip.work-tag:first-child { margin-left: 0; }
-/* A source that asks for a link back (Adzuna): the same tag with an arrow, underlined on hover */
-a.source-tag { text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
+/* A source that asks for a link back (Adzuna, ClicLavoro Veneto): the same tag with an arrow, underlined on hover; the
+   only source still named on the card (#248). Its target reaches past the small tag, about 44px high, without
+   making the line taller; where it would cover the title, the title wins (.card-title-btn) */
+a.source-tag { position: relative; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
+a.source-tag::after { content: ''; position: absolute; inset: -12px -8px; }
+.card-title-btn { position: relative; z-index: 1; }
 a.source-tag:hover { text-decoration: underline; color: var(--text); }
 a.source-tag .icon { width: 12px; height: 12px; }
 /* Key facts on the card: one line, pay first */
@@ -367,15 +379,27 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-reasons .con .icon { color: var(--mid); }
 .card-note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .card-note p { margin: 0; }
+/* What the ratings taught the AI: a heart, not the star you give (#248) */
 .taste-note { display: flex; gap: 6px; align-items: flex-start; }
-.taste-note .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--amber-text); }
+.taste-note .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--muted); }
+
+/* The line over the buttons once the posting was opened, or when its source no longer finds it (#248): it stays put */
+.card-followup {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s1);
+  padding: var(--s2) var(--s3); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--fs-sm);
+}
+.card-followup-note { font-weight: var(--fw-medium); }
+/* Maybe closed: something to check, so amber (what needs you) */
+.card-followup.is-gone { background: var(--amber-soft); color: var(--amber-text); }
+.card-followup.is-gone .card-followup-note { flex-basis: 100%; }
+.card-followup.is-gone .btn.ghost { color: var(--amber-text); }
 
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
-/* The stars on the footer's line, their «Perché?» panel on a line of its own at its end; «Ti piace?» for screen
-   readers only there, the stars say it (#161) */
+/* The stars on the footer's line with their name, «Ti piace?» (#248), their «Perché?» panel on a line of its own at
+   its end (#161) */
 .card-footer .rate { display: contents; }
 .card-footer .rate-panel { flex-basis: 100%; order: 1; }
-.card-footer .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.card-footer .rate-label { white-space: nowrap; }
 /* The stars fill the room between the buttons and «Dettagli», at its right: the reasons picked shrink to what is left
    (all of them in the panel, and on hover) rather than send «Dettagli» to a line of its own */
 .card-footer .rate-row { flex: 1 1 0; min-width: max-content; flex-wrap: nowrap; justify-content: flex-end; }
@@ -386,8 +410,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .card-footer .star { width: 28px; height: 28px; }
 }
 .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.trust { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
-.trust .icon { width: 14px; height: 14px; }
+/* «Apri annuncio», the way out to the posting: the same soft petrol button on every card (#248), not filled on one
+   only; «Salva» outlined, «Non mi interessa» a ghost */
+.card-actions .btn.open { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.card-actions .btn.open:hover { background: var(--accent-soft); border-color: var(--accent-hover); color: var(--accent-hover); }
 /* «Dettagli» at the right end, also when it wraps to a line of its own */
 .card-footer .details-toggle { margin-left: auto; }
 .details-toggle .icon { width: 14px; height: 14px; transition: rotate 0.15s; }
@@ -413,6 +439,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .detail-box > .link { justify-self: start; }
 /* A short note after a box's title: "· Affidabilità 72/100", "· circa 25 min" */
 .detail-aside { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+/* Where the posting comes from and when it was last seen there, under its facts (the card's small print before #248) */
+.card-details .detail-source { color: var(--muted); font-size: var(--fs-sm); margin-top: calc(-1 * var(--s1)); }
+.detail-source a { display: inline-flex; align-items: center; gap: 3px; }
+.detail-source .icon { width: 13px; height: 13px; vertical-align: -2px; }
 .company ul { margin: 0; padding-left: 18px; color: var(--muted); }
 /* The posting's own text: the size of the other boxes, long ones folded to their first lines */
 .description { white-space: pre-wrap; font-size: var(--fs-md); line-height: 1.55; }
@@ -436,18 +466,11 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .field.compact { gap: 4px; }
 .field.compact select { max-width: 100%; justify-self: start; }
 .time-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-/* «Posizione sbagliata?»: a link under the details' boxes, a small form when open; on the card, a flag after the km */
+/* «Posizione sbagliata?»: a link under the details' boxes, a small form when open */
 .place-report { display: grid; gap: var(--s2); font-size: var(--fs-sm); }
 .place-report > .link { justify-self: start; }
 .place-report-form { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .place-report-form fieldset { display: grid; gap: var(--s1); }
-.place-flag {
-  /* A finger-sized target (24 px) that doesn't make the line taller */
-  display: inline-flex; align-items: center; vertical-align: middle; margin: -5px -5px -5px 3px; padding: 5px; min-height: 0;
-  border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted);
-}
-.place-flag:hover { color: var(--text); background: var(--panel-2); }
-.place-flag .icon { width: 13px; height: 13px; }
 .workplace { display: grid; gap: var(--s1); font-size: var(--fs-sm); }
 .workplace .link { justify-self: start; }
 .commute-trips { display: grid; gap: var(--s5); }
@@ -972,8 +995,9 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .score-trust::before, .score-taste::before { content: '· '; color: var(--muted); }
   .card-body { padding: var(--s3) var(--s4) var(--s4); }
   .card-details { padding: var(--s3) var(--s4) var(--s4); }
-  /* Stars big enough for a finger */
-  .star { width: 40px; height: 40px; }
+  /* Stars big enough for a finger (#248); their name for screen readers only, so they still share the buttons' row */
+  .star { width: 44px; height: 44px; }
+  .card-footer .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .reason-chip { min-height: 40px; }
   .suggestion { min-height: 44px; }
   .brand select { min-height: 40px; }
@@ -982,7 +1006,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer) > button.link { min-height: 44px; }
   .fs-head { align-items: center; }
   .card-head { flex-direction: column; gap: 2px; }
-  /* Its tags (a last day to apply, «Nuovo», the source, when) wrap between them rather than run off the card */
+  /* The source that asks for a link back and when: they wrap rather than run off the card */
   .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
   .job-facts-grid { gap: var(--s2) var(--s4); }
   .detail-box { padding: var(--s3); }

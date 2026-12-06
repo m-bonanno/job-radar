@@ -122,7 +122,7 @@ sends it to the profile's company.
    idle), separate from scoring because they don't depend on the profile.
 2. **Company check** (`company.ts`): the employer on OpenStreetMap, its website and Wikipedia page (`about.ts`), how
    many postings it published recently, the contact the posting gives. Who the employer is comes from `employerOf`
-   (`shared/rules.ts`), the same answer the card, «Azienda indicata», the cover letter and the taste examples use: the
+   (`shared/rules.ts`), the same answer the card, «Nome dell'azienda», the cover letter and the taste examples use: the
    name the text gives, else the company field. A staffing agency of the hand-written list is never the employer, even
    when the facts name it (its whole name, or one calling itself «agenzia per il lavoro» / «ApL»: `isAgencyItself`,
    not a bar with one of its words), unless the title is one of its own recruiters' and no other job

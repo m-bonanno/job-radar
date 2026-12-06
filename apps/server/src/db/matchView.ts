@@ -163,7 +163,7 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
     where.push('instr(jr_search(j.title, j.company, j.location, j.facts), ?) > 0');
     params.push(text);
   }
-  // The quick filters on that no other one turns off narrow the rows; the others («Votati da te», «Da votare») are
+  // The quick filters on that no other one turns off narrow the rows; the others («Con le tue stelle», «Senza stelle») are
   // conditions on them, so each button can count what it would show (quickWith)
   const on = q.quick ?? [];
   const paired = (k: QuickFilter) => QUICK_FILTER_EXCLUDES[k] !== undefined;
