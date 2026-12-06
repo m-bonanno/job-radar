@@ -1,11 +1,15 @@
 // Where the CV, the notes, the ratings and the letters go, as the hints say it (#168): the AI on this computer (the
-// default), or Claude on the internet when the profile chose it in Profilo → Avanzate → «Quale AI usa». Not known yet
-// (undefined): the hint says what the AI does and promises nothing about where.
+// default), or Claude or DeepSeek on the internet when the profile chose it in Profilo → Avanzate → «Quale AI usa».
+// Not known yet (undefined): the hint says what the AI does and promises nothing about where.
 
-/** The profile's AI: Claude on the internet (true), the AI on this computer (false), or not known yet */
-export type CloudChoice = boolean | undefined;
+import { PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 
-const CLAUDE = "Claude (l'AI di Anthropic, su internet)";
+/** The profile's AI: the company of its AI on the internet, the AI on this computer (false), or not known yet */
+export type CloudChoice = CloudProvider | false | undefined;
+
+/** The AI on the internet, named with its company the first time */
+const named = (p: CloudProvider): string =>
+  (p === 'deepseek' ? "DeepSeek (l'AI di un'azienda cinese, su internet)" : "Claude (l'AI di Anthropic, su internet)");
 
 /** The home address: looked up once on OpenStreetMap, then kept with its position in the profile (never sent to the AI) */
 export const HOME_HINT = "L'indirizzo viene cercato una volta sola su OpenStreetMap; indirizzo e posizione restano nel "
@@ -13,14 +17,14 @@ export const HOME_HINT = "L'indirizzo viene cercato una volta sola su OpenStreet
 
 /** Where the CV goes, for the guide's CV step (empty while not known) */
 export function cvWhere(cloud: CloudChoice): string {
-  if (cloud) return `A leggerlo è ${CLAUDE}, come scelto in Avanzate → «Quale AI usa»: il file resta su questo computer.`;
+  if (cloud) return `A leggerlo è ${named(cloud)}, come scelto in Avanzate → «Quale AI usa»: il file resta su questo computer.`;
   return cloud === false ? 'Resta solo su questo computer.' : '';
 }
 
 /** Profilo → «Curriculum» */
 export function cvHint(cloud: CloudChoice): string {
   if (cloud) {
-    return `${CLAUDE} legge il testo del CV per capire quanto ogni annuncio è adatto, come scelto in Avanzate → «Quale AI `
+    return `${named(cloud)} legge il testo del CV per capire quanto ogni annuncio è adatto, come scelto in Avanzate → «Quale AI `
       + 'usa». Il file resta su questo computer.';
   }
   const what = "L'AI legge il CV per capire quanto ogni annuncio è adatto.";
@@ -30,14 +34,14 @@ export function cvHint(cloud: CloudChoice): string {
 /** Profilo → «Anno di nascita»: the AI is told an age range, never the year */
 export function birthYearHint(cloud: CloudChoice): string {
   const what = "Serve per l'apprendistato: si può fare solo fino a 29 anni, a ogni età solo per chi prende la NASpI.";
-  if (cloud) return `${what} A Claude va solo una fascia d'età, non l'anno.`;
+  if (cloud) return `${what} A ${PROVIDER[cloud].ai} va solo una fascia d'età, non l'anno.`;
   return cloud === false ? `${what} Resta su questo computer.` : what;
 }
 
 /** Profilo → «Cosa ti interessa e cosa no» */
 export function notesHint(cloud: CloudChoice): string {
   const what = "Scrivilo con parole tue: l'AI ne tiene conto nel punteggio.";
-  if (cloud) return `${what} Va a Claude, su internet, insieme a ogni annuncio da valutare.`;
+  if (cloud) return `${what} Va a ${PROVIDER[cloud].ai}, su internet, insieme a ogni annuncio da valutare.`;
   return cloud === false ? `${what} Resta su questo computer.` : what;
 }
 
@@ -45,7 +49,7 @@ export function notesHint(cloud: CloudChoice): string {
 export function tasteHint(cloud: CloudChoice): string {
   const what = "Quando dai le stelle a un annuncio («Ti piace?») o premi «Non mi interessa», l'AI impara cosa ti piace e "
     + 'cosa no, e alza o abbassa i punteggi di qualche punto. Non nasconde mai un annuncio.';
-  if (cloud) return `${what} Voti e riassunto restano su questo computer; per dare i punteggi vanno a Claude, su internet.`;
+  if (cloud) return `${what} Voti e riassunto restano su questo computer; per dare i punteggi vanno a ${PROVIDER[cloud].ai}, su internet.`;
   return cloud === false ? `${what} Voti e riassunto restano su questo computer.` : what;
 }
 
@@ -53,6 +57,6 @@ export function tasteHint(cloud: CloudChoice): string {
 export function letterHint(cloud: CloudChoice): string {
   const from = "una lettera di presentazione partendo dal CV, da questo annuncio e da quello che si sa dell'azienda";
   const check = "Usa solo quello che c'è nel CV: rileggila sempre prima di inviarla.";
-  if (cloud) return `${CLAUDE} scrive ${from}. ${check}`;
+  if (cloud) return `${named(cloud)} scrive ${from}. ${check}`;
   return `L'AI scrive ${from}${cloud === false ? ', sul tuo computer' : ''}. ${check}`;
 }

@@ -31,7 +31,7 @@ is in Italian: words in «» are the ones on the screen.
 **«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
 what Job Radar needs, one thing a screen: «Il curriculum» (upload the CV), «L'AI che valuta gli annunci» (the AI
 model: «Scarica il consigliato» first, the others folded; its download says about how long it still takes and goes on
-by itself; without a graphics card, «Usa Claude su internet» opens Profilo → Avanzate; only for whoever manages Job
+by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → Avanzate; only for whoever manages Job
 Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram: the link to the chat with
 the bot, or the bot to create first in Impostazioni). Every screen has «Avanti», done or not (an address typed and not
 saved yet is saved first), and «Chiudi» leaves the guide; the last screen, «Fatto», shows what is still open, each
@@ -270,17 +270,22 @@ here:
 - **Avanzate**: «Quale AI usa», «Rivaluta gli annunci» (the postings still to see,
   from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores) and «Elimina il
   profilo» ([what it deletes](privacy.md#retention-and-deletion)). «Quale AI usa» is the AI on this computer
-  unless you choose otherwise: «Usa un'AI su internet…» explains that the CV, the profile and the postings then go to
-  Anthropic, asks for a model (with what a month of scoring would cost), your own Anthropic API key (from
-  [console.anthropic.com](https://console.anthropic.com/settings/keys), with credit you top up there) and a tick on
-  «Ho capito». The key is checked with Anthropic before it is saved and is never shown again, only its last 4
-  characters. From then on the profile's new postings are judged by Claude; «Rivaluta gli annunci» has the
+  unless you choose otherwise: «Usa un'AI su internet…» asks «Quale AI su internet»: Claude (Anthropic, an American
+  company) or DeepSeek (a Chinese company, servers in China; the warning adds that in January 2025 the Garante per la
+  protezione dei dati personali ordered it to stop processing the data of people in Italy). It explains that the CV,
+  the profile and the postings then go to that company, asks for a model (with what a month of scoring would cost;
+  DeepSeek's is half price in the afternoon, evening and weekend, and the estimate counts it), your own API key (from
+  [console.anthropic.com](https://console.anthropic.com/settings/keys) or
+  [platform.deepseek.com](https://platform.deepseek.com/api_keys), with credit you top up there) and a tick on
+  «Ho capito». The key is checked with its company before it is saved and is never shown again, only its last 4
+  characters. «Passa a DeepSeek…» (or «Passa a Claude…») changes AI, with a new key and the same warning. From then
+  on the profile's new postings are judged by the AI chosen; «Rivaluta gli annunci» has the
   current ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
   working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
   key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
   the key were the previous person's.
-- **The household's key**: when an admin set one in Impostazioni → «AI su internet» and lets the profile use it, the
-  form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
+- **The household's key** (Claude only): when an admin set one in Impostazioni → «AI su internet» and lets the
+  profile use it, the form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
   chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato. «Usa una chiave tua»
   and «Usa la chiave di casa» switch between the two: going to the household's deletes your own key from this
   computer (it asks first), so going back means pasting it again. «Torna all'AI di questo computer» leaves the

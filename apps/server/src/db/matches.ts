@@ -37,14 +37,14 @@ export function createMatch(
 /**
  * Matches the scorer gave up on: one more try (the AI may have been fixed meanwhile), only for postings still to see
  * or saved and found in the last INBOX_DAYS days, so one that keeps failing stops coming back once it is old; never
- * for an error the AI would give again (`except`: Claude's refusal, a paid call each time)
+ * for an error the AI would give again (`except`: the AI on the internet's refusal, a paid call each time)
  */
-export function requeueErrors(at = Date.now(), except: string | null = null): number {
+export function requeueErrors(at = Date.now(), except: readonly string[] = []): number {
   const r = db.prepare(
     `UPDATE matches SET status = 'pending', error = NULL, attempts = 0, generation = generation + 1
-     WHERE status = 'error' AND user_state IN ('new', 'saved') AND error IS NOT ?
+     WHERE status = 'error' AND user_state IN ('new', 'saved') AND (error IS NULL OR error NOT IN (SELECT value FROM json_each(?)))
        AND job_id IN (SELECT id FROM jobs WHERE first_seen_at >= ?)`,
-  ).run(except, inboxCutoff(at));
+  ).run(JSON.stringify(except), inboxCutoff(at));
   return Number(r.changes);
 }
 

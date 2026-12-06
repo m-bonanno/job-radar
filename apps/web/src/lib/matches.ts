@@ -1,7 +1,7 @@
 import {
   followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
 } from '../../../../shared/rules.ts';
-import { CLOUD_REFUSED } from '../../../../shared/cloudAi.ts';
+import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { payRank } from '../../../../shared/pay.ts';
 import type { Activity, ListSort, Match, QuickFilter } from '../api.ts';
 import { today } from './expiry.ts';
@@ -90,7 +90,7 @@ export const trusted = (m: Match): boolean => m.trust === null || m.trust >= TRU
  * still to see or saved is tried again with the next day's retry, except one Claude refused (it would refuse again).
  */
 export function scoreErrorText(m: Pick<Match, 'error' | 'userState'>): string {
-  if (m.error === CLOUD_REFUSED) return 'Claude non ha voluto valutare questo annuncio: puoi aprirlo e leggerlo lo stesso.';
+  if (refusedByCloud(m.error)) return "L'AI su internet non ha voluto valutare questo annuncio: puoi aprirlo e leggerlo lo stesso.";
   const retry = m.userState === 'new' || m.userState === 'saved';
   return `L'AI non è riuscita a valutare questo annuncio. ${retry ? 'Riprovo domani; intanto puoi' : 'Puoi'} aprirlo e leggerlo.`;
 }

@@ -59,7 +59,7 @@ export function firstSteps(manage: boolean, cloud?: CloudChoice): FirstStep[] {
 }
 
 function guided(manage: boolean, cloud?: CloudChoice): FirstStepId[] {
-  const ids = SETUP_ORDER.filter((id): id is Exclude<StepId, 'source'> => id !== 'source' && (id !== 'model' || (manage && cloud !== true)));
+  const ids = SETUP_ORDER.filter((id): id is Exclude<StepId, 'source'> => id !== 'source' && (id !== 'model' || (manage && !cloud)));
   return [...ids, 'done'];
 }
 

@@ -1,5 +1,5 @@
 import { attributionOf } from '../../../../shared/sources.ts';
-import { CLOUD_REFUSED } from '../../../../shared/cloudAi.ts';
+import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import {
   ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, employerLabel, homeDistanceText, jobMapsUrl, showDistance, travelMinutes, TRUST_LABEL, trustLevelOf, usesTransit, usesTravel,
@@ -241,7 +241,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
         {m.status === 'error' && (
           <div className="card-note bad">
             <p>{scoreErrorText(m)}</p>
-            {m.error && m.error !== CLOUD_REFUSED && <TechDetails text={m.error} />}
+            {m.error && !refusedByCloud(m.error) && <TechDetails text={m.error} />}
           </div>
         )}
 

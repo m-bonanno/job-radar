@@ -17,19 +17,21 @@ page in the same pull request.
   note on a card saying what they did to its score; a score they moved goes as it is), are in the database copies and
   in the CSV export (stars and why), and are deleted with the profile.
 - **An AI on the internet** (optional, per profile, off by default): «Quale AI usa» in Profilo → Avanzate can send a
-  profile's AI work to **Anthropic (Claude)** instead of the local AI, after a warning, with the person's own API key
-  or the household's: one an admin set in Impostazioni → «AI su internet» and lets that profile use.
-  Then everything that AI reads for that profile goes to Anthropic: the CV text, the profile (name, area, the places
+  profile's AI work to **Anthropic (Claude)** or to **DeepSeek** (a Chinese company, with servers in China: in
+  January 2025 Italy's data protection authority, the Garante, ordered it to stop processing the data of people in
+  Italy, and the warning says so) instead of the local AI, after a warning, with the person's own API key, or for
+  Claude the household's: one an admin set in Impostazioni → «AI su internet» and lets that profile use.
+  Then everything that AI reads for that profile goes to that company: the CV text, the profile (name, area, the places
   it accepts, hours, shifts, travel, notes, languages, the age range and NASpI if given), the ratings and their
   summary, and the postings with what is known of their employer and how far they are from home in km. The home's
   address and coordinates never go. Other
   profiles, and work that is no profile's (the details of older postings, refreshing the companies), stay on the
-  local AI. A key is checked once with Anthropic's model list, kept sealed in the database (AES-256-GCM, by a key
+  local AI. A key is checked once with its company's model list, kept sealed in the database (AES-256-GCM, by a key
   file in `private/` that is not in the database or its copies) and never sent back to the browser; going back to the
   local AI deletes the profile's own key. Setting a household key sends nothing about any profile: only the profiles
   that choose it send their work. Removing it, or taking a profile's leave away, puts the profiles that used it back
-  on the local AI, and so does giving a profile to another person or removing its person. Anthropic's own terms say how long it keeps what
-  it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's).
+  on the local AI, and so does giving a profile to another person or removing its person. Each company's own terms
+  say how long it keeps what it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's).
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that the address and its coordinates stay in the profile on the computer (and in its copies, `data/backups`),
   nothing more is sent, and distances and routes are computed here. A point placed

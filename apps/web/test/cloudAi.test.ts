@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  dollars, grantSaved, householdRemoveText, keyError, keyText, modelName, modelOptions, namesText, ownerChangeWarning, ownerSaved,
-  usageLine,
+  cloudWhere, dollars, estimateNote, grantSaved, householdRemoveText, keyError, keyText, modelName, modelOptions, namesText,
+  ownerChangeWarning, ownerSaved, PROVIDER_CHOICE, usageLine,
 } from '../src/lib/cloudAi.ts';
 
 // «Quale AI usa» in Profilo, «AI su internet» in Stato and Impostazioni: the words and numbers shown. Invented keys only.
@@ -16,7 +16,7 @@ describe('the AI on the internet, as Profilo and Stato say it', () => {
   });
 
   it('offers each model with what a month of scoring costs, the default first', () => {
-    const options = modelOptions();
+    const options = modelOptions('anthropic');
     assert.deepEqual(options.map((o) => o.id), ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
     assert.match(options[0]!.label, /^Claude Haiku 5\.5: circa 0,54 \$ al mese$/);
     assert.equal(options[2]!.label, 'Claude Opus 5.5: circa 20,23 $ al mese');
@@ -25,9 +25,31 @@ describe('the AI on the internet, as Profilo and Stato say it', () => {
   });
 
   it('checks a key as typed before Anthropic does', () => {
-    assert.equal(keyError(`  sk-ant-api03-${'x'.repeat(30)}  `), null);
-    assert.match(keyError('') ?? '', /Incolla la chiave/);
-    assert.match(keyError('sk-proj-abc') ?? '', /sk-ant-/);
+    assert.equal(keyError(`  sk-ant-api03-${'x'.repeat(30)}  `, 'anthropic'), null);
+    assert.match(keyError('', 'anthropic') ?? '', /Incolla la chiave della tua API Anthropic/);
+    assert.match(keyError('sk-proj-abc', 'anthropic') ?? '', /sk-ant-/);
+  });
+
+  it('offers DeepSeek apart, its two models with the off-peak price counted in the estimate (#187)', () => {
+    const options = modelOptions('deepseek');
+    assert.deepEqual(options.map((o) => o.id), ['deepseek-flash', 'deepseek-v4-pro']);
+    // 60 postings a day for 30 days at the peak price would be 1,29 $: spread over the week's hours, 0,78 $
+    assert.equal(options[0]!.label, 'DeepSeek V4.1 Flash: circa 0,78 $ al mese');
+    assert.match(estimateNote('deepseek'), /DeepSeek costa la metà il pomeriggio, la sera e nel fine settimana/);
+    assert.doesNotMatch(estimateNote('anthropic'), /metà/);
+  });
+
+  it('checks a DeepSeek key as typed, and never takes an Anthropic key for one', () => {
+    assert.equal(keyError(`sk-${'a1'.repeat(16)}`, 'deepseek'), null);
+    assert.match(keyError('', 'deepseek') ?? '', /Incolla la chiave della tua API DeepSeek/);
+    assert.match(keyError(`sk-ant-api03-${'x'.repeat(30)}`, 'deepseek') ?? '', /Non sembra una chiave DeepSeek: inizia con «sk-»/);
+    assert.match(keyError(`sk-${'a1'.repeat(16)}`, 'anthropic') ?? '', /sk-ant-/);
+  });
+
+  it('says plainly where the CV goes with each company', () => {
+    assert.equal(cloudWhere('anthropic'), 'ad Anthropic');
+    assert.equal(cloudWhere('deepseek'), 'a DeepSeek, su server in Cina');
+    assert.match(PROVIDER_CHOICE.deepseek, /server in Cina/);
   });
 
   it('counts the requests this month and in all', () => {

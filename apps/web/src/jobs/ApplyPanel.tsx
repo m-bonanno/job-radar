@@ -63,7 +63,7 @@ export function ApplyPanel(props: {
   onChange: (m: Match) => void;
 }) {
   const { m, contacts, onChange } = props;
-  // Written by this computer's AI or by Claude on the internet, as the profile chose: the hint says which (#168)
+  // Written by this computer's AI or by the AI on the internet the profile chose: the hint says which (#168)
   const cloud = useCloudAi(m.profileId);
   const [letter, setLetter] = useState<CoverLetter | null>(props.letter ?? null);
   const [draft, setDraft] = useState(props.letter ?? null);

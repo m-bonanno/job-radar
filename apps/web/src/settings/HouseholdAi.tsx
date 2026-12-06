@@ -18,7 +18,7 @@ export function HouseholdAiSettings() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const action = useAction(8000);
   const ids = { key: useId(), hint: useId() };
-  const typedError = key ? keyError(key) : null;
+  const typedError = key ? keyError(key, 'anthropic') : null;
 
   useEffect(() => {
     let stale = false;
