@@ -1,5 +1,5 @@
 import {
-  ASK_EMPLOYER, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
+  ASK_EMPLOYER, DIGEST_NO_AI_MAX, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
 } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
@@ -145,10 +145,26 @@ export function jobMessage(match: Match, profile: Profile): string {
   return lines.filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
 }
 
-/** A day with nothing to send is told too: silence would look the same as a radar that stopped */
-export function quietDayMessage(readLastDay: number, minScore: number): string {
-  return `📭 Oggi nessun annuncio nuovo con punteggio da ${minScore} in su. Il radar funziona: ${readLastDay} annunci letti `
-    + 'nelle ultime 24 ore.';
+/**
+ * What the profile's chat will get, said when it is linked and in the test message: the postings with a score from
+ * its threshold, or without any AI (#225) only the daily summary, if it has one. `name` as it goes in the message
+ */
+export function arrivesText(profile: Profile, name: string, noAi: boolean): string {
+  if (!noAi) return `qui arriveranno i nuovi annunci adatti a ${name} (punteggio da ${profile.notify.minScore} in su).`;
+  const hour = profile.notify.digestHour;
+  return hour === undefined
+    ? `senza AI gli annunci di ${name} arrivano solo nel riepilogo del giorno: scegli l'ora in Job Radar → Profilo → Avvisi.`
+    : `qui arriverà ogni giorno alle ${hour}:00 il riepilogo degli annunci nuovi per ${name} che rispettano le regole del profilo `
+      + '(senza AI non hanno un punteggio).';
+}
+
+/**
+ * A day with nothing to send is told too: silence would look the same as a radar that stopped. Without an AI
+ * (`noAi`, #225) there is no score to speak of: only the profile's rules
+ */
+export function quietDayMessage(readLastDay: number, minScore: number, noAi = false): string {
+  const none = noAi ? 'nessun annuncio nuovo che rispetti le regole del profilo' : `nessun annuncio nuovo con punteggio da ${minScore} in su`;
+  return `📭 Oggi ${none}. Il radar funziona: ${readLastDay} annunci letti nelle ultime 24 ore.`;
 }
 
 /** Job Radar was off (the computer off or asleep) from `from` to `to` (ms): postings of that time may be missing */
@@ -165,19 +181,50 @@ export function stoppedMessage(ago: string, installerTold: boolean): string {
   return `⚠️ Il radar è fermo da ${ago}: ${installerTold ? "chi l'ha installato è stato avvisato." : "avvisa chi l'ha installato."}`;
 }
 
+/** A summary's line under the title: who hires and where («Rossi srl · Rho»), escaped; '' when it says neither */
+function whoWhere(m: Match): string {
+  const who = m.employer || m.employerAbout || m.publisher ? employerLabel(m) : null;
+  return [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+}
+
+/** "💶 netto circa 1.450 €/mese (stima)", '' without a monthly figure */
+const netPay = (m: Match) => (m.pay?.netMonthly
+  ? `💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese${m.pay.estimated ? ' (stima)' : ''}` : '');
+
 /** One message with the day's new jobs, best first (at most DIGEST_MAX listed) */
 export const DIGEST_MAX = 10;
 export function digestMessage(matches: Match[], profile: Profile): string {
   const shown = matches.slice(0, DIGEST_MAX);
   const lines = [`📬 <b>${matches.length === 1 ? '1 annuncio nuovo' : `${matches.length} annunci nuovi`}</b>`, ''];
   shown.forEach((m, i) => {
-    const who = m.employer || m.employerAbout || m.publisher ? employerLabel(m) : null;
-    const where = [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
-    const pay = m.pay?.netMonthly
-      ? ` · 💶 netto circa ${m.pay.netMonthly[0].toLocaleString('it-IT', { useGrouping: 'always' })} €/mese${m.pay.estimated ? ' (stima)' : ''}` : '';
+    const where = whoWhere(m);
+    const pay = netPay(m) && ` · ${netPay(m)}`;
     lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
     lines.push(`🎯 ${scoreText(m.score)}${pay} · ${link(m.url, 'Apri')}`);
     if (askEmployer(m)) lines.push(askEmployer(m));
+    lines.push('');
+  });
+  if (matches.length > shown.length) lines.push(`…e altri ${matches.length - shown.length} in Job Radar.`);
+  const credits = [...new Set(shown.map((m) => credit(m.source)).filter(Boolean))];
+  if (credits.length) lines.push('', ...credits);
+  return lines.join('\n').trim();
+}
+
+/**
+ * The daily summary of a profile with no AI (#225): the postings that passed its rules, in the order given (the
+ * nearest first when `near`, else the newest), at most DIGEST_NO_AI_MAX, and how many more there are. No score; the
+ * distance only in full messages, as everywhere (it says where the person lives).
+ */
+export function unscoredDigestMessage(matches: Match[], profile: Profile, near: boolean): string {
+  const shown = matches.slice(0, DIGEST_NO_AI_MAX);
+  const count = matches.length === 1 ? '1 annuncio nuovo' : `${matches.length} annunci nuovi`;
+  const which = matches.length > shown.length ? `: ecco ${near ? 'i più vicini a casa' : 'i più recenti'}` : '';
+  const lines = [`📬 <b>${count}</b>${which}`, 'Senza AI non hanno un punteggio: sono quelli che rispettano le regole del profilo.', ''];
+  shown.forEach((m, i) => {
+    const where = whoWhere(m);
+    const km = !profile.notify.brief && showDistance(m, profile) ? `📍 ${homeDistanceText(m.distanceKm!, m, true)}` : '';
+    lines.push(`${i + 1}. <b>${esc(displayTitle(m.title).slice(0, 120))}</b>${where ? `\n${where}` : ''}`);
+    lines.push([km, netPay(m), link(m.url, 'Apri')].filter(Boolean).join(' · '));
     lines.push('');
   });
   if (matches.length > shown.length) lines.push(`…e altri ${matches.length - shown.length} in Job Radar.`);

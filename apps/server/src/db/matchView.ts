@@ -227,6 +227,19 @@ export function alertCandidates(profileId: string, since: string, minScore: numb
   );
 }
 
+/**
+ * The postings a profile with no AI may get in its daily summary (#225): found since `since`, not sent, still to see,
+ * waiting for a score that won't come (`pending`: they passed the profile's rules). The nearest first when `near`
+ * (the ones without a distance after them), else the newest
+ */
+export function unscoredCandidates(profileId: string, since: string, near: boolean): MatchView[] {
+  return selectViews(
+    `m.profile_id = ? AND m.status = 'pending' AND m.user_state = 'new' AND m.notified_at IS NULL AND j.first_seen_at >= ?`,
+    `ORDER BY ${near ? 'm.distance_km IS NULL, m.distance_km, ' : ''}COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id`,
+    [profileId, since],
+  );
+}
+
 /** The best scored jobs found since `since`, sent before or not (resending to a cleaned-up channel), not hidden or expired */
 export function bestScored(profileId: string, since: string, minScore: number, trustMin: number, limit: number): MatchView[] {
   return selectViews(

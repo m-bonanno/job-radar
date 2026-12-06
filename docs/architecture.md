@@ -50,7 +50,8 @@ sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages,
    judged once more if they change what the AI is told. See [Scoring](scoring.md).
 8. **Alert** (`maybeNotify`, `telegram.ts`, `bot.ts`). A good enough match (score at least the profile's minimum,
    not «Sospetto») goes to Telegram: alone (at most 10 an hour to each chat, the rest counted in one message) or in the daily
-   summary. A failed alert is retried.
+   summary. A failed alert is retried. A profile with no AI at all gets its unscored postings only in the daily
+   summary (`sendDigest`, [Scoring](scoring.md#without-any-ai)).
 9. **Workplace** (`workplace.ts`). In the background, scored matches from 50 get their workplace placed and their
    bus time computed ([Transit](transit.md)). Below 50, only those whose precise distance may be wrong: placed by
    an older company lookup, or measured to a position no longer stored.

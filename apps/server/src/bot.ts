@@ -1,15 +1,18 @@
-import { reasonsFor, RESEND_MAX, SNOOZE_DAYS, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
+import { DIGEST_NO_AI_MAX, reasonsFor, RESEND_MAX, SNOOZE_DAYS, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { sendFollowUps } from './applications.ts';
 import {
   alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, removeRating, saveRating,
-  setAppStage, setSetting, setUserState, snoozeReminder,
+  setAppStage, setSetting, setUserState, snoozeReminder, unscoredCandidates,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { buttonRef, refFits } from './refs.ts';
 import { commandReply, linkPending } from './telegramLink.ts';
+import { homeCoords } from './geo.ts';
 import { log } from './log.ts';
-import { quietDayMessage } from './messages.ts';
+import { quietDayMessage, unscoredDigestMessage } from './messages.ts';
+import { aiSetup } from './models.ts';
+import { withoutAi } from './scorer.ts';
 import { ratingsChanged, userStateChanged } from './taste.ts';
 import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
@@ -29,15 +32,19 @@ import type { Profile } from './types.ts';
 export const notifyKey = (profileId: string) => profileKey('notifyEnabledAt', profileId);
 const digestKey = (profileId: string) => profileKey('digestSentOn', profileId);
 
-/** Would this match go to Telegram now (on its own or in the next summary)? */
-export function alertWanted(match: Match | undefined, profile: Profile): match is Match {
+/**
+ * Would this match go to Telegram now (on its own or in the next summary)? `noAi`: the profile has no AI at all
+ * (#225), so a posting that passed its rules and waits for a score that won't come goes in the daily summary instead
+ */
+export function alertWanted(match: Match | undefined, profile: Profile, noAi = false): match is Match {
   if (!profile.notify.telegram || !telegramReady(profile)) return false;
   const enabledAt = getSetting(notifyKey(profile.id));
-  if (!enabledAt || !match || match.status !== 'scored' || match.score === null) return false;
+  if (!enabledAt || !match) return false;
+  if (noAi ? match.status !== 'pending' : match.status !== 'scored' || match.score === null) return false;
   // Only jobs discovered after alerts were switched on: no flood of old postings
   if (match.firstSeenAt < enabledAt || match.notifiedAt || match.userState !== 'new') return false;
-  if (match.score < profile.notify.minScore) return false;
-  if (match.trust !== null && match.trust < TRUST_MIN) return false; // looks like fluff or a scam
+  if (!noAi && match.score! < profile.notify.minScore) return false;
+  if (!noAi && match.trust !== null && match.trust < TRUST_MIN) return false; // looks like fluff or a scam
   if (match.postedAt && Date.now() - Date.parse(match.postedAt) > 4 * 86_400_000) return false;
   return true;
 }
@@ -232,7 +239,7 @@ export async function onButton(q: CallbackQuery): Promise<void> {
 
 /** /start <code> or /stop in a private chat with the bot (telegramLink.ts): the answer, and Profilo is told */
 export async function onCommand(chatId: number, text: string, now = Date.now()): Promise<void> {
-  const reply = commandReply(text, String(chatId), now);
+  const reply = commandReply(text, String(chatId), now, await aiSetup());
   if (!reply) return;
   for (const p of reply.changed) broadcast('profile', { profileId: p.id });
   if (reply.changed.length) log(`[telegram] a private chat was ${text.trim().startsWith('/stop') ? 'unlinked' : 'linked'} (${reply.changed.length} profile(s))`);
@@ -342,17 +349,34 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
   if (hour === undefined || !profile.notify.telegram || !telegramReady(profile)) return false;
   const today = localDay(now);
   if (localHour(now) < hour || getSetting(digestKey(profile.id)) === today) return false;
-  // Every job not sent yet since alerts were switched on (however many postings the profile has), best first
   const enabledAt = getSetting(notifyKey(profile.id));
-  const jobs = enabledAt ? alertCandidates(profile.id, enabledAt, profile.notify.minScore).filter((m) => alertWanted(m, profile)) : [];
+  const noAi = withoutAi([profile.id], await aiSetup()).length > 0;
+  let jobs: Match[];
+  let sent: Match[];
+  let text: string;
+  if (noAi) {
+    // No AI at all (#225): the postings of the last day that passed the profile's rules, the nearest first (with a
+    // home) or the newest, a few of them: unsorted by fit, a long list would be read by nobody
+    const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+    const near = homeCoords(profile) !== null;
+    jobs = enabledAt
+      ? unscoredCandidates(profile.id, enabledAt > dayAgo ? enabledAt : dayAgo, near).filter((m) => alertWanted(m, profile, true)) : [];
+    sent = jobs.slice(0, DIGEST_NO_AI_MAX); // the others stay in «Da vedere», not marked as sent
+    text = unscoredDigestMessage(jobs, profile, near);
+  } else {
+    // Every job not sent yet since alerts were switched on (however many postings the profile has), best first
+    jobs = enabledAt ? alertCandidates(profile.id, enabledAt, profile.notify.minScore).filter((m) => alertWanted(m, profile)) : [];
+    sent = jobs;
+    text = digestMessage(jobs, profile);
+  }
   if (jobs.length) {
-    const id = await sendTelegram(digestMessage(jobs, profile), undefined, chatOf(profile));
-    for (const m of jobs) markNotified(m.jobId, profile.id, id);
+    const id = await sendTelegram(text, undefined, chatOf(profile));
+    for (const m of sent) markNotified(m.jobId, profile.id, id);
     broadcast('jobs', { profileId: profile.id });
   } else if (!getSetting(profileKey('stoppedTold', profile.id))) {
     // Nothing new is said too: silence would look the same as a radar that stopped (unless it did, and was told)
     const read = jobsSince(new Date(Date.now() - 86_400_000).toISOString());
-    await sendTelegram(quietDayMessage(read, profile.notify.minScore), undefined, chatOf(profile));
+    await sendTelegram(quietDayMessage(read, profile.notify.minScore, noAi), undefined, chatOf(profile));
   }
   setSetting(digestKey(profile.id), today);
   return jobs.length > 0;

@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { esc } from './messages.ts';
+import type { AiSetup } from '../../../shared/types.ts';
+import { arrivesText, esc } from './messages.ts';
 import { getSetting, profileKey, setSetting } from './db.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { botCall } from './telegram.ts';
 import { PlainError } from './plainError.ts';
+import { withoutAi } from './scorer.ts';
 import { telegramToken } from './settings.ts';
 import type { Profile } from './types.ts';
 
@@ -90,8 +92,13 @@ export function unlinkChat(chatId: string): Profile[] {
   return listProfiles().filter((p) => p.notify.chatId === chatId).map(unlink);
 }
 
-/** What the bot answers to /start and /stop, in Italian; undefined for any other message (not answered, not kept) */
-export function commandReply(text: string, chatId: string, now = Date.now()): { html: string; changed: Profile[] } | undefined {
+/**
+ * What the bot answers to /start and /stop, in Italian; undefined for any other message (not answered, not kept).
+ * `setup`: aiSetup()'s, so a profile with no AI at all is told it gets only the daily summary (#225)
+ */
+export function commandReply(
+  text: string, chatId: string, now = Date.now(), setup: AiSetup | null = null,
+): { html: string; changed: Profile[] } | undefined {
   const start = /^\/start(?:@\w+)?(?:\s+(\S+))?\s*$/.exec(text.trim());
   if (start) {
     const code = start[1];
@@ -107,11 +114,12 @@ export function commandReply(text: string, chatId: string, now = Date.now()): { 
     }
     const { profile, moved } = done;
     const before = moved.length ? `\nQuesta chat non riceve più gli annunci di ${moved.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}.` : '';
+    // Without any AI (#225, `setup`: still to install) only the daily summary carries postings
+    const noAi = withoutAi([profile.id], setup).length > 0;
     return {
-      html: `✅ Collegato a Job Radar: qui arriveranno i nuovi annunci adatti a <b>${esc(profile.name)}</b> `
-        + `(punteggio da ${profile.notify.minScore}).${before}\n`
-        // The stars come with one message per posting, not with the daily summary
-        + (profile.notify.digestHour === undefined ? 'Ti piace? Tocca le stelle sotto ogni annuncio: Job Radar impara dai tuoi voti.\n' : '')
+      html: `✅ Collegato a Job Radar: ${arrivesText(profile, `<b>${esc(profile.name)}</b>`, noAi)}${before}\n`
+        // The stars come with one message per posting, not with the daily summary (nor without an AI: none comes)
+        + (profile.notify.digestHour === undefined && !noAi ? 'Ti piace? Tocca le stelle sotto ogni annuncio: Job Radar impara dai tuoi voti.\n' : '')
         + 'Per smettere, scrivi /stop.',
       changed: [profile, ...moved],
     };

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
 // Local time is Italy's; the database and the profiles on a scratch folder; Telegram set up there with a fake
 // bot, and fetch replaced below: nothing is ever sent
@@ -10,6 +10,7 @@ process.env.TZ = 'Europe/Rome';
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const db = await import('../src/db.ts');
+const { config } = await import('../src/config.ts');
 const { noteStart, sendQuietDay, tellOffPeriod } = await import('../src/health.ts');
 const { offMessage } = await import('../src/messages.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
@@ -72,6 +73,14 @@ describe('the time Job Radar was off', () => {
 });
 
 describe('a quiet day', () => {
+  // An AI set up (a server of one's own): a profile without any gets no quiet evening (no-ai-digest.test.ts)
+  before(() => {
+    config.llm.model = 'own-server';
+  });
+  after(() => {
+    config.llm.model = 'local';
+  });
+
   it('is told at 20:00 to a profile with a message per job that got none today, once', async () => {
     profile('instant', {});
     profile('daily', { digestHour: 9 });

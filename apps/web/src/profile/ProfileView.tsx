@@ -64,6 +64,8 @@ export function ProfileView(props: {
   telegramToken: boolean;
   /** Why the Telegram buttons don't work now, if they don't */
   telegramNote?: string;
+  /** The profile has no AI at all (#225): Telegram brings postings only in the daily summary */
+  noAi?: boolean;
   /** Towns and districts of the postings found so far, most frequent first (zone suggestions) */
   seenPlaces: string[];
   /** Postings each excluded word has discarded, by lower-case word without "*" */
@@ -81,7 +83,7 @@ export function ProfileView(props: {
 }) {
   const {
     profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onNew, onDeleted, go,
-    tasteVersion, manage,
+    tasteVersion, manage, noAi = false,
   } = props;
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -305,7 +307,7 @@ export function ProfileView(props: {
       <div className="section" id="avvisi">
         <h2>Avvisi e promemoria</h2>
         <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken} note={telegramNote} dirty={dirty}
-          manage={manage} go={go}
+          manage={manage} noAi={noAi} home={profile.home?.lat !== undefined} go={go}
           onChange={(notify) => set('notify', notify)} />
       </div>
 
@@ -362,7 +364,7 @@ export function ProfileView(props: {
         </div>
       </details>
 
-      {sendBestHint && !dirty && (
+      {sendBestHint && !dirty && !noAi && (
         <div className="notice" role="status">
           <p>
             Avvisi accesi: su Telegram arriveranno gli annunci adatti trovati da adesso. Vuoi ricevere subito anche i

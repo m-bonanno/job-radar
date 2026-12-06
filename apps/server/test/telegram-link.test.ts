@@ -70,6 +70,14 @@ describe('a link to a private chat with the bot', () => {
     assert.equal(getProfile(p.id)!.notify.chatId, '555001');
   });
 
+  it('tells a profile with no AI at all that only the daily summary brings postings (#225)', async () => {
+    const p = profile('ddd444', 'Kim Prova');
+    const { url } = await newLink(p, NOW);
+    const done = commandReply(`/start ${codeOf(url)}`, '555004', NOW + 60_000, 'no-model')!;
+    assert.match(done.html, /^✅ Collegato a Job Radar: senza AI gli annunci di <b>Kim Prova<\/b> arrivano solo nel riepilogo del giorno/);
+    assert.doesNotMatch(done.html, /punteggio|stelle/);
+  });
+
   it('does not work after an hour, nor with a made-up code', async () => {
     const p = profile('ccc333', 'Robin Prova');
     const { url } = await newLink(p, NOW);

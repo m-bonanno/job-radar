@@ -13,6 +13,7 @@ import { telegramPlain } from './plainError.ts';
 import { aiSetup } from './models.ts';
 import { offMessage, quietDayMessage, stoppedMessage } from './messages.ts';
 import { llmDownSince, sources } from './pipeline.ts';
+import { withoutAi } from './scorer.ts';
 import { followUpDays } from './applications.ts';
 import { listProfiles } from './profiles.ts';
 import { botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
@@ -374,9 +375,11 @@ export async function sendWeekly(now = new Date()): Promise<void> {
     const w = weekStats(profile.id, since, profile.notify.minScore, TRUST_MIN);
     const due = followUpsDue(profile.id, new Date(now.getTime() - followUpDays(profile) * 24 * HOUR).toISOString()).length;
     const stop = await stopped(now.getTime());
+    // Without any AI (#225) no posting has a score: «adatti» would say 0 every week
+    const noAi = withoutAi([profile.id], await aiSetup()).length > 0;
     const lines = [
       `📊 <b>La settimana di Job Radar${listProfiles().length > 1 ? ` · ${esc(profile.name)}` : ''}</b>`,
-      `Annunci trovati: ${w.seen}, adatti: ${w.good}`,
+      noAi ? `Annunci trovati: ${w.seen}` : `Annunci trovati: ${w.seen}, adatti: ${w.good}`,
       `Salvati da rivedere: ${w.saved}`,
       `Candidature inviate: ${w.applied} · in attesa di risposta: ${w.waiting} · colloqui o proposte: ${w.interviews}`,
       ...(due ? [`⏰ Da sollecitare: ${due}`] : []),
@@ -444,14 +447,17 @@ export async function tellOffPeriod(): Promise<void> {
 /**
  * From QUIET_DAY_HOUR, each profile getting a message per job that got none since midnight is told the day
  * was quiet, once (profiles with a daily summary get that line in it). Not while the radar is stopped: the
- * line says it works.
+ * line says it works. Not for a profile with no AI (#225): it gets no message per job to miss.
  */
 export async function sendQuietDay(now = new Date()): Promise<void> {
   if (localHour(now) < QUIET_DAY_HOUR) return;
   const today = localDay(now);
+  const setup = await aiSetup();
   for (const profile of alertsOn()) {
     const key = profileKey('quietDay', profile.id);
     if (profile.notify.digestHour !== undefined || getSetting(key) === today) continue;
+    // Without any AI (#225) postings reach Telegram only in the daily summary: a profile without one hears nothing
+    if (withoutAi([profile.id], setup).length) continue;
     if (getSetting(profileKey('stoppedTold', profile.id))) continue;
     if (alertsSentSince(profile.id, localMidnight(now).toISOString()) > 0) continue;
     try {

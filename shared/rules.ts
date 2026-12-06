@@ -47,6 +47,8 @@ export const SCORE_LABEL: Record<Level, string> = { high: 'Molto adatto', mid: '
 export const RESEND_MAX = 15;
 /** Seconds between two Telegram messages (Telegram allows ~20 per minute in a channel) */
 export const RESEND_SPACING_S = 3;
+/** Without any AI (#225) the daily summary lists at most this many postings: nothing sorts them by fit */
+export const DIGEST_NO_AI_MAX = 8;
 /** Local hour from which a day without alerts gets one line saying so (a message per job, not a daily summary) */
 export const QUIET_DAY_HOUR = 20;
 /** Something arrives on Telegram every day: told where alerts are set up and in the test message */

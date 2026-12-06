@@ -18,13 +18,14 @@ describe('a private chat with the bot', () => {
 });
 
 describe('the Telegram settings of a profile', () => {
-  const render = async (notify: Partial<Profile['notify']>, opts: { hasToken?: boolean; manage?: boolean } = {}) => {
+  const render = async (notify: Partial<Profile['notify']>, opts: { hasToken?: boolean; manage?: boolean; noAi?: boolean; home?: boolean } = {}) => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { TelegramSettings } = await import('../src/profile/TelegramSettings.tsx') as typeof import('../src/profile/TelegramSettings.tsx');
     return load(renderToStaticMarkup(createElement(TelegramSettings, {
       profileId: 'p', notify: { telegram: false, minScore: 75, ...notify }, onChange: () => undefined,
       configured: false, hasToken: opts.hasToken ?? true, dirty: false, manage: opts.manage ?? true, go: () => undefined,
+      noAi: opts.noAi, home: opts.home,
     })));
   };
 
@@ -41,6 +42,29 @@ describe('the Telegram settings of a profile', () => {
     const buttons = $('button').toArray().map((b) => $(b).text());
     assert.ok(buttons.includes('Collega Telegram'));
     assert.equal($('select').first().closest('label').find('span').first().text(), 'Oppure un canale');
+  });
+
+  it('without any AI, says that only the daily summary brings postings, and asks for its hour (#225)', async () => {
+    const on = { chatId: '555001', telegram: true };
+    let $ = await render(on, { noAi: true });
+    assert.match($('label.check').first().text(), /^Invia i nuovi annunci su Telegram$/);
+    assert.equal($('input[type=range]').length, 0, 'no score threshold: nothing has a score');
+    assert.equal($('select').first().closest('label').find('small.hint').text(),
+      "Senza AI arriva solo il riepilogo del giorno: scegli l'ora qui sopra.");
+    assert.doesNotMatch($.text(), /Tocca le stelle|il radar funziona|Rinvia i migliori/);
+
+    $ = await render({ ...on, digestHour: 9 }, { noAi: true, home: true });
+    assert.match($.text(), /al massimo 8, i più vicini a casa prima/);
+    assert.match($.text(), /quanto dista ogni annuncio da casa/);
+    $ = await render({ ...on, digestHour: 9, brief: true }, { noAi: true });
+    assert.match($.text(), /al massimo 8, i più recenti prima/);
+    assert.match($.text(), /niente distanza da casa/);
+
+    // With an AI, the threshold and the message per posting as before
+    $ = await render(on);
+    assert.equal($('input[type=range]').length, 1);
+    assert.match($.text(), /il radar funziona/);
+    assert.doesNotMatch($.text(), /Senza AI/);
   });
 
   it('once linked, says where the alerts go and offers «Scollega», without the channel picker', async () => {

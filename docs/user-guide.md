@@ -107,7 +107,7 @@ other orders still work, without «Più adatti prima», and «Punteggio minimo»
 are left out. A line above the list says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
 l'AI» for whoever manages Job Radar and «Usa un'AI su internet» (Profilo → Avanzate). The card's score column reads
 «senza AI». An AI that is only busy, closed or not answering is not this case: its postings wait folded, as above.
-Telegram sends no posting without a score.
+On Telegram they come only in the daily summary ([Telegram](#telegram)).
 
 **Filters and sorting.** «Ordina»: «Più adatti prima» (the default), «Più recenti prima», «Stipendio più alto
 prima», «Più vicini prima», «Più stelle prima» (your stars from «Ti piace?», the most first; the same stars, or
@@ -337,7 +337,12 @@ posting is listed and sent once).
   given on the card), or
   one summary a day; reminders for applications without an answer; a summary every Monday. At most 10 messages an
   hour to each chat: the rest are counted in one «Altri N annunci adatti» message.
-- **Something arrives every day**: with a message per posting, a line at 20:00 when nothing was sent; after the
+- **Without any AI** (#225) postings have no score, so none is sent on its own: they come only in the daily summary
+  (Profilo → Avvisi → «Quando», an hour). It lists the new postings of the last 24 hours that passed the profile's
+  rules, at most 8, the nearest to home first (else the newest), and says how many more wait in «Da vedere»; it says
+  so when there are none. Without an hour chosen nothing about postings arrives, and Avvisi says so in one line
+  («Senza AI arriva solo il riepilogo del giorno»). The Monday summary leaves out «adatti».
+- **Something arrives every day**: with a message per posting (and an AI), a line at 20:00 when nothing was sent; after the
   computer was off for more than 6 hours a message says from when to when. A whole day of silence means the radar
   is stopped.
 - **Technical problems** (a source or the AI not working, backups, disk space) go to a chat of their own, «Avvisi
