@@ -4,7 +4,8 @@ import { agencyAsk, agencyHint, assumedShift, cleanPlace, companyParts, companyT
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
-  agencyKey, apprenticeshipProblem, inAlbo, isApprenticeship, isAuthorizedAgency, isPublicBody, isStaffingAgency, mayHideEmployer, TRUST_LABEL, TRUST_MIN, trustLevelOf,
+  agencyKey, apprenticeshipProblem, inAlbo, isApprenticeship, isAuthorizedAgency, isPublicBody, isRecruitingRole, isStaffingAgency, mayHideEmployer,
+  namesEmployer, TRUST_LABEL, TRUST_MIN, trustLevelOf,
 } from '../../../shared/rules.ts';
 
 describe('roles', () => {
@@ -174,28 +175,85 @@ describe('employerOf', () => {
   const facts = (f: Partial<JobFacts>): JobFacts => ({
     pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
   });
+  const title = 'Impiegato/a amministrativo/a';
   it('keeps the company field when the posting names no one else', () => {
-    assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({}) }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
+    assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({}), title }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
   });
   it('names the employer written in the text, with the site that published it', () => {
-    assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ employer: 'Biba', intermediary: true }) }),
+    assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ employer: 'Biba', intermediary: true }), title }),
       { employer: 'Biba', publisher: 'Atlas', employerAbout: null });
   });
   it('reads a description written as the name as an employer not named', () => {
-    assert.deepEqual(employerOf({ company: 'Impiegando.com', facts: facts({ employer: 'Studio professionale specializzato in servizi contabili' }) }),
+    assert.deepEqual(employerOf({ company: 'Impiegando.com', facts: facts({ employer: 'Studio professionale specializzato in servizi contabili' }), title }),
       { employer: null, publisher: 'Impiegando.com', employerAbout: 'Studio professionale specializzato in servizi contabili' });
   });
   it('keeps the company when its own posting describes itself where the name should be', () => {
-    assert.deepEqual(employerOf({ company: 'Rossi Srl', facts: facts({ employer: 'azienda attiva nel settore della logistica', intermediary: false }) }),
+    assert.deepEqual(employerOf({ company: 'Rossi Srl', facts: facts({ employer: 'azienda attiva nel settore della logistica', intermediary: false }), title }),
       { employer: 'Rossi Srl', publisher: null, employerAbout: null });
   });
   it('has no employer when an intermediary does not name it', () => {
-    assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ intermediary: true, employerAbout: 'negozio di abbigliamento' }) }),
+    assert.deepEqual(employerOf({ company: 'Atlas', facts: facts({ intermediary: true, employerAbout: 'negozio di abbigliamento' }), title }),
       { employer: null, publisher: 'Atlas', employerAbout: 'negozio di abbigliamento' });
-    assert.equal(employerOf({ company: 'Adecco Italia', facts: null }).publisher, 'Adecco Italia');
+    assert.equal(employerOf({ company: 'Adecco Italia', facts: null, title }).publisher, 'Adecco Italia');
   });
   it('reads the same name written differently as one company', () => {
-    assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({ employer: 'Rossi' }) }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
+    assert.deepEqual(employerOf({ company: 'Rossi srl', facts: facts({ employer: 'Rossi' }), title }), { employer: 'Rossi srl', publisher: null, employerAbout: null });
+  });
+
+  describe('a staffing agency read as the employer (#232)', () => {
+    const unnamed = (publisher: string, employerAbout: string | null = null) => ({ employer: null, publisher, employerAbout });
+    const signed = facts({ employer: 'Orizzonti ApL', intermediary: false });
+    it('is the publisher of a posting that does not name the employer', () => {
+      // The AI named the agency that signs the posting (intermediary turned false: the employer is the company field)
+      assert.deepEqual(employerOf({ company: 'Orizzonti ApL S.r.l.', facts: signed, title }), unnamed('Orizzonti ApL S.r.l.'));
+      // No company field, or a job site's: the agency the text names published it
+      assert.deepEqual(employerOf({ company: null, facts: facts({ employer: 'Orizzonti ApL', intermediary: null }), title }), unnamed('Orizzonti ApL'));
+      assert.deepEqual(employerOf({ company: 'Annunci Veloci', facts: facts({ employer: 'Lavoro Sereno Agenzia per il Lavoro', intermediary: true }), title }),
+        unnamed('Lavoro Sereno Agenzia per il Lavoro'));
+      // The AI said the agency itself hires without its name in the text, or described the client where the name goes
+      assert.deepEqual(employerOf({ company: 'Orizzonti ApL', facts: facts({ intermediary: false }), title }), unnamed('Orizzonti ApL'));
+      const client = 'azienda metalmeccanica della bassa bergamasca';
+      assert.deepEqual(employerOf({ company: 'Orizzonti ApL', facts: facts({ employer: client, intermediary: false }), title }), unnamed('Orizzonti ApL', client));
+    });
+    it('reads as an agency posting: «Azienda non indicata · tramite l\'agenzia …», not counted by «Azienda indicata»', () => {
+      const m = employerOf({ company: 'Orizzonti ApL S.r.l.', facts: signed, title: 'Magazziniere/a' });
+      assert.equal(companyText(m), "Azienda non indicata · tramite l'agenzia Orizzonti ApL S.r.l.");
+      assert.equal(namesEmployer(m), false);
+      // The place opens the town, not the agency's office
+      const url = jobMapsUrl({ ...m, workAddress: null, workSource: 'area', workArea: null, location: 'Borgonuovo (XX)' });
+      assert.equal(url, 'https://www.google.com/maps/search/?api=1&query=Borgonuovo%20(XX)');
+    });
+    it('hires its own recruiters: then it is the employer', () => {
+      for (const own of ['Recruiter', 'Junior HR Recruiter - sede di Borgonuovo', 'Selezionatore/trice del personale', 'Consulente per il lavoro',
+        'HR Consultant', 'Talent Acquisition Specialist', 'Stage in ricerca e selezione']) {
+        assert.deepEqual(employerOf({ company: 'Orizzonti ApL S.r.l.', facts: signed, title: own }),
+          { employer: 'Orizzonti ApL S.r.l.', publisher: null, employerAbout: null }, own);
+      }
+      assert.equal(employerOf({ company: 'Orizzonti ApL', facts: facts({ intermediary: false }), title: 'Recruiter' }).employer, 'Orizzonti ApL');
+      assert.equal(employerOf({ company: 'Orizzonti ApL', facts: null, title: 'Recruiter' }).employer, 'Orizzonti ApL');
+      // ...unless the AI read the posting as one for someone else
+      assert.deepEqual(employerOf({ company: null, facts: facts({ employer: 'Orizzonti ApL', intermediary: true }), title: 'Recruiter' }),
+        unnamed('Orizzonti ApL'));
+    });
+    it('leaves alone a business of the Albo that is not in the agencies\' list: CAFs, unions and schools hire their own staff', () => {
+      assert.deepEqual(employerOf({ company: 'Chebellavoro', facts: facts({ employer: 'Chebellavoro', intermediary: false }), title }),
+        { employer: 'Chebellavoro', publisher: null, employerAbout: null });
+    });
+  });
+});
+
+describe('isRecruitingRole', () => {
+  it('knows the titles of who finds the candidates', () => {
+    for (const t of ['Recruiter', 'Recruiting Specialist', 'Talent Acquisition', 'Head Hunter', 'Headhunter', 'Consulente HR',
+      'Consulente di selezione', 'Job consultant', 'Selezionatrice del personale', 'Addetto/a alla selezione del personale']) {
+      assert.equal(isRecruitingRole(t), true, t);
+    }
+  });
+  it('leaves out the jobs an agency fills for its clients', () => {
+    for (const t of ['Recruiting day operai', 'Selezionatrice ortofrutta', 'Addetto/a alla selezione rifiuti', 'Consulente del lavoro',
+      'Consulente commerciale', 'HR Generalist', 'Addetto/a paghe', 'Impiegato/a ufficio personale', 'Magazziniere', '', null]) {
+      assert.equal(isRecruitingRole(t), false, String(t));
+    }
   });
 });
 

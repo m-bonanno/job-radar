@@ -97,7 +97,7 @@ export function searchText(m: {
 
 /** The workplace's address is known (typed by the user, found on the map, written in the posting), not just the area */
 export const hasAddress = (m: Pick<Match, 'workAddress' | 'workSource'>) => m.workAddress !== null && m.workSource !== 'area';
-/** The posting names the employer (employerOf): not one by a recruiter that keeps it anonymous */
+/** The posting names the employer (employerOf): not one by a recruiter that keeps it anonymous, nor an agency read as it */
 export const namesEmployer = (m: Pick<Match, 'employer'>) => m.employer !== null;
 /** The posting writes the pay (Match.pay is then not estimated from the CCNL) */
 export const writesPay = (m: Pick<Match, 'salary' | 'facts'>) => writtenPay(m) !== null;
@@ -439,11 +439,6 @@ export const mayHideEmployer = (publisher: string | null | undefined, text = '')
 export const HARVEST_POSTINGS = 20;
 
 /**
- * Who hires and who published: the employer named in the posting's text wins over the company field
- * (often a staffing agency or the site that published it); a posting by an intermediary that doesn't
- * name the employer has none, only what the text says about it.
- */
-/**
  * An "employer name" that is really a description ("Azienda attiva nel settore delle forniture", "agenzia di
  * pubbliche relazioni…"): four words or more, none after the first capitalized, no legal form (names have them).
  */
@@ -453,7 +448,31 @@ export function looksLikeDescription(name: string): boolean {
   return !/\b(s\.?r\.?l|s\.?p\.?a|s\.?n\.?c|s\.?a\.?s)\b/i.test(name);
 }
 
-export function employerOf(job: { company: string | null; facts: JobFacts | null }): {
+// The jobs of a staffing agency's own staff, who find and select the candidates (#232): «Recruiter», «Talent
+// acquisition», «HR consultant», «Consulente per il lavoro», «Selezionatore/trice del personale», «Stage in ricerca e
+// selezione». Not a «Recruiting day» for a client, a «selezionatrice» of fruit nor a «consulente del lavoro» (a
+// profession of its own); not the roles a client hires through an agency just as often («HR generalist», «Addetto/a
+// paghe», «Account manager»)
+const RECRUITING_ROLE = new RegExp(`(?:^| )(?:${[
+  'recruiters?', 'recruitment', 'recruiting(?! day)', 'talent acquisition', 'head ?hunters?', 'ricerca e selezione',
+  'selezione (?:del |di )?personale', 'selezionat(?:ore|rice|ori|rici)(?: (?:trice|rice|ore|a|i|e))? (?:del |di )?personale',
+  '(?:hr|risorse umane|recruitment|job|talent|staffing) consultants?',
+  'consulente (?:hr|risorse umane|per il lavoro|(?:di |della |alla |in )?(?:ricerca e )?selezione)',
+].join('|')})(?: |$)`);
+
+/** A title for someone who recruits: the one job a staffing agency publishes for itself */
+export const isRecruitingRole = (title: string | null | undefined) => RECRUITING_ROLE.test(plain(title));
+
+/**
+ * Who hires and who published: the employer named in the posting's text wins over the company field (often a staffing
+ * agency or the site that published it); a posting by an intermediary that doesn't name the employer has none, only
+ * what the text says about it. A staffing agency (isStaffingAgency) hires only its own recruiters: for any other job it
+ * published the posting for a client it doesn't name, even when the AI read it as the employer (#232), so the card
+ * reads «Azienda non indicata · tramite l'agenzia …», «Azienda indicata» leaves it out, its office and website aren't
+ * looked up as the employer's, and the judgement goes as for any agency's posting. Not every name of the Albo snapshot:
+ * CAFs, trade unions, schools and other businesses registered there hire their own staff too.
+ */
+export function employerOf(job: { company: string | null; facts: JobFacts | null; title: string | null }): {
   employer: string | null;
   publisher: string | null;
   employerAbout: string | null;
@@ -462,14 +481,21 @@ export function employerOf(job: { company: string | null; facts: JobFacts | null
   const named = job.facts?.employer?.trim() || null;
   const about = job.facts?.employerAbout?.trim() || null;
   const same = named !== null && company !== null && (plain(company).includes(plain(named)) || plain(named).includes(plain(company)));
+  // An agency hires for itself only a recruiter, and only when the AI didn't say it publishes for someone else
+  const hires = (name: string) => !isStaffingAgency(name) || (job.facts?.intermediary !== true && isRecruitingRole(job.title));
   // A description where the name should be: the employer is not named, only described
   const described = named !== null && !same && looksLikeDescription(named);
   // ...unless the posting is the employer's own (no intermediary): then it is the company that published it
-  if (described && job.facts?.intermediary === false && company) return { employer: company, publisher: null, employerAbout: null };
-  if (named && !described) {
-    return { employer: same ? company : named, publisher: same ? null : company, employerAbout: null };
+  if (described && job.facts?.intermediary === false && company && hires(company)) {
+    return { employer: company, publisher: null, employerAbout: null };
   }
-  if (described || job.facts?.intermediary || isStaffingAgency(company)) {
+  if (named && !described) {
+    const employer = same && company ? company : named;
+    if (hires(employer) && hires(named)) return { employer, publisher: same ? null : company, employerAbout: null };
+    // The agency named as the employer: it is the publisher, of a posting that doesn't name the employer
+    return { employer: null, publisher: same ? company : named, employerAbout: about };
+  }
+  if (described || job.facts?.intermediary || (company !== null && !hires(company))) {
     return { employer: null, publisher: company, employerAbout: about ?? (described ? named : null) };
   }
   return { employer: company, publisher: null, employerAbout: null };

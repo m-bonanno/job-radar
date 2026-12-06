@@ -12,7 +12,8 @@ import { countryOf, postingLanguage, workModeOf } from '../workTags.ts';
 
 const factsOf = (v: SQLOutputValue): JobFacts | null => (typeof v === 'string' ? (JSON.parse(v) as JobFacts) : null);
 const textOf = (v: SQLOutputValue): string | null => (typeof v === 'string' ? v : null);
-const employerIn = (company: SQLOutputValue, facts: SQLOutputValue) => employerOf({ company: textOf(company), facts: factsOf(facts) });
+const employerIn = (title: SQLOutputValue, company: SQLOutputValue, facts: SQLOutputValue) =>
+  employerOf({ title: textOf(title), company: textOf(company), facts: factsOf(facts) });
 
 /**
  * Best known workplace of a match row: typed by the user, the company on the map (one place, not a staffing
@@ -36,10 +37,10 @@ export function workplaceOf(r: Record<string, unknown>): Pick<Match, 'workAddres
 export function registerFunctions(db: DatabaseSync): void {
   db.function('jr_place', { deterministic: true }, (location) => placeName(textOf(location)));
   db.function('jr_search', { deterministic: true }, (title, company, location, facts) => searchText({
-    title: textOf(title) ?? '', company: textOf(company), location: textOf(location), ...employerIn(company, facts),
+    title: textOf(title) ?? '', company: textOf(company), location: textOf(location), ...employerIn(title, company, facts),
   }));
   // The quick filters (and "same score: the posting that names its employer first")
-  db.function('jr_named', { deterministic: true }, (company, facts) => (namesEmployer(employerIn(company, facts)) ? 1 : 0));
+  db.function('jr_named', { deterministic: true }, (title, company, facts) => (namesEmployer(employerIn(title, company, facts)) ? 1 : 0));
   db.function('jr_address', { deterministic: true }, (
     work_lat, work_address, company_found, company_lat, company_address, company, posting_lat, posting_address,
     branch_found, branch_lat, branch_address,
