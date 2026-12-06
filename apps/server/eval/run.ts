@@ -1,5 +1,6 @@
 // npm run eval [-- --repeat 3] [-- --only fit-dental,scam-anon] [-- --model Qwen3.5-9B-Q5_K_M] [-- --save-baseline]
 // npm run eval -- --cloud claude-haiku-5-5   (the AI on the internet, with ANTHROPIC_API_KEY: it costs money)
+// npm run eval -- --cloud deepseek-flash     (DeepSeek, with DEEPSEEK_API_KEY: it costs money too)
 //
 // Scores the invented postings of dataset.ts with the real prompt and model (LLM_BASE_URL, LLM_API_KEY from
 // .env), checks them against the expected answers and compares with eval/baseline.json; also reads the facts of
@@ -43,13 +44,15 @@ type JobFacts = import('../../../shared/types.ts').JobFacts;
 
 const { llmServer, ollamaModels } = await import('../src/llmServer.ts');
 
-// --cloud: a model on the internet, with the key in ANTHROPIC_API_KEY (each run costs money: see the cost at the end).
+// --cloud: a model on the internet, with the key in ANTHROPIC_API_KEY or DEEPSEEK_API_KEY, after its company (each
+// run costs money: see the cost at the end).
 // Its results are compared with its own baseline (baseline-<model>.json) once saved, until then with the local one.
 if (args.cloud) {
   const chosen = cloudModel(args.cloud);
   if (!chosen) throw new Error(`Modello sconosciuto: ${args.cloud} (vedi CLOUD_MODELS in shared/cloudAi.ts)`);
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) throw new Error('Manca ANTHROPIC_API_KEY: la chiave della tua API Anthropic');
+  const variable = chosen.provider === 'deepseek' ? 'DEEPSEEK_API_KEY' : 'ANTHROPIC_API_KEY';
+  const key = process.env[variable];
+  if (!key) throw new Error(`Manca ${variable}: la chiave della tua API ${chosen.provider === 'deepseek' ? 'DeepSeek' : 'Anthropic'}`);
   sendEveryRequestTo({ profileId: 'eval', provider: chosen.provider, model: chosen.id, key });
 } else if (!process.env.LLM_MODEL) {
   // The model: --model, else LLM_MODEL, else the first one the server lists (Ollama's own list for Ollama)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createMatch, db, requeueErrors, resetMatches, setSetting, setUserState, upsertJob } from '../src/db.ts';
-import { CLOUD_REFUSED } from '../src/aiErrors.ts';
+import { CLAUDE_REFUSED, CLOUD_REFUSED } from '../src/aiErrors.ts';
 import { alertRoom, alertSent, retryFailedScores } from '../src/pipeline.ts';
 
 // The daily retry of failed scores and «Rivaluta» (#169), on the scratch database of test/setup.ts
@@ -22,7 +22,7 @@ const status = (jobId: string) =>
   (db.prepare('SELECT status FROM matches WHERE job_id = ? AND profile_id = ?').get(jobId, profile) as { status: string }).status;
 
 describe('failed scores tried again (requeueErrors)', () => {
-  it('only postings still to see or saved, found in the last 21 days, and never a refusal by Claude', () => {
+  it('only postings still to see or saved, found in the last 21 days, and never a refusal by the AI on the internet', () => {
     const fresh = failed('retry-fresh');
     const saved = failed('retry-saved', { state: 'saved' });
     const hidden = failed('retry-hidden', { state: 'hidden' });
@@ -30,11 +30,13 @@ describe('failed scores tried again (requeueErrors)', () => {
     const applied = failed('retry-applied', { state: 'applied' });
     const old = failed('retry-old', { daysAgo: 30 });
     const refused = failed('retry-refused', { error: CLOUD_REFUSED });
+    // As a refusal read when Claude was the only AI on the internet
+    const refusedBefore = failed('retry-refused-claude', { error: CLAUDE_REFUSED });
 
-    requeueErrors(Date.now(), CLOUD_REFUSED);
+    requeueErrors(Date.now(), [CLOUD_REFUSED, CLAUDE_REFUSED]);
     assert.equal(status(fresh), 'pending');
     assert.equal(status(saved), 'pending');
-    for (const id of [hidden, expired, applied, old, refused]) assert.equal(status(id), 'error', id);
+    for (const id of [hidden, expired, applied, old, refused, refusedBefore]) assert.equal(status(id), 'error', id);
     const row = db.prepare('SELECT error, attempts FROM matches WHERE job_id = ? AND profile_id = ?').get(fresh, profile);
     assert.deepEqual({ ...row as object }, { error: null, attempts: 0 });
   });

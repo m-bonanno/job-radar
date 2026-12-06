@@ -11,13 +11,13 @@ export class LlmTransientError extends Error {}
 export class CloudKeyError extends LlmTransientError {}
 
 /**
- * Anthropic refused the request itself (400): the profile waits as for the key, since every posting would likely
- * meet the same, but the posting spends one of its tries, so one that Anthropic never takes ends in an error
+ * The company refused the request itself (400): the profile waits as for the key, since every posting would likely
+ * meet the same, but the posting spends one of its tries, so one that it never takes ends in an error
  */
 export class CloudRequestError extends LlmTransientError {}
 
 /**
- * Anthropic is busy, overloaded or out of reach, even after the SDK's own retries: the profile's work waits a few
+ * The company is busy, overloaded or out of reach, even after its own retries: the profile's work waits a few
  * minutes (cloudAi.ts), and its postings don't spend their tries
  */
 export class CloudBusyError extends LlmTransientError {}
@@ -29,5 +29,5 @@ export class CloudBusyError extends LlmTransientError {}
  */
 export class CloudChangedError extends LlmTransientError {}
 
-// A posting's error when Claude refused to answer about it: in shared/, where the card tells it apart
-export { CLOUD_REFUSED } from '../../../shared/cloudAi.ts';
+// A posting's error when the AI on the internet refused to answer about it: in shared/, where the card tells it apart
+export { CLAUDE_REFUSED, CLOUD_REFUSED } from '../../../shared/cloudAi.ts';

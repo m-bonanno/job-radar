@@ -28,7 +28,7 @@ async function screen(step: FirstStepId, opts: { manage?: boolean; p?: Profile; 
 describe('«Primi passi»', () => {
   it('go through the CV, the AI, the home and Telegram, then say what is left; a member has no AI step', () => {
     assert.deepEqual(firstSteps(true).map((s) => s.id), ['cv', 'model', 'home', 'telegram', 'done']);
-    assert.deepEqual(firstSteps(true, true).map((s) => s.id), ['cv', 'home', 'telegram', 'done'], 'Claude: nothing to download');
+    assert.deepEqual(firstSteps(true, 'anthropic').map((s) => s.id), ['cv', 'home', 'telegram', 'done'], 'Claude: nothing to download');
     assert.deepEqual(firstSteps(false).map((s) => s.id), ['cv', 'home', 'telegram', 'done']);
     const steps = firstSteps(true);
     assert.equal(stepLabel(0, steps), 'Passo 1 di 4');
@@ -90,7 +90,7 @@ describe('the guide and the box', () => {
   it('keep a screen by its step, and a step that left the list goes on to the next one', () => {
     const all = firstSteps(true);
     assert.equal(stepIndex(all, 'telegram'), 3);
-    const cloud = firstSteps(true, true);
+    const cloud = firstSteps(true, 'deepseek');
     assert.equal(cloud[stepIndex(cloud, 'model')]!.id, 'home');
     assert.equal(cloud[stepIndex(cloud, 'done')]!.id, 'done');
   });

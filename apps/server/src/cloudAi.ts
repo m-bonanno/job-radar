@@ -1,16 +1,17 @@
-import { cloudModel, costOf, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
+import { cloudModel, costOf, PROVIDER, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
 import type { CloudAiStatus } from '../../../shared/types.ts';
 import { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
-import { askClaude, claude, type ClaudeAnswer, type ClaudeQuestion } from './claude.ts';
+import { askClaude, claude, type CloudAnswer, type CloudQuestion } from './claude.ts';
+import { askDeepSeek } from './deepseek.ts';
 import {
   addAiUsage, aiUsageOf, householdAiRow, householdGranted, householdGrants, profileAiRow, setProfileAiProblem, type ProfileAiRow,
 } from './db.ts';
 import { open } from './secretBox.ts';
 import { localDay } from './time.ts';
 
-// A profile that chose the AI on the internet (#17): where its AI requests go, whether they can go now, and what
-// they cost. Without a choice a profile uses the AI on this computer and nothing here is involved. Its key is its
-// own, or the household's (#133): set by an admin, for the profiles the admin lets use it.
+// A profile that chose the AI on the internet (#17): where its AI requests go (Claude or DeepSeek, #187), whether
+// they can go now, and what they cost. Without a choice a profile uses the AI on this computer and nothing here is
+// involved. Its key is its own, or the household's (#133): set by an admin, for the profiles the admin lets use it.
 
 /** Where a profile's AI requests go */
 export interface CloudRoute {
@@ -23,17 +24,23 @@ export interface CloudRoute {
 /** After the key, the credit or the model failed, the profile's work waits this long before one more try */
 export const KEY_PAUSE_MS = 30 * 60_000;
 
-/** After Anthropic was busy or out of reach, the profile's work waits this long */
+/** After the company was busy or out of reach, the profile's work waits this long */
 export const BUSY_PAUSE_MS = 5 * 60_000;
 
 const KEY_LOST = 'La chiave salvata non si può leggere su questo computer: inseriscila di nuovo';
 const HOUSEHOLD_KEY_LOST = 'La chiave di casa non si può leggere su questo computer: chi amministra Job Radar la deve inserire di nuovo in Impostazioni';
 
-/** Until when each profile's work waits because Anthropic was busy (in memory: a restart tries again at once) */
+/** Until when each profile's work waits because its company was busy (in memory: a restart tries again at once) */
 const busyUntil = new Map<string, number>();
 
 /** The profile chose the AI on the internet (whether or not it works now) */
 export const usesCloud = (profileId: string): boolean => profileAiRow(profileId) !== undefined;
+
+/** The company of the profile's AI on the internet, as a sentence names it («Anthropic», «DeepSeek») */
+export function cloudCompany(profileId: string): string {
+  const provider = profileAiRow(profileId)?.provider;
+  return provider && provider in PROVIDER ? PROVIDER[provider as CloudProvider].company : "L'AI su internet";
+}
 
 /** The household's key for a provider, when the profile may use it (undefined: none, not allowed, or unreadable) */
 export function householdKeyFor(profileId: string, provider: CloudProvider): string | undefined {
@@ -54,13 +61,13 @@ export function cloudRoute(profileId: string): CloudRoute | undefined {
   return { profileId, provider: row.provider as CloudProvider, model: row.model, key };
 }
 
-/** Anthropic was busy or out of reach for the profile's last request, BUSY_PAUSE_MS ago at most */
+/** The company was busy or out of reach for the profile's last request, BUSY_PAUSE_MS ago at most */
 export const cloudBusy = (profileId: string, at = Date.now()): boolean => (busyUntil.get(profileId) ?? 0) > at;
 
 /**
  * Whether the profile's work can go to its AI on the internet now: not when its key can't be read, nor for
  * KEY_PAUSE_MS after the key, the credit or the model failed (then one more try: the credit may have been topped up),
- * nor for BUSY_PAUSE_MS after Anthropic was busy
+ * nor for BUSY_PAUSE_MS after the company was busy
  */
 export function cloudReady(profileId: string, at = Date.now()): boolean {
   const row = profileAiRow(profileId);
@@ -124,14 +131,16 @@ export function stillSaved(route: CloudRoute): boolean {
 
 /**
  * One answer from the profile's AI on the internet. Every call is counted with its cost, a refused one too. A key,
- * credit, model or request error is kept as the profile's problem (cloudReady() pauses its work), Anthropic busy
+ * credit, model or request error is kept as the profile's problem (cloudReady() pauses its work), the company busy
  * pauses it a few minutes; an answer clears both. What a request with an older key met says nothing about the key
  * saved since, and is not kept.
  */
-export async function askCloud(route: CloudRoute, q: Omit<ClaudeQuestion, 'model'>): Promise<ClaudeAnswer> {
-  let answer: ClaudeAnswer;
+export async function askCloud(route: CloudRoute, q: Omit<CloudQuestion, 'model'>): Promise<CloudAnswer> {
+  let answer: CloudAnswer;
   try {
-    answer = await askClaude(claude.client(route.key), { ...q, model: route.model });
+    answer = route.provider === 'deepseek'
+      ? await askDeepSeek(route.key, { ...q, model: route.model })
+      : await askClaude(claude.client(route.key), { ...q, model: route.model });
   } catch (err) {
     if (stillSaved(route)) {
       if (err instanceof CloudKeyError || err instanceof CloudRequestError) setProfileAiProblem(route.profileId, err.message);
@@ -139,8 +148,10 @@ export async function askCloud(route: CloudRoute, q: Omit<ClaudeQuestion, 'model
     }
     throw err;
   }
-  // A fallback model not in the list (an older Claude) is counted at the chosen model's price
-  const cost = answer.attempts.reduce((sum, a) => sum + costOf(cloudModel(a.model) ? a.model : route.model, a.tokens), 0);
+  // A fallback model not in the list (an older Claude) is counted at the chosen model's price; DeepSeek's at the
+  // price of the hour
+  const at = new Date();
+  const cost = answer.attempts.reduce((sum, a) => sum + costOf(cloudModel(a.model) ? a.model : route.model, a.tokens, at), 0);
   addAiUsage(route.profileId, route.model, answer.tokens, cost);
   busyUntil.delete(route.profileId);
   if (stillSaved(route) && profileAiRow(route.profileId)?.problem) setProfileAiProblem(route.profileId, null);

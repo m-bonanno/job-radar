@@ -7,6 +7,7 @@ import {
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
+import { CLAUDE_REFUSED, CLOUD_REFUSED } from '../../../shared/cloudAi.ts';
 import type { Activity, Match } from '../../../shared/types.ts';
 import { filters, match } from './fixtures.ts';
 
@@ -422,7 +423,9 @@ describe('a posting without a score', () => {
     assert.equal(failed, "L'AI non è riuscita a valutare questo annuncio. Riprovo domani; intanto puoi aprirlo e leggerlo.");
     assert.doesNotMatch(failed, /HTTP|LLM/);
     assert.equal(scoreErrorText({ error: 'x', userState: 'applied' }), "L'AI non è riuscita a valutare questo annuncio. Puoi aprirlo e leggerlo.");
-    // Claude would refuse again: no new try promised
-    assert.match(scoreErrorText({ error: 'Claude non ha voluto rispondere su questo annuncio', userState: 'new' }), /^Claude non ha voluto/);
+    // The AI on the internet would refuse again: no new try promised, the old Claude text too
+    for (const error of [CLOUD_REFUSED, CLAUDE_REFUSED]) {
+      assert.equal(scoreErrorText({ error, userState: 'new' }), "L'AI su internet non ha voluto valutare questo annuncio: puoi aprirlo e leggerlo lo stesso.");
+    }
   });
 });

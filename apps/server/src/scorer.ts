@@ -3,7 +3,7 @@ import {
   ageRange, formatKm, isExcerptText, JOB_ROLES, RATING_REASON_LABEL, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
 import { CloudBusyError, CloudChangedError, CloudKeyError, LlmTransientError } from './aiErrors.ts';
-import { askCloud, cloudBusy, cloudReady, cloudRoute, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
+import { askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
@@ -467,13 +467,13 @@ export const llmIdle = (): boolean => queue.idle;
 
 /**
  * Work for a profile: its AI requests go to the AI the profile chose. When that is the AI on the internet and its
- * key, credit or model failed a little earlier, or Anthropic was busy (cloudAi.ts cloudReady), the work waits
+ * key, credit or model failed a little earlier, or its company was busy (cloudAi.ts cloudReady), the work waits
  * instead, without spending a try (CloudBusyError or CloudKeyError).
  */
 export function withProfileLlm<T>(profileId: string, call: Omit<LlmCall, 'cloud'>, fn: () => Promise<T>): Promise<T> {
   if (usesCloud(profileId) && !cloudReady(profileId)) {
     return Promise.reject(cloudBusy(profileId)
-      ? new CloudBusyError('Anthropic non risponde ora: riprovo tra qualche minuto')
+      ? new CloudBusyError(`${cloudCompany(profileId)} non risponde ora: riprovo tra qualche minuto`)
       : new CloudKeyError("l'AI su internet di questo profilo non funziona ora: vedi Profilo"));
   }
   return withLlm({ ...call, cloud: cloudRoute(profileId) }, fn);
@@ -488,7 +488,7 @@ export async function aiReadyFor(profileId: string): Promise<boolean> {
 export function aiNotReady(profileId: string, manage = true): string {
   if (!usesCloud(profileId)) return manage ? "L'AI non è pronta: controlla in Stato" : "L'AI non è pronta: riprova più tardi, o chiedi a chi gestisce Job Radar";
   return cloudBusy(profileId)
-    ? 'Anthropic non risponde ora: riprova tra qualche minuto'
+    ? `${cloudCompany(profileId)} non risponde ora: riprova tra qualche minuto`
     : "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";
 }
 
@@ -546,6 +546,7 @@ async function completeCloud<T>(route: CloudRoute, request: LlmRequest, priority
       cachePrefix: request.cachePrefix,
       schema: request.response_format.json_schema.schema,
       maxTokens: request.max_tokens,
+      temperature: request.temperature,
     });
     return parseAnswer<T>(answer.text, answer.truncated);
   } finally {

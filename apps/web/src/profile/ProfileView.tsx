@@ -86,7 +86,7 @@ export function ProfileView(props: {
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
-  // The hints say where the CV and the notes go: this computer, or Claude on the internet (#168)
+  // The hints say where the CV and the notes go: this computer, or the AI on the internet chosen (#168)
   const cloud = useCloudAi(profile.id);
   const transit = useContext(TransitContext);
   const saving = useAction(6000);

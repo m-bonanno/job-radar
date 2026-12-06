@@ -71,8 +71,8 @@ export function FirstSteps(props: {
             <ModelSettings />
             <p className="hint">
               Senza una scheda video l&apos;AI su questo computer è lenta: scegli «Leggero» tra gli altri modelli, oppure
-              usa Claude, l&apos;AI di Anthropic su internet, per questo profilo (a pagamento, con una chiave).{' '}
-              <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>Usa Claude su internet</button>
+              usa un&apos;AI su internet per questo profilo, Claude o DeepSeek (a pagamento, con una chiave).{' '}
+              <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>Usa un&apos;AI su internet</button>
             </p>
           </>
         )}

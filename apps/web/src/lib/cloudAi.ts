@@ -1,5 +1,5 @@
 import {
-  ANTHROPIC_KEY, cloudModel, CLOUD_MODELS, monthlyEstimate, POSTINGS_PER_DAY, type CloudKeyFrom, type CloudUsage,
+  cloudModel, modelsOf, monthlyEstimate, POSTINGS_PER_DAY, PROVIDER, type CloudKeyFrom, type CloudProvider, type CloudUsage,
 } from '../../../../shared/cloudAi.ts';
 
 // «Quale AI usa» in Profilo, «AI su internet» in Stato and in Impostazioni: the words and numbers, kept out of the
@@ -14,21 +14,37 @@ export function dollars(n: number): string {
 /** The model's name, or its id when it is no longer in the list */
 export const modelName = (id: string): string => cloudModel(id)?.label ?? id;
 
-/** The models to choose from, each with what a month of scoring costs */
-export const modelOptions = () => CLOUD_MODELS.map((m) => ({
+/** A company's models to choose from, each with what a month of scoring costs */
+export const modelOptions = (provider: CloudProvider) => modelsOf(provider).map((m) => ({
   id: m.id,
   label: `${m.label}: circa ${dollars(monthlyEstimate(m.id))} al mese`,
 }));
 
-/** Said under the model list: what the estimate counts */
-export const ESTIMATE_NOTE = `Stima per ${POSTINGS_PER_DAY} annunci valutati al giorno; dettagli, voti e lettere costano un po' in più. `
-  + 'Il conto vero lo vedi qui sotto e in Stato.';
+/** Said under the model list: what the estimate counts (DeepSeek's price halves at night and on weekends) */
+export function estimateNote(provider: CloudProvider): string {
+  const hours = provider === 'deepseek'
+    ? ' DeepSeek costa la metà il pomeriggio, la sera e nel fine settimana (prezzo pieno la mattina dei giorni feriali e qualche ora di notte): la stima ne tiene conto.'
+    : '';
+  return `Stima per ${POSTINGS_PER_DAY} annunci valutati al giorno; dettagli, voti e lettere costano un po' in più.${hours} `
+    + 'Il conto vero lo vedi qui sotto e in Stato.';
+}
 
-/** A key as typed: null when it looks right (Anthropic checks it before it is saved) */
-export function keyError(typed: string): string | null {
+/** The companies as Profilo offers them, with where they are */
+export const PROVIDER_CHOICE: Record<CloudProvider, string> = {
+  anthropic: 'Claude, di Anthropic (azienda americana)',
+  deepseek: 'DeepSeek (azienda cinese, server in Cina)',
+};
+
+/** Where the CV and the postings go: «ad Anthropic», «a DeepSeek, su server in Cina» */
+export const cloudWhere = (provider: CloudProvider): string =>
+  (provider === 'deepseek' ? `${PROVIDER.deepseek.toCompany}, su server in Cina` : PROVIDER[provider].toCompany);
+
+/** A key as typed: null when it looks right (its company checks it before it is saved) */
+export function keyError(typed: string, provider: CloudProvider): string | null {
   const key = typed.trim();
-  if (!key) return 'Incolla la chiave della tua API Anthropic';
-  if (!ANTHROPIC_KEY.test(key)) return 'Non sembra una chiave Anthropic: inizia con «sk-ant-»';
+  const p = PROVIDER[provider];
+  if (!key) return `Incolla la chiave della tua API ${p.company}`;
+  if (!p.key.test(key)) return `Non sembra una chiave ${p.company}: inizia con «${p.keyStart}»`;
   return null;
 }
 

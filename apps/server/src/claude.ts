@@ -15,8 +15,8 @@ export interface ClaudeClient {
   models: { retrieve(model: string): PromiseLike<unknown> };
 }
 
-/** One question, as the scorer asks it */
-export interface ClaudeQuestion {
+/** One question, as the scorer asks it, to Claude or to DeepSeek (deepseek.ts) */
+export interface CloudQuestion {
   model: string;
   system: string;
   user: string;
@@ -26,9 +26,11 @@ export interface ClaudeQuestion {
   schema: object;
   /** Room for the answer itself, as for the local model */
   maxTokens: number;
+  /** The scorer's sampling temperature: DeepSeek's only (the newer Claude models take only their defaults) */
+  temperature?: number;
 }
 
-export interface ClaudeAnswer {
+export interface CloudAnswer {
   /** The JSON text ('' when cut off) */
   text: string;
   /** It stopped at max_tokens */
@@ -75,7 +77,7 @@ export function claudeSchema(schema: unknown): unknown {
 }
 
 /** The request for one question (no temperature or seed: the newer models take only their defaults) */
-export function claudeRequest(q: ClaudeQuestion): CreateParams {
+export function claudeRequest(q: CloudQuestion): CreateParams {
   const how = HOW[q.model] ?? { room: 4000, fallback: false };
   const cache = { type: 'ephemeral' } as const;
   const split = q.cachePrefix && q.cachePrefix > 0 && q.cachePrefix < q.user.length ? q.cachePrefix : 0;
@@ -145,14 +147,14 @@ const tokensOf = (u: Usage): TokenCount => ({
  * The attempts of a request: after a fallback, usage.iterations lists each (the declined one counted too, so the
  * cost shown is never less than the bill); otherwise the top-level usage, of the model that answered
  */
-function attemptsOf(message: ClaudeMessage): ClaudeAnswer['attempts'] {
+function attemptsOf(message: ClaudeMessage): CloudAnswer['attempts'] {
   const iterations = message.usage.iterations;
   if (iterations?.length) return iterations.map((i) => ({ model: ('model' in i ? i.model : null) ?? message.model, tokens: tokensOf(i) }));
   return [{ model: message.model, tokens: tokensOf(message.usage) }];
 }
 
 /** One answer from Claude; errors come out as claudeError() says */
-export async function askClaude(client: ClaudeClient, q: ClaudeQuestion): Promise<ClaudeAnswer> {
+export async function askClaude(client: ClaudeClient, q: CloudQuestion): Promise<CloudAnswer> {
   let message: ClaudeMessage;
   try {
     message = await client.beta.messages.create(claudeRequest(q));

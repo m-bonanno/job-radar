@@ -21,7 +21,7 @@ import { filterJob } from './filters.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
-import { CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
+import { CLAUDE_REFUSED, CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
 import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
 import { cloudReady, cloudRoute, usesCloud } from './cloudAi.ts';
 import { currentModel } from './models.ts';
@@ -335,7 +335,7 @@ export function retryFailedScores(at = new Date()): number {
   const day = localDay(at);
   if (getSetting(RETRIED_ON) === day) return 0;
   setSetting(RETRIED_ON, day);
-  return requeueErrors(at.getTime(), CLOUD_REFUSED);
+  return requeueErrors(at.getTime(), [CLOUD_REFUSED, CLAUDE_REFUSED]);
 }
 
 /** Each source's pending timer, so a changed interval can set it again */
@@ -556,7 +556,7 @@ export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    // The profile's AI on the internet can't work now (its key, its credit, Anthropic busy) or changed meanwhile: the
+    // The profile's AI on the internet can't work now (its key, its credit, its company busy) or changed meanwhile: the
     // posting waits without spending a try (a paused profile, cloudAi.ts; a changed one goes with its new choice)
     if (err instanceof CloudKeyError || err instanceof CloudBusyError || err instanceof CloudChangedError) {
       log(`[scorer] ${job.id}: ${message} (waiting for the AI on the internet)`);

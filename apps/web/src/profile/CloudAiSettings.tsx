@@ -1,15 +1,15 @@
 import { useEffect, useId, useState } from 'react';
-import { DEFAULT_CLOUD_MODEL } from '../../../../shared/cloudAi.ts';
+import { CLOUD_PROVIDERS, defaultModelOf, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { cloudAiChanged } from '../hooks/useCloudAi.ts';
-import { ESTIMATE_NOTE, keyError, keyText, modelName, modelOptions, usageLine } from '../lib/cloudAi.ts';
+import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, PROVIDER_CHOICE, usageLine } from '../lib/cloudAi.ts';
 
 /**
- * Profilo, «Quale AI usa»: the AI on this computer (the default) or Claude on the internet, with the person's own key
- * or the household's when an admin lets the profile use it, after a warning that the CV and the postings go to
- * Anthropic. Saved on its own, apart from «Salva».
+ * Profilo, «Quale AI usa»: the AI on this computer (the default) or one on the internet, Claude or DeepSeek (#187),
+ * with the person's own key or the household's (Anthropic's) when an admin lets the profile use it, after a warning
+ * that the CV and the postings go to that company. Saved on its own, apart from «Salva».
  */
 export function CloudAiSettings({ profileId, name }: { profileId: string; name: string }) {
   const [view, setView] = useState<ProfileAi>();
@@ -27,12 +27,18 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   }, [profileId]);
   // The privacy hints elsewhere in Profilo follow the choice at once
   useEffect(() => {
-    if (view) cloudAiChanged(profileId, view.cloud !== null);
+    if (view) cloudAiChanged(profileId, view.cloud?.provider ?? false);
   }, [view, profileId]);
 
-  // The form: to turn it on (the warning, a model, a key) or to change the key
+  // The form: to turn it on or move to the other company (the warning, a model, a key), or to change the key
   const [form, setForm] = useState<null | 'on' | 'key'>(null);
-  const [model, setModel] = useState(DEFAULT_CLOUD_MODEL);
+  const [provider, setProvider] = useState<CloudProvider>('anthropic');
+  const [model, setModel] = useState(defaultModelOf('anthropic'));
+  const pick = (p: CloudProvider) => {
+    setProvider(p);
+    setModel(defaultModelOf(p));
+    setUnderstood(false);
+  };
   // Turning it on: with the household's key (when there is one for this profile) or a key of one's own
   const [withHousehold, setWithHousehold] = useState(true);
   const [key, setKey] = useState('');
@@ -41,20 +47,22 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   // From one's own key to the household's: the own key is deleted, so it is asked first
   const [confirmHousehold, setConfirmHousehold] = useState(false);
   const action = useAction(8000);
-  const ids = { model: useId(), key: useId(), warning: useId(), whose: useId() };
-  const typedError = key ? keyError(key) : null;
+  const ids = { model: useId(), key: useId(), warning: useId(), whose: useId(), which: useId() };
+  // The company the key is for: the one being chosen, or the one in use when only the key changes
+  const keyFor: CloudProvider = form === 'key' ? view?.cloud?.provider ?? provider : provider;
+  const typedError = key ? keyError(key, keyFor) : null;
 
   const close = () => {
     setForm(null);
     setKey('');
     setUnderstood(false);
   };
-  /** Claude with a model, and a key of one's own or the household's (neither: the key stays, the model changes) */
-  const choose = (chosen: string, how?: { key: string } | 'household') => action.run(async () => {
-    const turningOn = !view?.cloud;
+  /** A company's model, and a key of one's own or the household's (neither: the key stays, the model changes) */
+  const choose = (company: CloudProvider, chosen: string, how?: { key: string } | 'household') => action.run(async () => {
+    const turningOn = !view?.cloud || view.cloud.provider !== company;
     const wasHousehold = view?.cloud?.keyFrom === 'household';
     const next = await api.chooseCloudAi(profileId, {
-      provider: 'anthropic', model: chosen, ...(how === 'household' ? { household: true } : how ? { key: how.key.trim() } : {}),
+      provider: company, model: chosen, ...(how === 'household' ? { household: true } : how ? { key: how.key.trim() } : {}),
     });
     setView(next);
     close();
@@ -70,8 +78,12 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   if (!view) return <p className="hint">Caricamento…</p>;
   const cloud = view.cloud;
   const ownKey = cloud?.keyFrom !== 'household';
+  // The household's key is Anthropic's: offered only with Claude
+  const householdOffered = view.household && provider === 'anthropic';
   // Turning it on with the household's key: no key to paste
-  const household = form === 'on' && view.household && withHousehold;
+  const household = form === 'on' && householdOffered && withHousehold;
+  const company = PROVIDER[provider];
+  const other = CLOUD_PROVIDERS.find((p) => p !== cloud?.provider) ?? 'anthropic';
 
   return (
     <div className="field cloud-ai">
@@ -83,8 +95,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
       ) : (
         <>
           <small className="hint">
-            {modelName(cloud.model)} su internet (Anthropic), {keyText(cloud)}. Il CV e gli annunci di {name} vanno ad
-            Anthropic. {usageLine(view.usage.month, view.usage.total)}
+            {modelName(cloud.model)} su internet ({PROVIDER[cloud.provider].company}), {keyText(cloud)}. Il CV e gli
+            annunci di {name} vanno {cloudWhere(cloud.provider)}. {usageLine(view.usage.month, view.usage.total)}
           </small>
           {cloud.problem && <p className="hint bad" role="alert">{cloud.problem}</p>}
         </>
@@ -93,16 +105,24 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
       {form === null && !confirmOff && !confirmHousehold && (
         <div className="add-row">
           {!cloud ? (
-            <button type="button" className="btn" onClick={() => setForm('on')}>Usa un&apos;AI su internet…</button>
+            <button type="button" className="btn" onClick={() => {
+              pick('anthropic');
+              setForm('on');
+            }}>Usa un&apos;AI su internet…</button>
           ) : (
             <>
-              <select aria-label="Modello" value={cloud.model} disabled={action.busy} onChange={(e) => choose(e.target.value)}>
-                {modelOptions().map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              <select aria-label="Modello" value={cloud.model} disabled={action.busy}
+                onChange={(e) => choose(cloud.provider, e.target.value)}>
+                {modelOptions(cloud.provider).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
-              {ownKey && view.household && (
+              {ownKey && view.household && cloud.provider === 'anthropic' && (
                 <button type="button" className="btn" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</button>
               )}
               <button type="button" className="btn" onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</button>
+              <button type="button" className="btn" onClick={() => {
+                pick(other);
+                setForm('on');
+              }}>Passa a {PROVIDER[other].ai}…</button>
               <button type="button" className="btn" onClick={() => setConfirmOff(true)}>Torna all&apos;AI di questo computer</button>
             </>
           )}
@@ -114,7 +134,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
           <span>Usare la chiave di casa? La tua chiave viene cancellata da questo computer.</span>
           <button type="button" className="btn primary" disabled={action.busy} onClick={() => {
             setConfirmHousehold(false);
-            choose(cloud.model, 'household');
+            choose(cloud.provider, cloud.model, 'household');
           }}>Sì, usa la chiave di casa</button>
           <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmHousehold(false)}>Annulla</button>
         </div>
@@ -139,17 +159,38 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
       {form !== null && (
         <form className="stack cloud-ai-form" onSubmit={(e) => {
           e.preventDefault();
-          if (household) choose(model, 'household');
-          else if (!typedError && key) choose(form === 'on' ? model : cloud?.model ?? model, { key });
+          if (household) choose(provider, model, 'household');
+          else if (!typedError && key) {
+            if (form === 'on') choose(provider, model, { key });
+            else if (cloud) choose(cloud.provider, cloud.model, { key });
+          }
         }}>
           {form === 'on' && (
             <>
+              <fieldset className="field">
+                <legend>Quale AI su internet</legend>
+                {CLOUD_PROVIDERS.map((p) => (
+                  <label className="check" key={p}>
+                    <input type="radio" name={ids.which} checked={provider === p} onChange={() => pick(p)} />
+                    {PROVIDER_CHOICE[p]}
+                  </label>
+                ))}
+              </fieldset>
               <div className="caution" id={ids.warning}>
                 <p>
-                  Di solito Job Radar usa l&apos;AI di questo computer, e il CV e gli annunci restano qui. Con un&apos;AI su
-                  internet, per questo profilo <strong>il CV di {name}, le note del profilo e gli annunci vengono mandati ad
-                  Anthropic</strong>, l&apos;azienda che fa Claude, che li elabora sui suoi server.
+                  Di solito Job Radar usa l&apos;AI di questo computer, e il CV e gli annunci restano qui. Con {company.ai},
+                  per questo profilo <strong>il CV di {name}, le note del profilo e gli annunci vengono mandati{' '}
+                  {company.toCompany}</strong>
+                  {provider === 'deepseek' ? ", un'azienda cinese, che li elabora e li conserva " : ", l'azienda che fa Claude, che li elabora "}
+                  {company.servers}.
                 </p>
+                {provider === 'deepseek' && (
+                  <p>
+                    Nel gennaio 2025 il Garante per la protezione dei dati personali ha ordinato a DeepSeek di non trattare
+                    più i dati delle persone in Italia, perché non aveva spiegato quali dati raccoglie, perché e dove li
+                    conserva; per quanto se ne sa, la questione non è chiusa. Sceglila solo se per {name} va bene così.
+                  </p>
+                )}
                 {household ? (
                   <p>
                     Le richieste si pagano con la chiave di casa, messa da chi amministra Job Radar con il suo credito: anche chi
@@ -158,14 +199,14 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                   </p>
                 ) : (
                   <p>
-                    Le richieste si pagano con una chiave tua, creata nella{' '}
-                    <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console di Anthropic</a>{' '}
+                    Le richieste si pagano con una chiave tua, creata{' '}
+                    <a href={company.keyUrl} target="_blank" rel="noreferrer">{company.inConsole}</a>{' '}
                     con il credito che ci metti. La chiave resta su questo computer, protetta. Puoi tornare all&apos;AI di questo
                     computer quando vuoi: la chiave viene cancellata.
                   </p>
                 )}
               </div>
-              {view.household && (
+              {householdOffered && (
                 <fieldset className="field" aria-describedby={ids.whose}>
                   <legend>Con quale chiave</legend>
                   <small className="hint" id={ids.whose}>Chi amministra Job Radar ha messo una chiave di casa e la concede a questo profilo.</small>
@@ -182,16 +223,18 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
               <label className="field" htmlFor={ids.model}>
                 <span>Modello</span>
                 <select id={ids.model} value={model} onChange={(e) => setModel(e.target.value)}>
-                  {modelOptions().map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                  {modelOptions(provider).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </select>
-                <small className="hint">{ESTIMATE_NOTE}</small>
+                <small className="hint">{estimateNote(provider)}</small>
               </label>
             </>
           )}
           {!household && (
             <label className="field" htmlFor={ids.key}>
-              <span>{form === 'on' ? 'Chiave API di Anthropic' : ownKey ? 'Nuova chiave API di Anthropic' : 'La tua chiave API di Anthropic'}</span>
-              <input id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={key}
+              <span>
+                {form === 'on' ? 'Chiave API di ' : ownKey ? 'Nuova chiave API di ' : 'La tua chiave API di '}{PROVIDER[keyFor].company}
+              </span>
+              <input id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${PROVIDER[keyFor].keyStart}…`} value={key}
                 onChange={(e) => setKey(e.target.value)} aria-invalid={typedError ? true : undefined} />
               {typedError && <small className="hint bad">{typedError}</small>}
             </label>
@@ -199,13 +242,13 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
           {form === 'on' && (
             <label className="check">
               <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} aria-describedby={ids.warning} />
-              Ho capito: il CV di {name} e gli annunci vanno ad Anthropic
+              Ho capito: il CV di {name} e gli annunci vanno {cloudWhere(provider)}
             </label>
           )}
           <div className="add-row">
             <button type="submit" className="btn primary"
               disabled={action.busy || (!household && (!key || typedError !== null)) || (form === 'on' && !understood)}>
-              {action.busy ? 'Controllo la chiave…' : form === 'on' ? 'Usa Claude' : ownKey ? 'Cambia chiave' : 'Usa la tua chiave'}
+              {action.busy ? 'Controllo la chiave…' : form === 'on' ? `Usa ${company.ai}` : ownKey ? 'Cambia chiave' : 'Usa la tua chiave'}
             </button>
             <button type="button" className="btn ghost" disabled={action.busy} onClick={close}>Annulla</button>
           </div>

@@ -51,10 +51,11 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 
 ## The AI on the internet (optional, per profile)
 
-A profile can use Claude instead of the local AI («Quale AI usa» in Profilo → Avanzate; what leaves the computer:
-[Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the recommended choice. The key
-is the person's own, or the household's (Impostazioni → «AI su internet», #133) while an admin lets the profile use
-it: `keyOf` in `cloudAi.ts` picks it for each request.
+A profile can use Claude or DeepSeek (#187) instead of the local AI («Quale AI usa» in Profilo → Avanzate; what
+leaves the computer: [Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the
+recommended choice. The key is the person's own, or for Claude the household's (Impostazioni → «AI su internet»,
+#133) while an admin lets the profile use it: `keyOf` in `cloudAi.ts` picks it for each request, and `askCloud`
+sends it to the profile's company.
 
 - **What goes there:** everything done for that profile (`withProfileLlm` in `scorer.ts`): the scoring and what it
   reads first (the posting's details, the workplace, the employer's summary), the ratings' summary and the taste
@@ -67,6 +68,14 @@ it: `keyOf` in `cloudAi.ts` picks it for each request.
   cache. No temperature or seed. Sonnet and Haiku answer without a reasoning pass, like the local model; Opus always
   reasons, at the lowest effort, with 4,000 tokens more room. Opus and Sonnet ask for Anthropic's server-side
   fallback (`fallbacks: "default"`), so a request their safety check declines is answered by another model.
+- **DeepSeek** (`deepseek.ts`, its OpenAI-format API with `fetch`, no SDK): the same prompts, with the JSON schema
+  written at the end of the instructions, since its JSON mode holds the answer to valid JSON but not to a schema. An
+  answer that doesn't fit the schema (`fitsSchema`: types, enums, required properties, without limits) counts as
+  malformed, so the scorer asks once more, a little warmer. No reasoning pass; its cache is automatic (the
+  instructions, profile and CV come first). Busy (429, 5xx, no connection) is tried twice more, after 1 and 3 s, like
+  the Anthropic SDK; 401, 402 (credit finished), 403 and an unknown model are key errors, another 400 or 422 a refused
+  request, and its content filter a refusal, with the same pauses as Claude's below. The key is checked with its free
+  model list.
 - **Its own queue**, two requests at a time: it never takes the local server's slots.
 - **Failures** (`claudeError` in `claude.ts`): busy, overloaded, rate limited or offline, after the SDK's own two
   retries, pauses the profile's postings for 5 minutes. A key, credit, monthly spending limit or model error pauses
@@ -79,10 +88,13 @@ it: `keyOf` in `cloudAi.ts` picks it for each request.
   unreadable for the other profiles. When a fallback model answered, each
   attempt is counted at its own model's price (one not in the list at the chosen model's).
 - **Models and prices** (`shared/cloudAi.ts`): Claude Haiku 5.5 (the default), Sonnet 5.5 and Opus 5.5, with
-  Anthropic's list prices. Profilo shows a month's estimate (60 postings a day, scoring only); each call's tokens and
+  Anthropic's list prices; DeepSeek V4.1 Flash (its default) and V4 Pro, at DeepSeek's prices, half outside its peak
+  hours (01:00-04:00 and 06:00-10:00 UTC, Monday to Friday: `peakHour`), so each call is counted at the price of its
+  hour and the month's estimate spreads the postings over the week. Profilo shows a month's estimate (60 postings a day, scoring only); each call's tokens and
   cost are counted in `ai_usage`. Which models are offered, and the default, follow the eval: on 4 Dec 2026 Haiku
   matched the local model's baseline on every quality metric (roles and the reasons' wording a little better), for
   about $0.02 a run of 92 requests. Sonnet and Opus weren't run: Haiku left nothing for them to improve on.
+  DeepSeek's models are offered before their eval, which is still to run (`--cloud deepseek-flash`).
 
 ## What is judged
 
@@ -252,6 +264,7 @@ npm run eval -- --repeat 3                 # each item three times (spread)
 npm run eval -- --model Qwen3.5-9B-Q5_K_M  # another model
 npm run eval -- --save-baseline            # the new results become the reference
 npm run eval -- --cloud claude-haiku-5-5   # a model on the internet, with ANTHROPIC_API_KEY (it costs money)
+npm run eval -- --cloud deepseek-flash     # a DeepSeek model, with DEEPSEEK_API_KEY (it costs money)
 ```
 
 With `--cloud` every request goes to that model; the run ends with how many requests it made and what they cost.

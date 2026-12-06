@@ -123,8 +123,9 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
 | `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
 | `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
-| `cloudAi.ts` | A profile's AI on the internet: where its requests go, whether they can go now (paused after a key error), the calls and their cost |
+| `cloudAi.ts` | A profile's AI on the internet (Claude or DeepSeek): where its requests go, whether they can go now (paused after a key error), the calls and their cost |
 | `claude.ts` | Claude through the official `@anthropic-ai/sdk`: the request (structured outputs, prompt cache, no reasoning pass where it can), its answer and errors, the key check |
+| `deepseek.ts` | DeepSeek through its OpenAI-format API with `fetch`: the request (JSON mode, the schema in the instructions, no reasoning pass), the answer checked against the schema, errors and retries, the key check |
 | `aiErrors.ts` | The AI's errors: passing (`LlmTransientError`) and the key's (`CloudKeyError`) |
 | `plainError.ts` | A failed action in plain words for the reply (`failure`, `telegramPlain`), the error as it came in `detail` |
 | `secretBox.ts` | Secrets sealed in the database (AES-256-GCM) by a key file in `private/` |
@@ -175,7 +176,7 @@ the demo on invented data.
 | `main.tsx`, `App.tsx` | Start, theme before the first paint; the page, its tabs and the screenshot view |
 | `api.ts` | `api('METHOD /path', …)`: every call by its key in `ApiRoutes` |
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
-| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useCloudAi` (whether a profile uses Claude on the internet, for the privacy hints) |
+| `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useCloudAi` (whether a profile uses an AI on the internet, for the privacy hints) |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, adding a posting |
 | `profile/` | Profilo: «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, Telegram (the one-time link to the bot, with its QR code: `TelegramLink.tsx`), which AI it uses |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu («Il tuo PIN», «Esci») |
