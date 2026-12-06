@@ -11,7 +11,7 @@ import { transitImportProgress } from './transit/feedImport.ts';
 import type { Activity, JobFacts } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance } from './geo.ts';
-import { storedDistance } from './workplace.ts';
+import { distancesFor, storedDistance } from './workplace.ts';
 import { COMPANY_WINDOW_DAYS, employerOf, HARVEST_POSTINGS, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
 import { harvesting, judgeJob } from './judge.ts';
@@ -22,9 +22,9 @@ import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } fro
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
 import { CLAUDE_REFUSED, CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
-import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withProfileLlm } from './scorer.ts';
+import { isExcerpt, LlmTransientError, llmHealthy, llmIdle, onCloud, PROMPT_VERSION, withoutAi, withProfileLlm } from './scorer.ts';
 import { cloudReady, cloudRoute, usesCloud } from './cloudAi.ts';
-import { currentModel } from './models.ts';
+import { aiSetup, currentModel } from './models.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
@@ -64,8 +64,12 @@ export async function pollSource(source: Source): Promise<void> {
   const tellGrown = (profileId: string) => {
     if (grown.delete(profileId)) broadcast('jobs', { profileId });
   };
+  // The new postings of the profiles with no AI at all (#225), which nothing scores: their distance is worked out
+  // after the run, in the background
+  const unscored = new Map<string, string[]>();
 
   try {
+    const noAi = new Set(withoutAi(listProfiles().map((p) => p.id), await aiSetup()));
     outer: for (const profile of listProfiles()) {
       const tracks = [...profile.tracks].sort((a, b) => a.priority - b.priority);
       const queries = source.combineQueries
@@ -95,7 +99,11 @@ export async function pollSource(source: Source): Promise<void> {
             if (isNew) fresh++;
             // A duplicate counts for its twin: the twin may not have a match for this profile yet
             const job = row.duplicate_of ? getJob(row.duplicate_of) : row;
-            if (job && createMatch(job.id, profile.id, query, filterJob(job, profile))) created++;
+            if (!job) continue;
+            const filter = filterJob(job, profile);
+            if (!createMatch(job.id, profile.id, query, filter)) continue;
+            created++;
+            if (!filter && noAi.has(profile.id)) unscored.set(profile.id, [...(unscored.get(profile.id) ?? []), job.id]);
           }
           if (created) grown.add(profile.id);
         } catch (err) {
@@ -117,6 +125,7 @@ export async function pollSource(source: Source): Promise<void> {
     log(`[${source.id}] found ${found}, new ${fresh}${errors.length ? `, ${errors.length} errors (${okSearches} searches answered)` : ''}`);
     broadcast('status', {});
     wakeScorer();
+    for (const [profileId, jobIds] of unscored) void distancesFor(profileId, jobIds);
   }
 }
 
