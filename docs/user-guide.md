@@ -328,7 +328,8 @@ posting is listed and sent once).
   is stopped.
 - **Technical problems** (a source or the AI not working, backups, disk space) go to a chat of their own, «Avvisi
   tecnici a» in Impostazioni → Telegram, usually the private chat with the bot of whoever installed it; without one
-  they show only on Stato. The channel with the postings hears only when alerts stop: «Il radar è fermo da 26 ore:
+  they show only on Stato. The channel with the postings hears only when alerts stop (not while the AI is still to
+  install: there were no alerts yet): «Il radar è fermo da 26 ore:
   chi l'ha installato è stato avvisato.»
 - **«Manda su Telegram»** in a card's Dettagli sends that posting now; it shows only when the profile can get
   messages (a bot, and its chat or the channel). A card already sent has a small arrow, «Arrivato su Telegram».

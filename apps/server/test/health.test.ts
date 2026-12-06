@@ -120,6 +120,13 @@ describe('alerts stopped, for the job seeker', () => {
     assert.equal(stoppedSince(both, rows(ago(1)), now - HOUR, now, now - 5 * HOUR), null);
     assert.equal(stoppedSince(both, rows(ago(1)), now - 3 * HOUR, now, now - 5 * HOUR), now - 3 * HOUR);
   });
+
+  it('not for an AI still to install: there were no alerts to stop (#225)', () => {
+    assert.equal(stoppedSince(both, rows(ago(1)), now - 30 * HOUR, now, now - 5 * HOUR, 'no-model'), null);
+    assert.equal(stoppedSince(both, rows(ago(1)), now - 30 * HOUR, now, now - 5 * HOUR, 'no-ollama'), null);
+    // The sources still count
+    assert.equal(stoppedSince(both, rows(ago(26)), now - 30 * HOUR, now, now - 5 * HOUR, 'no-model'), now - 26 * HOUR);
+  });
 });
 
 describe('source timers', () => {
