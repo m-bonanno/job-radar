@@ -95,7 +95,7 @@ describe('the API', () => {
     assert.equal(r.statusCode, 200);
     const status = r.json<Status>();
     assert.equal(status.llm.healthy, false);
-    assert.deepEqual(status.sources.map((s) => s.id).sort(), ['adzuna', 'freehire', 'jooble', 'linkedin']);
+    assert.deepEqual(status.sources.map((s) => s.id).sort(), ['adzuna', 'cliclavoro', 'freehire', 'jooble', 'linkedin']);
     assert.deepEqual(status.lanUrls, []);
   });
 

@@ -278,6 +278,7 @@ export function SettingsView(props: {
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
   const freehire = useAction(6000);
+  const cliclavoro = useAction(6000);
   const linkedin = useAction(6000);
   const braveMonths = useAction(6000);
   const braveId = useId();
@@ -326,6 +327,27 @@ export function SettingsView(props: {
             Cerca su freehire
           </label>
           <StatusText msg={freehire.msg} />
+        </div>
+        <div className="field">
+          <span>ClicLavoro Veneto</span>
+          <small className="hint">
+            Le offerte dei Centri per l&apos;Impiego del Veneto, dal portale della Regione: senza chiave, per uso personale
+            citando la fonte (<a href="https://www.cliclavoroveneto.it/note-legali" target="_blank" rel="noreferrer">note
+            legali</a>). Cerca solo per i profili che abitano in Veneto o vicino. Per candidarti serve entrare nel portale
+            (SPID).
+          </small>
+          <label className="check">
+            <input type="checkbox" checked={settings.cliclavoro.enabled} disabled={cliclavoro.busy}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                void cliclavoro.run(async () => {
+                  await update({ cliclavoroEnabled: enabled });
+                  return enabled ? 'ClicLavoro Veneto attivato.' : 'ClicLavoro Veneto spento.';
+                });
+              }} />
+            Cerca su ClicLavoro Veneto
+          </label>
+          <StatusText msg={cliclavoro.msg} />
         </div>
         <SecretField label="Chiave Jooble (facoltativa)"
           inputs={[{ label: 'Chiave Jooble', placeholder: 'Incolla la chiave', source: settings.jooble.source }]}

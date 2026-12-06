@@ -308,7 +308,7 @@ set in Impostazioni: a value set in the app wins over `.env`, and clearing it in
 | `JOOBLE_API_KEY`, `JOOBLE_HOST` | Jooble's free key and its country host (`it.jooble.org`) |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna's free keys (optional; on when both are set) |
 | `BRAVE_API_KEY` | Brave Search, to look employers up on the web (optional) |
-| `LINKEDIN_ENABLED`, `FREEHIRE_ENABLED` | Sources switched on or off (LinkedIn off, freehire on by default; Impostazioni wins) |
+| `LINKEDIN_ENABLED`, `FREEHIRE_ENABLED`, `CLICLAVORO_ENABLED` | Sources switched on or off (LinkedIn and ClicLavoro Veneto off, freehire on by default; Impostazioni wins) |
 | `POLL_MINUTES`, `JOOBLE_POLL_MINUTES`, `LINKEDIN_POLL_MINUTES` | How often the sources are searched ([Sources](sources.md)) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PARALLEL` | The AI server: address (Ollama is recognised by itself), model name (for servers other than llama.cpp and Ollama), key, requests at a time |
 | `LLM_PROFILE`, `LLM_MODELS_DIR` | Which AI container `start.sh` starts, and where models are kept |

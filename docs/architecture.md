@@ -4,7 +4,7 @@ How Job Radar is put together: the pipeline a posting goes through, the backgrou
 map of the code. For the tables see [Data model](data-model.md), for the calls between page and server [API](api.md).
 
 ```
-sources (Jooble, freehire, Adzuna and LinkedIn APIs or pages, jobs added by hand)
+sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages, jobs added by hand)
         │  polled, deduplicated
         ▼
    SQLite database ──► rule filters (areas, words to avoid, remote abroad)
@@ -62,7 +62,7 @@ then:
 
 | Loop | Where | How often |
 |---|---|---|
-| Source polling | `startPolling` (`pipeline.ts`) | Per source: freehire hourly (`POLL_MINUTES`), Jooble every 4 hours (`JOOBLE_POLL_MINUTES`), LinkedIn hourly at most, Adzuna as its free limit allows or the slider says. Resumes from the last run after a restart; sources start staggered. A new profile is searched at once (`pollForNewProfile`); a run with no profile yet isn't recorded, so it doesn't put the first search off |
+| Source polling | `startPolling` (`pipeline.ts`) | Per source: freehire hourly (`POLL_MINUTES`), Jooble every 4 hours (`JOOBLE_POLL_MINUTES`), LinkedIn hourly at most, ClicLavoro Veneto every 6 hours, Adzuna as its free limit allows or the slider says. Resumes from the last run after a restart; sources start staggered. A new profile is searched at once (`pollForNewProfile`); a run with no profile yet isn't recorded, so it doesn't put the first search off |
 | Scorer | `runScorer` (`pipeline.ts`) | Continuously: the next pending match; idle, it reads the facts of older jobs, then sleeps a minute; with the AI down, checks every 30 s |
 | Failed alerts and the hourly «Altri N» message | `sweepAlerts` (`pipeline.ts`) | Every 5 minutes |
 | Daily maintenance | `startPruning` (`pipeline.ts`) | Checked hourly: daily backup of the database and profiles, clean-up of old rows, deleted profiles after 30 days; once a day, another try for the failed scores of recent postings still to see or saved (`retryFailedScores`) |
@@ -146,7 +146,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home) |
 | `placeReports.ts` | «Posizione sbagliata?» reports with what the app used, and Stato's numbers on distances ([Transit](transit.md#when-a-place-is-wrong)) |
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing; the Mobility Database's catalogue (`feeds.ts`) and the chosen feeds' import and weekly check (`feedImport.ts`) ([Transit](transit.md)) |
-| `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
+| `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `cliclavoro.ts` (+ `cliclavoro-map.ts`), `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |
 | `expiry.ts` | Postings no longer open: freehire asked once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
 | `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day, Stato's «Aggiornamenti» with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |

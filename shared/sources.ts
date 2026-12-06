@@ -23,6 +23,10 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
     attribution: { text: 'Annunci forniti da Adzuna', url: 'https://www.adzuna.it' },
   },
   linkedin: { id: 'linkedin', label: 'LinkedIn', terms: 'https://www.linkedin.com/legal/user-agreement' },
+  cliclavoro: {
+    id: 'cliclavoro', label: 'ClicLavoro Veneto', terms: 'https://www.cliclavoroveneto.it/note-legali',
+    attribution: { text: 'Fonte: Regione del Veneto, www.cliclavoroveneto.it', url: 'https://www.cliclavoroveneto.it' },
+  },
   manual: { id: 'manual', label: 'Aggiunto da te' },
 };
 

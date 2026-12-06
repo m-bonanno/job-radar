@@ -560,10 +560,10 @@ export function followUpDue(app: Application | null, days: number, now = Date.no
 /**
  * Is the stored description only part of the posting? Jooble gives a snippet, freehire's preview (before its
  * agent search) cuts the text at about 1000 characters, Adzuna's API at 500 (ending with «…»); a very short text
- * from another source is a snippet too.
+ * from another source is a snippet too. ClicLavoro Veneto's is the whole offer, read from its page, however short.
  */
 export function isExcerptText(source: string, length: number): boolean {
-  if (source === 'manual') return false;
+  if (source === 'manual' || source === 'cliclavoro') return false;
   if (source === 'jooble') return true;
   if (source === 'freehire') return length >= 850;
   if (source === 'adzuna') return length >= 450;
