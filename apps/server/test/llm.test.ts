@@ -155,4 +155,30 @@ describe('asking again after a bad answer', () => {
     assert.match(asked[1]!.messages[1]!.content,
       /\nShifts and weekends: not stated \(only what Notes exclude is a problem; night work means 22:00-06:00\)\n/);
   });
+
+  it('tells the AI how the job is done, as the card\'s tag does', async () => {
+    const job = (r: Partial<JobRow>) => ({
+      id: 'j', source: 'freehire', source_id: 'j', title: 'Customer care', company: 'Rossi srl', location: 'Rho (MI)',
+      description: 'Assistenza clienti', url: 'https://example.com/j', contract: null, salary: null, full_text: 1, facts: null, ...r,
+    }) as unknown as JobRow;
+    const profile = {
+      id: 'p', name: 'Alex', location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 10, allowedPlaces: ['Rho'], allowRemote: true },
+      tracks: [{ id: 'office', label: 'Ufficio', priority: 1, queries: ['segretario'] }], hours: [], shiftsOk: false,
+      exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [], notify: { telegram: false, minScore: 75 },
+    } as unknown as Profile;
+    const answer = { content: JSON.stringify({ roles: ['Customer care'], reasons: [], redFlags: [], score: 70, track: 'office', trustNotes: [], trust: 80 }) };
+    const asked = fakeLlm([answer]);
+    // The source lists it as remote; the posting says hybrid; nobody says
+    await scoreJob(job({ location: 'Da remoto · Verona' }), profile, 'check', 'Distance: ~130 km.', 'CV');
+    await scoreJob(job({ facts: JSON.stringify({ workMode: 'ibrido' }) }), profile, 'check', 'Distance: ~5 km.', 'CV');
+    await scoreJob(job({}), profile, 'check', 'Distance: ~5 km.', 'CV');
+    const posting = (i: number) => asked[i]!.messages[1]!.content.split('JOB POSTING\n')[1]!.split('\n<posting>')[0];
+    // A remote job's distance is to the company's office: left out, it can't read as a commute
+    assert.equal(posting(0), 'Work mode: fully remote (the job is done from home: no commute, wherever the company is).');
+    assert.equal(posting(1), 'Work mode: hybrid (partly from home, partly at the office).\nDistance: ~5 km.');
+    assert.equal(posting(2), 'Distance: ~5 km.');
+    // Reasons speak for the fit; a gap is only a red flag
+    assert.match(asked[0]!.messages[0]!.content, /Example red flag: "Manca la patente C richiesta"/);
+    assert.match(asked[0]!.messages[0]!.content, /with no problem, leave it empty/);
+  });
 });

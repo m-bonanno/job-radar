@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 // The database on a scratch folder, and no request ever leaves: fetch is replaced where needed
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { applyRules, claimsNotFound, harvesting, judgeJob, nameTheCandidate, RULE_NOTES, scrubNotes } = await import('../src/judge.ts');
+const { applyRules, claimsNotFound, harvesting, judgeJob, nameTheCandidate, RULE_NOTES, scrubNotes, takesItselfBack } = await import('../src/judge.ts');
 const { anonymousPublisher, describeCheck } = await import('../src/company.ts');
 const { looksLikePosting, lookupCompanyInfo } = await import('../src/about.ts');
 const { cleanFacts } = await import('../src/facts.ts');
@@ -167,6 +167,26 @@ describe('what the model must not write (scrubNotes)', () => {
     assert.deepEqual(s.reasons, ['Alex ha esperienza di segreteria.']);
     assert.deepEqual(s.redFlags, ['Turni nel fine settimana.']);
     assert.deepEqual(s.trustNotes, ['Email aziendale.']);
+  });
+
+  it('drops a red flag that takes itself back, not a real one with a «ma» or a «pur»', () => {
+    for (const flag of [
+      'I turni serali (fino alle 21:00) potrebbero essere percepiti come vicini al lavoro notturno, sebbene tecnicamente non lo siano.',
+      'I turni di sera potrebbero essere in conflitto con la preferenza di evitare la notte, sebbene non siano turni notturni.',
+      'L\'inglese scolastico potrebbe essere insufficiente, sebbene non esplicitato come obbligatorio.',
+      'Il contratto è determinato, sebbene non sia indicata la durata.',
+    ]) assert.equal(takesItselfBack(flag), true, flag);
+    for (const flag of [
+      'Alex non possiede la patente di guida, ma il negozio è raggiungibile con gli autobus.',
+      'Alex non ha esperienza specifica nel settore moda, pur avendo lavorato in vendita.',
+      'Il contratto è a tempo determinato di 6 mesi, anche se rinnovabile.',
+      'Turni anche nel fine settimana.',
+      // «Anche se» qualifies a real problem as often as it takes one back
+      'Serve disponibilità il sabato, anche se non è richiesta la domenica.',
+      'Turni nel fine settimana, sebbene non tutti.',
+    ]) assert.equal(takesItselfBack(flag), false, flag);
+    const s = scrubNotes(answer({ redFlags: ['Turni serali, sebbene non siano notturni.', 'Manca la laurea richiesta.'] }), 'Alex');
+    assert.deepEqual(s.redFlags, ['Manca la laurea richiesta.']);
   });
 
   it('writes the name with the right preposition, and leaves the posting\'s ideal candidate alone', () => {
