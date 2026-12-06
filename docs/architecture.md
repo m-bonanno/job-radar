@@ -95,6 +95,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 |---|---|
 | `index.ts` | Start: listens, then the background loops |
 | `app.ts` | `buildApp()`: hooks, security headers, `routes/*.ts`, the built UI; no loops, so tests use `inject` |
+| `compress.ts` | The API's answers of 1 KB or more compressed (brotli, else gzip) for the browsers that accept it, with Node's own zlib |
 | `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa», the household's key), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `auth.ts` ([API](api.md)) |
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |

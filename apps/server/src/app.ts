@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import type { ApiError } from '../../../shared/api.ts';
 import { accessHook } from './access.ts';
+import { compressApi } from './compress.ts';
 import { config } from './config.ts';
 import { authRoutes } from './routes/auth.ts';
 import { cloudAiRoutes } from './routes/cloudAi.ts';
@@ -44,6 +45,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
   });
+  // The API's bigger answers go compressed (brotli or gzip, Node's own zlib)
+  app.addHook('onSend', compressApi);
 
   profileRoutes(app);
   cloudAiRoutes(app);
