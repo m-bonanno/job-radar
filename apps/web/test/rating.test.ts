@@ -6,7 +6,7 @@ import { RATING_REASON_LABEL } from '../../../shared/rules.ts';
 import type { Match, Taste } from '../src/api.ts';
 import {
   agreementView, chipsFor, draftOf, examplesText, fromLines, isEmptyTaste, latestOnly, offersSave, panelOpened, reasonGiven, sameDraft, starsText,
-  tasteLine, tasteStatus, toggleReason, toLines, undoAfterChange, undoAfterRating, undoText, withStars,
+  tasteLine, tasteShiftText, tasteStatus, toggleReason, toLines, undoAfterChange, undoAfterRating, undoText, withStars,
 } from '../src/lib/rating.ts';
 import { match } from './fixtures.ts';
 
@@ -164,11 +164,18 @@ describe('sending ratings', () => {
 });
 
 describe('what the ratings did to a score', () => {
-  it('says it on the card with the points, and nothing when they moved nothing', () => {
+  it('says why on the card, and nothing when they moved nothing', () => {
     assert.equal(tasteLine({ tasteShift: 6, tasteNote: 'Simile agli studi medici che ti sono piaciuti.' }, 'Alex Prova'),
-      'Dai tuoi voti: Simile agli studi medici che ti sono piaciuti (+6 punti)');
-    assert.equal(tasteLine({ tasteShift: -1, tasteNote: '' }, 'Alex Prova'), 'Dai tuoi voti: simile ad annunci che non ti sono piaciuti (−1 punto)');
+      'Dai tuoi voti: Simile agli studi medici che ti sono piaciuti');
+    assert.equal(tasteLine({ tasteShift: -1, tasteNote: '' }, 'Alex Prova'), 'Dai tuoi voti: simile ad annunci che non ti sono piaciuti');
     assert.equal(tasteLine({ tasteShift: 0, tasteNote: 'x' }, 'Alex Prova'), null);
+  });
+
+  it('gives the points apart, for under the score (#236)', () => {
+    assert.deepEqual(tasteShiftText(6), { short: '+6', words: '6 punti in più dai tuoi voti' });
+    assert.deepEqual(tasteShiftText(-1), { short: '−1', words: '1 punto in meno dai tuoi voti' });
+    assert.equal(tasteShiftText(0), null);
+    assert.equal(tasteShiftText(null), null);
   });
 });
 

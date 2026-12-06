@@ -255,6 +255,9 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 /* Suspicious: said under the score, and the bar goes grey however high the score */
 .score.suspicious .score-bar span { background: var(--muted); }
 .score-trust { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--bad); line-height: 1.3; }
+/* The points from your ratings, under the score's words (#236) */
+.score-taste { display: inline-flex; align-items: baseline; gap: 3px; font-size: var(--fs-xs); font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); line-height: 1.3; white-space: nowrap; }
+.taste-star { font-family: var(--font-sans); color: var(--amber-text); }
 .score.working .score-bar span { width: 40%; background: var(--accent); animation: scan 1.1s ease-in-out infinite alternate; }
 @keyframes scan { from { transform: translateX(-70%); } to { transform: translateX(160%); } }
 /* Standing still, a short bar would read as a low score: a faint full one instead */
@@ -940,7 +943,7 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .score-num { font-size: 1.2rem; min-height: 0; }
   /* Being scored: no number, so no gap before the bar */
   .score-num:empty { display: none; }
-  .score-trust::before { content: '· '; color: var(--muted); }
+  .score-trust::before, .score-taste::before { content: '· '; color: var(--muted); }
   .card-body { padding: var(--s3) var(--s4) var(--s4); }
   .card-details { padding: var(--s3) var(--s4) var(--s4); }
   /* Stars big enough for a finger */

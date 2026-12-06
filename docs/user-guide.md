@@ -175,8 +175,8 @@ a note): then it says «Motivo già dato: …», with «Cambia» to show the chi
 (Profilo, «Cosa Job Radar ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
 say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
 postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
-posting, and lifts the postings already at the top less. A card whose score the ratings moved says so («Dai tuoi voti:
-…, +6 punti»); Telegram doesn't. The stars can also be given from Telegram, under each alert («1☆» to «5☆»; the
+posting, and lifts the postings already at the top less. A card whose score the ratings moved says so: the points
+under the score («★ +6», «★ −3»), and why at the end of the reasons («Dai tuoi voti: …»); Telegram doesn't. The stars can also be given from Telegram, under each alert («1☆» to «5☆»; the
 AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
 stars.
 
