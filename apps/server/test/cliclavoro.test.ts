@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { isListing, parseListing, parseOffer, provincesFor } from '../src/sources/cliclavoro-map.ts';
+import { cliclavoroEnabled, updateSettings } from '../src/settings.ts';
+import { isExcerptText } from '../../../shared/rules.ts';
+import { attributionOf } from '../../../shared/sources.ts';
+import type { Profile } from '../src/types.ts';
+
+// ClicLavoro Veneto (#117): its pages in the shape they had in December 2026, with invented offers and places. A
+// scratch database (test/setup.ts); no request leaves.
+const page = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+
+describe('a ClicLavoro Veneto search page', () => {
+  const { jobs, shown } = parseListing(page('cliclavoro-listing.html'));
+
+  it('gives each offer with its title, town and day, and a link to its page', () => {
+    assert.equal(shown, 3);
+    assert.deepEqual(jobs, [
+      {
+        source: 'cliclavoro', sourceId: '900101', title: 'Addetti alla segreteria e agli affari generali',
+        location: 'Borgo di Prova (TV)', url: 'https://cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte/show/900101',
+        postedAt: '2026-12-04',
+      },
+      {
+        source: 'cliclavoro', sourceId: '900102', title: 'Manovali e personale non qualificato dell’edilizia civile',
+        location: 'Santa Maria del Test', url: 'https://cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte/show/900102',
+        postedAt: '2026-12-03',
+      },
+    ]);
+  });
+
+  it('is told apart from an error page', () => {
+    assert.equal(isListing(page('cliclavoro-listing.html')), true);
+    assert.equal(isListing('<h1>500</h1><p>Errore interno</p>'), false);
+    assert.deepEqual(parseListing('<p>Risultati trovati: 0</p>'), { jobs: [], shown: 0 });
+  });
+});
+
+describe('an offer\'s page', () => {
+  it('gives the description, then the fields the listing hasn\'t', () => {
+    assert.equal(parseOffer(page('cliclavoro-offer.html')), [
+      'Per uno studio professionale di Borgo di Prova si cerca nr. 1 SEGRETARIO/A.',
+      'La risorsa si occuperà di accoglienza, centralino e agenda.',
+      'Richiesta patente B e conoscenza del pacchetto Office.',
+      '',
+      'Tipo di rapporto di lavoro offerto: Lavoro a tempo determinato',
+      'CCNL: STUDI PROFESSIONALI',
+      'RAL: 22.000 €',
+      'Intermediata da: Ambito Provinciale - Centro per l\'Impiego di Prova',
+    ].join('\n'));
+  });
+
+  it('gives nothing for a page without an offer', () => {
+    assert.equal(parseOffer('<p>Offerta non trovata</p>'), undefined);
+  });
+
+  it('is the whole offer, however short', () => {
+    assert.equal(isExcerptText('cliclavoro', 120), false);
+  });
+
+  it('carries the attribution the portal\'s legal notes ask for', () => {
+    assert.deepEqual(attributionOf('cliclavoro'), {
+      text: 'Fonte: Regione del Veneto, www.cliclavoroveneto.it', url: 'https://www.cliclavoroveneto.it',
+    });
+  });
+});
+
+describe('which provinces a profile searches', () => {
+  const profile = (where: string, radiusKm: number, home?: { lat: number; lon: number }, allowedPlaces: string[] = []) =>
+    ({ home: home && { address: 'Via di Prova 1', ...home }, location: { searchWhere: where, radiusKm, allowedPlaces } }) as unknown as Profile;
+
+  it('those with a town within the radius of home', () => {
+    assert.deepEqual(provincesFor(profile('Verona', 10, { lat: 45.44, lon: 10.99 })), [28]);
+    // Where four provinces meet, the four
+    assert.deepEqual(provincesFor(profile('Castelfranco Veneto', 15, { lat: 45.67, lon: 11.93 })), [24, 26, 27, 29]);
+    // Far from Veneto: none, so nothing is asked
+    assert.deepEqual(provincesFor(profile('Milano', 30, { lat: 45.46, lon: 9.19 })), []);
+  });
+
+  it('without the home\'s coordinates, those its places name', () => {
+    assert.deepEqual(provincesFor(profile('Treviso', 20)), [26]);
+    assert.deepEqual(provincesFor(profile('Altrove', 20, undefined, ['Bassano del Grappa'])), [29]);
+    assert.deepEqual(provincesFor(profile('Milano', 20)), []);
+  });
+});
+
+describe('the switch in Impostazioni', () => {
+  it('is off until turned on', () => {
+    assert.equal(cliclavoroEnabled(), false);
+    assert.equal(updateSettings({ cliclavoroEnabled: true }), undefined);
+    assert.equal(cliclavoroEnabled(), true);
+    assert.equal(updateSettings({ cliclavoroEnabled: false }), undefined);
+    assert.equal(cliclavoroEnabled(), false);
+  });
+});

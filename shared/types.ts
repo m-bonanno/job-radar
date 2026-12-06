@@ -1,6 +1,6 @@
 // Types shared by the server and the web UI (plain TS, no imports: both apps load it by relative path)
 
-export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'adzuna' | 'manual';
+export type SourceId = 'jooble' | 'linkedin' | 'freehire' | 'adzuna' | 'cliclavoro' | 'manual';
 export type MatchStatus = 'pending' | 'filtered' | 'scored' | 'error';
 /** Where the user put a posting: «Da vedere», saved, applied, hidden («Non mi interessa»), expired (no longer open) */
 export type UserState = 'new' | 'saved' | 'applied' | 'hidden' | 'expired';
@@ -600,6 +600,8 @@ export interface AppSettings {
   telegram: { token: SettingSource; chatId: SettingSource; warnChatId: SettingSource };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
   freehire: { enabled: boolean };
+  /** ClicLavoro Veneto: off unless switched on (here or with CLICLAVORO_ENABLED=true) */
+  cliclavoro: { enabled: boolean };
 }
 
 /** GET /api/telegram/chats: a channel or group the bot was added to, or a private chat with it */
@@ -631,6 +633,7 @@ export interface SettingsUpdate {
   telegramWarnChatId?: string;
   linkedinEnabled?: boolean;
   freehireEnabled?: boolean;
+  cliclavoroEnabled?: boolean;
 }
 
 export interface SourceStatus {

@@ -46,9 +46,10 @@ export const isRemote = (row: { title: string; location: string | null }) =>
  * Pages never read automatically: LinkedIn (its terms forbid it, and its text is already in the DB),
  * Jooble's own pages (its terms allow the API only), and the links of freehire and Adzuna: they are
  * redirects that count a click for the employer, and a robot reading them would count fake ones
- * (freehire already sends the whole text). Other sites are read once, saying who we are.
+ * (freehire already sends the whole text). ClicLavoro Veneto's offer pages are read whole by its source already,
+ * and never name an address. Other sites are read once, saying who we are.
  */
-const NOT_READ = /(^|\.)(linkedin\.com|jooble\.org|freehire\.me|adzuna\.[a-z.]+)$/i;
+const NOT_READ = /(^|\.)(linkedin\.com|jooble\.org|freehire\.me|adzuna\.[a-z.]+|cliclavoroveneto\.it)$/i;
 
 /** Text of the original posting page, read once with the project's User-Agent ('' when not allowed or not text) */
 async function pageText(url: string): Promise<string> {

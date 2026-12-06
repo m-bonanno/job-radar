@@ -63,10 +63,10 @@ One row per key, value as text. The keys fall into a few families:
 | Keys | What |
 |---|---|
 | `secret:jooble.apiKey`, `secret:brave.apiKey`, `secret:adzuna.appId`, `secret:adzuna.appKey`, `secret:telegram.token`, `secret:telegram.chatId`, `secret:telegram.warnChatId` | Keys set in Impostazioni: they win over `.env`; cleared in the app, `.env` counts again (`settings.ts`) |
-| `option:linkedin.enabled`, `option:freehire.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni |
+| `option:linkedin.enabled`, `option:freehire.enabled`, `option:cliclavoro.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni |
 | `<mark>:<profile id>` with `notifyEnabledAt`, `digestSentOn`, `weekly`, `quietDay`, `stoppedTold`, `telegramLink` | Marks kept per profile (since when alerts are on, the last daily summary, weekly summary, quiet-day line, the «radar fermo» message, and the pending link to a private chat: the hash of its code and when it expires): removed with the profile (`db/settings.ts`) |
 | `braveSearches:<month>`, `braveSearchesWeek:<day>`, `adzuna:calls:<day>` | Counters per period, for the free limits; past periods are removed by the daily clean-up |
-| `jooble:cooldown`, `linkedin:cooldown` | A source's pause after it asked to slow down: survives restarts |
+| `jooble:cooldown`, `linkedin:cooldown`, `cliclavoro:cooldown` | A source's pause after it asked to slow down: survives restarts |
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
 | `scorer:samples`, `scorer:retriedOn` | How long the last scorings took, for the progress bar's estimate; the day failed scores were last tried again (`pipeline.ts`) |
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama (`models.ts`, `llmServer.ts`) |
@@ -152,7 +152,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | Column | Type | Meaning |
 |---|---|---|
 | `id` | TEXT, primary key | `<source>:<source_id>` |
-| `source` | TEXT, not null | Where it came from: `jooble`, `freehire`, `adzuna`, `linkedin`, `manual` (`SourceId`) |
+| `source` | TEXT, not null | Where it came from: `jooble`, `freehire`, `adzuna`, `cliclavoro`, `linkedin`, `manual` (`SourceId`) |
 | `source_id` | TEXT, not null | The posting's id at its source (for `manual`, made from its link or text) |
 | `title` | TEXT, not null | The posting's title |
 | `company` | TEXT | The company as the source names it (may be a recruiter or job site) |

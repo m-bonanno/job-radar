@@ -28,6 +28,7 @@ import { currentModel } from './models.ts';
 import { jooble } from './sources/jooble.ts';
 import { linkedin } from './sources/linkedin.ts';
 import { freehire } from './sources/freehire.ts';
+import { cliclavoro } from './sources/cliclavoro.ts';
 import { adzuna } from './sources/adzuna.ts';
 import { chatOf, sendTelegram, telegramReady } from './telegram.ts';
 import { alertWanted, sendJobAlert } from './bot.ts';
@@ -36,7 +37,7 @@ import type { JobRow, PendingMatch } from './db.ts';
 import type { PollSkip, Profile, Score, Source, SourceId } from './types.ts';
 import { log } from './log.ts';
 
-export const sources: Source[] = [jooble, freehire, adzuna, linkedin];
+export const sources: Source[] = [jooble, freehire, adzuna, cliclavoro, linkedin];
 
 const running = new Set<SourceId>();
 export const isRunning = (id: SourceId) => running.has(id);

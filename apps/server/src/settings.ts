@@ -16,6 +16,7 @@ const KEY = {
   telegramWarnChatId: 'secret:telegram.warnChatId',
   linkedinEnabled: 'option:linkedin.enabled',
   freehireEnabled: 'option:freehire.enabled',
+  cliclavoroEnabled: 'option:cliclavoro.enabled',
   adzunaEveryHours: 'option:adzuna.everyHours',
   braveRefreshMonths: 'option:brave.refreshMonths',
 } as const;
@@ -66,6 +67,12 @@ export function freehireEnabled(): boolean {
   return app !== undefined ? app === 'true' : config.freehire.enabled;
 }
 
+/** ClicLavoro Veneto: off unless switched on in the app or with CLICLAVORO_ENABLED=true */
+export function cliclavoroEnabled(): boolean {
+  const app = fromApp(KEY.cliclavoroEnabled);
+  return app !== undefined ? app === 'true' : config.cliclavoro.enabled;
+}
+
 const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env' : null);
 
 /**
@@ -89,6 +96,7 @@ export function appSettings(adzunaMinHours: number, brave: { used: number; month
     },
     linkedin: { enabled: linkedinEnabled(), source: fromApp(KEY.linkedinEnabled) !== undefined ? 'app' : 'env' },
     freehire: { enabled: freehireEnabled() },
+    cliclavoro: { enabled: cliclavoroEnabled() },
   };
 }
 
@@ -130,6 +138,7 @@ export function updateSettings(body: unknown): string | undefined {
   if (warnChat !== undefined) setSetting(KEY.telegramWarnChatId, warnChat);
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));
   if (typeof b.freehireEnabled === 'boolean') setSetting(KEY.freehireEnabled, String(b.freehireEnabled));
+  if (typeof b.cliclavoroEnabled === 'boolean') setSetting(KEY.cliclavoroEnabled, String(b.cliclavoroEnabled));
   if (b.braveRefreshMonths !== undefined) {
     if (!BRAVE_REFRESH_CHOICES.includes(b.braveRefreshMonths)) return 'Dopo quanto ricercare su Brave: 1, 3, 6 o 12 mesi, oppure mai';
     setSetting(KEY.braveRefreshMonths, String(b.braveRefreshMonths));

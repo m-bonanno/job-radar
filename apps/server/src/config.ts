@@ -114,6 +114,10 @@ export const config = {
   freehire: {
     enabled: env('FREEHIRE_ENABLED') !== 'false',
   },
+  // ClicLavoro Veneto's public offers (#117): off unless asked for, only for profiles near Veneto
+  cliclavoro: {
+    enabled: env('CLICLAVORO_ENABLED') === 'true',
+  },
   jooble: {
     apiKey: env('JOOBLE_API_KEY'),
     // Keys are per country: an Italian key only works on it.jooble.org

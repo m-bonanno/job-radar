@@ -9,6 +9,7 @@ its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
 | [freehire](https://freehire.me) | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn are skipped |
 | [Jooble](https://jooble.org/api/about) | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days |
 | [Adzuna](https://developer.adzuna.com) | Official API | Optional, free keys for personal job search. Searched within its free limits (80 calls a day); a slider in Impostazioni makes it search less often, down to once a day; its postings carry the link to Adzuna its terms ask for |
+| [ClicLavoro Veneto](https://www.cliclavoroveneto.it) | Public pages, no key | **Off by default** (switch in Impostazioni). The Veneto job centres' offers, for profiles living near Veneto; personal, non-commercial reuse citing «Regione del Veneto, www.cliclavoroveneto.it», shown with every posting |
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
 | Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
 
@@ -39,6 +40,19 @@ that refuses automated reads (403) is not worked around and the pasted text is u
   of search words to stay within it, and a day's calls are counted in the database (they survive restarts). Its
   terms ask for a visible link to Adzuna wherever its postings appear: `SOURCES` drives it on cards, the footer and
   Telegram. Its links are click-counting too, never opened by the app.
+- **ClicLavoro Veneto** (`cliclavoro.ts`, `cliclavoro-map.ts`). The offers of the Veneto job centres (Centri per
+  l'Impiego) from `cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte`, the plain HTML page the regional portal
+  embeds: no login, no bot check, and its `robots.txt` allows everything. Off by default: the switch in Impostazioni
+  (or `CLICLAVORO_ENABLED=true`) turns it on, and it counts as on only while a profile lives near Veneto. A profile
+  searches the provinces with a town within its radius of home (plus 10 km; without the home's position, the
+  provinces its places name): `q` the search word, `prov` the province, the first two pages of 12, newest first.
+  Every 6 hours at most, 4-6 s between requests, with the project User-Agent. The listing has only the ISTAT
+  category (as the title), the town and the day: each offer's page (description, contract, CCNL, RAL, the job
+  centre) is read once, through `details`, only for offers that pass the place filters, and never again for a
+  workplace (`NOT_READ`). The offers never name the employer, and applying goes through the portal's sign-in
+  (SPID). A 403, 429 or 503 pauses it for an hour, doubling up to 12; the pause survives restarts (the
+  `cliclavoro:cooldown` setting). Every posting shows «Fonte: Regione del Veneto, www.cliclavoroveneto.it», the
+  citation the portal's [legal notes](https://www.cliclavoroveneto.it/note-legali) ask for.
 - **LinkedIn** (`linkedin.ts`). Off by default: `LINKEDIN_ENABLED=true` in `.env` turns it on, and the switch in
   Impostazioni overrides it. Public, logged-out pages only, at most hourly (`LINKEDIN_POLL_MINUTES`). When LinkedIn
   pushes back (429, 999, 403, a redirect to the login wall or a challenge page) it stops for 30 minutes, doubling on
@@ -70,7 +84,7 @@ request before any code. **No-go**: their terms or `robots.txt` forbid it, or a 
 
 | Source | Verdict | Why |
 |---|---|---|
-| [ClicLavoro Veneto](https://www.cliclavoroveneto.it/note-legali) | Go, public pages | Its legal notes allow personal, non-commercial reuse citing «Regione del Veneto, www.cliclavoroveneto.it»; `robots.txt` blocks only `/documents/`. HTML only, Veneto only: its search filters are still to be checked |
+| [ClicLavoro Veneto](https://www.cliclavoroveneto.it/note-legali) | Go, public pages: now a source ([#117](https://github.com/m-bonanno/job-radar/issues/117)) | Its legal notes allow personal, non-commercial reuse citing «Regione del Veneto, www.cliclavoroveneto.it»; `robots.txt` blocks only `/documents/`, and the offers' own host allows everything. HTML only, Veneto only |
 | [inPA](https://www.inpa.gov.it) (public-sector competitions) | Ask the operator | Content under CC BY 3.0, but the competitions load from `portale.inpa.gov.it`, whose `robots.txt` disallows everything; no API, RSS or dataset. Ask Funzione Pubblica for a feed or a low-rate permission |
 | [SIISL](https://siisl.lavoro.gov.it) (job centres and agencies) | Ask the operator | The widest public source; data exchange exists only for accredited agencies; no terms page, no open data. Ask the Ministry's URP for a read-only feed for job seekers' own tools |
 | [EURES](https://eures.europa.eu/eures-legal-notice_en) | Ask the operator | Reuse allowed acknowledging ELA, `robots.txt` allows `/eures/` (crawl delay 10 s), but no public API: machine exchange is for EURES members and partners |

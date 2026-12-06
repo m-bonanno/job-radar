@@ -55,11 +55,13 @@ page in the same pull request.
   computer, so the home's position isn't sent; the chosen timetables are downloaded from its copies, and asked for
   again once a week (only a newer version is downloaded). Nothing else goes: no names, places or searches, only
   the project's User-Agent.
-- **The sources** (Jooble, freehire, Adzuna, and LinkedIn when on) receive the searches: jobs and towns. freehire
+- **The sources** (Jooble, freehire, Adzuna, and LinkedIn and ClicLavoro Veneto when on) receive the searches: jobs
+  and towns (ClicLavoro Veneto: jobs and the province). freehire
   is also asked, at most once a day, whether each of its postings still in «Da vedere» or «Salvati» is still open:
   only the posting's id goes, saying who we are.
 - **Posting pages**: for postings scoring 50 or more, the original page is read once, saying who we are, to find
-  the workplace's address. Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
+  the workplace's address. ClicLavoro Veneto's offer pages are read once by the source itself, for the description.
+  Never Jooble's or LinkedIn's pages, nor freehire's and Adzuna's links (they count clicks
   for the employers: a program would count fake ones).
 - **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
   the job is remote); Brave's results are never stored, only the summary (when the AI can't sum them up, they

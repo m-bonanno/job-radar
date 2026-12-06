@@ -340,7 +340,8 @@ tra annunci», the small optional model that picks the rated postings most like 
 any model is there, «Consigliato» comes first with «Scarica il consigliato · 6,6 GB» and the others wait under «Altri
 modelli»; while Ollama doesn't answer, how to open it, or install it, on this computer's system, with «Riprova», and
 it asks again by itself when you come back to the page; «Elimina» asks first, since the model must be downloaded
-again), Fonti degli annunci (freehire first, as it needs no key; the others' keys and switches, Adzuna's frequency),
+again), Fonti degli annunci (freehire first, as it needs no key; ClicLavoro Veneto's switch, for profiles living near
+Veneto; the others' keys and switches, Adzuna's frequency),
 Telegram (without a bot, how to make one with @BotFather in five numbered steps; with one, «Ora collega la tua chat»
 to the profile; a channel and «Avvisi tecnici a» folded under «Altre opzioni»), then the optional ones: AI su internet
 (below), Informazioni sulle aziende (the Brave key and searching companies again), Autobus (below), Dal telefono (the
