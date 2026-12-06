@@ -116,7 +116,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted |
 | `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept, how often the scores agree with the stars |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
-| `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does |
+| `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does (`jr_work`: «Come si lavora», «Paese», «Lingue», from the card's tags) |
 | `db/companies.ts`, `db/places.ts`, `db/workplace.ts` | Employers, places, workplaces and bus times |
 | `db/placeReports.ts` | The «Posizione sbagliata?» reports: stored, listed, closed, cleaned up |
 | `db/sources.ts`, `db/stats.ts` | Source runs; counts for health, Stato and the weekly summary |

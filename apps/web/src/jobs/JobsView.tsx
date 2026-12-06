@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import type { ExportQuery } from '../../../../shared/api.ts';
-import { DEFAULT_FOLLOW_UP_DAYS, SCORE_LABEL } from '../../../../shared/rules.ts';
+import { ANY_WORK, DEFAULT_FOLLOW_UP_DAYS, filtersWork, SCORE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
@@ -27,7 +27,9 @@ export type View = 'inbox' | 'saved' | 'applied' | 'archive';
 /** Now, to the minute */
 const thisMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
 
-const DEFAULTS: ToolbarFilters = { sort: 'score', track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0 };
+const DEFAULTS: ToolbarFilters = {
+  sort: 'score', track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0, ...ANY_WORK,
+};
 
 export function JobsView(props: {
   profile: Profile;
@@ -164,7 +166,10 @@ export function JobsView(props: {
   const archived = useArchive(
     profile.id,
     inArchive
-      ? { bucket: archive, sort: filters.sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, query, quick }
+      ? {
+        bucket: archive, sort: filters.sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, mode: filters.mode,
+        country: filters.country, lang: filters.lang, query, quick,
+      }
       : null,
     props.listVersion,
     props.onMatch,
@@ -292,12 +297,13 @@ export function JobsView(props: {
   // The archive's jobs not loaded yet: 50 more at a time
   const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
   const loading = inArchive ? archived.loading : !props.loaded;
-  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || quick.length > 0;
+  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
+    || quick.length > 0;
   const showAll = () => {
     setQuery('');
     setSentOnly(false);
     setQuick([]);
-    setFilters((f) => ({ ...f, track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0 }));
+    setFilters((f) => ({ ...f, track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0, ...ANY_WORK }));
   };
 
   // Applications to follow up are counted instead of all of them, in amber: something to do

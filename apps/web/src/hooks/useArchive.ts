@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ARCHIVE_BUCKETS } from '../../../../shared/rules.ts';
+import { ARCHIVE_BUCKETS, type WorkFilters } from '../../../../shared/rules.ts';
 import { api, type ArchiveBucket, type ArchivePage, type ListSort, type Match, type QuickFilter } from '../api.ts';
 import { keyOf, reuse } from '../lib/lists.ts';
 import { bucket } from '../lib/matches.ts';
@@ -7,7 +7,8 @@ import { bucket } from '../lib/matches.ts';
 /** Jobs asked at a time ("Mostra altri") */
 export const ARCHIVE_PAGE = 50;
 
-export interface ArchiveFilters {
+/** With «Come si lavora», «Paese» and «Lingue» (#223) */
+export interface ArchiveFilters extends WorkFilters {
   bucket: ArchiveBucket;
   sort: ListSort;
   track: string;

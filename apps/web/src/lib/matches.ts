@@ -1,5 +1,6 @@
 import {
-  followUpDue, inboxCutoff, passesQuick, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
+  ANY_WORK, followUpDue, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText, TRUST_MIN,
+  type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { payRank } from '../../../../shared/pay.ts';
@@ -139,7 +140,8 @@ function lastIfNull(a: number | null, b: number | null, dir: 1 | -1): number {
   return (a - b) * dir;
 }
 
-export interface Filters {
+/** «Come si lavora», «Paese», «Lingue» (#223): left out, any */
+export interface Filters extends Partial<WorkFilters> {
   bucket: Bucket;
   sort: Sort;
   /** Inbox jobs first seen after this are listed first, as new since the last visit */
@@ -195,12 +197,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   let hiddenByScore = 0;
   let hiddenFluff = 0;
   const now = f.now ?? Date.now();
+  const work: WorkFilters = { mode: f.mode ?? ANY_WORK.mode, country: f.country ?? ANY_WORK.country, lang: f.lang ?? ANY_WORK.lang };
   for (const m of matches) {
     const b = bucket(m, now);
     if (b !== f.bucket && !(b === 'old' && inbox && f.keep?.has(m.jobId))) continue;
     if (f.track !== 'all' && m.track !== f.track) continue;
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
+    if (!passesWork(m, work)) continue;
     if (q && !searchText(m).includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
     if (f.quick && !passesQuick(m, f.quick)) continue;

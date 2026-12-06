@@ -97,7 +97,7 @@ export const api = {
   /** One page of an archive list with the list's filters (limit 0: only how many there are) */
   archive: (profile: string, { query, quick, ...q }: {
     bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; query: string;
-    quick: readonly QuickFilter[]; offset: number; limit: number;
+    mode: string; country: string; lang: string; quick: readonly QuickFilter[]; offset: number; limit: number;
   }) => call('GET /api/matches/archive', { query: { profile, ...q, q: query, quick: quick.join(',') } }),
   /** One match with the full description */
   match: (profileId: string, jobId: string) => call('GET /api/matches/:profileId/:jobId', { params: { profileId, jobId } }),

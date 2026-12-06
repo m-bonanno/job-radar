@@ -74,6 +74,28 @@ describe('filterMatches', () => {
     // 0: any distance
     assert.equal(filterMatches(list, filters({ maxKm: 0 })).list.length, 3);
   });
+
+  it('keeps only the jobs done the way, in the country and with the languages chosen', () => {
+    const asks = (lang: 'en' | 'de', plus = false): Match['facts'] => ({
+      pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [],
+      languages: [{ lang, level: null, plus }],
+    });
+    const list = [
+      match({ jobId: 'office' }),
+      match({ jobId: 'hybrid', workMode: 'ibrido', facts: asks('en', true) }),
+      match({ jobId: 'remote-it', workMode: 'remoto', country: 'Italia', facts: asks('de') }),
+      match({ jobId: 'remote-eu', workMode: 'remoto', country: 'Europa', language: 'en' }),
+    ];
+    const ids = (f: Parameters<typeof filters>[0]) => filterMatches(list, filters(f)).list.map((m) => m.jobId).sort();
+    assert.deepEqual(ids({ mode: 'flessibile' }), ['hybrid', 'remote-eu', 'remote-it']);
+    assert.deepEqual(ids({ mode: 'sede' }), ['office']);
+    assert.deepEqual(ids({ country: 'estero' }), ['remote-eu']);
+    assert.deepEqual(ids({ lang: 'italiano' }), ['hybrid', 'office']);
+    assert.deepEqual(ids({ lang: 'en' }), ['hybrid', 'remote-eu']);
+    assert.deepEqual(ids({ mode: 'remoto', country: 'italia', lang: 'de' }), ['remote-it']);
+    // Left out: any
+    assert.equal(ids({}).length, 4);
+  });
 });
 
 describe('the order of a list', () => {

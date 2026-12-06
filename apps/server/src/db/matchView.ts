@@ -1,6 +1,7 @@
 import type { SQLInputValue } from 'node:sqlite';
 import {
-  COMPANY_WINDOW_DAYS, employerOf, filterText, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
+  COMPANY_WINDOW_DAYS, employerOf, filterText, filtersWork, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
+  type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
 import { listedApplyBy, listedClosedAt } from './expiry.ts';
@@ -99,6 +100,8 @@ export interface ArchiveQuery {
   query?: string;
   /** Quick filters on: only the jobs that pass all of them */
   quick?: readonly QuickFilter[];
+  /** «Come si lavora», «Paese», «Lingue» (#223): undefined, any */
+  work?: WorkFilters;
   offset: number;
   /** 0: only the counts */
   limit: number;
@@ -149,6 +152,10 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
   if (q.maxKm && q.maxKm > 0) {
     where.push('(m.distance_km IS NULL OR m.distance_km <= ?)');
     params.push(q.maxKm);
+  }
+  if (q.work && filtersWork(q.work)) {
+    where.push('jr_work(j.facts, j.location, j.description, ?, ?, ?) = 1');
+    params.push(q.work.mode, q.work.country, q.work.lang);
   }
   const text = q.query?.trim().toLowerCase();
   if (text) {

@@ -66,6 +66,12 @@ describe('the API', () => {
       (await call('GET', `/api/matches/archive?profile=${profile.id}&bucket=filtered&quick=${names}`)).json<ArchivePage>().total;
     assert.equal(await quick('employer,boh'), 1);
     assert.equal(await quick('employer,pay'), 0);
+    // «Come si lavora», «Paese», «Lingue» (an unknown value is any): the posting in Rho doesn't say how one works
+    const work = async (q: string) =>
+      (await call('GET', `/api/matches/archive?profile=${profile.id}&bucket=filtered&${q}`)).json<ArchivePage>().total;
+    assert.equal(await work('mode=sede&country=italia&lang=italiano'), 1);
+    assert.equal(await work('mode=remoto'), 0);
+    assert.equal(await work('mode=boh&country=&lang=xx'), 1);
     assert.equal((await call('GET', `/api/matches/archive?profile=${profile.id}&bucket=boh`)).statusCode, 400);
     assert.equal((await call('GET', '/api/matches/archive?profile=nobody&bucket=old')).statusCode, 404);
   });

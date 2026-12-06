@@ -82,7 +82,7 @@ not a public API and may change in any release. The tables below are **generated
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
 | `GET /api/matches` | `profile?: string` | — | `MatchList` | No profile: the first one |
-| `GET /api/matches/archive` | `profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; q: string; quick: string; offset: number; limit: number` | — | `ArchivePage` | One page of an archive list (limit 0: only the counts). `q`: Words to look for. `quick`: The quick filters on, comma-separated |
+| `GET /api/matches/archive` | `profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; q: string; mode?: string; country?: string; lang?: string; quick: string; offset: number; limit: number` | — | `ArchivePage` | One page of an archive list (limit 0: only the counts). `q`: Words to look for. `mode`: «Come si lavora» (#223): a ModeFilter; left out or unknown, any (the same for the next two). `country`: «Paese»: a CountryFilter. `lang`: «Lingue»: a LanguageFilter. `quick`: The quick filters on, comma-separated |
 | `GET /api/matches/:profileId/:jobId` | — | — | `Match` | One job with the full description |
 | `PATCH /api/matches/:profileId/:jobId` | — | `userState: UserState` | `Match` | — |
 | `PUT /api/matches/:profileId/:jobId/rating` | — | `stars: number \| null; reasons: RatingReason[]; note: string` | `Match` | «Ti piace?»: 1 to 5 stars and why (stars null: only why a hidden posting was hidden) |

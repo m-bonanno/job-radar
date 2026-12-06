@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { SORT_LABEL, SORTS, TRUST_MIN } from '../../../../shared/rules.ts';
+import {
+  COUNTRY_FILTER_LABEL, COUNTRY_FILTERS, LANGUAGE_FILTERS, languageFilterLabel, MODE_FILTER_LABEL, MODE_FILTERS, SORT_LABEL, SORTS, TRUST_MIN,
+  type CountryFilter, type LanguageFilter, type ModeFilter, type WorkFilters,
+} from '../../../../shared/rules.ts';
 import type { Profile, QuickFilter } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
@@ -7,7 +10,8 @@ import type { Sort } from '../lib/matches.ts';
 import type { View } from './JobsView.tsx';
 import { QuickFilters } from './QuickFilters.tsx';
 
-export interface ToolbarFilters {
+/** With «Come si lavora», «Paese» and «Lingue» (#223) */
+export interface ToolbarFilters extends WorkFilters {
   sort: Sort;
   track: string;
   place: string;
@@ -57,6 +61,9 @@ export function JobsToolbar(props: {
     f.track !== d.track,
     f.place !== d.place,
     f.maxKm !== d.maxKm,
+    f.mode !== d.mode,
+    f.country !== d.country,
+    f.lang !== d.lang,
     props.inbox && f.minScore !== d.minScore,
     props.inbox && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
@@ -153,6 +160,31 @@ export function JobsToolbar(props: {
               {MAX_KM.map((km) => <option key={km} value={km}>Entro {km} km</option>)}
             </select>
             <small className="hint" id={`${id}-km-hint`}>In linea d'aria da casa. Gli annunci senza distanza restano visibili.</small>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-mode`}>Come si lavora</label>
+            <select id={`${id}-mode`} value={f.mode} aria-describedby={`${id}-mode-hint`} onChange={(e) => set({ mode: e.target.value as ModeFilter })}>
+              {MODE_FILTERS.map((k) => <option key={k} value={k}>{MODE_FILTER_LABEL[k]}</option>)}
+            </select>
+            <small className="hint" id={`${id}-mode-hint`}>Come dice l'annuncio o la fonte: se non lo dice, conta come in sede.</small>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-country`}>Paese</label>
+            <select id={`${id}-country`} value={f.country} aria-describedby={`${id}-country-hint`}
+              onChange={(e) => set({ country: e.target.value as CountryFilter })}>
+              {COUNTRY_FILTERS.map((k) => <option key={k} value={k}>{COUNTRY_FILTER_LABEL[k]}</option>)}
+            </select>
+            <small className="hint" id={`${id}-country-hint`}>All'estero comprende i lavori da remoto aperti a tutta Europa o a tutto il mondo.</small>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-lang`}>Lingue</label>
+            <select id={`${id}-lang`} value={f.lang} aria-describedby={`${id}-lang-hint`} onChange={(e) => set({ lang: e.target.value as LanguageFilter })}>
+              {LANGUAGE_FILTERS.map((k) => <option key={k} value={k}>{languageFilterLabel(k)}</option>)}
+            </select>
+            <small className="hint" id={`${id}-lang-hint`}>
+              Solo italiano: annunci in italiano che non chiedono altre lingue (una «gradita» va bene). Una lingua: annunci scritti in
+              quella lingua o che la chiedono.
+            </small>
           </div>
           {props.inbox && (
             <>
