@@ -7,14 +7,15 @@ import { placesAround } from './areas.ts';
 import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
 import {
   getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setDistance, setFullText, setJobPlace,
-  setPostingAddress, workplaceCandidates, type WorkplaceRow,
+  setPostingAddress, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import {
   coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, placeCoords, type Coords, type Distance, type MapPriority,
 } from './geo.ts';
 import { log } from './log.ts';
-import { askJson, LlmTransientError, withLlm } from './scorer.ts';
+import { aiSetup } from './models.ts';
+import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, safeFetch } from './net.ts';
@@ -133,9 +134,13 @@ export async function geocodeManual(address: string, location: string | null): P
 /**
  * The best known workplace of a match. With `lookups` false only what is already stored is used
  * (no network, no LLM); 'user' when someone waits for it («Come arrivare»: the map at 1 request/s, the AI
- * before the scorer), 'background' for the background loop. Null when not even the area can be placed.
+ * before the scorer), 'background' for the background loop. Null when not even the area can be placed. `ai` false:
+ * the profile has no AI at all (#230), so the posting's address isn't asked for (`posting_checked_at` stays unset: an
+ * AI installed later still reads it); the map lookups that need no AI are done all the same.
  */
-export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, lookups: false | MapPriority): Promise<ResolvedWorkplace | null> {
+export async function resolveWorkplace(
+  row: WorkplaceRow, profile: Profile, lookups: false | MapPriority, ai = true,
+): Promise<ResolvedWorkplace | null> {
   if (row.work_lat !== null && row.work_lon !== null) {
     return { address: row.work_address, source: 'manual', approximate: false, lat: row.work_lat, lon: row.work_lon };
   }
@@ -154,7 +159,7 @@ export async function resolveWorkplace(row: WorkplaceRow, profile: Profile, look
     }
   }
   const area = row.location ? await placeCoordsMaybe(row.location, profile, lookups) : null;
-  if (row.posting_checked_at === null && lookups) {
+  if (row.posting_checked_at === null && lookups && ai) {
     try {
       const address = await withLlm({ priority: lookups }, () => postingAddress(row));
       const coords = address ? await geocodeWork(address, row, area, lookups) : null;
@@ -387,7 +392,7 @@ export async function initDistances(): Promise<void> {
   }
 }
 
-// ---- background: workplaces and bus minutes of the good matches ---------------------------
+// ---- background: workplaces and bus minutes of the good matches, and of a profile with no AI --------
 
 /** Scored matches from here get their workplace looked up in the background (and Stato counts how their distances stand) */
 const BACKGROUND_MIN_SCORE = PLACE_MIN_SCORE;
@@ -397,27 +402,31 @@ const tried = new Set<string>();
 /**
  * Is there anything left to look up for this workplace, as resolveWorkplace would? The posting's address once,
  * the employer on the map when it has a key and isn't a staffing agency, and its branch near the place the posting
- * names (each again when looked up the older way). Never for remote work, nor when the user typed the address.
+ * names (each again when looked up the older way). Never for remote work, nor when the user typed the address. `ai`
+ * false: the profile has no AI at all (#230), so the posting's address is not one (only the AI reads it), and an
+ * employer without a key was never checked (scoring is what checks it otherwise): once.
  */
 export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at'
-  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'>): boolean {
+  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'>, ai = true): boolean {
   if (row.work_lat !== null || isRemote(row)) return false;
   const employer = row.company !== null && !isStaffingAgency(row.company);
   const companyPending = employer && row.company_key !== null
     && (row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION);
   const branchPending = employer && row.place_name !== null && branchSearchable(row.company!)
     && (row.branch_checked_at === null || (row.branch_lookup_v ?? 0) < LOOKUP_VERSION);
-  return row.posting_checked_at === null || companyPending || branchPending;
+  const unchecked = !ai && employer && row.company_key === null;
+  return (ai && row.posting_checked_at === null) || unchecked || companyPending || branchPending;
 }
 
 /**
  * One at a time, slowly (Nominatim allows 1 request/s, the LLM is shared with the scorer):
- * looks up the workplace of scored matches from score 50 and computes their bus minutes.
+ * looks up the workplace of scored matches from score 50 and computes their bus minutes; for a profile with no AI at
+ * all, of its unscored postings too (#230).
  */
 export function startWorkplaces(profiles: () => Profile[], busy: () => boolean): void {
   const tick = async () => {
     try {
-      if (!busy()) await step(profiles());
+      if (!busy()) await workplaceStep(profiles());
     } catch (err) {
       log('[workplace]', err instanceof Error ? err.message : err);
     }
@@ -438,18 +447,30 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 /** Lets the server answer requests between two rows: a route can take a while, and a pass can have hundreds */
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
-async function step(profiles: Profile[]): Promise<void> {
+/**
+ * The rows a pass goes through for a profile: its scored matches worth an itinerary; with no AI at all (#230), which
+ * scores nothing, its postings still to see, saved or applied too, nearest first
+ */
+function candidates(profileId: string, ai: boolean): WorkplaceRow[] {
+  const scored = workplaceCandidates(profileId, BACKGROUND_MIN_SCORE, LOOKUP_VERSION);
+  return ai ? scored : [...scored, ...unscoredWorkplaces(profileId)];
+}
+
+/** One pass of the background loop: at most one lookup, and the distance and bus minutes of what needs none */
+export async function workplaceStep(profiles: Profile[]): Promise<void> {
+  const noAi = new Set(withoutAi(profiles.map((p) => p.id), await aiSetup()));
   for (const profile of profiles) {
     if (!homeCoords(profile)) continue;
+    const ai = !noAi.has(profile.id);
     const changed = new Set<string>();
     const note = (jobId: string) => changed.add(jobId);
     try {
-      for (const listed of workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION)) {
+      for (const listed of candidates(profile.id, ai)) {
         const id = `${profile.id}|${listed.job_id}`;
         const known = await resolveWorkplace(listed, profile, false);
         // (it may have just stored the place the posting names)
         const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
-        if (!needsLookup(row) || tried.has(id)) {
+        if (!needsLookup(row, ai) || tried.has(id)) {
           if (known) {
             // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»)
             updateDistance(profile, row, known);
@@ -459,7 +480,7 @@ async function step(profiles: Profile[]): Promise<void> {
           continue;
         }
         tried.add(id);
-        const work = await resolveWorkplace(row, profile, 'background');
+        const work = await resolveWorkplace(row, profile, 'background', ai);
         if (work) {
           const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
           updateDistance(profile, fresh, work);

@@ -72,7 +72,9 @@ The server routes with a round-based Connection Scan over the trips of the chose
 
 The day and the working hours default to the profile's (`commute`: weekdays and weekend, full and part time). In
 the background, scored matches from 50 get their door-to-door minutes with those hours (`matches.bus_minutes`,
-`bus_walk`), shown on the card. «Più vicini prima» sorts by distance.
+`bus_walk`), shown on the card. A profile with no AI at all (#225, #230) scores nothing, so its unscored postings
+get them instead: those still in «Da vedere» (found in the last 21 days) and the saved or applied ones, nearest
+first (`unscoredWorkplaces`), at the same pace. «Più vicini prima» sorts by distance.
 
 ## Where the work is
 
@@ -101,7 +103,10 @@ its source, and name no address). Only workplace addresses, company names, place
 and the job's own URL go out; the home position never does ([Privacy](privacy.md)).
 
 The workplace loop (`startWorkplaces`) looks up one match every 20 s when the AI is not busy; background map
-lookups go at most one every 15 s (`geo.ts`). In the same pass it works out the card's «🚌 N min» again where what
+lookups go at most one every 15 s (`geo.ts`). For a profile with no AI at all (`withoutAi`, #230) the posting's
+address (3.) isn't asked for, since only the AI reads it: `posting_checked_at` stays unset, so an AI installed later
+still reads it. The rest is the same: the employer on the map (checked once when no score did it yet: scoring is what
+gives the posting its `company_key` otherwise), the branch near the place the posting names, the town's centre. In the same pass it works out the card's «🚌 N min» again where what
 it depends on changed (`bus_key`): only the way to work, a pause between rows so the server keeps answering, and
 the cards that changed sent to the pages together (more than 10: the list is loaded again). The date counts only
 when a line runs out (some run only until a day), not at every midnight.
@@ -111,7 +116,7 @@ when a line runs out (some run only until a day), not at every midnight.
 Wrong workplaces, km and bus times are measured and collected (#110, `placeReports.ts`):
 
 - **Stato → «Per chi segnala problemi: distanze e posizioni»** (admins, closed until opened) counts the scored postings from 50 that aren't hidden or expired (the ones the
-  loop places), per profile, as their cards show them: no km (none stored, or hidden by `showDistance`), «circa», by
+  loop places; for a profile with no AI at all, its unscored postings too), per profile, as their cards show them: no km (none stored, or hidden by `showDistance`), «circa», by
   workplace source (`manual`, `company`, `posting`, `branch`, the named `place`, only the `town`), and bus times
   missing, slower than walking the straight line (× 1.3 at 4.5 km/h) or over an hour; with how the home's point was
   placed (`home.pinned`, `home.precision`). «Copia i numeri» gives the numbers alone, in English, for the issue.

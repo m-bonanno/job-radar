@@ -1,3 +1,4 @@
+import { inboxCutoff } from '../../../../shared/rules.ts';
 import type { SourceId } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
@@ -75,6 +76,19 @@ export function workplaceCandidates(profileId: string, minScore: number, lookupV
          OR (m.distance_precise = 1 AND m.work_lat IS NULL AND j.posting_lat IS NULL AND b.lat IS NULL AND c.lat IS NULL))
      ORDER BY m.score DESC, j.first_seen_at DESC`,
   ).all(profileId, minScore, lookupVersion) as unknown as WorkplaceRow[];
+}
+
+/**
+ * The postings of a profile with no AI at all (#225, #230), which nothing scores: those still to see (found in the
+ * last INBOX_DAYS) and the saved or applied ones. Nearest first (the distance worked out after the search), then the
+ * newest, so the background lookups go where they matter
+ */
+export function unscoredWorkplaces(profileId: string, at = Date.now()): WorkplaceRow[] {
+  return db.prepare(
+    `${WORKPLACE_SELECT} WHERE m.profile_id = ? AND m.status = 'pending'
+       AND (m.user_state IN ('saved', 'applied') OR (m.user_state = 'new' AND j.first_seen_at >= ?))
+     ORDER BY m.distance_km IS NULL, m.distance_km, j.first_seen_at DESC`,
+  ).all(profileId, inboxCutoff(at)) as unknown as WorkplaceRow[];
 }
 
 /** Scored matches from `minScore` that aren't hidden or expired, as Stato counts how their distances stand (placeReports.ts) */

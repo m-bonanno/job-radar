@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { after, describe, it } from 'node:test';
+import type { ServiceDay, Trip } from '../src/transit/parse.ts';
+
+// The bus time of the postings a profile with no AI at all gets (#230): nothing scores them, and the background loop
+// placed only scored ones. Invented places on an invented bus line; no request leaves: fetch fails, the map is off.
+process.env.NOMINATIM_ENABLED = 'false';
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (url: unknown) => {
+  throw new Error(`no network in tests: ${String(url)}`);
+}) as typeof fetch;
+after(() => {
+  globalThis.fetch = realFetch;
+});
+
+const { needsLookup, workplaceStep } = await import('../src/workplace.ts');
+const { listProfiles, saveProfile, validateProfile } = await import('../src/profiles.ts');
+const db = await import('../src/db.ts');
+const { aiSetup } = await import('../src/models.ts');
+const { saveNetwork } = await import('../src/transit/timetable.ts');
+const { placeNumbers } = await import('../src/placeReports.ts');
+
+// Home in Borgovecchio; Borgonuovo's centre about 7.9 km east
+const HOME = { lat: 45.0, lon: 9.0 };
+const BORGONUOVO = { lat: 45.0, lon: 9.1 };
+
+function profile(id: string) {
+  const p = validateProfile({
+    id, name: 'Alex', location: { label: 'Borgovecchio', searchWhere: 'Borgovecchio', radiusKm: 20, allowedPlaces: ['Borgovecchio', 'Borgonuovo'], allowRemote: false },
+    tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segretario'] }], hours: [], shiftsOk: false,
+    exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [], notify: { telegram: false, minScore: 75 },
+    home: { address: 'Via Roma 1, Borgovecchio', ...HOME },
+  }, id);
+  if (typeof p === 'string') throw new Error(p);
+  saveProfile(p);
+}
+
+/** One line from home to Borgonuovo on school weekdays, arriving at 08:40 */
+function busLine() {
+  const days: ServiceDay[] = ['S1', 'S2', 'S3', 'S4', 'S5'];
+  const trip: Trip = {
+    id: '1-0', line: '1', route: 'Borgovecchio-Borgonuovo', dayType: 'feriale', days,
+    stops: [{ stop: 'Borgovecchio Piazza', time: 8 * 60 + 15 }, { stop: 'Borgonuovo Centro', time: 8 * 60 + 40 }],
+    source: { file: 'test', page: 1, block: 1, column: 0 },
+  };
+  saveNetwork({
+    trips: [trip],
+    stops: {
+      'Borgovecchio Piazza': { lat: HOME.lat, lon: HOME.lon + 0.001, source: 'gtfs', approximate: false },
+      'Borgonuovo Centro': { lat: BORGONUOVO.lat, lon: BORGONUOVO.lon - 0.001, source: 'gtfs', approximate: false },
+    },
+    sources: ['test'], validFrom: '2026-01-01', validTo: '2027-12-31',
+  });
+}
+
+/** A posting in Borgonuovo that names no employer to look up, still to see for the profile */
+function posting(id: string, profileId: string): string {
+  const { row } = db.upsertJob({
+    source: 'jooble', sourceId: id, title: 'Segretario/a', location: 'Borgonuovo', url: `https://example.com/${id}`,
+    description: 'Segretario/a a Borgonuovo, tempo pieno.',
+  });
+  db.createMatch(row.id, profileId, 'segretario', null);
+  return row.id;
+}
+
+describe('the background loop for a profile with no AI', () => {
+  it('gives its unscored postings their bus time, and leaves those of a profile with an AI to their score', async () => {
+    assert.equal(await aiSetup(), 'no-model', 'no model in the scratch folder');
+    profile('senza-ai');
+    profile('con-claude');
+    // Claude chosen: its postings get their bus time once scored
+    db.saveProfileAi('con-claude', 'anthropic', 'claude-haiku-5-5', 'household');
+    db.savePlace(db.normalize('Borgonuovo'), BORGONUOVO);
+    busLine();
+    const mine = posting('bus-1', 'senza-ai');
+    posting('bus-1', 'con-claude');
+
+    await workplaceStep(listProfiles());
+
+    const row = db.getWorkplaceRow(mine, 'senza-ai')!;
+    assert.equal(row.score, null);
+    assert.ok(row.bus_minutes !== null && row.bus_minutes >= 25 && row.bus_minutes <= 50, `about 35 min door to door, got ${row.bus_minutes}`);
+    assert.equal(row.bus_walk, 0);
+    assert.ok(row.distance_km !== null && row.distance_km > 7 && row.distance_km < 9, `about 7.9 km, got ${row.distance_km}`);
+    // No AI asked for the posting's address: one installed later still reads it
+    assert.equal(row.posting_checked_at, null);
+    assert.equal(db.getWorkplaceRow(mine, 'con-claude')!.bus_minutes, null);
+    // Stato counts it, as the card shows it
+    const me = listProfiles().find((p) => p.id === 'senza-ai')!;
+    const counted = placeNumbers(me, true, false);
+    assert.equal(counted.total, 1);
+    assert.equal(counted.bus?.missing, 0);
+    assert.equal(placeNumbers(me, true).total, 0, 'with an AI only scored postings count');
+  });
+
+  it('takes the nearest postings first, and skips the hidden and the old ones', () => {
+    const near = posting('order-near', 'ordine');
+    const far = posting('order-far', 'ordine');
+    const unknown = posting('order-unknown', 'ordine');
+    const hidden = posting('order-hidden', 'ordine');
+    const old = posting('order-old', 'ordine');
+    const saved = posting('order-saved', 'ordine');
+    db.setDistance(near, 'ordine', 2, false);
+    db.setDistance(far, 'ordine', 15, false);
+    db.setDistance(saved, 'ordine', 30, false);
+    db.setUserState(hidden, 'ordine', 'hidden');
+    db.setUserState(saved, 'ordine', 'saved');
+    db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(new Date(Date.now() - 30 * 86_400_000).toISOString(), old);
+    db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(new Date(Date.now() - 30 * 86_400_000).toISOString(), saved);
+    assert.deepEqual(db.unscoredWorkplaces('ordine').map((r) => r.job_id), [near, far, saved, unknown]);
+  });
+
+  it("never waits for the AI to read the posting's address, and checks a named employer once", () => {
+    const row = {
+      title: 'Segretario/a', location: 'Borgonuovo', company: 'Studio Prova', company_key: 'studio prova|borgonuovo', work_lat: null,
+      posting_checked_at: null, company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: 99, place_name: null,
+      branch_checked_at: null, branch_lookup_v: null,
+    };
+    assert.equal(needsLookup(row), true, 'with an AI: the address in the posting');
+    assert.equal(needsLookup(row, false), false);
+    // Never checked: scoring is what checks the employer otherwise
+    assert.equal(needsLookup({ ...row, company_key: null, company_checked_at: null }, false), true);
+    assert.equal(needsLookup({ ...row, company: null, company_key: null, company_checked_at: null }, false), false);
+  });
+});

@@ -102,7 +102,7 @@ or just added by hand, stays in view.
 **Without any AI** (#225): no model installed on this computer and no AI on the internet chosen for the profile. The
 postings then get no score, no reasons, no trust and no pay estimated from the national agreement, but «Da vedere»
 lists them all anyway, counted in its tab. The nearest come first when the profile has a home (the distance is
-worked out after each search), else the newest; the
+worked out after each search, and the bus time in the background, with timetables), else the newest; the
 other orders still work, without «Più adatti prima», and «Punteggio minimo» and «Nascondi annunci poco affidabili»
 are left out. A line above the list says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
 l'AI» for whoever manages Job Radar and «Usa un'AI su internet» (Profilo → Avanzate). The card's score column reads
@@ -440,7 +440,7 @@ without updating, it becomes a problem in «Cosa non funziona».
 **Stato → «Sostieni Job Radar»**, at the end of the page: Job Radar is free; its links to GitHub Sponsors and
 Ko-fi open in the browser.
 
-**Stato → «Per chi segnala problemi: distanze e posizioni»**, closed until opened, counts, for each profile's scored postings from 50 that aren't hidden or expired, as their
+**Stato → «Per chi segnala problemi: distanze e posizioni»**, closed until opened, counts, for each profile's scored postings from 50 that aren't hidden or expired (without any AI, its postings to see, saved or applied), as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
 OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with
 timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo

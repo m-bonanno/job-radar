@@ -6,8 +6,10 @@ import { addClient } from '../events.ts';
 import { closePlaceReport, placeReportExists } from '../db.ts';
 import { askAutostart, askOpen, askQuit, setHousehold, setPhoneAccess } from '../desktop.ts';
 import { currentActivity, sources, triggerPoll } from '../pipeline.ts';
+import { aiSetup } from '../models.ts';
 import { placeCheck } from '../placeReports.ts';
 import { listProfiles } from '../profiles.ts';
+import { withoutAi } from '../scorer.ts';
 import { currentStatus } from '../status.ts';
 import { canSee, memberStatus, sessionAudience } from '../tenancy.ts';
 import { startInstall, updateStatus } from '../updates.ts';
@@ -81,7 +83,10 @@ export function statusRoutes(app: FastifyInstance): void {
 
   // How the distances stand, and the «Posizione sbagliata?» reports (admins only, access.ts): of every profile, because
   // a report is addressed to whoever manages Job Radar (the form says so) and the numbers name no posting or place
-  app.get<ServerRoute<'GET /api/place-reports'>>('/api/place-reports', async () => placeCheck(listProfiles()));
+  app.get<ServerRoute<'GET /api/place-reports'>>('/api/place-reports', async () => {
+    const profiles = listProfiles();
+    return placeCheck(profiles, new Set(withoutAi(profiles.map((p) => p.id), await aiSetup())));
+  });
 
   app.put<ServerRoute<'PUT /api/place-reports/:id'>>('/api/place-reports/:id', async (req, reply) => {
     const id = Number(req.params.id);
