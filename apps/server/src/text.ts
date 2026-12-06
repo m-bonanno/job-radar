@@ -24,6 +24,9 @@ export function mentionsPlace(text: string, place: string): boolean {
   return p !== '' && ` ${normalize(text)} `.includes(` ${p} `);
 }
 
+/** A text matched as itself inside a regular expression («S.p.A.», «(MI)») */
+export const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** The town a location starts with ("Rho" of "Rho (MI)", "Rho, Lombardia", "Rho · Ibrido"), normalized */
 export const townOf = (location: string | null | undefined): string => normalize((location ?? '').split(/[,(·]/)[0] ?? '');
 

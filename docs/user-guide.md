@@ -257,7 +257,7 @@ The trip from home to work by bus (or train, tram, metro, when the timetables ha
 your area's timetables in GTFS format (what most transport companies publish), chosen in Impostazioni → «Autobus»,
 or from Perugia's PDF timetables ([Transit](transit.md)); shown to profiles that go by bus or train, hidden when
 there are no timetables. Pick the day and the working hours; the defaults are the profile's usual hours (Profilo →
-Dove → Spostamenti).
+Dove → «Come ti sposti»).
 
 - The km on the cards and in Telegram are «in linea d'aria», a straight line from home: the road is longer. The bus
   and walking minutes follow the real route.

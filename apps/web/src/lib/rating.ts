@@ -185,7 +185,7 @@ export const fromLines = (text: string) => text.split('\n').map((l) => l.trim())
 /** Nothing in any list */
 export const isEmptyTaste = (s: TasteSummary | null) => !s || (!s.likes.length && !s.dislikes.length && !s.dealBreakers.length);
 
-/** Under the summary: what it was learned from, and when it changes next (`every`: «Aggiorna i punteggi dopo N voti nuovi») */
+/** Under the summary: what it was learned from, and when it changes next (`every`: «Impara dai tuoi voti», every how many new ratings) */
 export function tasteStatus(t: Taste, every: number): string {
   if (t.learning) return "L'AI sta aggiornando il riassunto dai tuoi voti…";
   if (t.ratings === 0 && isEmptyTaste(t.summary)) {

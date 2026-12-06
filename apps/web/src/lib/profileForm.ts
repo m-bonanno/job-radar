@@ -2,7 +2,7 @@
 // working, and the plain words for the choices the cards show (the hours for the bus, which postings go to Telegram,
 // how often the AI learns from the ratings, an exclusion already covered). No DOM here: tested in Node (apps/web/test).
 
-import { RELEARN_EVERY, SCORE_GREAT, SCORE_LABEL, SCORE_OK, scoreLevel } from '../../../../shared/rules.ts';
+import { isPrivateChat, RELEARN_EVERY, SCORE_GREAT, SCORE_LABEL, SCORE_OK, scoreLevel } from '../../../../shared/rules.ts';
 import type { ExcludePreset } from '../../../../shared/suggestions.ts';
 import type { Commute, Profile, Shift, Shifts, WeekdayPeriod } from '../../../../shared/types.ts';
 
@@ -60,6 +60,17 @@ export function saveBarRows(s: {
   return rows.filter(([, on]) => on).map(([row]) => row);
 }
 
+/**
+ * Where the keyboard focus goes after the bar changed, so it isn't lost on the page itself: only when it was lost, and
+ * it was in the bar (or a button of the bar asked for it, giving way to its result). The bar while it is still there
+ * («Salva» became «✓ Salvato», «Non ora» took its question away); once the bar is gone (the «✓ Salvato» seconds or a
+ * result over, «Annulla le modifiche»), the tab open in Profilo's row of tabs. Null: leave it where it is
+ */
+export function barFocusAfter(s: { asked: boolean; wasInBar: boolean; lost: boolean; barThere: boolean }): 'bar' | 'tab' | null {
+  if (!s.lost || !(s.asked || s.wasInBar)) return null;
+  return s.barThere ? 'bar' : 'tab';
+}
+
 // ---- «Come ti sposti»: the hours for the bus and the train -------------------------------------------------------
 
 /** Which bus timetable Monday to Friday follows */
@@ -85,7 +96,14 @@ export function commuteSummary(c: Commute): string[] {
   ];
 }
 
-// ---- «Avvisi»: which postings go to Telegram ---------------------------------------------------------------------
+// ---- «Avvisi»: where and which postings go to Telegram -----------------------------------------------------------
+
+/**
+ * «Usa un canale invece della chat privata» opens unfolded: a channel is in use, the profile's own or the one of
+ * Impostazioni. Not for a private chat (a positive id), nor right after it is unlinked
+ */
+export const channelInUse = (chatId: string | undefined, configured: boolean): boolean =>
+  !isPrivateChat(chatId) && (Boolean(chatId) || configured);
 
 export type ScoreChoice = 'great' | 'ok' | 'custom';
 

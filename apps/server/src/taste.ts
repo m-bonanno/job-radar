@@ -264,7 +264,7 @@ export function resetTasteByUser(profileId: string): number {
 }
 
 /**
- * «Aggiorna i punteggi dopo N voti nuovi» changed with the profile: switched to 0, the scores lose what the ratings moved
+ * «Impara dai tuoi voti» changed with the profile: switched to «Mai» (0), the scores lose what the ratings moved
  * (no AI); switched on again, the summary is brought up to date and the inbox follows it. Returns whether the scores
  * changed at once.
  */

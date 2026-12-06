@@ -83,7 +83,7 @@ export interface Profile {
   /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */
   travel?: Travel;
   /**
-   * «Aggiorna i punteggi dopo N voti nuovi»: after this many new ratings the local AI writes again what it learned, and the
+   * «Impara dai tuoi voti»: after this many new ratings the local AI writes again what it learned, and the
    * postings in «Da vedere» and «Salvati» follow it. 0: off (the ratings don't change the scores); missing:
    * RELEARN_EVERY
    */

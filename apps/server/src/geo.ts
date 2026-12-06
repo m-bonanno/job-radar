@@ -184,7 +184,9 @@ export const MAPS_DOWN = 'Servizio mappe non raggiungibile: riprovo più tardi';
 /**
  * Give the profile's home its coordinates: the ones already known for the same address,
  * else one lookup of the address (the only time it leaves this machine). Returns a warning
- * for the UI when the address can't be placed.
+ * for the UI when the address can't be placed. The same address saved again (with other
+ * changes, or by a change that saves at once) is not looked up again, placed or not: an
+ * address the lookup couldn't place is tried again only at startup (`initDistances`).
  */
 export async function locateHome(profile: Profile, before: Profile | undefined): Promise<string | undefined> {
   const home = profile.home;
@@ -195,12 +197,14 @@ export async function locateHome(profile: Profile, before: Profile | undefined):
   delete home.precision;
   delete home.pinned;
   const known = before?.home;
-  if (known?.address === home.address && known.lat !== undefined && known.lon !== undefined) {
-    home.lat = known.lat;
-    home.lon = known.lon;
-    if (known.found) home.found = known.found;
-    if (known.precision) home.precision = known.precision;
-    if (known.pinned) home.pinned = true;
+  if (known?.address === home.address) {
+    if (known.lat !== undefined && known.lon !== undefined) {
+      home.lat = known.lat;
+      home.lon = known.lon;
+      if (known.found) home.found = known.found;
+      if (known.precision) home.precision = known.precision;
+      if (known.pinned) home.pinned = true;
+    }
     return undefined;
   }
   try {

@@ -6,7 +6,7 @@ import { DEFAULT_COMMUTE } from '../../../shared/rules.ts';
 import { EXCLUDE_GROUPS, EXCLUDE_PRESETS } from '../../../shared/suggestions.ts';
 import type { Profile } from '../../../shared/types.ts';
 import {
-  commuteSummary, coveredBy, draftProblems, relearnOptions, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoreChoiceOf,
+  barFocusAfter, channelInUse, commuteSummary, coveredBy, draftProblems, relearnOptions, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoreChoiceOf,
   scoreWords, scoringChanged,
 } from '../src/lib/profileForm.ts';
 import type { ProfileTab } from '../src/lib/profileTabs.ts';
@@ -65,6 +65,15 @@ describe('the bar at the bottom of Profilo', () => {
     assert.equal(scoringChanged(saved, { ...saved, notify: { ...saved.notify, minScore: 50 } }), false);
     assert.equal(scoringChanged(saved, { ...saved, notes: 'Altro' }), true);
     assert.equal(scoringChanged(saved, { ...saved, location: { ...saved.location, label: 'Altro paese' } }), true);
+  });
+
+  it('keeps the focus in the bar while it is there, and gives it to the open tab when the bar goes', () => {
+    const at = { asked: false, wasInBar: true, lost: true };
+    assert.equal(barFocusAfter({ ...at, barThere: true }), 'bar', '«Non ora» took its button away');
+    assert.equal(barFocusAfter({ ...at, barThere: false }), 'tab', '«✓ Salvato» over, the bar gone with the focus');
+    assert.equal(barFocusAfter({ ...at, wasInBar: false, asked: true, barThere: true }), 'bar', '«Salva» asked for it');
+    assert.equal(barFocusAfter({ ...at, lost: false, barThere: false }), null, 'the focus went elsewhere meanwhile');
+    assert.equal(barFocusAfter({ ...at, wasInBar: false, barThere: false }), null, 'it was never in the bar');
   });
 });
 
@@ -209,5 +218,13 @@ describe('the threshold for Telegram, in the cards\' words', () => {
     assert.equal(scoreWords(70), 'da 70 · Adatto');
     assert.equal(scoreWords(80), 'da 80 · Molto adatto');
     assert.equal(scoreWords(45), 'da 45 · Poco adatto');
+  });
+
+  it('opens the channel\'s part when a channel is in use, not for a private chat or right after unlinking it', () => {
+    assert.equal(channelInUse('-1001234567890', false), true, 'its own channel');
+    assert.equal(channelInUse('@canale_prova', false), true);
+    assert.equal(channelInUse(undefined, true), true, 'the one of Impostazioni');
+    assert.equal(channelInUse('123456789', true), false, 'a private chat with the bot');
+    assert.equal(channelInUse(undefined, false), false, 'unlinked, no channel in Impostazioni');
   });
 });

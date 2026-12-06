@@ -4,7 +4,7 @@ import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
-import { SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
+import { channelInUse, SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
 import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
 
@@ -61,17 +61,22 @@ export function TelegramSettings(props: {
   useEffect(() => {
     if (privateChat) setLink(undefined);
   }, [privateChat]);
-  // «Scollega» asks first, under it; once answered the focus goes back to it (or, unlinked, to «Collega Telegram»)
+  // «Scollega» asks first, under it; once answered the focus goes back to it or, unlinked, to «Collega Telegram» that
+  // took its place (the same ref is on both: one of the two is on the page). A chat unlinked meanwhile (/stop) ends
+  // the question too
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const unlinkButton = useReturnFocus(confirmUnlink);
   const unlinking = useAction(8000);
+  useEffect(() => {
+    if (!privateChat) setConfirmUnlink(false);
+  }, [privateChat]);
   // Which postings go: only «Molto adatto», «Adatto» too, or a score picked on the slider
   const [picking, setPicking] = useState(scoreChoiceOf(notify.minScore) === 'custom');
   const choice: ScoreChoice = picking ? 'custom' : scoreChoiceOf(notify.minScore);
   const ids = { which: useId(), resendWhy: useId() };
   // A channel of its own or the one of Impostazioni: the channel's part opens unfolded (only at first: what is picked
-  // there afterwards doesn't fold it again under the pointer)
-  const [channelInUse] = useState(() => Boolean(notify.chatId) || configured);
+  // there afterwards doesn't fold it again under the pointer). Not a private chat: after «Scollega» it stays folded
+  const [channelOpen] = useState(() => channelInUse(notify.chatId, configured));
 
   return (
     <div className="stack">
@@ -107,7 +112,7 @@ export function TelegramSettings(props: {
           ) : (
             <>
               <div>
-                <button type="button" className="btn" disabled={linking.busy} onClick={() => linking.run(async () => {
+                <button type="button" className="btn" ref={unlinkButton} disabled={linking.busy} onClick={() => linking.run(async () => {
                   setLink(await api.telegramLink(profileId));
                 })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</button>
               </div>
@@ -121,7 +126,7 @@ export function TelegramSettings(props: {
       )}
       {hasToken && !privateChat && (
         // Rarer than the private chat: folded, open when the page opens with a channel in use
-        <details className="disclosure" open={channelInUse || undefined}>
+        <details className="disclosure" open={channelOpen || undefined}>
           <summary>Usa un canale invece della chat privata</summary>
           <label className="field">
             <span>Canale</span>

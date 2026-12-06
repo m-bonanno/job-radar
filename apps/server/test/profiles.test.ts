@@ -190,6 +190,20 @@ describe('a new search town (Profilo → Dove, #248)', () => {
     assert.equal(other.label, 'Lainate');
   });
 
+  it('renames the old town only as a whole word, whatever its case, accents counting as letters', () => {
+    const renamed = (label: string, from: string, to: string) => {
+      const after = area({ label, searchWhere: to });
+      moveTown(area({ label, searchWhere: from }), after);
+      return after.label;
+    };
+    assert.equal(renamed('Zona rhodense', 'Rho', 'Lainate'), 'Lainate');
+    assert.equal(renamed('zona di rho', 'Rho', 'Lainate'), 'zona di Lainate');
+    assert.equal(renamed('Rho-Pero', 'Rho', 'Lainate'), 'Lainate-Pero');
+    assert.equal(renamed('Forlì e dintorni', 'Forlì', 'Cesena'), 'Cesena e dintorni');
+    assert.equal(renamed('Forlìvese', 'Forl', 'Cesena'), 'Cesena');
+    assert.equal(renamed('Rho $ dintorni', 'Rho', 'A$&B'), 'A$&B $ dintorni');
+  });
+
   it('takes the old town\'s place when the zones are full, and changes nothing for the same town', () => {
     const full = words(L.places.items).map((w) => `Paese ${w}`);
     const after = area({ searchWhere: 'Lainate', allowedPlaces: ['Rho', ...full.slice(1)] });

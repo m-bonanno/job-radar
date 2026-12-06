@@ -21,7 +21,9 @@ import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.
 import { TravelSettings } from './TravelSettings.tsx';
 import { ProfileTabs } from './ProfileTabs.tsx';
 import { editedTabs, PROFILE_TABS, tabProblems, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
-import { draftProblems, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoringChanged } from '../lib/profileForm.ts';
+import {
+  barFocusAfter, draftProblems, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoringChanged,
+} from '../lib/profileForm.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { homeSaveNote, homeText } from '../lib/firstSteps.ts';
 import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints.ts';
@@ -141,17 +143,27 @@ export function ProfileView(props: {
   useEffect(() => {
     if (dirty) setFlash(undefined);
   }, [dirty]);
+  const page = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   // A button of the bar gives way to its result («Salva» to «✓ Salvato», «Rivaluta ora» to how many): the focus stays
-  // in the bar rather than being lost with the button
+  // in the bar rather than being lost with the button. And when the bar itself goes (its seconds over, «Non ora»,
+  // «Annulla le modifiche») with the focus in it, the focus goes to the open tab rather than to the page itself
   const refocus = useRef(false);
   const keepFocus = () => {
     refocus.current = true;
   };
+  // Read while rendering, before React changes the page: whether the focus is in the bar, about to lose what holds it
+  const wasInBar = Boolean(bar.current?.contains(document.activeElement));
   useEffect(() => {
-    if (!refocus.current) return;
+    const asked = refocus.current;
     refocus.current = false;
-    if (focusLost(document.activeElement, document.body)) bar.current?.focus();
+    const to = barFocusAfter({
+      asked, wasInBar, lost: focusLost(document.activeElement, document.body), barThere: bar.current !== null,
+    });
+    if (to === 'bar') bar.current?.focus();
+    else if (to === 'tab') {
+      page.current?.querySelector<HTMLElement>('.profile-tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
   });
   const set =<K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
   // «Togli» on a type of work with its searches asks first, under it. Then the focus goes to the next type's name
@@ -473,7 +485,7 @@ export function ProfileView(props: {
     : rescoreNow.msg ?? sendBest.msg ?? (flash ? { ok: true, text: flash } : undefined);
 
   return (
-    <section className="page" aria-label="Profilo">
+    <section className="page" aria-label="Profilo" ref={page}>
       <ProfileTabs tab={tab} onTab={onTab} edited={edited} problems={tabProblems(profile)} />
       {PROFILE_TABS.map((t) => (
         <div key={t.id} className="profile-panel" role="group" aria-label={t.label} data-tab={t.id} hidden={t.id !== tab}>

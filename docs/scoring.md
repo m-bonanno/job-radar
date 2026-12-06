@@ -203,8 +203,8 @@ judgement (a disliked kind of shop fell 45 points), hence the separate question.
 the summary's items are quoted like the posting; one that talks to an automatic rater (`talksToTheRater`) is left
 out. Without ratings nothing more is asked.
 
-**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after «Aggiorna i
-punteggi dopo N voti nuovi» new ratings (10 unless changed), the local AI writes the summary again from the newest 60
+**Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after the new ratings
+set in «Impara dai tuoi voti» (every 10 unless changed), the local AI writes the summary again from the newest 60
 ratings; the items the user wrote themselves (`taste.own`) stay, first in each list. When the summary really changes
 (written by the AI at most once a day, corrected by the user at once), the postings in «Da vedere» and «Salvati» of the
 last 21 days whose fit is at least «Adatto» get **only the taste question** again (`retaste`): one short call each,
