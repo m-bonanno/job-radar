@@ -53,15 +53,23 @@ function busLine() {
   });
 }
 
-/** A posting in Borgonuovo that names no employer to look up, still to see for the profile */
-function posting(id: string, profileId: string): string {
+/**
+ * A posting in Borgonuovo, still to see for the profile; with an employer to look up when `company` is given. Its page
+ * is on Jooble, which is never read, and its text names no street: the address is read without any request or AI
+ */
+function posting(id: string, profileId: string, company?: string): string {
   const { row } = db.upsertJob({
-    source: 'jooble', sourceId: id, title: 'Segretario/a', location: 'Borgonuovo', url: `https://example.com/${id}`,
-    description: 'Segretario/a a Borgonuovo, tempo pieno.',
+    source: 'jooble', sourceId: id, title: 'Segretario/a', location: 'Borgonuovo', url: `https://it.jooble.org/desc/${id}`,
+    description: 'Segretario/a a Borgonuovo, tempo pieno.', ...(company && { company }),
   });
   db.createMatch(row.id, profileId, 'segretario', null);
   return row.id;
 }
+
+/** What the scorer does once the profile has an AI */
+const scored = (jobId: string, profileId: string) =>
+  db.db.prepare(`UPDATE matches SET status = 'scored', score = 80 WHERE job_id = ? AND profile_id = ?`).run(jobId, profileId);
+const profileOf = (id: string) => listProfiles().find((p) => p.id === id)!;
 
 describe('the background loop for a profile with no AI', () => {
   it('gives its unscored postings their bus time, and leaves those of a profile with an AI to their score', async () => {
@@ -121,5 +129,40 @@ describe('the background loop for a profile with no AI', () => {
     // Never checked: scoring is what checks the employer otherwise
     assert.equal(needsLookup({ ...row, company_key: null, company_checked_at: null }, false), true);
     assert.equal(needsLookup({ ...row, company: null, company_key: null, company_checked_at: null }, false), false);
+  });
+
+  it("reads the posting's address once the profile gets an AI, though it was looked up without one", async () => {
+    profile('poi-ai');
+    const job = posting('later-1', 'poi-ai', 'Studio Esempio');
+    // Without an AI: the employer is checked, the address isn't read
+    await workplaceStep([profileOf('poi-ai')]);
+    assert.notEqual(db.getWorkplaceRow(job, 'poi-ai')!.company_key, null);
+    assert.equal(db.getWorkplaceRow(job, 'poi-ai')!.posting_checked_at, null);
+    // An AI chosen, and the posting scored: now its address is read
+    db.saveProfileAi('poi-ai', 'anthropic', 'claude-haiku-5-5', 'household');
+    scored(job, 'poi-ai');
+    await workplaceStep([profileOf('poi-ai')]);
+    assert.notEqual(db.getWorkplaceRow(job, 'poi-ai')!.posting_checked_at, null);
+  });
+
+  it('places the scored postings of the other profiles first, however many a profile with no AI has', async () => {
+    profile('molti');
+    profile('valutati');
+    db.saveProfileAi('valutati', 'anthropic', 'claude-haiku-5-5', 'household');
+    const many = Array.from({ length: 5 }, (_, i) => posting(`many-${i}`, 'molti', `Ditta Esempio ${i}`));
+    const good = posting('good-1', 'valutati', 'Ditta Valutata');
+    scored(good, 'valutati');
+
+    // The profile with no AI listed first, as in the profiles' order
+    await workplaceStep([profileOf('molti'), profileOf('valutati')]);
+    const row = db.getWorkplaceRow(good, 'valutati')!;
+    assert.notEqual(row.posting_checked_at, null, 'the scored posting was looked up first');
+    assert.ok(row.bus_minutes !== null, 'and has its bus time');
+    // The unscored ones waited for their lookup, with the bus time to the town's centre meanwhile
+    assert.ok(many.every((id) => db.getWorkplaceRow(id, 'molti')!.company_key === null));
+    assert.ok(many.every((id) => db.getWorkplaceRow(id, 'molti')!.bus_minutes !== null));
+    // Then theirs, one a pass
+    await workplaceStep([profileOf('molti'), profileOf('valutati')]);
+    assert.equal(many.filter((id) => db.getWorkplaceRow(id, 'molti')!.company_key !== null).length, 1);
   });
 });

@@ -398,6 +398,11 @@ export async function initDistances(): Promise<void> {
 const BACKGROUND_MIN_SCORE = PLACE_MIN_SCORE;
 /** Looked up since the app started: not again until it restarts (a failed lookup leaves nothing stored) */
 const tried = new Set<string>();
+/**
+ * What was looked up, and how: without an AI the posting's address isn't read, so a lookup made then doesn't count
+ * once the profile has one (a model installed, an AI on the internet chosen)
+ */
+const triedKey = (profileId: string, jobId: string, ai: boolean) => `${profileId}|${jobId}|${ai ? 'ai' : 'no-ai'}`;
 
 /**
  * Is there anything left to look up for this workplace, as resolveWorkplace would? The posting's address once,
@@ -447,49 +452,63 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 /** Lets the server answer requests between two rows: a route can take a while, and a pass can have hundreds */
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
-/**
- * The rows a pass goes through for a profile: its scored matches worth an itinerary; with no AI at all (#230), which
- * scores nothing, its postings still to see, saved or applied too, nearest first
- */
-function candidates(profileId: string, ai: boolean): WorkplaceRow[] {
-  const scored = workplaceCandidates(profileId, BACKGROUND_MIN_SCORE, LOOKUP_VERSION);
-  return ai ? scored : [...scored, ...unscoredWorkplaces(profileId)];
+/** The lookup a pass makes, at most one: the first row found that needs one */
+interface NextLookup {
+  profile: Profile;
+  row: WorkplaceRow;
+  ai: boolean;
 }
 
-/** One pass of the background loop: at most one lookup, and the distance and bus minutes of what needs none */
+/**
+ * The rows of one profile in a pass: distance and bus minutes from what is stored where nothing is left to look up
+ * (or it was tried already, in the same mode); the first row that needs a lookup is returned, unless one was found
+ * before (`next`)
+ */
+async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: NextLookup | undefined): Promise<NextLookup | undefined> {
+  const changed = new Set<string>();
+  const note = (jobId: string) => changed.add(jobId);
+  try {
+    for (const listed of rows) {
+      const known = await resolveWorkplace(listed, profile, false);
+      // (it may have just stored the place the posting names)
+      const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
+      const pending = needsLookup(row, ai) && !tried.has(triedKey(profile.id, row.job_id, ai));
+      if (pending) next ??= { profile, row, ai };
+      // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Without an AI too
+      // while a lookup waits: those can be hundreds, one every 20 s, and the card has the town's bus time meanwhile
+      if (known && (!pending || !ai)) {
+        updateDistance(profile, row, known);
+        updateBusMinutes(profile, row, known, note);
+      }
+      await yieldToServer();
+    }
+  } finally {
+    tellChanged(profile.id, changed);
+  }
+  return next;
+}
+
+/**
+ * One pass of the background loop: the distance and bus minutes of what needs no lookup, and at most one lookup.
+ * Every profile's scored matches come first, then the unscored postings of the profiles with no AI at all (#230):
+ * those can be hundreds, each looked up once, and they never hold up the others.
+ */
 export async function workplaceStep(profiles: Profile[]): Promise<void> {
   const noAi = new Set(withoutAi(profiles.map((p) => p.id), await aiSetup()));
-  for (const profile of profiles) {
-    if (!homeCoords(profile)) continue;
-    const ai = !noAi.has(profile.id);
-    const changed = new Set<string>();
-    const note = (jobId: string) => changed.add(jobId);
-    try {
-      for (const listed of candidates(profile.id, ai)) {
-        const id = `${profile.id}|${listed.job_id}`;
-        const known = await resolveWorkplace(listed, profile, false);
-        // (it may have just stored the place the posting names)
-        const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
-        if (!needsLookup(row, ai) || tried.has(id)) {
-          if (known) {
-            // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»)
-            updateDistance(profile, row, known);
-            updateBusMinutes(profile, row, known, note);
-          }
-          await yieldToServer();
-          continue;
-        }
-        tried.add(id);
-        const work = await resolveWorkplace(row, profile, 'background', ai);
-        if (work) {
-          const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
-          updateDistance(profile, fresh, work);
-          updateBusMinutes(profile, fresh, work, note);
-        }
-        return; // one lookup per tick
-      }
-    } finally {
-      tellChanged(profile.id, changed);
-    }
+  const placed = profiles.filter((p) => homeCoords(p));
+  let next: NextLookup | undefined;
+  for (const profile of placed) {
+    next = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), !noAi.has(profile.id), next);
   }
+  for (const profile of placed.filter((p) => noAi.has(p.id))) next = await walk(profile, unscoredWorkplaces(profile.id), false, next);
+  if (!next) return;
+  const { profile, row, ai } = next;
+  tried.add(triedKey(profile.id, row.job_id, ai));
+  const work = await resolveWorkplace(row, profile, 'background', ai);
+  if (!work) return;
+  const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
+  const changed = new Set<string>();
+  updateDistance(profile, fresh, work);
+  updateBusMinutes(profile, fresh, work, (jobId) => changed.add(jobId));
+  tellChanged(profile.id, changed);
 }

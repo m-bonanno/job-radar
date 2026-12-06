@@ -86,8 +86,9 @@ export function usedMapUrl(r: PlaceReport): string | null {
   return `https://www.openstreetmap.org/?mlat=${lat.toFixed(5)}&mlon=${lon.toFixed(5)}#map=18/${lat.toFixed(5)}/${lon.toFixed(5)}`;
 }
 
-/** What Stato counts, in a sentence over its table */
-export const NUMBERS_SCOPE = `Annunci valutati da ${PLACE_MIN_SCORE} in su, non nascosti né scaduti, come li mostrano le schede`;
+/** What Stato counts, in a sentence over its table: a profile with no AI at all has no score, so its unscored postings (#230) */
+export const NUMBERS_SCOPE = `Annunci valutati da ${PLACE_MIN_SCORE} in su (per un profilo senza AI, quelli senza punteggio da vedere, `
+  + 'salvati o con candidatura), non nascosti né scaduti, come li mostrano le schede';
 
 /** How long a report looked at is kept */
 export const CLOSED_KEPT = `si tengono ${PLACE_REPORT_KEPT_DAYS} giorni`;
@@ -123,7 +124,8 @@ const pct = (value: number, of: number) => (of ? ` (${Math.round((value / of) * 
  * order, never their names or any place
  */
 export function numbersText(list: PlaceNumbers[]): string {
-  const lines = [`Distances as the cards show them: scored postings from ${PLACE_MIN_SCORE}, not hidden or expired, not remote`];
+  const lines = [`Distances as the cards show them: scored postings from ${PLACE_MIN_SCORE} (for a profile with no AI, the unscored `
+    + 'ones to see, saved or applied), not hidden or expired, not remote'];
   list.forEach((n, i) => {
     lines.push('', `Profile ${i + 1} (home point: ${n.home}): ${n.total} postings, ${n.remote} remote left out`);
     lines.push(`- no km on the card: ${n.noDistance}${pct(n.noDistance, n.total)}`);
