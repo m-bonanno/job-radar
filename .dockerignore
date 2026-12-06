@@ -8,8 +8,8 @@ models/
 *.gguf
 
 # Rebuilt inside the image
-node_modules/
-**/node_modules/
+node_modules
+**/node_modules
 dist/
 **/dist/
 
