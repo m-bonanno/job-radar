@@ -66,29 +66,60 @@ export interface ExcludePreset {
   word: string;
   /** Plain-Italian explanation shown next to it */
   why: string;
+  /** A broader preset that already discards what this one does («solo provvigioni» within «provvigion*») */
+  within?: string;
+}
+
+/** The presets in groups, so fifteen words read as four short lists (Profilo → «Parole da escludere») */
+export interface ExcludeGroup {
+  title: string;
+  presets: ExcludePreset[];
 }
 
 /**
  * Words that usually mark postings to avoid. Deliberately absent: "p.iva" (matches the company's own
  * VAT number at the bottom of many real postings) and "stag*" (would also drop "stagionale").
  */
-export const EXCLUDE_PRESETS: ExcludePreset[] = [
-  { word: 'porta a porta', why: 'Vendita andando di casa in casa.' },
-  { word: 'provvigion*', why: 'Paga legata a quanto vendi. Scarta anche «fisso + provvigioni».' },
-  { word: 'solo provvigioni', why: 'Solo provvigioni, senza fisso: più mirato di «provvigion*».' },
-  { word: 'partita iva', why: 'Ti fanno aprire la partita IVA: niente stipendio, tasse e contributi a carico tuo. Scarta anche «non serve partita IVA».' },
-  { word: 'agente di commercio', why: 'Lavoro da agente, pagato a provvigione.' },
-  { word: 'enasarco', why: 'La cassa degli agenti di commercio: indica un lavoro da agente.' },
-  { word: 'vendita telefonica', why: 'Telefonare a sconosciuti per vendere.' },
-  { word: 'outbound', why: 'Chiamate in uscita per vendere (call center).' },
-  { word: 'network marketing', why: 'Guadagni vendendo e reclutando altri venditori.' },
-  { word: 'investimento iniziale', why: 'Ti chiedono soldi per cominciare.' },
-  { word: 'volantinaggio', why: 'Distribuire volantini, spesso pagato a pezzo.' },
-  { word: 'tirocin*', why: 'Tirocinio: un rimborso spese al posto dello stipendio.' },
-  { word: 'garanzia giovani', why: 'Riservati a chi ha meno di 30 anni.' },
-  { word: 'automunit*', why: 'Serve un\'auto tua (utile se ti muovi con i mezzi pubblici).' },
-  { word: 'notturn*', why: 'Lavoro di notte. Scarta anche «niente turni notturni».' },
+export const EXCLUDE_GROUPS: ExcludeGroup[] = [
+  {
+    title: 'Vendita e provvigioni',
+    presets: [
+      { word: 'porta a porta', why: 'Vendita andando di casa in casa.' },
+      { word: 'provvigion*', why: 'Paga legata a quanto vendi. Scarta anche «fisso + provvigioni».' },
+      { word: 'solo provvigioni', why: 'Solo provvigioni, senza fisso: più mirato di «provvigion…».', within: 'provvigion*' },
+      { word: 'agente di commercio', why: 'Lavoro da agente, pagato a provvigione.' },
+      { word: 'enasarco', why: 'La cassa degli agenti di commercio: indica un lavoro da agente.' },
+      { word: 'vendita telefonica', why: 'Telefonare a sconosciuti per vendere.' },
+      { word: 'outbound', why: 'Chiamate in uscita per vendere (call center).' },
+      { word: 'network marketing', why: 'Guadagni vendendo e reclutando altri venditori.' },
+    ],
+  },
+  {
+    title: 'Soldi a carico tuo',
+    presets: [
+      { word: 'partita iva', why: 'Ti fanno aprire la partita IVA: niente stipendio, tasse e contributi a carico tuo. Scarta anche «non serve partita IVA».' },
+      { word: 'investimento iniziale', why: 'Ti chiedono soldi per cominciare.' },
+    ],
+  },
+  {
+    title: 'Contratti e requisiti',
+    presets: [
+      { word: 'tirocin*', why: 'Tirocinio: un rimborso spese al posto dello stipendio.' },
+      { word: 'garanzia giovani', why: 'Riservati a chi ha meno di 30 anni.' },
+      { word: 'automunit*', why: 'Serve un\'auto tua (utile se ti muovi con i mezzi pubblici).' },
+    ],
+  },
+  {
+    title: 'Orari e altro',
+    presets: [
+      { word: 'notturn*', why: 'Lavoro di notte. Scarta anche «niente turni notturni».' },
+      { word: 'volantinaggio', why: 'Distribuire volantini, spesso pagato a pezzo.' },
+    ],
+  },
 ];
+
+/** Every preset, in the groups' order */
+export const EXCLUDE_PRESETS: ExcludePreset[] = EXCLUDE_GROUPS.flatMap((g) => g.presets);
 
 /** A suggestion as a chip: one word, or the two forms of a job name under one neutral label («cassiere/a») */
 export interface SuggestionChip {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { CV_MAX_BYTES, maxBirthYear, PROFILE_LIMITS } from '../../../shared/rules.ts';
-import { addCv, createProfile, validateProfile } from '../src/profiles.ts';
+import { addCv, createProfile, moveTown, validateProfile } from '../src/profiles.ts';
 
 const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 
@@ -165,5 +165,54 @@ describe('createProfile and addCv limits', () => {
     assert.match(String(addCv(profile, { fileName: 'cv.pdf', data: pdf(CV_MAX_BYTES + 1) })), new RegExp(`supera ${L.cvMb} MB`));
     const full = { ...profile, cvFiles: words(L.cvFiles).map((w) => `cv/${w}.pdf`) };
     assert.match(String(addCv(full, { fileName: 'cv.pdf', data: pdf(100) })), new RegExp(`Al massimo ${L.cvFiles} CV`));
+  });
+});
+
+describe('a new search town (Profilo → Dove, #248)', () => {
+  type Area = Parameters<typeof moveTown>[0];
+  const area = (p: Partial<Area> = {}): Area =>
+    ({ label: 'Rho', searchWhere: 'Rho', radiusKm: 15, allowedPlaces: ['Rho', 'Pero'], allowRemote: false, ...p });
+
+  it('becomes an accepted zone, the old town and the others staying, and the area name the AI reads follows', () => {
+    const after = area({ searchWhere: 'Lainate', blockedPlaces: ['lainate', 'Arese'] });
+    moveTown(area(), after);
+    assert.deepEqual(after.allowedPlaces, ['Rho', 'Pero', 'Lainate']);
+    assert.deepEqual(after.blockedPlaces, ['Arese']);
+    assert.equal(after.label, 'Lainate');
+  });
+
+  it('renames the town inside a longer area name, and replaces one without it', () => {
+    const around = area({ label: 'Rho e dintorni', searchWhere: 'Lainate' });
+    moveTown(area({ label: 'Rho e dintorni' }), around);
+    assert.equal(around.label, 'Lainate e dintorni');
+    const other = area({ label: 'Nord-ovest', searchWhere: 'Lainate' });
+    moveTown(area({ label: 'Nord-ovest' }), other);
+    assert.equal(other.label, 'Lainate');
+  });
+
+  it('renames the old town only as a whole word, whatever its case, accents counting as letters', () => {
+    const renamed = (label: string, from: string, to: string) => {
+      const after = area({ label, searchWhere: to });
+      moveTown(area({ label, searchWhere: from }), after);
+      return after.label;
+    };
+    assert.equal(renamed('Zona rhodense', 'Rho', 'Lainate'), 'Lainate');
+    assert.equal(renamed('zona di rho', 'Rho', 'Lainate'), 'zona di Lainate');
+    assert.equal(renamed('Rho-Pero', 'Rho', 'Lainate'), 'Lainate-Pero');
+    assert.equal(renamed('Forlì e dintorni', 'Forlì', 'Cesena'), 'Cesena e dintorni');
+    assert.equal(renamed('Forlìvese', 'Forl', 'Cesena'), 'Cesena');
+    assert.equal(renamed('Rho $ dintorni', 'Rho', 'A$&B'), 'A$&B $ dintorni');
+  });
+
+  it('takes the old town\'s place when the zones are full, and changes nothing for the same town', () => {
+    const full = words(L.places.items).map((w) => `Paese ${w}`);
+    const after = area({ searchWhere: 'Lainate', allowedPlaces: ['Rho', ...full.slice(1)] });
+    moveTown(area(), after);
+    assert.equal(after.allowedPlaces.length, L.places.items);
+    assert.equal(after.allowedPlaces[0], 'Lainate');
+    const same = area({ searchWhere: ' rho ', label: 'Casa mia' });
+    moveTown(area(), same);
+    assert.deepEqual(same.allowedPlaces, ['Rho', 'Pero']);
+    assert.equal(same.label, 'Casa mia');
   });
 });

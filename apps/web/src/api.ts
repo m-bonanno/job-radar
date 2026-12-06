@@ -106,7 +106,7 @@ export const api = {
   rate: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/rating'>) =>
     call('PUT /api/matches/:profileId/:jobId/rating', { params: job(m), body }),
   unrate: (m: Match) => call('DELETE /api/matches/:profileId/:jobId/rating', { params: job(m) }),
-  /** «Cosa Job Radar ha imparato dai tuoi voti»: read, corrected, started over */
+  /** «Cosa l'AI ha imparato dai tuoi voti»: read, corrected, started over */
   taste: (id: string) => call('GET /api/profiles/:id/taste', { params: { id } }),
   saveTaste: (id: string, body: TasteSummary) => call('PUT /api/profiles/:id/taste', { params: { id }, body }),
   resetTaste: (id: string) => call('DELETE /api/profiles/:id/taste', { params: { id } }),

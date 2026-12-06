@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
 import { TermsPicker } from './TermsPicker.tsx';
@@ -12,9 +12,9 @@ const PLACES = PROFILE_LIMITS.places;
 const km = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`;
 
 /**
- * Accepted zones: one-tap chips for the districts and nearby towns of the profile's town
- * (OpenStreetMap) and for the places of the postings found so far, plus free text.
- * Excluded zones are a separate list; a zone is never both.
+ * Accepted zones, in «Zone di lavoro»: one-tap chips for the districts and nearby towns of the profile's town
+ * (OpenStreetMap), the places of the postings found so far (folded: up to 24 chips), plus free text. Excluded zones
+ * are a separate list, behind «+ Escludi una zona» while there are none; a zone is never both.
  */
 export function AreaPicker(props: {
   profileId: string;
@@ -22,15 +22,23 @@ export function AreaPicker(props: {
   /** The saved home position, when known: the distances are measured from there */
   homeAt: string;
   /** The saved town and radius: the server answers for those, not for the draft being typed */
-  savedArea: string;
+  town: string;
+  radiusKm: number;
   seenPlaces: string[];
   onChange: (l: Loc) => void;
 }) {
-  const { profileId, location, homeAt, savedArea, seenPlaces, onChange } = props;
+  const { profileId, location, homeAt, town, radiusKm, seenPlaces, onChange } = props;
   const allowed = location.allowedPlaces;
   const blocked = location.blockedPlaces ?? [];
   const [areas, setAreas] = useState<AreaPlaces | null | undefined>();
   const [showAll, setShowAll] = useState(false);
+  // «+ Escludi una zona» opens the list (its field takes the focus); once shown it stays, even emptied
+  const [excluding, setExcluding] = useState(blocked.length > 0);
+  const excludedBox = useRef<HTMLDivElement>(null);
+  const openExcluded = () => {
+    setExcluding(true);
+    requestAnimationFrame(() => excludedBox.current?.querySelector<HTMLInputElement>('input')?.focus());
+  };
 
   // Asked again when the saved town, radius or home changes (the server caches the answer); the zones
   // shown so far stay until the new ones arrive
@@ -40,7 +48,7 @@ export function AreaPicker(props: {
     return () => {
       alive = false;
     };
-  }, [profileId, savedArea, homeAt]);
+  }, [profileId, town, radiusKm, homeAt]);
 
   const osmNames = [...(areas?.districts ?? []), ...(areas?.towns ?? [])].map((p) => p.name);
   const seen = seenPlaces.filter((p) => p.length <= PLACES.length && !has(allowed, p) && !has(blocked, p) && !has(osmNames, p))
@@ -73,7 +81,7 @@ export function AreaPicker(props: {
   const from = areas?.from === 'home' ? 'da casa' : `dal centro di ${areas?.town ?? ''}`;
   const group = (title: string, places: NearPlace[]) => visible(places).length > 0 && (
     <div className="zone-group">
-      <h4>{title}</h4>
+      <h3>{title}</h3>
       <div className="chips">
         {/* Excluded places are listed only under "Zone da escludere" */}
         {visible(places).map((p) => (
@@ -92,37 +100,41 @@ export function AreaPicker(props: {
         Tocca le zone in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.
         {areas && (areas.districts.length > 0 || areas.towns.length > 0) && ` I km sono in linea d'aria ${from}.`}
       </p>
-      {areas === undefined && <p className="muted small">Cerco quartieri e paesi vicini a {location.searchWhere}…</p>}
+      {areas === undefined && <p className="muted small">Cerco quartieri e paesi vicini a {town}…</p>}
       {areas?.note && <p className="muted small">{areas.note}</p>}
       {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
-      {areas && group(`Paesi e frazioni vicini (entro ${savedArea.split('|')[1]} km)`, areas.towns)}
+      {areas && group(`Paesi e frazioni vicini (entro ${radiusKm} km)`, areas.towns)}
       {(hidden > 0 || showAll) && (
         <button type="button" className="link" onClick={() => setShowAll((s) => !s)}>
           {showAll ? 'Mostra solo le zone principali' : `Mostra altre ${hidden} zone più piccole`}
         </button>
       )}
       {seen.length > 0 && (
-        <div className="zone-group">
-          <h4>Trovate negli annunci</h4>
+        <details className="disclosure">
+          <summary>Mostra le zone trovate negli annunci ({seen.length})</summary>
           <div className="chips">
             {seen.map((p) => (
               <button key={p} type="button" className="place" aria-label={`Accetta ${p}`} disabled={!canAdd(p)}
                 onClick={() => toggle(p)}>+ {p}</button>
             ))}
           </div>
-        </div>
+        </details>
       )}
       <div className="zone-group">
-        <h4>Altre zone accettate</h4>
+        <h3>Altre zone accettate</h3>
         <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Scrivi un paese o un quartiere…"
           options={knownPlaces} limit={PLACES} elsewhere={allowed.length - others.length} />
       </div>
-      <div className="zone-group">
-        <h4>Zone da escludere</h4>
-        <p className="hint">Scartate anche quando l'annuncio dice solo «{location.searchWhere}» ma la descrizione le nomina.</p>
-        <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
-          placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} limit={PLACES} />
-      </div>
+      {blocked.length > 0 || excluding ? (
+        <div className="zone-group" ref={excludedBox}>
+          <h3>Zone da escludere</h3>
+          <p className="hint">Scartate anche quando l&apos;annuncio dice solo «{town}» ma la descrizione le nomina.</p>
+          <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
+            placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} limit={PLACES} />
+        </div>
+      ) : (
+        <button type="button" className="link" onClick={openExcluded}>+ Escludi una zona</button>
+      )}
     </div>
   );
 }

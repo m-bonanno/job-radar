@@ -34,7 +34,8 @@ page in the same pull request.
   say how long it keeps what it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's).
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that the address and its coordinates stay in the profile on the computer (and in its copies, `data/backups`),
-  nothing more is sent, and distances and routes are computed here. A point placed
+  nothing more is sent, and distances and routes are computed here. Saving the profile again with the same address
+  sends nothing; an address the lookup couldn't place is tried again only when Job Radar starts. A point placed
   by hand («Correggi il punto di casa»: the device's position or pasted coordinates) goes from the browser to this
   computer only, and replaces the lookup's point without a new lookup. A route's «Apri in Google Maps» button opens
   Google Maps in the browser with home and destination: only if you press it.

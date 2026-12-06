@@ -228,6 +228,13 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             // The signed-in person's own profile: the name once, on the account menu
             profile && !isOwnProfile(profile.name, person) && <span className="who">per {profile.name}</span>
           )}
+          {/* In Profilo, next to the profile's name: a profile for someone else (#248), not a part of this one's form.
+              Edits not saved yet are asked about first, like leaving the page */}
+          {profile && tab === 'profile' && !creating && (
+            <button type="button" className="new-profile" aria-label="Nuovo profilo" onClick={() => whenSaved(() => setCreating(true), ask)}>
+              <span aria-hidden="true">+</span><span className="new-profile-text" aria-hidden="true"> Nuovo profilo</span>
+            </button>
+          )}
         </div>
         <MainNav tab={tab} trouble={manage ? trouble : null} onOpen={open} onManage={manage ? openManage : undefined} />
         {person && onPerson && onSignOut && <AccountMenu person={person} thisComputer={thisComputer} onPerson={onPerson} onSignOut={onSignOut} />}
@@ -305,7 +312,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             telegramToken={status?.telegram.token ?? false}
             telegramNote={status?.telegram.buttonsNote} noAi={status?.llm.noAi.includes(profile.id) ?? false} go={go} tasteVersion={tasteVersion} manage={manage}
             tab={profileTab} onTab={openProfileTab}
-            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile} onNew={() => setCreating(true)}
+            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile}
             onDeleted={() => {
               showTab('jobs');
               void reload();

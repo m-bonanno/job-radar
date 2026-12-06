@@ -23,7 +23,7 @@ export function useLiveData() {
   const [seen, setSeen] = useState(NO_SEEN);
   /** Bumped by every list that arrives: the archive pages on screen are asked again too */
   const [listVersion, setListVersion] = useState(0);
-  /** Bumped when the profile on screen's ratings or what the AI learned from them change («Cosa Job Radar ha imparato») */
+  /** Bumped when the profile on screen's ratings or what the AI learned from them change («Cosa l'AI ha imparato») */
   const [tasteVersion, setTasteVersion] = useState(0);
   const [status, setStatus] = useState<Status>();
   // Background work: pushed by the server as it changes, also part of the status (the newest one wins)

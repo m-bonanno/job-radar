@@ -817,7 +817,7 @@ export const PROFILE_LIMITS = {
   digestHour: { min: 0, max: 23 },
   /** Days before suggesting a follow-up (0: never) */
   followUpDays: { min: 0, max: 60 },
-  /** «Aggiorna i punteggi dopo N voti nuovi» (0: the ratings don't change the scores) */
+  /** «Impara dai tuoi voti»: every how many new ratings (0: «Mai», the ratings don't change the scores) */
   relearnEvery: { min: 0, max: 100 },
 } as const;
 
@@ -902,7 +902,7 @@ export const STAR_LABEL: Record<(typeof STARS)[number], string> = {
 
 /** The score a posting should have had for its stars: «Molto adatto» for 4–5, «Adatto» for 3, «Poco adatto» for 1–2 */
 export const starsLevel = (stars: number): Level => (stars >= 4 ? 'high' : stars === 3 ? 'mid' : 'low');
-/** «Quanto il radar ti capisce»: how many of the newest star ratings are compared with the scores they had */
+/** «Quanto l'AI ti capisce»: how many of the newest star ratings are compared with the scores they had */
 export const AGREEMENT_WINDOW = 30;
 /** Fewer star ratings than this say nothing yet */
 export const AGREEMENT_MIN = 10;
@@ -937,13 +937,13 @@ export function reasonsFor(stars: number | null): RatingReason[] {
 /** Longest note to a rating, in characters */
 export const RATING_NOTE_MAX = 200;
 
-/** «Aggiorna i punteggi dopo N voti nuovi» when the profile doesn't say */
+/** «Impara dai tuoi voti» when the profile doesn't say: every this many new ratings */
 export const RELEARN_EVERY = 10;
 
-/** A profile's «Aggiorna i punteggi dopo N voti nuovi» (0: off, the ratings don't change the scores) */
+/** A profile's «Impara dai tuoi voti», every how many new ratings (0: «Mai», the ratings don't change the scores) */
 export const relearnEvery = (profile: { relearnEvery?: number }): number => profile.relearnEvery ?? RELEARN_EVERY;
 
-/** «Cosa Job Radar ha imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
+/** «Cosa l'AI ha imparato dai tuoi voti»: how many items each list may hold (the AI's and the user's alike), how long each one */
 export const TASTE_LIMITS = { likes: 5, dislikes: 5, dealBreakers: 3, length: 160 } as const;
 
 // ---- Places: «Posizione sbagliata?» and Stato's distances (#110) ------------------------------------------

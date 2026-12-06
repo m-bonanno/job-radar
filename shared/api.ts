@@ -20,7 +20,10 @@ export interface ApiRoutes {
   'GET /api/profiles': { reply: Profile[] };
   /** A new profile from the few things asked when creating it */
   'POST /api/profiles': { body: { name: string; town: string; queries: string[] }; reply: Profile };
-  /** searchStarted: the sources were asked at once (new searches); skipped: the ones that were not, and why */
+  /**
+   * A new search town (location.searchWhere) becomes an accepted zone and the area's name. searchStarted: the sources
+   * were asked at once (new searches); skipped: the ones that were not, and why
+   */
   'PUT /api/profiles/:id': {
     body: Profile;
     reply: Profile & { searchStarted: boolean; skipped: PollSkip[]; homeWarning?: string };
@@ -42,7 +45,7 @@ export interface ApiRoutes {
   'POST /api/profiles/:id/jobs': { body: { text: string; url: string }; reply: { match: Match; notes: string[] } };
   /** Districts and nearby towns of the profile's town */
   'GET /api/areas': { query: { profile: string }; reply: AreaPlaces };
-  /** «Cosa Job Radar ha imparato dai tuoi voti» */
+  /** «Cosa l'AI ha imparato dai tuoi voti» */
   'GET /api/profiles/:id/taste': { reply: Taste };
   /** The summary as the user corrected it (every list empty: nothing learned) */
   'PUT /api/profiles/:id/taste': { body: TasteSummary; reply: Taste };
@@ -266,7 +269,7 @@ export interface ServerEvents {
   activity: Activity;
   /** Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again */
   status: { pending?: number };
-  /** A profile's ratings or what the AI learned from them changed: «Cosa Job Radar ha imparato dai tuoi voti» is loaded again */
+  /** A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again */
   taste: { profileId: string };
   /** A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again */
   profile: { profileId: string };

@@ -1,6 +1,5 @@
 import { isExcerptText } from '../../../shared/rules.ts';
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+import { escapeRegex } from './text.ts';
 
 /**
  * The posting's full text from its own page, when the source gave only an excerpt: from where the

@@ -5,9 +5,12 @@ import { checkCoords, homeMoveText, homePrecisionNote, parseCoords } from '../..
 import type { Profile } from '../../../shared/types.ts';
 
 // The home's exact point: how precise the address lookup was, and a point the person places themselves. Invented
-// places and coordinates only. No request leaves: fetch fails, so a new address can't be looked up.
+// places and coordinates only. No request leaves: fetch fails, so a new address can't be looked up (what was asked
+// is kept in `asked`).
 const realFetch = globalThis.fetch;
+const asked: string[] = [];
 globalThis.fetch = (async (url: unknown) => {
+  asked.push(String(url));
   throw new Error(`no network in tests: ${String(url)}`);
 }) as typeof fetch;
 
@@ -132,5 +135,33 @@ describe('PUT /api/profiles/:id/home-point', () => {
     const again = await call('PUT', `/api/profiles/${profile.id}`, { ...reply.profile, home: { address: 'Via Roma 1, Rho', lat: 1, lon: 1 } });
     assert.equal(again.statusCode, 200);
     assert.deepEqual(again.json<Profile>().home, { address: 'Via Roma 1, Rho', lat: 45.53, lon: 9.04, pinned: true });
+  });
+});
+
+describe('the home address on later saves (#253)', () => {
+  it('is looked up when new, and not again while it stays the same, placed or not', async () => {
+    const created = await call('POST', '/api/profiles', { name: 'Ale Prova', town: 'Rho', queries: ['segretario'] });
+    assert.equal(created.statusCode, 200);
+    const lookups = () => asked.filter((url) => url.includes('Inventata')).length;
+
+    const first = await call('PUT', `/api/profiles/${created.json<Profile>().id}`, {
+      ...created.json<Profile>(), home: { address: 'Via Inventata 9, Rho' },
+    });
+    assert.equal(first.statusCode, 200);
+    const { searchStarted: _s, skipped: _k, homeWarning, ...saved } = first.json<Profile & {
+      searchStarted: boolean; skipped: string[]; homeWarning?: string;
+    }>();
+    assert.ok(homeWarning, 'the lookup failed here, and says so');
+    assert.equal(saved.home?.lat, undefined);
+    const tried = lookups();
+    assert.ok(tried > 0, 'a new address is looked up');
+
+    // A change that saves at once («Scollega», «Impara dai tuoi voti») sends the address as it was: nothing leaves
+    const again = await call('PUT', `/api/profiles/${saved.id}`, { ...saved, relearnEvery: 5 });
+    assert.equal(again.statusCode, 200);
+    assert.equal(again.json<Profile>().relearnEvery, 5);
+    assert.deepEqual(again.json<Profile>().home, { address: 'Via Inventata 9, Rho' });
+    assert.equal(again.json<{ homeWarning?: string }>().homeWarning, undefined);
+    assert.equal(lookups(), tried);
   });
 });

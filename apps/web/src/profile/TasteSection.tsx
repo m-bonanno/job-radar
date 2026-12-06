@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PROFILE_LIMITS as LIMITS, RELEARN_EVERY, TASTE_LIMITS } from '../../../../shared/rules.ts';
+import { RELEARN_EVERY, TASTE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Taste, type TasteSummary } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -7,13 +7,14 @@ import { useCloudAi } from '../hooks/useCloudAi.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { tasteHint } from '../lib/privacyHints.ts';
+import { relearnOptions, SAVES_NOW } from '../lib/profileForm.ts';
 import { agreementView, examplesText, fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
 
-/** «Quanto il radar ti capisce»: whether the scores agree with the stars, and whether that got better */
+/** «Quanto l'AI ti capisce»: whether the scores agree with the stars, and whether that got better */
 export function AgreementBox({ view }: { view: ReturnType<typeof agreementView> }) {
   return (
     <div className="taste-agreement">
-      <h3>Quanto il radar ti capisce</h3>
+      <h3>Quanto l&apos;AI ti capisce</h3>
       {view.share && <p className="agreement-share">{view.share}</p>}
       <p className="hint">{view.text}</p>
       {view.before && <p className="hint">{view.before}</p>}
@@ -28,15 +29,16 @@ const LISTS: { key: keyof TasteSummary; title: string; hint: string }[] = [
 ];
 
 /**
- * Profilo, «Cosa Job Radar ha imparato dai tuoi voti»: the summary the AI wrote from the stars and the postings hidden (what it
- * uses to fine-tune the scores), to correct or start over, and how often it is written again. `every` is part of the
- * profile's draft (saved with «Salva»); the summary is saved on its own.
+ * Profilo, «Cosa l'AI ha imparato dai tuoi voti»: the summary the AI wrote from the stars and the postings hidden (what
+ * it uses to fine-tune the scores), to correct or start over, and how often it is written again. Everything in it
+ * saves on its own, apart from «Salva»: the summary here, how often through `onEvery` (the profile's relearnEvery).
  */
 export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
   profileId: string;
-  /** «Aggiorna i punteggi dopo N voti nuovi», as in the draft (undefined: the default) */
+  /** «Impara dai tuoi voti», as saved (undefined: the default) */
   every: number | undefined;
-  onEvery: (n: number | undefined) => void;
+  /** Saves a new choice at once (undefined: back to the default) */
+  onEvery: (n: number | undefined) => Promise<void>;
   /** Bumped when the ratings or the summary change (live event): read again */
   version: number;
   /** «Correggi» has edits not saved yet: Profilo marks its tab */
@@ -75,6 +77,7 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
   useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
   const save = useAction(6000);
   const reset = useAction(6000);
+  const relearn = useAction(6000);
   const [confirmReset, setConfirmReset] = useState(false);
   const resetButton = useReturnFocus(confirmReset);
 
@@ -83,8 +86,8 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
 
   return (
     <div className="section" id="gusti">
-      <h2>Cosa Job Radar ha imparato dai tuoi voti</h2>
-      <p className="hint">{tasteHint(cloud)}</p>
+      <h2>Cosa l&apos;AI ha imparato dai tuoi voti</h2>
+      <p className="hint">{tasteHint(cloud)} {SAVES_NOW}</p>
       {loadError && <p className="status-text bad" role="alert">{loadError}</p>}
       {taste && <p className="taste-status" role="status">{tasteStatus(taste, n)}</p>}
 
@@ -140,13 +143,17 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
             ) : (
               <div className="add-row">
                 <button type="button" className="btn" ref={editButton} disabled={taste.learning} onClick={startEdit}
-                  title={taste.learning ? "Aspetta che l'AI finisca di aggiornarlo" : undefined}>
+                  aria-describedby={taste.learning ? 'taste-edit-why' : undefined}>
                   {isEmptyTaste(summary) ? 'Scrivilo tu' : 'Correggi'}
                 </button>
                 {(taste.ratings > 0 || !isEmptyTaste(summary)) && (
                   <button type="button" className="btn ghost" ref={resetButton} onClick={() => setConfirmReset(true)}>
                     Ricomincia da zero
                   </button>
+                )}
+                {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
+                {taste.learning && (
+                  <small className="hint" id="taste-edit-why">L&apos;AI lo sta aggiornando: si può correggere quando ha finito.</small>
                 )}
               </div>
             )
@@ -159,19 +166,23 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
       {taste && taste.ratings > 0 && every !== 0 && <p className="hint">{examplesText(taste.examplesBy)}</p>}
 
       <label className="field">
-        <span>Aggiorna i punteggi dopo N voti nuovi</span>
-        <input type="number" className="narrow" min={LIMITS.relearnEvery.min} max={LIMITS.relearnEvery.max} value={n}
-          onChange={(e) => {
-            const v = e.target.valueAsNumber;
-            if (!Number.isFinite(v)) return;
-            const next = Math.min(LIMITS.relearnEvery.max, Math.max(LIMITS.relearnEvery.min, Math.round(v)));
-            onEvery(next === RELEARN_EVERY ? undefined : next);
-          }} />
+        <span>Impara dai tuoi voti</span>
+        <select className="fit" value={n} disabled={relearn.busy} onChange={(e) => {
+          const next = Number(e.target.value);
+          void relearn.run(async () => {
+            await onEvery(next === RELEARN_EVERY ? undefined : next);
+            return 'Salvato.';
+          });
+        }}>
+          {relearnOptions(n).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
         <small className="hint">
-          Dopo questo numero di voti nuovi l'AI aggiorna il riassunto, e i punteggi degli annunci da vedere e salvati lo
-          seguono. Con 0 è spento: i voti non cambiano i punteggi.
+          {n === 0
+            ? 'Spento: i voti non cambiano i punteggi.'
+            : `${n === 1 ? 'A ogni voto nuovo' : `Ogni ${n} voti nuovi`} l'AI aggiorna il riassunto, e i punteggi degli annunci da vedere e salvati lo seguono.`}
         </small>
       </label>
+      <StatusText msg={relearn.msg} />
     </div>
   );
 }

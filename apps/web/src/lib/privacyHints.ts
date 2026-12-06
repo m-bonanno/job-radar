@@ -45,7 +45,7 @@ export function notesHint(cloud: CloudChoice): string {
   return cloud === false ? `${what} Resta su questo computer.` : what;
 }
 
-/** Profilo → «Cosa Job Radar ha imparato dai tuoi voti» */
+/** Profilo → «Cosa l'AI ha imparato dai tuoi voti» */
 export function tasteHint(cloud: CloudChoice): string {
   const what = "Quando dai le stelle a un annuncio («Ti piace?») o premi «Non mi interessa», l'AI impara cosa ti piace e "
     + 'cosa no, e alza o abbassa i punteggi di qualche punto. Non nasconde mai un annuncio.';
