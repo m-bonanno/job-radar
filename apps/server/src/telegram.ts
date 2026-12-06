@@ -68,7 +68,8 @@ export async function askBot(token = telegramToken()): Promise<BotCheck> {
       return { ok: true, name: r.result.username };
     }
     const refused = r.error_code === 401 || r.error_code === 404;
-    if (refused) noteBot(token, null);
+    // A token typed to replace the one in use and turned down isn't saved: the bot in use keeps its name
+    if (refused && token === telegramToken()) noteBot(token, null);
     return { ok: false, reached: true, refused, detail: String(r.description ?? r.error_code ?? 'getMe') };
   } catch (err) {
     return { ok: false, reached: false, refused: false, detail: err instanceof Error ? err.message : String(err) };

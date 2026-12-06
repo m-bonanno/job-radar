@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { aiLine, allGoodFacts, speedLine, steps, telegramLine, updateStep } from '../src/lib/statusPage.ts';
+import { aiLine, allGoodFacts, RESTORE_STEPS, speedLine, steps, telegramLine, updateStep } from '../src/lib/statusPage.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -99,6 +99,12 @@ describe('«Tutto funziona» (#248)', () => {
     assert.equal(allGoodFacts('2026-12-07T09:55:00Z', 'ready', true, NOW), 'Ultima ricerca 5 min fa · AI pronta · avvisi attivi');
     assert.equal(allGoodFacts('2026-12-07T09:59:50Z', 'working', false, NOW), 'Ultima ricerca un momento fa · AI al lavoro');
     assert.equal(allGoodFacts(null, 'ready', false, NOW), 'AI pronta');
+  });
+});
+
+describe('going back to a backup (#248)', () => {
+  it('has the database\'s two side files deleted too: left there, they would be laid over the older copy', () => {
+    assert.match(RESTORE_STEPS, /spegni Job Radar.*job-radar\.db .*cancella i file job-radar\.db-wal e job-radar\.db-shm.*riaccendilo/);
   });
 });
 

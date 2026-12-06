@@ -4,7 +4,8 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { Person } from '../src/api.ts';
 import {
-  botNote, chatLabel, keySearchNote, phoneAccessLine, promoteText, REMOVE, removePersonText, TAILSCALE_STEPS, tokenSaved, whereText,
+  botNote, chatLabel, keySearchNote, phoneAccessLine, promoteText, REMOVE, removeAsk, removePersonText, TAILSCALE_STEPS, tokenSaved,
+  whereText,
 } from '../src/lib/settingsPage.ts';
 
 // Impostazioni (#248): a key's line in plain words, «Togli» asked first with what it costs, how a key last worked (the
@@ -20,6 +21,11 @@ describe('where a key is set', () => {
     assert.equal(whereText(['env'], 'o'), 'preso dal file delle impostazioni (.env)');
     assert.equal(whereText(['app', 'env'], 'e'), 'salvate in Job Radar e nel file delle impostazioni (.env)');
   });
+
+  it('says when one saved here stands in for the file\'s', () => {
+    assert.equal(whereText(['both'], 'o'), 'salvato in Job Radar, al posto di quello del file delle impostazioni (.env)');
+    assert.equal(whereText(['both', 'app'], 'e'), 'salvate in Job Radar', 'half a pair would not come back: no promise');
+  });
 });
 
 describe('removing a key', () => {
@@ -29,7 +35,19 @@ describe('removing a key', () => {
     for (const ask of Object.values(REMOVE)) {
       assert.match(ask.question, /^Togliere /);
       assert.match(ask.confirm, /^Sì, togli /);
+      if (ask.envToo) assert.match(ask.envToo.question, /^Togliere .*\(\.env\)/);
     }
+  });
+
+  it('says the .env file\'s comes back when it has one too, instead of a cost that won\'t happen', () => {
+    const token = removeAsk(REMOVE.token, ['both']);
+    assert.match(token.question, /^Togliere il token salvato in Job Radar\? Torna quello del file delle impostazioni \(\.env\)/);
+    assert.doesNotMatch(token.question, /smette/);
+    assert.equal(token.confirm, REMOVE.token.confirm);
+    assert.match(token.done, /ora si usa quello del file/);
+    assert.equal(removeAsk(REMOVE.token, ['app']), REMOVE.token);
+    assert.equal(removeAsk(REMOVE.adzuna, ['both', 'app']), REMOVE.adzuna, 'the App Key saved only here would be lost');
+    assert.match(removeAsk(REMOVE.adzuna, ['both', 'env']).question, /Tornano quelle del file/);
   });
 });
 
@@ -116,6 +134,15 @@ describe('a key set', () => {
     assert.equal($('.status-text.ok').text(), 'Collegato al bot @radar_prova_bot');
     assert.equal($('input').length, 0, 'never its value, nor a field while set');
     assert.equal($('.confirm').length, 0, 'asked only once «Togli» is pressed');
+  });
+
+  it('saved here over the .env file\'s can be taken away, asking with the file\'s coming back', async () => {
+    const $ = await render((h, m) => h(m.SecretField, {
+      label: 'Token del bot', hint: '', ending: 'o', remove: REMOVE.token,
+      inputs: [{ label: 'Token del bot', placeholder: '', source: 'both' }], onSave: async () => undefined,
+    }));
+    assert.match($('.key-line').text(), /salvato in Job Radar, al posto di quello del file/);
+    assert.deepEqual($('.key-line button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
   });
 
   it('from the .env file can be changed but not taken away here', async () => {

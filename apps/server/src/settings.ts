@@ -1,4 +1,4 @@
-import type { AppSettings, KeySearch, SettingsUpdate, SourceId } from '../../../shared/types.ts';
+import type { AppSettings, KeySearch, SettingSource, SettingsUpdate, SourceId } from '../../../shared/types.ts';
 import { config } from './config.ts';
 import { getSetting, setSetting, sourceStatuses } from './db.ts';
 
@@ -110,7 +110,8 @@ export function cliclavoroEnabled(): boolean {
   return app !== undefined ? app === 'true' : config.cliclavoro.enabled;
 }
 
-const source = (key: string, env: unknown) => (fromApp(key) ? 'app' : env ? 'env' : null);
+/** Where a key is set: 'both' when the app's is in use and the .env file has one too, which comes back once it goes */
+const source = (key: string, env: unknown): SettingSource => (fromApp(key) ? (env ? 'both' : 'app') : env ? 'env' : null);
 
 /**
  * `adzunaMinHours`: the shortest interval Adzuna's free limit allows (computed by the source); `brave`: the

@@ -64,16 +64,25 @@ describe('a source that needs a key, switched on and off', () => {
   it('keeps a key set in the app while off, and a first key turns the source on', async () => {
     await settings({ joobleEnabled: false });
     let s = await settings({ joobleKey: 'chiave-salvata-in-job-radar-0002' });
-    // There was a key already (in .env): saving another doesn't switch it back on
-    assert.deepEqual([s.jooble.source, s.jooble.enabled], ['app', false]);
+    // There was a key already (in .env): saving another doesn't switch it back on. The app's is in use, and the
+    // .env one is still there behind it ('both')
+    assert.deepEqual([s.jooble.source, s.jooble.enabled], ['both', false]);
     s = await settings({ joobleEnabled: true });
-    assert.deepEqual([s.jooble.source, s.jooble.enabled], ['app', true]);
+    assert.deepEqual([s.jooble.source, s.jooble.enabled], ['both', true]);
     // Adzuna had none: switched off, then its first keys switch it on
     await settings({ adzunaEnabled: false });
     s = await settings({ adzunaAppId: 'abc123', adzunaAppKey: 'chiaveadzuna0001' });
     assert.deepEqual([s.adzuna.appId, s.adzuna.appKey, s.adzuna.enabled], ['app', 'app', true]);
     s = await settings({ adzunaEnabled: false });
     assert.deepEqual([s.adzuna.appId, s.adzuna.enabled], ['app', false], 'off keeps the keys');
+  });
+
+  it('goes back to the .env key when the app\'s is taken away, never to none', async () => {
+    let s = await settings({ joobleKey: 'chiave-salvata-in-job-radar-0004' });
+    assert.equal(s.jooble.source, 'both');
+    s = await settings({ joobleKey: '' });
+    assert.deepEqual([s.jooble.source, s.jooble.enabled], ['env', true]);
+    assert.equal(jooble.enabled(), true, 'still searching, with the .env key');
   });
 
   it('says how the first search after a new key went, not one before it', async () => {
@@ -124,6 +133,15 @@ describe('the bot token, asked of Telegram on saving', () => {
     const s = await settings({ telegramToken: other });
     assert.deepEqual([s.telegram.token, s.telegram.bot, s.telegram.botRefused], ['app', null, false]);
     assert.equal(telegramToken(), other);
+  });
+
+  it('turned down to replace the one in use leaves that bot\'s name as it was', async () => {
+    assert.equal((await settings({ telegramToken: TOKEN })).telegram.bot, 'radar_prova_bot');
+    telegram = 'refused';
+    const r = await call('PUT', { telegramToken: '987654321:AAEzyxwvutsrqponmlkjihgfedcba9876543' });
+    assert.equal(r.statusCode, 400);
+    const s = await settings();
+    assert.deepEqual([telegramToken(), s.telegram.bot, s.telegram.botRefused], [TOKEN, 'radar_prova_bot', false]);
   });
 
   it('is removed without asking Telegram', async () => {

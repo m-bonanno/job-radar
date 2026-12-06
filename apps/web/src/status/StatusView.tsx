@@ -14,7 +14,7 @@ import { inAppWindow } from '../lib/desktopWindow.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
 import {
-  aiLine, allGoodFacts, RESTORE_GUIDE_URL, speedLine, steps, telegramLine, updateStep, type StatusLine,
+  aiLine, allGoodFacts, RESTORE_GUIDE_URL, RESTORE_STEPS, speedLine, steps, telegramLine, updateStep, type StatusLine,
 } from '../lib/statusPage.ts';
 import { type InstallView, newerVersion, updateView } from '../lib/updates.ts';
 import { OpenFolder } from '../settings/DesktopApp.tsx';
@@ -318,9 +318,10 @@ export function StatusView(props: {
       )}
       {status.problems.length === 0 && blocking.length === 0 && ai !== 'down' && (
         // The AI is a problem only after half an hour with postings waiting; until then its section says it. As visible
-        // as a problem would be (#248): the answer most visits come for
-        <div className="all-good" role="status">
-          <p className="all-good-title"><span className="dot good" aria-hidden="true" /> Tutto funziona</p>
+        // as a problem would be (#248): the answer most visits come for. Only the title is a live region: the facts
+        // line changes every 30 s («5 min fa», the AI at work) and would be read out each time
+        <div className="all-good">
+          <p className="all-good-title" role="status"><span className="dot good" aria-hidden="true" /> Tutto funziona</p>
           {facts && <p className="small">{facts}</p>}
         </div>
       )}
@@ -436,7 +437,7 @@ export function StatusView(props: {
             <p className="small muted">Ogni tanto copiale su una chiavetta: se il disco si rompe, restano quelle.</p>
             {/* Going back to one (#248): the steps in a few words, the exact ones in the guide */}
             <p className="small">
-              Per usare una copia: spegni Job Radar, metti la copia al posto del database e riaccendilo. Segui la{' '}
+              {RESTORE_STEPS} Segui la{' '}
               <a href={RESTORE_GUIDE_URL} target="_blank" rel="noreferrer">guida al ripristino</a> (in inglese).
             </p>
             {status.desktop && inAppWindow() && <OpenFolder folder="backups" />}

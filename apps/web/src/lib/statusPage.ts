@@ -127,6 +127,13 @@ export function allGoodFacts(lastSearch: string | null, ai: AiState, alerts: boo
 export const RESTORE_GUIDE_URL = 'https://github.com/m-bonanno/job-radar/blob/main/docs/install.md#backups-and-moving';
 
 /**
+ * The same steps in a few words. The database keeps its latest changes in two files beside it (-wal, -shm): left
+ * there, they would be laid over the older copy and spoil it, so they go too
+ */
+export const RESTORE_STEPS = 'Per usare una copia: spegni Job Radar, mettila al posto del file job-radar.db (nella cartella dei '
+  + 'dati), cancella i file job-radar.db-wal e job-radar.db-shm se ci sono, poi riaccendilo.';
+
+/**
  * Telegram in «Stato», for the profile on screen: connected when its alerts have somewhere to go (its own chat or
  * channel, else the channel of Impostazioni), and what is missing otherwise
  */

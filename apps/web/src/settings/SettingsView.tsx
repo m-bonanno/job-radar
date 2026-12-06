@@ -6,7 +6,7 @@ import {
 } from '../api.ts';
 import {
   botNote, chatLabel, type Ending, KEY_SAVED, KEYS_SAVED, type KeyNote, keySearchNote, phoneAccessLine, REMOVE, type RemoveAsk,
-  TAILSCALE_STEPS, tokenSaved, whereText,
+  removeAsk, TAILSCALE_STEPS, tokenSaved, whereText,
 } from '../lib/settingsPage.ts';
 import { BusSettings } from './BusSettings.tsx';
 import { DesktopAppSettings, HouseholdSwitch, PhoneAccess } from './DesktopApp.tsx';
@@ -66,7 +66,9 @@ export function SecretField(props: {
   const set = inputs.every((i) => i.source);
   const missing = inputs.filter((i) => !i.source);
   const pair = inputs.length > 1;
-  const inApp = inputs.some((i) => i.source === 'app');
+  const inApp = inputs.some((i) => i.source === 'app' || i.source === 'both');
+  // A key in the .env file behind every one saved here comes back once they go: the question says so
+  const ask = removeAsk(remove, inputs.map((i) => i.source));
   // Saved or cancelled, the inputs give way to one line: the focus goes to its «Cambia»
   const change = useReturnFocus(!(set && !open));
   const togli = useReturnFocus(asking);
@@ -80,9 +82,9 @@ export function SecretField(props: {
   });
   const removing = asking && (
     <div className="add-row confirm">
-      <span>{remove.question}</span>
+      <span>{ask.question}</span>
       <button type="button" className="btn danger" disabled={save.busy}
-        onClick={() => submit(inputs.map((i) => (i.source === 'app' ? '' : undefined)), remove.done)}>{remove.confirm}</button>
+        onClick={() => submit(inputs.map((i) => (i.source === 'app' || i.source === 'both' ? '' : undefined)), ask.done)}>{ask.confirm}</button>
       <button type="button" className="btn ghost" autoFocus disabled={save.busy} onClick={() => setAsking(false)}>Annulla</button>
     </div>
   );

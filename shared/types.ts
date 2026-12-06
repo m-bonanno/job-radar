@@ -587,8 +587,11 @@ export interface ModelsState {
 
 // ---- Settings (keys from the UI) --------------------------------------------------------------
 
-/** Where a key comes from: set in the app, in .env, or nowhere */
-export type SettingSource = 'app' | 'env' | null;
+/**
+ * Where a key comes from: set in the app, in .env, or nowhere. 'both': the app's is in use and .env has one too, so
+ * taking the app's away goes back to the .env one instead of leaving none
+ */
+export type SettingSource = 'app' | 'env' | 'both' | null;
 
 /**
  * How the last search of a source that needs a key went, since its key was last changed in the app (null: no

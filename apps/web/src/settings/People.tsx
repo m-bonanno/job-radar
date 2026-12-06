@@ -1,7 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, type Household, type Person, type PersonDetail, type UserRole } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { focusLost } from '../lib/a11y.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
 import { ownerChangeWarning, ownerSaved } from '../lib/cloudAi.ts';
 import { promoteText, removePersonText } from '../lib/settingsPage.ts';
@@ -12,17 +14,24 @@ const ROLES: UserRole[] = ['member', 'admin'];
 /**
  * One person: what they may do, a forgotten PIN taken away, and «Togli». Each row has its own message, next to its
  * buttons (#248). Asked first, with what it costs: a PIN taken away, the person removed, someone made to manage
- * Job Radar
+ * Job Radar; «Annulla» gives the focus back to what asked. A person removed takes the row away: the section says it
+ * (`onRemoved`), before the list is reloaded
  */
-export function PersonRow({ p, me, reload }: { p: Person; me: Person; reload: () => Promise<void> }) {
+export function PersonRow({ p, me, reload, onRemoved }: {
+  p: Person; me: Person; reload: () => Promise<void>; onRemoved?: (text: string) => void;
+}) {
   const action = useAction(8000);
   const [ask, setAsk] = useState<'pin' | 'remove' | 'promote'>();
   const mine = p.id === me.id;
-  const change = (fn: () => Promise<unknown>, done: string) => void action.run(async () => {
+  const roleSelect = useReturnFocus<HTMLSelectElement>(ask === 'promote');
+  const pin = useReturnFocus(ask === 'pin');
+  const togli = useReturnFocus(ask === 'remove');
+  const change = (fn: () => Promise<unknown>, done: string, gone = false) => void action.run(async () => {
     setAsk(undefined);
     await fn();
+    if (gone) onRemoved?.(done);
     await reload();
-    return done;
+    return gone ? undefined : done;
   });
   const confirm = (text: string, label: string, onYes: () => void) => (
     <span className="add-row confirm">
@@ -35,7 +44,7 @@ export function PersonRow({ p, me, reload }: { p: Person; me: Person; reload: ()
     <li className="person-row">
       <strong>{p.name}{mine && ' (tu)'}</strong>
       {/* Not one's own: an admin who made themself a member would lose Impostazioni at once */}
-      <select aria-label={`Cosa può fare ${p.name}`} value={ask === 'promote' ? 'admin' : p.role} disabled={action.busy || mine}
+      <select ref={roleSelect} aria-label={`Cosa può fare ${p.name}`} value={ask === 'promote' ? 'admin' : p.role} disabled={action.busy || mine}
         title={mine ? 'Il tuo ruolo lo può cambiare solo un\'altra persona che gestisce Job Radar' : undefined}
         onChange={(e) => {
           const role = e.target.value as UserRole;
@@ -46,10 +55,10 @@ export function PersonRow({ p, me, reload }: { p: Person; me: Person; reload: ()
       </select>
       <span className="hint">{p.hasPin ? 'con PIN' : 'senza PIN'}</span>
       {p.hasPin && !mine && ask !== 'pin' && (
-        <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</button>
+        <button type="button" className="btn ghost" ref={pin} disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</button>
       )}
       {!mine && ask !== 'remove' && (
-        <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setAsk('remove')}>Togli</button>
+        <button type="button" className="btn ghost" ref={togli} disabled={action.busy} onClick={() => setAsk('remove')}>Togli</button>
       )}
       {ask === 'promote' && confirm(promoteText(p.name), 'Sì, cambia', () => change(
         () => api.updateUser(p.id, { role: 'admin' }), `Salvato: ora anche ${p.name} gestisce Job Radar.`,
@@ -60,7 +69,7 @@ export function PersonRow({ p, me, reload }: { p: Person; me: Person; reload: ()
           `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «Il tuo PIN».`),
       )}
       {ask === 'remove' && confirm(removePersonText(p.name), `Sì, togli ${p.name}`, () => change(
-        () => api.removeUser(p.id), `${p.name} non può più entrare.`,
+        () => api.removeUser(p.id), `${p.name} non può più entrare.`, true,
       ))}
       <StatusText msg={action.msg} />
     </li>
@@ -110,25 +119,33 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
   const [role, setRole] = useState<UserRole>('member');
   const load = useAction(8000);
   const add = useAction(8000);
+  // A person removed: their row goes, so the message is the section's, and the focus comes to its heading
+  const removed = useAction(8000);
+  const heading = useRef<HTMLHeadingElement>(null);
   const nameId = useId();
 
   const reload = async () => setHousehold(await api.users());
+  const onRemoved = (text: string) => void removed.run(async () => text);
+  useEffect(() => {
+    if (removed.msg?.ok && focusLost(document.activeElement, document.body)) heading.current?.focus();
+  }, [removed.msg, people]);
   useEffect(() => {
     void load.run(reload);
   }, []);
 
   return (
     <div className="section" id="persone">
-      <h2>Persone</h2>
+      <h2 ref={heading} tabIndex={-1}>Persone</h2>
       <p className="hint">
         Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN, e vede solo i
         propri profili; chi gestisce Job Radar vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la
         password{desktop ? ' scelta in «Dal telefono»' : ' di casa (UI_PASSWORD nel file .env)'} più il PIN.
       </p>
       <StatusText msg={load.msg} />
+      <StatusText msg={removed.msg} />
       {people && (
         <ul className="people-list">
-          {people.map((p) => <PersonRow key={p.id} p={p} me={me} reload={reload} />)}
+          {people.map((p) => <PersonRow key={p.id} p={p} me={me} reload={reload} onRemoved={onRemoved} />)}
         </ul>
       )}
 

@@ -77,9 +77,11 @@ enters straight away, as before.
   someone forgot theirs (asked first; their devices sign in again; they can choose a new one in «Il tuo PIN»), «Togli»
   someone (asked first, saying they won't come in again and that their profiles stay, nobody's, back on the AI on
   this computer), and «Di chi è ogni profilo», which lists every profile by name only. Each row says how its action
-  went next to its buttons. A profile given to someone else, or left by a person removed, goes back to the AI on
-  this computer if it used one on the internet (its own key is deleted; the household's stays): giving it away asks
-  first. Two people can't have the same name.
+  went next to its buttons; a person removed takes their row away, so «Bea non può più entrare.» shows under the
+  heading «Persone», where the keyboard focus goes. «Annulla» in a question gives the focus back to its button. A
+  profile given to someone else, or left by a person removed, goes back to the AI on this computer if it used one on
+  the internet (its own key is deleted; the household's stays): giving it away asks first. Two people can't have the
+  same name.
 - **A person who doesn't manage Job Radar** reads, where a step is someone else's (Telegram's bot, the AI not
   ready), that whoever manages Job Radar does it, instead of the steps in Impostazioni they can't open.
 - **An admin without a PIN** is signed in only on the computer where Job Radar runs: made admin, or their PIN
@@ -423,7 +425,9 @@ comes back by itself (only from the computer itself).
 
 A key set here wins over the `.env` file and is never shown again: once set it takes one line, where it is
 («salvata in Job Radar», or «presa dal file delle impostazioni (.env)»), «Cambia» and «Togli». «Togli» asks first,
-with what it costs («Togliere il token? Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.»). A bot
+with what it costs («Togliere il token? Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.»); one
+saved here while the `.env` file has one too reads «… al posto di quella del file delle impostazioni (.env)», and
+taking it away says that the file's comes back instead (it never shows either value). A bot
 token is asked of Telegram when it is saved: one Telegram turns down isn't saved, and the line says «Collegato al bot
 @nome». A source's key is tried at its next search, never by a search just to try it («Chiave salvata: la proverò
 alla prossima ricerca.»); then its line says how that search went («Jooble risponde», or «Jooble rifiuta la chiave:
@@ -458,7 +462,8 @@ with how many fitting postings it brought in the last 7 days and its next search
 «Spenta», with or without its key; one without its key, «Manca la chiave»), the AI (with its speed: over a minute a
 posting it reads «Lento: circa 75 secondi per annuncio.» with «Prova un modello più leggero»), Telegram, the backups
 («Ultima copia: oggi alle 3:00 · 7 copie, nella cartella dei dati (data/backups)», how to go back to one in a few
-words with the link to the guide, and in the desktop app «Apri la cartella delle copie»), the updates, the free
+words, deleting `job-radar.db-wal` and `job-radar.db-shm` too, with the link to the guide, and in the desktop app
+«Apri la cartella delle copie»), the updates, the free
 limits. When nothing is wrong or still to do, a green box says «Tutto funziona», with the last search, the AI and the
 alerts in a few words («Ultima ricerca 5 min fa · AI pronta · avvisi attivi»). «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or

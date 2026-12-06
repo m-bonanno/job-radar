@@ -8,10 +8,17 @@ import { timeAgo } from './format.ts';
 /** The ending a key's words agree with: «la chiave» (a), «il token», «il canale» (o), «le chiavi» (e) */
 export type Ending = 'a' | 'o' | 'e';
 
-/** Where a key is set: «salvata in Job Radar», «presa dal file delle impostazioni (.env)», or both */
+/** Saved in Job Radar (the .env file may have one too, behind it: 'both') */
+const inApp = (s: SettingSource) => s === 'app' || s === 'both';
+
+/**
+ * Where a key is set: «salvata in Job Radar», «presa dal file delle impostazioni (.env)», or both. One saved here
+ * over one in the file says so: taking it away goes back to the file's
+ */
 export function whereText(sources: SettingSource[], ending: Ending = 'a'): string {
   if (sources.every((s) => s === 'env')) return `pres${ending} dal file delle impostazioni (.env)`;
-  if (sources.every((s) => s === 'app')) return `salvat${ending} in Job Radar`;
+  if (sources.every((s) => s === 'both')) return `salvat${ending} in Job Radar, al posto di quell${ending} del file delle impostazioni (.env)`;
+  if (sources.every(inApp)) return `salvat${ending} in Job Radar`;
   return `salvat${ending} in Job Radar e nel file delle impostazioni (.env)`;
 }
 
@@ -20,6 +27,17 @@ export interface RemoveAsk {
   question: string;
   confirm: string;
   done: string;
+  /** The words when the .env file has a key too: taking this one away goes back to that one, nothing stops */
+  envToo?: { question: string; done: string };
+}
+
+/**
+ * The words for taking away what a key's inputs hold in the app: when each of them has the .env file's behind it
+ * ('both'), that one comes back and nothing stops, so the cost the plain question names doesn't apply
+ */
+export function removeAsk(ask: RemoveAsk, sources: SettingSource[]): RemoveAsk {
+  const back = sources.some(inApp) && !sources.includes('app') && sources.every(Boolean);
+  return back && ask.envToo ? { ...ask, ...ask.envToo } : ask;
 }
 
 /** What each key costs when it goes («Togli», asked first): the token stops every profile's alerts */
@@ -27,22 +45,42 @@ export const REMOVE: Record<'jooble' | 'adzuna' | 'brave' | 'token' | 'channel' 
   token: {
     question: 'Togliere il token? Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.',
     confirm: 'Sì, togli il token', done: 'Token tolto: Telegram non manda più avvisi.',
+    envToo: {
+      question: 'Togliere il token salvato in Job Radar? Torna quello del file delle impostazioni (.env): gli avvisi arrivano dal suo bot.',
+      done: 'Token tolto: ora si usa quello del file delle impostazioni (.env).',
+    },
   },
   jooble: {
     question: 'Togliere la chiave Jooble? Job Radar smette di cercare su Jooble.',
     confirm: 'Sì, togli la chiave', done: 'Chiave Jooble tolta.',
+    envToo: {
+      question: 'Togliere la chiave Jooble salvata in Job Radar? Torna quella del file delle impostazioni (.env).',
+      done: 'Chiave Jooble tolta: ora si usa quella del file delle impostazioni (.env).',
+    },
   },
   adzuna: {
     question: 'Togliere le chiavi Adzuna? Job Radar smette di cercare su Adzuna.',
     confirm: 'Sì, togli le chiavi', done: 'Chiavi Adzuna tolte.',
+    envToo: {
+      question: 'Togliere le chiavi Adzuna salvate in Job Radar? Tornano quelle del file delle impostazioni (.env).',
+      done: 'Chiavi Adzuna tolte: ora si usano quelle del file delle impostazioni (.env).',
+    },
   },
   brave: {
     question: 'Togliere la chiave Brave Search? Le aziende si cercano solo sul loro sito e su Wikipedia.',
     confirm: 'Sì, togli la chiave', done: 'Chiave Brave Search tolta.',
+    envToo: {
+      question: 'Togliere la chiave Brave Search salvata in Job Radar? Torna quella del file delle impostazioni (.env).',
+      done: 'Chiave Brave Search tolta: ora si usa quella del file delle impostazioni (.env).',
+    },
   },
   channel: {
     question: 'Togliere il canale? Gli avvisi dei profili senza una chat loro non arrivano più finché non scegli un altro canale.',
     confirm: 'Sì, togli il canale', done: 'Canale tolto.',
+    envToo: {
+      question: 'Togliere il canale scelto in Job Radar? Torna quello del file delle impostazioni (.env).',
+      done: 'Canale tolto: ora si usa quello del file delle impostazioni (.env).',
+    },
   },
   warnings: {
     question: 'Togliere la chat degli avvisi tecnici? I problemi si vedono solo nella pagina Stato.',
