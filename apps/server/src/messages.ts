@@ -1,5 +1,5 @@
 import {
-  ASK_EMPLOYER, DIGEST_NO_AI_MAX, displayTitle, employerLabel, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
+  ASK_EMPLOYER, DIGEST_NO_AI_MAX, companyText, displayTitle, homeDistanceText, jobMapsUrl, personalize, SCORE_LABEL, scoreLevel, showDistance, SNOOZE_DAYS, STARS, TRUST_ADJECTIVE, TRUST_LABEL, trustLevel, trustLevelOf,
 } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
@@ -80,10 +80,13 @@ function mapsLink(match: Match): string {
   return url ? link(url, '🗺️ Mappa') : '';
 }
 
-/** "🏢 Bar Centrale (tramite Agenzia Rossi)", empty when the posting says nothing about the company */
+/**
+ * "🏢 Bar Centrale · tramite l'agenzia Adecco", "🏢 Azienda non indicata · tramite l'agenzia Adecco" (#232), empty when
+ * the posting says nothing about the company. «Azienda non indicata» once: not when the reminder to ask says it
+ */
 function companyLine(m: Match): string {
-  if (!m.employer && !m.employerAbout && !m.publisher) return '';
-  return `🏢 ${esc(employerLabel(m))}${m.publisher ? ` (tramite ${esc(m.publisher)})` : ''}`;
+  const text = companyText(m, askEmployer(m) !== '');
+  return text ? `🏢 ${esc(text)}` : '';
 }
 
 /** The link a source's terms ask for next to its postings ("Annunci forniti da Adzuna"), else '' */
@@ -181,10 +184,12 @@ export function stoppedMessage(ago: string, installerTold: boolean): string {
   return `⚠️ Il radar è fermo da ${ago}: ${installerTold ? "chi l'ha installato è stato avvisato." : "avvisa chi l'ha installato."}`;
 }
 
-/** A summary's line under the title: who hires and where («Rossi srl · Rho»), escaped; '' when it says neither */
+/**
+ * A summary's line under the title: who hires, through whom, and where («Rossi srl · Rho», «Azienda non indicata ·
+ * tramite l'agenzia Adecco · Bergamo»), escaped; '' when it says neither
+ */
 function whoWhere(m: Match): string {
-  const who = m.employer || m.employerAbout || m.publisher ? employerLabel(m) : null;
-  return [who, m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+  return [companyText(m, askEmployer(m) !== ''), m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
 }
 
 /** "💶 netto circa 1.450 €/mese (stima)", '' without a monthly figure */

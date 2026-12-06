@@ -479,7 +479,43 @@ export function employerOf(job: { company: string | null; facts: JobFacts | null
 export function employerLabel(m: { employer: string | null; employerAbout: string | null }): string {
   if (m.employer) return m.employer;
   const about = m.employerAbout?.trim();
-  return about ? about[0]!.toUpperCase() + about.slice(1) : 'Azienda non indicata';
+  return about ? about[0]!.toUpperCase() + about.slice(1) : TRUST_LABEL.unnamed;
+}
+
+/**
+ * The publisher is a staffing agency («agenzia per il lavoro»): a known one or one in the Albo snapshot. A recruiter
+ * or a job site that publishes for others is not (the posting's text, with its ministerial authorization, isn't here)
+ */
+export const isAgencyPublisher = (publisher: string | null | undefined) => !!publisher && isAuthorizedAgency(publisher);
+
+/** What an agency's posting means for the job seeker, in plain words (the card's tooltip and its details) */
+export const AGENCY_DEAL = "di solito il colloquio e il contratto sono con l'agenzia, che poi ti manda a lavorare dall'azienda";
+/** The card's tooltip on «tramite l'agenzia …» */
+export const AGENCY_HINT = `Annuncio pubblicato da un'agenzia per il lavoro: ${AGENCY_DEAL}.`;
+
+/**
+ * Who hires and through whom, as a card and a Telegram message word it (#232): `who` is the employer, what the
+ * posting says about it or «Azienda non indicata»; `via` the publisher, «tramite l'agenzia Adecco» for a staffing
+ * agency, «tramite Atlas» for another one. `unnamedSaid`: «Azienda non indicata» is already said next to it (the
+ * card's trust tag, the message's reminder to ask for the name), so it isn't said twice: `who` is then null and `via`
+ * stands alone («Pubblicato da Atlas»). Both null when the posting says nothing about the company.
+ */
+export function companyParts(
+  m: { employer: string | null; employerAbout: string | null; publisher: string | null },
+  unnamedSaid = false,
+): { who: string | null; via: string | null } {
+  if (!m.employer && !m.employerAbout && !m.publisher) return { who: null, via: null };
+  const agency = isAgencyPublisher(m.publisher);
+  const who = unnamedSaid && !m.employer && !m.employerAbout?.trim() && m.publisher ? null : employerLabel(m);
+  if (!m.publisher) return { who, via: null };
+  if (who) return { who, via: `tramite ${agency ? "l'agenzia " : ''}${m.publisher}` };
+  return { who, via: `${agency ? "Tramite l'agenzia" : 'Pubblicato da'} ${m.publisher}` };
+}
+
+/** «Azienda non indicata · tramite l'agenzia Adecco», «Bar Centrale», for a line of text; '' when nothing is known */
+export function companyText(m: Parameters<typeof companyParts>[0], unnamedSaid = false): string {
+  const { who, via } = companyParts(m, unnamedSaid);
+  return [who, via].filter(Boolean).join(' · ');
 }
 
 /** Usual hours when the profile doesn't say: full time 9-18, part time 9-13, every day; weekdays in the school period */

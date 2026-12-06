@@ -115,6 +115,36 @@ describe('a posting that leaves the employer unnamed («Azienda non indicata»)'
   });
 });
 
+describe('a posting through a staffing agency (#232)', () => {
+  const viaAgency = match({ employer: null, publisher: 'Orizzonti ApL', location: 'Bergamo', trust: 65 });
+
+  it('says the agency publishes it, in the alert and in the summary', () => {
+    const line = "🏢 Azienda non indicata · tramite l'agenzia Orizzonti ApL";
+    assert.ok(jobMessage(viaAgency, profile()).includes(line), jobMessage(viaAgency, profile()));
+    assert.ok(jobMessage(viaAgency, profile({ brief: true })).includes(`${line}  📍 Bergamo`));
+    assert.match(digestMessage([viaAgency], profile()), /\nAzienda non indicata · tramite l'agenzia Orizzonti ApL · Bergamo\n/);
+  });
+
+  it('keeps what the posting says about the employer, and a named one', () => {
+    const about = match({ ...viaAgency, employerAbout: 'studio professionale cliente' });
+    assert.match(digestMessage([about], profile()), /Studio professionale cliente · tramite l'agenzia Orizzonti ApL · Bergamo/);
+    const named = match({ ...viaAgency, employer: 'Bar Centrale' });
+    assert.match(jobMessage(named, profile()), /🏢 Bar Centrale · tramite l'agenzia Orizzonti ApL/);
+  });
+
+  it('calls a publisher that is not a staffing agency by its name only', () => {
+    assert.match(jobMessage(match({ employer: 'Bar Centrale', publisher: 'Annunci Veloci' }), profile()), /🏢 Bar Centrale · tramite Annunci Veloci\n/);
+  });
+
+  it('says «Azienda non indicata» once, in the reminder to ask for the name', () => {
+    const unnamed = match({ employer: null, publisher: 'Selezioni Rapide', trust: 60, anonymous: true });
+    for (const text of [jobMessage(unnamed, profile()), jobMessage(unnamed, profile({ brief: true })), digestMessage([unnamed], profile())]) {
+      assert.equal(text.split('Azienda non indicata').length - 1, 1, text);
+      assert.match(text, /Pubblicato da Selezioni Rapide/);
+    }
+  });
+});
+
 describe('digestMessage', () => {
   it('lists the best ten and counts the rest', () => {
     const jobs = Array.from({ length: 12 }, (_, i) => match({ jobId: String(i), title: `Lavoro ${i + 1}` }));
