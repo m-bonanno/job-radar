@@ -153,15 +153,25 @@ export const sameDraft = (a: RatingDraft, b: RatingDraft) =>
   a.stars === b.stars && a.note.trim() === b.note.trim() && a.reasons.join() === b.reasons.join();
 
 /**
- * On a card: what the profile's ratings did to its score, «Dai tuoi voti: Simile agli studi medici che ti sono
- * piaciuti (+6 punti)»; null when they moved nothing. Shown only in the app, never sent to Telegram.
+ * On a card: why the profile's ratings moved its score, «Dai tuoi voti: Simile agli studi medici che ti sono
+ * piaciuti»; null when they moved nothing. The points are under the score (tasteShiftText, #236). Shown only in the
+ * app, never sent to Telegram.
  */
 export function tasteLine(m: Pick<Match, 'tasteShift' | 'tasteNote'>, profileName: string): string | null {
   const n = m.tasteShift;
   if (!n) return null;
   const why = m.tasteNote ? personalize(m.tasteNote, profileName).replace(/\.$/, '')
     : n > 0 ? 'simile ad annunci che ti sono piaciuti' : 'simile ad annunci che non ti sono piaciuti';
-  return `Dai tuoi voti: ${why} (${n > 0 ? '+' : '−'}${plural(Math.abs(n), 'punto', 'punti')})`;
+  return `Dai tuoi voti: ${why}`;
+}
+
+/**
+ * The points the ratings added or took off, under the card's score (#236): the short «+6» / «−1» and the words
+ * («6 punti in più dai tuoi voti»); null when they moved nothing
+ */
+export function tasteShiftText(n: number | null | undefined): { short: string; words: string } | null {
+  if (!n) return null;
+  return { short: `${n > 0 ? '+' : '−'}${Math.abs(n)}`, words: `${plural(Math.abs(n), 'punto', 'punti')} in ${n > 0 ? 'più' : 'meno'} dai tuoi voti` };
 }
 
 // ---- «Cosa Job Radar ha imparato dai tuoi voti» -------------------------------------------------------------------

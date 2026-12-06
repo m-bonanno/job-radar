@@ -88,3 +88,19 @@ describe('the details of a card', () => {
     assert.equal($('.details-close').length, 0);
   });
 });
+
+describe('the points from the ratings on a card (#236)', () => {
+  it('puts them under the score and keeps only why under the reasons', async () => {
+    const $ = await card(match({ score: 73, tasteShift: -3, tasteNote: 'Simile ad annunci che non ti sono piaciuti.' }), true);
+    assert.equal($('.score .score-taste').text(), '★−3');
+    assert.equal($('.score .score-taste').attr('title'), '3 punti in meno dai tuoi voti');
+    assert.match($('.sr-only').first().text(), /punteggio 73 su 100 \(3 punti in meno dai tuoi voti\)/);
+    assert.equal($('.taste-note').text().trim(), 'Dai tuoi voti: Simile ad annunci che non ti sono piaciuti');
+  });
+
+  it('shows nothing when the ratings moved nothing', async () => {
+    const $ = await card(match({ score: 73, tasteShift: 0 }), true);
+    assert.equal($('.score-taste').length, 0);
+    assert.equal($('.taste-note').length, 0);
+  });
+});

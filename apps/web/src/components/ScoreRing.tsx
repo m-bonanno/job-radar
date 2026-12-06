@@ -1,6 +1,7 @@
 import { SCORE_LABEL, scoreLevel, TRUST_LABEL, trustLevel } from '../../../../shared/rules.ts';
 import type { Match } from '../api.ts';
 import { deferredUntil } from '../lib/matches.ts';
+import { tasteShiftText } from '../lib/rating.ts';
 
 /** A suspicious posting says so under its score, however well it fits: the bar goes grey */
 const suspiciousOf = (m: Match) => m.trust !== null && trustLevel(m.trust) === 'low';
@@ -17,7 +18,9 @@ export function scoreSpoken(m: Match, now?: number, noAi = false): string {
     return m.status === 'pending' && !deferred ? 'In valutazione' : deferred ? 'In attesa' : 'Senza punteggio';
   }
   const words = SCORE_LABEL[scoreLevel(m.score)];
-  return `${words}: punteggio ${m.score} su 100${suspiciousOf(m) ? `. ${TRUST_LABEL.low}: ${m.trustNotes[0] ?? `affidabilità ${m.trust} su 100`}` : ''}`;
+  const taste = tasteShiftText(m.tasteShift);
+  return `${words}: punteggio ${m.score} su 100${taste ? ` (${taste.words})` : ''}`
+    + `${suspiciousOf(m) ? `. ${TRUST_LABEL.low}: ${m.trustNotes[0] ?? `affidabilità ${m.trust} su 100`}` : ''}`;
 }
 
 /**
@@ -39,6 +42,8 @@ export function ScoreRing({ m, now, noAi = false }: { m: Match; now?: number; no
   }
   const words = SCORE_LABEL[scoreLevel(m.score)];
   const suspicious = suspiciousOf(m);
+  // What the ratings did to the score, by the score (#236); why is under the reasons
+  const taste = tasteShiftText(m.tasteShift);
   return (
     <div className={`score ${scoreLevel(m.score)}${suspicious ? ' suspicious' : ''}`} aria-hidden="true"
       title={suspicious
@@ -47,6 +52,11 @@ export function ScoreRing({ m, now, noAi = false }: { m: Match; now?: number; no
       <span className="score-num">{m.score}</span>
       <span className="score-bar"><span style={{ width: `${m.score}%` }} /></span>
       <span className="score-of">{words}</span>
+      {taste && (
+        <span className="score-taste" title={taste.words}>
+          <span className="taste-star">★</span>{taste.short}
+        </span>
+      )}
       {suspicious && <span className="score-trust">{TRUST_LABEL.low}</span>}
     </div>
   );
