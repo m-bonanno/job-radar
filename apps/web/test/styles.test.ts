@@ -60,9 +60,9 @@ describe('the small parts every page repeats (#167)', () => {
   });
 
   it('have one tag shape, with a tone each', () => {
-    const shape = rule('.new-tag, .expired-tag, .deadline-tag, .source-tag, .fact-tag');
+    const shape = rule('.new-tag, .expired-tag, .gone-tag, .deadline-tag, .source-tag, .fact-tag');
     assert.match(shape, /border-radius/);
-    assert.doesNotMatch(rule('.new-tag'), /padding|border-radius|font-size/);
+    for (const tone of ['.new-tag', '.gone-tag']) assert.doesNotMatch(rule(tone), /padding|border-radius|font-size/, tone);
   });
 
   it('give the toggles one height', () => {

@@ -1,4 +1,6 @@
+import { SOURCE_LABEL } from '../../../../shared/sources.ts';
 import type { Match } from '../api.ts';
+import { timeAgo } from './format.ts';
 
 // Whether a posting is still open, as its card says it: the last day to apply its source states, and in «Scaduti»
 // why it is there (closed at the source, its last day past, or marked by the user). The server moves postings
@@ -49,4 +51,22 @@ export function expiredTag(m: Open, now = Date.now()): CardTag | null {
     return { text: `Scaduto ${onDay(m.applyBy)}`, title: `L'annuncio accettava candidature fino ${untilDay(m.applyBy)}` };
   }
   return { text: 'Scaduto', title: 'Segnato come scaduto' };
+}
+
+/**
+ * Whether the source still lists a posting, by the card's age (#240): «controllato 2 h fa» when it last did, or
+ * «Forse scaduto» since it no longer finds it. Nothing in «Scaduti» (that tag says why) or when never asked.
+ */
+export function openCheckTag(m: Pick<Match, 'userState' | 'openCheck'>, now = Date.now()): (CardTag & { gone: boolean }) | null {
+  const c = m.openCheck;
+  if (!c || m.userState === 'expired') return null;
+  const source = SOURCE_LABEL[c.source] ?? c.source;
+  if (c.missingSince) {
+    return {
+      gone: true, text: 'Forse scaduto',
+      title: `${source} non lo trova più ${sinceDay(dayOf(c.missingSince))}: forse è scaduto. Se aprendolo non c'è più, premi «Segna come scaduto».`,
+    };
+  }
+  if (!c.listedAt) return null;
+  return { gone: false, text: `controllato ${timeAgo(c.listedAt, now)}`, title: `${source} lo mostrava ancora ${timeAgo(c.listedAt, now)}` };
 }

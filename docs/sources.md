@@ -39,7 +39,12 @@ that refuses automated reads (403) is not worked around and the pasted text is u
   250 a day, 2500 a month. The monthly one is the tightest (about 80 a day): the interval stretches with the number
   of search words to stay within it, and a day's calls are counted in the database (they survive restarts). Its
   terms ask for a visible link to Adzuna wherever its postings appear: `SOURCES` drives it on cards, the footer and
-  Telegram. Its links are click-counting too, never opened by the app.
+  Telegram. Its links are click-counting too, never opened by the app. Whether it still lists a saved posting is
+  asked through the API instead (#240, `expiry.ts`): once a day per posting in «Salvati», at most 10 calls a day
+  (kept out of the searches' share only while something is saved), a search by the exact title (`what_phrase`) where
+  the profile searches, with no age limit. Found again (its id, or the same title and company under a new id):
+  still listed. Not found while every result is in hand (fewer than a page of 50): «Forse scaduto» on the card, never
+  moved to «Scaduti». A full page: nothing concluded (a search that didn't narrow, or the posting beyond it).
 - **ClicLavoro Veneto** (`cliclavoro.ts`, `cliclavoro-map.ts`). The offers of the Veneto job centres (Centri per
   l'Impiego) from `cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte`, the plain HTML page the regional portal
   embeds: no login, no bot check, and its `robots.txt` allows everything. Off by default: the switch in Impostazioni

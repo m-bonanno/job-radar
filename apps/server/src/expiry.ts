@@ -1,8 +1,9 @@
 import { syncButtons } from './bot.ts';
-import { expirePosting, getMatch, postingsToCheck, postingsToExpire, saveOpenCheck } from './db.ts';
+import { expirePosting, getMatch, postingsToCheck, postingsToExpire, saveOpenCheck, type PostingToCheck } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { cliclavoroEnabled, freehireEnabled } from './settings.ts';
+import { adzuna, adzunaChecksLeft, adzunaListed, type ListedAnswer } from './sources/adzuna.ts';
 import { cliclavoroOfferState, UnexpectedPageError } from './sources/cliclavoro.ts';
 import { freehireClosedAt, freehireDay, type FreehireJob } from './sources/freehire-map.ts';
 import { freehireJob } from './sources/freehire.ts';
@@ -14,7 +15,10 @@ import { localDay } from './time.ts';
 //   sent, with the project User-Agent; it answers for closed postings too, with closed_at set);
 // - ClicLavoro Veneto's (when switched on) the same way, from the offer's page: it keeps closed offers, with
 //   «Richiesta chiusa o scaduta» (only the offer's number is in the address);
-// - any posting whose last day to apply, as freehire states it (in its search or that answer), is past.
+// - any posting whose last day to apply, as freehire states it (in its search or that answer), is past;
+// - Adzuna's (when its keys are set) only in «Salvati», at most ADZUNA_CHECKS_PER_DAY a day (#240): a search by the
+//   exact title says whether it still lists them. One no longer found says «Forse scaduto» on its card and stays
+//   where it is: Adzuna never says a posting closed.
 // Copies of one posting are read together (db/expiry.ts). It is not a rating, an application keeps its state, and a
 // posting the user took out of «Scaduti» (put back, saved, added again by hand) is not moved there again.
 
@@ -38,19 +42,23 @@ export interface ExpiryRun {
   error?: string;
   /** ClicLavoro Veneto's offers, when it was asked about some: read, said closed, no usable page, why it stopped */
   cliclavoro?: { asked: number; closed: number; failed: number; error?: string };
+  /** Adzuna's saved postings, when it was asked about some: asked, still listed, no longer found, no answer, why it stopped */
+  adzuna?: { asked: number; listed: number; missing: number; failed: number; error?: string };
 }
 
 type OfferState = (rif: string) => Promise<'open' | 'closed'>;
+type ListedState = (c: PostingToCheck) => Promise<ListedAnswer>;
 
 let running = false;
 
 /**
- * One run: ask freehire and ClicLavoro Veneto about the postings due, then move the ones no longer open. One at a
- * time. `ask` is freehire's answer for one posting, `askOffer` ClicLavoro Veneto's (tests pass their own).
+ * One run: ask freehire, ClicLavoro Veneto and Adzuna about the postings due, then move the ones no longer open. One
+ * at a time. `ask` is freehire's answer for one posting, `askOffer` ClicLavoro Veneto's, `askListed` Adzuna's (tests
+ * pass their own; Adzuna is asked only with its keys set, or with `askListed` given).
  */
 export async function checkExpiry(
   at = Date.now(), ask: (slug: string) => Promise<FreehireJob | undefined> = freehireJob,
-  askOffer: OfferState = cliclavoroOfferState,
+  askOffer: OfferState = cliclavoroOfferState, askListed?: ListedState,
 ): Promise<ExpiryRun> {
   const run: ExpiryRun = { asked: 0, closed: 0, missing: 0, failed: 0, moved: 0 };
   if (running) return run;
@@ -87,12 +95,19 @@ export async function checkExpiry(
         const closedAt = job && freehireClosedAt(job);
         const closed = closedAt !== undefined && Date.parse(closedAt) <= at + 3_600_000 ? closedAt : undefined;
         if (closed) run.closed++;
-        saveOpenCheck(c.id, { closedAt: closed, applyBy: freehireDay(job?.application_deadline) }, stamp);
+        // Shown means still listed, unless closed (then «Scaduti» says it)
+        saveOpenCheck(c.id, { closedAt: closed, applyBy: freehireDay(job?.application_deadline), listed: !job ? false : closed ? undefined : true }, stamp);
       }
     }
     if (cliclavoroEnabled()) {
       const due = postingsToCheck('cliclavoro', new Date(at - CHECK_EVERY_MS).toISOString(), at, CLICLAVORO_PER_RUN);
       if (due.length) run.cliclavoro = await checkOffers(due, askOffer, stamp);
+    }
+    const listedAsk = askListed ?? (adzuna.enabled() ? adzunaListed : undefined);
+    const left = listedAsk ? adzunaChecksLeft() : 0;
+    if (listedAsk && left > 0) {
+      const due = postingsToCheck('adzuna', new Date(at - CHECK_EVERY_MS).toISOString(), at, left, true);
+      if (due.length) run.adzuna = await checkListed(due, listedAsk, stamp);
     }
     for (const jobId of postingsToExpire(localDay(new Date(at)))) {
       for (const profileId of expirePosting(jobId)) {
@@ -104,6 +119,11 @@ export async function checkExpiry(
     }
   } finally {
     running = false;
+  }
+  const az = run.adzuna;
+  if (az) {
+    log(`[expiry] Adzuna asked about ${az.asked} saved postings (${az.listed} still listed, ${az.missing} no longer found`
+      + `${az.failed ? `, ${az.failed} not answered` : ''})${az.error ? `; stopped: ${az.error}` : ''}`);
   }
   const cc = run.cliclavoro;
   if (cc) {
@@ -144,7 +164,40 @@ async function checkOffers(due: { id: string; sourceId: string }[], askOffer: Of
     }
     run.asked++;
     if (state === 'closed') run.closed++;
-    saveOpenCheck(c.id, { closedAt: state === 'closed' ? stamp : undefined }, stamp);
+    saveOpenCheck(c.id, state === 'closed' ? { closedAt: stamp } : { listed: true }, stamp);
+  }
+  return run;
+}
+
+/**
+ * Adzuna's saved postings due, one search each (#240): still listed or no longer found is kept on the posting, an
+ * answer that concludes nothing changes neither. A refusal for one waits a day; the budget spent, Adzuna asking to
+ * slow down, down or out of reach stops the rest until the next run.
+ */
+async function checkListed(due: PostingToCheck[], askListed: ListedState, stamp: string) {
+  const run: NonNullable<ExpiryRun['adzuna']> = { asked: 0, listed: 0, missing: 0, failed: 0 };
+  for (const c of due) {
+    let answer;
+    try {
+      answer = await askListed(c);
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      if (err instanceof SourcePausedError || (err instanceof HttpError && err.status === 429)) {
+        run.error = why;
+        break;
+      }
+      saveOpenCheck(c.id, {}, stamp);
+      run.failed++;
+      if (!(err instanceof SyntaxError || (err instanceof HttpError && err.status < 500))) {
+        run.error = why;
+        break;
+      }
+      continue;
+    }
+    run.asked++;
+    if (answer === 'listed') run.listed++;
+    if (answer === 'missing') run.missing++;
+    saveOpenCheck(c.id, { listed: answer === 'unknown' ? undefined : answer === 'listed' }, stamp);
   }
   return run;
 }

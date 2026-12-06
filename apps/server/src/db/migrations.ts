@@ -591,6 +591,19 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       }
     },
   },
+  {
+    version: 22,
+    name: 'whether a source still lists a posting: when it last did, and since when it no longer does',
+    up: (db) => {
+      // Each copy keeps what its own source answered (expiry.ts, #240): open_listed_at, when it last said it still
+      // lists the posting; open_missing_at, since when it no longer finds it (freehire's 404, Adzuna's search by the
+      // exact title). Both null until asked; an answer that concludes nothing changes neither.
+      db.exec(`
+        ALTER TABLE jobs ADD COLUMN open_listed_at TEXT;
+        ALTER TABLE jobs ADD COLUMN open_missing_at TEXT;
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

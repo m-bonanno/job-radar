@@ -165,6 +165,12 @@ it is not a rating, and an application keeps its state. A posting you take out o
 again by hand) is not moved there again, even one you had marked yourself; one freehire no longer shows at all
 stays where it is.
 
+**Still there?** After a posting's age, its card says when its site last listed it: «controllato 2 h fa». Adzuna's
+postings are asked about too, but only the ones in «Salvati» (at most 10 a day, from Adzuna's free searches): Adzuna
+gathers postings from other sites and drops them when the original goes, often within days. One its site no longer
+finds reads «Forse scaduto» (the tooltip says since when), with «Segna come scaduto» next to «Apri annuncio»: it stays
+where it is until you open it and decide, because a search can miss a posting still open.
+
 **«Ti piace?»** Every card has 1 to 5 stars, before «Dettagli» (arrow keys move between them). After the stars,
 «Perché? (facoltativo)» opens on a line of its own under the buttons and offers a few chips that fit them («Troppo
 lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro», «Contratto», «Azienda», «Mi piace il ruolo»,

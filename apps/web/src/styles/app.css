@@ -287,11 +287,15 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .card-roles { margin: calc(-1 * var(--s1)) 0 0; color: var(--muted); font-size: var(--fs-sm); }
 /* A tag (#167): one shape, a tone each. «Nuovo» needs you (amber); a posting no longer open (the archive's «Scaduti»)
    and the last day to apply one still is (lib/expiry.ts); the source and «stima» are metadata (neutral) */
-.new-tag, .expired-tag, .deadline-tag, .source-tag, .fact-tag {
+.new-tag, .expired-tag, .gone-tag, .deadline-tag, .source-tag, .fact-tag {
   font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px; border-radius: var(--radius-sm);
 }
 .new-tag { background: var(--amber-soft); color: var(--amber-text); }
 .expired-tag { background: var(--bad-soft); color: var(--bad); }
+/* Its source no longer finds it (#240): maybe closed, not moved to «Scaduti», so outlined rather than filled */
+.gone-tag { color: var(--bad); box-shadow: inset 0 0 0 1px currentColor; }
+/* When its source last said it still lists it, after the posting's age */
+.checked-at { color: var(--muted); white-space: nowrap; }
 .deadline-tag { background: var(--accent-soft); color: var(--accent); }
 .source-tag, .fact-tag { font-weight: var(--fw-medium); background: var(--panel-2); color: var(--muted); }
 /* How and where the job is done, and the posting's language (#212): fixed tags after the place, the same shape, outlined */

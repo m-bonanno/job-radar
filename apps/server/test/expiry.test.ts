@@ -115,6 +115,9 @@ describe('postings no longer open', () => {
     assert.equal(db.getMatch(futureDay.id, P)?.applyBy, day(at + 10 * DAY));
     assert.equal(db.getMatch(open.id, P)?.applyBy, null);
     assert.equal(db.getMatch(gone.id, P)?.closedAt, null);
+    // What the cards say (#240): still shown, or no longer shown since this run
+    assert.deepEqual(db.getMatch(open.id, P)?.openCheck, { source: 'freehire', listedAt: iso(at), missingSince: null });
+    assert.deepEqual(db.getMatch(gone.id, P)?.openCheck, { source: 'freehire', listedAt: null, missingSince: iso(at) });
   });
 
   it('asks again only a day later (the one just found too), and never moves a posting put back by the user', async () => {

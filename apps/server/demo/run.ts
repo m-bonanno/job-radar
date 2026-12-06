@@ -104,6 +104,9 @@ db.db.prepare(`UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_i
 // One score the ratings moved, as its card says («Dai tuoi voti: …»)
 db.db.prepare(`UPDATE matches SET score = fit_score + 6, taste_shift = 6, taste_note = ? WHERE job_id = ? AND profile_id = 'demo'`)
   .run('Simile ai lavori di cassa vicino a casa valutati bene', id('fit-cashier'));
+// Whether its source still lists it (#240): the saved one checked 3 hours ago, one its source no longer finds since yesterday
+db.db.prepare('UPDATE jobs SET open_checked_at = ?, open_listed_at = ? WHERE id = ?').run(hoursAgo(3), hoursAgo(3), id('fit-clinic'));
+db.db.prepare('UPDATE jobs SET open_checked_at = ?, open_missing_at = ? WHERE id = ?').run(hoursAgo(3), hoursAgo(27), id('fit-dental'));
 db.db.close();
 
 // The model the local AI server has (the demo has no models folder of its own), so the AI shows as ready
