@@ -101,7 +101,8 @@ or just added by hand, stays in view.
 
 **Without any AI** (#225): no model installed on this computer and no AI on the internet chosen for the profile. The
 postings then get no score, no reasons, no trust and no pay estimated from the national agreement, but «Da vedere»
-lists them all anyway, counted in its tab. The nearest come first when the profile has a home, else the newest; the
+lists them all anyway, counted in its tab. The nearest come first when the profile has a home (the distance is
+worked out after each search), else the newest; the
 other orders still work, without «Più adatti prima», and «Punteggio minimo» and «Nascondi annunci poco affidabili»
 are left out. A line above the list says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
 l'AI» for whoever manages Job Radar and «Usa un'AI su internet» (Profilo → Avanzate). The card's score column reads

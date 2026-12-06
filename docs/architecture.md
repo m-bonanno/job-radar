@@ -33,7 +33,9 @@ sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages,
    stops the run.
 2. **Store and deduplicate** (`db/jobs.ts`). A posting becomes a `jobs` row; a copy of one already stored (same
    title, company and town however they are written, or the same opening text under another name) points to the
-   first with `duplicate_of`. Each profile gets a `matches` row for the job, `pending`.
+   first with `duplicate_of`. Each profile gets a `matches` row for the job, `pending`. For a profile with no AI at
+   all, which nothing will score, the distance of its new postings is worked out after the run, in the background
+   (`distancesFor` in `workplace.ts`, #225).
 3. **Filter** (`filters.ts`). The profile's rules: accepted and excluded places, words to avoid, remote jobs
    abroad. A rejected match is `filtered`, with the rule and the word or place that decided it. Postings added by
    hand skip the filters. What the rules can tell from the title and place is decided before anything else.
@@ -143,7 +145,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `albo.ts` | `npm run albo:update`: the dated snapshot of the ministry's Albo informatico in `shared/agencies.ts`, by hand |
 | `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates (how precise the lookup was, or a point placed by hand); distances |
 | `areas.ts` | Districts and nearby towns (Overpass) |
-| `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home) |
+| `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home, a search for a profile with no AI) |
 | `placeReports.ts` | «Posizione sbagliata?» reports with what the app used, and Stato's numbers on distances ([Transit](transit.md#when-a-place-is-wrong)) |
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing; the Mobility Database's catalogue (`feeds.ts`) and the chosen feeds' import and weekly check (`feedImport.ts`) ([Transit](transit.md)) |
 | `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `cliclavoro.ts` (+ `cliclavoro-map.ts`), `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |

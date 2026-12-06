@@ -54,7 +54,8 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 A profile has no AI at all when nothing is installed on this computer (`aiSetup()` in `models.ts`: Ollama never
 answered here, or there is no model to evaluate with) and it chose no AI on the internet (`withoutAi` in `scorer.ts`,
 #225). Its matches stay `pending`, as for an AI that is down: the scorer skips them, so they get no facts, score,
-reasons or trust, and no alert. `GET /api/status` lists such profiles (`llm.noAi`, only one's own when signed in), and
+reasons or trust, and no alert. Their distance from home, which scoring works out otherwise, is worked out after
+each search from what is stored (`distancesFor` in `workplace.ts`). `GET /api/status` lists such profiles (`llm.noAi`, only one's own when signed in), and
 «Da vedere» shows their postings without a score, counted and in order of distance or date
 ([User guide](user-guide.md#annunci-the-postings)). An AI installed and down (Ollama closed after it answered once,
 the llm container stopped, `LLM_MODEL` set to a server of one's own) or a key on the internet paused is not this case:
