@@ -1,4 +1,4 @@
-import { PLACE_MIN_SCORE, showDistance, usesTransit } from '../../../shared/rules.ts';
+import { isStaffingAgency, PLACE_MIN_SCORE, showDistance, usesTransit } from '../../../shared/rules.ts';
 import type {
   HomePoint, PlaceCheck, PlaceNumbers, PlaceReport, PlaceReportInput, PlaceSource, Profile, WorkplaceSource,
 } from '../../../shared/types.ts';
@@ -7,6 +7,7 @@ import {
   unscoredWorkplaces, type WorkplaceRow,
 } from './db.ts';
 import { workplaceOf } from './db/functions.ts';
+import { LOOKUP_VERSION } from './company.ts';
 import { homeCoords } from './geo.ts';
 import { DETOUR, walkMinutes } from './transit/router.ts';
 import { loadNetwork } from './transit/timetable.ts';
@@ -95,6 +96,17 @@ export function reportPlace(profile: Profile, jobId: string, input: PlaceReportI
   return true;
 }
 
+/** Why a posting has only its town: what is stored about its employer and its text (no lookup) */
+function countTownWhy(w: PlaceNumbers['townWhy'], r: WorkplaceRow, ai: boolean): void {
+  if (r.company === null || isStaffingAgency(r.company)) w.noEmployer++;
+  else if (r.company_checked_at === null || (r.company_lookup_v ?? 0) < LOOKUP_VERSION) w.notChecked++;
+  else if (r.company_found !== 1 || r.company_lat === null) w.notOnMap++;
+  else w.other++;
+  // Only the AI reads the text for an address: nothing pending for a profile without one
+  if (ai && r.posting_checked_at === null) w.textUnread++;
+  w.sources[r.source] = (w.sources[r.source] ?? 0) + 1;
+}
+
 /** Minutes on foot along a straight line (× the router's detour), as «Come arrivare» walks */
 const walkingMinutes = (km: number) => walkMinutes(km * DETOUR);
 
@@ -114,6 +126,7 @@ export function placeNumbers(profile: Profile, transit: boolean, ai = true): Pla
     noDistance: 0,
     approximate: 0,
     bySource: { manual: 0, company: 0, posting: 0, branch: 0, place: 0, town: 0 },
+    townWhy: { noEmployer: 0, notChecked: 0, notOnMap: 0, other: 0, textUnread: 0, sources: {} },
     bus: transit && usesTransit(profile) && homeCoords(profile) ? { expected: 0, missing: 0, slowerThanWalking: 0, overAnHour: 0 } : null,
   };
   const rows = placeRows(profile.id, PLACE_MIN_SCORE);
@@ -123,7 +136,9 @@ export function placeNumbers(profile: Profile, transit: boolean, ai = true): Pla
       continue;
     }
     n.total++;
-    n.bySource[cardSource(r)]++;
+    const source = cardSource(r);
+    n.bySource[source]++;
+    if (source === 'town') countTownWhy(n.townWhy, r, ai);
     // The km the card shows: none when unknown, nor for the centre of the home's own town when home is near it
     const shown = r.distance_km !== null
       && showDistance({ distanceKm: r.distance_km, distancePrecise: r.distance_precise === 1, location: r.location, workArea: r.place_name }, profile);

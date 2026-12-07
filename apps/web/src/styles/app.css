@@ -845,6 +845,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .recap th[scope='row'] { text-align: left; font-weight: 400; color: var(--muted); padding-right: var(--s3); }
 .recap thead th { font-size: var(--fs-xs); color: var(--muted); font-weight: var(--fw-semibold); }
 .recap td { width: 4.5em; font-weight: var(--fw-semibold); }
+.recap tr.is-sub th[scope='row'] { padding-left: var(--s4); font-size: var(--fs-xs); }
+.recap tr.is-sub td { font-weight: 400; color: var(--muted); }
 .recap tr:last-child th, .recap tr:last-child td { border-bottom: 0; }
 
 /* «Fonti» */

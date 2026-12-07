@@ -2,6 +2,8 @@
 // No DOM here: tested in Node (apps/web/test).
 
 import { PLACE_MIN_SCORE, PLACE_REPORT_KEPT_DAYS } from '../../../../shared/rules.ts';
+import { SOURCES } from '../../../../shared/sources.ts';
+import type { SourceId } from '../../../../shared/types.ts';
 import type { HomePoint, Match, PlaceNumbers, PlaceReport, PlaceReportInput, PlaceSource } from '../api.ts';
 
 export type Wrong = Pick<PlaceReportInput, 'place' | 'km' | 'bus'>;
@@ -57,6 +59,16 @@ export const HOME_POINT_LABEL: Record<HomePoint | 'none', string> = {
   none: 'senza indirizzo',
 };
 
+/** What to do about the home's point: a sentence after its label in Stato (empty: nothing to do) */
+export const HOME_POINT_HINT: Record<HomePoint | 'none', string> = {
+  pinned: '',
+  house: '',
+  street: 'Le distanze possono sbagliare di qualche centinaio di metri: si corregge nel Profilo, con «Correggi il punto di casa».',
+  area: 'Le distanze possono sbagliare anche di più di un chilometro: si corregge nel Profilo, con «Correggi il punto di casa».',
+  unknown: "È stata cercata prima che Job Radar ne segnasse la precisione: se le distanze sembrano sbagliate, nel Profilo c'è «Correggi il punto di casa».",
+  none: '',
+};
+
 const km = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 1 });
 
 /** "L'app usava: …": the workplace, the km, the minutes and the home's point, as they were when reported */
@@ -94,7 +106,11 @@ export const NUMBERS_SCOPE = `Annunci valutati da ${PLACE_MIN_SCORE} in su (per 
 export const CLOSED_KEPT = `si tengono ${PLACE_REPORT_KEPT_DAYS} giorni`;
 
 /** The rows of Stato's table, in order */
-export const NUMBER_ROWS: { label: string; value: (n: PlaceNumbers) => number | null; of?: (n: PlaceNumbers) => number | null }[] = [
+export const NUMBER_ROWS: {
+  label: string; value: (n: PlaceNumbers) => number | null; of?: (n: PlaceNumbers) => number | null;
+  /** A part of the row above it (indented) */
+  sub?: true;
+}[] = [
   { label: 'Annunci contati (non da remoto)', value: (n) => n.total },
   { label: 'Senza km sulla scheda', value: (n) => n.noDistance, of: (n) => n.total },
   { label: 'Con i km «circa»', value: (n) => n.approximate, of: (n) => n.total },
@@ -104,6 +120,12 @@ export const NUMBER_ROWS: { label: string; value: (n: PlaceNumbers) => number | 
   { label: 'Punto vendita vicino alla zona', value: (n) => n.bySource.branch, of: (n) => n.total },
   { label: 'Centro della zona nominata', value: (n) => n.bySource.place, of: (n) => n.total },
   { label: 'Solo il paese', value: (n) => n.bySource.town, of: (n) => n.total },
+  // Why only the town (#110): the employer, then the text not read yet
+  { label: "agenzia, o l'azienda non è nominata", value: (n) => n.townWhy.noEmployer, of: (n) => n.bySource.town, sub: true },
+  { label: 'azienda non ancora cercata sulla mappa', value: (n) => n.townWhy.notChecked, of: (n) => n.bySource.town, sub: true },
+  { label: 'azienda non trovata sulla mappa', value: (n) => n.townWhy.notOnMap, of: (n) => n.bySource.town, sub: true },
+  { label: 'azienda trovata, ma lontana dal posto dell\'annuncio', value: (n) => n.townWhy.other, of: (n) => n.bySource.town, sub: true },
+  { label: "testo non ancora letto dall'AI per l'indirizzo", value: (n) => n.townWhy.textUnread, of: (n) => n.bySource.town, sub: true },
   { label: 'Con un tempo per arrivarci atteso', value: (n) => n.bus?.expected ?? null },
   { label: 'Tempo mancante', value: (n) => n.bus?.missing ?? null, of: (n) => n.bus?.expected ?? null },
   { label: 'In autobus, più lento che a piedi', value: (n) => n.bus?.slowerThanWalking ?? null, of: (n) => n.bus?.expected ?? null },
@@ -115,6 +137,15 @@ export function cell(value: number | null, of?: number | null): string {
   if (value === null) return '—';
   if (of === undefined || of === null || of === 0) return String(value);
   return `${value} (${Math.round((value / of) * 100)}%)`;
+}
+
+/** «Jooble 80, freehire 12»: the town-only postings by job source, most first */
+export function townSourcesText(sources: PlaceNumbers['townWhy']['sources'], label: (id: SourceId) => string = (id) => SOURCES[id].label): string {
+  return (Object.entries(sources) as [SourceId, number][])
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, count]) => `${label(id)} ${count}`)
+    .join(', ');
 }
 
 const pct = (value: number, of: number) => (of ? ` (${Math.round((value / of) * 100)}%)` : '');
@@ -133,6 +164,10 @@ export function numbersText(list: PlaceNumbers[]): string {
     const s = n.bySource;
     lines.push(`- workplace: manual ${s.manual}, company ${s.company}, posting address ${s.posting}, branch ${s.branch}, `
       + `named place ${s.place}, town only ${s.town}`);
+    const w = n.townWhy;
+    lines.push(`- town only, why: no employer or an agency ${w.noEmployer}, employer not looked up yet ${w.notChecked}, `
+      + `not on the map ${w.notOnMap}, found but far ${w.other}; text not read for an address yet ${w.textUnread}; `
+      + `by source: ${townSourcesText(w.sources, (id) => id) || 'none'}`);
     if (n.bus) {
       const b = n.bus;
       lines.push(`- bus: ${b.expected} expected, ${b.missing} missing${pct(b.missing, b.expected)}, `

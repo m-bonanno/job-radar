@@ -1232,6 +1232,19 @@ export interface PlaceNumbers {
   approximate: number;
   /** Those with a distance, by where their workplace comes from */
   bySource: Record<PlaceSource, number>;
+  /**
+   * Why «solo il paese» (#110), over the `bySource.town` postings. The employer, each posting counted once: not named
+   * or a staffing agency, named but not looked up on the map yet, looked up and not found, or found yet not used (far
+   * from the posting's area). Then, overlapping: the text the AI hasn't read for an address yet, and the job sources
+   */
+  townWhy: {
+    noEmployer: number;
+    notChecked: number;
+    notOnMap: number;
+    other: number;
+    textUnread: number;
+    sources: Partial<Record<SourceId, number>>;
+  };
   /** null: no bus for this profile (no timetable, or it doesn't go by bus) */
   bus: {
     /** Where the card should show a bus time (a distance is shown) */
