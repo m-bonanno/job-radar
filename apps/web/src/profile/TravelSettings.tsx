@@ -1,11 +1,12 @@
-import { REMOTE_AREA_LABEL, TRAVEL_LABEL } from '../../../../shared/rules.ts';
+import { PROFILE_LIMITS as LIMITS, REMOTE_AREA_LABEL, TRAVEL_LABEL, TRIP_COST } from '../../../../shared/rules.ts';
 import type { RemoteArea, Travel, TravelMode } from '../api.ts';
 
 const MODES = Object.keys(TRAVEL_LABEL) as TravelMode[];
 
 /**
  * «Come ti sposti»: the ways the person can get to work, and remote work. It decides what each posting shows (bus
- * routes, a time by car or bike) and tells the AI whether a job needing a car fits.
+ * routes, a time by car or bike) and tells the AI whether a job needing a car fits. What the trip costs (#267) makes
+ * «Quanto ti resta» on the postings.
  */
 export function TravelSettings(props: {
   travel: Travel | undefined;
@@ -17,8 +18,18 @@ export function TravelSettings(props: {
   const { travel, allowRemote, remoteArea, onChange, onRemoteArea } = props;
   const modes = travel?.modes ?? [];
   const remoteOnly = travel?.remoteOnly ?? false;
+  // What the trip costs (#267) stays whatever the ways chosen
+  const costs = { ...(travel?.busPass !== undefined && { busPass: travel.busPass }), ...(travel?.carCents !== undefined && { carCents: travel.carCents }) };
   const toggle = (m: TravelMode, on: boolean) =>
-    onChange({ modes: on ? [...modes, m] : modes.filter((x) => x !== m), ...(remoteOnly && { remoteOnly }) }, allowRemote);
+    onChange({ ...costs, modes: on ? [...modes, m] : modes.filter((x) => x !== m), ...(remoteOnly && { remoteOnly }) }, allowRemote);
+  const setCost = (key: 'busPass' | 'carCents', value: number | undefined) => {
+    const next: Travel = { ...costs, modes, ...(remoteOnly && { remoteOnly }) };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    onChange(next, allowRemote);
+  };
+  const transit = !remoteOnly && (modes.includes('bus') || modes.includes('train'));
+  const car = !remoteOnly && modes.includes('car');
 
   return (
     <>
@@ -38,16 +49,47 @@ export function TravelSettings(props: {
         </div>
         {remoteOnly && <small className="hint">Con «Solo lavoro da remoto» i mezzi non servono.</small>}
       </fieldset>
+      {(transit || car) && (
+        <fieldset className="field travel">
+          <legend>Quanto ti costa il viaggio</legend>
+          <small className="hint">
+            Ogni annuncio dice quanto ti resta dello stipendio tolto il viaggio, e quante ore ci passi. Vuoto: una cifra
+            media.
+          </small>
+          {transit && (
+            <div className="add-row">
+              <input type="number" className="narrow" min={LIMITS.busPass.min} max={LIMITS.busPass.max} step={1}
+                placeholder={String(TRIP_COST.busPass)} aria-label="Abbonamento del bus o del treno, euro al mese"
+                value={travel?.busPass ?? ''} onChange={(e) => {
+                  const v = e.target.valueAsNumber;
+                  setCost('busPass', Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
+                }} />
+              <span className="muted">€ al mese di abbonamento del bus o del treno</span>
+            </div>
+          )}
+          {car && (
+            <div className="add-row">
+              <input type="number" className="narrow" min={0} max={LIMITS.carCents.max / 100} step={0.01}
+                placeholder={(TRIP_COST.carCents / 100).toFixed(2).replace('.', ',')} aria-label="Costo dell'auto, euro al chilometro"
+                value={travel?.carCents !== undefined ? travel.carCents / 100 : ''} onChange={(e) => {
+                  const v = e.target.valueAsNumber;
+                  setCost('carCents', Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : undefined);
+                }} />
+              <span className="muted">€ al km in auto, tra carburante e usura</span>
+            </div>
+          )}
+        </fieldset>
+      )}
       <fieldset className="field travel">
         <legend>Lavoro da remoto</legend>
         <label className="check">
           <input type="checkbox" checked={allowRemote || remoteOnly}
-            onChange={(e) => onChange({ modes, ...(remoteOnly && e.target.checked && { remoteOnly }) }, e.target.checked)} />
+            onChange={(e) => onChange({ ...costs, modes, ...(remoteOnly && e.target.checked && { remoteOnly }) }, e.target.checked)} />
           Va bene anche lavoro da remoto
         </label>
         <label className="check">
           <input type="checkbox" checked={remoteOnly}
-            onChange={(e) => onChange({ modes, ...(e.target.checked && { remoteOnly: true }) }, e.target.checked || allowRemote)} />
+            onChange={(e) => onChange({ ...costs, modes, ...(e.target.checked && { remoteOnly: true }) }, e.target.checked || allowRemote)} />
           Solo lavoro da remoto (gli annunci in sede vengono scartati)
         </label>
         {(allowRemote || remoteOnly) && (

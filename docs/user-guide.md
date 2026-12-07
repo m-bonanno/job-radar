@@ -307,6 +307,11 @@ stars.
   are left out. A written pay below the profile's «Netto minimo» gets an amber «sotto il tuo minimo», with both
   figures in «Dettagli», and goes after the others in «Più adatti prima» (never hidden; the postings without a
   written pay stay where they are).
+- **Quanto ti resta** (#267): the take-home less the cost of getting there, by the trip the card shows (the monthly
+  pass by bus or train, the road km by car at the profile's cost a km, nothing on foot or by bike), there and back 5
+  days a week, and the hours a month it takes. In «Dettagli» always («Quanto ti resta», «Tempo di viaggio», how it
+  was worked out in the tooltip); on the card, after the pay, when the trip takes 8% of the take-home or 30 hours a
+  month («circa 970 € tolto il viaggio»). Not for remote work. Worked out in the browser from what is already there.
 
 **The details** (one click away), in reading order: all the reasons, the facts (with the roles the AI matched, the
 last day to apply when the posting states one, whatever its tag says, the distance from home in words and the
@@ -431,7 +436,9 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   of the postings found so far behind «Mostra le zone trovate negli annunci», other zones as free text, and «+ Escludi
   una zona» for the excluded ones.
 - **Come ti sposti** (in «Dove»): «Con cosa puoi andare al lavoro» (car, bus, train, bike: without a car, postings
-  that need one count less; with one, cards show a driving time), «Lavoro da remoto» (or remote only), and, with bus
+  that need one count less; with one, cards show a driving time), «Quanto ti costa il viaggio» (the monthly bus or
+  train pass and the car's cost a km, for «Quanto ti resta»; empty, an average: 35 € and 0,20 €), «Lavoro da remoto»
+  (or remote only), and, with bus
   timetables, the usual working hours for «Come arrivare», summed up in three lines until «Cambia» (weekdays and
   weekend, full time and part time, and «Orari degli autobus»: «Periodo di scuola» or «Estate e vacanze di scuola»).
 - **Su di te** (in «Chi sei»): «Nome di chi cerca lavoro» (the AI uses it in its explanations), the year of birth and
