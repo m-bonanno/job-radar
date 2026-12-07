@@ -10,6 +10,7 @@ import { applyByText, openCheckTag } from '../lib/expiry.ts';
 import { timeAgo } from '../lib/format.ts';
 import { canExpire, moreReasons, travelOf } from '../lib/matches.ts';
 import { TransitContext } from '../lib/transit.ts';
+import { leftOver } from '../lib/tripCost.ts';
 import { canSendTo, TelegramContext } from '../lib/telegramReach.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
@@ -36,11 +37,17 @@ function deadlineFact(m: Match, now: number): ExtraFact[] {
 
 function travelFacts(m: Match, profile: Profile): ExtraFact[] {
   const t = travelOf(m, profile);
-  if (t.km === null) return [];
+  // «Quanto ti resta davvero» (#267): with a bus time it is there even when the distance isn't shown
+  const left = leftOver(m, profile);
+  const money: ExtraFact[] = left
+    ? [{ key: 'left', label: 'Quanto ti resta', value: left.text, tip: { text: left.detail } }, { key: 'tripHours', label: 'Tempo di viaggio', value: `circa ${left.hours} ore al mese` }]
+    : [];
+  if (t.km === null) return money;
   return [
     { key: 'km', label: 'Distanza da casa', value: homeDistanceText(t.km, m) },
     ...(t.car !== null ? [{ key: 'car', label: 'In auto', value: `circa ${t.car} min, traffico e parcheggio esclusi` }] : []),
     ...(t.bike !== null ? [{ key: 'bike', label: 'In bici', value: `circa ${t.bike} min` }] : []),
+    ...money,
   ];
 }
 

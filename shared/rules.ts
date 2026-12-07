@@ -710,6 +710,12 @@ export function travelMinutes(km: number, mode: 'car' | 'bike'): number | null {
   return Math.max(5, Math.round((minutes + 3) / 5) * 5);
 }
 
+/**
+ * What getting to work costs when the profile doesn't say (#267): a monthly bus or train pass in a mid-sized Italian
+ * town, and a small car's fuel and wear a km of road. Rough on purpose: Profilo → Dove lets each person put their own
+ */
+export const TRIP_COST = { busPass: 35, carCents: 20 } as const;
+
 export const REMOTE_AREA_LABEL: Record<import('./types.ts').RemoteArea, string> = {
   it: 'Italia', eu: 'Europa', americas: 'America (Nord e Sud)', world: 'Tutto il mondo',
 };
@@ -805,6 +811,10 @@ export const PROFILE_LIMITS = {
   homeFound: 300,
   /** «Netto minimo», euro a month (minNetMonthly) */
   minNetMonthly: { min: 100, max: 10_000 },
+  /** «Abbonamento del bus o del treno», euro a month (travel.busPass) */
+  busPass: { min: 0, max: 500 },
+  /** «Costo dell'auto», cents a km (travel.carCents) */
+  carCents: { min: 0, max: 200 },
   /** Year of birth: from `min` to the current year minus `minAge` (maxBirthYear) */
   birthYear: { min: 1940, minAge: 14 },
   /** CV files on a profile */

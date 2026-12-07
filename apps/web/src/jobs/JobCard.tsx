@@ -21,6 +21,7 @@ import { ApplicationRow } from './ApplicationRow.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobFactLine } from './JobChips.tsx';
+import { leftOver } from '../lib/tripCost.ts';
 import { placeText, workTags } from '../lib/workTags.ts';
 import { RateRow } from './RateRow.tsx';
 import { Reasons } from './Reasons.tsx';
@@ -223,7 +224,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </p>
         )}
 
-        <JobFactLine m={m} minNet={profile.minNetMonthly} />
+        <JobFactLine m={m} minNet={profile.minNetMonthly} left={leftOver(m, profile)} />
 
         {m.userState === 'applied' && (
           <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}

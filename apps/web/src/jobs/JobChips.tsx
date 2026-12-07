@@ -2,6 +2,7 @@ import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, 
 import type { Match } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
 import { payNote } from '../lib/format.ts';
+import type { LeftOver } from '../lib/tripCost.ts';
 import { languagesAsked } from '../lib/workTags.ts';
 
 interface Fact {
@@ -134,9 +135,20 @@ function cardFacts(facts: Fact[], view: Match['pay']): Fact[] {
 /** A fact's tag: «stima» neutral, «sotto il minimo» red, «sotto il tuo minimo» amber (#266) */
 const FactTag = ({ f }: { f: Fact }) => <span className={`fact-tag${f.tagTone ? ` is-${f.tagTone}` : ''}`}>{f.tag}</span>;
 
-/** The card's line of facts; `minNet`: the profile's «Netto minimo» (#266) */
-export function JobFactLine(props: { m: Match; minNet?: number }) {
+/**
+ * The card's line of facts. `minNet`: the profile's «Netto minimo» (#266); `left`: what the pay leaves once the trip to
+ * work is paid for (#267), after the pay when the trip changes the picture
+ */
+export function JobFactLine(props: { m: Match; minNet?: number; left?: LeftOver | null }) {
   const facts = cardFacts(factsOf(props.m, props.minNet).filter((f) => CARD_FACTS.has(f.key)), props.m.pay);
+  const left = props.left;
+  if (left?.matters) {
+    const after = facts.findLastIndex((f) => ['pay', 'net', 'ral'].includes(f.key));
+    facts.splice(after + 1, 0, {
+      key: 'left', label: 'Quanto ti resta', value: left.text, short: left.short, className: 'left',
+      tip: { title: 'Quanto ti resta', text: `${left.text}, e ${left.hours} ore di viaggio al mese. ${left.detail}` },
+    });
+  }
   if (!facts.length) return null;
   return (
     <p className="fact-line">
@@ -163,6 +175,7 @@ export interface ExtraFact {
   key: string;
   label: string;
   value: string;
+  tip?: { title?: string; text: string };
 }
 
 /**

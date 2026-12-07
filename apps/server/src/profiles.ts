@@ -324,7 +324,12 @@ function travel(v: unknown): Travel | undefined {
   if (v === undefined) return undefined;
   if (!isObj(v) || !Array.isArray(v.modes)) throw new Invalid('travel: formato non valido');
   const modes = [...new Set(v.modes)].filter((m): m is TravelMode => MODES.includes(m as TravelMode));
-  return { modes, ...(v.remoteOnly === true && { remoteOnly: true }) };
+  return {
+    modes,
+    ...(v.remoteOnly === true && { remoteOnly: true }),
+    ...(v.busPass != null && v.busPass !== '' && { busPass: int(v.busPass, 'travel.busPass', LIMITS.busPass) }),
+    ...(v.carCents != null && v.carCents !== '' && { carCents: int(v.carCents, 'travel.carCents', LIMITS.carCents) }),
+  };
 }
 
 function track(v: unknown, i: number): Track {

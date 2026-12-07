@@ -23,7 +23,8 @@ export function draftProblems(draft: Profile): string[] {
  */
 export function scoringChanged(a: Profile, b: Profile): boolean {
   const pick = (p: Profile) => JSON.stringify([
-    p.notes, p.languages, p.hours, p.shiftsOk, p.travel, p.cvFiles, p.birthYear, p.naspi,
+    // The trip's costs (#267) aren't read by the AI: only the ways to get there
+    p.notes, p.languages, p.hours, p.shiftsOk, p.travel && [p.travel.modes, p.travel.remoteOnly], p.cvFiles, p.birthYear, p.naspi,
     p.tracks.map((t) => [t.id, t.label, t.priority]), p.location.label, p.location.allowedPlaces, p.location.blockedPlaces,
     p.location.allowRemote,
   ]);

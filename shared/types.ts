@@ -103,6 +103,10 @@ export interface Travel {
   modes: TravelMode[];
   /** Only remote jobs: the ones to go to are left out */
   remoteOnly?: boolean;
+  /** «Abbonamento del bus o del treno» (#267): euro a month; missing: TRIP_COST.busPass */
+  busPass?: number;
+  /** «Costo dell'auto» (#267): cents of euro a km of road, fuel and wear; missing: TRIP_COST.carCents */
+  carCents?: number;
 }
 
 /** "HH:MM" start and end of the working day */
