@@ -6,7 +6,7 @@ import {
 import { payView } from '../../../../shared/pay.ts';
 import { listedApplyBy, listedClosedAt, listedOpenCheck } from './expiry.ts';
 import type {
-  AppStage, ArchiveBucket, Asked, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
+  AppStage, ArchiveBucket, Asked, ArchivePage, CompanyInfo, CoverLetter, InterviewPrep, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
   OpenCheck, QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
@@ -276,6 +276,7 @@ export function getMatch(jobId: string, profileId: string, withDescription = fal
     view.description = (row.description as string | null) ?? null;
     view.contacts = extractContacts(view.description ?? '');
     view.letter = typeof row.letter === 'string' ? (JSON.parse(row.letter) as CoverLetter) : null;
+    view.interview = typeof row.interview === 'string' ? (JSON.parse(row.interview) as InterviewPrep) : null;
   }
   return view;
 }

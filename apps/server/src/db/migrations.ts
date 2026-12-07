@@ -624,6 +624,14 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       }
     },
   },
+  {
+    version: 24,
+    name: 'the questions for the interview the profile\'s AI wrote for a job',
+    up: (db) => {
+      // «Preparati al colloquio» (#268): JSON InterviewPrep, like the cover letter; null until asked for
+      addColumn(db, 'matches', 'interview', 'TEXT');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

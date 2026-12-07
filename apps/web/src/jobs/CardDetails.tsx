@@ -14,6 +14,7 @@ import { leftOver } from '../lib/tripCost.ts';
 import { canSendTo, TelegramContext } from '../lib/telegramReach.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
+import { InterviewPanel } from './InterviewPanel.tsx';
 import { EXPIRED_HINT, type StateChange } from './CardActions.tsx';
 import { JobChips, type ExtraFact } from './JobChips.tsx';
 import { requirementRows } from '../lib/requirements.ts';
@@ -98,6 +99,8 @@ export function CardDetails(props: {
   followUp?: { apply: boolean } | null;
   /** «Chiudi dettagli» at the end: on a phone the toggle at the top is a long way up */
   onClose?: () => void;
+  /** Opened from «Preparati al colloquio» on the card: that part open and in view (#268) */
+  prepare?: number;
 }) {
   const transit = useContext(TransitContext);
   const { id, m, profile, track, maps, onChange, followUp, onClose } = props;
@@ -208,6 +211,10 @@ export function CardDetails(props: {
       {placed && <PlaceReport m={m} busShown={bus} onChange={onChange} />}
 
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
+
+      {(m.userState === 'saved' || m.userState === 'applied') && (
+        <InterviewPanel m={m} profile={profile} interview={full?.interview} bus={bus} telegram={telegram} startOpen={props.prepare} />
+      )}
 
       {(sentHere || expire || (telegram && m.status === 'scored' && m.userState !== 'expired') || maps) && (
         <div className="card-actions">

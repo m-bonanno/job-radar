@@ -22,8 +22,10 @@ export function ApplicationRow(props: {
   followUpDays: number;
   onChange: (m: Match) => void;
   onFollowedUp?: (jobId: string) => void;
+  /** «Preparati al colloquio» (#268): opens it in «Dettagli» */
+  onPrepare?: () => void;
 }) {
-  const { m, followUpDays, onChange, onFollowedUp } = props;
+  const { m, followUpDays, onChange, onFollowedUp, onPrepare } = props;
   const app = m.application;
   const [notes, setNotes] = useState(app?.notes ?? '');
   const [editing, setEditing] = useState(false);
@@ -69,6 +71,12 @@ export function ApplicationRow(props: {
         <span className="muted small application-age">
           {waited <= 0 ? 'oggi' : waited === 1 ? 'ieri' : `${waited} giorni fa`}
         </span>
+        {onPrepare && (
+          // Once they answered or called for an interview it is the next thing to do: a button, else a link
+          <button type="button" className={app.stage === 'reply' || app.stage === 'interview' ? 'btn' : 'link small'} onClick={onPrepare}>
+            <Icon d={ICON.briefcase} /> Preparati al colloquio
+          </button>
+        )}
       </div>
       {due !== null && (
         <div className="application-nudge">

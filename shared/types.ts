@@ -157,6 +157,26 @@ export interface Contacts {
   phones: string[];
 }
 
+/** One question an interviewer is likely to ask, and a short note on how to answer it from the CV */
+export interface InterviewQuestion {
+  question: string;
+  /** From the CV only: what to say, never invented experience */
+  hint: string;
+}
+
+/**
+ * «Preparati al colloquio» (#268): what the profile's AI wrote for one job, kept with it. The rest of the page (getting
+ * there, what to bring, what the contract must give) is worked out when shown, from what is already known
+ */
+export interface InterviewPrep {
+  /** 5-8 questions they will likely ask */
+  questions: InterviewQuestion[];
+  /** 2-3 questions worth asking them (hours, contract, start date) */
+  toAsk: string[];
+  /** ISO time it was written */
+  updatedAt: string;
+}
+
 /** A cover letter for one job, written by the local AI from the CV and the posting, editable */
 /** How the cover letter sounds and how long it is (chosen next to «Scrivi la lettera») */
 export interface LetterStyle {
@@ -247,6 +267,8 @@ export interface Match {
   contacts?: Contacts;
   /** The cover letter written for this job, if any: only in GET /api/matches/:profileId/:jobId */
   letter?: CoverLetter | null;
+  /** «Preparati al colloquio» (#268), if written: only in GET /api/matches/:profileId/:jobId */
+  interview?: InterviewPrep | null;
   trust: number | null;
   trustNotes: string[];
   /**

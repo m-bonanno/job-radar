@@ -432,3 +432,47 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
     ral: pay.net === true ? null : yearly,
   };
 }
+
+/**
+ * «Cosa deve darti il contratto» in «Preparati al colloquio» (#268): the CCNL's minimum for the job, as lines to read
+ * before the interview. The agreement the posting names, else the one usual for its role (said so); the level it
+ * names, else the role's usual one, else the lowest (said so). Then what the law gives everyone, and what to ask
+ */
+export function contractLines(job: PayInput): string[] {
+  const facts = job.facts;
+  const law = 'Per legge: almeno 4 settimane di ferie pagate all\'anno, e un orario normale di al massimo 40 ore a settimana (D.Lgs. 66/2003).';
+  const ask = 'Chiedi sempre: che contratto è e quanto dura, il periodo di prova, orari e giorni di lavoro, quando si inizia.';
+  if (facts?.contract === 'stage') return ['È uno stage: non è un contratto di lavoro, ha un rimborso spese fissato dalla Regione. Chiedi quanto e per quanti mesi.', ask];
+  if (facts?.contract === 'partita-iva' || facts?.contract === 'collaborazione') {
+    return ['Non è un lavoro da dipendente: niente ferie pagate né tredicesima per contratto. Chiedi come e quanto pagano, e chi paga i contributi.', ask];
+  }
+  const stated = ccnlOf(facts?.ccnl);
+  const role = stated ? job.roles.find((r) => stated.roles[r]) : job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
+  const table = stated ?? (role ? CCNL.find((c) => c.default && c.roles[role]) : undefined);
+  if (!table) {
+    const named = facts?.ccnl ? `L'annuncio nomina il contratto «${facts.ccnl}», ma Job Radar non ha le sue tabelle: ` : 'L\'annuncio non dice il contratto nazionale (CCNL): ';
+    return [`${named}chiedi quale applicano e a quale livello, e controlla la paga minima di quel livello.`, law, ask];
+  }
+  const step = currentStep(table);
+  const statedLevel = stated ? normalizeLevel(facts?.level) : null;
+  const roleLevel = role ? table.roles[role] : undefined;
+  const level = statedLevel && step.levels[statedLevel] !== undefined ? statedLevel : roleLevel ?? lowestLevel(step.levels);
+  const monthly = step.levels[level]!;
+  const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours < FULL_TIME_HOURS ? facts.weeklyHours : null;
+  const gross = monthly * (hours ?? FULL_TIME_HOURS) / FULL_TIME_HOURS;
+  const yearly = gross * table.payments;
+  const net = gross * (netYearly(yearly, facts?.contract === 'apprendistato') / yearly);
+  const which = level === statedLevel ? `${levelName(level)}, come dice l'annuncio`
+    : level === roleLevel ? `${levelName(level)}, quello usato di solito per ${role!.toLowerCase()}: chiedi se è questo`
+    : `${levelName(level)}, il più basso: chiedi quale applicano`;
+  const lines = [
+    stated ? `Contratto nazionale (CCNL): ${table.name}, come dice l'annuncio.`
+      : `Contratto nazionale (CCNL): probabilmente ${table.name}, quello usato di solito per ${role!.toLowerCase()}. Chiedi quale applicano.`,
+    `Livello: ${which}.`,
+    `Paga minima: ${euro(gross)} € lordi al mese${hours ? ` per ${hours} ore a settimana` : ' a tempo pieno'}, circa ${euro(net)} € netti, `
+      + `per ${table.payments} mensilità (${table.payments === 14 ? 'con tredicesima e quattordicesima' : 'con la tredicesima'}).`,
+  ];
+  if (facts?.contract === 'apprendistato') lines.push('Da apprendista la paga può partire da una parte di questo minimo e salire con il tempo: chiedi quanto, anno per anno.');
+  lines.push(`Fonte: le tabelle del CCNL ${table.name} da ${step.label} (il CCNL è il contratto nazionale che fissa la paga minima di ogni livello).`, law, ask);
+  return lines;
+}

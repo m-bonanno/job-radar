@@ -110,7 +110,7 @@ Then open http://127.0.0.1:4320.
   to look at, to know which have closed (Adzuna the titles of its postings you saved, to know which it still lists).
 - **GitHub** is asked once a day (and on «Controlla adesso») for the latest release's number (`UPDATE_CHECK=false`
   turns it off), and gives the desktop app its new version when you press «Aggiorna ora».
-- **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.
+- **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons (a «Preparati al colloquio» sheet goes only when you send it).
 - Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
   backups too.
 - It is a personal tool for job seekers, **not for selecting candidates**.

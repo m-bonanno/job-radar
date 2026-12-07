@@ -8,15 +8,17 @@ import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../sh
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
-  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, saveLetter, saveRating,
+  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, saveInterview, saveLetter, saveRating,
   seenPlaces, setApplication, setManualWorkplace, setUserState,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { matchesCsv } from '../export.ts';
 import { MAPS_DOWN } from '../geo.ts';
 import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
+import { interviewMessage, writeInterviewPrep } from '../interview.ts';
+import { chatOf, sendTelegram, telegramReady } from '../telegram.ts';
 import { log } from '../log.ts';
-import { failure } from '../plainError.ts';
+import { errorText, failure, telegramPlain } from '../plainError.ts';
 import { reportPlace } from '../placeReports.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withProfileLlm } from '../scorer.ts';
@@ -110,6 +112,44 @@ export function matchRoutes(app: FastifyInstance): void {
     saveLetter(jobId, profileId, letter);
     return letter;
   });
+
+  // «Preparati al colloquio» (#268): the likely questions, from the CV and the posting, by the profile's AI
+  app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/interview'>>('/api/matches/:profileId/:jobId/interview', async (req, reply) => {
+    const { jobId, profileId } = req.params;
+    const profile = getProfile(profileId);
+    const job = getJob(jobId);
+    if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'Non trovato.' });
+    if (!(await aiReadyFor(profileId))) return reply.code(503).send({ error: aiNotReady(profileId, req.person?.role !== 'member') });
+    try {
+      const prep = await withProfileLlm(profileId, { priority: 'user' }, () => writeInterviewPrep(job, profile));
+      saveInterview(jobId, profileId, prep);
+      return prep;
+    } catch (err) {
+      return reply.code(502).send(failure("Le domande non sono riuscite: l'AI non ha risposto come doveva. Riprova tra poco.", err));
+    }
+  });
+
+  // The whole page to the profile's Telegram chat, where the alerts go: to read it on the way
+  app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/interview/telegram'>>(
+    '/api/matches/:profileId/:jobId/interview/telegram',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const profile = getProfile(profileId);
+      const match = profile && getMatch(jobId, profileId, true);
+      if (!profile || !match) return reply.code(404).send({ error: 'Non trovato.' });
+      const chat = chatOf(profile);
+      if (!telegramReady(profile) || !chat) {
+        return reply.code(400).send({ error: 'Telegram non è collegato: collegalo nel Profilo, in «Avvisi».' });
+      }
+      const when = typeof req.body?.when === 'string' ? req.body.when.trim().slice(0, 80) : '';
+      try {
+        await sendTelegram(interviewMessage(match, profile, when || undefined), undefined, chat);
+        return { ok: true as const };
+      } catch (err) {
+        return reply.code(502).send(failure(telegramPlain(errorText(err)), err));
+      }
+    },
+  );
 
   app.patch<ServerRoute<'PATCH /api/matches/:profileId/:jobId'>>(
     '/api/matches/:profileId/:jobId',
