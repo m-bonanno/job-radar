@@ -481,6 +481,51 @@ fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect()
 }
 
+/// The variables to change so that nothing points into an AppImage's folder (`appdir`) any more, from `vars`: a
+/// path list keeps its other entries (`Some`), a variable left with none is removed (`None`); the others don't change
+/// and aren't listed. The image's start scripts (linuxdeploy's `AppRun.wrapped` and its GTK hook) point
+/// LD_LIBRARY_PATH, PATH, the GTK and GIO modules, APPDIR… into it (#258)
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn outside_image(
+    vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+    appdir: &Path,
+) -> Vec<(std::ffi::OsString, Option<String>)> {
+    let Some(dir) = appdir.to_str().map(|d| d.trim_end_matches('/')).filter(|d| !d.is_empty()) else {
+        return Vec::new();
+    };
+    let inside = |entry: &str| entry == dir || entry.starts_with(&format!("{dir}/"));
+    vars.into_iter()
+        .filter_map(|(key, value)| {
+            let value = value.to_str()?;
+            let entries: Vec<&str> = value.split(':').collect();
+            if !entries.iter().any(|e| inside(e)) {
+                return None;
+            }
+            // An empty entry of a path list means the current folder: dropped with the image's
+            let kept: Vec<&str> = entries.into_iter().filter(|e| !e.is_empty() && !inside(e)).collect();
+            Some((key, (!kept.is_empty()).then(|| kept.join(":"))))
+        })
+        .collect()
+}
+
+/// Starts the app again, as `AppHandle::restart`. From an AppImage, what its start scripts pointed into the running
+/// image is taken back first (`outside_image`): the new image would inherit it, its `#!/usr/bin/env bash` start script
+/// would load the old image's libraries, and stop at once (`/usr/bin/env: … LIBSYSTEMD_254 not found`, #258). The new
+/// image's scripts set them again for its own folder. Changing the environment is safe enough here: the server has
+/// stopped and the app is about to exit
+fn restart(app: &AppHandle) -> ! {
+    #[cfg(target_os = "linux")]
+    if let (Some(_), Some(dir)) = (std::env::var_os("APPIMAGE"), std::env::var_os("APPDIR")) {
+        for (key, value) in outside_image(std::env::vars_os(), Path::new(&dir)) {
+            match value {
+                Some(value) => std::env::set_var(&key, value),
+                None => std::env::remove_var(&key),
+            }
+        }
+    }
+    app.restart()
+}
+
 /// The newest release's package for this system, if newer than this app: downloaded while the server runs (the page
 /// shows how far), checked against the project's key (tauri.conf.json), then the server stops and the package is
 /// installed. Ok(false): nothing newer to install (the release's packages aren't there yet).
@@ -538,13 +583,13 @@ async fn update(app: AppHandle) {
     }
     tell(&server, "update checking");
     match download_and_install(&app, &server).await {
-        Ok(true) => app.restart(),
+        Ok(true) => restart(&app),
         Ok(false) => tell(&server, "update none"),
         Err(e) if server.quitting.load(Ordering::SeqCst) => {
             let why = one_line(&e);
             let text = format!("L'aggiornamento non è riuscito ({why}). Job Radar riparte con la versione di prima.");
             let again = app.clone();
-            app.dialog().message(text).title("Job Radar").kind(MessageDialogKind::Error).show(move |_| again.restart());
+            app.dialog().message(text).title("Job Radar").kind(MessageDialogKind::Error).show(move |_| restart(&again));
             return;
         }
         Err(e) => tell(&server, &format!("update failed {}", one_line(&e))),
@@ -1584,5 +1629,42 @@ mod tests {
         assert_eq!(fields["title"], "Desktop app does not start (v0.27.0, windows)");
         assert_eq!(fields["version"], "0.27.0");
         assert_eq!(fields.len(), 4, "{fields:?}");
+    }
+
+    #[test]
+    fn a_restart_from_an_appimage_drops_what_points_into_the_old_image() {
+        let dir = "/tmp/.mount_Job-RaAbC";
+        let vars = [
+            ("LD_LIBRARY_PATH", format!("{dir}/usr/lib/:{dir}/usr/lib/x86_64-linux-gnu/:/opt/mine/lib")),
+            ("PATH", format!("{dir}/usr/bin/:{dir}/usr/sbin/:/usr/local/bin:/usr/bin")),
+            ("XDG_DATA_DIRS", format!("{dir}/usr/share:/usr/share:/usr/local/share")),
+            ("GTK_PATH", format!("{dir}//usr/lib/gtk-3.0")),
+            ("GTK_DATA_PREFIX", dir.to_string()),
+            ("APPDIR", dir.to_string()),
+            // linuxdeploy's AppRun.wrapped appends the person's own value, here none: a trailing empty entry
+            ("QT_PLUGIN_PATH", format!("{dir}/usr/lib/qt5/plugins/:")),
+            ("HOME", "/home/someone".to_string()),
+            ("GTK_THEME", String::new()),
+            // Another image's folder whose name only starts the same
+            ("OTHER", format!("{dir}2/usr/lib")),
+        ];
+        let mut changes = outside_image(vars.iter().map(|(k, v)| (k.into(), v.into())), Path::new(dir));
+        changes.sort();
+        let changes: Vec<(String, Option<String>)> =
+            changes.into_iter().map(|(k, v)| (k.into_string().unwrap(), v)).collect();
+        let expected: Vec<(String, Option<String>)> = vec![
+            ("APPDIR".into(), None),
+            ("GTK_DATA_PREFIX".into(), None),
+            ("GTK_PATH".into(), None),
+            ("LD_LIBRARY_PATH".into(), Some("/opt/mine/lib".into())),
+            ("PATH".into(), Some("/usr/local/bin:/usr/bin".into())),
+            ("QT_PLUGIN_PATH".into(), None),
+            ("XDG_DATA_DIRS".into(), Some("/usr/share:/usr/local/share".into())),
+        ];
+        assert_eq!(changes, expected);
+        // A folder given with its trailing slash reads the same, and no folder changes nothing
+        let slash = format!("{dir}/");
+        assert_eq!(outside_image([("GTK_PATH".into(), format!("{dir}/x").into())], Path::new(&slash)).len(), 1);
+        assert!(outside_image([("PATH".into(), "/usr/bin".into())], Path::new("")).is_empty());
     }
 }
