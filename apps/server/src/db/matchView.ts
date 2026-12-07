@@ -28,6 +28,7 @@ const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, 
   jr_lang(j.description) AS posting_lang, jr_asked(j.title, j.description) AS asked`;
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
+  c.site_address AS company_site_address, c.site_lat AS company_site_lat,
   b.address AS branch_address, b.found AS branch_found, b.lat AS branch_lat`;
 // The profile's rating of the job («Ti piace?»), from the ratings table joined as rt
 const RATING_COLS = 'rt.stars AS rating_stars, rt.reasons AS rating_reasons, rt.note AS rating_note, rt.rated_at AS rating_at';
@@ -129,7 +130,7 @@ const ARCHIVE_ORDER: Record<ListSort, string> = {
 
 // The quick filters on the columns toView() works the same fields out of (functions.ts): 1 when a job passes
 const QUICK_SQL: Record<QuickFilter, string> = {
-  address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address, b.found, b.lat, b.address)',
+  address: 'jr_address(m.work_lat, m.work_address, c.found, c.lat, c.address, j.company, j.posting_lat, j.posting_address, b.found, b.lat, b.address, c.site_lat, c.site_address)',
   employer: 'jr_named(j.title, j.company, j.facts)',
   pay: 'jr_pay_written(j.salary, j.facts)',
   // Your stars (ratings joined as rt): given, or not yet on a scored posting

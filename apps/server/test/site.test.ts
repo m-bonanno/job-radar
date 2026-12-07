@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { companyDomain, isNotCompanySite, titleMatches } from '../src/site.ts';
+import { companyDomain, isNotCompanySite, siteAddresses, titleMatches } from '../src/site.ts';
 
 describe('companyDomain', () => {
   it('takes the domain of the contact email when it matches the company', () => {
@@ -40,5 +40,27 @@ describe('isNotCompanySite', () => {
     assert.equal(isNotCompanySite('www.simplyhired.it'), true);
     assert.equal(isNotCompanySite('www.barilla.com'), false);
     assert.equal(isNotCompanySite('www.pargroup.it'), false);
+  });
+});
+
+describe('siteAddresses (#110)', () => {
+  it('copies a street address with its postcode and town as written, without the province or what follows', () => {
+    assert.deepEqual(siteAddresses('Bianchi srl - Via Roma, 12 - 35100 Borgonuovo (BN) - P.IVA 01234567890'), ['Via Roma, 12 - 35100 Borgonuovo']);
+    assert.deepEqual(siteAddresses('Contatti Piazza della Libertà n. 7 – 37121 Borgonuovo. Tel 045 000000'), ['Piazza della Libertà n. 7 – 37121 Borgonuovo']);
+    assert.deepEqual(siteAddresses('Località Fornaci 7, 37010 Altroborgo VR'), ['Località Fornaci 7, 37010 Altroborgo']);
+  });
+  it('reads a town of several words, and a footer one line per element', () => {
+    assert.deepEqual(siteAddresses('Via XX Settembre 5 35010 San Giorgio in Bosco PD'), ['Via XX Settembre 5 35010 San Giorgio in Bosco']);
+    assert.deepEqual(siteAddresses("Via Garibaldi 4\n42100 Reggio nell'Emilia\nTel 0522 000000"), ["Via Garibaldi 4, 42100 Reggio nell'Emilia"]);
+  });
+  it('puts an operating site before the legal seat, and repeats none', () => {
+    const footer = 'Sede legale: Via Dante 3, 20121 Milano\nSede operativa: Viale dell\'Industria 21/B\n36100 Borgonuovo\nVia Dante 3, 20121 Milano';
+    assert.deepEqual(siteAddresses(footer), ["Viale dell'Industria 21/B, 36100 Borgonuovo", 'Via Dante 3, 20121 Milano']);
+  });
+  it('finds nothing without a house number, a postcode or a town', () => {
+    assert.deepEqual(siteAddresses('Scrivici via email: info@esempio.it'), []);
+    assert.deepEqual(siteAddresses('Via Roma, Borgonuovo'), []);
+    assert.deepEqual(siteAddresses('Via Roma 12, Borgonuovo'), []);
+    assert.deepEqual(siteAddresses('Via Roma 12, 35100 - Tel 049 000000'), []);
   });
 });

@@ -52,3 +52,68 @@ export function titleMatches(company: string, title: string): boolean {
   const shorter = a.length <= b.length ? a : b;
   return shorter.length >= 2 && (bs.startsWith(`${as} `) || as.startsWith(`${bs} `));
 }
+
+// ---- the address on its website ----------------------------------------------------------------
+
+/** Street types an Italian address starts with, as written ("v.le", "p.zza" and "loc." too) */
+const STREET_TYPE = String.raw`(?:via|viale|v\.le|piazza|p\.zza|p\.za|piazzale|p\.le|corso|c\.so|largo|vicolo|strada|contr[aà]|contrada|localit[aà]|loc\.|borgo|galleria|riviera|calle|salita|frazione|fraz\.)`;
+
+/**
+ * A street address followed by a postcode: the type, a name without digits, the house number ("12", "5/A", "n. 3"),
+ * then the five-digit CAP. The town after it is read word by word (townAfter).
+ */
+const ADDRESS = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])${STREET_TYPE}\s+[^\d\n|•·;:]{2,60}?[,\s]*(?:n[.°º]?\s*)?\d{1,4}(?:\s?\/\s?[\p{L}\p{N}]{1,3}|\p{L}(?![\p{L}]))?[\s,\-–—]*\d{5}(?!\d)[\s,\-–—]*`,
+  'giu',
+);
+
+/** Small words inside a town's name ("Reggio nell'Emilia", "San Bonifacio", "Castel d'Azzano") */
+const TOWN_JOINERS = new Set(['di', 'del', 'della', 'dei', 'delle', 'degli', 'de', 'in', 'nel', 'nella', 'sul', 'sulla', 'al', 'alla', 'e', 'a']);
+
+/** Words that end the town: what footers write after it */
+const AFTER_TOWN = /^(tel|telefono|fax|cell|email|e-mail|mail|pec|p\.?iva|piva|partita|c\.?f\.?|cf|cod|codice|italia|italy|cap|capitale|sede|rea|reg|registro|iscritta|copyright|privacy|cookie|info|orari|aperti|lun|mar|dal|tutti|all|www|http|https)\b/i;
+
+/** The town right after the postcode: capitalised words, small joining words between them, at most five words */
+function townAfter(tail: string): string | null {
+  const words: string[] = [];
+  for (const raw of tail.split(/\s+/)) {
+    if (!raw) continue;
+    // "Padova," or "Verona." ends it; a province in brackets or capitals ("(PD)", "VR") ends it too
+    const word = raw.replace(/[,.;:)|]+$/, '');
+    const ends = word !== raw;
+    if (!word || /^\(/.test(word) || /^\p{Lu}{2}$/u.test(word) || AFTER_TOWN.test(word)) break;
+    if (!/^[\p{L}'’.-]+$/u.test(word)) break;
+    const joiner = TOWN_JOINERS.has(word.toLowerCase()) || /^(nell|dell|sull|d)['’]/i.test(word);
+    if (!words.length && !/^\p{Lu}/u.test(word)) return null;
+    if (words.length && !joiner && !/^\p{Lu}/u.test(word.replace(/^\p{L}+['’]/u, ''))) break;
+    words.push(word);
+    if (ends || words.length === 5) break;
+  }
+  while (words.length && TOWN_JOINERS.has(words.at(-1)!.toLowerCase())) words.pop();
+  const town = words.join(' ');
+  return town.length >= 2 ? town : null;
+}
+
+/** What is written just before an address says what it is: an operating site or a shop first, the legal seat last */
+const rank = (before: string) =>
+  /operativ|punto vendita|negozio|stabiliment|magazzin|filiale|showroom|dove siamo|ci trovi/i.test(before) ? 0
+    : /legale|amministrativ|fiscale/i.test(before) ? 2 : 1;
+
+/**
+ * Street addresses written on a company's website with their postcode and town ("Via Roma 12, 35100 Padova"), as
+ * written, at most three: an operating site or shop before the legal seat, the others in page order. Only what the
+ * page says, never completed: the map is asked for them as they are.
+ */
+export function siteAddresses(text: string): string[] {
+  const flat = text.replace(/[ \t\r\f\v ]+/g, ' ');
+  const found: { address: string; rank: number; at: number }[] = [];
+  for (const m of flat.matchAll(ADDRESS)) {
+    const end = m.index + m[0].length;
+    const town = townAfter(flat.slice(end, end + 60).split('\n')[0]!);
+    if (!town) continue;
+    const address = `${m[0]}${town}`.replace(/\s*\n\s*/g, ', ').replace(/\s+/g, ' ').trim();
+    if (found.some((f) => normalize(f.address) === normalize(address))) continue;
+    found.push({ address, rank: rank(flat.slice(Math.max(0, m.index - 60), m.index)), at: m.index });
+  }
+  return found.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, 3).map((f) => f.address);
+}

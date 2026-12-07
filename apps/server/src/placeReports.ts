@@ -51,6 +51,7 @@ function cardWorkplace(row: WorkplaceRow): CardWorkplace {
     case 'company': return at(row.company_address, row.company_lat, row.company_lon, false, row.company_lookup_v);
     // Without a house number it is somewhere along the street
     case 'posting': return at(row.posting_address, row.posting_lat, row.posting_lon, !/\d/.test(row.posting_address ?? ''));
+    case 'site': return at(row.company_site_address, row.company_site_lat, row.company_site_lon);
     case 'branch': return at(row.branch_address, row.branch_lat, row.branch_lon, false, row.branch_lookup_v);
     case 'place': return at(row.place_name, row.place_lat, row.place_lon, true);
     case 'town': {
@@ -127,7 +128,7 @@ export function placeNumbers(profile: Profile, transit: boolean, ai = true): Pla
     remote: 0,
     noDistance: 0,
     approximate: 0,
-    bySource: { manual: 0, company: 0, posting: 0, branch: 0, place: 0, town: 0 },
+    bySource: { manual: 0, company: 0, posting: 0, site: 0, branch: 0, place: 0, town: 0 },
     townWhy: { noEmployer: 0, forClient: 0, notChecked: 0, notOnMap: 0, other: 0, textUnread: 0, sources: {} },
     bus: transit && usesTransit(profile) && homeCoords(profile) ? { expected: 0, missing: 0, slowerThanWalking: 0, overAnHour: 0 } : null,
   };

@@ -191,6 +191,12 @@ export function CardDetails(props: {
               <a href={mapsSearchUrl(m.companyAddress)} target="_blank" rel="noreferrer">{m.companyAddress}</a>
             </p>
           )}
+          {/* Not on the map: the address its own website writes */}
+          {m.workSource === 'site' && m.workAddress && (
+            <p>Indirizzo sul sito dell'azienda:{' '}
+              <a href={mapsSearchUrl(m.workAddress)} target="_blank" rel="noreferrer">{m.workAddress}</a>
+            </p>
+          )}
           {/* A chain: its shop nearest the place the posting names */}
           {m.workSource === 'branch' && m.workAddress && (
             <p>Punto vendita più vicino a {m.workArea ?? "la zona dell'annuncio"}, su OpenStreetMap:{' '}

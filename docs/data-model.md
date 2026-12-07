@@ -141,6 +141,7 @@ To change the schema, or to update stored rows once:
 | 23 | a staffing agency read as the employer is the publisher: the lookups made for it leave the posting |
 | 24 | the questions for the interview the profile's AI wrote for a job |
 | 25 | the CV as fields, one per profile |
+| 26 | the address on the employer's own website, placed on the map |
 
 <!-- end generated:migrations -->
 
@@ -294,6 +295,10 @@ employer's shop near a place a posting names.
 | `lat` | REAL | Its position |
 | `lon` | REAL | Its position |
 | `lookup_v` | INTEGER, not null, default 1 | How it was looked up: older misses are tried again when the lookup improves |
+| `site_address` | TEXT | The address on the employer's own website (its home page, with postcode and town, as written) that the map placed near the job, for an employer OpenStreetMap doesn't know (#110); null: none, or none found on the map |
+| `site_lat` | REAL | Latitude of `site_address` |
+| `site_lon` | REAL | Longitude of `site_address` |
+| `site_checked` | TEXT | The website's addresses (JSON, as `company_info` holds them) when they were last looked up on the map; null: never. Looked up again only when the website says otherwise |
 
 ### `area_places`
 

@@ -44,6 +44,7 @@ export const PLACE_SOURCE_LABEL: Record<PlaceSource, string> = {
   manual: 'scritta a mano',
   company: "l'azienda su OpenStreetMap",
   posting: "l'indirizzo scritto nell'annuncio",
+  site: "l'indirizzo sul sito dell'azienda",
   branch: 'il punto vendita più vicino alla zona',
   place: 'il centro della zona nominata',
   town: 'solo il paese',
@@ -117,6 +118,7 @@ export const NUMBER_ROWS: {
   { label: 'Sede scritta a mano', value: (n) => n.bySource.manual, of: (n) => n.total },
   { label: "Sede dell'azienda su OpenStreetMap", value: (n) => n.bySource.company, of: (n) => n.total },
   { label: "Indirizzo scritto nell'annuncio", value: (n) => n.bySource.posting, of: (n) => n.total },
+  { label: "Indirizzo sul sito dell'azienda", value: (n) => n.bySource.site, of: (n) => n.total },
   { label: 'Punto vendita vicino alla zona', value: (n) => n.bySource.branch, of: (n) => n.total },
   { label: 'Centro della zona nominata', value: (n) => n.bySource.place, of: (n) => n.total },
   { label: 'Solo il paese', value: (n) => n.bySource.town, of: (n) => n.total },
@@ -163,7 +165,8 @@ export function numbersText(list: PlaceNumbers[]): string {
     lines.push(`- no km on the card: ${n.noDistance}${pct(n.noDistance, n.total)}`);
     lines.push(`- approximate km: ${n.approximate}${pct(n.approximate, n.total)}`);
     const s = n.bySource;
-    lines.push(`- workplace: manual ${s.manual}, company ${s.company}, posting address ${s.posting}, branch ${s.branch}, `
+    lines.push(`- workplace: manual ${s.manual}, company ${s.company}, posting address ${s.posting}, `
+      + `company website ${s.site}, branch ${s.branch}, `
       + `named place ${s.place}, town only ${s.town}`);
     const w = n.townWhy;
     lines.push(`- town only, why: no employer or an agency ${w.noEmployer}, for an unnamed client ${w.forClient}, `

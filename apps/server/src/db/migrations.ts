@@ -646,6 +646,17 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 26,
+    name: 'the address on the employer\'s own website, placed on the map',
+    up: (db) => {
+      // #110: for an employer the map doesn't know, the address its website writes (workplace.ts lookupSiteAddress)
+      addColumn(db, 'companies', 'site_address', 'TEXT');
+      addColumn(db, 'companies', 'site_lat', 'REAL');
+      addColumn(db, 'companies', 'site_lon', 'REAL');
+      addColumn(db, 'companies', 'site_checked', 'TEXT');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

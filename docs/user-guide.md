@@ -399,6 +399,9 @@ Dove → «Come ti sposti»).
 - A posting that names a district or a nearby village (one of the areas suggested in the filters) is placed there;
   for a chain with several shops in town, at its shop nearest to that place on OpenStreetMap (within 2.5 km), else
   at the place's centre.
+- An employer OpenStreetMap doesn't know is placed at the address its own website writes (with postcode and town),
+  when the posting names the website and the address is near the job's town: «Sede: … · letta sul sito
+  dell'azienda», and in «Dettagli» «Indirizzo sul sito dell'azienda».
 - «Sede:» says where the workplace was found; you can type the address yourself when you know it.
 - «Apri in Google Maps» opens Google Maps in the browser with home and destination: only if you press it.
 

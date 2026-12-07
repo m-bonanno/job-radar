@@ -72,7 +72,9 @@ page in the same pull request.
   for the employers: a program would count fake ones).
 - **Wikipedia** and, with the key, **Brave Search** receive company names (Brave also the posting's town, unless
   the job is remote); Brave's results are never stored, only the summary (when the AI can't sum them up, they
-  wait in memory for a day at most). The company's website, when the posting names it, is read once. A posting
+  wait in memory for a day at most). The company's website, when the posting names it, is read once (and
+  once more, for its address, if it was read before Job Radar looked for one): the address it writes may then be
+  looked up on OpenStreetMap, like any workplace address. A posting
   added with a link is read from that link. For a profile with no AI at all, Wikipedia and the website are asked
   about the employers of its unscored postings when the background loop places them (never Brave: it is only for
   the postings that fit).

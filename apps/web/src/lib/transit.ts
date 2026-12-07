@@ -6,6 +6,7 @@ export const WORKPLACE_SOURCE: Record<WorkplaceSource, string> = {
   manual: 'scritta da te',
   company: 'trovata su OpenStreetMap',
   posting: "letta nell'annuncio",
+  site: "letta sul sito dell'azienda",
   branch: "punto vendita più vicino alla zona dell'annuncio, su OpenStreetMap",
   area: 'centro della zona: indicativo',
 };
