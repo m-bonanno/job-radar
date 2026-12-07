@@ -16,6 +16,7 @@ import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
 import { EXPIRED_HINT, type StateChange } from './CardActions.tsx';
 import { JobChips, type ExtraFact } from './JobChips.tsx';
+import { requirementRows } from '../lib/requirements.ts';
 import { PlaceReport } from './PlaceReport.tsx';
 import { PostingText } from './PostingText.tsx';
 import { Reasons } from './Reasons.tsx';
@@ -33,6 +34,12 @@ const hostOf = (url: string) => {
 function deadlineFact(m: Match, now: number): ExtraFact[] {
   const text = applyByText(m, now);
   return text ? [{ key: 'applyBy', label: 'Ultimo giorno per candidarti', value: text }] : [];
+}
+
+/** What the posting asks the person to have or be available for, and whether «Cosa hai» has it (#265) */
+function requirementFacts(m: Match, profile: Profile): ExtraFact[] {
+  const rows = requirementRows(m.asked, profile);
+  return rows.length ? [{ key: 'requirements', label: 'Requisiti', value: rows.map((r) => r.text).join(' · ') }] : [];
 }
 
 function travelFacts(m: Match, profile: Profile): ExtraFact[] {
@@ -131,7 +138,7 @@ export function CardDetails(props: {
 
       {/* The kind of job only means something when the profile looks for more than one */}
       <JobChips m={m} track={m.status === 'scored' && profile.tracks.length > 1 ? track ?? 'Altro' : undefined}
-        extra={[...deadlineFact(m, props.now), ...travelFacts(m, profile)]} minNet={profile.minNetMonthly} />
+        extra={[...deadlineFact(m, props.now), ...requirementFacts(m, profile), ...travelFacts(m, profile)]} minNet={profile.minNetMonthly} />
 
       <SourceLine m={m} now={props.now} />
 

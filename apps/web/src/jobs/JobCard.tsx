@@ -22,6 +22,7 @@ import { Tip } from '../components/Tip.tsx';
 import { CardDetails } from './CardDetails.tsx';
 import { JobFactLine } from './JobChips.tsx';
 import { leftOver } from '../lib/tripCost.ts';
+import { missingOnCard } from '../lib/requirements.ts';
 import { placeText, workTags } from '../lib/workTags.ts';
 import { RateRow } from './RateRow.tsx';
 import { Reasons } from './Reasons.tsx';
@@ -159,6 +160,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   const company = (whoPart || viaPart) && <span key="co">{whoPart}{whoPart && viaPart ? ' · ' : ''}{viaPart}</span>;
   // How and where the job is done, and the posting's language, as fixed tags (#212); the location without what they say
   const tags = workTags(m);
+  // A must the posting asks that «Cosa hai» lacks (#265): amber, never hidden
+  const missing = missingOnCard(m.asked, profile);
   const place = placeText(m.location, tags);
   const facts = [
     company,
@@ -215,12 +218,13 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </p>
         )}
 
-        {(facts.length > 0 || tags.length > 0) && (
+        {(facts.length > 0 || tags.length > 0 || missing) && (
           <p className="card-facts">
             {facts.map((f, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{f}</span>)}
             {tags.map((t) => (
               <Tip key={t.key} tabbable={false} text={t.tip} className={`work-tag is-${t.key}`}>{t.text}</Tip>
             ))}
+            {missing && <Tip tabbable={false} text={missing.tip} className="work-tag is-missing">{missing.short}</Tip>}
           </p>
         )}
 

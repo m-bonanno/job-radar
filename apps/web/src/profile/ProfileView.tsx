@@ -16,6 +16,7 @@ import { TermsPicker } from './TermsPicker.tsx';
 import { CommuteSettings } from './CommuteSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
 import { HomePoint } from './HomePoint.tsx';
+import { HasSettings } from './HasSettings.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
@@ -412,6 +413,17 @@ export function ProfileView(props: {
           setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
           setRescoreHint(true);
         }} />
+      </div>
+    ),
+    'cosa-hai': (
+      <div className="section" id="cosa-hai">
+        <h2>Cosa hai</h2>
+        <p className="hint">
+          Patenti, attestati e quando puoi lavorare: ogni annuncio dice se chiede qualcosa che hai o che non hai, e
+          l&apos;AI non deve indovinarlo dal CV. Se non spunti niente, le schede non lo segnano.
+        </p>
+        <HasSettings profileId={profile.id} hasCv={profile.cvFiles.length > 0} has={draft.has}
+          onChange={(has) => set('has', has)} />
       </div>
     ),
     elimina: (

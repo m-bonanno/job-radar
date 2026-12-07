@@ -62,6 +62,12 @@ export interface Profile {
    * leaves less go after the others in «Più adatti prima», with the reason on the card; never hidden
    */
   minNetMonthly?: number;
+  /**
+   * «Cosa hai» (#265): the licences and certificates the person has and what they are available for. Missing: never
+   * said (nothing ticked), so nothing is judged; a list: a posting's must-have that isn't in it shows on the card, and
+   * one that takes more than a short course caps the score
+   */
+  has?: Requirement[];
   /** CV files relative to private/ */
   cvFiles: string[];
   notify: Notify;
@@ -93,6 +99,18 @@ export interface Profile {
    * RELEARN_EVERY
    */
   relearnEvery?: number;
+}
+
+/** A licence, a certificate or an availability a posting may ask for (#265: shared/requirements.ts) */
+export type Requirement =
+  | 'patente-b' | 'patente-c' | 'patente-ce' | 'patente-d' | 'cqc' | 'adr'
+  | 'haccp' | 'muletto' | 'ple' | 'sicurezza' | 'primo-soccorso' | 'antincendio' | 'oss' | 'asa'
+  | 'turni' | 'weekend' | 'notte' | 'trasferte';
+
+/** One thing a posting asks for, and whether it is only welcome («gradita», «titolo preferenziale») */
+export interface Asked {
+  id: Requirement;
+  plus: boolean;
 }
 
 export type TravelMode = 'car' | 'bus' | 'train' | 'bike';
@@ -272,6 +290,8 @@ export interface Match {
   country: string | null;
   /** The language the posting is written in when it isn't Italian (#212); null for Italian or a text too short to tell */
   language: PostingLanguage | null;
+  /** The licences, certificates and availability the posting asks for (#265), read with fixed rules */
+  asked?: Asked[];
   /** Pay to show (from the posting or estimated from the CCNL), null when unknown; computed by payView() */
   pay: PayView | null;
   /** Straight-line distance from the candidate's home, null when unknown (no home, remote, place not found) */

@@ -110,6 +110,7 @@ export const api = {
   taste: (id: string) => call('GET /api/profiles/:id/taste', { params: { id } }),
   saveTaste: (id: string, body: TasteSummary) => call('PUT /api/profiles/:id/taste', { params: { id }, body }),
   resetTaste: (id: string) => call('DELETE /api/profiles/:id/taste', { params: { id } }),
+  hasFromCv: (id: string) => call('GET /api/profiles/:id/has-from-cv', { params: { id } }),
   profileAi: (id: string) => call('GET /api/profiles/:id/ai', { params: { id } }),
   chooseCloudAi: (id: string, body: ProfileAiChoice) => call('PUT /api/profiles/:id/ai', { params: { id }, body }),
   useLocalAi: (id: string) => call('DELETE /api/profiles/:id/ai', { params: { id } }),

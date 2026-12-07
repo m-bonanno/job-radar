@@ -6,6 +6,7 @@ import {
 import { payRank, payView, underMinNet } from '../../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../../shared/types.ts';
 import { countryOf, postingLanguage, workModeOf } from '../workTags.ts';
+import { requirementsOf } from '../../../../shared/requirements.ts';
 
 // The list rules of the web UI (shared/rules.ts) as SQL functions, so the archive is filtered, sorted and
 // paged here exactly as the UI filters the other lists (matchView.ts)
@@ -50,6 +51,9 @@ export function registerFunctions(db: DatabaseSync): void {
   })) ? 1 : 0));
   // The language of a posting (#212), so a list carries two letters and not every description
   db.function('jr_lang', { deterministic: true }, (description) => postingLanguage(textOf(description)));
+  // What the posting asks the person to have or be available for (#265), as JSON, for «ce l'hai / non ce l'hai»
+  db.function('jr_asked', { deterministic: true }, (title, description) =>
+    JSON.stringify(requirementsOf(`${textOf(title) ?? ''}\n${textOf(description) ?? ''}`)));
   // «Come si lavora», «Paese», «Lingue» (#223): the card's tags worked out as the match view does, the language
   // read only when that filter is on
   db.function('jr_work', { deterministic: true }, (facts, location, description, mode, country, lang) => {

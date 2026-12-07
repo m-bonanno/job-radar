@@ -82,6 +82,7 @@ const PROFILE_ROUTES: Record<string, (p: string, job: string) => { url: string; 
   'POST /api/profiles/:id/jobs': (p) => ({ url: `/api/profiles/${p}/jobs`, body: { text: 'Cercasi segretario/a', url: '' } }),
   'GET /api/areas': (p) => ({ url: `/api/areas?profile=${p}` }),
   'GET /api/profiles/:id/taste': (p) => ({ url: `/api/profiles/${p}/taste` }),
+  'GET /api/profiles/:id/has-from-cv': (p) => ({ url: `/api/profiles/${p}/has-from-cv` }),
   'PUT /api/profiles/:id/taste': (p) => ({ url: `/api/profiles/${p}/taste`, body: {} }),
   'DELETE /api/profiles/:id/taste': (p) => ({ url: `/api/profiles/${p}/taste` }),
   'GET /api/profiles/:id/ai': (p) => ({ url: `/api/profiles/${p}/ai` }),

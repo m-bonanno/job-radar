@@ -18,13 +18,13 @@ export interface ProfileTabEntry {
 
 /**
  * In the order a job seeker needs them: what is searched (changed most often), where (the home, the zones of work
- * around the search town, how one gets there), who they are (the name, the CV; deleting the profile folded at the
+ * around the search town, how one gets there), who they are (the name, the CV, what they have; deleting the profile folded at the
  * bottom), the alerts (once), then the AI: what it learned from the ratings, which AI scores and scoring again
  */
 export const PROFILE_TABS: readonly ProfileTabEntry[] = [
   { id: 'cerca', label: 'Cosa cerchi', parts: ['cerca', 'escludi'] },
   { id: 'dove', label: 'Dove', parts: ['dove', 'zone', 'spostamenti'] },
-  { id: 'chi-sei', label: 'Chi sei', parts: ['persona', 'curriculum', 'elimina'] },
+  { id: 'chi-sei', label: 'Chi sei', parts: ['persona', 'curriculum', 'cosa-hai', 'elimina'] },
   { id: 'avvisi', label: 'Avvisi', parts: ['avvisi'] },
   { id: 'ai', label: 'AI e voti', parts: ['gusti', 'avanzate'] },
 ];
@@ -53,7 +53,7 @@ export function profileTabFromHash(hash: string): ProfileTab | undefined {
 const TAB_FIELDS: Record<ProfileTab, readonly (keyof Profile)[]> = {
   cerca: ['tracks', 'shiftsOk', 'minNetMonthly', 'notes', 'exclude'],
   dove: ['home', 'location', 'travel', 'commute'],
-  'chi-sei': ['name', 'birthYear', 'naspi'],
+  'chi-sei': ['name', 'birthYear', 'naspi', 'has'],
   avvisi: ['notify'],
   ai: [],
 };
