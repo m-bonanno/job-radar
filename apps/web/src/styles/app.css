@@ -335,6 +335,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
   text-decoration: underline dotted var(--muted); text-underline-offset: 3px;
 }
 .card-facts > .tip.work-tag:first-child { margin-left: 0; }
+/* A must the posting asks that «Cosa hai» lacks (#265): amber like every warning to look at, not a red «no» */
+.card-facts .tip.work-tag.is-missing { background: var(--amber-soft); color: var(--amber-text); border-color: transparent; }
 /* A source that asks for a link back (Adzuna, ClicLavoro Veneto): the same tag with an arrow, underlined on hover; the
    only source still named on the card (#248). Its target reaches past the small tag, about 44px high, without
    making the line taller; where it would cover the title, the title wins (.card-title-btn) */

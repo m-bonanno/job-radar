@@ -6,7 +6,7 @@ import {
 import { payView } from '../../../../shared/pay.ts';
 import { listedApplyBy, listedClosedAt, listedOpenCheck } from './expiry.ts';
 import type {
-  AppStage, ArchiveBucket, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
+  AppStage, ArchiveBucket, Asked, ArchivePage, CompanyInfo, CoverLetter, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
   OpenCheck, QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
@@ -25,7 +25,7 @@ import { countryOf, workModeOf } from '../workTags.ts';
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
   ${listedApplyBy()} AS apply_by, ${listedClosedAt()} AS closed_at, ${listedOpenCheck()} AS open_check,
   j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len,
-  jr_lang(j.description) AS posting_lang`;
+  jr_lang(j.description) AS posting_lang, jr_asked(j.title, j.description) AS asked`;
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
   b.address AS branch_address, b.found AS branch_found, b.lat AS branch_lat`;
@@ -335,6 +335,7 @@ function toView(r: Record<string, unknown>): MatchView {
     workMode: null,
     country: null,
     language: (r.posting_lang as PostingLanguage | null) ?? null,
+    asked: typeof r.asked === 'string' ? (JSON.parse(r.asked) as Asked[]) : [],
     pay: null,
     distanceKm: (r.distance_km as number | null) ?? null,
     distancePrecise: r.distance_precise === 1,

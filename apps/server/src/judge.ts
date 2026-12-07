@@ -1,6 +1,7 @@
 import {
   apprenticeshipProblem, ASK_EMPLOYER, COMPANY_WINDOW_DAYS, HARVEST_POSTINGS, isApprenticeship, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
+import { missingBlocking, requirementInfo } from '../../../shared/requirements.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { anonymousPublisher, contactLine, describeCheck, type CompanyCheck } from './company.ts';
 import type { JobRow } from './db.ts';
@@ -40,9 +41,13 @@ export async function judgeJob(
   return { ...fit, ...tasteMove(fit, asked, job, profile) };
 }
 
-/** Caps of the rules on the score: a posting that talks to the rater, an apprenticeship past its age */
+/**
+ * Caps of the rules on the score: a posting that talks to the rater, an apprenticeship past its age, a must-have the
+ * profile lacks that takes more than a short course (#265: a truck licence, a care qualification)
+ */
 export const INJECTION_CAP = 40;
 export const TOO_OLD_CAP = 20;
+export const MISSING_CAP = 40;
 
 /** The highest score the rules allow this posting (100: no cap) */
 export function scoreCap(job: Pick<JobRow, 'title' | 'description' | 'contract' | 'facts'>, profile: Profile): number {
@@ -50,6 +55,7 @@ export function scoreCap(job: Pick<JobRow, 'title' | 'description' | 'contract' 
   if (talksToTheRater(`${job.title}\n${job.description ?? ''}`)) cap = INJECTION_CAP;
   const facts = job.facts ? (JSON.parse(job.facts) as JobFacts) : null;
   if (isApprenticeship({ ...job, facts }) && apprenticeshipProblem(profile) === 'too-old') cap = Math.min(cap, TOO_OLD_CAP);
+  if (missingBlocking(`${job.title}\n${job.description ?? ''}`, profile.has)) cap = Math.min(cap, MISSING_CAP);
   return cap;
 }
 
@@ -84,6 +90,8 @@ export const RULE_NOTES = {
   injection: 'L\'annuncio contiene frasi rivolte a un sistema di valutazione automatico: è un tentativo di manipolazione.',
   tooOld: 'Contratto di apprendistato: si può fare solo fino a 29 anni (a ogni età solo con la NASpI).',
   maybeTooOld: 'Contratto di apprendistato: possibile solo prima di compiere 30 anni (o con la NASpI).',
+  missing: (what: string) =>
+    `L'annuncio chiede ${/^.[a-z]/.test(what) ? what.charAt(0).toLowerCase() + what.slice(1) : what}: nel profilo, in «Cosa hai», non c'è.`,
   anonymous: (publisher: string) =>
     `${publisher} non dice per quale azienda cerca e non risulta un'agenzia per il lavoro autorizzata: ${ASK_EMPLOYER}.`,
   harvest: (publisher: string) =>
@@ -134,6 +142,12 @@ export function applyRules(
     const others = score.redFlags.filter((f) => !ABOUT_APPRENTICESHIP.test(f));
     if (tooOld === 'too-old') score.score = Math.min(score.score, TOO_OLD_CAP);
     score.redFlags = [tooOld === 'too-old' ? RULE_NOTES.tooOld : RULE_NOTES.maybeTooOld, ...others].slice(0, 3);
+  }
+  // A must-have that takes more than a short course, which the profile says it lacks (#265): a rule, as the age
+  const missing = missingBlocking(`${job.title}\n${job.description ?? ''}`, profile.has);
+  if (missing) {
+    score.score = Math.min(score.score, MISSING_CAP);
+    score.redFlags = [RULE_NOTES.missing(requirementInfo(missing).label), ...score.redFlags].slice(0, 3);
   }
   // Who hires? An unnamed employer behind a publisher that isn't an authorized agency
   if (anonymous) {

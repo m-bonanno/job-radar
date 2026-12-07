@@ -353,6 +353,11 @@ describe('the rated postings told to the AI', () => {
     assert.equal(scoreCap(injected, profile), 40);
     assert.equal(tasteMove({ score: 38, trust: 80 }, { shift: 15, note: 'x' }, injected, profile).score, 38);
     assert.equal(scoreCap(plain, profile), 100);
+    // A must-have that takes more than a short course, missing from «Cosa hai» (#265)
+    const care = { ...plain, title: 'Operatore socio-sanitario', description: 'Richiesta qualifica OSS.' };
+    assert.equal(scoreCap(care, { ...profile, has: [] }), 40);
+    assert.equal(scoreCap(care, { ...profile, has: ['oss'] }), 100);
+    assert.equal(scoreCap(care, profile), 100);
   });
 });
 

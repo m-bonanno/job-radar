@@ -13,6 +13,7 @@ import { talksToTheRater } from './rater.ts';
 import type { Profile, RatedPosting, Score, TastePrompt } from './types.ts';
 import { workModeOf } from './workTags.ts';
 import type { AiSetup, JobFacts, TravelMode } from '../../../shared/types.ts';
+import { FROM_SHIFTS, haveIt, REQUIREMENT_IDS, requirementInfo, type Requirement } from '../../../shared/requirements.ts';
 
 // Talks to llama.cpp's llama-server through its OpenAI-compatible API (other OpenAI-compatible servers, e.g. LM
 // Studio, work too: LLM_BASE_URL, LLM_MODEL, and LLM_API_KEY when they want a token). Ollama is recognised and
@@ -66,6 +67,20 @@ export function shiftsLine(profile: Pick<Profile, 'shiftsOk'>): string {
     : 'not stated (only what Notes exclude is a problem; night work means 22:00-06:00)'}`;
 }
 
+/**
+ * What the person ticked in «Cosa hai» (#265), trusted over the CV; empty when it was never filled in (then the model
+ * guesses it from the CV, as before)
+ */
+export function hasLine(profile: Pick<Profile, 'has'>): string {
+  if (!profile.has) return '';
+  const label = (id: Requirement) => requirementInfo(id).label;
+  // Shifts and weekends have their own line (shiftsLine)
+  const yes = profile.has.filter((id) => !FROM_SHIFTS.includes(id)).map(label);
+  const no = REQUIREMENT_IDS.filter((id) => !FROM_SHIFTS.includes(id) && !haveIt(id, profile.has!)).map(label);
+  return `Has (ticked by the candidate, trust it over the CV): ${yes.join(', ') || 'none of the list'}\n`
+    + `Does NOT have or is NOT available for: ${no.join(', ') || 'nothing'}\n`;
+}
+
 /** "Age: 31-32 (receives NASpI)\n", empty when the year of birth isn't given */
 function ageLine(profile: Profile): string {
   const age = ageRange(profile.birthYear);
@@ -79,7 +94,7 @@ export { LlmTransientError };
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
-export const PROMPT_VERSION = 10;
+export const PROMPT_VERSION = 11;
 
 /**
  * Text written by others (postings, web pages) goes inside tags; lines that imitate our own section
@@ -318,7 +333,7 @@ NOT reachable (a job based there is a blocking problem): ${(profile.location.blo
 ${ageLine(profile)}Hours: ${profile.hours.join(', ')}
 ${shiftsLine(profile)}
 ${travelLine(profile)}
-Languages: ${profile.languages}
+${hasLine(profile)}Languages: ${profile.languages}
 Tracks:
 ${tracks}
 Notes: ${profile.notes}

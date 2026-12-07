@@ -259,6 +259,11 @@ After the answer, `applyRules`:
 
 - **Text aimed at the AI** (`rater.ts`: an order with the value it wants, a note addressed to the rater, a sentence
   that opens by speaking to it; ordinary talk of scores doesn't count): score at most 40, trust at most 10.
+- **A hard requirement missing** (#265, `missingBlocking` in `shared/requirements.ts`): the posting asks as a must
+  (not «gradita») for a licence or qualification that takes more than a short course (patente C, CE, D, CQC, ADR,
+  OSS, ASA) and the profile's «Cosa hai» is filled in without it (a higher licence covers a lower one: CE covers C):
+  score at most 40 and a red flag first, «L'annuncio chiede patente C: nel profilo, in «Cosa hai», non c'è.». With
+  «Cosa hai» empty, no rule. The prompt also lists what was ticked and what wasn't (`hasLine`).
 - **Apprenticeship** at 30 or older without NASpI (`apprenticeshipProblem`): score at most 20 and a red flag saying
   why; when the birth year leaves it open (29 or 30), a warning instead. Without a birth year, no rule.
 - **Employer not named** by such a publisher: «Azienda non indicata», never «Affidabile», listed and sent with a

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
+import { requirementInfo, requirementsOf } from '../../../../shared/requirements.ts';
 import { checkCoords, CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
@@ -13,7 +14,7 @@ import { addManualJob } from '../manual.ts';
 import { failure } from '../plainError.ts';
 import { notifyKey, pollForNewProfile, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import {
-  addCv, createProfile, cvChars, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, validateProfile,
+  addCv, createProfile, cvChars, cvText, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, validateProfile,
 } from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withoutAi, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
@@ -138,6 +139,15 @@ export function profileRoutes(app: FastifyInstance): void {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
     return tasteView(profile.id);
+  });
+
+  // «Suggerisci dal CV»: what the CVs say the person has, for them to tick in «Cosa hai» (never ticked by itself). The
+  // same fixed rules that read the postings, no AI; availability (shifts, weekends) is the person's call, not the CV's
+  app.get<ServerRoute<'GET /api/profiles/:id/has-from-cv'>>('/api/profiles/:id/has-from-cv', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    const found = requirementsOf(await cvText(profile)).map((a) => a.id);
+    return { found: found.filter((id) => requirementInfo(id).group !== 'disponibilita') };
   });
 
   app.put<ServerRoute<'PUT /api/profiles/:id/taste'>>('/api/profiles/:id/taste', async (req, reply) => {

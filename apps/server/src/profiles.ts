@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { config } from './config.ts';
 import { cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
+import { REQUIREMENT_IDS, type Requirement } from '../../../shared/requirements.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
 import type { Commute, HomePrecision, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
@@ -404,6 +405,10 @@ export function validateProfile(body: unknown, id: string): Profile | string {
       ...(body.naspi === true && { naspi: true }),
       ...(body.minNetMonthly != null && body.minNetMonthly !== '' && body.minNetMonthly !== 0 && {
         minNetMonthly: int(body.minNetMonthly, 'minNetMonthly', LIMITS.minNetMonthly),
+      }),
+      // Nothing ticked is «never said» (no `has`), not «has nothing»
+      ...(Array.isArray(body.has) && body.has.some((h) => REQUIREMENT_IDS.includes(h as Requirement)) && {
+        has: REQUIREMENT_IDS.filter((id) => (body.has as unknown[]).includes(id)),
       }),
       cvFiles: body.cvFiles.map(cvFile),
       notify: {

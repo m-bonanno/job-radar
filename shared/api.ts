@@ -1,7 +1,7 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
   CoverLetter, DesktopFolder, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
-  PollResult, PollSkip, Profile, RatingReason, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
+  PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
 } from './types.ts';
@@ -51,6 +51,8 @@ export interface ApiRoutes {
   'PUT /api/profiles/:id/taste': { body: TasteSummary; reply: Taste };
   /** «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) */
   'DELETE /api/profiles/:id/taste': { reply: Taste };
+  /** «Suggerisci dal CV» in «Cosa hai»: the licences and certificates the CVs name, read with fixed rules (no AI) */
+  'GET /api/profiles/:id/has-from-cv': { reply: { found: Requirement[] } };
   /** «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) */
   'GET /api/profiles/:id/ai': { reply: ProfileAi };
   /**

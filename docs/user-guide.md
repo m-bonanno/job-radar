@@ -312,6 +312,11 @@ stars.
   days a week, and the hours a month it takes. In «Dettagli» always («Quanto ti resta», «Tempo di viaggio», how it
   was worked out in the tooltip); on the card, after the pay, when the trip takes 8% of the take-home or 30 hours a
   month («circa 970 € tolto il viaggio»). Not for remote work. Worked out in the browser from what is already there.
+- **What the posting asks** (#265): licences, certificates and availability read from its words (a clause that only
+  welcomes it, «gradita la patente C», makes it «un di più»; one saying it isn't needed is skipped). With «Cosa hai»
+  filled in, a must the profile lacks gets an amber tag on the card («Patente C: non ce l'hai»), and «Dettagli» has a
+  «Requisiti» row: each one with «ce l'hai» or «non ce l'hai». A hard one (licences C, CE, D, CQC, ADR, OSS, ASA)
+  also caps the score: [Scoring](scoring.md).
 
 **The details** (one click away), in reading order: all the reasons, the facts (with the roles the AI matched, the
 last day to apply when the posting states one, whatever its tag says, the distance from home in words and the
@@ -397,7 +402,7 @@ workplace and the km, and the form says so. Reporting the same job again adds to
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
 here, in tabs: the same row as the lists of Annunci (on a phone it scrolls sideways), in the order they are needed
 most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Casa, Zone di lavoro, Come ti sposti), **Chi
-sei** (Su di te, Curriculum, and «Elimina il profilo» folded at the bottom), **Avvisi** (Avvisi e promemoria) and
+sei** (Su di te, Curriculum, Cosa hai, and «Elimina il profilo» folded at the bottom), **Avvisi** (Avvisi e promemoria) and
 **AI e voti** (what the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci»). «+ Nuovo profilo» is in
 the header, next to the profile's name, while Profilo is open (on a phone only its «+»). The tabs are one form: what
 is changed in one stays while another is open, and «Salva» in the bar at the bottom saves all of it from any tab
@@ -445,6 +450,11 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   «Prendi la NASpI».
 - **Curriculum**: the CVs (PDF), added and taken away («Togli») at once. The AI reads them on this computer only
   (unless the profile uses an AI on the internet: «AI e voti»).
+- **Cosa hai** (in «Chi sei», #265): driving licences (B, C, CE, D, CQC, ADR), certificates (HACCP, muletto, PLE,
+  sicurezza, primo soccorso, antincendio, OSS, ASA) and whether night work and trips are fine, to tick (shifts and
+  weekends are «Turni e weekend» in «Cosa cerchi»). «Suggerisci dal CV» marks «dal CV» the ones the CVs name (read with fixed rules, no AI): the
+  person ticks them, nothing is ticked by itself. Nothing ticked means «not said»: no card judges it and the AI
+  guesses from the CV as before. Once something is ticked, the AI is told what is and isn't there.
 - **Elimina il profilo** (folded at the bottom of «Chi sei»): [what it deletes](privacy.md#retention-and-deletion).
 - **Avvisi e promemoria**: the private chat with the bot («Collega Telegram», «Scollega» with a question first), a
   channel instead behind «Usa un canale invece della chat privata» (open when one is in use), Telegram alerts (one
