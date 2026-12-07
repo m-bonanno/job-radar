@@ -1,5 +1,5 @@
 import { attributionOf } from '../../../shared/sources.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
@@ -8,7 +8,7 @@ import { useOnboarding, useStepsHidden } from './hooks/useOnboarding.ts';
 import { onboardingView, openRequired } from './lib/onboarding.ts';
 import { TransitContext } from './lib/transit.ts';
 import { TelegramContext } from './lib/telegramReach.ts';
-import { JobsView } from './jobs/JobsView.tsx';
+import { JobsView, type View as JobsListView } from './jobs/JobsView.tsx';
 import { GettingStarted } from './jobs/GettingStarted.tsx';
 import { NewProfile } from './profile/NewProfile.tsx';
 import { FirstSteps } from './profile/FirstSteps.tsx';
@@ -17,6 +17,8 @@ import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { UpdatesButton } from './status/UpdatesButton.tsx';
+import { NotificationsBell } from './components/NotificationsBell.tsx';
+import type { NotificationGo } from './lib/notifications.ts';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
@@ -65,7 +67,11 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
     languageExclusions,
     listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
+    notifications, readNotifications,
   } = useLiveData();
+  // A list of Annunci asked by a row of the bell (#262), until the list shows it
+  const [jobsView, setJobsView] = useState<JobsListView>();
+  const jobsViewShown = useCallback(() => setJobsView(undefined), []);
 
   // Leaving unsaved edits asks first (sections, profiles) in a dialog of the page, and goes on only on a yes;
   // closing the page asks the browser
@@ -167,12 +173,9 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const ai = status ? aiState(activity?.queue.phase, healthy, setup) : 'ready';
   // The required steps the box above the jobs still shows: the header doesn't say them again (one alarm for one problem)
   const inBox = openRequired(setupSteps);
-  // The mark on «Gestione»: a problem, or a step (the AI to install, every source off). A newer version has the
-  // button next to the logo (#261)
-  const trouble = troubleOf({
-    ai, problems: status?.problems.length ?? 0, sourcesOn: status?.sources.some((s) => s.enabled) ?? true, screenshot: SHOT.static,
-    inBox,
-  });
+  // The mark on «Gestione»: a step (the AI to install, every source off). Problems ring the bell (#262), a newer
+  // version has the updates button (#261)
+  const trouble = troubleOf({ ai, sourcesOn: status?.sources.some((s) => s.enabled) ?? true, screenshot: SHOT.static, inBox });
   // The gear always opens the page of «Gestione» seen last, Impostazioni the first time; on one of its pages it keeps
   // it, like any tab already open. Its mark is explained at the top of Impostazioni (troubleCallout)
   const openManage = () => open(isManage(tab) ? tab : lastManage.current ?? 'settings');
@@ -192,6 +195,23 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     if ('guide' in target) openGuide(target.guide);
     else if (target.section) go(target.tab, target.section);
     else open(target.tab);
+  };
+  // A row of the bell: its profile's list (that profile first, edits not saved yet asked about), or Stato
+  const goFromBell = (to: NotificationGo) => {
+    if ('tab' in to) {
+      if (to.section) go(to.tab, to.section);
+      else open(to.tab);
+      return;
+    }
+    const show = () => setTab('jobs', () => {
+      setCreating(false);
+      setJobsView(to.view);
+    });
+    if (to.profileId !== profileId) whenSaved(() => {
+      switchProfile(to.profileId);
+      show();
+    }, ask);
+    else show();
   };
   // «Mostra di nuovo i primi passi», at the bottom of every page while the box's optional steps are hidden
   const showSteps = () => {
@@ -224,6 +244,10 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           <h1>Job Radar</h1>
           {/* Whoever manages Job Radar: the version, «Controlla adesso» and «Aggiorna ora», with or without a profile (#261) */}
           {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
+          {/* What happened while away (#262): each person's own, the problems for whoever manages Job Radar */}
+          {!SHOT.static && (
+            <NotificationsBell list={notifications} profiles={profiles ?? []} manage={manage} onRead={readNotifications} onGo={goFromBell} />
+          )}
           {profile && profiles && profiles.length > 1 ? (
             <select value={profileId} aria-label="Profilo" onChange={(e) => setProfileId(e.target.value)}>
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -313,7 +337,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             )}
             <JobsView key={profile.id} profile={profile} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
               listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} activity={activity} manage={manage} go={go}
-              noAi={status?.llm.noAi.includes(profile.id) ?? false} />
+              noAi={status?.llm.noAi.includes(profile.id) ?? false} showView={jobsView} onViewShown={jobsViewShown} />
           </>
         ) : tab === 'profile' ? (
           <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}

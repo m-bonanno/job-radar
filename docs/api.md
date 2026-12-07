@@ -131,6 +131,13 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/telegram/test` | — | `profileId: string; jobId?: string` | `{ ok: true }` | A test message, or one job's alert |
 | `POST /api/telegram/resend` | — | `profileId: string; jobId?: string; days?: number; limit?: number` | `{ count: number; alreadyThere: number }` | One job, or the best ones of the last `days` days, sent again: how many go out, how many were still there |
 
+### profiles', and the updates and problems for whoever manages Job Radar)
+
+| Route | Query | Body | Reply | Notes |
+|---|---|---|---|---|
+| `GET /api/notifications` | — | — | `NotificationList` | — |
+| `POST /api/notifications/read` | — | `ids?: number[]` | `NotificationList` | Marked as read: these, or every one the person sees when `ids` is missing |
+
 ### «Stato» (routes/status.ts)
 
 | Route | Query | Body | Reply | Notes |
@@ -201,5 +208,6 @@ carry no names), and the stream closes once its session has ended.
 | `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again |
 | `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
 | `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (the header's updates panel, and Stato → Aggiornamenti) |
+| `notifications` | `{ profileId?: string }` | The bell's list changed (#262), for a profile's people only, or for everyone without an id |
 
 <!-- end generated:api-events -->

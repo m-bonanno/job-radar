@@ -55,10 +55,18 @@ export function JobsView(props: {
    * or distance, and says why
    */
   noAi?: boolean;
+  /** A list asked from outside (a row of the bell, #262): shown once, then `onViewShown` */
+  showView?: View;
+  onViewShown?: () => void;
 }) {
-  const { profile, matches, onChange } = props;
+  const { profile, matches, onChange, showView, onViewShown } = props;
   const noAi = props.noAi ?? false;
-  const [view, setView] = useState<View>('inbox');
+  const [view, setView] = useState<View>(showView ?? 'inbox');
+  useEffect(() => {
+    if (!showView) return;
+    setView(showView);
+    onViewShown?.();
+  }, [showView, onViewShown]);
   const [archive, setArchive] = useState<ArchiveBucket>('hidden');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULTS);

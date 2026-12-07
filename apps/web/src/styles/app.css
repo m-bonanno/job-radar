@@ -871,13 +871,37 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .brand .new-profile:hover { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.45); }
 /* «Aggiornamenti» next to the logo (#261): an icon on the dark header, an amber mark while a newer version is out;
    its panel opens under it, towards the page (the brand is on the left) */
-.brand .updates > .btn {
+.brand .updates > .btn, .brand .bell > .btn {
   position: relative; min-height: 32px; min-width: 32px; padding: 0; justify-content: center;
   background: transparent; color: var(--header-text); border: 1px solid rgb(255 255 255 / 0.28);
 }
-.brand .updates > .btn:hover:not(:disabled), .brand .updates > .btn[aria-expanded='true'] {
+.brand .updates > .btn:hover:not(:disabled), .brand .updates > .btn[aria-expanded='true'],
+.brand .bell > .btn:hover:not(:disabled), .brand .bell > .btn[aria-expanded='true'] {
   background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.45);
 }
+/* The bell (#262): the unread count on its corner, the list under it towards the page */
+.bell-count {
+  position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  box-shadow: 0 0 0 2px var(--header-bg);
+}
+.brand .bell .popover-panel {
+  left: 0; right: auto; width: min(380px, calc(100vw - 32px)); max-height: min(70vh, 520px); overflow-y: auto;
+  font-size: var(--fs-md); gap: var(--s2);
+}
+.bell-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.bell-head h3 { margin: 0; }
+.bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bell-list button {
+  display: grid; gap: 2px; width: 100%; padding: var(--s2) var(--s3); text-align: left; cursor: pointer;
+  background: transparent; color: var(--text); border: 0; border-radius: var(--radius-md); font: inherit;
+}
+.bell-list button:hover, .bell-list button:focus-visible { background: rgb(127 127 127 / 0.12); }
+.bell-list .unread .bell-text { font-weight: 600; }
+.bell-list .read { color: var(--muted); }
+.bell-text { display: flex; align-items: baseline; gap: var(--s1-5); }
+.bell-text .dot.accent { background: var(--accent); align-self: center; }
+.bell-note { font-size: var(--fs-sm); color: var(--muted); }
 .updates-mark {
   position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--amber); box-shadow: 0 0 0 2px var(--header-bg);

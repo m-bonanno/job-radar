@@ -16,6 +16,7 @@ import { llmDownSince, sources } from './pipeline.ts';
 import { withoutAi } from './scorer.ts';
 import { followUpDays } from './applications.ts';
 import { aiSpendProblems, tellAiSpend } from './aiSpend.ts';
+import { tickNotifications } from './notifications.ts';
 import { listProfiles } from './profiles.ts';
 import { askBot, botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
 import { keyRefused, telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
@@ -483,6 +484,7 @@ export function startHealth(): void {
       await checkTelegram();
       await tellOffPeriod();
       await sendWarnings();
+      tickNotifications(currentProblems(Date.now(), await aiSetup()), listProfiles());
       await tellAiSpend(warnChat(), listProfiles());
       await tellStopped();
       await sendWeekly();

@@ -144,6 +144,7 @@ To change the schema, or to update stored rows once:
 | 26 | the address on the employer's own website, placed on the map |
 | 27 | where the source took a posting from |
 | 28 | a monthly spending limit for the AI on the internet |
+| 29 | the notifications of the bell in the header |
 
 <!-- end generated:migrations -->
 
@@ -256,6 +257,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `model` | TEXT | The model that gave the score: the local model's file or a model on the internet (`claude-haiku-5-5`, …), so scores from different models can be told apart; NULL: scored before the column existed, always by the local model |
 | `reopened_at` | TEXT | When the user took the match out of «Scaduti» (put back, saved, added again by hand): from then on Job Radar no longer moves it there by itself (`expiry.ts`) |
 | `interview` | TEXT | «Preparati al colloquio» (#268): the likely questions and what to ask, written by the profile's AI for this job (JSON `InterviewPrep`); null until asked for |
+| `bell_at` | TEXT | When the posting was counted in the bell's «annunci nuovi» row (#262), so a new score of it (a rescore) doesn't count it again; NULL: not counted |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 
@@ -541,5 +543,23 @@ Taken away, a profile that used it goes back to the AI on this computer.
 | `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | The profile whose own key it limits; deleted with it, kept when the profile goes back to the local AI |
 | `monthly` | REAL, not null | The most its own key may cost in a calendar month, in dollars as `ai_usage.cost` counts them; at it the profile's AI work waits until the 1st |
 | `updated_at` | TEXT, not null | When the person last set it |
+
+### `notifications`
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | INTEGER, primary key | The row, as the bell's list and «letta» name it |
+| `profile_id` | TEXT, → profiles.id (on delete cascade) | The profile it is about, seen by that profile's person; NULL: for whoever manages Job Radar (a new version, a problem) |
+| `kind` | TEXT, not null | `postings` (annunci nuovi from the alert score), `follow-up` (an application to follow up), `update` (a new version) or `problem` |
+| `key` | TEXT, not null | What the row is about, unique per profile (or among those of none), so the same thing isn't told twice: `update:v0.61.0`, `follow-up:<job>:<last reminder>`, `problem:<problem>:<start>` |
+| `text` | TEXT, not null | Italian, as the bell lists it («3 annunci nuovi da 80 in su»); a `postings` row's is written again as it grows |
+| `count` | INTEGER, not null, default 1 | How many postings a `postings` row counts: it grows until the row is read, then a new row starts |
+| `target` | TEXT | A follow-up's job id (the click opens «Candidature»), a problem's key as Stato has it (`llm`, `source:jooble`…) to tell when it ends |
+| `created_at` | TEXT, not null | When the row was written |
+| `updated_at` | TEXT, not null | When it last grew (a `postings` row) or was written: the list's order, newest first |
+| `read_at` | TEXT | When it was read (a click on it, or «Segna tutto come letto»); NULL: unread, counted on the bell. Rows read 30 days ago go, any row after 90 |
+| `ended_at` | TEXT | A problem that is over («risolto»); one back within the hour opens its row again |
+
+Indexes: `notifications_key` (profile_id, key), unique; `notifications_manage_key` (key), unique; `notifications_updated` (updated_at).
 
 <!-- end generated:schema -->

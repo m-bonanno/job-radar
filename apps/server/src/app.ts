@@ -8,6 +8,7 @@ import { config } from './config.ts';
 import { authRoutes } from './routes/auth.ts';
 import { cloudAiRoutes } from './routes/cloudAi.ts';
 import { matchRoutes } from './routes/matches.ts';
+import { notificationRoutes } from './routes/notifications.ts';
 import { profileRoutes } from './routes/profiles.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { statusRoutes } from './routes/status.ts';
@@ -54,6 +55,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   settingsRoutes(app);
   telegramRoutes(app);
   statusRoutes(app);
+  notificationRoutes(app);
   transitRoutes(app);
   authRoutes(app);
 

@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import {
-  hashOf, isManage, stripTarget, stripTargetName, tabFromHash, troubleCallout, troubleOf, troublePage, troubleTone, troubleWord,
+  hashOf, isManage, stripTarget, stripTargetName, tabFromHash, troubleCallout, troubleOf, troublePage, TROUBLE_WORD,
   type ManageTab, type Tab, type Trouble,
 } from '../src/lib/nav.ts';
 import type { AiState } from '../../../shared/activity.ts';
@@ -13,8 +13,8 @@ import type { StepId } from '../src/lib/onboarding.ts';
 // at the top of Impostazioni, and the rows of tabs rendered to HTML (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
 
-const trouble = (ai: AiState, problems: number, sourcesOn: boolean, more: { screenshot?: boolean; inBox?: StepId[] } = {}) =>
-  troubleOf({ ai, problems, sourcesOn, ...more });
+const trouble = (ai: AiState, sourcesOn: boolean, more: { screenshot?: boolean; inBox?: StepId[] } = {}) =>
+  troubleOf({ ai, sourcesOn, ...more });
 
 describe('pages and addresses', () => {
   it('keeps the address of every page, so bookmarks and links still open it', () => {
@@ -37,67 +37,54 @@ describe('pages and addresses', () => {
 });
 
 describe('the mark on «Gestione»', () => {
-  it('is a problem when the AI is unreachable or Stato lists one, the AI first', () => {
-    assert.equal(trouble('ready', 0, true), null);
-    assert.equal(trouble('working', 0, true), null);
-    assert.equal(trouble('down', 0, true), 'ai');
-    assert.equal(trouble('down', 2, true), 'ai');
-    assert.equal(trouble('ready', 1, true), 'problems');
-    assert.equal(troubleTone('ai'), 'bad');
-    assert.equal(troubleTone('problems'), 'bad');
-    assert.equal(troubleWord('problems'), 'problema');
+  it('is no longer for problems or the AI out of reach: the bell tells them (#262)', () => {
+    assert.equal(trouble('ready', true), null);
+    assert.equal(trouble('working', true), null);
+    assert.equal(trouble('down', true), null);
   });
 
-  it('is a step to take for the AI to install or every source off, after any real problem', () => {
-    assert.equal(trouble('setup', 0, true), 'setup');
-    assert.equal(trouble('ready', 0, false), 'nosource');
-    assert.equal(trouble('setup', 0, false), 'setup');
-    assert.equal(troubleTone('setup'), 'mid');
-    assert.equal(troubleTone('nosource'), 'mid');
-    assert.equal(troubleWord('nosource'), 'da fare');
-    assert.equal(trouble('setup', 1, false), 'problems');
+  it('is a step to take for the AI to install or every source off', () => {
+    assert.equal(trouble('setup', true), 'setup');
+    assert.equal(trouble('ready', false), 'nosource');
+    assert.equal(trouble('setup', false), 'setup');
+    assert.equal(trouble('down', false), 'nosource');
+    assert.equal(TROUBLE_WORD, 'da fare');
   });
 
   it('stays off for the AI or the sources while «Primi passi» shows that very step open: one alarm for one problem (#248)', () => {
-    assert.equal(trouble('setup', 0, false, { inBox: ['cv', 'model', 'source'] }), null);
-    assert.equal(trouble('setup', 0, true, { inBox: ['model'] }), null);
-    // A real problem shows all the same
-    assert.equal(trouble('down', 0, false, { inBox: ['model', 'source'] }), 'ai');
-    assert.equal(trouble('ready', 1, true, { inBox: ['model'] }), 'problems');
+    assert.equal(trouble('setup', false, { inBox: ['cv', 'model', 'source'] }), null);
+    assert.equal(trouble('setup', true, { inBox: ['model'] }), null);
   });
 
   it('still says what the box doesn\'t: the AI for another profile while this one is on the internet, or the sources', () => {
     // The profile on screen uses Claude and lacks its CV; another one waits for the AI here
-    assert.equal(trouble('setup', 0, true, { inBox: ['cv'] }), 'setup');
+    assert.equal(trouble('setup', true, { inBox: ['cv'] }), 'setup');
     // The AI's step open, the sources off and their step not in the box (a member's box has none)
-    assert.equal(trouble('setup', 0, false, { inBox: ['model'] }), 'nosource');
-    assert.equal(trouble('ready', 0, false, { inBox: ['cv'] }), 'nosource');
+    assert.equal(trouble('setup', false, { inBox: ['model'] }), 'nosource');
+    assert.equal(trouble('ready', false, { inBox: ['cv'] }), 'nosource');
   });
 
   it('never shows in the screenshot view (the demo has no AI server)', () => {
-    assert.equal(trouble('down', 3, true, { screenshot: true }), null);
-    assert.equal(trouble('setup', 0, false, { screenshot: true }), null);
+    assert.equal(trouble('setup', false, { screenshot: true }), null);
   });
 
-  it('sits on the page where it is dealt with: Impostazioni for the AI to install and the sources, Stato otherwise', () => {
+  it('sits on Impostazioni, where the AI is installed and the sources switched on', () => {
     assert.equal(troublePage('setup'), 'settings');
     assert.equal(troublePage('nosource'), 'settings');
-    for (const t of ['ai', 'problems'] as const) assert.equal(troublePage(t), 'status', t);
   });
 });
 
 describe('the line at the top of Impostazioni (#248)', () => {
   it('says the trouble with one verb and one place, the same as the header and «Primi passi»', () => {
     assert.deepEqual(troubleCallout('setup', 'settings'),
-      { tone: 'mid', text: 'AI da installare', action: "Installa l'AI", tab: 'settings', section: 'modello' });
+      { text: 'AI da installare', action: "Installa l'AI", tab: 'settings', section: 'modello' });
     assert.deepEqual(troubleCallout('nosource', 'settings'), {
-      tone: 'mid', text: 'Nessuna fonte accesa: Job Radar non cerca annunci', action: 'Accendi una fonte', tab: 'settings', section: 'fonti',
+      text: 'Nessuna fonte accesa: Job Radar non cerca annunci', action: 'Accendi una fonte', tab: 'settings', section: 'fonti',
     });
-    assert.deepEqual(troubleCallout('ai', 'settings'), { tone: 'bad', text: 'AI non raggiungibile', action: 'Vedi in Stato', tab: 'status' });
   });
 
   it('is not on Stato, which lists it all at its top, nor without a trouble', () => {
-    assert.equal(troubleCallout('problems', 'status'), null);
+    assert.equal(troubleCallout('setup', 'status'), null);
     assert.equal(troubleCallout(null, 'settings'), null);
   });
 });
@@ -155,17 +142,6 @@ describe('the tabs, for the keyboard and screen readers', () => {
     ]);
   });
 
-  it('says the problem with the names of «Gestione» and of Stato, where the dot is', async () => {
-    const [main, manage] = await render('status', 'problems');
-    assert.equal(main!.tabs[2]!.name, 'Gestione: Qualcosa non funziona');
-    assert.deepEqual(manage!.tabs, [
-      { name: 'Impostazioni', current: null },
-      { name: 'Stato: Qualcosa non funziona', current: 'page' },
-    ]);
-    const [jobs] = await render('jobs', 'ai');
-    assert.equal(jobs!.tabs[2]!.name, 'Gestione: AI non raggiungibile');
-  });
-
   it('puts the dot of the AI to install on Impostazioni, where it is installed', async () => {
     const [main, manage] = await render('status', 'setup');
     assert.equal(main!.tabs[2]!.name, 'Gestione: AI da installare');
@@ -175,17 +151,13 @@ describe('the tabs, for the keyboard and screen readers', () => {
     ]);
   });
 
-  it('marks a problem with a warning sign and a step to take with a dot, not by colour alone, with a word for the eyes', async () => {
+  it('marks a step to take with a dot, with a word for the eyes', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { MainNav } = await import('../src/components/SectionNav.tsx');
     const noop = () => undefined;
     const html = (t: Trouble) => load(renderToStaticMarkup(createElement(MainNav, { tab: 'jobs', trouble: t, onOpen: noop, onManage: noop })));
-    let $ = html('problems');
-    assert.equal($('.trouble.bad svg').length, 1);
-    assert.equal($('.trouble-word').text(), '· problema');
-    assert.equal($('.trouble').attr('title'), 'Qualcosa non funziona: vedi Stato');
-    $ = html('nosource');
+    const $ = html('nosource');
     assert.equal($('.trouble.mid .dot').length, 1);
     assert.equal($('.trouble-word').text(), '· da fare');
     assert.equal($('.trouble').attr('title'), 'Nessuna fonte accesa: vedi Impostazioni');

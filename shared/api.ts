@@ -1,6 +1,6 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, CvDoc, CvForJob, DesktopFolder, InterviewPrep, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
+  CoverLetter, CvDoc, CvForJob, DesktopFolder, InterviewPrep, Household, NotificationList, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
@@ -174,6 +174,12 @@ export interface ApiRoutes {
     reply: { count: number; alreadyThere: number };
   };
 
+  // The bell in the header (#262; routes/notifications.ts): the newest first, the signed-in person's own (their
+  // profiles', and the updates and problems for whoever manages Job Radar)
+  'GET /api/notifications': { reply: NotificationList };
+  /** Marked as read: these, or every one the person sees when `ids` is missing */
+  'POST /api/notifications/read': { body: { ids?: number[] }; reply: NotificationList };
+
   // «Stato» (routes/status.ts)
   'GET /api/status': { reply: Status };
   /** «Controlla adesso» (#261): GitHub is asked for the latest release now, at most once a minute (409 with the check off) */
@@ -300,6 +306,8 @@ export interface ServerEvents {
   profile: { profileId: string };
   /** How «Aggiorna ora» goes in the desktop app (the header's updates panel, and Stato → Aggiornamenti) */
   update: UpdateInstall;
+  /** The bell's list changed (#262), for a profile's people only, or for everyone without an id */
+  notifications: { profileId?: string };
 }
 
 export type ServerEvent = keyof ServerEvents;

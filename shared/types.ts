@@ -1336,3 +1336,34 @@ export interface OpenCheck {
   /** Since when it no longer finds it: «Forse scaduto» on the card, never moved to «Scaduti» by this alone */
   missingSince: string | null;
 }
+
+// ---- The bell in the header (#262) --------------------------------------------------------------------------------
+
+/**
+ * What the bell tells: postings above the profile's alert score, an application to follow up, a newer version, a
+ * problem (the last two for whoever manages Job Radar)
+ */
+export type NotificationKind = 'postings' | 'follow-up' | 'update' | 'problem';
+
+export interface AppNotification {
+  id: number;
+  kind: NotificationKind;
+  /** The profile it is about; null: for whoever manages Job Radar */
+  profileId: string | null;
+  /** Italian, in plain words: «3 annunci nuovi da 80 in su» */
+  text: string;
+  /** The posting of a follow-up */
+  jobId: string | null;
+  /** When it happened, or last grew («annunci nuovi» counts on until read) */
+  at: string;
+  read: boolean;
+  /** A problem that is over */
+  ended: boolean;
+}
+
+export interface NotificationList {
+  /** Newest first, at most NOTIFICATIONS_SHOWN */
+  items: AppNotification[];
+  /** How many are unread, the number on the bell */
+  unread: number;
+}

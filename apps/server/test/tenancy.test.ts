@@ -123,6 +123,8 @@ const OTHER_ROUTES: Record<string, string> = {
   'POST /api/models/select': 'admins only', 'POST /api/models/remove': 'admins only',
   'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to; private chats only one\'s own (visibleChats)',
   'GET /api/status': 'without Stato\'s technical parts for members (below)',
+  'GET /api/notifications': 'each person\'s own rows: their profiles\', and the rows of none only for admins (audience in routes/notifications.ts)',
+  'POST /api/notifications/read': 'only rows the person sees are marked (readNotifications\' audience)',
   'POST /api/poll': 'admins only',
   'POST /api/update/check': 'admins only: asking GitHub for a new version now, as updating',
   'POST /api/update/install': 'admins only: updating the desktop app, as installing it',

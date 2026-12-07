@@ -18,6 +18,7 @@ import { harvesting, judgeJob } from './judge.ts';
 import { broadcast } from './events.ts';
 import { extractFacts, FACTS_VERSION } from './facts.ts';
 import { filterJob } from './filters.ts';
+import { notePosting } from './notifications.ts';
 import { getProfile, KEEP_DELETED_DAYS, listProfiles, purgeDeletedProfiles } from './profiles.ts';
 import { backupProfiles } from './backups.ts';
 import { tasteFor } from './taste.ts';
@@ -481,8 +482,11 @@ const scorerDeps: MatchDeps = {
   source: (id) => sources.find((s) => s.id === id),
   // Its LLM requests go before background work's, to the profile's AI; a later attempt starts from another seed
   judge: (job, profile, next) => withProfileLlm(profile.id, { priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
-  // The alert is sent in the background: a slow Telegram doesn't hold up the next job
-  notify: (jobId, profile) => void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err)),
+  // The bell counts it at once (#262); the alert is sent in the background: a slow Telegram doesn't hold up the next job
+  notify: (jobId, profile) => {
+    notePosting(jobId, profile);
+    void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err));
+  },
   model: (profileId) => cloudRoute(profileId)?.model ?? currentModel(),
 };
 
