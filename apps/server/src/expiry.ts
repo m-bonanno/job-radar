@@ -1,18 +1,20 @@
 import { syncButtons } from './bot.ts';
-import { expirePosting, getMatch, postingsToCheck, postingsToExpire, saveOpenCheck, type PostingToCheck } from './db.ts';
+import { expirePosting, getJob, getMatch, postingsToCheck, postingsToExpire, saveOpenCheck, upsertJob, type PostingToCheck } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { cliclavoroEnabled, freehireEnabled } from './settings.ts';
 import { adzuna, adzunaChecksLeft, adzunaListed, type ListedAnswer } from './sources/adzuna.ts';
 import { cliclavoroOfferState, UnexpectedPageError } from './sources/cliclavoro.ts';
-import { freehireClosedAt, freehireDay, type FreehireJob } from './sources/freehire-map.ts';
+import { freehireClosedAt, freehireDay, freehireToRaw, type FreehireJob } from './sources/freehire-map.ts';
 import { freehireJob } from './sources/freehire.ts';
 import { HttpError, SourcePausedError } from './sources/http.ts';
 import { localDay } from './time.ts';
 
 // Postings no longer open go to «Scaduti» by themselves (#128), as «Segna come scaduto» would move them:
 // - freehire's are asked about once a day while in «Da vedere» or «Salvati» (GET /jobs/{slug}: only the slug is
-//   sent, with the project User-Agent; it answers for closed postings too, with closed_at set);
+//   sent, with the project User-Agent; it answers for closed postings too, with closed_at set). Its answer has the
+//   whole description: an open posting stored with only freehire's preview (before 2 Dec 2026 its search sent no
+//   more, and a posting older than a week is no longer in it) takes the whole text and is scored again, once;
 // - ClicLavoro Veneto's (when switched on) the same way, from the offer's page: it keeps closed offers, with
 //   «Richiesta chiusa o scaduta» (only the offer's number is in the address);
 // - any posting whose last day to apply, as freehire states it (in its search or that answer), is past;
@@ -36,6 +38,8 @@ export interface ExpiryRun {
   missing: number;
   /** Postings it gave no usable answer about (asked again a day later) */
   failed: number;
+  /** Open postings stored with only freehire's preview that took the whole text from its answer (scored again) */
+  wholeText: number;
   /** Matches moved to «Scaduti» (one per profile) */
   moved: number;
   /** Why the questions stopped early (freehire not answering, or asking to slow down) */
@@ -63,7 +67,7 @@ export async function checkExpiry(
   at = Date.now(), ask: (slug: string) => Promise<FreehireJob | undefined> = freehireJob,
   askOffer: OfferState = cliclavoroOfferState, askListed?: ListedState,
 ): Promise<ExpiryRun> {
-  const run: ExpiryRun = { asked: 0, closed: 0, missing: 0, failed: 0, moved: 0 };
+  const run: ExpiryRun = { asked: 0, closed: 0, missing: 0, failed: 0, wholeText: 0, moved: 0 };
   if (running) return run;
   running = true;
   try {
@@ -100,6 +104,10 @@ export async function checkExpiry(
         if (closed) run.closed++;
         // Shown means still listed, unless closed (then «Scaduti» says it)
         saveOpenCheck(c.id, { closedAt: closed, applyBy: freehireDay(job?.application_deadline), listed: !job ? false : closed ? undefined : true }, stamp);
+        // Still open: the whole text, when only the preview is stored (upsertJob: once, and only when it is longer)
+        const raw = job && !closed ? freehireToRaw(job) : undefined;
+        const stored = raw?.fullText && raw.sourceId === c.sourceId ? getJob(c.id) : undefined;
+        if (raw && stored && stored.full_text !== 1 && upsertJob(raw).row.description !== stored.description) run.wholeText++;
       }
     }
     if (cliclavoroEnabled()) {
@@ -136,7 +144,7 @@ export async function checkExpiry(
   }
   if (run.asked || run.failed || run.moved || run.error) {
     log(`[expiry] freehire asked about ${run.asked} postings (${run.closed} closed, ${run.missing} no longer shown`
-      + `${run.failed ? `, ${run.failed} not answered` : ''}), ${run.moved} moved to «Scaduti»${run.error ? `; stopped: ${run.error}` : ''}`);
+      + `${run.failed ? `, ${run.failed} not answered` : ''}${run.wholeText ? `, ${run.wholeText} took the whole text` : ''}), ${run.moved} moved to «Scaduti»${run.error ? `; stopped: ${run.error}` : ''}`);
   }
   return run;
 }

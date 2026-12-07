@@ -96,7 +96,7 @@ describe('postings no longer open', () => {
     assert.equal(twin.duplicate_of, listed.id);
     const r = await run(at);
     assert.deepEqual(asked.sort(), ['aperto', 'chiuso', 'chiuso-salvato', 'gemello', 'salvato-vecchio', 'sparito', 'termine-futuro', 'termine-passato']);
-    assert.deepEqual({ ...r }, { asked: 8, closed: 3, missing: 1, failed: 0, moved: 4 });
+    assert.deepEqual({ ...r }, { asked: 8, closed: 3, missing: 1, failed: 0, wholeText: 0, moved: 4 });
     assert.equal(stateOf(closed.id), 'expired');
     assert.equal(stateOf(closedSaved.id), 'expired');
     assert.equal(stateOf(pastDay.id), 'expired');
@@ -121,7 +121,7 @@ describe('postings no longer open', () => {
   });
 
   it('asks again only a day later (the one just found too), and never moves a posting put back by the user', async () => {
-    assert.deepEqual({ ...(await run(at + 3_600_000)) }, { asked: 0, closed: 0, missing: 0, failed: 0, moved: 0 });
+    assert.deepEqual({ ...(await run(at + 3_600_000)) }, { asked: 0, closed: 0, missing: 0, failed: 0, wholeText: 0, moved: 0 });
     db.setUserState(closed.id, P, 'new');
     db.setUserState(pastDay.id, P, 'saved');
     const r = await run(at + DAY);
@@ -221,6 +221,43 @@ describe('postings no longer open', () => {
     await run(t + DAY + 3_600_000);
     assert.equal(asked.length, 1);
     assert.notEqual(asked[0], first);
+  });
+});
+
+describe("the whole text of a posting stored with freehire's preview", () => {
+  // Invented: a posting first seen with the ~1000-character preview its search used to send, still open
+  const preview = `${'Studio Esempio cerca una persona per la segreteria. '.repeat(18)}Requisiti`;
+  const whole = `${preview} completi: diploma, pacchetto Office.\nRAL 26.000 €, contratto a tempo indeterminato, sede a Borgonuovo.`;
+  const stored = (slug: string, fullText: boolean, state: UserState = 'new') => {
+    const job = db.upsertJob({
+      source: 'freehire', sourceId: slug, title: 'Segretario/a', company: 'Studio Esempio', location: 'Borgonuovo (XX)',
+      url: `https://example.com/${slug}`, description: preview, fullText,
+    }).row;
+    db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(iso(at + 18 * DAY), job.id);
+    db.createMatch(job.id, P, 'q', null);
+    db.db.prepare(`UPDATE matches SET status = 'scored', score = 89, user_state = ? WHERE job_id = ? AND profile_id = ?`).run(state, job.id, P);
+    return job.id;
+  };
+  const text = (id: string) => db.db.prepare('SELECT description, full_text FROM jobs WHERE id = ?').get(id) as { description: string; full_text: number };
+
+  it('takes the whole text from the daily answer and goes back to the AI once; an already whole or closed one stays', async () => {
+    answers.clear();
+    const cut = stored('anteprima', false);
+    const done = stored('gia-intero', true);
+    const gone = stored('anteprima-chiusa', false, 'saved');
+    for (const slug of ['anteprima', 'gia-intero']) answers.set(slug, { description: `<p>${whole}</p>`, company: 'Studio Esempio' });
+    answers.set('anteprima-chiusa', { description: `<p>${whole}</p>`, closed_at: iso(at + 19 * DAY) });
+    const r = await run(at + 20 * DAY);
+    assert.equal(r.wholeText, 1);
+    // As freehire wrote it, out of its HTML
+    assert.ok(text(cut).description.endsWith('RAL 26.000 €, contratto a tempo indeterminato, sede a Borgonuovo.'));
+    assert.equal(text(cut).full_text, 1);
+    assert.equal(db.getMatch(cut, P)?.status, 'pending', 'scored again with the whole text');
+    assert.equal(text(done).description, preview);
+    assert.equal(db.getMatch(done, P)?.status, 'scored');
+    assert.equal(text(gone).full_text, 0);
+    // A day later the text is whole: nothing to take again
+    assert.equal((await run(at + 21 * DAY + 3_600_000)).wholeText, 0);
   });
 });
 

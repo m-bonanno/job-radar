@@ -252,7 +252,9 @@ later, «Ripristina» in the archive puts it back in «Da vedere». Under a Tele
 «Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
 
 **Found by itself.** Job Radar asks freehire (and ClicLavoro Veneto, when on) once a day whether its postings still in «Da vedere» or «Salvati» are
-open, and moves to «Scaduti» the ones it says have closed; the card there reads «Chiuso il 3 dic». When a posting
+open, and moves to «Scaduti» the ones it says have closed; the card there reads «Chiuso il 3 dic». A posting of
+which only the beginning was saved («Qui c'è solo l'inizio») takes the whole text from that answer and gets its score
+again. When a posting
 states its last day to apply (freehire often does), the card shows «Candidati entro il 24 dic» («Ultimo giorno per
 candidarti» on the day), and the day after it goes to «Scaduti» by itself («Scaduto il 24 dic»). Like the button,
 it is not a rating, and an application keeps its state. A posting you take out of «Scaduti» («Ripristina», or added
