@@ -201,7 +201,7 @@ function WorkplaceLine(props: { m: Match; workplace: Workplace | null | undefine
   );
 }
 
-function TripSection(props: { title: string; list: Itinerary[]; note?: string; maps?: string }) {
+export function TripSection(props: { title: string; list: Itinerary[]; note?: string; maps?: string }) {
   const { title, list, note, maps } = props;
   const bestIndex = Math.max(0, list.findIndex((it) => it.best));
   const [pick, setPick] = useState(bestIndex);

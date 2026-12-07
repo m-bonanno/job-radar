@@ -138,6 +138,7 @@ To change the schema, or to update stored rows once:
 | 21 | part-time read again: in a description only a week of hours counts, not a shift or a course |
 | 22 | whether a source still lists a posting: when it last did, and since when it no longer does |
 | 23 | a staffing agency read as the employer is the publisher: the lookups made for it leave the posting |
+| 24 | the questions for the interview the profile's AI wrote for a job |
 
 <!-- end generated:migrations -->
 
@@ -248,6 +249,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `taste_note` | TEXT | Why, in a short Italian sentence: shown on the card only, never in the reasons Telegram sends; NULL without a shift |
 | `model` | TEXT | The model that gave the score: the local model's file or a model on the internet (`claude-haiku-5-5`, …), so scores from different models can be told apart; NULL: scored before the column existed, always by the local model |
 | `reopened_at` | TEXT | When the user took the match out of «Scaduti» (put back, saved, added again by hand): from then on Job Radar no longer moves it there by itself (`expiry.ts`) |
+| `interview` | TEXT | «Preparati al colloquio» (#268): the likely questions and what to ask, written by the profile's AI for this job (JSON `InterviewPrep`); null until asked for |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 

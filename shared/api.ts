@@ -1,6 +1,6 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, DesktopFolder, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
+  CoverLetter, DesktopFolder, InterviewPrep, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
@@ -102,6 +102,10 @@ export interface ApiRoutes {
   /** Written by the local AI (can take a minute) */
   'POST /api/matches/:profileId/:jobId/letter': { body: LetterStyle; reply: CoverLetter };
   'PUT /api/matches/:profileId/:jobId/letter': { body: Pick<CoverLetter, 'subject' | 'email' | 'message'>; reply: CoverLetter };
+  /** «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job */
+  'POST /api/matches/:profileId/:jobId/interview': { reply: InterviewPrep };
+  /** «Preparati al colloquio» sent to the profile's Telegram chat; `when` as the person wrote it («martedì 9 alle 10:00») */
+  'POST /api/matches/:profileId/:jobId/interview/telegram': { body: { when?: string }; reply: { ok: true } };
   'PUT /api/matches/:profileId/:jobId/application': { body: Pick<Application, 'at' | 'stage' | 'notes'>; reply: Match };
   /**
    * Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up

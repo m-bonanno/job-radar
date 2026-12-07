@@ -70,6 +70,8 @@ export const JobCard = memo(function JobCard(props: CardProps) {
   // What the profile's ratings did to the score (app only: not in the reasons Telegram shows)
   const fromRatings = m.status === 'scored' ? tasteLine(m, profile.name) : null;
   const [open, setOpen] = useState(startOpen ?? false);
+  // «Preparati al colloquio» pressed (a count: pressed again, it comes into view again)
+  const [prepare, setPrepare] = useState(0);
   // The posting was opened from this card, now or before in this browser: the line «Hai mandato il CV?» comes over
   // the buttons, and stays
   const [visited, setVisited] = useState(() => wasOpened(m.profileId, m.jobId));
@@ -232,7 +234,10 @@ export const JobCard = memo(function JobCard(props: CardProps) {
 
         {m.userState === 'applied' && (
           <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}
-            onFollowedUp={onFollowedUp} />
+            onFollowedUp={onFollowedUp} onPrepare={() => {
+              setOpen(true);
+              setPrepare((n) => n + 1);
+            }} />
         )}
 
         {/* Why: with details open and more to say, the full list is shown there instead */}
@@ -272,7 +277,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
       {/* Below the score and the body, the whole width of the card */}
       {open && (
         <CardDetails id={detailsId} m={m} profile={profile} track={track?.label} maps={maps} onChange={onChange} now={now}
-          followUp={followUp}
+          followUp={followUp} prepare={prepare > 0 ? prepare : undefined}
           onClose={() => {
             closedFromEnd.current = true;
             setOpen(false);

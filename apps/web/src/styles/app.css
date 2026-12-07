@@ -484,7 +484,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .bus-time { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .bus-time .icon { width: 13px; height: 13px; }
 /* The whole title row opens it: the padding is the button's */
-.detail-box.commute { padding: 0; gap: 0; }
+.detail-box.commute, .detail-box.interview { padding: 0; gap: 0; }
 .commute-toggle {
   display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--control-h);
   border: 0; border-radius: calc(var(--radius-md) - 1px); background: none; padding: var(--s3) var(--s4); text-align: left;
@@ -495,6 +495,21 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .commute-toggle:hover { background: var(--panel-2); }
 .commute-panel { display: grid; gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--border); }
 .commute-controls { display: grid; gap: var(--s3); }
+/* «Preparati al colloquio» (#268): the same box as «Come arrivare», a sheet that prints on its own */
+.interview-sheet { display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--border); }
+.interview-sheet h5 { margin: var(--s3) 0 0; font-size: var(--fs-md); }
+.interview-sheet ul, .interview-sheet ol { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s1); }
+.interview-sheet p { margin: 0; }
+.interview-questions .muted { font-size: var(--fs-sm); }
+.print-only { display: none; }
+@media print {
+  /* «Stampa»: only the sheet, in black on white, without its buttons and fields */
+  body.print-one * { visibility: hidden; }
+  body.print-one .print-this, body.print-one .print-this * { visibility: visible; color: #000; background: none; }
+  body.print-one .print-this { position: absolute; inset: 0 0 auto 0; border: 0; }
+  body.print-one .print-this .no-print { display: none; }
+  body.print-one .print-this .print-only { display: block; }
+}
 .field.compact { gap: 4px; }
 .field.compact select { max-width: 100%; justify-self: start; }
 .time-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: var(--fw-medium); }

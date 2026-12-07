@@ -91,6 +91,8 @@ not a public API and may change in any release. The tables below are **generated
 | `DELETE /api/matches/:profileId/:jobId/rating` | — | — | `Match` | The stars taken back (a hidden posting still counts as a weak low rating) |
 | `POST /api/matches/:profileId/:jobId/letter` | — | `LetterStyle` | `CoverLetter` | Written by the local AI (can take a minute) |
 | `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
+| `POST /api/matches/:profileId/:jobId/interview` | — | — | `InterviewPrep` | «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job |
+| `POST /api/matches/:profileId/:jobId/interview/telegram` | — | `when?: string` | `{ ok: true }` | «Preparati al colloquio» sent to the profile's Telegram chat; `when` as the person wrote it («martedì 9 alle 10:00») |
 | `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |
 | `POST /api/matches/:profileId/:jobId/follow-up` | — | `action: 'done' \| 'later'` | `Match` | Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up days again) or «Ricordamelo tra 4 giorni» (later). Telegram's reminder waits as long. |
 | `PUT /api/matches/:profileId/:jobId/workplace` | — | `address: string` | `Match` | The workplace's address typed by the user ('' removes it) |

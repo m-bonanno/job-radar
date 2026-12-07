@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { filterText, inboxCutoff } from '../../../../shared/rules.ts';
-import type { AppStage, Application, CoverLetter, FilterResult } from '../../../../shared/types.ts';
+import type { AppStage, Application, CoverLetter, FilterResult, InterviewPrep } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
@@ -400,6 +400,11 @@ export function requeueMatch(jobId: string, profileId: string): void {
             generation = generation + 1
      WHERE job_id = ? AND profile_id = ?`,
   ).run(jobId, profileId);
+}
+
+/** «Preparati al colloquio» (#268): the questions the profile's AI wrote for this job */
+export function saveInterview(jobId: string, profileId: string, prep: InterviewPrep): void {
+  db.prepare('UPDATE matches SET interview = ? WHERE job_id = ? AND profile_id = ?').run(JSON.stringify(prep), jobId, profileId);
 }
 
 export function saveLetter(jobId: string, profileId: string, letter: CoverLetter): void {

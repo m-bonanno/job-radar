@@ -331,7 +331,21 @@ goes to the chat (daytime only). Under the suggestion, «Ho sollecitato» waits 
 «Ricordamelo tra 4 giorni» waits four days, like the same button on Telegram; either way Telegram's reminder waits
 too, and the card stays where it is until the next visit. **Cover letters** are written by the local AI from the CV,
 formal or friendly, short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own
-corrections asks first, under the button («Sì, riscrivi»). Leaving a section or switching profile with edits not
+corrections asks first, under the button («Sì, riscrivi»).
+
+**Preparati al colloquio** (#268), in «Dettagli» of a posting in «Salvati» or «Candidature», and on the
+application's line (a button once the stage is «risposta» or «colloquio», a link before): the interview's day and
+time, and the way there for that time, 10 minutes early (with buses and trains on; else a link to the map from
+home); what to bring (the CV in two copies, an ID, the codice fiscale, the permesso di soggiorno when it applies,
+the licences and certificates the posting asks for and «Cosa hai» has, or «se ce l'hai» while it is empty); 5-8
+questions they will likely ask with a note on how to answer from the CV, and 2-3 to ask them, written on request by
+the profile's AI («Scrivi le domande con l'AI»: nothing the CV doesn't say; kept with the job); what the contract
+must give: the CCNL and level the posting names, else the usual ones for the role (said so), the minimum pay for the
+hours, net and how many months, the tables' date, what the law gives everyone (4 weeks of paid holidays, at most 40
+hours a week) and what to ask. Without any AI the page has everything but the questions. «Stampa» prints the sheet
+alone; «Manda su Telegram» sends it to the profile's chat (where its alerts go).
+
+Leaving a section or switching profile with edits not
 saved yet (the profile, a letter) asks in a small window of the page: «Sì, esci senza salvare» or «Resta».
 
 **Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
