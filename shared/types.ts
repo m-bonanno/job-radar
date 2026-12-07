@@ -340,6 +340,8 @@ export interface Match {
   /** Set once the user marks the job as applied (kept if they change their mind) */
   application: Application | null;
   notifiedAt: string | null;
+  /** Where the source took the posting from, as it names it (freehire's "whatjobs-it", "teamtailor"); null: not said */
+  via: string | null;
   /** Full posting text: only in GET /api/matches/:profileId/:jobId (not in lists or live updates) */
   description?: string | null;
   /** Email addresses and phone numbers written in the posting: only in GET /api/matches/:profileId/:jobId */

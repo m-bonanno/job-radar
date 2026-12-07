@@ -35,7 +35,10 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   the search or that answer) is past, goes to «Scaduti». A 404 is not taken as closed, and a repost still open keeps
   its posting open. That answer has the whole description: an open posting stored with only the preview (first
   seen before the agent search, 2 Dec 2026, and no longer in a week's search) takes the whole text from it and is
-  scored again, once (`upsertJob`, as when a search brings the whole text).
+  scored again, once (`upsertJob`, as when a search brings the whole text). freehire's own `source` of each
+  posting is kept (`jobs.via`, from the search and that daily answer): when it is a site that only gathers others' postings (`aggregatorOf` in `shared/sources.ts`: WhatJobs,
+  Careerjet…), freehire has no link to the original and its redirect leads there, so the card says «Fonte:
+  freehire, da WhatJobs» and that the offer there may read differently or be gone.
 - **Jooble** (`jooble.ts`). Official API with an Italian key on `it.jooble.org`. Searches are spaced 3-4 s apart: it
   answers 429 to bursts and when the free key's (undocumented) quota is used up. Then: one retry after 30 s, then a
   pause of 2 hours that doubles on each new refusal up to 12; the pause survives restarts and resets after a

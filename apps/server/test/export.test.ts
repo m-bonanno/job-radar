@@ -7,7 +7,7 @@ const match = (m: Partial<Match>): Match => ({
   jobId: 'jooble:1', profileId: 'p', source: 'jooble', title: 'Segretaria', company: 'Rossi srl', location: 'Bologna',
   url: 'https://example.com/1', postedAt: '2026-11-20T10:00:00Z', salary: null, contract: null,
   firstSeenAt: '2026-11-21T10:00:00Z', applyBy: null, closedAt: null, openCheck: null, status: 'scored', filterReason: null, score: 80, track: 'main', reasons: [],
-  redFlags: [], error: null, userState: 'saved', application: null, notifiedAt: null, trust: 70, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null,
+  redFlags: [], error: null, userState: 'saved', application: null, notifiedAt: null, via: null, trust: 70, trustNotes: [], anonymous: false, companyAddress: null, employer: 'Rossi srl', publisher: null, employerAbout: null, companyAbout: null, companySite: null, companyWiki: null, companyBraveAt: null,
   companyPostings: 1, telegramMessageId: null, retryAfter: null, roles: [], facts: null, workMode: null, country: null, language: null, pay: null, distanceKm: null,
   distancePrecise: false, workAddress: null, workSource: 'area', workArea: null, busMinutes: null, busApprox: false, busWalk: false, partTime: false, excerpt: false, rating: null, tasteShift: 0, tasteNote: '', ...m,
 });

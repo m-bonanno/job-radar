@@ -657,6 +657,14 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       addColumn(db, 'companies', 'site_checked', 'TEXT');
     },
   },
+  {
+    version: 27,
+    name: 'where the source took a posting from',
+    up: (db) => {
+      // freehire's own source of a posting ("whatjobs-it"): one that only gathers postings gets a note on the card
+      addColumn(db, 'jobs', 'via', 'TEXT');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

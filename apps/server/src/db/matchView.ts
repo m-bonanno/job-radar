@@ -24,7 +24,7 @@ import { countryOf, workModeOf } from '../workTags.ts';
 // copies: db/expiry.ts)
 const JOB_COLS = `j.source, j.title, j.company, j.location, j.url, j.posted_at, j.salary, j.contract, j.first_seen_at,
   ${listedApplyBy()} AS apply_by, ${listedClosedAt()} AS closed_at, ${listedOpenCheck()} AS open_check,
-  j.part_time, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len,
+  j.part_time, j.via, j.posting_address, j.posting_lat, j.place_name, j.facts, j.full_text, length(trim(coalesce(j.description, ''))) AS description_len,
   jr_lang(j.description) AS posting_lang, jr_asked(j.title, j.description) AS asked`;
 // Company columns used for the workplace (b: the employer's branch near the place the posting names)
 const COMPANY_COLS = `c.address AS company_address, c.found AS company_found, c.lat AS company_lat, ci.info AS company_info,
@@ -324,6 +324,7 @@ function toView(r: Record<string, unknown>): MatchView {
       }
       : null,
     notifiedAt: r.notified_at as string | null,
+    via: (r.via as string | null) ?? null,
     trust: r.trust as number | null,
     trustNotes: parse(r.trust_notes),
     anonymous: r.anonymous === 1,

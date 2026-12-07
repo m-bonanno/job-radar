@@ -73,6 +73,12 @@ function descriptionText(d: string | null | undefined): string | undefined {
   return d.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** freehire's own source of a posting ("whatjobs-it", "teamtailor"), when it looks like one */
+export function freehireVia(j: Pick<FreehireJob, 'source'>): string | undefined {
+  const via = j.source?.trim().toLowerCase();
+  return via && /^[a-z0-9][a-z0-9_.-]{1,39}$/.test(via) ? via : undefined;
+}
+
 export function freehireToRaw(j: FreehireJob): RawJob | undefined {
   if (!j.public_slug || !j.title || j.source === 'linkedin') return undefined;
   // The employer's page (paid plans only), else freehire's redirect to it, else the posting on freehire
@@ -91,6 +97,7 @@ export function freehireToRaw(j: FreehireJob): RawJob | undefined {
     // The agent search serves the whole description, not the search preview
     fullText: description !== undefined,
     applyBy: freehireDay(j.application_deadline),
+    via: freehireVia(j),
   };
 }
 

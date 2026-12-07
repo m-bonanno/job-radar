@@ -18,6 +18,8 @@ export interface RawJob {
   fullText?: boolean;
   /** The last day to apply, inclusive, when the source states one (YYYY-MM-DD) */
   applyBy?: string;
+  /** Where the source took it from, as it names it (freehire's "whatjobs-it", "teamtailor") */
+  via?: string;
 }
 
 /** A job source's searching side (its name and terms for people: SOURCES in shared/sources.ts) */

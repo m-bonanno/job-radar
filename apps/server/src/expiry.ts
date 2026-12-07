@@ -1,11 +1,11 @@
 import { syncButtons } from './bot.ts';
-import { expirePosting, getJob, getMatch, postingsToCheck, postingsToExpire, saveOpenCheck, upsertJob, type PostingToCheck } from './db.ts';
+import { expirePosting, getJob, getMatch, postingsToCheck, postingsToExpire, saveOpenCheck, setJobVia, upsertJob, type PostingToCheck } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { cliclavoroEnabled, freehireEnabled } from './settings.ts';
 import { adzuna, adzunaChecksLeft, adzunaListed, type ListedAnswer } from './sources/adzuna.ts';
 import { cliclavoroOfferState, UnexpectedPageError } from './sources/cliclavoro.ts';
-import { freehireClosedAt, freehireDay, freehireToRaw, type FreehireJob } from './sources/freehire-map.ts';
+import { freehireClosedAt, freehireDay, freehireToRaw, freehireVia, type FreehireJob } from './sources/freehire-map.ts';
 import { freehireJob } from './sources/freehire.ts';
 import { HttpError, SourcePausedError } from './sources/http.ts';
 import { localDay } from './time.ts';
@@ -104,6 +104,9 @@ export async function checkExpiry(
         if (closed) run.closed++;
         // Shown means still listed, unless closed (then «Scaduti» says it)
         saveOpenCheck(c.id, { closedAt: closed, applyBy: freehireDay(job?.application_deadline), listed: !job ? false : closed ? undefined : true }, stamp);
+        // Where freehire took it from, for the postings found before it was kept (the card's note on aggregators)
+        const via = job && freehireVia(job);
+        if (via) setJobVia(c.id, via);
         // Still open: the whole text, when only the preview is stored (upsertJob: once, and only when it is longer)
         const raw = job && !closed ? freehireToRaw(job) : undefined;
         const stored = raw?.fullText && raw.sourceId === c.sourceId ? getJob(c.id) : undefined;

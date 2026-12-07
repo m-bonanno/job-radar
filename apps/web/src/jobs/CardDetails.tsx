@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { attributionOf } from '../../../../shared/sources.ts';
+import { aggregatorOf, attributionOf } from '../../../../shared/sources.ts';
 import { agencyAsk, COMPANY_WINDOW_DAYS, homeDistanceText, isAgencyPublisher, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -8,7 +8,7 @@ import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { applyByText, openCheckTag } from '../lib/expiry.ts';
 import { timeAgo } from '../lib/format.ts';
-import { canExpire, moreReasons, travelOf } from '../lib/matches.ts';
+import { canExpire, moreReasons, travelOf, viaNote } from '../lib/matches.ts';
 import { TransitContext } from '../lib/transit.ts';
 import { leftOver } from '../lib/tripCost.ts';
 import { canSendTo, TelegramContext } from '../lib/telegramReach.ts';
@@ -70,17 +70,23 @@ function SourceLine({ m, now }: { m: Match; now: number }) {
   const attribution = attributionOf(m.source);
   const site = m.source === 'manual' && /^https?:/.test(m.url) ? hostOf(m.url) : null;
   const checked = openCheckTag(m, now);
+  const via = aggregatorOf(m.via);
+  const note = viaNote(m);
   return (
+    <>
     <p className="detail-source">
       Fonte:{' '}
       {attribution
         ? <a href={attribution.url} target="_blank" rel="noreferrer" title={attribution.text}>{label}<Icon d={ICON.external} /></a>
         : label}
+      {via && `, da ${via}`}
       {site && ` · ${site}`}
       {' · '}{m.postedAt ? 'pubblicato' : 'trovato'} {timeAgo(m.postedAt ?? m.firstSeenAt, now)}
       {checked && ` · ${checked.title}`}
       {m.notifiedAt && <> · <Icon d={ICON.send} /> arrivato su Telegram</>}
     </p>
+    {note && <p className="detail-source">{note}</p>}
+    </>
   );
 }
 
