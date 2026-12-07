@@ -104,9 +104,10 @@ describe("Stato's distances", () => {
   });
 
   it('say why a posting has only its town: the employer, the text not read yet, the job sources (#110)', () => {
-    // The fixtures: three town-only postings, their employers not looked up yet, their text not read for an address
+    // The fixtures: three town-only postings the company check never gave an employer key (as for a company read as
+    // publishing for an unnamed client), their text not read for an address
     assert.deepEqual(placeNumbers(profile, false).townWhy,
-      { noEmployer: 0, notChecked: 3, notOnMap: 0, other: 0, textUnread: 3, sources: { freehire: 3 } });
+      { noEmployer: 0, forClient: 3, notChecked: 0, notOnMap: 0, other: 0, textUnread: 3, sources: { freehire: 3 } });
     // A staffing agency, and an employer looked up and not found, whose text the AI has read
     const agency = posting('agency', { location: 'Altrove (MI)', distance: [12, false] });
     db.db.prepare('UPDATE jobs SET company = ? WHERE id = ?').run('Adecco Italia S.p.A.', agency);
@@ -114,11 +115,14 @@ describe("Stato's distances", () => {
     db.saveCompany({ key: 'missing|borgo prova', found: 0, osm_name: null, osm_type: null, address: null, lat: null, lon: null }, LOOKUP_VERSION);
     db.setJobCompanyKey(missing, 'missing|borgo prova');
     db.setPostingAddress(missing, null, null);
+    // An employer with its key, not looked up on the map yet
+    const waiting = posting('waiting', { location: 'Altrove (MI)', distance: [12, false] });
+    db.setJobCompanyKey(waiting, 'waiting|borgo prova');
     const why = placeNumbers(profile, false).townWhy;
-    assert.deepEqual([why.noEmployer, why.notChecked, why.notOnMap, why.textUnread], [1, 3, 1, 4]);
+    assert.deepEqual([why.noEmployer, why.forClient, why.notChecked, why.notOnMap, why.textUnread], [1, 3, 1, 1, 5]);
     // A profile without AI: no text waits for it
     assert.equal(placeNumbers(profile, false, false).townWhy.textUnread, 0);
-    db.db.prepare('DELETE FROM matches WHERE job_id IN (?, ?)').run(agency, missing);
+    db.db.prepare('DELETE FROM matches WHERE job_id IN (?, ?, ?)').run(agency, missing, waiting);
   });
 
   it('say how the home was placed', () => {

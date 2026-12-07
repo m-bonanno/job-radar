@@ -99,6 +99,8 @@ export function reportPlace(profile: Profile, jobId: string, input: PlaceReportI
 /** Why a posting has only its town: what is stored about its employer and its text (no lookup) */
 function countTownWhy(w: PlaceNumbers['townWhy'], r: WorkplaceRow, ai: boolean): void {
   if (r.company === null || isStaffingAgency(r.company)) w.noEmployer++;
+  // The company check found no employer to look up (it read the company as publishing for an unnamed client)
+  else if (r.company_key === null) w.forClient++;
   else if (r.company_checked_at === null || (r.company_lookup_v ?? 0) < LOOKUP_VERSION) w.notChecked++;
   else if (r.company_found !== 1 || r.company_lat === null) w.notOnMap++;
   else w.other++;
@@ -126,7 +128,7 @@ export function placeNumbers(profile: Profile, transit: boolean, ai = true): Pla
     noDistance: 0,
     approximate: 0,
     bySource: { manual: 0, company: 0, posting: 0, branch: 0, place: 0, town: 0 },
-    townWhy: { noEmployer: 0, notChecked: 0, notOnMap: 0, other: 0, textUnread: 0, sources: {} },
+    townWhy: { noEmployer: 0, forClient: 0, notChecked: 0, notOnMap: 0, other: 0, textUnread: 0, sources: {} },
     bus: transit && usesTransit(profile) && homeCoords(profile) ? { expected: 0, missing: 0, slowerThanWalking: 0, overAnHour: 0 } : null,
   };
   const rows = placeRows(profile.id, PLACE_MIN_SCORE);
