@@ -3,6 +3,7 @@ import { CLOUD_PROVIDERS, defaultModelOf, PROVIDER, type CloudProvider } from '.
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { AiSpendLimit } from './AiSpendLimit.tsx';
 import { cloudAiChanged } from '../hooks/useCloudAi.ts';
 import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, PROVIDER_CHOICE, usageLine } from '../lib/cloudAi.ts';
 
@@ -99,6 +100,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
             annunci di {name} vanno {cloudWhere(cloud.provider)}. {usageLine(view.usage.month, view.usage.total)}
           </small>
           {cloud.problem && <p className="hint bad" role="alert">{cloud.problem}</p>}
+          <AiSpendLimit profileId={profileId} view={view} onView={setView} />
         </>
       )}
 

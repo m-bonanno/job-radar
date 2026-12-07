@@ -1,15 +1,12 @@
 import {
-  cloudModel, modelsOf, monthlyEstimate, POSTINGS_PER_DAY, PROVIDER, type CloudKeyFrom, type CloudProvider, type CloudUsage,
+  balanceText, cloudModel, dollars, MAX_MONTHLY_LIMIT, modelsOf, monthlyEstimate, monthlyLimit, nextMonthText, POSTINGS_PER_DAY, PROVIDER,
+  type CloudBalance, type CloudKeyFrom, type CloudLimit, type CloudProvider, type CloudUsage,
 } from '../../../../shared/cloudAi.ts';
 
 // «Quale AI usa» in Profilo, «AI su internet» in Stato and in Impostazioni: the words and numbers, kept out of the
 // components.
 
-/** Dollars as Italians write them: "0,54 $"; under a cent "meno di 0,01 $" */
-export function dollars(n: number): string {
-  if (n > 0 && n < 0.005) return 'meno di 0,01 $';
-  return `${n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
-}
+export { dollars } from '../../../../shared/cloudAi.ts';
 
 /** The model's name, or its id when it is no longer in the list */
 export const modelName = (id: string): string => cloudModel(id)?.label ?? id;
@@ -104,4 +101,58 @@ export function grantSaved(profile: string, granted: boolean, wasUsing: boolean,
   return wasUsing
     ? `Il profilo ${profile} non può più usare ${them}: ora valuta l'AI di questo computer.`
     : `Il profilo ${profile} non può più usare ${them}.`;
+}
+
+/** Today on this device, as the server writes days (YYYY-MM-DD) */
+export function today(at = new Date()): string {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * The monthly spending limit, as Profilo and Stato say it: none, how much of it this month spent, or reached (then
+ * when the AI starts again, and who can raise it)
+ */
+export function limitLine(limit: CloudLimit, spent: number, day = today()): string {
+  const household = limit.from === 'household';
+  if (limit.monthly === null) {
+    return household ? 'Chi gestisce Job Radar non ha messo un massimo di spesa al mese.' : 'Nessun massimo di spesa al mese.';
+  }
+  if (limit.reached) {
+    return `Raggiunto il massimo del mese: spesi ${dollars(spent)} su ${dollars(limit.monthly)}. I nuovi annunci aspettano: l'AI `
+      + `riparte ${nextMonthText(day)}, o prima se ${household ? 'chi gestisce Job Radar alza' : 'alzi'} il massimo.`;
+  }
+  return `Massimo ${dollars(limit.monthly)} al mese${household ? ', messo da chi gestisce Job Radar' : ''}: finora spesi ${dollars(spent)}.`;
+}
+
+/** DeepSeek's credit as its API gave it: "Credito DeepSeek: 4,20 $", with a word when it is low or finished */
+export function balanceLine(b: CloudBalance): string {
+  if (!b.available) return `Credito DeepSeek finito (${balanceText(b.amounts)}): ricaricalo sulla piattaforma di DeepSeek.`;
+  const line = `Credito DeepSeek: ${balanceText(b.amounts)}.`;
+  return b.low ? `${line} Sta per finire: ricaricalo sulla piattaforma di DeepSeek.` : line;
+}
+
+/** A limit as typed ("5", "7,50"): dollars, null when the field is empty (no limit), undefined when it isn't one */
+export function typedLimit(typed: string): number | null | undefined {
+  const text = typed.trim().replace(/\s*\$$/, '').replace(',', '.');
+  if (!text) return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return undefined;
+  return monthlyLimit(Number(text)) ?? undefined;
+}
+
+/** Said under a limit field that doesn't hold one */
+export const LIMIT_HINT = `Scrivi i dollari, per esempio 5 o 7,50 (fino a ${MAX_MONTHLY_LIMIT}); vuoto: nessun massimo.`;
+
+/** A limit as the field shows it: "7,5" → "7,50"; empty for none */
+export const limitField = (monthly: number | null): string =>
+  (monthly === null ? '' : monthly.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }));
+
+/**
+ * Said under one's own limit: what happens at it, and that it is Job Radar's own count, from the list prices. Anthropic
+ * has a limit of its own in its console; DeepSeek is paid in advance, so its credit is the most it can spend
+ */
+export function limitNote(provider: CloudProvider): string {
+  const sure = provider === 'anthropic'
+    ? 'per esserne sicuro/a metti un limite anche nella console di Anthropic.'
+    : 'DeepSeek si paga in anticipo, quindi non spende mai più del credito che ci metti.';
+  return `Raggiunto il massimo, i nuovi annunci aspettano il 1° del mese. Job Radar fa il conto da sé, con i prezzi di listino: ${sure}`;
 }

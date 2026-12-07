@@ -68,14 +68,23 @@ export interface ApiRoutes {
   'PUT /api/profiles/:id/ai': { body: ProfileAiChoice; reply: ProfileAi };
   /** Back to the AI on this computer: its own key is deleted (the household's stays) */
   'DELETE /api/profiles/:id/ai': { reply: ProfileAi };
+  /**
+   * The monthly spending limit of the profile's own key, in dollars (null: none); it stays when the profile goes
+   * back to the AI on this computer. With the household's key the admin's limit applies (below)
+   */
+  'PUT /api/profiles/:id/ai/limit': { body: { monthly: number | null }; reply: ProfileAi };
   /** Impostazioni → «AI su internet» (admins only): the household's keys (never themselves) and every profile's leave */
   'GET /api/household-ai': { reply: HouseholdAi };
   /** A company's household key (Anthropic's or DeepSeek's), checked with it, then kept sealed; it replaces the one before */
   'PUT /api/household-ai': { body: { provider: CloudProvider; key: string }; reply: HouseholdAi };
   /** A company's household key deleted: the profiles that used it go back to the AI on this computer */
   'DELETE /api/household-ai/:provider': { reply: HouseholdAi };
-  /** Let a profile use the household's keys, or no longer (admins only, any profile): then it goes back to the AI on this computer */
-  'PUT /api/household-ai/profiles/:profileId': { body: { granted: boolean }; reply: HouseholdAi };
+  /**
+   * Let a profile use the household's keys, or no longer (admins only, any profile): then it goes back to the AI on
+   * this computer. `monthlyLimit`: the most its use of them may cost a month, in dollars (null: no limit), for a
+   * profile with the leave
+   */
+  'PUT /api/household-ai/profiles/:profileId': { body: { granted?: boolean; monthlyLimit?: number | null }; reply: HouseholdAi };
 
   // Jobs (routes/matches.ts)
   /** No profile: the first one */

@@ -110,6 +110,22 @@ sends it to the profile's company.
   matched the local model's baseline on every quality metric (roles and the reasons' wording a little better), for
   about $0.02 a run of 92 requests. Sonnet and Opus weren't run: Haiku left nothing for them to improve on.
   DeepSeek's models are offered before their eval, which is still to run (`--cloud deepseek-flash`).
+- **Monthly spending limit** (`limitOf` in `cloudAi.ts`): the most a profile's AI on the internet may cost in a
+  calendar month, in dollars, checked against Job Radar's own count in `ai_usage` (the tokens each answer reports
+  times the list price), not against the company's bill. With the person's own key they set it in Profilo
+  (`ai_limits`, kept when the profile goes back to the local AI); with the household's, an admin sets it in
+  Impostazioni → «AI su internet» (`household_ai_grants.monthly_limit`), and the person's own doesn't apply. This
+  month's cost counts whichever key it went with. At the limit `cloudReady` is false: the profile's postings wait,
+  without spending tries, until the 1st of the month or until the limit is raised; work already under way finishes,
+  so the month may end a request or two over it. Whoever manages Job Radar is told on Telegram's technical warnings
+  chat at 80% and at the limit, once a month each (`aiSpend.ts`), and Stato lists a profile at its limit among the
+  problems. A hard cap belongs with the company: Anthropic's console has its own monthly limit; DeepSeek is paid in
+  advance, so its credit is one.
+- **DeepSeek's credit** (`deepSeekBalance` in `deepseek.ts`): its `GET /user/balance`, with the same key, gives
+  whether the key still answers and the amount in each currency (dollars or yuan). It is read at most every 15
+  minutes for Profilo, Impostazioni and Stato, and once an hour by the health loop, kept in memory only. Below about a
+  week of use (`LOW_BALANCE`: 1 $ or 7 yuan) or finished, Stato lists it among the problems and the technical warnings
+  chat is told once, until it is topped up. A finished credit stops the requests anyway (402, a key error above).
 
 ## What is judged
 

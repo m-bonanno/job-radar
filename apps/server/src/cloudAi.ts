@@ -1,11 +1,17 @@
-import { CLOUD_PROVIDERS, cloudModel, costOf, PROVIDER, type CloudProvider, type HouseholdAi, type ProfileAi } from '../../../shared/cloudAi.ts';
+import { createHash } from 'node:crypto';
+import {
+  CLOUD_PROVIDERS, cloudModel, costOf, lowBalance, PROVIDER, type CloudBalance, type CloudLimit, type CloudProvider, type HouseholdAi,
+  type ProfileAi,
+} from '../../../shared/cloudAi.ts';
 import type { CloudAiStatus } from '../../../shared/types.ts';
 import { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import { askClaude, claude, type CloudAnswer, type CloudQuestion } from './claude.ts';
-import { askDeepSeek } from './deepseek.ts';
+import { askDeepSeek, deepSeekBalance } from './deepseek.ts';
 import {
-  addAiUsage, aiUsageOf, householdAiRow, householdGranted, householdGrants, profileAiRow, setProfileAiProblem, type ProfileAiRow,
+  addAiUsage, aiUsageOf, householdAiRow, householdGranted, householdGrants, householdLimit, householdLimits, ownLimit, profileAiRow,
+  profileAiRows, setProfileAiProblem, type ProfileAiRow,
 } from './db.ts';
+import { log } from './log.ts';
 import { open } from './secretBox.ts';
 import { localDay } from './time.ts';
 
@@ -64,21 +70,100 @@ export function cloudRoute(profileId: string): CloudRoute | undefined {
 /** The company was busy or out of reach for the profile's last request, BUSY_PAUSE_MS ago at most */
 export const cloudBusy = (profileId: string, at = Date.now()): boolean => (busyUntil.get(profileId) ?? 0) > at;
 
+/** The first local day of the month of `at` (YYYY-MM-DD): the monthly limits count from it */
+export const monthStart = (at: Date): string => `${localDay(at).slice(0, 7)}-01`;
+
 /**
- * Whether the profile's work can go to its AI on the internet now: not when its key can't be read, nor for
- * KEY_PAUSE_MS after the key, the credit or the model failed (then one more try: the credit may have been topped up),
- * nor for BUSY_PAUSE_MS after the company was busy
+ * The monthly limit that applies to a profile's choice: an admin's on its use of the household's key, the person's
+ * own on theirs. What it spent this month counts whichever key it went with (ai_usage doesn't tell them apart)
+ */
+function limitOf(row: ProfileAiRow, at: Date): CloudLimit {
+  const from = row.key_from === 'household' ? 'household' : 'own';
+  const monthly = from === 'household' ? householdLimit(row.profile_id) : ownLimit(row.profile_id);
+  return { monthly, from, reached: monthly !== null && aiUsageOf(row.profile_id, monthStart(at)).cost >= monthly };
+}
+
+/** This month's cost reached the profile's limit: its AI work waits until the 1st, or until the limit is raised */
+export function limitReached(profileId: string, at = new Date()): boolean {
+  const row = profileAiRow(profileId);
+  return row !== undefined && limitOf(row, at).reached;
+}
+
+/**
+ * Whether the profile's work can go to its AI on the internet now: not when its key can't be read, nor when this
+ * month's cost reached its limit, nor for KEY_PAUSE_MS after the key, the credit or the model failed (then one more
+ * try: the credit may have been topped up), nor for BUSY_PAUSE_MS after the company was busy
  */
 export function cloudReady(profileId: string, at = Date.now()): boolean {
   const row = profileAiRow(profileId);
-  if (!row || keyOf(row) === undefined || cloudBusy(profileId, at)) return false;
+  if (!row || keyOf(row) === undefined || cloudBusy(profileId, at) || limitOf(row, new Date(at)).reached) return false;
   return !row.problem || !row.problem_at || at - Date.parse(row.problem_at) >= KEY_PAUSE_MS;
+}
+
+// ---- DeepSeek's credit, from its own API ------------------------------------------------------------------
+
+/** DeepSeek's credit on each key in use, by a hash of the key (in memory: read again after a restart) */
+const balances = new Map<string, CloudBalance>();
+const reading = new Map<string, Promise<void>>();
+const keyId = (key: string): string => createHash('sha256').update(key).digest('hex').slice(0, 16);
+
+/** A read that may take long (DeepSeek busy: its retries), waited for `ms` at most: it goes on in the background */
+const waitAtMost = (read: Promise<void>, ms: number): Promise<void> =>
+  Promise.race([read, new Promise<void>((done) => setTimeout(done, ms).unref())]);
+
+/** The credit last read for a DeepSeek key (undefined: not read yet) */
+export const balanceOf = (key: string): CloudBalance | undefined => balances.get(keyId(key));
+
+/** Read a DeepSeek key's credit again when the one known is older than `maxAgeMs` (a failure keeps the one before) */
+export function readBalance(key: string, maxAgeMs: number, at = Date.now()): Promise<void> {
+  const id = keyId(key);
+  const known = balances.get(id);
+  if (known && at - Date.parse(known.checkedAt) < maxAgeMs) return Promise.resolve();
+  const pending = reading.get(id);
+  if (pending) return pending;
+  const read = deepSeekBalance(key).then(({ available, amounts }) => {
+    balances.set(id, { available, amounts, low: lowBalance(available, amounts), checkedAt: new Date().toISOString() });
+  }, (err: unknown) => {
+    log(`[ai] DeepSeek credit: ${err instanceof Error ? err.message : err}`);
+  }).finally(() => reading.delete(id));
+  reading.set(id, read);
+  return read;
+}
+
+/**
+ * The DeepSeek keys in use: the household's (with who uses it) and each profile's own, with a name for Stato and
+ * the warnings («la chiave di casa», «la chiave di Alex …Wxyz»)
+ */
+export function deepSeekKeys(names: ReadonlyMap<string, string>): { key: string; hint: string; whose: string }[] {
+  const keys: { key: string; hint: string; whose: string }[] = [];
+  const household = householdAiRow('deepseek');
+  const sealed = household ? open(household.key_sealed) : undefined;
+  if (household && sealed) keys.push({ key: sealed, hint: household.key_hint, whose: 'di casa' });
+  for (const row of profileAiRows()) {
+    if (row.provider !== 'deepseek' || row.key_from === 'household') continue;
+    const key = open(row.key_sealed);
+    if (key) keys.push({ key, hint: row.key_hint, whose: `di ${names.get(row.profile_id) ?? 'un profilo'}` });
+  }
+  return keys;
+}
+
+/** The credit of a profile's DeepSeek key as last read (null: Claude, an unreadable key, or not read yet) */
+function balanceFor(row: ProfileAiRow): CloudBalance | null {
+  if (row.provider !== 'deepseek') return null;
+  const key = keyOf(row);
+  return key ? balanceOf(key) ?? null : null;
+}
+
+/** Read again the credit of a profile's DeepSeek key, when older than `maxAgeMs`, waiting `waitMs` at most */
+export async function readProfileBalance(profileId: string, maxAgeMs: number, waitMs: number): Promise<void> {
+  const row = profileAiRow(profileId);
+  const key = row?.provider === 'deepseek' ? keyOf(row) : undefined;
+  if (key) await waitAtMost(readBalance(key, maxAgeMs), waitMs);
 }
 
 /** What Profilo shows of a profile's AI: never the key, only its last characters */
 export function profileAiView(profileId: string, at = new Date()): ProfileAi {
   const row = profileAiRow(profileId);
-  const monthStart = `${localDay(at).slice(0, 7)}-01`;
   const fromHousehold = row?.key_from === 'household';
   return {
     cloud: row
@@ -88,26 +173,42 @@ export function profileAiView(profileId: string, at = new Date()): ProfileAi {
           keyFrom: fromHousehold ? 'household' : 'own',
           keyHint: fromHousehold ? householdAiRow(row.provider)?.key_hint ?? '' : row.key_hint,
           problem: keyOf(row) === undefined ? (fromHousehold ? HOUSEHOLD_KEY_LOST : KEY_LOST) : row.problem,
+          limit: limitOf(row, at),
+          balance: balanceFor(row),
         }
       : null,
     household: householdGranted(profileId) ? CLOUD_PROVIDERS.filter((p) => householdAiRow(p) !== undefined) : [],
-    usage: { month: aiUsageOf(profileId, monthStart), total: aiUsageOf(profileId) },
+    usage: { month: aiUsageOf(profileId, monthStart(at)), total: aiUsageOf(profileId) },
   };
 }
 
 /** Impostazioni → «AI su internet»: the household's keys (never themselves) and every profile, by name, with its leave */
-export function householdAiView(profiles: readonly { id: string; name: string }[]): HouseholdAi {
+export function householdAiView(profiles: readonly { id: string; name: string }[], at = new Date()): HouseholdAi {
   const grants = householdGrants();
+  const limits = householdLimits();
   return {
     keys: CLOUD_PROVIDERS.flatMap((provider) => {
       const row = householdAiRow(provider);
-      return row ? [{ provider, keyHint: row.key_hint, problem: open(row.key_sealed) === undefined ? HOUSEHOLD_KEY_LOST : null }] : [];
+      const key = row ? open(row.key_sealed) : undefined;
+      return row
+        ? [{ provider, keyHint: row.key_hint, problem: key === undefined ? HOUSEHOLD_KEY_LOST : null, balance: provider === 'deepseek' && key ? balanceOf(key) ?? null : null }]
+        : [];
     }),
     profiles: profiles.map((p) => {
       const row = profileAiRow(p.id);
-      return { id: p.id, name: p.name, granted: grants.has(p.id), using: row?.key_from === 'household' ? row.provider as CloudProvider : null };
+      return {
+        id: p.id, name: p.name, granted: grants.has(p.id), using: row?.key_from === 'household' ? row.provider as CloudProvider : null,
+        monthlyLimit: limits.get(p.id) ?? null, spent: aiUsageOf(p.id, monthStart(at)).cost,
+      };
     }),
   };
+}
+
+/** Read again the credit of the household's DeepSeek key, when older than `maxAgeMs`, waiting `waitMs` at most */
+export async function readHouseholdBalance(maxAgeMs: number, waitMs: number): Promise<void> {
+  const row = householdAiRow('deepseek');
+  const key = row ? open(row.key_sealed) : undefined;
+  if (key) await waitAtMost(readBalance(key, maxAgeMs), waitMs);
 }
 
 /** The profiles that use the AI on the internet, for Stato */
@@ -115,7 +216,10 @@ export function cloudAiStatus(profiles: readonly { id: string; name: string }[],
   return profiles.flatMap((p) => {
     const { cloud, usage } = profileAiView(p.id, at);
     return cloud
-      ? [{ profileId: p.id, name: p.name, model: cloud.model, household: cloud.keyFrom === 'household', ...usage, problem: cloud.problem }]
+      ? [{
+          profileId: p.id, name: p.name, model: cloud.model, household: cloud.keyFrom === 'household', ...usage,
+          limit: cloud.limit, balance: cloud.balance, problem: cloud.problem,
+        }]
       : [];
   });
 }

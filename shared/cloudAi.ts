@@ -1,6 +1,6 @@
-import type { CloudUsage } from './types.ts';
+import type { CloudBalance, CloudLimit, CloudUsage } from './types.ts';
 
-export type { CloudUsage };
+export type { CloudBalance, CloudLimit, CloudUsage };
 
 // The AI on the internet a profile can choose instead of the one on this computer (#17): off by default, one
 // profile at a time, with the person's own key, from one company or the other: Anthropic (Claude) or DeepSeek
@@ -149,6 +149,10 @@ export interface ProfileAi {
     keyHint: string;
     /** Why the last call failed because of the key, the credit or the model (Italian); null when it works */
     problem: string | null;
+    /** The monthly spending limit that applies: the person's for their own key, the admin's for the household's */
+    limit: CloudLimit;
+    /** DeepSeek's credit on the key (its own API); null for Claude, or not read yet */
+    balance: CloudBalance | null;
   } | null;
   /** The companies whose household key an admin set and lets this profile use (#187: Anthropic's, DeepSeek's) */
   household: CloudProvider[];
@@ -176,10 +180,65 @@ export interface HouseholdAi {
     keyHint: string;
     /** It can't be read on this computer (Italian); null when it can */
     problem: string | null;
+    /** DeepSeek's credit on it; null for Anthropic's, or not read yet */
+    balance: CloudBalance | null;
   }[];
   /**
    * Every profile, by name only: whether it may use the household's keys (one leave for all of them), and the
    * company whose household key it uses (null: none)
    */
-  profiles: { id: string; name: string; granted: boolean; using: CloudProvider | null }[];
+  profiles: {
+    id: string; name: string; granted: boolean; using: CloudProvider | null;
+    /** The limit on its use of the household's keys, in dollars a month (null: none) */
+    monthlyLimit: number | null;
+    /** What it spent this month on the AI on the internet, with whichever key */
+    spent: number;
+  }[];
+}
+
+/** What a monthly spending limit may be, in dollars: more than nothing, up to MAX_MONTHLY_LIMIT */
+export const MAX_MONTHLY_LIMIT = 1000;
+
+/** A limit as sent: null (none), or dollars rounded to the cent; undefined when it isn't one */
+export function monthlyLimit(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  const cents = Math.round(value * 100) / 100;
+  return cents > 0 && cents <= MAX_MONTHLY_LIMIT ? cents : undefined;
+}
+
+/** At this share of the limit whoever manages Job Radar is told, once a month */
+export const LIMIT_WARN_SHARE = 0.8;
+
+/**
+ * DeepSeek's credit counts as low below about a week of scoring with its dearer model (some 0,17 $ a day), in each
+ * currency its account may hold: then whoever manages Job Radar is told, once until it is topped up
+ */
+export const LOW_BALANCE: Record<string, number> = { USD: 1, CNY: 7 };
+
+/** Whether a DeepSeek credit is finished or low: every amount below its currency's threshold (an unknown one never is) */
+export const lowBalance = (available: boolean, amounts: readonly { currency: string; total: number }[]): boolean =>
+  !available || (amounts.length > 0 && amounts.every((a) => a.currency in LOW_BALANCE && a.total < LOW_BALANCE[a.currency]!));
+
+/** Dollars as Italians write them: "0,54 $"; under a cent "meno di 0,01 $" */
+export function dollars(n: number): string {
+  if (n > 0 && n < 0.005) return 'meno di 0,01 $';
+  return `${n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+}
+
+/** DeepSeek's credit as Italians write it: "4,20 $", "30,00 yuan", both when the account holds both */
+export function balanceText(amounts: readonly { currency: string; total: number }[]): string {
+  const one = (a: { currency: string; total: number }) => {
+    const n = a.total.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return a.currency === 'USD' ? `${n} $` : a.currency === 'CNY' ? `${n} yuan` : `${n} ${a.currency}`;
+  };
+  return amounts.length ? amounts.map(one).join(' e ') : 'nessun credito';
+}
+
+const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+/** The day the monthly limits start again, after a local day (YYYY-MM-DD): "il 1° gennaio" */
+export function nextMonthText(day: string): string {
+  const month = Number(day.slice(5, 7));
+  return `il 1° ${MONTHS[month % 12]}`;
 }

@@ -3,7 +3,9 @@ import { CLOUD_PROVIDERS, PROVIDER, type CloudProvider } from '../../../../share
 import { api, type HouseholdAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { grantSaved, householdRemoveText, keyError } from '../lib/cloudAi.ts';
+import {
+  balanceLine, dollars, grantSaved, householdRemoveText, keyError, LIMIT_HINT, limitField, typedLimit,
+} from '../lib/cloudAi.ts';
 
 /**
  * Impostazioni → «AI su internet» (#133, #187): a household key for Claude and one for DeepSeek, paid with the admin's
@@ -48,6 +50,11 @@ export function HouseholdAiSettings() {
       {keys > 0 && view.profiles.length > 0 && (
         <div className="field">
           <span>{keys > 1 ? 'Quali profili possono usarle' : 'Quali profili possono usarla'}</span>
+          <small className="hint">
+            Per ciascuno puoi mettere un massimo di spesa al mese, in dollari: raggiunto quello, i suoi nuovi annunci aspettano
+            il 1° del mese. Job Radar fa il conto da sé, con i prezzi di listino: per un tetto sicuro su Claude mettine uno anche
+            nella console di Anthropic; DeepSeek si paga in anticipo e non spende più del credito.
+          </small>
           <ul className="people-list">
             {view.profiles.map((p) => (
               <li key={p.id} className="person-row">
@@ -63,6 +70,7 @@ export function HouseholdAiSettings() {
                   {p.name}
                 </label>
                 {p.using && <span className="hint">{keys > 1 ? `usa quella per ${PROVIDER[p.using].ai}` : 'la sta usando'}</span>}
+                {p.granted && <HouseholdLimit profile={p} onView={setView} />}
               </li>
             ))}
           </ul>
@@ -106,6 +114,7 @@ function HouseholdKey({ provider, view, onView }: {
               onClick={() => setConfirmRemove(true)}>Togli</button>
           </p>
           {set.problem && <p className="hint bad" role="alert">{set.problem}</p>}
+          {set.balance && <small className={set.balance.low ? 'hint bad' : 'hint'}>{balanceLine(set.balance)}</small>}
         </div>
       ) : (
         <div className="field">
@@ -152,5 +161,34 @@ function HouseholdKey({ provider, view, onView }: {
       )}
       <StatusText msg={action.msg} />
     </>
+  );
+}
+
+/** A profile's monthly limit on the household's keys, with what it spent this month: saved on its own */
+function HouseholdLimit({ profile, onView }: { profile: HouseholdAi['profiles'][number]; onView: (v: HouseholdAi) => void }) {
+  const action = useAction(8000);
+  const [typed, setTyped] = useState<string>();
+  const ids = { field: useId(), hint: useId() };
+  const field = typed ?? limitField(profile.monthlyLimit);
+  const value = typedLimit(field);
+  const save = (monthly: number | null) => void action.run(async () => {
+    onView(await api.householdLimit(profile.id, monthly));
+    setTyped(undefined);
+    return monthly === null ? `Massimo tolto per ${profile.name}.` : `Salvato: ${profile.name} al massimo ${dollars(monthly)} al mese.`;
+  });
+  return (
+    <form className="add-row" onSubmit={(e) => {
+      e.preventDefault();
+      if (value !== undefined && value !== profile.monthlyLimit) save(value);
+    }}>
+      <label htmlFor={ids.field}>Massimo al mese ($)</label>
+      <input id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
+        aria-invalid={value === undefined ? true : undefined} onChange={(e) => setTyped(e.target.value)} />
+      <button type="submit" className="btn" disabled={action.busy || value === undefined || value === profile.monthlyLimit}>Salva</button>
+      <small className={value === undefined ? 'hint bad' : 'hint'} id={ids.hint}>
+        {value === undefined ? LIMIT_HINT : `Questo mese ${dollars(profile.spent)}.`}
+      </small>
+      <StatusText msg={action.msg} />
+    </form>
   );
 }

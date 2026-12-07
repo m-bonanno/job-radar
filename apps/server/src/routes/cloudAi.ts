@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
-import { CLOUD_PROVIDERS, cloudModel, defaultModelOf, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
+import { CLOUD_PROVIDERS, cloudModel, defaultModelOf, MAX_MONTHLY_LIMIT, monthlyLimit, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { checkClaudeKey, claude } from '../claude.ts';
 import { checkDeepSeekKey } from '../deepseek.ts';
-import { householdAiView, householdKeyFor, keyHint, profileAiView } from '../cloudAi.ts';
+import { householdAiView, householdKeyFor, keyHint, profileAiView, readHouseholdBalance, readProfileBalance } from '../cloudAi.ts';
 import {
-  clearHouseholdAi, clearProfileAi, householdAiRow, householdKeyUsers, ownerOf, profileAiRow, saveHouseholdAi, saveProfileAi,
-  setHouseholdGrant, setProfileAiProblem,
+  clearHouseholdAi, clearProfileAi, householdAiRow, householdKeyUsers, householdGranted, ownerOf, profileAiRow, saveHouseholdAi,
+  saveProfileAi, setHouseholdGrant, setHouseholdLimit, setOwnLimit, setProfileAiProblem,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { log } from '../log.ts';
@@ -17,6 +17,11 @@ import { open, seal } from '../secretBox.ts';
 
 const NO_HOUSEHOLD_KEY = 'Chi gestisce Job Radar non ha messo una chiave di casa, o non la concede a questo profilo';
 const CHANGED = 'Mentre controllavo la chiave il profilo è cambiato (di chi è, o la chiave di casa): riprova';
+const BAD_LIMIT = `Scrivi un massimo in dollari, più di zero e fino a ${MAX_MONTHLY_LIMIT}, o toglilo`;
+
+/** DeepSeek's credit is read again on these pages when older than this, and they wait for it this long at most */
+const BALANCE_AGE_MS = 15 * 60_000;
+const BALANCE_WAIT_MS = 4000;
 
 /** A key checked with its company: undefined when it works, else why not (Italian), with the status to answer */
 async function checkKey(provider: CloudProvider, key: string, model: string): Promise<{ code: 400 | 502; error: string } | undefined> {
@@ -57,7 +62,22 @@ const allProfiles = () => listProfiles().map((p) => ({ id: p.id, name: p.name })
 export function cloudAiRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/profiles/:id/ai'>>('/api/profiles/:id/ai', async (req, reply) => {
     if (!getProfile(req.params.id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    await readProfileBalance(req.params.id, BALANCE_AGE_MS, BALANCE_WAIT_MS);
     return profileAiView(req.params.id);
+  });
+
+  // The limit of the person's own key: the household's is an admin's, in Impostazioni (below)
+  app.put<ServerRoute<'PUT /api/profiles/:id/ai/limit'>>('/api/profiles/:id/ai/limit', async (req, reply) => {
+    const id = req.params.id;
+    if (!getProfile(id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    const monthly = monthlyLimit(req.body?.monthly);
+    if (monthly === undefined) return reply.code(400).send({ error: BAD_LIMIT });
+    setOwnLimit(id, monthly);
+    log(`[ai] profile ${id}: own key limit ${monthly === null ? 'removed' : `${monthly} $ a month`}`);
+    // A higher limit: its postings that waited can go now
+    wakeScorer();
+    broadcast('status', {});
+    return profileAiView(id);
   });
 
   app.put<ServerRoute<'PUT /api/profiles/:id/ai'>>('/api/profiles/:id/ai', { bodyLimit: 4096 }, async (req, reply) => {
@@ -124,7 +144,10 @@ export function cloudAiRoutes(app: FastifyInstance): void {
 
   // ---- the household's keys, one for each company (admins only: access.ts) ------------------------------
 
-  app.get<ServerRoute<'GET /api/household-ai'>>('/api/household-ai', async () => householdAiView(allProfiles()));
+  app.get<ServerRoute<'GET /api/household-ai'>>('/api/household-ai', async () => {
+    await readHouseholdBalance(BALANCE_AGE_MS, BALANCE_WAIT_MS);
+    return householdAiView(allProfiles());
+  });
 
   app.put<ServerRoute<'PUT /api/household-ai'>>('/api/household-ai', { bodyLimit: 4096 }, async (req, reply) => {
     const body = req.body ?? {};
@@ -161,10 +184,23 @@ export function cloudAiRoutes(app: FastifyInstance): void {
   app.put<ServerRoute<'PUT /api/household-ai/profiles/:profileId'>>('/api/household-ai/profiles/:profileId', async (req, reply) => {
     const id = req.params.profileId;
     if (!getProfile(id)) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    const granted = req.body?.granted;
-    if (typeof granted !== 'boolean') return reply.code(400).send({ error: 'Dati non validi' });
-    if (setHouseholdGrant(id, granted)) {
+    const { granted } = req.body ?? {};
+    const hasLimit = req.body !== null && typeof req.body === 'object' && 'monthlyLimit' in req.body;
+    const limit = hasLimit ? monthlyLimit(req.body?.monthlyLimit) : null;
+    if ((granted !== undefined && typeof granted !== 'boolean') || (granted === undefined && !hasLimit)) {
+      return reply.code(400).send({ error: 'Dati non validi' });
+    }
+    if (limit === undefined) return reply.code(400).send({ error: BAD_LIMIT });
+    if (granted !== undefined && setHouseholdGrant(id, granted)) {
       log(`[ai] profile ${id} may no longer use the household key: back on the AI of this computer`);
+      wakeScorer();
+      broadcast('status', {});
+    }
+    if (hasLimit) {
+      // A limit goes with the leave: none without it
+      if (!householdGranted(id)) return reply.code(400).send({ error: 'Prima concedi la chiave di casa a questo profilo' });
+      setHouseholdLimit(id, limit);
+      log(`[ai] profile ${id}: household key limit ${limit === null ? 'removed' : `${limit} $ a month`}`);
       wakeScorer();
       broadcast('status', {});
     }

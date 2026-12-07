@@ -977,6 +977,29 @@ export interface CloudUsage {
   cost: number;
 }
 
+/**
+ * The credit left on a DeepSeek key, as DeepSeek's own API gave it (GET /user/balance, read once an hour at most):
+ * one amount per currency the account holds (dollars or yuan)
+ */
+export interface CloudBalance {
+  /** DeepSeek still answers this key's requests (false: the credit is finished) */
+  available: boolean;
+  amounts: { currency: string; total: number }[];
+  /** Below about a week of use (LOW_BALANCE in shared/cloudAi.ts), or finished */
+  low: boolean;
+  checkedAt: string;
+}
+
+/** A profile's monthly spending limit on the AI on the internet, in dollars */
+export interface CloudLimit {
+  /** null: none */
+  monthly: number | null;
+  /** Who sets it: the person, for their own key (Profilo), or an admin, for the household's (Impostazioni) */
+  from: 'own' | 'household';
+  /** This month's cost reached it: the profile's AI work waits until the 1st, or until it is raised */
+  reached: boolean;
+}
+
 /** A profile that uses the AI on the internet, as Stato shows it */
 export interface CloudAiStatus {
   profileId: string;
@@ -986,6 +1009,9 @@ export interface CloudAiStatus {
   household: boolean;
   month: CloudUsage;
   total: CloudUsage;
+  limit: CloudLimit;
+  /** DeepSeek's credit on its key; null for Claude, or not read yet */
+  balance: CloudBalance | null;
   /** Why its key, credit or model doesn't work now (Italian) */
   problem: string | null;
 }

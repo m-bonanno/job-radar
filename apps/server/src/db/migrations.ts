@@ -665,6 +665,23 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       addColumn(db, 'jobs', 'via', 'TEXT');
     },
   },
+  {
+    version: 28,
+    name: 'a monthly spending limit for the AI on the internet',
+    up: (db) => {
+      // In dollars, as ai_usage counts the cost. household_ai_grants.monthly_limit: set by an admin for a profile's
+      // use of the household's key (NULL: none). ai_limits: the one a person sets for their own key, kept when the
+      // profile goes back to the AI on this computer (profile_ai's row goes, with the key).
+      addColumn(db, 'household_ai_grants', 'monthly_limit', 'REAL');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS ai_limits (
+          profile_id TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+          monthly    REAL NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
