@@ -1,4 +1,4 @@
-import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
+import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
 import { payNote } from '../lib/format.ts';
@@ -12,6 +12,8 @@ interface Fact {
   /** Shown as a tooltip on the value */
   tip?: { title?: string; text: string };
   tag?: string;
+  /** The tag's tone: red for pay below the national minimum (#266), amber for pay below the profile's own */
+  tagTone?: 'bad' | 'attention';
   /** The words on the card, when they differ from the value in «Dettagli» */
   short?: string;
 }
@@ -22,19 +24,34 @@ const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
 /** «24.000», «26.000–30.000» */
 const range = ([lo, hi]: readonly [number, number]) => (lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`);
 
-/** The posting's key facts: pay first, then contract, hours, place, CCNL, experience, perks */
-function factsOf(m: Match): Fact[] {
+/**
+ * The posting's key facts: pay first, then contract, hours, place, CCNL, experience, perks. `minNet`: the profile's
+ * «Netto minimo», marked on the pay when the posting leaves less
+ */
+function factsOf(m: Match, minNet?: number): Fact[] {
   const f = m.facts;
   const facts: Fact[] = [];
 
   if (m.pay) {
     const [title, ...rest] = m.pay.detail.split(': ');
+    const tip = rest.length ? { title, text: capitalize(rest.join(': ')) } : { text: m.pay.detail };
+    const below = m.pay.belowMinimum;
     facts.push({
       key: 'pay', label: 'Stipendio', value: m.pay.label,
-      className: m.pay.estimated ? 'pay is-estimate' : 'pay',
-      tag: m.pay.estimated ? 'stima' : undefined,
-      tip: rest.length ? { title, text: capitalize(rest.join(': ')) } : { text: m.pay.detail },
+      className: below ? 'pay is-low' : m.pay.estimated ? 'pay is-estimate' : 'pay',
+      // Below the national minimum (#266): said on the pay itself, its tooltip says why first
+      ...(below ? { tag: 'sotto il minimo', tagTone: 'bad' as const, tip: { title: 'Sotto il minimo', text: below } }
+        : { tag: m.pay.estimated ? 'stima' : undefined, tip }),
     });
+  }
+  const under = underMinNet(m, minNet);
+  const pay = facts.find((f) => f.key === 'pay');
+  if (under !== null && pay) {
+    const text = `Hai indicato nel profilo un netto minimo di ${eur(minNet!)} € al mese: questo annuncio arriva al massimo a `
+      + `circa ${eur(under)} € netti al mese. Per questo viene dopo gli altri in «Più adatti prima».`;
+    // The national minimum says more: the tag stays that one, the tooltip says both
+    pay.tip = { title: pay.tagTone ? pay.tip?.title : 'Sotto il tuo minimo', text: pay.tagTone ? `${pay.tip?.text} ${text}` : `${text} ${pay.tip?.text ?? ''}`.trim() };
+    if (!pay.tagTone) Object.assign(pay, { tag: 'sotto il tuo minimo', tagTone: 'attention', className: 'pay is-low' });
   }
   if (m.pay?.netMonthly && m.pay.netDetail) {
     const [title, ...rest] = m.pay.netDetail.split(': ');
@@ -107,20 +124,25 @@ function cardFacts(facts: Fact[], view: Match['pay']): Fact[] {
       ...net, className: `net ${pay.className ?? ''}`.trim(), short: `circa ${range(view.netMonthly!)} € netti al mese`,
       // The estimate is marked on the gross after it; alone, on the net
       tag: yearly ? undefined : pay.tag,
+      tagTone: yearly ? undefined : pay.tagTone,
       tip: net.tip && { ...net.tip, text: `${net.tip.text} ${gross}` },
     };
     return yearly ? [shown, yearly] : [shown];
   });
 }
 
-export function JobFactLine(props: { m: Match }) {
-  const facts = cardFacts(factsOf(props.m).filter((f) => CARD_FACTS.has(f.key)), props.m.pay);
+/** A fact's tag: «stima» neutral, «sotto il minimo» red, «sotto il tuo minimo» amber (#266) */
+const FactTag = ({ f }: { f: Fact }) => <span className={`fact-tag${f.tagTone ? ` is-${f.tagTone}` : ''}`}>{f.tag}</span>;
+
+/** The card's line of facts; `minNet`: the profile's «Netto minimo» (#266) */
+export function JobFactLine(props: { m: Match; minNet?: number }) {
+  const facts = cardFacts(factsOf(props.m, props.minNet).filter((f) => CARD_FACTS.has(f.key)), props.m.pay);
   if (!facts.length) return null;
   return (
     <p className="fact-line">
       {facts.map((c, i) => {
         const text = c.short ?? c.value;
-        const value = <>{text}{c.tag && <> <span className="fact-tag">{c.tag}</span></>}</>;
+        const value = <>{text}{c.tag && <> <FactTag f={c} /></>}</>;
         return (
           <span key={c.key}>
             {/* The dot sticks to the fact before it: a wrapped line never starts with one */}
@@ -147,14 +169,16 @@ export interface ExtraFact {
  * All the facts as a small labelled grid, in the details, with the kind of job when given, the roles and how far and
  * how long (`extra`): the card shows only some of them (#248)
  */
-export function JobChips(props: { m: Match; track?: string; extra?: readonly ExtraFact[] }) {
+export function JobChips(props: { m: Match; track?: string; extra?: readonly ExtraFact[]; minNet?: number }) {
   const { m, track } = props;
-  const facts = factsOf(m);
+  const facts = factsOf(m, props.minNet);
   if (track) facts.push({ key: 'track', label: 'Tipo di lavoro', value: track });
   // The roles the AI matched: only here, the card's title says the job (#248)
   if (m.roles.length) facts.push({ key: 'roles', label: m.roles.length > 1 ? 'Ruoli' : 'Ruolo', value: m.roles.join(', ') });
   facts.push(...(props.extra ?? []));
   const note = payNote(m.pay);
+  // Pay below the national minimum or the profile's own (#266): written out under the facts, not left in a tooltip
+  const warning = facts.find((f) => f.key === 'pay' && f.tagTone);
   if (!facts.length) return null;
   return (
     <div className="detail-box job-facts">
@@ -163,11 +187,11 @@ export function JobChips(props: { m: Match; track?: string; extra?: readonly Ext
           const value = (
             <>
               <span className="job-fact-value">{c.value}</span>
-              {c.tag && <span className="fact-tag">{c.tag}</span>}
+              {c.tag && <FactTag f={c} />}
             </>
           );
           // The pay's explanation is written out below: no tooltip saying it again
-          const tip = c.key === 'pay' && note ? undefined : c.tip;
+          const tip = c.key === 'pay' && (note || warning) ? undefined : c.tip;
           return (
             <div key={c.key} className={`job-fact ${c.className ?? ''}`}>
               <dt>{c.label}</dt>
@@ -177,6 +201,7 @@ export function JobChips(props: { m: Match; track?: string; extra?: readonly Ext
         })}
       </dl>
       {note && <p className="job-facts-note">{note}</p>}
+      {warning?.tip && <p className={`job-facts-note is-${warning.tagTone}`}>{warning.tip.text}</p>}
     </div>
   );
 }

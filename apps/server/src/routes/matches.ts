@@ -77,6 +77,7 @@ export function matchRoutes(app: FastifyInstance): void {
       },
       offset: whole(q.offset, Number.MAX_SAFE_INTEGER),
       limit: whole(q.limit ?? '50', ARCHIVE_MAX),
+      minNet: profile.minNetMonthly,
     });
   });
 

@@ -276,6 +276,22 @@ export function ProfileView(props: {
             va (es. «niente domenica»). Per l&apos;AI il lavoro di notte è dalle 22 alle 6.
           </small>
         </div>
+        <div className="field">
+          <span>Netto minimo al mese (facoltativo)</span>
+          <small className="hint">
+            Gli annunci che scrivono una paga più bassa vengono dopo gli altri, con «sotto il tuo minimo»: non spariscono.
+            Quelli senza paga scritta restano dove sono.
+          </small>
+          <div className="add-row">
+            <input type="number" className="narrow" min={LIMITS.minNetMonthly.min} max={LIMITS.minNetMonthly.max} step={50}
+              placeholder="es. 1200" aria-label="Netto minimo al mese, in euro" value={draft.minNetMonthly ?? ''}
+              onChange={(e) => {
+                const v = e.target.valueAsNumber;
+                set('minNetMonthly', Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
+              }} />
+            <span className="muted">€ netti al mese</span>
+          </div>
+        </div>
         <label className="field">
           <span>Cosa ti interessa e cosa no</span>
           <small className="hint">{notesHint(cloud)}</small>

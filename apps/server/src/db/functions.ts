@@ -3,7 +3,7 @@ import {
   employerOf, hasAddress, isStaffingAgency, namesEmployer, passesWork, placeName, searchText, writesPay, type CountryFilter,
   type LanguageFilter, type ModeFilter,
 } from '../../../../shared/rules.ts';
-import { payRank, payView } from '../../../../shared/pay.ts';
+import { payRank, payView, underMinNet } from '../../../../shared/pay.ts';
 import type { JobFacts, Match } from '../../../../shared/types.ts';
 import { countryOf, postingLanguage, workModeOf } from '../workTags.ts';
 
@@ -62,6 +62,12 @@ export function registerFunctions(db: DatabaseSync): void {
   });
   db.function('jr_pay_written', { deterministic: true }, (salary, facts) =>
     (writesPay({ salary: textOf(salary), facts: factsOf(facts) }) ? 1 : 0));
+  // Under the profile's «Netto minimo» (#266): 1 after the others in «Più adatti prima», as underMinNet says on the card
+  db.function('jr_under_min_net', { deterministic: true }, (salary, facts, roles, title, contract, partTime, minNet) =>
+    (underMinNet({
+      salary: textOf(salary), facts: factsOf(facts), roles: typeof roles === 'string' ? (JSON.parse(roles) as string[]) : [],
+      title: textOf(title) ?? undefined, contract: textOf(contract), partTime: partTime === 1,
+    }, typeof minNet === 'number' ? minNet : null) === null ? 0 : 1));
   // The number «Stipendio più alto prima» sorts by: what the card's pay chip works out (payRank), NULL without one
   db.function('jr_pay_rank', { deterministic: true }, (salary, facts, roles, title, contract, partTime) =>
     payRank(payView({

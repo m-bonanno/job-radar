@@ -3,7 +3,7 @@ import {
   showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
-import { payRank } from '../../../../shared/pay.ts';
+import { payRank, underMinNet } from '../../../../shared/pay.ts';
 import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
 import { clipWords, clock, plural, timeAgo } from './format.ts';
@@ -287,6 +287,8 @@ export interface Filters extends Partial<WorkFilters> {
    */
   noAi?: boolean;
   minScore: number;
+  /** The profile's «Netto minimo» (#266): in «Più adatti prima», the postings that write less go after the others */
+  minNet?: number;
   track: string;
   place: string;
   query: string;
@@ -359,7 +361,10 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     else list.push(m);
   }
   const isNew = (m: Match) => inbox && f.since !== null && m.firstSeenAt > f.since;
-  // Same score: the posting that names its employer first
+  // Under the profile's «Netto minimo» after the others, only in this order (#266); same score: the posting that
+  // names its employer first
+  const under = (m: Match) => Number(underMinNet(m, f.minNet) !== null);
+  const byFit = (a: Match, b: Match) => under(a) - under(b) || byScore(a, b);
   const byScore = (a: Match, b: Match) => order(b) - order(a) || Number(Boolean(b.employer)) - Number(Boolean(a.employer))
     || b.firstSeenAt.localeCompare(a.firstSeenAt);
   const sentAt = (m: Match) => m.application?.at ?? m.firstSeenAt;
@@ -379,7 +384,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     : f.sort === 'stars'
     // Your stars, the most first; the same stars, or none, as the better fit
     ? (a: Match, b: Match) => (b.rating?.stars ?? 0) - (a.rating?.stars ?? 0) || byScore(a, b)
-    : byScore;
+    : byFit;
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
   pending.sort(byOrder);
   const fresh = list.filter(isNew).length;

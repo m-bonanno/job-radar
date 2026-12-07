@@ -803,6 +803,8 @@ export const PROFILE_LIMITS = {
   homeAddress: 200,
   /** The place found on the map for it (home.found, set by the server: cut to this, never refused) */
   homeFound: 300,
+  /** «Netto minimo», euro a month (minNetMonthly) */
+  minNetMonthly: { min: 100, max: 10_000 },
   /** Year of birth: from `min` to the current year minus `minAge` (maxBirthYear) */
   birthYear: { min: 1940, minAge: 14 },
   /** CV files on a profile */

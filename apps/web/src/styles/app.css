@@ -363,6 +363,13 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .job-fact.net dd { color: var(--text); }
 /* «stima»: the source's tag, framed because it also sits on the facts' filled box */
 .fact-tag { border: 1px solid var(--border); }
+/* Pay below the national minimum (red) or below the profile's «Netto minimo» (amber) (#266): the tag says it, the pay
+   loses its green, and «Dettagli» writes out why */
+.fact-tag.is-bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.fact-tag.is-attention { background: var(--amber-soft); color: var(--amber-text); border-color: transparent; }
+.fact-line .pay.is-low, .job-fact.pay.is-low dd { color: var(--text); }
+.job-facts-note.is-bad { color: var(--bad); }
+.job-facts-note.is-attention { color: var(--amber-text); }
 
 /* Tooltip (components/Tip): readable, on hover, keyboard focus and tap */
 .tip { position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: help; border-radius: 3px; }

@@ -57,6 +57,11 @@ export interface Profile {
   birthYear?: number;
   /** Receives NASpI (unemployment benefit): an apprenticeship is then possible at any age */
   naspi?: boolean;
+  /**
+   * «Netto minimo» (#266): the take-home pay a month below which a posting isn't worth it. Postings whose written pay
+   * leaves less go after the others in «Più adatti prima», with the reason on the card; never hidden
+   */
+  minNetMonthly?: number;
   /** CV files relative to private/ */
   cvFiles: string[];
   notify: Notify;
@@ -519,6 +524,11 @@ export interface PayView {
   netMonthly: [number, number] | null;
   /** Italian explanation of the net estimate and its assumptions */
   netDetail: string | null;
+  /**
+   * The written pay is below the national agreement's minimum (#266): why, in Italian (the CCNL, its level, the
+   * minimum and what the posting offers). Missing when it isn't, or when the posting doesn't say enough to tell
+   */
+  belowMinimum?: string;
 }
 
 /** A place near the profile's town, with its distance from the town centre */

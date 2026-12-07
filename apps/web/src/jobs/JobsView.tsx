@@ -228,9 +228,9 @@ export function JobsView(props: {
   const ownFilters = useMemo<Filters | null>(
     () => (inArchive ? null : {
       bucket: current, query, since, ...filters, place, sort, noAi, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
-      followUpDays, heldDue,
+      followUpDays, heldDue, minNet: profile.minNetMonthly,
     }),
-    [inArchive, current, query, since, filters, place, sort, noAi, sentOnly, quick, kept, now, followUpDays, heldDue],
+    [inArchive, current, query, since, filters, place, sort, noAi, sentOnly, quick, kept, now, followUpDays, heldDue, profile.minNetMonthly],
   );
   const own = useMemo(() => ownFilters && filterMatches(matches, ownFilters), [matches, ownFilters]);
   // What each quick filter would leave in the list

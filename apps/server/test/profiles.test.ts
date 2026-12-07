@@ -112,6 +112,7 @@ describe('validateProfile limits', () => {
     ['location.radiusKm', L.radiusKm, (n) => withLoc({ radiusKm: n })],
     ['tracks[1].priority', L.priority, (n) => withTrack({ priority: n })],
     ['birthYear', { min: L.birthYear.min, max: maxBirthYear() }, (n) => ({ ...example, birthYear: n })],
+    ['minNetMonthly', L.minNetMonthly, (n) => ({ ...example, minNetMonthly: n })],
     ['notify.minScore', L.minScore, (n) => withNotify({ minScore: n })],
     ['notify.digestHour', L.digestHour, (n) => withNotify({ digestHour: n })],
     ['notify.followUpDays', L.followUpDays, (n) => withNotify({ followUpDays: n })],
