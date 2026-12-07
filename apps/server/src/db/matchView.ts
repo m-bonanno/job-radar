@@ -1,6 +1,6 @@
 import type { SQLInputValue } from 'node:sqlite';
 import {
-  cleanPlace, COMPANY_WINDOW_DAYS, employerOf, filterText, filtersWork, inboxCutoff, isExcerptText, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
+  cleanPlace, COMPANY_WINDOW_DAYS, employerOf, filterText, filtersWork, inboxCutoff, isExcerptText, POSTING_LANGUAGES, QUICK_FILTER_EXCLUDES, QUICK_FILTERS, quickWith,
   type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { payView } from '../../../../shared/pay.ts';
@@ -222,6 +222,17 @@ export function exclusionCounts(profileId: string): Record<string, number> {
     const word = r.word.toLowerCase();
     if (word) counts[word] = (counts[word] ?? 0) + r.n;
   }
+  return counts;
+}
+
+/** How many postings each left-out language discarded (#260), for the profile's «Lingua degli annunci» */
+export function languageExclusionCounts(profileId: string): Partial<Record<PostingLanguage, number>> {
+  const rows = db.prepare(
+    `SELECT filter_value AS lang, COUNT(*) AS n FROM matches
+     WHERE profile_id = ? AND filter_kind = 'language' GROUP BY filter_value`,
+  ).all(profileId) as { lang: string; n: number }[];
+  const counts: Partial<Record<PostingLanguage, number>> = {};
+  for (const r of rows) if (POSTING_LANGUAGES.includes(r.lang as PostingLanguage)) counts[r.lang as PostingLanguage] = r.n;
   return counts;
 }
 

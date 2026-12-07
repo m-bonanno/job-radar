@@ -19,6 +19,7 @@ import { HomePoint } from './HomePoint.tsx';
 import { HasSettings } from './HasSettings.tsx';
 import { CvBuilder } from './CvBuilder.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
+import { PostingLanguages } from './PostingLanguages.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { ProfileTabs } from './ProfileTabs.tsx';
@@ -30,6 +31,7 @@ import { useDirty } from '../lib/dirty.ts';
 import { homeSaveNote, homeText } from '../lib/firstSteps.ts';
 import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints.ts';
 import type { Go } from '../lib/sections.ts';
+import type { PostingLanguage } from '../../../../shared/types.ts';
 import { DEFAULT_COMMUTE, INBOX_DAYS, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
 
 /**
@@ -84,6 +86,8 @@ export function ProfileView(props: {
   seenPlaces: string[];
   /** Postings each excluded word has discarded, by lower-case word without "*" */
   exclusionCounts: Record<string, number>;
+  /** Postings each left-out language has discarded (#260) */
+  languageExclusions: Partial<Record<PostingLanguage, number>>;
   /** Titles of the well-scored postings, by track: search suggestions related to what was found */
   goodTitles: { track: string | null; title: string }[];
   onSaved: (p: Profile) => void;
@@ -98,7 +102,7 @@ export function ProfileView(props: {
   onTab: (tab: ProfileTab) => void;
 }) {
   const {
-    profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, goodTitles, onSaved, onDeleted, go,
+    profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, languageExclusions, goodTitles, onSaved, onDeleted, go,
     tasteVersion, manage, noAi = false, tab, onTab,
   } = props;
   const remove = useAction();
@@ -312,6 +316,11 @@ export function ProfileView(props: {
         </p>
         <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
           onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
+        <PostingLanguages skipped={draft.exclude.languages ?? []} counts={languageExclusions}
+          onChange={(languages) => {
+            const { languages: _old, ...rest } = draft.exclude;
+            set('exclude', languages.length ? { ...rest, languages } : rest);
+          }} />
       </div>
     ),
     dove: (

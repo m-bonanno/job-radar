@@ -29,7 +29,7 @@ async function render(tab: ProfileTab) {
   const { ProfileView } = await import('../src/profile/ProfileView.tsx');
   const none = () => undefined;
   return load(renderToStaticMarkup(createElement(ProfileView, {
-    profile: profile(), telegramConfigured: false, telegramToken: false, seenPlaces: [], exclusionCounts: {}, goodTitles: [],
+    profile: profile(), telegramConfigured: false, telegramToken: false, seenPlaces: [], exclusionCounts: {}, languageExclusions: {}, goodTitles: [],
     onSaved: none, onDeleted: none, go: none, tasteVersion: 0, manage: true, tab, onTab: none,
   })));
 }

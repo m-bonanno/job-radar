@@ -6,7 +6,9 @@ import { readShot } from '../lib/shot.ts';
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const NO_SEEN: Pick<MatchList, 'seenPlaces' | 'exclusions'> = { seenPlaces: [], exclusions: {} };
+const NO_SEEN: Pick<MatchList, 'seenPlaces' | 'exclusions' | 'languageExclusions'> = {
+  seenPlaces: [], exclusions: {}, languageExclusions: {},
+};
 
 /**
  * Profiles, matches of the selected profile and server status, kept up to date by one
@@ -59,7 +61,7 @@ export function useLiveData() {
     if (seq !== matchesSeq.current || id !== profileRef.current) return;
     setMatches((prev) => mergeList(prev, res.matches, startedAt, touched.current, Date.now(), held.current));
     setMatchesFor(id);
-    setSeen({ seenPlaces: res.seenPlaces, exclusions: res.exclusions });
+    setSeen({ seenPlaces: res.seenPlaces, exclusions: res.exclusions, languageExclusions: res.languageExclusions ?? {} });
     setListVersion((v) => v + 1);
   }, []);
 
@@ -225,7 +227,8 @@ export function useLiveData() {
   }, []);
 
   return {
-    profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions, listVersion, tasteVersion,
+    profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions,
+    languageExclusions: seen.languageExclusions, listVersion, tasteVersion,
     patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload: load,
   };
 }

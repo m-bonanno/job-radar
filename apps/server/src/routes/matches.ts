@@ -8,7 +8,7 @@ import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../sh
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
-  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, cvDocOf, saveInterview, saveLetter, saveRating,
+  exclusionCounts, getJob, languageExclusionCounts, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, cvDocOf, saveInterview, saveLetter, saveRating,
   seenPlaces, setApplication, setManualWorkplace, setUserState,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
@@ -54,8 +54,11 @@ export function matchRoutes(app: FastifyInstance): void {
   // Saved jobs, applications and "Da vedere" whole; the archive page by page (below)
   app.get<ServerRoute<'GET /api/matches'>>('/api/matches', async (req) => {
     const profileId = req.query.profile ?? visibleProfiles(req.person, listProfiles())[0]?.id;
-    if (!profileId) return { matches: [], seenPlaces: [], exclusions: {} };
-    return { matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId) };
+    if (!profileId) return { matches: [], seenPlaces: [], exclusions: {}, languageExclusions: {} };
+    return {
+      matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId),
+      languageExclusions: languageExclusionCounts(profileId),
+    };
   });
 
   app.get<ServerRoute<'GET /api/matches/archive'>>('/api/matches/archive', async (req, reply) => {

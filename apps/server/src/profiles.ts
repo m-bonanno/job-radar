@@ -4,8 +4,8 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { config } from './config.ts';
 import { cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
 import { REQUIREMENT_IDS, type Requirement } from '../../../shared/requirements.ts';
-import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
-import type { Commute, HomePrecision, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
+import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, POSTING_LANGUAGES, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
+import type { Commute, HomePrecision, PostingLanguage, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 import { PDF_UNREADABLE, pdfText } from './pdf.ts';
@@ -396,7 +396,13 @@ export function validateProfile(body: unknown, id: string): Profile | string {
       tracks,
       hours: strList(body.hours, 'hours', LIMITS.hours),
       shiftsOk: bool(body.shiftsOk, 'shiftsOk'),
-      exclude: { keywords: strList(exclude.keywords, 'exclude.keywords', LIMITS.excludeWords) },
+      exclude: {
+        keywords: strList(exclude.keywords, 'exclude.keywords', LIMITS.excludeWords),
+        // Only the languages a posting can be told apart in, in their own order; none ticked off is no rule
+        ...(Array.isArray(exclude.languages) && exclude.languages.some((l) => POSTING_LANGUAGES.includes(l as PostingLanguage)) && {
+          languages: POSTING_LANGUAGES.filter((l) => (exclude.languages as unknown[]).includes(l)),
+        }),
+      },
       languages: str(body.languages, 'languages', LIMITS.languages, { empty: true }),
       notes: str(body.notes, 'notes', LIMITS.notes, { empty: true }),
       ...(body.birthYear != null && body.birthYear !== '' && {

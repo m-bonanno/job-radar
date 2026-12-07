@@ -63,6 +63,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const [guide, setGuide] = useState<{ profileId: string; step: FirstStepId }>();
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
+    languageExclusions,
     listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
   } = useLiveData();
 
@@ -319,7 +320,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             telegramToken={status?.telegram.token ?? false}
             telegramNote={status?.telegram.buttonsNote} noAi={status?.llm.noAi.includes(profile.id) ?? false} go={go} tasteVersion={tasteVersion} manage={manage}
             tab={profileTab} onTab={openProfileTab}
-            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} goodTitles={goodTitles} onSaved={patchProfile}
+            seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} languageExclusions={languageExclusions} goodTitles={goodTitles} onSaved={patchProfile}
             onDeleted={() => {
               showTab('jobs');
               void reload();
