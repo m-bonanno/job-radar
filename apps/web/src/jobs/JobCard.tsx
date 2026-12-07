@@ -223,7 +223,7 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           </p>
         )}
 
-        <JobFactLine m={m} />
+        <JobFactLine m={m} minNet={profile.minNetMonthly} />
 
         {m.userState === 'applied' && (
           <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}

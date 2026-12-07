@@ -106,6 +106,8 @@ export interface ArchiveQuery {
   offset: number;
   /** 0: only the counts */
   limit: number;
+  /** The profile's «Netto minimo» (#266): in «Più adatti prima», the postings that write less go after the others */
+  minNet?: number;
 }
 
 // The UI's orders: "Più adatti prima" (scored by score, then waiting, then the rest; same score: the posting
@@ -115,6 +117,8 @@ export interface ArchiveQuery {
 const BY_SCORE = `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) WHEN 'pending' THEN 500 ELSE 0 END DESC,
           jr_named(j.title, j.company, j.facts) DESC, j.first_seen_at DESC, m.job_id`;
 const PAY_RANK = 'jr_pay_rank(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time)';
+/** 1 when the posting's written pay leaves less than the profile's «Netto minimo» (the parameter), as the web's list */
+const UNDER_MIN_NET = 'jr_under_min_net(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time, ?)';
 const ARCHIVE_ORDER: Record<ListSort, string> = {
   score: BY_SCORE,
   recent: 'COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id',
@@ -177,9 +181,11 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
   const { n: total, ...quickCounts } = db.prepare(`SELECT ${count(listed)} AS n, ${sums} ${from} WHERE ${filtered}`)
     .get(...params) as { n: number } & Record<QuickFilter, number>;
   // The page's ids first (a narrow sort), then their whole rows
+  const floor = q.sort === 'score' && q.minNet ? q.minNet : null;
+  const order = `${floor ? `${UNDER_MIN_NET}, ` : ''}${ARCHIVE_ORDER[q.sort]}`;
   const ids = q.limit > 0
-    ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} AND ${listed} ORDER BY ${ARCHIVE_ORDER[q.sort]} LIMIT ? OFFSET ?`)
-      .all(...params, q.limit, q.offset) as { job_id: string }[]).map((r) => r.job_id)
+    ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} AND ${listed} ORDER BY ${order} LIMIT ? OFFSET ?`)
+      .all(...params, ...(floor ? [floor] : []), q.limit, q.offset) as { job_id: string }[]).map((r) => r.job_id)
     : [];
   const views = new Map(ids.length
     ? selectViews('m.profile_id = ? AND m.job_id IN (SELECT value FROM json_each(?))', '', [profileId, JSON.stringify(ids)])

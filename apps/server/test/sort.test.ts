@@ -52,6 +52,14 @@ describe('the archive orders', () => {
       // A page is a slice of the same order
       assert.deepEqual([...page(sort, 0, 4), ...page(sort, 4, 4), ...page(sort, 8, 4)].map((m) => m.jobId), server, `${sort} by pages`);
     }
+    // «Netto minimo» (#266): the postings that write less go after the others in «Più adatti prima», in SQL as in the browser
+    for (const minNet of [1300, 2000]) {
+      const server = db.listArchive(P, { bucket: 'hidden', sort: 'score', offset: 0, limit: 100, minNet }).matches.map((m) => m.jobId);
+      const browser = filterMatches(everything, filters({ bucket: 'hidden', sort: 'score', minNet })).list.map((m) => m.jobId);
+      assert.deepEqual(server, browser, `minNet ${minNet}`);
+      // At 2.000 € the two «RAL 30k» go after the others (about 1.700 € a month in hand)
+      if (minNet === 2000) assert.notDeepEqual(server, page('score').map((m) => m.jobId), 'minNet 2000 moves some');
+    }
     // Sanity: the first and the last of each order are the ones expected
     const byPay = page('pay');
     assert.equal(byPay[0]!.salary, 'RAL 38k');

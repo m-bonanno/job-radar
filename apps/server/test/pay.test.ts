@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { netYearly, normalizeLevel, parsePay, payView } from '../../../shared/pay.ts';
+import { belowMinimum, netYearly, normalizeLevel, parsePay, payView, writtenNetMonthly } from '../../../shared/pay.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 
 const facts = (f: Partial<JobFacts>): JobFacts => ({
@@ -123,5 +123,69 @@ describe('payView net estimate', () => {
   });
   it('warns when a monthly figure may be net already', () => {
     assert.match(payView({ salary: '1.200 - 1.600 €/mese', facts: null, roles: [] })!.netDetail!, /se le cifre dell'annuncio sono lorde/);
+  });
+});
+
+describe('belowMinimum (#266)', () => {
+  const job = (salary: string | null, f: Partial<JobFacts> = {}, roles: string[] = []) => ({ salary, facts: facts(f), roles });
+
+  it('flags a gross monthly pay under the stated CCNL level, saying the minimum and where it comes from', () => {
+    const why = belowMinimum(job('1.000 € lordi al mese', { ccnl: 'CCNL Commercio', level: '4' }));
+    assert.match(why ?? '', /^Paga sotto il minimo del contratto: l'annuncio offre 1\.000 € lordi al mese, ma il minimo del CCNL Commercio, 4° livello, è /);
+    assert.match(why ?? '', /a tempo pieno \(tabelle da .+\)\. Il CCNL è il contratto nazionale/);
+    assert.equal(payView(job('1.000 € lordi al mese', { ccnl: 'CCNL Commercio', level: '4' }))?.belowMinimum, why);
+  });
+
+  it('takes the lowest level when the posting names none, so a doubt never flags', () => {
+    // 1.500 gross is under the 4th level but over the lowest one (the 7th) of Commercio
+    assert.equal(belowMinimum(job('1.500 € lordi al mese', { ccnl: 'Commercio' })), undefined);
+    assert.match(belowMinimum(job('1.000 € lordi al mese', { ccnl: 'Commercio' })) ?? '', /7° livello, il più basso/);
+  });
+
+  it('without a named CCNL, uses the one usual for the role and says it is probable', () => {
+    const why = belowMinimum(job('6 €/ora', {}, ['Cameriere/a']));
+    assert.match(why ?? '', /^Probabilmente paga sotto il minimo del contratto: l'annuncio offre 6 € all'ora, ma il minimo del CCNL Pubblici esercizi \(quello usato di solito per cameriere\/a\)/);
+    // A role with no usual contract: nothing to compare with
+    assert.equal(belowMinimum(job('6 €/ora', {}, ['Sviluppatore/trice'])), undefined);
+  });
+
+  it('flags a figure that may be net only when it is under even the take-home of the minimum', () => {
+    // About 1.300 net is above the take-home of Commercio's lowest level, below its gross
+    assert.equal(belowMinimum(job('1.300 € al mese', { ccnl: 'Commercio' })), undefined);
+    assert.notEqual(belowMinimum(job('1.300 € lordi al mese', { ccnl: 'Commercio' })), undefined);
+    assert.notEqual(belowMinimum(job('800 € al mese', { ccnl: 'Commercio' })), undefined);
+  });
+
+  it('scales the minimum to the weekly hours, and says nothing for a part-time without them', () => {
+    assert.equal(belowMinimum(job('800 € lordi al mese', { ccnl: 'Commercio', weeklyHours: 20 })), undefined);
+    assert.match(belowMinimum(job('500 € lordi al mese', { ccnl: 'Commercio', weeklyHours: 20 })) ?? '', /per 20 ore a settimana/);
+    assert.equal(belowMinimum({ ...job('500 € lordi al mese', { ccnl: 'Commercio' }), partTime: true }), undefined);
+  });
+
+  it('leaves out traineeships, apprenticeships, self-employment, unknown agreements and rounding', () => {
+    for (const contract of ['stage', 'apprendistato', 'partita-iva', 'collaborazione'] as const) {
+      assert.equal(belowMinimum(job('500 € al mese', { ccnl: 'Commercio', contract })), undefined, contract);
+    }
+    assert.equal(belowMinimum(job('500 € al mese', { ccnl: 'CCNL Chimico' })), undefined);
+    assert.equal(belowMinimum(job(null, { ccnl: 'Commercio' })), undefined);
+    // 1.400 against the lowest level's 1.420: within the margin
+    assert.equal(belowMinimum(job('1.400 € lordi al mese', { ccnl: 'Commercio', level: '7' })), undefined);
+  });
+});
+
+describe('writtenNetMonthly (#266)', () => {
+  it('reads a net figure as it is, a monthly one per month, a yearly one per payment', () => {
+    assert.equal(writtenNetMonthly({ salary: '1.200 - 1.400 € netti al mese', facts: null, roles: [] }), 1400);
+    assert.equal(writtenNetMonthly({ salary: '1.300 €', facts: null, roles: [] }), 1300);
+  });
+
+  it('turns a gross figure into its take-home, and has nothing without a written pay', () => {
+    const net = writtenNetMonthly({ salary: 'RAL 26.000', facts: null, roles: [] });
+    assert.equal(net, Math.round(netYearly(26_000) / 13));
+    assert.equal(writtenNetMonthly({ salary: null, facts: null, roles: ['Segretario/a'] }), null);
+  });
+
+  it('works out an hourly pay over the weekly hours', () => {
+    assert.equal(writtenNetMonthly({ salary: '10 € netti all\'ora', facts: facts({ weeklyHours: 20 }), roles: [] }), Math.round(10 * 20 * 52 / 12));
   });
 });

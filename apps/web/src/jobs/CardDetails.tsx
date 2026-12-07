@@ -124,7 +124,7 @@ export function CardDetails(props: {
 
       {/* The kind of job only means something when the profile looks for more than one */}
       <JobChips m={m} track={m.status === 'scored' && profile.tracks.length > 1 ? track ?? 'Altro' : undefined}
-        extra={[...deadlineFact(m, props.now), ...travelFacts(m, profile)]} />
+        extra={[...deadlineFact(m, props.now), ...travelFacts(m, profile)]} minNet={profile.minNetMonthly} />
 
       <SourceLine m={m} now={props.now} />
 

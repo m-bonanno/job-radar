@@ -257,6 +257,96 @@ export const payRank = (pay: Pick<PayView, 'ral'> | null): number | null => (pay
 /** The pay the posting writes (read by the AI, else the source's salary field), null when it doesn't */
 export const writtenPay = (job: Pick<PayInput, 'salary' | 'facts'>): PayAmount | null => job.facts?.pay ?? parsePay(job.salary);
 
+/** Contracts the CCNL minimum doesn't apply to as it is: a traineeship's allowance, an apprentice's share, self-employment */
+const NO_MINIMUM: readonly (ContractKind | null | undefined)[] = ['stage', 'apprendistato', 'collaborazione', 'partita-iva'];
+/** Below the minimum only by more than this: a posting rounding «1.400» against 1.420 isn't flagged */
+const MINIMUM_MARGIN = 0.97;
+/** Hours in a month at 40 a week: a cautious divisor (the agreements' own, 168 or 172, give a higher hourly minimum) */
+const HOURS_A_MONTH = (FULL_TIME_HOURS * 52) / 12;
+/** Working days in a month, the usual divisor for a daily pay */
+const DAYS_A_MONTH = 26;
+const CCNL_WORDS = 'Il CCNL è il contratto nazionale che fissa la paga minima di ogni livello: al colloquio chiedi quale '
+  + 'contratto e quale livello applicano.';
+
+/** The lowest level of a table: the minimum no employee under it is paid less than */
+function lowestLevel(levels: Record<string, number>): string {
+  return Object.entries(levels).sort((a, b) => a[1] - b[1])[0]![0];
+}
+
+/**
+ * Is the pay a posting writes below the national agreement's minimum (#266)? The agreement it names, else the one
+ * usually applied to its role; the level it names, else the lowest of that agreement, so that a doubt never flags.
+ * A figure not said to be net or gross is flagged only when it is below even the minimum's take-home. Not for
+ * traineeships, apprenticeships and self-employment, nor for a part-time whose hours aren't said
+ */
+export function belowMinimum(job: PayInput): string | undefined {
+  const pay = writtenPay(job);
+  const facts = job.facts;
+  if (!pay || NO_MINIMUM.includes(facts?.contract)) return undefined;
+  const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : null;
+  const partTime = job.partTime || (hours !== null && hours < FULL_TIME_HOURS) || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`);
+  if (partTime && !hours && pay.period !== 'hour') return undefined;
+
+  const stated = ccnlOf(facts?.ccnl);
+  if (!stated && facts?.ccnl) return undefined; // a contract we have no table for
+  const role = stated ? undefined : job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
+  const table = stated ?? (role ? CCNL.find((c) => c.default && c.roles[role]) : undefined);
+  if (!table) return undefined;
+  const step = currentStep(table);
+  const statedLevel = stated ? normalizeLevel(facts?.level) : null;
+  const level = statedLevel && step.levels[statedLevel] !== undefined ? statedLevel : lowestLevel(step.levels);
+  const monthly = step.levels[level]!;
+
+  const share = pay.period === 'hour' ? 1 : (hours ?? FULL_TIME_HOURS) / FULL_TIME_HOURS;
+  const perUnit: Record<PayPeriod, number> = {
+    year: monthly * table.payments * share, month: monthly * share, day: (monthly / DAYS_A_MONTH) * share, hour: monthly / HOURS_A_MONTH,
+  };
+  const gross = perUnit[pay.period];
+  const yearly = monthly * table.payments * share;
+  const net = gross * (netYearly(yearly) / yearly);
+  const limit = pay.net === false ? gross : net;
+  if (!(pay.max < limit * MINIMUM_MARGIN)) return undefined;
+
+  const unit = PER_PERIOD[pay.period];
+  const offered = `${range(pay.min, pay.max, euro)} €${pay.net === true ? ' netti' : pay.net === false ? ' lordi' : ''} ${unit}`;
+  const which = level === statedLevel ? levelName(level) : `${levelName(level)}, il più basso`;
+  const time = pay.period !== 'hour' && hours ? ` per ${hours} ore a settimana` : pay.period !== 'hour' ? ' a tempo pieno' : '';
+  const minimum = `${euro(gross)} € lordi ${unit}${time}${pay.net === false ? '' : `, circa ${euro(net)} € netti`}`;
+  return `${stated ? 'Paga sotto il minimo del contratto' : 'Probabilmente paga sotto il minimo del contratto'}: `
+    + `l'annuncio offre ${offered}, ma il minimo del CCNL ${table.name}${stated ? '' : ` (quello usato di solito per ${role!.toLowerCase()})`}, `
+    + `${which}, è ${minimum} (tabelle da ${step.label}). ${CCNL_WORDS}`;
+}
+
+/**
+ * The most a posting's written pay leaves in hand in a normal month, for the profile's «Netto minimo» (#266): null when
+ * it writes none. A figure not said to be net or gross is read as net, the higher reading: a posting never goes down
+ * the list on a guess
+ */
+export function writtenNetMonthly(job: PayInput): number | null {
+  const pay = writtenPay(job);
+  if (!pay) return null;
+  const facts = job.facts;
+  const payments = ccnlOf(facts?.ccnl)?.payments ?? DEFAULT_PAYMENTS;
+  const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : FULL_TIME_HOURS;
+  const monthly: Record<PayPeriod, number> = {
+    year: pay.max / payments, month: pay.max, day: pay.max * DAYS_A_MONTH * (hours / FULL_TIME_HOURS), hour: pay.max * hours * 52 / 12,
+  };
+  if (pay.net !== false) return Math.round(monthly[pay.period]);
+  const ral = pay.period === 'year' ? pay.max : pay.period === 'month' ? pay.max * payments : monthly[pay.period] * 12;
+  return Math.round(netYearly(ral, facts?.contract === 'apprendistato') / payments);
+}
+
+/**
+ * Below the profile's «Netto minimo» (#266): what the posting's written pay leaves in hand at most, when it is less;
+ * null when it isn't, or the posting writes no pay, or the profile has no minimum. Such postings go after the others
+ * in «Più adatti prima» (the web's list, listArchive) and say why on the card
+ */
+export function underMinNet(job: PayInput, minNet: number | null | undefined): number | null {
+  if (!minNet) return null;
+  const net = writtenNetMonthly(job);
+  return net !== null && net < minNet ? net : null;
+}
+
 /** What to show about pay for a job: the posting's figure, else a CCNL estimate, else null */
 export function payView(job: PayInput): PayView | null {
   const facts = job.facts;
@@ -267,7 +357,11 @@ export function payView(job: PayInput): PayView | null {
 
   const apprentice = facts?.contract === 'apprendistato';
   const pay = writtenPay(job);
-  if (pay) return withNet(postedPay(pay, payments, hours), payments, apprentice, pay.net === null && pay.period !== 'year');
+  if (pay) {
+    const view = withNet(postedPay(pay, payments, hours), payments, apprentice, pay.net === null && pay.period !== 'year');
+    const below = belowMinimum(job);
+    return below ? { ...view, belowMinimum: below } : view;
+  }
 
   // Estimate: the CCNL named in the posting (its stated level, else the role's usual one there),
   // else the contract usually applied to the role

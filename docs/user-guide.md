@@ -298,6 +298,15 @@ stars.
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay. Contract and
   hours follow it on the card; the collective agreement (CCNL), experience and perks read from the posting are in
   «Dettagli».
+- **Pay below the minimum** (#266): a written pay lower than the national agreement allows gets a red «sotto il
+  minimo» on the card, and «Dettagli» writes out why: what the posting offers, the CCNL, its level and its minimum
+  (scaled to the weekly hours), the tables' date, and a sentence on what a CCNL is. The CCNL and level are the
+  posting's; without a level, the lowest of that CCNL; without a CCNL, the one usual for the role, and then it says
+  «Probabilmente». So a doubt never flags: a figure not said to be gross is compared with the minimum's take-home,
+  a 3% margin covers rounding, and traineeships, apprenticeships, self-employment and a part-time without its hours
+  are left out. A written pay below the profile's «Netto minimo» gets an amber «sotto il tuo minimo», with both
+  figures in «Dettagli», and goes after the others in «Più adatti prima» (never hidden; the postings without a
+  written pay stay where they are).
 
 **The details** (one click away), in reading order: all the reasons, the facts (with the roles the AI matched, the
 last day to apply when the posting states one, whatever its tag says, the distance from home in words and the
@@ -402,7 +411,8 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
 - **Cosa cerchi**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both
   forms); the «Preferito» track gets a few points more at equal fit (said under the card's hint). «Togli» on a track
   with searches asks first, under it; it is final only once the profile is saved. Suggestions come from well-scored
-  postings and a curated list. «Turni e weekend» left unticked discards nothing: what doesn't suit goes in «Cosa ti
+  postings and a curated list. «Netto minimo al mese» (optional): written pay below it goes after the others, marked
+  «sotto il tuo minimo». «Turni e weekend» left unticked discards nothing: what doesn't suit goes in «Cosa ti
   interessa e cosa no» («niente domenica»).
 - **Parole da escludere**: words that send a posting to «Esclusi dal profilo», with common ones to tick in four
   groups («Vendita e provvigioni», «Soldi a carico tuo», «Contratti e requisiti», «Orari e altro») and how many

@@ -397,6 +397,9 @@ export function validateProfile(body: unknown, id: string): Profile | string {
         birthYear: int(body.birthYear, 'birthYear', { min: LIMITS.birthYear.min, max: maxBirthYear() }),
       }),
       ...(body.naspi === true && { naspi: true }),
+      ...(body.minNetMonthly != null && body.minNetMonthly !== '' && body.minNetMonthly !== 0 && {
+        minNetMonthly: int(body.minNetMonthly, 'minNetMonthly', LIMITS.minNetMonthly),
+      }),
       cvFiles: body.cvFiles.map(cvFile),
       notify: {
         telegram: bool(notify.telegram, 'notify.telegram'),

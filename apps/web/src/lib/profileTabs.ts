@@ -51,7 +51,7 @@ export function profileTabFromHash(hash: string): ProfileTab | undefined {
  * the ratings: no field of «AI e voti» waits for «Salva»)
  */
 const TAB_FIELDS: Record<ProfileTab, readonly (keyof Profile)[]> = {
-  cerca: ['tracks', 'shiftsOk', 'notes', 'exclude'],
+  cerca: ['tracks', 'shiftsOk', 'minNetMonthly', 'notes', 'exclude'],
   dove: ['home', 'location', 'travel', 'commute'],
   'chi-sei': ['name', 'birthYear', 'naspi'],
   avvisi: ['notify'],
