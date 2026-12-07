@@ -122,6 +122,7 @@ export const NUMBER_ROWS: {
   { label: 'Solo il paese', value: (n) => n.bySource.town, of: (n) => n.total },
   // Why only the town (#110): the employer, then the text not read yet
   { label: "agenzia, o l'azienda non è nominata", value: (n) => n.townWhy.noEmployer, of: (n) => n.bySource.town, sub: true },
+  { label: "pubblicato per un'azienda che non nomina", value: (n) => n.townWhy.forClient, of: (n) => n.bySource.town, sub: true },
   { label: 'azienda non ancora cercata sulla mappa', value: (n) => n.townWhy.notChecked, of: (n) => n.bySource.town, sub: true },
   { label: 'azienda non trovata sulla mappa', value: (n) => n.townWhy.notOnMap, of: (n) => n.bySource.town, sub: true },
   { label: 'azienda trovata, ma lontana dal posto dell\'annuncio', value: (n) => n.townWhy.other, of: (n) => n.bySource.town, sub: true },
@@ -165,7 +166,8 @@ export function numbersText(list: PlaceNumbers[]): string {
     lines.push(`- workplace: manual ${s.manual}, company ${s.company}, posting address ${s.posting}, branch ${s.branch}, `
       + `named place ${s.place}, town only ${s.town}`);
     const w = n.townWhy;
-    lines.push(`- town only, why: no employer or an agency ${w.noEmployer}, employer not looked up yet ${w.notChecked}, `
+    lines.push(`- town only, why: no employer or an agency ${w.noEmployer}, for an unnamed client ${w.forClient}, `
+      + `employer not looked up yet ${w.notChecked}, `
       + `not on the map ${w.notOnMap}, found but far ${w.other}; text not read for an address yet ${w.textUnread}; `
       + `by source: ${townSourcesText(w.sources, (id) => id) || 'none'}`);
     if (n.bus) {

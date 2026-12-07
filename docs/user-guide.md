@@ -669,7 +669,8 @@ Ko-fi open in the browser.
 **Stato → «Per chi segnala problemi: distanze e posizioni»**, closed until opened, counts, for each profile's scored postings from 50 that aren't hidden or expired (without any AI, its postings to see, saved or applied), as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
 OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town). Under «Solo il
-paese» it says why: an agency or no employer named, an employer not yet looked up on the map, not found there, or
+paese» it says why: an agency or no employer named, a posting published for a business it doesn't name, an employer
+not yet looked up on the map, not found there, or
 found far from the posting's place; how many texts the AI hasn't read yet for an address; and which job sources those
 postings come from. With timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo
 come via» means distances can be off by a few hundred metres (Profilo → «Correggi il punto di casa» fixes it), and

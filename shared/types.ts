@@ -1233,12 +1233,15 @@ export interface PlaceNumbers {
   /** Those with a distance, by where their workplace comes from */
   bySource: Record<PlaceSource, number>;
   /**
-   * Why «solo il paese» (#110), over the `bySource.town` postings. The employer, each posting counted once: not named
-   * or a staffing agency, named but not looked up on the map yet, looked up and not found, or found yet not used (far
-   * from the posting's area). Then, overlapping: the text the AI hasn't read for an address yet, and the job sources
+   * Why «solo il paese» (#110), over the `bySource.town` postings. The employer, each posting counted once: no company
+   * or a staffing agency; a company the AI read as publishing for a client it doesn't name (`employerOf`: no
+   * company_key, nothing to look up); an employer not looked up on the map yet; looked up and not found; or found yet
+   * not used (far from the posting's area). Then, overlapping: the text the AI hasn't read for an address yet, and the
+   * job sources
    */
   townWhy: {
     noEmployer: number;
+    forClient: number;
     notChecked: number;
     notOnMap: number;
     other: number;
