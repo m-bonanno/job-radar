@@ -5,25 +5,12 @@ import { mapsDirectionsUrl } from '../../../../shared/rules.ts';
 import type { InterviewPrep } from '../../../../shared/types.ts';
 import { api, type Match, type Profile, type RouteResult } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { printOnly } from '../components/printOnly.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { EARLY_MIN, tripAsk, whenText } from '../lib/interview.ts';
 import { hhmm } from '../lib/transit.ts';
 import { TripSection } from './Commute.tsx';
-
-/** Print this sheet only: everything else on the page is hidden while printing (app.css, «print-one») */
-function printOnly(el: HTMLElement | null): void {
-  if (!el) return;
-  const done = () => {
-    document.body.classList.remove('print-one');
-    el.classList.remove('print-this');
-    window.removeEventListener('afterprint', done);
-  };
-  document.body.classList.add('print-one');
-  el.classList.add('print-this');
-  window.addEventListener('afterprint', done);
-  window.print();
-}
 
 /**
  * «Preparati al colloquio» (#268), in «Dettagli» of a posting in Salvati or Candidature: when the interview is and

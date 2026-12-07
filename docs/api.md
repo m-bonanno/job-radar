@@ -71,6 +71,9 @@ not a public API and may change in any release. The tables below are **generated
 | `PUT /api/profiles/:id/taste` | — | `TasteSummary` | `Taste` | The summary as the user corrected it (every list empty: nothing learned) |
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
 | `GET /api/profiles/:id/has-from-cv` | — | — | `{ found: Requirement[] }` | «Suggerisci dal CV» in «Cosa hai»: the licences and certificates the CVs name, read with fixed rules (no AI) |
+| `GET /api/profiles/:id/cv-doc` | — | — | `{ doc: CvDoc \| null }` | «Il tuo CV» (#264): the CV as fields, null until saved once |
+| `PUT /api/profiles/:id/cv-doc` | — | `CvDoc` | `{ doc: CvDoc }` | Saved as sent (checked and trimmed: shared/cv.ts cleanCv) |
+| `POST /api/profiles/:id/cv-doc/from-cv` | — | — | `{ doc: CvDoc }` | «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) |
 | `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
 | `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed; or the household's key, when an admin lets the profile use it |
 | `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: its own key is deleted (the household's stays) |
@@ -91,6 +94,7 @@ not a public API and may change in any release. The tables below are **generated
 | `DELETE /api/matches/:profileId/:jobId/rating` | — | — | `Match` | The stars taken back (a hidden posting still counts as a weak low rating) |
 | `POST /api/matches/:profileId/:jobId/letter` | — | `LetterStyle` | `CoverLetter` | Written by the local AI (can take a minute) |
 | `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
+| `POST /api/matches/:profileId/:jobId/cv` | — | — | `CvForJob` | «CV per questo annuncio» (#264): the saved CV in the order the profile's AI picked for the posting, not saved |
 | `POST /api/matches/:profileId/:jobId/interview` | — | — | `InterviewPrep` | «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job |
 | `POST /api/matches/:profileId/:jobId/interview/telegram` | — | `when?: string` | `{ ok: true }` | «Preparati al colloquio» sent to the profile's Telegram chat; `when` as the person wrote it («martedì 9 alle 10:00») |
 | `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |

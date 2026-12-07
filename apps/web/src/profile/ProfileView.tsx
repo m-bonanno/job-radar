@@ -17,6 +17,7 @@ import { CommuteSettings } from './CommuteSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
 import { HomePoint } from './HomePoint.tsx';
 import { HasSettings } from './HasSettings.tsx';
+import { CvBuilder } from './CvBuilder.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
@@ -413,6 +414,16 @@ export function ProfileView(props: {
           setDraft((d) => ({ ...d, cvFiles: p.cvFiles }));
           setRescoreHint(true);
         }} />
+      </div>
+    ),
+    'il-tuo-cv': (
+      <div className="section" id="il-tuo-cv">
+        <h2>Il tuo CV</h2>
+        <p className="hint">
+          Il CV come campi da riempire, con due modelli da stampare o salvare in PDF. Puoi farlo compilare all&apos;AI dal CV
+          caricato e poi correggerlo. Si salva con «Salva il CV», a parte dal resto del profilo.
+        </p>
+        <CvBuilder profile={profile} />
       </div>
     ),
     'cosa-hai': (

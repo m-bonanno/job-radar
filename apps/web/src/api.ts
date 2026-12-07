@@ -1,6 +1,6 @@
 import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
 import type {
-  ArchiveBucket, CompanyRefreshScope, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
+  ArchiveBucket, CompanyRefreshScope, CvDoc, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
   TasteSummary, TransitDay, UserState,
 } from '../../../shared/types.ts';
 import type { CloudProvider, ProfileAiChoice } from '../../../shared/cloudAi.ts';
@@ -89,6 +89,10 @@ export const api = {
   /** Adds a posting by hand (text and/or link); answers with its card and what was checked */
   addJob: (id: string, body: ApiBody<'POST /api/profiles/:id/jobs'>) => call('POST /api/profiles/:id/jobs', { params: { id }, body }),
   /** Has the local AI write a cover letter for this job (can take a minute) */
+  cvDoc: (id: string) => call('GET /api/profiles/:id/cv-doc', { params: { id } }),
+  saveCvDoc: (id: string, body: CvDoc) => call('PUT /api/profiles/:id/cv-doc', { params: { id }, body }),
+  cvFromCv: (id: string) => call('POST /api/profiles/:id/cv-doc/from-cv', { params: { id } }),
+  cvForJob: (m: Match) => call('POST /api/matches/:profileId/:jobId/cv', { params: job(m) }),
   writeInterview: (m: Match) => call('POST /api/matches/:profileId/:jobId/interview', { params: job(m) }),
   sendInterview: (m: Match, when: string) =>
     call('POST /api/matches/:profileId/:jobId/interview/telegram', { params: job(m), body: { when } }),

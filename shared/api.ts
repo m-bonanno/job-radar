@@ -1,6 +1,6 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, DesktopFolder, InterviewPrep, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
+  CoverLetter, CvDoc, CvForJob, DesktopFolder, InterviewPrep, Household, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
@@ -53,6 +53,12 @@ export interface ApiRoutes {
   'DELETE /api/profiles/:id/taste': { reply: Taste };
   /** «Suggerisci dal CV» in «Cosa hai»: the licences and certificates the CVs name, read with fixed rules (no AI) */
   'GET /api/profiles/:id/has-from-cv': { reply: { found: Requirement[] } };
+  /** «Il tuo CV» (#264): the CV as fields, null until saved once */
+  'GET /api/profiles/:id/cv-doc': { reply: { doc: CvDoc | null } };
+  /** Saved as sent (checked and trimmed: shared/cv.ts cleanCv) */
+  'PUT /api/profiles/:id/cv-doc': { body: CvDoc; reply: { doc: CvDoc } };
+  /** «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) */
+  'POST /api/profiles/:id/cv-doc/from-cv': { reply: { doc: CvDoc } };
   /** «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) */
   'GET /api/profiles/:id/ai': { reply: ProfileAi };
   /**
@@ -102,6 +108,8 @@ export interface ApiRoutes {
   /** Written by the local AI (can take a minute) */
   'POST /api/matches/:profileId/:jobId/letter': { body: LetterStyle; reply: CoverLetter };
   'PUT /api/matches/:profileId/:jobId/letter': { body: Pick<CoverLetter, 'subject' | 'email' | 'message'>; reply: CoverLetter };
+  /** «CV per questo annuncio» (#264): the saved CV in the order the profile's AI picked for the posting, not saved */
+  'POST /api/matches/:profileId/:jobId/cv': { reply: CvForJob };
   /** «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job */
   'POST /api/matches/:profileId/:jobId/interview': { reply: InterviewPrep };
   /** «Preparati al colloquio» sent to the profile's Telegram chat; `when` as the person wrote it («martedì 9 alle 10:00») */

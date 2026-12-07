@@ -1,10 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
+import { cleanCv } from '../../../../shared/cv.ts';
 import { requirementInfo, requirementsOf } from '../../../../shared/requirements.ts';
+import { cvDocFromCv } from '../cvDoc.ts';
 import { checkCoords, CV_MAX_BYTES } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
-import { deleteProfileData, getSetting, resetMatches, setOwner, setSetting } from '../db.ts';
+import { cvDocOf, deleteProfileData, getSetting, saveCvDoc, resetMatches, setOwner, setSetting } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { homeCoords, locateHome, pinHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
@@ -139,6 +141,34 @@ export function profileRoutes(app: FastifyInstance): void {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
     return tasteView(profile.id);
+  });
+
+  // «Il tuo CV» (#264): the CV as fields, saved apart from the profile's «Salva»
+  app.get<ServerRoute<'GET /api/profiles/:id/cv-doc'>>('/api/profiles/:id/cv-doc', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    return { doc: cvDocOf(profile.id) };
+  });
+
+  app.put<ServerRoute<'PUT /api/profiles/:id/cv-doc'>>('/api/profiles/:id/cv-doc', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    const doc = { ...cleanCv(req.body), updatedAt: new Date().toISOString() };
+    saveCvDoc(profile.id, doc);
+    return { doc };
+  });
+
+  // «Compila dal CV» / «Riprendi i testi dal CV originale»: the profile's AI reads the uploaded CV into the fields
+  app.post<ServerRoute<'POST /api/profiles/:id/cv-doc/from-cv'>>('/api/profiles/:id/cv-doc/from-cv', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    if (!profile.cvFiles.length) return reply.code(400).send({ error: 'Carica prima un CV (PDF), qui sopra.' });
+    if (!(await aiReadyFor(profile.id))) return reply.code(503).send({ error: aiNotReady(profile.id, req.person?.role !== 'member') });
+    try {
+      return { doc: await withProfileLlm(profile.id, { priority: 'user' }, () => cvDocFromCv(profile, cvDocOf(profile.id))) };
+    } catch (err) {
+      return reply.code(502).send(failure("Non sono riuscito a leggere il CV nei campi: l'AI non ha risposto come doveva. Riprova tra poco.", err));
+    }
   });
 
   // «Suggerisci dal CV»: what the CVs say the person has, for them to tick in «Cosa hai» (never ticked by itself). The

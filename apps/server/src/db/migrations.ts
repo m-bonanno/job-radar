@@ -632,6 +632,20 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       addColumn(db, 'matches', 'interview', 'TEXT');
     },
   },
+  {
+    version: 25,
+    name: 'the CV as fields, one per profile',
+    up: (db) => {
+      // «Il tuo CV» (#264): JSON CvDoc, saved from Profilo → Chi sei; deleted with the profile (forgetProfileRows)
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS cv_docs (
+          profile_id TEXT PRIMARY KEY,
+          doc        TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

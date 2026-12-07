@@ -177,6 +177,78 @@ export interface InterviewPrep {
   updatedAt: string;
 }
 
+/** One line of the CV that can be left out of the PDF without deleting it (#264) */
+export interface CvPoint {
+  text: string;
+  hidden?: boolean;
+}
+
+export interface CvExperience {
+  /** Stable while editing and for «CV per questo annuncio»'s order */
+  id: string;
+  role: string;
+  employer: string;
+  place: string;
+  /** As the person writes it: «2021», «marzo 2021», «oggi» */
+  from: string;
+  to: string;
+  points: CvPoint[];
+  hidden?: boolean;
+}
+
+export interface CvSchool {
+  id: string;
+  title: string;
+  school: string;
+  place: string;
+  from: string;
+  to: string;
+  hidden?: boolean;
+}
+
+export interface CvLanguage {
+  name: string;
+  /** Free words or a CEFR level: «madrelingua», «B1», «scolastico» */
+  level: string;
+}
+
+/** «Il tuo CV» (#264): one column, or a side column with contacts, languages and certificates */
+export type CvTemplate = 'single' | 'sidebar';
+export type CvAccent = 'petrol' | 'blue' | 'green' | 'plum' | 'grey';
+
+/** The CV as fields, kept for the profile (cv_docs), made into a PDF on this computer */
+export interface CvDoc {
+  name: string;
+  /** Under the name: the work sought («Segretario/a, receptionist») */
+  headline: string;
+  email: string;
+  phone: string;
+  /** Town (and province), never the full address */
+  town: string;
+  /** A short presentation */
+  summary: string;
+  experiences: CvExperience[];
+  education: CvSchool[];
+  languages: CvLanguage[];
+  /** Licences and certificates */
+  certificates: CvPoint[];
+  /** «Disponibile da subito, anche nel weekend» */
+  availability: string;
+  /** The sentence on the GDPR that Italian CVs usually end with */
+  consent: boolean;
+  template: CvTemplate;
+  accent: CvAccent;
+  /** The headings' language */
+  lang: 'it' | 'en';
+  updatedAt: string;
+}
+
+/** «CV per questo annuncio»: the same fields, in the order the AI picked for the posting, and what moved */
+export interface CvForJob {
+  doc: CvDoc;
+  changes: string[];
+}
+
 /** A cover letter for one job, written by the local AI from the CV and the posting, editable */
 /** How the cover letter sounds and how long it is (chosen next to «Scrivi la lettera») */
 export interface LetterStyle {
