@@ -142,6 +142,7 @@ To change the schema, or to update stored rows once:
 | 24 | the questions for the interview the profile's AI wrote for a job |
 | 25 | the CV as fields, one per profile |
 | 26 | the address on the employer's own website, placed on the map |
+| 27 | where the source took a posting from |
 
 <!-- end generated:migrations -->
 
@@ -195,6 +196,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `open_checked_at` | TEXT | When freehire was last asked (or ClicLavoro Veneto's page last read) whether the posting is still open (at most once a day, only while it is in «Da vedere» or «Salvati»); null when never |
 | `open_listed_at` | TEXT | When this copy's source last said it still lists the posting (freehire shows it, ClicLavoro Veneto's page is still open, Adzuna's search by the exact title finds it, #240): «freehire lo mostrava ancora 2 h fa» in a card's «Dettagli». Kept when an answer concludes nothing; null when never |
 | `open_missing_at` | TEXT | Since when this copy's source no longer finds the posting (freehire's 404, Adzuna's search by the exact title with every result in hand): «Forse scaduto» on the card, unless another copy is still listed; never moves it to «Scaduti» by itself. Cleared when found again; null when never missing |
+| `via` | TEXT | Where the source took the posting from, as it names it (freehire's `source`: `teamtailor`, `whatjobs-it`); a site that only gathers others' postings gets a note on the card. Filled in by the daily check for postings found before it was kept |
 
 Indexes: `jobs_company` (company_norm, first_seen_at); `jobs_dedup` (dedup_key); `jobs_duplicate_of` (duplicate_of); `jobs_first_seen` (first_seen_at); `jobs_text_key` (text_key).
 

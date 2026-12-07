@@ -28,6 +28,13 @@ describe('freehireToRaw', () => {
     assert.equal(r?.fullText, true);
   });
 
+  it("keeps where freehire took the posting from, when it names it plainly", () => {
+    assert.equal(freehireToRaw(job({}))?.via, 'teamtailor');
+    assert.equal(freehireToRaw(job({ source: 'WhatJobs-IT ' }))?.via, 'whatjobs-it');
+    assert.equal(freehireToRaw(job({ source: undefined }))?.via, undefined);
+    assert.equal(freehireToRaw(job({ source: '<b>x</b>' }))?.via, undefined);
+  });
+
   it('keeps the plain text of the agent search as it is', () => {
     const text = 'Cerchiamo un/a impiegato/a.\n\n\n\nRequisiti:\n- diploma <3 anni di esperienza>  \n- Excel';
     const r = freehireToRaw(job({ description: text }));
@@ -82,5 +89,17 @@ describe('remote searches', () => {
   it('marks remote postings so the filters read them as remote', () => {
     assert.equal(asRemote(freehireToRaw(job({}))!).location, 'Da remoto · Milano, IT');
     assert.equal(asRemote(freehireToRaw(job({ location: '' }))!).location, 'Da remoto');
+  });
+});
+
+describe('the site a posting came through (#110 follow-up)', () => {
+  it('is stored with the posting, and filled in later for one found before', async () => {
+    const db = await import('../src/db.ts');
+    const r = freehireToRaw(job({ public_slug: 'via-1', source: 'whatjobs-it' }))!;
+    db.upsertJob(r);
+    assert.equal(db.getJob('freehire:via-1')?.via, 'whatjobs-it');
+    db.db.prepare("UPDATE jobs SET via = NULL WHERE id = 'freehire:via-1'").run();
+    db.upsertJob(r);
+    assert.equal(db.getJob('freehire:via-1')?.via, 'whatjobs-it');
   });
 });

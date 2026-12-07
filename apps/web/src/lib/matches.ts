@@ -3,6 +3,7 @@ import {
   showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
+import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
 import { payRank, underMinNet } from '../../../../shared/pay.ts';
 import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
@@ -483,3 +484,15 @@ export function foldPublishers(list: Match[], open: Set<string>): ListItem[] {
   return items;
 }
 
+
+/**
+ * A posting the source took from a site that only gathers other sites' postings (freehire's from WhatJobs): its link
+ * leads there, not to the employer, and the offer there may read differently or be gone. Null for any other posting.
+ */
+export function viaNote(m: Pick<Match, 'source' | 'via' | 'company'>): string | null {
+  const site = aggregatorOf(m.via);
+  if (!site) return null;
+  const source = SOURCE_LABEL[m.source] ?? m.source;
+  return `${source} l'ha preso da ${site}, un sito che raccoglie annunci di altri siti: «Apri annuncio» porta lì, dove `
+    + `l'offerta può essere scritta in un altro modo o non esserci più.${m.company ? ` Se non la trovi, cercala sul sito di ${m.company}.` : ''}`;
+}

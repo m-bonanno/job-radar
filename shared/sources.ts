@@ -30,6 +30,24 @@ export const SOURCES: Record<SourceId, SourceInfo> = {
   manual: { id: 'manual', label: 'Aggiunto da te' },
 };
 
+/**
+ * Job sites that only gather other sites' postings, by the name freehire gives its sources ("whatjobs-it"): a posting
+ * freehire took from one of them has no link to the original, and its link leads there, where the offer may read
+ * differently or be gone (#110 follow-up). Their names for people.
+ */
+const AGGREGATORS: Record<string, string> = {
+  whatjobs: 'WhatJobs', jooble: 'Jooble', careerjet: 'Careerjet', jobrapido: 'Jobrapido', talent: 'Talent.com', jobsora: 'Jobsora',
+  adzuna: 'Adzuna', indeed: 'Indeed', infojobs: 'InfoJobs', monster: 'Monster', glassdoor: 'Glassdoor', jobted: 'Jobted',
+  jobisjob: 'JobisJob', trovit: 'Trovit', simplyhired: 'SimplyHired', bebee: 'beBee', jobleads: 'JobLeads', jobbydoo: 'Jobbydoo',
+  helplavoro: 'Helplavoro', ziprecruiter: 'ZipRecruiter', jobijoba: 'Jobijoba', kitjob: 'Kitjob', jobatus: 'Jobatus',
+};
+
+/** The job site that only gathers postings a posting came through (`via`, as the source named it), else null */
+export function aggregatorOf(via: string | null | undefined): string | null {
+  const name = via?.toLowerCase().split(/[-_.]/)[0] ?? '';
+  return AGGREGATORS[name] ?? null;
+}
+
 /** Where a posting comes from, for people (cards, CSV) */
 export const SOURCE_LABEL: Record<string, string> = Object.fromEntries(Object.values(SOURCES).map((s) => [s.id, s.label]));
 

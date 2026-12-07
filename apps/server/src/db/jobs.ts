@@ -39,6 +39,7 @@ export interface JobRow {
   /** The last day to apply this copy's source states (YYYY-MM-DD), and when it says this copy closed (expiry.ts) */
   apply_by?: string | null;
   closed_at?: string | null;
+  via?: string | null;
 }
 
 /**
@@ -56,6 +57,7 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   if (existing) {
     // A last day to apply stated now, or moved (each copy keeps its own: expiry.ts reads them together)
     if (job.applyBy && job.applyBy !== existing.apply_by) db.prepare('UPDATE jobs SET apply_by = ? WHERE id = ?').run(job.applyBy, id);
+    if (job.via) setJobVia(id, job.via);
     if (!job.fullText || existing.full_text === 1) return { row: existing, isNew: false };
     const text = job.description?.trim() ?? '';
     const stored = (existing.description ?? '').trim().length;
@@ -104,9 +106,9 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
     job.location ?? null, job.description ?? null, job.url, job.postedAt ?? null, job.salary ?? null,
     job.contract ?? null, key, opening, twin?.id ?? null, now(),
   );
-  db.prepare('UPDATE jobs SET part_time = ?, full_text = ?, apply_by = ? WHERE id = ?')
+  db.prepare('UPDATE jobs SET part_time = ?, full_text = ?, apply_by = ?, via = ? WHERE id = ?')
     .run(isPartTime({ ...job, contract: job.contract ?? null, description: job.description ?? null }) ? 1 : 0, job.fullText ? 1 : 0,
-      job.applyBy ?? null, id);
+      job.applyBy ?? null, job.via ?? null, id);
   return { row: db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as unknown as JobRow, isNew: true, twinUpdated };
 }
 
@@ -128,6 +130,11 @@ export function nextJobWithoutFacts(version: number): JobRow | undefined {
        AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND m.status = 'scored')
      ORDER BY j.facts_at IS NOT NULL, j.first_seen_at DESC LIMIT 1`,
   ).get(version) as JobRow | undefined;
+}
+
+/** Where the source took the posting from, when it says (freehire's search, and its daily answer for older postings) */
+export function setJobVia(id: string, via: string): void {
+  db.prepare('UPDATE jobs SET via = ? WHERE id = ? AND via IS NOT ?').run(via, id, via);
 }
 
 export function setJobDescription(id: string, description: string): void {

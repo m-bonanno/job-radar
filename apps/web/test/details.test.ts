@@ -4,6 +4,8 @@ import { payView } from '../../../shared/pay.ts';
 import type { CoverLetter, JobFacts } from '../../../shared/types.ts';
 import { clipWords, payNote } from '../src/lib/format.ts';
 import { isDirty, syncLetter } from '../src/lib/letter.ts';
+import { viaNote } from '../src/lib/matches.ts';
+import { aggregatorOf } from '../../../shared/sources.ts';
 
 // The «Dettagli» panel of a card in the web UI (lib/letter.ts, lib/format.ts)
 
@@ -66,5 +68,20 @@ describe('payNote', () => {
   it('says nothing when the posting gives a yearly figure: the facts already show it', () => {
     assert.equal(payNote(view('26.000 - 30.000 € l\'anno')), null);
     assert.equal(payNote(null), null);
+  });
+});
+
+describe('a posting that came through a site gathering others (#110 follow-up)', () => {
+  it('says where the link leads and to look on the employer\'s own site', () => {
+    const note = viaNote({ source: 'freehire', via: 'whatjobs-it', company: 'Studio Esempio' });
+    assert.ok(note?.startsWith("freehire l'ha preso da WhatJobs"));
+    assert.ok(note?.endsWith('cercala sul sito di Studio Esempio.'));
+    assert.ok(!viaNote({ source: 'freehire', via: 'whatjobs-it', company: null })?.includes('cercala'));
+  });
+  it('says nothing for a careers page or an unknown origin', () => {
+    assert.equal(viaNote({ source: 'freehire', via: 'teamtailor', company: 'Atlas' }), null);
+    assert.equal(viaNote({ source: 'freehire', via: null, company: 'Atlas' }), null);
+    assert.equal(aggregatorOf('careerjet_it'), 'Careerjet');
+    assert.equal(aggregatorOf('workday'), null);
   });
 });

@@ -251,6 +251,11 @@ posting was opened from its card (then not a second time in Dettagli); an applic
 later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
 «Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
 
+**Postings that came through another site.** freehire also takes postings from sites that only gather other
+sites' postings, such as WhatJobs: then «Apri annuncio» leads there, not to the employer, and the offer there may
+read differently or be gone. «Dettagli» says so («Fonte: freehire, da WhatJobs») and suggests looking for it on the
+employer's own site.
+
 **Found by itself.** Job Radar asks freehire (and ClicLavoro Veneto, when on) once a day whether its postings still in «Da vedere» or «Salvati» are
 open, and moves to «Scaduti» the ones it says have closed; the card there reads «Chiuso il 3 dic». A posting of
 which only the beginning was saved («Qui c'è solo l'inizio») takes the whole text from that answer and gets its score
