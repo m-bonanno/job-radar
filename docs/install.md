@@ -114,6 +114,8 @@ stay a week among that run's artifacts.
   installer shows its progress; installed from the `.deb`, Linux asks for the password. If installing fails, the app
   starts again with the version it had; if the update can't be done, the page says why and links the releases: install
   the new download over the old one. The first desktop app, 0.53.0, has no button: install a newer one over it once.
+  An AppImage up to 0.59.0 installs the update but doesn't open again by itself (#258): open it again, it is already
+  the new version.
 - **Uninstalling:** on Windows from Settings → Apps; its uninstaller also removes the start-with-the-computer entry,
   and deletes the files above only if its «delete the application data» box is ticked. On a Mac (the app to the Bin)
   and on Linux (`sudo apt remove job-radar`, or deleting the AppImage), untick «Avvia con il computer» first; the
