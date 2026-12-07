@@ -246,7 +246,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `prompt_v` | INTEGER | Version of the scoring prompt (`PROMPT_VERSION`) the score came from |
 | `app_remind_after` | TEXT | «Ricordamelo più avanti» on a reminder: the next one goes out after this |
 | `notify_deferred` | INTEGER, not null, default 0 | 1: good enough for an alert but over the hourly cap, counted in the next «Altri N annunci» message |
-| `filter_kind` | TEXT | The rule that discarded it (`FilterKind`: `keyword`, `blocked-place`, `out-of-area`…) |
+| `filter_kind` | TEXT | The rule that discarded it (`FilterKind`: `keyword`, `blocked-place`, `out-of-area`, `language`…) |
 | `filter_value` | TEXT | The word or place that decided it |
 | `anonymous` | INTEGER, not null, default 0 | 1: the employer is left unnamed by a publisher that may not do so («Azienda non indicata», `judge.ts`) |
 | `bus_walk` | INTEGER, not null, default 0 | 1 when the minutes are on foot: walking all the way beats the buses |

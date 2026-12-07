@@ -126,6 +126,10 @@ sends it to the profile's company.
   minutes for Profilo, Impostazioni and Stato, and once an hour by the health loop, kept in memory only. Below about a
   week of use (`LOW_BALANCE`: 1 $ or 7 yuan) or finished, Stato lists it among the problems and the technical warnings
   chat is told once, until it is topped up. A finished credit stops the requests anyway (402, a key error above).
+- **Postings the AI never reads**: the profile's rules (`filters.ts`) run first, so a posting they leave out costs
+  nothing. Besides places and words, «Lingua degli annunci» (#260) leaves out the postings written in a language the
+  person doesn't read (`postingLanguage`: English, German, French or Spanish, told from the description's words),
+  which matters most for remote searches across Europe.
 
 ## What is judged
 

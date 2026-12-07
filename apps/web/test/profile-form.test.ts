@@ -7,7 +7,7 @@ import { EXCLUDE_GROUPS, EXCLUDE_PRESETS } from '../../../shared/suggestions.ts'
 import type { Profile } from '../../../shared/types.ts';
 import {
   barFocusAfter, channelInUse, commuteSummary, coveredBy, draftProblems, relearnOptions, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoreChoiceOf,
-  scoreWords, scoringChanged,
+  languageLabel, languagesSkipped, scoreWords, scoringChanged,
 } from '../src/lib/profileForm.ts';
 import type { ProfileTab } from '../src/lib/profileTabs.ts';
 
@@ -29,7 +29,7 @@ async function renderView(tab: ProfileTab, p: Partial<Profile> = {}, manage = tr
   const { ProfileView } = await import('../src/profile/ProfileView.tsx');
   const none = () => undefined;
   return load(renderToStaticMarkup(createElement(ProfileView, {
-    profile: profile(p), telegramConfigured: false, telegramToken: false, seenPlaces: [], exclusionCounts: {}, goodTitles: [],
+    profile: profile(p), telegramConfigured: false, telegramToken: false, seenPlaces: [], exclusionCounts: {}, languageExclusions: {}, goodTitles: [],
     onSaved: none, onDeleted: none, go: none, tasteVersion: 0, manage, tab, onTab: none,
   })));
 }
@@ -207,6 +207,31 @@ describe('«Cosa cerchi» (#248)', () => {
     assert.match(row.text(), /Già scartati da «provvigion…»/);
     // The «*» is taught where words are typed, not to everyone at the top
     assert.match($('.field').last().find('small.hint').text(), /^Con \* alla fine vale ogni finale/);
+  });
+});
+
+describe('«Lingua degli annunci» (#260)', () => {
+  it('leaves out the languages unticked, in their own order, and none by default', () => {
+    assert.deepEqual(languagesSkipped([], 'de', false), ['de']);
+    assert.deepEqual(languagesSkipped(['de'], 'en', false), ['en', 'de']);
+    assert.deepEqual(languagesSkipped(['en', 'de'], 'en', true), ['de']);
+    assert.deepEqual(languagesSkipped(['de'], 'de', true), []);
+    assert.equal(languageLabel('fr'), 'Francese');
+  });
+
+  it('shows every language ticked at first, Italian always, and what an unticked one has discarded', async () => {
+    let $ = await renderView('cerca');
+    const box = (name: string) => $('#escludi li').filter((_, li) => $(li).find('strong').text() === name).find('input');
+    assert.ok(['Italiano', 'Inglese', 'Tedesco', 'Francese', 'Spagnolo'].every((l) => box(l).is('[checked]')));
+    assert.ok(box('Italiano').is('[disabled]'));
+    $ = await renderView('cerca', { exclude: { keywords: [], languages: ['de'] } });
+    assert.ok(!box('Tedesco').is('[checked]'));
+    assert.ok(box('Inglese').is('[checked]'));
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { PostingLanguages } = await import('../src/profile/PostingLanguages.tsx');
+    const html = load(renderToStaticMarkup(createElement(PostingLanguages, { skipped: ['de'], counts: { de: 3, en: 2 }, onChange: () => undefined })));
+    assert.equal(html('.count').text(), 'ha scartato 3 annunci', 'only an unticked language counts what it left out');
   });
 });
 

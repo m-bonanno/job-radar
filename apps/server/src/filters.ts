@@ -1,3 +1,4 @@
+import { postingLanguage } from './postingLanguage.ts';
 import { normalize, STREET } from './text.ts';
 import type { Profile } from './types.ts';
 import type { FilterResult, RemoteArea } from '../../../shared/types.ts';
@@ -211,6 +212,10 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   for (const keyword of profile.exclude.keywords) {
     if (hasKeyword(text, keyword)) return { kind: 'keyword', value: keyword.replace(/\*$/, '') };
   }
+  // Written in a language the person doesn't read (#260). Italian, a mix and a text too short to tell always pass
+  const skipped = profile.exclude.languages ?? [];
+  const lang = skipped.length ? postingLanguage(job.description ?? null) : null;
+  if (lang && skipped.includes(lang)) return { kind: 'language', value: lang };
 
   if (!job.location) return null;
   const loc = normalize(job.location);

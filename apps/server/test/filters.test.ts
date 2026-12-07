@@ -75,6 +75,33 @@ describe('filterJob', () => {
   });
 });
 
+describe('the language a posting is written in (#260)', () => {
+  const german = 'Wir suchen eine Assistenz für unser Team. Sie haben Erfahrung mit Office und sind ein Organisationstalent. '
+    + 'Die Stelle ist in Vollzeit, mit flexiblen Arbeitszeiten und einem modernen Unternehmen, bei dem Sie wachsen.';
+  const italian = 'Cerchiamo un/a segretario/a per la nostra sede di Bologna. Esperienza di almeno due anni nella gestione '
+    + 'della posta e delle telefonate. Offriamo contratto a tempo indeterminato e un ambiente di lavoro sereno.';
+  const skipping = (languages: Profile['exclude']['languages']) => ({ ...profile, exclude: { ...profile.exclude, languages } });
+
+  it('leaves out a posting in a language the profile does not read, and says it in Italian', () => {
+    const f = filterRule(job({ location: 'Bologna', description: german }), skipping(['de']));
+    assert.deepEqual(f, { kind: 'language', value: 'de' });
+    assert.equal(filterText(f!), 'Scritto in tedesco');
+  });
+
+  it('keeps it with no rule, with other languages left out, and keeps Italian and short texts always', () => {
+    assert.equal(filterRule(job({ location: 'Bologna', description: german }), profile), null);
+    assert.equal(filterRule(job({ location: 'Bologna', description: german }), skipping(['en', 'fr'])), null);
+    assert.equal(filterRule(job({ location: 'Bologna', description: italian }), skipping(['en', 'de', 'fr', 'es'])), null);
+    assert.equal(filterRule(job({ location: 'Bologna', description: 'Sie und wir' }), skipping(['de'])), null);
+    assert.equal(filterRule(job({ location: 'Bologna' }), skipping(['de'])), null);
+  });
+
+  it('comes after the excluded words, which say more', () => {
+    const f = filterRule(job({ location: 'Bologna', description: `${german} Provvigioni.` }), skipping(['de']));
+    assert.equal(f?.kind, 'keyword');
+  });
+});
+
 describe('remote postings abroad', () => {
   const remote = (location: string, p: Profile = profile) => filterJob(job({ location }), p);
 

@@ -452,7 +452,12 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
 - **Parole da escludere**: words that send a posting to «Esclusi dal profilo», with common ones to tick in four
   groups («Vendita e provvigioni», «Soldi a carico tuo», «Contratti e requisiti», «Orari e altro») and how many
   postings each has discarded; one a broader word already covers says «Già scartati da «provvigion…»». «Altre parole»
-  takes any word (a trailing `*` matches any ending, «rappresentant*»).
+  takes any word (a trailing `*` matches any ending, «rappresentant*»). Under them, **Lingua degli annunci** (#260):
+  Italiano always ticked, then Inglese, Tedesco, Francese and Spagnolo, all ticked at first. A posting written in a
+  language left unticked goes to «Esclusi dal profilo» («Scritto in tedesco») before the AI reads it, so it costs no
+  time and, with the AI on the internet, no money; an unticked language says how many postings it has discarded. Job
+  Radar tells only these four apart, from the description's words: a posting in another language, in several, or too
+  short to tell always passes. On «Salva» the rule is applied again to the postings already found, as the words are.
 - **Casa** (in «Dove»): the home address (looked up once to find its position). When the lookup found only the
   street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
   a few hundred metres off. A home found before Job Radar kept the precision gets a note too («Non si sa se casa è

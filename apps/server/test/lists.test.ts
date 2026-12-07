@@ -144,7 +144,9 @@ describe('job lists past 1000 postings', () => {
     seed('words', { status: 'filtered', filter: { kind: 'keyword', value: 'Provvigion' }, location: 'Collealto (XX)', age: 50 });
     seed('words', { status: 'filtered', filter: { kind: 'out-of-area', value: 'Valfonda' }, location: 'Valfonda' });
     seed('words', { location: '' });
+    seed('words', { status: 'filtered', filter: { kind: 'language', value: 'de' }, location: 'Collealto' });
     assert.deepEqual(db.exclusionCounts('words'), { provvigion: 2 });
+    assert.deepEqual(db.languageExclusionCounts('words'), { de: 1 });
     assert.deepEqual(db.seenPlaces('words'), ['Collealto', 'Valfonda']);
   });
 });

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { CV_MAX_BYTES, maxBirthYear, PROFILE_LIMITS } from '../../../shared/rules.ts';
 import { addCv, createProfile, moveTown, validateProfile } from '../src/profiles.ts';
+import type { Profile } from '../../../shared/types.ts';
 
 const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 
@@ -10,6 +11,18 @@ describe('validateProfile', () => {
   it('accepts the example profile', () => {
     const p = validateProfile(example, 'example');
     assert.notEqual(typeof p, 'string', String(p));
+  });
+
+  it('keeps only the languages a posting can be told apart in, in their own order, and no rule for none (#260)', () => {
+    const langs = (languages: unknown) => {
+      const p = validateProfile({ ...example, exclude: { keywords: [], languages } }, 'x');
+      assert.notEqual(typeof p, 'string', String(p));
+      return (p as Profile).exclude;
+    };
+    assert.deepEqual(langs(['es', 'de', 'xx', 'it', 'de']), { keywords: [], languages: ['de', 'es'] });
+    assert.deepEqual(langs([]), { keywords: [] });
+    assert.deepEqual(langs(['it']), { keywords: [] });
+    assert.deepEqual(langs('de'), { keywords: [] });
   });
 
   it('rejects bad ids, missing tracks and CV paths outside private/', () => {

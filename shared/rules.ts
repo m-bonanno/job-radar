@@ -1,8 +1,8 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, Language, ListSort, Match, QuickFilter,
-  RatingReason, Shift, TransitDay,
+  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, Language, ListSort, Match,
+  PostingLanguage, QuickFilter, RatingReason, Shift, TransitDay,
 } from './types.ts';
 import { ALBO_AGENCIES } from './agencies.ts';
 import { LANGUAGE_NAME, LANGUAGES, writtenPay } from './pay.ts';
@@ -895,6 +895,9 @@ export function apprenticeshipProblem(profile: { birthYear?: number; naspi?: boo
 
 // ---- the rule filters -----------------------------------------------------------------------------
 
+/** The languages a posting can be told apart in (postingLanguage on the server), in the profile's order (#260) */
+export const POSTING_LANGUAGES: readonly PostingLanguage[] = ['en', 'de', 'fr', 'es'];
+
 const FILTER_TEXT: Record<FilterKind, (value: string) => string> = {
   'keyword': (word) => `Escluso: contiene «${word}»`,
   'blocked-place': (place) => `Zona esclusa: ${place}`,
@@ -903,6 +906,7 @@ const FILTER_TEXT: Record<FilterKind, (value: string) => string> = {
   'outside-remote-area': (country) => `Da remoto fuori dalla zona scelta: ${country}`,
   'not-remote': (location) => `Non da remoto: ${location}`,
   'out-of-area': (location) => `Fuori zona: ${location}`,
+  'language': (lang) => `Scritto in ${LANGUAGE_NAME[lang as Language] ?? lang}`,
 };
 
 /** Why a job was discarded, as the card shows it (the one place that words it) */

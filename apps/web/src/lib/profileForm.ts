@@ -2,9 +2,12 @@
 // working, and the plain words for the choices the cards show (the hours for the bus, which postings go to Telegram,
 // how often the AI learns from the ratings, an exclusion already covered). No DOM here: tested in Node (apps/web/test).
 
-import { isPrivateChat, RELEARN_EVERY, SCORE_GREAT, SCORE_LABEL, SCORE_OK, scoreLevel } from '../../../../shared/rules.ts';
+import { LANGUAGE_NAME } from '../../../../shared/pay.ts';
+import {
+  isPrivateChat, POSTING_LANGUAGES, RELEARN_EVERY, SCORE_GREAT, SCORE_LABEL, SCORE_OK, scoreLevel,
+} from '../../../../shared/rules.ts';
 import type { ExcludePreset } from '../../../../shared/suggestions.ts';
-import type { Commute, Profile, Shift, Shifts, WeekdayPeriod } from '../../../../shared/types.ts';
+import type { Commute, PostingLanguage, Profile, Shift, Shifts, WeekdayPeriod } from '../../../../shared/types.ts';
 
 /** Said on a card whose changes are saved as they are made, not by «Salva» in the bar at the bottom */
 export const SAVES_NOW = 'Si salva subito, senza «Salva».';
@@ -149,3 +152,14 @@ export function coveredBy(preset: ExcludePreset, words: readonly string[]): stri
   if (!within || words.some((w) => same(w, preset.word)) || !words.some((w) => same(w, within))) return undefined;
   return within.replace(/\*$/, '…');
 }
+
+/**
+ * «Lingua degli annunci» (#260): the languages left out once `lang` is ticked (read) or not, in their own order. Nothing
+ * left out is the default: every posting goes on to the AI
+ */
+export function languagesSkipped(skipped: readonly PostingLanguage[], lang: PostingLanguage, read: boolean): PostingLanguage[] {
+  return POSTING_LANGUAGES.filter((l) => (l === lang ? !read : skipped.includes(l)));
+}
+
+/** «Inglese», for the language's checkbox */
+export const languageLabel = (lang: PostingLanguage): string => LANGUAGE_NAME[lang].replace(/^./, (c) => c.toUpperCase());
