@@ -122,7 +122,7 @@ describe('the background loop for a profile with no AI', () => {
     const row = {
       title: 'Segretario/a', location: 'Borgonuovo', company: 'Studio Prova', company_key: 'studio prova|borgonuovo', work_lat: null,
       posting_checked_at: null, company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: 99, place_name: null,
-      branch_checked_at: null, branch_lookup_v: null,
+      branch_checked_at: null, branch_lookup_v: null, company_found: 0, site_url: null, site_addresses: null, company_site_checked: null,
     };
     assert.equal(needsLookup(row), true, 'with an AI: the address in the posting');
     assert.equal(needsLookup(row, false), false);

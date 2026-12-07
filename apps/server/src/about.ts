@@ -8,7 +8,7 @@ import { localDay, weekInMonth, weeklyShare } from './time.ts';
 import { readCapped, safeFetch } from './net.ts';
 import { askJson } from './scorer.ts';
 import { braveDue, braveKey } from './settings.ts';
-import { companyDomain, isNotCompanySite, titleMatches } from './site.ts';
+import { companyDomain, isNotCompanySite, siteAddresses, titleMatches } from './site.ts';
 
 export { companyDomain };
 
@@ -47,13 +47,19 @@ async function readSite(domain: string): Promise<CompanyInfo['site']> {
       }
       const $ = cheerio.load(await readCapped(res, 1_000_000));
       const meta = (name: string) => $(`meta[name="${name}"], meta[property="${name}"]`).attr('content')?.trim();
-      $('script, style, noscript, nav, header, footer, form, svg, iframe').remove();
+      $('script, style, noscript, svg, iframe').remove();
+      // The address is mostly in the footer, one line per element: read before the footer goes
+      $('br').replaceWith('\n');
+      $('p, li, div, span, h1, h2, h3, h4, h5, h6, tr, td, address, section, article').append('\n');
+      const addresses = siteAddresses($('body').text());
+      $('nav, header, footer, form').remove();
       const text = $('main').first().text() || $('body').text();
       return {
         url: res.url || url,
         title: clip($('title').first().text().trim(), 160) || undefined,
         description: clip(meta('description') ?? meta('og:description') ?? '', 400) || undefined,
         text: clip(text.replace(/\s+/g, ' ').trim(), 1500) || undefined,
+        addresses,
       };
     } catch {
       // not reachable this way: try the next
@@ -396,6 +402,16 @@ export async function addSite(info: CompanyInfo, domain: string): Promise<boolea
   info.site = site;
   delete info.summarized;
   return true;
+}
+
+/**
+ * A website read before its addresses were looked for (#110): read again once for them, the rest kept as it was (so
+ * the summary isn't made again). Not reachable now: no addresses, until the lookup expires and the site is read anew.
+ */
+export async function addSiteAddresses(info: CompanyInfo): Promise<void> {
+  if (!info.site || info.site.addresses) return;
+  const again = await readSite(new URL(info.site.url).hostname.replace(/^www\./, '')).catch(() => undefined);
+  info.site.addresses = again?.addresses ?? [];
 }
 
 /** The AI's one or two sentences, when there is something to sum up (left out if the AI is unavailable) */

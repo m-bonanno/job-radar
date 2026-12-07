@@ -91,7 +91,7 @@ describe("Stato's distances", () => {
     assert.equal(n.home, 'street');
     // No km: one never measured, and one to the centre of the home's own town near home
     assert.deepEqual([n.total, n.remote, n.noDistance, n.approximate], [7, 1, 2, 2]);
-    assert.deepEqual(n.bySource, { manual: 1, company: 1, posting: 1, branch: 0, place: 1, town: 3 });
+    assert.deepEqual(n.bySource, { manual: 1, company: 1, posting: 1, site: 0, branch: 0, place: 1, town: 3 });
     // No timetables: nothing said about the bus
     assert.equal(n.bus, null);
   });

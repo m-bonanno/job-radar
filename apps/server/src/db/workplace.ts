@@ -29,6 +29,14 @@ export interface WorkplaceRow {
   company_lon: number | null;
   company_lookup_v: number | null;
   company_checked_at: string | null;
+  /** The address on the employer's website, placed on the map (companies.site_*) */
+  company_site_address: string | null;
+  company_site_lat: number | null;
+  company_site_lon: number | null;
+  company_site_checked: string | null;
+  /** What the employer's website writes (company_info, JSON): its url, and its addresses (null: not looked for yet) */
+  site_url: string | null;
+  site_addresses: string | null;
   place_name: string | null;
   place_lat: number | null;
   place_lon: number | null;
@@ -52,12 +60,14 @@ const WORKPLACE_SELECT = `
   SELECT m.job_id, j.title, j.company, j.location, j.url, j.source, j.description, j.full_text, j.company_key, j.part_time,
          m.work_address, m.work_lat, m.work_lon, j.posting_address, j.posting_lat, j.posting_lon, j.posting_checked_at,
          c.found AS company_found, c.address AS company_address, c.lat AS company_lat, c.lon AS company_lon,
-         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, m.bus_minutes, m.bus_walk, m.bus_key, m.score,
+         c.lookup_v AS company_lookup_v, c.checked_at AS company_checked_at, c.site_address AS company_site_address,
+         c.site_lat AS company_site_lat, c.site_lon AS company_site_lon, c.site_checked AS company_site_checked,
+         json_extract(ci.info, '$.site.url') AS site_url, json_extract(ci.info, '$.site.addresses') AS site_addresses, m.bus_minutes, m.bus_walk, m.bus_key, m.score,
          j.place_name, j.place_lat, j.place_lon, j.branch_key, b.found AS branch_found, b.address AS branch_address,
          b.lat AS branch_lat, b.lon AS branch_lon, b.lookup_v AS branch_lookup_v, b.checked_at AS branch_checked_at,
          m.distance_km, m.distance_precise
   FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key
-  LEFT JOIN companies b ON b.key = j.branch_key`;
+  LEFT JOIN company_info ci ON ci.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key`;
 
 export function getWorkplaceRow(jobId: string, profileId: string): WorkplaceRow | undefined {
   return db.prepare(`${WORKPLACE_SELECT} WHERE m.job_id = ? AND m.profile_id = ?`).get(jobId, profileId) as WorkplaceRow | undefined;

@@ -285,7 +285,14 @@ export interface Notify {
 export interface CompanyInfo {
   checkedAt: string;
   /** Its own website, when the posting's contact email or a link names it */
-  site?: { url: string; title?: string; description?: string; text?: string };
+  site?: {
+    url: string; title?: string; description?: string; text?: string;
+    /**
+     * Street addresses its home page writes with postcode and town, as written (site.ts siteAddresses); absent: read
+     * before they were looked for (#110)
+     */
+    addresses?: string[];
+  };
   /** A website named by a posting that couldn't be read, and when: not tried again for a while */
   siteTried?: { domain: string; at: string };
   /** Its Italian Wikipedia page */
@@ -1099,7 +1106,7 @@ export interface TransitFeedsState {
 /** Where the workplace position comes from, most reliable first */
 /** How the workplace was found: typed by the user, the company on the map, written in the posting, the employer's
  * branch near the place the posting names (on the map), or only the area (that place's or the town's centre) */
-export type WorkplaceSource = 'manual' | 'company' | 'posting' | 'branch' | 'area';
+export type WorkplaceSource = 'manual' | 'company' | 'posting' | 'site' | 'branch' | 'area';
 
 export interface WalkLeg {
   kind: 'walk';

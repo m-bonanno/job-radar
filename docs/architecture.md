@@ -142,7 +142,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `workTags.ts` | A card's fixed tags (#212): how the job is done (the posting's facts, the source's «Da remoto»), Italy or abroad (from the place), the posting's language (from its words, as the SQL function `jr_lang`) |
 | `company.ts` | Company check: OpenStreetMap, its other postings, the branch near a named place |
 | `about.ts` | Who the employer is: website, Wikipedia, Brave, the AI's summary |
-| `site.ts` | The employer's own domain from the posting's email or links (no network) |
+| `site.ts` | The employer's own domain from the posting's email or links, and the addresses its home page writes (no network) |
 | `companyRefresh.ts` | Companies searched again on Brave from Impostazioni |
 | `albo.ts` | `npm run albo:update`: the dated snapshot of the ministry's Albo informatico in `shared/agencies.ts`, by hand |
 | `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates (how precise the lookup was, or a point placed by hand); distances |

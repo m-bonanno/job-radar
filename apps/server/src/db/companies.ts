@@ -17,6 +17,12 @@ export interface CompanyRow {
   lon: number | null;
   checked_at: string;
   lookup_v: number;
+  /** The address on its own website, placed on the map (null: none, or not found there) */
+  site_address: string | null;
+  site_lat: number | null;
+  site_lon: number | null;
+  /** The website's addresses (JSON) when they were last looked up on the map; null: never */
+  site_checked: string | null;
 }
 
 export function setJobCompanyKey(jobId: string, key: string | null): void {
@@ -32,13 +38,22 @@ export function getCompany(key: string): CompanyRow | undefined {
   return db.prepare('SELECT * FROM companies WHERE key = ?').get(key) as CompanyRow | undefined;
 }
 
-export function saveCompany(row: Omit<CompanyRow, 'checked_at' | 'lookup_v'>, lookupVersion: number): void {
+export function saveCompany(row: Omit<CompanyRow, 'checked_at' | 'lookup_v' | `site_${string}`>, lookupVersion: number): void {
   db.prepare(
     `INSERT INTO companies (key, found, osm_name, osm_type, address, lat, lon, checked_at, lookup_v) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (key) DO UPDATE SET found = excluded.found, osm_name = excluded.osm_name,
        osm_type = excluded.osm_type, address = excluded.address, lat = excluded.lat, lon = excluded.lon,
        checked_at = excluded.checked_at, lookup_v = excluded.lookup_v`,
   ).run(row.key, row.found, row.osm_name, row.osm_type, row.address, row.lat, row.lon, now(), lookupVersion);
+}
+
+/**
+ * The address on the employer's website placed on the map, or none (`coords` null), for the addresses `checked`
+ * (JSON, as company_info holds them): the next lookup waits until the website says something else
+ */
+export function setCompanySite(key: string, checked: string, address: string | null, coords: { lat: number; lon: number } | null): void {
+  db.prepare('UPDATE companies SET site_address = ?, site_lat = ?, site_lon = ?, site_checked = ? WHERE key = ?')
+    .run(coords ? address : null, coords?.lat ?? null, coords?.lon ?? null, checked, key);
 }
 
 /** Other postings by the same company seen in the last `days` days */

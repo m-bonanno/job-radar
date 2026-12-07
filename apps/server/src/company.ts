@@ -2,7 +2,7 @@ import { employerOf, isStaffingAgency, mayHideEmployer } from '../../../shared/r
 import { extractContacts } from '../../../shared/contacts.ts';
 import type { CompanyInfo, JobFacts } from '../../../shared/types.ts';
 import {
-  addSite, braveLeft, companyDomain, completeInfo, describeInfo, freeLookup, hasHeldResults, lookupCompanyInfo,
+  addSite, addSiteAddresses, braveLeft, companyDomain, completeInfo, describeInfo, freeLookup, hasHeldResults, lookupCompanyInfo,
   type AboutContext, type Employer,
 } from './about.ts';
 import { braveDue, braveKey } from './settings.ts';
@@ -264,6 +264,10 @@ async function companyInfo(company: string, job: JobRow, key: string, refresh = 
         if (await addSite(cached, domain)) delete cached.siteTried;
         // A site that can't be read is remembered, not asked again for every posting that names it
         else cached.siteTried = { domain, at: new Date().toISOString() };
+        saveCompanyInfo(key, cached);
+      }
+      if (cached.site && !cached.site.addresses) {
+        await addSiteAddresses(cached);
         saveCompanyInfo(key, cached);
       }
     } catch (err) {

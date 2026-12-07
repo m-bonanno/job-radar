@@ -18,7 +18,7 @@ const employerIn = (title: SQLOutputValue, company: SQLOutputValue, facts: SQLOu
 
 /**
  * Best known workplace of a match row: typed by the user, the company on the map (one place, not a staffing
- * agency), the posting, the employer's branch near the place the posting names, else the area. The match view and
+ * agency), the posting, the address on the employer's website, the employer's branch near the place the posting names, else the area. The match view and
  * jr_address work it out the same way (workplace.ts resolveWorkplace too).
  */
 export function workplaceOf(r: Record<string, unknown>): Pick<Match, 'workAddress' | 'workSource'> {
@@ -28,6 +28,10 @@ export function workplaceOf(r: Record<string, unknown>): Pick<Match, 'workAddres
     return { workAddress: r.company_address as string, workSource: 'company' };
   }
   if (r.posting_lat !== null && r.posting_lat !== undefined) return { workAddress: r.posting_address as string, workSource: 'posting' };
+  // Its own website's address, for an employer the map doesn't know (on the map as a chain, the site names its head office)
+  if (r.company_found === 0 && r.company_site_lat !== null && r.company_site_lat !== undefined && !agency) {
+    return { workAddress: r.company_site_address as string, workSource: 'site' };
+  }
   if (r.branch_found === 1 && r.branch_lat !== null && r.branch_lat !== undefined && !agency) {
     return { workAddress: r.branch_address as string, workSource: 'branch' };
   }
@@ -44,10 +48,10 @@ export function registerFunctions(db: DatabaseSync): void {
   db.function('jr_named', { deterministic: true }, (title, company, facts) => (namesEmployer(employerIn(title, company, facts)) ? 1 : 0));
   db.function('jr_address', { deterministic: true }, (
     work_lat, work_address, company_found, company_lat, company_address, company, posting_lat, posting_address,
-    branch_found, branch_lat, branch_address,
+    branch_found, branch_lat, branch_address, company_site_lat, company_site_address,
   ) => (hasAddress(workplaceOf({
     work_lat, work_address, company_found, company_lat, company_address, company, posting_lat, posting_address,
-    branch_found, branch_lat, branch_address,
+    branch_found, branch_lat, branch_address, company_site_lat, company_site_address,
   })) ? 1 : 0));
   // The language of a posting (#212), so a list carries two letters and not every description
   db.function('jr_lang', { deterministic: true }, (description) => postingLanguage(textOf(description)));

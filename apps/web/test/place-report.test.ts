@@ -25,7 +25,7 @@ const report = (r: Partial<PlaceReport> = {}, used: Partial<PlaceReport['used']>
 
 const numbers = (n: Partial<PlaceNumbers> = {}): PlaceNumbers => ({
   profileId: 'p', name: 'Alex Prova', home: 'street', total: 50, remote: 3, noDistance: 5, approximate: 20,
-  bySource: { manual: 1, company: 10, posting: 9, branch: 10, place: 8, town: 12 },
+  bySource: { manual: 1, company: 10, posting: 9, site: 0, branch: 10, place: 8, town: 12 },
   townWhy: { noEmployer: 6, forClient: 2, notChecked: 1, notOnMap: 3, other: 0, textUnread: 2, sources: { freehire: 4, jooble: 8 } },
   bus: { expected: 40, missing: 4, slowerThanWalking: 2, overAnHour: 1 }, ...n,
 });
@@ -109,7 +109,7 @@ describe("Stato's numbers", () => {
     assert.ok(!/Alex|Bea|Prova/.test(text), text);
     assert.match(text, /Profile 1 \(home point: street\): 50 postings, 3 remote left out/);
     assert.match(text, /- no km on the card: 5 \(10%\)/);
-    assert.match(text, /- workplace: manual 1, company 10, posting address 9, branch 10, named place 8, town only 12/);
+    assert.match(text, /- workplace: manual 1, company 10, posting address 9, company website 0, branch 10, named place 8, town only 12/);
     assert.match(text, /- bus: 40 expected, 4 missing \(10%\), 2 slower than walking \(5%\), 1 over an hour/);
     assert.match(text, /Profile 2 \(home point: pinned\)[\s\S]*- bus: not used/);
     assert.ok(text.includes('- town only, why: no employer or an agency 6, for an unnamed client 2, employer not looked up yet 1, not on the map 3, '

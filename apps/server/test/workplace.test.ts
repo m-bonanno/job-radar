@@ -9,7 +9,7 @@ import type { Profile } from '../src/types.ts';
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { EACH_MAX, expiredTrips, needsLookup, recomputeDistances, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
+const { EACH_MAX, expiredTrips, needsLookup, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
 const { addClient } = await import('../src/events.ts');
 const { branchSearchable, LOOKUP_VERSION, pickBranch, pickInTown } = await import('../src/company.ts');
 const db = await import('../src/db.ts');
@@ -18,7 +18,7 @@ const { siteTriedLately } = await import('../src/company.ts');
 const row = (r: Partial<Parameters<typeof needsLookup>[0]> = {}) => ({
   title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi|rho', work_lat: null,
   posting_checked_at: '2026-12-01T10:00:00Z', company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
-  branch_lookup_v: null, ...r,
+  branch_lookup_v: null, company_found: null, site_url: null, site_addresses: null, company_site_checked: null, ...r,
 });
 
 describe('the background workplace loop', () => {
@@ -49,6 +49,27 @@ describe('the background workplace loop', () => {
     assert.equal(needsLookup(row({ company_key: null })), false);
     assert.equal(needsLookup(row({ company: 'Adecco Italia' })), false);
     assert.equal(needsLookup(row({ company: null, company_key: null })), false);
+  });
+});
+
+describe("the address on the employer's website (#110)", () => {
+  const checked = { company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: LOOKUP_VERSION };
+  const addresses = JSON.stringify(['Via Roma 12, 20017 Rho']);
+  it('is looked for once for an employer the map does not know, and again only when the site says otherwise', () => {
+    assert.equal(sitePending(row({ ...checked, company_found: 0, site_url: 'https://rossi.it/', site_addresses: addresses })), true);
+    assert.equal(needsLookup(row({ ...checked, company_found: 0, site_url: 'https://rossi.it/', site_addresses: addresses })), true);
+    assert.equal(needsLookup(row({
+      ...checked, company_found: 0, site_url: 'https://rossi.it/', site_addresses: addresses, company_site_checked: addresses,
+    })), false);
+    assert.equal(sitePending(row({ ...checked, company_found: 0, site_url: 'https://rossi.it/', site_addresses: '[]' })), false);
+    // Read before its addresses were looked for: the website is read again once
+    assert.equal(sitePending(row({ ...checked, company_found: 0, site_url: 'https://rossi.it/', site_addresses: null })), true);
+  });
+  it('is not looked for when the map places the employer, nor for a chain, an agency or no website', () => {
+    assert.equal(sitePending(row({ ...checked, company_found: 1, site_url: 'https://rossi.it/', site_addresses: addresses })), false);
+    assert.equal(sitePending(row({ ...checked, company_found: null, site_url: 'https://rossi.it/', site_addresses: addresses })), false);
+    assert.equal(sitePending(row({ ...checked, company: 'Adecco Italia', company_found: 0, site_addresses: addresses })), false);
+    assert.equal(sitePending(row({ ...checked, company_found: 0 })), false);
   });
 });
 
@@ -206,6 +227,47 @@ describe("a chain's branch near the place the posting names", () => {
     assert.ok(branchSearchable('Bar Roma'));
     assert.equal(branchSearchable('Pizzeria Italia'), false);
     assert.equal(branchSearchable('MD'), false);
+  });
+});
+
+describe("the workplace at the address on the employer's website (#110)", () => {
+  // Invented: home, and the employer's address 2 km north, which the map doesn't know as a business
+  const home = { lat: 45.53, lon: 9.04 };
+  const profile = {
+    id: 'site', location: { searchWhere: 'Rho', radiusKm: 10 }, home: { address: 'Via Roma 1, Rho', ...home },
+  } as unknown as Profile;
+  const posting = (id: string, found: number) => {
+    const { row } = db.upsertJob({
+      source: 'jooble', sourceId: id, title: 'Impiegato/a amministrativo/a', company: `Studio ${id}`, location: 'Rho (MI)',
+      url: `https://example.com/${id}`,
+    });
+    db.createMatch(row.id, 'site', 'q', null);
+    const key = `studio ${id}|rho`;
+    db.saveCompany({ key, found, osm_name: null, osm_type: null, address: null, lat: null, lon: null }, LOOKUP_VERSION);
+    db.setJobCompanyKey(row.id, key);
+    db.setCompanySite(key, '["Via Verdi 3, 20017 Rho"]', 'Via Verdi 3, 20017 Rho', { lat: home.lat + 2 / 111.2, lon: home.lon });
+    return row.id;
+  };
+  it('is where the card measures from, precise, for an employer the map does not know', async () => {
+    const id = posting('site-1', 0);
+    const work = await resolveWorkplace(db.getWorkplaceRow(id, 'site')!, profile, false);
+    assert.deepEqual(work, { address: 'Via Verdi 3, 20017 Rho', source: 'site', approximate: false, lat: home.lat + 2 / 111.2, lon: home.lon });
+    await recomputeDistances(profile);
+    const after = db.getWorkplaceRow(id, 'site')!;
+    assert.deepEqual([after.distance_km, after.distance_precise], [2, 1]);
+    assert.equal(db.getMatch(id, 'site')?.workSource, 'site');
+  });
+  it("is not used for a chain the map knows: its website names the head office", async () => {
+    const id = posting('site-2', 1);
+    const work = await resolveWorkplace(db.getWorkplaceRow(id, 'site')!, profile, false);
+    assert.notEqual(work?.source, 'site');
+    assert.notEqual(db.getMatch(id, 'site')?.workSource, 'site');
+  });
+  it('none found on the map is stored too, and nothing is placed', () => {
+    const id = posting('site-3', 0);
+    db.setCompanySite('studio site-3|rho', '["Via Nessuna 1, 20017 Rho"]', 'Via Nessuna 1, 20017 Rho', null);
+    const r = db.getWorkplaceRow(id, 'site')!;
+    assert.deepEqual([r.company_site_address, r.company_site_lat, r.company_site_checked], [null, null, '["Via Nessuna 1, 20017 Rho"]']);
   });
 });
 

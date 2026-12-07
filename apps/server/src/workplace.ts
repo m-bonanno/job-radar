@@ -6,8 +6,8 @@ import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts'
 import { placesAround } from './areas.ts';
 import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
 import {
-  getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setDistance, setFullText, setJobPlace,
-  setPostingAddress, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
+  getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setCompanySite, setDistance,
+  setFullText, setJobPlace, setPostingAddress, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import {
@@ -32,9 +32,11 @@ import type { Profile } from './types.ts';
 //             staffing agencies: their office isn't the workplace);
 // 3. posting: an address written in the posting (its text, and the original page unless it is LinkedIn),
 //             picked by the LLM but kept only when it appears word for word in the text;
-// 4. branch:  the employer's shop on OpenStreetMap nearest the district or village the posting names
+// 4. site:    the address the employer's own website writes (its footer, with postcode and town), for an employer
+//             the map doesn't know (not a chain's: its site names the head office), placed on the map near the job;
+// 5. branch:  the employer's shop on OpenStreetMap nearest the district or village the posting names
 //             ("Punto vendita di Santa Giulia"), for a chain or a business the map doesn't place in the town;
-// 5. area:    the centre of that district or village, else of the job's town (approximate).
+// 6. area:    the centre of that district or village, else of the job's town (approximate).
 // Only workplace addresses, company names, place names and the job's own URL go out; the home position never does.
 
 export interface ResolvedWorkplace extends Workplace, Coords {}
@@ -187,6 +189,23 @@ export async function resolveWorkplace(
       approximate: !/\d/.test(row.posting_address), lat: row.posting_lat, lon: row.posting_lon,
     };
   }
+  // The address on the employer's own website, for an employer the map doesn't know. The company check above has
+  // placed it or not, and read its website again when that was read before its addresses were looked for.
+  if (lookups && row.company && !agency) row = getWorkplaceRow(row.job_id, profile.id) ?? row;
+  if (row.company && !agency && row.company_key && row.company_found === 0) {
+    if (lookups && sitePending(row) && row.site_addresses !== null) {
+      try {
+        await lookupSiteAddress(row, area, lookups);
+        row = getWorkplaceRow(row.job_id, profile.id) ?? row;
+      } catch (err) {
+        // Map down: tried again next time
+        log('[workplace] site address:', err instanceof Error ? err.message : err);
+      }
+    }
+    if (row.company_site_lat !== null && row.company_site_lon !== null) {
+      return { address: row.company_site_address, source: 'site', approximate: false, lat: row.company_site_lat, lon: row.company_site_lon };
+    }
+  }
   // The district or village the posting names: the employer's branch there, else its centre
   const place = await postingPlace(row, profile, Boolean(lookups));
   if (place) {
@@ -204,6 +223,35 @@ export async function resolveWorkplace(
   }
   if (area) return { address: row.location, source: 'area', approximate: true, ...area };
   return null;
+}
+
+/**
+ * Is the employer's website still to be looked at for an address? Read before its addresses were looked for (the
+ * company check reads it again once), or with addresses the map hasn't been asked for. Only for an employer the
+ * map doesn't know: one it knows is placed by the map, and a chain's site names its head office.
+ */
+export function sitePending(row: Pick<WorkplaceRow, 'company' | 'company_key' | 'company_found' | 'site_url' | 'site_addresses'
+  | 'company_site_checked'>): boolean {
+  if (!row.company || isStaffingAgency(row.company) || !row.company_key || row.company_found !== 0) return false;
+  if (row.site_url !== null && row.site_addresses === null) return true;
+  return row.site_addresses !== null && row.site_addresses !== '[]' && row.site_addresses !== row.company_site_checked;
+}
+
+/**
+ * The first address on the employer's website the map places near the job (geocodeWork: within 25 km of its town),
+ * stored on the employer; none found is stored too, so the map is asked again only when the website says otherwise
+ */
+async function lookupSiteAddress(row: WorkplaceRow, area: Coords | null, priority: MapPriority): Promise<void> {
+  const addresses = getCompanyInfo(row.company_key!)?.site?.addresses ?? [];
+  const checked = JSON.stringify(addresses);
+  for (const address of addresses) {
+    const coords = await geocodeWork(address, row, area, priority);
+    if (coords) {
+      log(`[workplace] ${row.company}: placed at the address on its website`);
+      return setCompanySite(row.company_key!, checked, address, coords);
+    }
+  }
+  setCompanySite(row.company_key!, checked, null, null);
 }
 
 /**
@@ -421,7 +469,8 @@ const triedKey = (profileId: string, jobId: string, ai: boolean) => `${profileId
  * employer without a key was never checked (scoring is what checks it otherwise): once.
  */
 export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at'
-  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'>, ai = true): boolean {
+  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v' | 'company_found' | 'site_url'
+  | 'site_addresses' | 'company_site_checked'>, ai = true): boolean {
   if (row.work_lat !== null || isRemote(row)) return false;
   const employer = row.company !== null && !isStaffingAgency(row.company);
   const companyPending = employer && row.company_key !== null
@@ -429,7 +478,7 @@ export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'comp
   const branchPending = employer && row.place_name !== null && branchSearchable(row.company!)
     && (row.branch_checked_at === null || (row.branch_lookup_v ?? 0) < LOOKUP_VERSION);
   const unchecked = !ai && employer && row.company_key === null;
-  return (ai && row.posting_checked_at === null) || unchecked || companyPending || branchPending;
+  return (ai && row.posting_checked_at === null) || unchecked || companyPending || sitePending(row) || branchPending;
 }
 
 /**
