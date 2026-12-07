@@ -15,6 +15,7 @@ import { offMessage, quietDayMessage, stoppedMessage } from './messages.ts';
 import { llmDownSince, sources } from './pipeline.ts';
 import { withoutAi } from './scorer.ts';
 import { followUpDays } from './applications.ts';
+import { aiSpendProblems, tellAiSpend } from './aiSpend.ts';
 import { listProfiles } from './profiles.ts';
 import { askBot, botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
 import { keyRefused, telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
@@ -215,6 +216,7 @@ export function currentProblems(now = Date.now(), setup: AiSetup | null = null):
     });
   }
   problems.push(...storageProblems(backupInfo(), freeBytes(), now));
+  problems.push(...aiSpendProblems(listProfiles(), new Date(now)));
   const behind = updateProblem(now);
   if (behind) problems.push(behind);
   if (telegramToken()) {
@@ -481,6 +483,7 @@ export function startHealth(): void {
       await checkTelegram();
       await tellOffPeriod();
       await sendWarnings();
+      await tellAiSpend(warnChat(), listProfiles());
       await tellStopped();
       await sendWeekly();
       await tellUpdate(warnChat());

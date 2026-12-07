@@ -187,3 +187,20 @@ export async function checkDeepSeekKey(key: string, model: string): Promise<stri
   if (!Array.isArray(data?.data)) throw new Error('DeepSeek: elenco dei modelli illeggibile');
   return data.data.some((m) => m.id === model) ? undefined : 'Questo modello non è disponibile con la tua chiave: scegline un altro';
 }
+
+type Balance = { is_available?: unknown; balance_infos?: { currency?: unknown; total_balance?: unknown }[] };
+
+/**
+ * The credit left on a key, from DeepSeek's own API (GET /user/balance, free): whether it still answers, and the
+ * amount in each currency the account holds. Errors come out as deepSeekError() says (a refused key: CloudKeyError)
+ */
+export async function deepSeekBalance(key: string): Promise<{ available: boolean; amounts: { currency: string; total: number }[] }> {
+  const res = await call('/user/balance', key, { method: 'GET' });
+  const data = await res.json().catch(() => undefined) as Balance | undefined;
+  if (typeof data?.is_available !== 'boolean' || !Array.isArray(data.balance_infos)) throw new Error('DeepSeek: credito illeggibile');
+  const amounts = data.balance_infos.flatMap((b) => {
+    const total = typeof b.total_balance === 'string' || typeof b.total_balance === 'number' ? Number(b.total_balance) : NaN;
+    return typeof b.currency === 'string' && /^[A-Z]{3}$/.test(b.currency) && Number.isFinite(total) ? [{ currency: b.currency, total }] : [];
+  });
+  return { available: data.is_available, amounts };
+}

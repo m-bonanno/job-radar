@@ -3,16 +3,18 @@ import {
   ageRange, formatKm, isExcerptText, JOB_ROLES, RATING_REASON_LABEL, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
 import { CloudBusyError, CloudChangedError, CloudKeyError, LlmTransientError } from './aiErrors.ts';
-import { askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
+import { askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, limitReached, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
 import { currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
 import { talksToTheRater } from './rater.ts';
+import { localDay } from './time.ts';
 import type { Profile, RatedPosting, Score, TastePrompt } from './types.ts';
 import { workModeOf } from './workTags.ts';
 import type { AiSetup, JobFacts, TravelMode } from '../../../shared/types.ts';
+import { nextMonthText } from '../../../shared/cloudAi.ts';
 import { FROM_SHIFTS, haveIt, REQUIREMENT_IDS, requirementInfo, type Requirement } from '../../../shared/requirements.ts';
 
 // Talks to llama.cpp's llama-server through its OpenAI-compatible API (other OpenAI-compatible servers, e.g. LM
@@ -509,7 +511,7 @@ export function withProfileLlm<T>(profileId: string, call: Omit<LlmCall, 'cloud'
   if (usesCloud(profileId) && !cloudReady(profileId)) {
     return Promise.reject(cloudBusy(profileId)
       ? new CloudBusyError(`${cloudCompany(profileId)} non risponde ora: riprovo tra qualche minuto`)
-      : new CloudKeyError("l'AI su internet di questo profilo non funziona ora: vedi Profilo"));
+      : new CloudKeyError(limitReached(profileId) ? limitText() : "l'AI su internet di questo profilo non funziona ora: vedi Profilo"));
   }
   return withLlm({ ...call, cloud: cloudRoute(profileId) }, fn);
 }
@@ -529,10 +531,13 @@ export const withoutAi = (profileIds: readonly string[], setup: AiSetup | null):
 /** Said when a profile's AI can't answer now (Italian): Stato is only for whoever manages Job Radar (`manage`) */
 export function aiNotReady(profileId: string, manage = true): string {
   if (!usesCloud(profileId)) return manage ? "L'AI non è pronta: controlla in Stato" : "L'AI non è pronta: riprova più tardi, o chiedi a chi gestisce Job Radar";
-  return cloudBusy(profileId)
-    ? `${cloudCompany(profileId)} non risponde ora: riprova tra qualche minuto`
-    : "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";
+  if (cloudBusy(profileId)) return `${cloudCompany(profileId)} non risponde ora: riprova tra qualche minuto`;
+  if (limitReached(profileId)) return `L'AI su internet di questo profilo ha raggiunto il limite di spesa del mese: riparte ${nextMonthText(localDay(new Date()))}`;
+  return "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";
 }
+
+/** Why a posting waits when its profile's AI on the internet reached the month's spending limit */
+const limitText = (): string => `limite di spesa del mese raggiunto per l'AI su internet: riparte ${nextMonthText(localDay(new Date()))}`;
 
 /** The requests made here go to an AI on the internet (a profile's, or the eval's) */
 export const onCloud = (): boolean => Boolean(llmCall.getStore()?.cloud ?? everyRequest);

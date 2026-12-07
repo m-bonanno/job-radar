@@ -117,7 +117,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/expiry.ts` | Whether postings are still open: the freehire, ClicLavoro Veneto and Adzuna postings to ask about, their answers (closed, still listed, no longer found), the move to «Scaduti» |
 | `db/users.ts` | The `users` and `sessions` tables, and whose each profile is (`profiles.user_id`) |
 | `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
-| `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted |
+| `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted; the household's keys and leaves; the monthly limits (`ai_limits`, `household_ai_grants.monthly_limit`) |
 | `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept, how often the scores agree with the stars |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
 | `db/functions.ts` | The list rules of `shared/rules.ts` as SQL functions, so the archive filters as the UI does (`jr_work`: «Come si lavora», «Paese», «Lingue», from the card's tags) |
@@ -128,9 +128,10 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
 | `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the profiles with none (`withoutAi`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
 | `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
-| `cloudAi.ts` | A profile's AI on the internet (Claude or DeepSeek): where its requests go, whether they can go now (paused after a key error), the calls and their cost |
+| `cloudAi.ts` | A profile's AI on the internet (Claude or DeepSeek): where its requests go, whether they can go now (paused after a key error, or at the monthly spending limit), the calls and their cost, DeepSeek's credit (read and kept in memory) |
+| `aiSpend.ts` | What the AI on the internet costs, told to whoever manages Job Radar: a profile at 80% of its monthly limit and at it, a DeepSeek key with little credit (Stato's problems, and the technical warnings chat once each) |
 | `claude.ts` | Claude through the official `@anthropic-ai/sdk`: the request (structured outputs, prompt cache, no reasoning pass where it can), its answer and errors, the key check |
-| `deepseek.ts` | DeepSeek through its OpenAI-format API with `fetch`: the request (JSON mode, the schema in the instructions, no reasoning pass), the answer checked against the schema, errors and retries, the key check |
+| `deepseek.ts` | DeepSeek through its OpenAI-format API with `fetch`: the request (JSON mode, the schema in the instructions, no reasoning pass), the answer checked against the schema, errors and retries, the key check, the credit left on a key |
 | `aiErrors.ts` | The AI's errors: passing (`LlmTransientError`) and the key's (`CloudKeyError`) |
 | `plainError.ts` | A failed action in plain words for the reply (`failure`, `telegramPlain`), the error as it came in `detail` |
 | `secretBox.ts` | Secrets sealed in the database (AES-256-GCM) by a key file in `private/` |
@@ -186,7 +187,7 @@ the demo on invented data.
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
 | `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useCloudAi` (whether a profile uses an AI on the internet, for the privacy hints), `useOnboarding` («Primi passi» of the profile on screen, each step done or not: the box, the guide and the header share it), `useMoreAfter` (a row of tabs that scrolls sideways fades at its end: the lists of Annunci, Profilo's tabs) |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards, «Ti piace?» stars and reasons, details, «Come arrivare», «Posizione sbagliata?», applications, letters, «Preparati al colloquio» (`InterviewPanel.tsx`, printable on its own), «CV per questo annuncio» (`CvForJobPanel.tsx`), adding a posting |
-| `profile/` | Profilo, in tabs (`ProfileTabs.tsx`; every panel stays mounted under one form, one shown): «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, «Cosa hai» (`HasSettings.tsx`), «Il tuo CV» (`CvBuilder.tsx`), Telegram (the one-time link to the bot, with its QR code: `TelegramLink.tsx`), which AI it uses |
+| `profile/` | Profilo, in tabs (`ProfileTabs.tsx`; every panel stays mounted under one form, one shown): «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, «Cosa hai» (`HasSettings.tsx`), «Il tuo CV» (`CvBuilder.tsx`), Telegram (the one-time link to the bot, with its QR code: `TelegramLink.tsx`), which AI it uses (`CloudAiSettings.tsx`, its monthly limit and DeepSeek's credit: `AiSpendLimit.tsx`) |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the account menu (the PIN, the theme, «Esci») |
 | `settings/` | Impostazioni, «Persone», «AI su internet» (the household's keys), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included), the AI model, and the updates button next to the logo (`UpdatesButton.tsx`: «Aggiornamenti» of Stato in a popover, #261) |
@@ -210,7 +211,7 @@ stubs the browser global it needs, and `tsx-loader.ts` renders a component to HT
 | `cv.ts` | «Il tuo CV» (#264): the fields checked and trimmed (`cleanCv`), the headings in Italian and English, the colours, and «CV per questo annuncio» applied as an order only (`cvInOrder`) |
 | `interview.ts` | «Preparati al colloquio» (#268): what to bring, from the papers everyone needs and what the posting asks |
 | `sources.ts` | Sources as people see them: names, the attribution their terms ask for |
-| `cloudAi.ts` | The models on the internet a profile can choose, their prices, the cost of tokens and the month's estimate |
+| `cloudAi.ts` | The models on the internet a profile can choose, their prices, the cost of tokens and the month's estimate; the monthly limit's bounds and DeepSeek's low credit |
 | `activity.ts` | The strip's line and Stato's lines |
 | `contacts.ts` | Emails and Italian phone numbers in a posting |
 | `suggestions.ts` | Curated suggestions for the profile forms |

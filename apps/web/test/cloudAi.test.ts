@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  cloudWhere, dollars, estimateNote, grantSaved, householdRemoveText, keyError, keyText, modelName, modelOptions, namesText,
-  ownerChangeWarning, ownerSaved, PROVIDER_CHOICE, usageLine,
+  balanceLine, cloudWhere, dollars, estimateNote, grantSaved, householdRemoveText, keyError, keyText, limitField, limitLine, limitNote,
+  modelName, modelOptions, namesText, ownerChangeWarning, ownerSaved, PROVIDER_CHOICE, typedLimit, usageLine,
 } from '../src/lib/cloudAi.ts';
 
 // «Quale AI usa» in Profilo, «AI su internet» in Stato and Impostazioni: the words and numbers shown. Invented keys only.
@@ -103,5 +103,42 @@ describe('the household\'s key, as Impostazioni says it', () => {
     // With a key for Claude and one for DeepSeek
     assert.match(grantSaved('Alex Prova', true, false, 2), /ora può scegliere le chiavi di casa/);
     assert.equal(grantSaved('Alex Prova', false, false, 2), 'Il profilo Alex Prova non può più usare le chiavi di casa.');
+  });
+});
+
+describe('the monthly spending limit and DeepSeek\'s credit, as Profilo and Stato say them', () => {
+  const own = { monthly: 5, from: 'own' as const, reached: false };
+
+  it('says the limit: none, how much of it is spent, or reached with the day the AI starts again', () => {
+    assert.equal(limitLine({ ...own, monthly: null }, 0), 'Nessun massimo di spesa al mese.');
+    assert.equal(limitLine({ ...own, monthly: null, from: 'household' }, 0), 'Chi gestisce Job Radar non ha messo un massimo di spesa al mese.');
+    assert.equal(limitLine(own, 1.2), 'Massimo 5,00 $ al mese: finora spesi 1,20 $.');
+    assert.equal(limitLine({ ...own, from: 'household' }, 1.2), 'Massimo 5,00 $ al mese, messo da chi gestisce Job Radar: finora spesi 1,20 $.');
+    assert.equal(limitLine({ ...own, reached: true }, 5.01, '2026-12-07'),
+      "Raggiunto il massimo del mese: spesi 5,01 $ su 5,00 $. I nuovi annunci aspettano: l'AI riparte il 1° gennaio, o prima se alzi il massimo.");
+    assert.match(limitLine({ ...own, from: 'household', reached: true }, 5, '2026-02-10'), /il 1° marzo, o prima se chi gestisce Job Radar alza il massimo/);
+  });
+
+  it('reads a limit as typed, with a comma or a dot; empty is none', () => {
+    assert.equal(typedLimit('5'), 5);
+    assert.equal(typedLimit(' 7,50 '), 7.5);
+    assert.equal(typedLimit('7.5 $'), 7.5);
+    assert.equal(typedLimit(''), null);
+    for (const bad of ['0', '-3', '1001', 'cinque', '7,555', '1.000,00']) assert.equal(typedLimit(bad), undefined, bad);
+    assert.equal(limitField(7.5), '7,50');
+    assert.equal(limitField(1000), '1000,00');
+    assert.equal(limitField(null), '');
+  });
+
+  it('says DeepSeek\'s credit, and when it is low or finished', () => {
+    const checkedAt = '2026-12-07T10:00:00Z';
+    assert.equal(balanceLine({ available: true, amounts: [{ currency: 'USD', total: 4.2 }], low: false, checkedAt }), 'Credito DeepSeek: 4,20 $.');
+    assert.match(balanceLine({ available: true, amounts: [{ currency: 'CNY', total: 3.5 }], low: true, checkedAt }), /3,50 yuan\. Sta per finire/);
+    assert.match(balanceLine({ available: false, amounts: [], low: true, checkedAt }), /^Credito DeepSeek finito \(nessun credito\)/);
+  });
+
+  it('says that the count is Job Radar\'s, and the cap each company has', () => {
+    assert.match(limitNote('anthropic'), /console di Anthropic/);
+    assert.match(limitNote('deepseek'), /si paga in anticipo/);
   });
 });

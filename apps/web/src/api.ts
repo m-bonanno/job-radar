@@ -121,12 +121,17 @@ export const api = {
   profileAi: (id: string) => call('GET /api/profiles/:id/ai', { params: { id } }),
   chooseCloudAi: (id: string, body: ProfileAiChoice) => call('PUT /api/profiles/:id/ai', { params: { id }, body }),
   useLocalAi: (id: string) => call('DELETE /api/profiles/:id/ai', { params: { id } }),
+  /** The monthly limit of the profile's own key, in dollars (null: none) */
+  setAiLimit: (id: string, monthly: number | null) => call('PUT /api/profiles/:id/ai/limit', { params: { id }, body: { monthly } }),
   /** Impostazioni → «AI su internet»: the household's keys, one for each company, and the profiles that may use them (admins) */
   householdAi: () => call('GET /api/household-ai'),
   saveHouseholdKey: (provider: CloudProvider, key: string) => call('PUT /api/household-ai', { body: { provider, key } }),
   removeHouseholdKey: (provider: CloudProvider) => call('DELETE /api/household-ai/:provider', { params: { provider } }),
   grantHouseholdKey: (profileId: string, granted: boolean) =>
     call('PUT /api/household-ai/profiles/:profileId', { params: { profileId }, body: { granted } }),
+  /** The monthly limit on a profile's use of the household's keys, in dollars (null: none) */
+  householdLimit: (profileId: string, monthlyLimit: number | null) =>
+    call('PUT /api/household-ai/profiles/:profileId', { params: { profileId }, body: { monthlyLimit } }),
   /** Date, stage and notes of an application */
   setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
     call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),

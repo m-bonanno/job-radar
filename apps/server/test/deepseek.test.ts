@@ -14,7 +14,9 @@ globalThis.fetch = (async (url: unknown) => {
   throw new Error(`no network in tests: ${String(url)}`);
 }) as typeof fetch;
 
-const { askDeepSeek, checkDeepSeekKey, deepseek, deepSeekRequest, fitsSchema, RETRY_WAITS_MS } = await import('../src/deepseek.ts');
+const { askDeepSeek, checkDeepSeekKey, deepseek, deepSeekBalance, deepSeekRequest, fitsSchema, RETRY_WAITS_MS } = await import('../src/deepseek.ts');
+const { balanceOf, readBalance } = await import('../src/cloudAi.ts');
+const { aiSpendProblems, balanceMessage } = await import('../src/aiSpend.ts');
 const { CloudBusyError, CloudKeyError, CloudRequestError } = await import('../src/aiErrors.ts');
 const { aiNotReady, askJson, withProfileLlm } = await import('../src/scorer.ts');
 const db = await import('../src/db.ts');
@@ -41,15 +43,18 @@ const completion = (content: string | null, finish = 'stop'): Reply =>
 const failure = (status: number, message = 'error'): Reply => ({ status, body: { error: { message, type: 'invalid_request_error' } } });
 const MODELS: Reply = { status: 200, body: { object: 'list', data: [{ id: 'deepseek-flash' }, { id: 'deepseek-v4-pro' }] } };
 
-/** A fake DeepSeek: `chat` answers each chat completion (the nth call), `models` the model list; calls and pauses recorded */
-function fakeDeepSeek(chat: (n: number) => Reply = () => completion('{"ok":true}'), models: () => Reply = () => MODELS) {
+/** The credit as GET /user/balance gives it: amounts as strings */
+const BALANCE: Reply = { status: 200, body: { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '4.20', granted_balance: '0.00', topped_up_balance: '4.20' }] } };
+
+/** A fake DeepSeek: `chat` answers each chat completion (the nth call), `models` the model list, `balance` the credit; calls and pauses recorded */
+function fakeDeepSeek(chat: (n: number) => Reply = () => completion('{"ok":true}'), models: () => Reply = () => MODELS, balance: () => Reply = () => BALANCE) {
   const seen = { calls: [] as { path: string; key: string; body: Record<string, unknown> | undefined }[], waits: [] as number[] };
   let chats = 0;
   deepseek.fetch = async (url, init) => {
     const path = url.replace('https://api.deepseek.com', '');
     const key = (init.headers as Record<string, string>).Authorization!.replace(/^Bearer /, '');
     seen.calls.push({ path, key, body: typeof init.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : undefined });
-    const reply = path === '/models' ? models() : chat(++chats);
+    const reply = path === '/models' ? models() : path === '/user/balance' ? balance() : chat(++chats);
     if (reply instanceof Error) throw reply;
     return new Response(typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body), { status: reply.status });
   };
@@ -181,7 +186,7 @@ describe('«Quale AI usa» in Profilo, with DeepSeek', async () => {
 
     const r = await ai({ provider: 'deepseek', model: 'deepseek-flash', key: KEY });
     assert.equal(r.statusCode, 200, r.body);
-    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'deepseek', model: 'deepseek-flash', keyFrom: 'own', keyHint: '…Wxyz', problem: null });
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'deepseek', model: 'deepseek-flash', keyFrom: 'own', keyHint: '…Wxyz', problem: null, limit: { monthly: null, from: 'own', reached: false }, balance: null });
     assert.deepEqual(seen.calls.map((c) => [c.path, c.key]), [['/models', KEY]]);
     assert.ok(!r.body.includes(KEY));
     assert.equal(open(db.profileAiRow(id)!.key_sealed), KEY);
@@ -238,7 +243,7 @@ describe('a household key for DeepSeek, next to Anthropic\'s (#187)', async () =
     const r = await household('PUT', { provider: 'deepseek', key: HOUSE_KEY });
     assert.equal(r.statusCode, 200, r.body);
     assert.ok(!r.body.includes(HOUSE_KEY));
-    assert.deepEqual(r.json<HouseholdAi>().keys, [{ provider: 'deepseek', keyHint: '…Casa', problem: null }]);
+    assert.deepEqual(r.json<HouseholdAi>().keys, [{ provider: 'deepseek', keyHint: '…Casa', problem: null, balance: null }]);
     assert.deepEqual(seen.calls.map((c) => [c.path, c.key]), [['/models', HOUSE_KEY]]);
     assert.equal(open(db.householdAiRow('deepseek')!.key_sealed), HOUSE_KEY);
   });
@@ -253,7 +258,7 @@ describe('a household key for DeepSeek, next to Anthropic\'s (#187)', async () =
     const seen = fakeDeepSeek();
     const r = await local({ method: 'PUT', url: `/api/profiles/${id}/ai`, payload: { provider: 'deepseek', model: 'deepseek-flash', household: true } });
     assert.equal(r.statusCode, 200, r.body);
-    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'deepseek', model: 'deepseek-flash', keyFrom: 'household', keyHint: '…Casa', problem: null });
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'deepseek', model: 'deepseek-flash', keyFrom: 'household', keyHint: '…Casa', problem: null, limit: { monthly: null, from: 'household', reached: false }, balance: null });
     assert.equal((await household('GET')).json<HouseholdAi>().profiles.find((p) => p.id === id)?.using, 'deepseek');
     await withProfileLlm(id, { priority: 'user' }, () => askJson('Istruzioni', 'Domanda', 'prova', SCHEMA));
     assert.deepEqual(seen.calls.filter((c) => c.path === '/chat/completions').map((c) => c.key), [HOUSE_KEY]);
@@ -288,5 +293,57 @@ describe('DeepSeek\'s price by the hour', () => {
     // 1,29 $ a month at the full price, 0,78 $ spread over the week's hours
     assert.equal(Math.round(monthlyEstimate('deepseek-flash') * 100), 78);
     assert.equal(Math.round(monthlyEstimate('deepseek-v4-pro') * 100), 307);
+  });
+});
+
+describe('DeepSeek\'s credit, from its own API', () => {
+  const LOW: Reply = { status: 200, body: { is_available: true, balance_infos: [{ currency: 'CNY', total_balance: '3.50' }] } };
+  const EMPTY: Reply = { status: 200, body: { is_available: false, balance_infos: [{ currency: 'USD', total_balance: '0.00' }] } };
+
+  it('reads whether the key still answers and the amount in each currency, with the same key', async () => {
+    const seen = fakeDeepSeek();
+    assert.deepEqual(await deepSeekBalance(KEY), { available: true, amounts: [{ currency: 'USD', total: 4.2 }] });
+    assert.deepEqual(seen.calls.map((c) => [c.path, c.key]), [['/user/balance', KEY]]);
+    fakeDeepSeek(undefined, undefined, () => failure(401, 'Authentication Fails'));
+    await assert.rejects(deepSeekBalance(KEY), CloudKeyError);
+    fakeDeepSeek(undefined, undefined, () => ({ status: 200, body: { balance: 4 } }));
+    await assert.rejects(deepSeekBalance(KEY), /illeggibile/);
+  });
+
+  it('is read at most once in the time given, and a failure keeps the one before', async () => {
+    const other = `sk-${'e'.repeat(28)}Efgh`;
+    let seen = fakeDeepSeek(undefined, undefined, () => LOW);
+    const at = Date.now();
+    await readBalance(other, 60_000, at);
+    assert.deepEqual(balanceOf(other), { ...balanceOf(other)!, available: true, amounts: [{ currency: 'CNY', total: 3.5 }], low: true });
+    await readBalance(other, 60_000, at + 30_000);
+    assert.equal(seen.calls.length, 1, 'still fresh');
+    seen = fakeDeepSeek(undefined, undefined, () => failure(500, 'down'));
+    await readBalance(other, 60_000, Date.now() + 120_000);
+    assert.equal(balanceOf(other)?.amounts[0]?.total, 3.5);
+    fakeDeepSeek(undefined, undefined, () => EMPTY);
+    await readBalance(other, 0);
+    assert.equal(balanceOf(other)?.low, true);
+    assert.equal(balanceOf(other)?.available, false);
+    assert.match(balanceMessage('di casa', '…Efgh', balanceOf(other)!), /Credito DeepSeek finito.*chiave di casa \(…Efgh\).*0,00 \$/s);
+  });
+
+  it('shows in Profilo for a profile that uses DeepSeek, and in Stato\'s problems when low', async () => {
+    const created = await local({ method: 'POST', url: '/api/profiles', payload: { name: 'Dani Prova', town: 'Borgo di Prova', queries: ['segretario'] } });
+    const id = created.json<Profile>().id;
+    const key = `sk-${'f'.repeat(28)}Ijkl`;
+    fakeDeepSeek();
+    assert.equal((await local({ method: 'PUT', url: `/api/profiles/${id}/ai`, payload: { provider: 'deepseek', model: 'deepseek-flash', key } })).statusCode, 200);
+    const view = (await local({ method: 'GET', url: `/api/profiles/${id}/ai` })).json<ProfileAi>();
+    assert.deepEqual(view.cloud?.balance && { ...view.cloud.balance, checkedAt: '' },
+      { available: true, amounts: [{ currency: 'USD', total: 4.2 }], low: false, checkedAt: '' });
+    const name = new Map([[id, 'Dani Prova']]);
+    assert.deepEqual(aiSpendProblems([{ id, name: 'Dani Prova' }]).filter((p) => p.key.startsWith('ai-balance')), []);
+    fakeDeepSeek(undefined, undefined, () => LOW);
+    await readBalance(key, 0);
+    const low = aiSpendProblems([...name].map(([pid, n]) => ({ id: pid, name: n }))).find((p) => p.key === 'ai-balance:…Ijkl');
+    assert.match(low?.text ?? '', /chiave di Dani Prova \(…Ijkl\) è quasi finito: restano 3,50 yuan/);
+    assert.equal(low?.telegram, false, 'told on Telegram once, apart');
+    await local({ method: 'DELETE', url: `/api/profiles/${id}/ai` });
   });
 });

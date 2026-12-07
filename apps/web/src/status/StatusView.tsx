@@ -1,4 +1,4 @@
-import { modelName, usageLine } from '../lib/cloudAi.ts';
+import { balanceLine, limitLine, modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
 import { activityLines, aiState } from '../../../../shared/activity.ts';
 import {
@@ -409,7 +409,9 @@ export function StatusView(props: {
                 <ul className="small">
                   {status.cloudAi.map((c) => (
                     <li key={c.profileId}>
-                      {c.name}: {modelName(c.model)}{c.household ? ', con la chiave di casa' : ''}. {usageLine(c.month, c.total)}
+                      {c.name}: {modelName(c.model)}{c.household ? ', con la chiave di casa' : ''}. {usageLine(c.month, c.total)}{' '}
+                      {c.limit.monthly !== null && <span className={c.limit.reached ? 'bad' : undefined}>{limitLine(c.limit, c.month.cost)}</span>}
+                      {c.balance && <> <span className={c.balance.low ? 'bad' : undefined}>{balanceLine(c.balance)}</span></>}
                     </li>
                   ))}
                 </ul>

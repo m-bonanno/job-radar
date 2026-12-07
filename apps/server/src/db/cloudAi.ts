@@ -131,3 +131,39 @@ export function setHouseholdGrant(profileId: string, granted: boolean): boolean 
   db.prepare('DELETE FROM household_ai_grants WHERE profile_id = ?').run(profileId);
   return Number(db.prepare("DELETE FROM profile_ai WHERE profile_id = ? AND key_from = 'household'").run(profileId).changes) > 0;
 }
+
+// ---- the monthly spending limits, in dollars --------------------------------------------------------------
+
+/** The limit an admin set on a profile's use of the household's key (null: none, or no leave) */
+export function householdLimit(profileId: string): number | null {
+  const row = db.prepare('SELECT monthly_limit FROM household_ai_grants WHERE profile_id = ?').get(profileId) as { monthly_limit: number | null } | undefined;
+  return row?.monthly_limit ?? null;
+}
+
+/** The limits an admin set, by profile (only the profiles with a leave and a limit) */
+export function householdLimits(): Map<string, number> {
+  const rows = db.prepare('SELECT profile_id, monthly_limit FROM household_ai_grants WHERE monthly_limit IS NOT NULL').all() as { profile_id: string; monthly_limit: number }[];
+  return new Map(rows.map((r) => [r.profile_id, r.monthly_limit]));
+}
+
+/** Set or remove (null) the limit on a profile's use of the household's key: only for a profile with the leave (false: none) */
+export function setHouseholdLimit(profileId: string, monthly: number | null): boolean {
+  return Number(db.prepare('UPDATE household_ai_grants SET monthly_limit = ? WHERE profile_id = ?').run(monthly, profileId).changes) > 0;
+}
+
+/** The limit a person set for their own key (null: none) */
+export function ownLimit(profileId: string): number | null {
+  const row = db.prepare('SELECT monthly FROM ai_limits WHERE profile_id = ?').get(profileId) as { monthly: number } | undefined;
+  return row?.monthly ?? null;
+}
+
+/** Set or remove (null) the limit of a profile's own key */
+export function setOwnLimit(profileId: string, monthly: number | null): void {
+  if (monthly === null) db.prepare('DELETE FROM ai_limits WHERE profile_id = ?').run(profileId);
+  else {
+    db.prepare(
+      `INSERT INTO ai_limits (profile_id, monthly, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (profile_id) DO UPDATE SET monthly = excluded.monthly, updated_at = excluded.updated_at`,
+    ).run(profileId, monthly, now());
+  }
+}

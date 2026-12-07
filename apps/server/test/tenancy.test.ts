@@ -92,6 +92,7 @@ const PROFILE_ROUTES: Record<string, (p: string, job: string) => { url: string; 
   'GET /api/profiles/:id/ai': (p) => ({ url: `/api/profiles/${p}/ai` }),
   'PUT /api/profiles/:id/ai': (p) => ({ url: `/api/profiles/${p}/ai`, body: { provider: 'anthropic', model: 'claude-haiku-5-5' } }),
   'DELETE /api/profiles/:id/ai': (p) => ({ url: `/api/profiles/${p}/ai` }),
+  'PUT /api/profiles/:id/ai/limit': (p) => ({ url: `/api/profiles/${p}/ai/limit`, body: { monthly: 5 } }),
   'GET /api/matches': (p) => ({ url: `/api/matches?profile=${p}` }),
   'GET /api/matches/archive': (p) => ({ url: `/api/matches/archive?profile=${p}&bucket=all` }),
   'GET /api/matches/:profileId/:jobId': (p, j) => ({ url: `/api/matches/${p}/${j}` }),

@@ -525,12 +525,17 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   characters. «Passa a DeepSeek…» (or «Passa a Claude…») changes AI, with a new key and the same warning. From then
   on the profile's new postings are judged by the AI chosen; «Rivaluta gli annunci» has the
   current ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
-  working it says so (in Stato too) and the profile's postings wait. «Torna all'AI di questo computer» deletes the
+  working it says so (in Stato too) and the profile's postings wait. With your own key, «Massimo al mese ($)» sets the
+  most it may cost in a month (empty: no limit; «Togli il massimo» removes it): at it the new postings wait until the
+  1st of the month, or until you raise it. It is Job Radar's own count from the list prices, so the note under it says
+  where the company's own cap is (Anthropic's console; DeepSeek is paid in advance). For DeepSeek it also shows the
+  credit left on the key, as DeepSeek says, and warns when it is about to finish. «Torna all'AI di questo computer» deletes the
   key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
   the key were the previous person's.
 - **The household's key**, for Claude or for DeepSeek: when an admin set one for the company chosen in Impostazioni →
   «AI su internet» and lets the profile use it, the form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
-  chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato. «Usa una chiave tua»
+  chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato; the monthly limit is
+  the admin's (shown, not changed, in Profilo). «Usa una chiave tua»
   and «Usa la chiave di casa» switch between the two: going to the household's deletes your own key from this
   computer (it asks first), so going back means pasting it again. «Torna all'AI di questo computer» leaves the
   household's key where it is.
@@ -634,7 +639,10 @@ them, «Quali profili possono usarla» (or «usarle») lists every profile by na
 uses) next to those that chose one; one leave covers both keys. Allowing a profile only offers the keys in its
 Profilo: each profile still chooses, and until then its CV stays on this computer. Unticking a profile that uses a
 key, or «Togli» on a key, puts the profiles that used it back on the AI on this computer (the confirmation names
-them). Each key says how its action went under it, the list of profiles under the list.
+them). Each allowed profile has its «Massimo al mese ($)», with what it spent this month: at it, its new postings
+wait until the 1st (empty: no limit). DeepSeek's key shows the credit left on it. Each key says how its action went
+under it, the list of profiles under the list. Whoever manages Job Radar is told in the technical warnings chat when a
+profile passes 80% of its limit and when it reaches it (once a month each), and when DeepSeek's credit is low.
 
 **Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where
 it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», and the error as it came folded under «Dettagli

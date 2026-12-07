@@ -143,6 +143,7 @@ To change the schema, or to update stored rows once:
 | 25 | the CV as fields, one per profile |
 | 26 | the address on the employer's own website, placed on the map |
 | 27 | where the source took a posting from |
+| 28 | a monthly spending limit for the AI on the internet |
 
 <!-- end generated:migrations -->
 
@@ -523,6 +524,7 @@ Taken away, a profile that used it goes back to the AI on this computer.
 |---|---|---|
 | `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | The profile allowed; deleted with it |
 | `granted_at` | TEXT, not null | When the admin allowed it |
+| `monthly_limit` | REAL | The most the profile's use of the household's keys may cost in a calendar month, in dollars as `ai_usage.cost` counts them (NULL: no limit); at it the profile's AI work waits until the 1st |
 
 ### `cv_docs`
 
@@ -531,5 +533,13 @@ Taken away, a profile that used it goes back to the AI on this computer.
 | `profile_id` | TEXT, primary key | The profile whose CV it is (#264); deleted with it (`forgetProfileRows`) |
 | `doc` | TEXT, not null | «Il tuo CV»: the CV as fields (JSON `CvDoc`: contacts, presentation, experiences and their points, education, languages, licences, availability, template, colour, headings' language), each part markable as left out of the PDF |
 | `updated_at` | TEXT, not null | When it was last saved |
+
+### `ai_limits`
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | The profile whose own key it limits; deleted with it, kept when the profile goes back to the local AI |
+| `monthly` | REAL, not null | The most its own key may cost in a calendar month, in dollars as `ai_usage.cost` counts them; at it the profile's AI work waits until the 1st |
+| `updated_at` | TEXT, not null | When the person last set it |
 
 <!-- end generated:schema -->

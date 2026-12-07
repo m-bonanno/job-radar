@@ -32,7 +32,12 @@ page in the same pull request.
   local AI deletes the profile's own key. Setting a household key (one for Anthropic, one for DeepSeek) sends nothing
   about any profile: only the profiles that choose it send their work, to that key's company. Removing it, or taking a profile's leave away, puts the profiles that used it back
   on the local AI, and so does giving a profile to another person or removing its person. Each company's own terms
-  say how long it keeps what it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's).
+  say how long it keeps what it receives. Each call is counted with its estimated cost in Profilo and Stato (where admins see every profile's),
+  and that count is what a monthly limit (set in Profilo for one's own key, by an admin for the household's) is
+  checked against: Anthropic is asked nothing about spending. For a DeepSeek key Job Radar also asks DeepSeek, with
+  the same key, for the **credit left** on it (`GET /user/balance`: nothing about any profile is sent), at most once
+  every 15 minutes while Profilo, Impostazioni or Stato show it and once an hour in the background; the answer is
+  kept only in memory.
 - **The home address** is looked up **once** on OpenStreetMap (Nominatim) when you enter it, to find its position;
   after that the address and its coordinates stay in the profile on the computer (and in its copies, `data/backups`),
   nothing more is sent, and distances and routes are computed here. Saving the profile again with the same address

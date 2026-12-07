@@ -24,6 +24,7 @@ type ClaudeClient = import('../src/claude.ts').ClaudeClient;
 const { CloudBusyError, CloudChangedError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
 const { BUSY_PAUSE_MS, cloudReady, cloudRoute, KEY_PAUSE_MS } = await import('../src/cloudAi.ts');
 const { aiNotReady, askJson, scoreJob, withLlm, withProfileLlm } = await import('../src/scorer.ts');
+const { aiSpendProblems, spendLevel, spendMessage } = await import('../src/aiSpend.ts');
 const db = await import('../src/db.ts');
 const { getProfile } = await import('../src/profiles.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -266,7 +267,7 @@ describe('«Quale AI usa» in Profilo', async () => {
     const r = await ai('PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: `  ${KEY}  ` });
     assert.equal(r.statusCode, 200);
     assert.ok(!r.body.includes(KEY));
-    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyFrom: 'own', keyHint: '…Wxyz', problem: null });
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyFrom: 'own', keyHint: '…Wxyz', problem: null, limit: { monthly: null, from: 'own', reached: false }, balance: null });
     const row = db.profileAiRow(id)!;
     assert.ok(!row.key_sealed.includes(KEY));
     assert.equal(open(row.key_sealed), KEY);
@@ -433,7 +434,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
   it('starts with none, and lists every profile by name, none allowed', async () => {
     const v = (await household('GET')).json<HouseholdAi>();
     assert.deepEqual(v.keys, []);
-    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: null });
+    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: null, monthlyLimit: null, spent: 0 });
   });
 
   it('is checked with Anthropic, kept sealed, and shown only by its last characters', async () => {
@@ -446,7 +447,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     const r = await household('PUT', { provider: 'anthropic', key: ` ${HOUSE_KEY} ` });
     assert.equal(r.statusCode, 200);
     assert.ok(!r.body.includes(HOUSE_KEY));
-    assert.deepEqual(r.json<HouseholdAi>().keys, [{ provider: 'anthropic', keyHint: '…Casa', problem: null }]);
+    assert.deepEqual(r.json<HouseholdAi>().keys, [{ provider: 'anthropic', keyHint: '…Casa', problem: null, balance: null }]);
     assert.ok(!db.householdAiRow('anthropic')!.key_sealed.includes(HOUSE_KEY));
     assert.equal(open(db.householdAiRow('anthropic')!.key_sealed), HOUSE_KEY);
     assert.deepEqual(seen.checked, ['Casa:claude-haiku-5-5', 'Casa:claude-haiku-5-5']);
@@ -470,7 +471,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     const { seen } = fakeClaude();
     const r = await useHousehold(bea);
     assert.equal(r.statusCode, 200);
-    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyFrom: 'household', keyHint: '…Casa', problem: null });
+    assert.deepEqual(r.json<ProfileAi>().cloud, { provider: 'anthropic', model: 'claude-haiku-5-5', keyFrom: 'household', keyHint: '…Casa', problem: null, limit: { monthly: null, from: 'household', reached: false }, balance: null });
     assert.equal(db.profileAiRow(bea)!.key_sealed, '', 'the profile keeps no copy of the household\'s key');
     await ask(bea);
     assert.deepEqual(seen.keys, [HOUSE_KEY]);
@@ -518,7 +519,7 @@ describe('the household\'s key (#133): set by an admin, for the profiles the adm
     await grant(cris, true);
     await ai(cris, 'PUT', { provider: 'anthropic', model: 'claude-haiku-5-5', key: OTHER_KEY });
     const v = await grant(bea, false);
-    assert.deepEqual(v.profiles.find((p) => p.id === bea), { id: bea, name: 'Bea Prova', granted: false, using: null });
+    assert.deepEqual({ ...v.profiles.find((p) => p.id === bea), spent: 0 }, { id: bea, name: 'Bea Prova', granted: false, using: null, monthlyLimit: null, spent: 0 });
     assert.equal(db.profileAiRow(bea), undefined);
     assert.equal(cloudRoute(bea), undefined);
     await grant(cris, false);
@@ -608,5 +609,93 @@ describe('the estimate shown before choosing', () => {
     assert.equal(Math.round(monthlyEstimate('claude-opus-5-5')), 20);
     assert.equal(Math.round(monthlyEstimate('claude-sonnet-5-5')), 10);
     assert.equal(Math.round(monthlyEstimate('claude-haiku-5-5') * 10) / 10, 0.5);
+  });
+});
+
+describe('the monthly spending limit: Job Radar\'s own count, from the tokens each answer reports', async () => {
+  const make = async (name: string) =>
+    (await local({ method: 'POST', url: '/api/profiles', payload: { name, town: 'Borgo di Prova', queries: ['segretario'] } })).json<Profile>().id;
+  const eli = await make('Eli Prova');
+  const fra = await make('Fra Prova');
+  const limit = (id: string, monthly: unknown) => local({ method: 'PUT', url: `/api/profiles/${id}/ai/limit`, payload: { monthly } });
+  const view = async (id: string) => (await local({ method: 'GET', url: `/api/profiles/${id}/ai` })).json<ProfileAi>();
+  const spend = (id: string, cost: number, at = new Date()) =>
+    db.addAiUsage(id, 'claude-haiku-5-5', { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, cost, at);
+  const ask = (id: string) => withProfileLlm(id, { priority: 'user' }, () => askJson('s', 'u', 'x', { type: 'object' }));
+
+  it('takes dollars, more than nothing and up to 1000, rounded to the cent; or none', async () => {
+    fakeClaude();
+    await local({ method: 'PUT', url: `/api/profiles/${eli}/ai`, payload: { provider: 'anthropic', model: 'claude-haiku-5-5', key: KEY } });
+    for (const bad of [0, -1, 1001, 'cinque', '5', undefined]) assert.equal((await limit(eli, bad)).statusCode, 400, String(bad));
+    const r = await limit(eli, 2.499);
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(r.json<ProfileAi>().cloud?.limit, { monthly: 2.5, from: 'own', reached: false });
+    assert.equal((await limit(eli, null)).json<ProfileAi>().cloud?.limit.monthly, null);
+  });
+
+  it('at the limit the profile\'s work waits, sending nothing, until the limit is raised', async () => {
+    const { seen } = fakeClaude();
+    await limit(eli, 1);
+    spend(eli, 1.2);
+    assert.equal(cloudReady(eli), false);
+    await assert.rejects(ask(eli), (err) => err instanceof CloudKeyError && /limite di spesa del mese/.test(err.message));
+    assert.equal(seen.requests.length, 0);
+    assert.match(aiNotReady(eli), /limite di spesa del mese: riparte il 1° /);
+    assert.equal((await view(eli)).cloud?.limit.reached, true);
+    const problem = aiSpendProblems([{ id: eli, name: 'Eli Prova' }]).find((p) => p.key === `ai-limit:${eli}`);
+    assert.match(problem?.text ?? '', /Eli Prova ha raggiunto il limite.*1,00 \$.*nel Profilo di Eli Prova/s);
+    await limit(eli, 5);
+    assert.equal(cloudReady(eli), true);
+    await ask(eli);
+    assert.equal(seen.requests.length, 1);
+  });
+
+  it('counts only this month: what was spent before doesn\'t', async () => {
+    const before = new Date();
+    before.setMonth(before.getMonth() - 2);
+    spend(eli, 50, before);
+    assert.equal(cloudReady(eli), true);
+    assert.ok((await view(eli)).usage.total.cost > 50);
+  });
+
+  it('the limit stays when the profile goes back to the AI on this computer', async () => {
+    await local({ method: 'DELETE', url: `/api/profiles/${eli}/ai` });
+    assert.equal(db.ownLimit(eli), 5);
+  });
+
+  it('with the household\'s key the admin\'s limit applies, set in Impostazioni, not the person\'s', async () => {
+    fakeClaude();
+    await local({ method: 'PUT', url: '/api/household-ai', payload: { provider: 'anthropic', key: `sk-ant-api03-${'h'.repeat(40)}Casa` } });
+    const set = (body: object) => local({ method: 'PUT', url: `/api/household-ai/profiles/${fra}`, payload: body });
+    const refused = await set({ monthlyLimit: 3 });
+    assert.equal(refused.statusCode, 400);
+    assert.match(refused.json<{ error: string }>().error, /Prima concedi/);
+    assert.equal((await set({ granted: true, monthlyLimit: 0 })).statusCode, 400);
+    assert.equal((await set({})).statusCode, 400);
+    const r = (await set({ granted: true, monthlyLimit: 0.5 })).json<HouseholdAi>();
+    assert.deepEqual(r.profiles.find((p) => p.id === fra), { id: fra, name: 'Fra Prova', granted: true, using: null, monthlyLimit: 0.5, spent: 0 });
+    await local({ method: 'PUT', url: `/api/profiles/${fra}/ai`, payload: { provider: 'anthropic', model: 'claude-haiku-5-5', household: true } });
+    // The person's own limit is for their own key
+    await limit(fra, 100);
+    assert.deepEqual((await view(fra)).cloud?.limit, { monthly: 0.5, from: 'household', reached: false });
+    spend(fra, 0.6);
+    assert.equal(cloudReady(fra), false);
+    assert.match(aiSpendProblems([{ id: fra, name: 'Fra Prova' }])[0]?.text ?? '', /in Impostazioni → «AI su internet»/);
+    // Raised by the admin, alone in the body
+    assert.equal((await set({ monthlyLimit: null })).json<HouseholdAi>().profiles.find((p) => p.id === fra)?.monthlyLimit, null);
+    assert.equal(cloudReady(fra), true);
+  });
+
+  it('warns at 80% and at the limit, saying where it is raised and when the AI starts again', () => {
+    assert.equal(spendLevel(0.79, 1), 0);
+    assert.equal(spendLevel(0.8, 1), 80);
+    assert.equal(spendLevel(1, 1), 100);
+    assert.equal(spendLevel(500, null), 0);
+    const c = {
+      profileId: eli, name: 'Eli <Prova>', model: 'claude-haiku-5-5', household: false, month: { calls: 9, cost: 4.1 }, total: { calls: 9, cost: 4.1 },
+      limit: { monthly: 5, from: 'own' as const, reached: false }, balance: null, problem: null,
+    };
+    assert.match(spendMessage(c, 80, '2026-12-07'), /Eli &lt;Prova&gt; ha speso l'80%.*4,10 \$ su 5,00 \$.*riparte il 1° gennaio/s);
+    assert.match(spendMessage({ ...c, limit: { ...c.limit, from: 'household' } }, 100, '2026-03-31'), /raggiunto.*il 1° aprile.*Impostazioni/s);
   });
 });
