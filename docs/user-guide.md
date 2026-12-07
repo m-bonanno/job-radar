@@ -464,6 +464,18 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   «Prendi la NASpI».
 - **Curriculum**: the CVs (PDF), added and taken away («Togli») at once. The AI reads them on this computer only
   (unless the profile uses an AI on the internet: «AI e voti»).
+- **Il tuo CV** (in «Chi sei», #264): the CV as fields (contacts, a short presentation, experiences with their
+  lines, education, languages, licences and certificates, availability, the GDPR sentence), with the sheet next to
+  them (under them on a phone) following each change. «Compila dal CV con l'AI» fills them once from the uploaded
+  PDF (the profile's AI copies, never invents; nothing is saved until «Salva il CV»), «Comincia da zero» starts
+  empty, and «Riprendi i testi dal CV originale» fills them again, after a question. Each experience, school and
+  line can be left out of the PDF («Nel PDF») without deleting it, and experiences and schools move up and down. Two
+  templates (one column, or a side column with contacts, languages and licences), five colours, headings in Italian
+  or English. «Stampa o salva in PDF» opens the browser's print window with the sheet alone: «Salva come PDF» makes
+  the file, on this computer. It saves on its own, apart from the profile's «Salva». Without any AI everything but
+  «Compila dal CV» works. **CV per questo annuncio**, in «Dettagli» of a saved posting or an application: the
+  profile's AI puts first the experiences and lines that matter most for that posting, and the page lists what
+  moved; it only changes the order (nothing added, nothing rewritten), and it isn't saved.
 - **Cosa hai** (in «Chi sei», #265): driving licences (B, C, CE, D, CQC, ADR), certificates (HACCP, muletto, PLE,
   sicurezza, primo soccorso, antincendio, OSS, ASA) and whether night work and trips are fine, to tick (shifts and
   weekends are «Turni e weekend» in «Cosa cerchi»). «Suggerisci dal CV» marks «dal CV» the ones the CVs name (read with fixed rules, no AI): the

@@ -8,7 +8,7 @@ import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../sh
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
-  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, saveInterview, saveLetter, saveRating,
+  exclusionCounts, getJob, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, cvDocOf, saveInterview, saveLetter, saveRating,
   seenPlaces, setApplication, setManualWorkplace, setUserState,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
@@ -16,6 +16,7 @@ import { matchesCsv } from '../export.ts';
 import { MAPS_DOWN } from '../geo.ts';
 import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
 import { interviewMessage, writeInterviewPrep } from '../interview.ts';
+import { cvForJob } from '../cvDoc.ts';
 import { chatOf, sendTelegram, telegramReady } from '../telegram.ts';
 import { log } from '../log.ts';
 import { errorText, failure, telegramPlain } from '../plainError.ts';
@@ -111,6 +112,22 @@ export function matchRoutes(app: FastifyInstance): void {
     if (typeof letter === 'string') return reply.code(400).send({ error: letter });
     saveLetter(jobId, profileId, letter);
     return letter;
+  });
+
+  // «CV per questo annuncio» (#264): the saved CV, its experiences and points in the order the AI picked; not saved
+  app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/cv'>>('/api/matches/:profileId/:jobId/cv', async (req, reply) => {
+    const { jobId, profileId } = req.params;
+    const profile = getProfile(profileId);
+    const job = getJob(jobId);
+    if (!profile || !job || !getMatch(jobId, profileId)) return reply.code(404).send({ error: 'Non trovato.' });
+    const doc = cvDocOf(profileId);
+    if (!doc) return reply.code(400).send({ error: 'Prima prepara «Il tuo CV» nel Profilo, in «Chi sei».' });
+    if (!(await aiReadyFor(profileId))) return reply.code(503).send({ error: aiNotReady(profileId, req.person?.role !== 'member') });
+    try {
+      return await withProfileLlm(profileId, { priority: 'user' }, () => cvForJob(doc, job));
+    } catch (err) {
+      return reply.code(502).send(failure("Il CV per questo annuncio non è riuscito: l'AI non ha risposto come doveva. Riprova tra poco.", err));
+    }
   });
 
   // «Preparati al colloquio» (#268): the likely questions, from the CV and the posting, by the profile's AI

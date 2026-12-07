@@ -6,8 +6,9 @@ page in the same pull request.
 
 ## What leaves your computer
 
-- **The CV** goes only to the local AI, unless the profile chose an AI on the internet (next point). `private/` (CVs) and `data/` (the database, with the profiles, the home's
-  coordinates and the text read from the CVs) stay on the computer and never go into git. Profiles have random ids:
+- **The CV** goes only to the local AI, unless the profile chose an AI on the internet (next point); so does the CV
+  made in «Il tuo CV» when it is filled from the PDF or ordered for a posting. Its PDF is made by the browser. `private/` (CVs) and `data/` (the database, with the profiles, the home's
+  coordinates, the text read from the CVs and the CV made in «Il tuo CV») stay on the computer and never go into git. Profiles have random ids:
   a person's name is not in the app's addresses, logs, folder or file names. Profile files of older releases
   (`private/profiles/`) move into the database at the first start after the update, and wait 30 days in
   `private/.imported/` before they are deleted.
@@ -150,7 +151,7 @@ Messages already sent stay in the Telegram channel until you delete
 them. Details: [Data model → Retention](data-model.md#retention).
 
 **Deleting a profile** (Profilo → Chi sei → Elimina il profilo) removes its scores, the AI's reasons, ratings and what the AI
-learned from them, applications, notes, letters and place reports at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
+learned from them, applications, notes, letters, the CV made in Job Radar and place reports at once: from the database, from every database copy in `data/backups/` (each one is cleaned, the
 other profiles stay) and, with its CVs, from the CV copies. Its JSON and the CVs uploaded for it wait 30 days in
 `private/.deleted/` in case it was deleted by mistake (to put it back, move them into `private/profiles/` and
 `private/cv/` and restart: it comes back under a new id, its matches don't), then they are deleted. To delete them at once, delete that folder. Copies you made

@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { db } from './connection.ts';
 import { profileKeys } from './settings.ts';
+import type { CvDoc } from '../../../../shared/types.ts';
 
-// The profiles (their JSON, validated by ../profiles.ts) and the text read from their CVs. A deleted profile leaves
-// both tables at once (its JSON waits 30 days in private/.deleted instead), in the database copies too.
+// The profiles (their JSON, validated by ../profiles.ts), the text read from their CVs and the CV as fields (#264). A
+// deleted profile leaves them all at once (its JSON waits 30 days in private/.deleted instead), in the database copies too.
 
 export interface ProfileRow {
   id: string;
@@ -59,6 +60,19 @@ export function cvTextOf(profileId: string, file: string): string | undefined {
   return (db.prepare('SELECT text FROM cv_files WHERE profile_id = ? AND file = ?').get(profileId, file) as { text: string } | undefined)?.text;
 }
 
+/** «Il tuo CV» (#264): the CV as fields, none until saved once */
+export function cvDocOf(profileId: string): CvDoc | null {
+  const row = db.prepare('SELECT doc FROM cv_docs WHERE profile_id = ?').get(profileId) as { doc: string } | undefined;
+  return row ? (JSON.parse(row.doc) as CvDoc) : null;
+}
+
+export function saveCvDoc(profileId: string, doc: CvDoc): void {
+  db.prepare(
+    `INSERT INTO cv_docs (profile_id, doc, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (profile_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at`,
+  ).run(profileId, JSON.stringify(doc), doc.updatedAt);
+}
+
 /** Keep the text read from a CV (file: its path inside private/) */
 export function saveCvText(profileId: string, file: string, text: string, now = new Date().toISOString()): void {
   db.prepare(
@@ -77,6 +91,7 @@ export function forgetProfileRows(target: DatabaseSync, profileId: string): void
   const has = (table: string) => target.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
   if (has('profiles')) target.prepare('DELETE FROM profiles WHERE id = ?').run(profileId);
   if (has('cv_files')) target.prepare('DELETE FROM cv_files WHERE profile_id = ?').run(profileId);
+  if (has('cv_docs')) target.prepare('DELETE FROM cv_docs WHERE profile_id = ?').run(profileId);
   // The sealed key of the AI on the internet, the calls counted for the profile, and its leave to use the household's key
   if (has('profile_ai')) target.prepare('DELETE FROM profile_ai WHERE profile_id = ?').run(profileId);
   if (has('ai_usage')) target.prepare('DELETE FROM ai_usage WHERE profile_id = ?').run(profileId);

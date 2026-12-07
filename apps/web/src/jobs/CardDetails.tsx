@@ -15,6 +15,7 @@ import { canSendTo, TelegramContext } from '../lib/telegramReach.ts';
 import { Commute } from './Commute.tsx';
 import { ApplyPanel } from './ApplyPanel.tsx';
 import { InterviewPanel } from './InterviewPanel.tsx';
+import { CvForJobPanel } from './CvForJobPanel.tsx';
 import { EXPIRED_HINT, type StateChange } from './CardActions.tsx';
 import { JobChips, type ExtraFact } from './JobChips.tsx';
 import { requirementRows } from '../lib/requirements.ts';
@@ -213,7 +214,10 @@ export function CardDetails(props: {
       {full && m.status !== 'filtered' && <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />}
 
       {(m.userState === 'saved' || m.userState === 'applied') && (
-        <InterviewPanel m={m} profile={profile} interview={full?.interview} bus={bus} telegram={telegram} startOpen={props.prepare} />
+        <>
+          <CvForJobPanel m={m} />
+          <InterviewPanel m={m} profile={profile} interview={full?.interview} bus={bus} telegram={telegram} startOpen={props.prepare} />
+        </>
       )}
 
       {(sentHere || expire || (telegram && m.status === 'scored' && m.userState !== 'expired') || maps) && (

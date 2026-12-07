@@ -10,7 +10,7 @@ under each table and the «Meaning» column are written by hand, and the script 
 | What | Where | Notes |
 |---|---|---|
 | Profiles | The `profiles` table of the database | One row per person looking for work, under a random id: name, area, the jobs to look for, filters, Telegram choices, the home's coordinates. Shape: `Profile` in [`shared/types.ts`](../shared/types.ts). Older releases kept one file each in `private/profiles/`: they are imported at the first start (`profileImport.ts`) |
-| CVs | `private/` (paths listed in the profile's `cvFiles`; uploaded ones in `private/cv/<profile id>/`) | PDFs, read only by the local AI; their text is kept in `cv_files` |
+| CVs | `private/` (paths listed in the profile's `cvFiles`; uploaded ones in `private/cv/<profile id>/`) | PDFs, read only by the local AI; their text is kept in `cv_files`, the CV made in Job Radar in `cv_docs` (its PDF is made by the browser and saved where the person chooses) |
 | Deleted profiles | `private/.deleted/` | A deleted profile's JSON and CVs, for 30 days ([Privacy](privacy.md#retention-and-deletion)) |
 | Imported profile files | `private/.imported/` | The files of `private/profiles/` after the import, for 30 days |
 | Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
@@ -44,13 +44,14 @@ mounted). They are in the project folder, or all in `JOB_RADAR_HOME` when it is 
 - **Source runs** (`source_status`): how each source's last search went, for «Stato» and the health checks.
 - **Settings** (`settings`): a key-value table for everything else that must survive a restart (see below).
 - **Application**: not a table of its own: the `applied_at`, `app_*` columns of a match.
-- **Profile** (`profiles`, `cv_files`): a person looking for work, as JSON under a random id, and the text read from
-  their CVs. Matches, ratings, place reports and marks in `settings` carry its id; deleting a profile deletes them all.
+- **Profile** (`profiles`, `cv_files`, `cv_docs`): a person looking for work, as JSON under a random id, the text read
+  from their CVs and the CV made in Job Radar. Matches, ratings, place reports and marks in `settings` carry its id; deleting a profile deletes them all.
 - **Place report** (`place_reports`): «Posizione sbagliata?» on a job, with copies of the posting and of what the app
   used, for Stato.
 
 ```
 jobs 1 ──< matches >── profiles 1 ──< cv_files
+                                 profiles 1 ── 1 cv_docs
 jobs >── companies  (company_key: the employer in the town; branch_key: its shop near the named place)
 jobs >── company_info (company_key: who the employer is)
 jobs ──> jobs (duplicate_of: the first copy of the same posting)
@@ -139,6 +140,7 @@ To change the schema, or to update stored rows once:
 | 22 | whether a source still lists a posting: when it last did, and since when it no longer does |
 | 23 | a staffing agency read as the employer is the publisher: the lookups made for it leave the posting |
 | 24 | the questions for the interview the profile's AI wrote for a job |
+| 25 | the CV as fields, one per profile |
 
 <!-- end generated:migrations -->
 
@@ -514,5 +516,13 @@ Taken away, a profile that used it goes back to the AI on this computer.
 |---|---|---|
 | `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | The profile allowed; deleted with it |
 | `granted_at` | TEXT, not null | When the admin allowed it |
+
+### `cv_docs`
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key | The profile whose CV it is (#264); deleted with it (`forgetProfileRows`) |
+| `doc` | TEXT, not null | «Il tuo CV»: the CV as fields (JSON `CvDoc`: contacts, presentation, experiences and their points, education, languages, licences, availability, template, colour, headings' language), each part markable as left out of the PDF |
+| `updated_at` | TEXT, not null | When it was last saved |
 
 <!-- end generated:schema -->
