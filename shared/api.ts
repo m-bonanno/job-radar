@@ -153,6 +153,8 @@ export interface ApiRoutes {
 
   // «Stato» (routes/status.ts)
   'GET /api/status': { reply: Status };
+  /** «Controlla adesso» (#261): GitHub is asked for the latest release now, at most once a minute (409 with the check off) */
+  'POST /api/update/check': { reply: UpdateStatus };
   /** «Aggiorna ora»: the desktop app updates itself and starts again (409 for other kinds of install) */
   'POST /api/update/install': { reply: UpdateStatus };
   /** The desktop app starts with the computer or not (#163): asked of the app; the change comes as the `status` event (409 for other installs) */
@@ -273,7 +275,7 @@ export interface ServerEvents {
   taste: { profileId: string };
   /** A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again */
   profile: { profileId: string };
-  /** How «Aggiorna ora» goes in the desktop app (Stato → Aggiornamenti) */
+  /** How «Aggiorna ora» goes in the desktop app (the header's updates panel, and Stato → Aggiornamenti) */
   update: UpdateInstall;
 }
 

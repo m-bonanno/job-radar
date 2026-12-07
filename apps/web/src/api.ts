@@ -135,6 +135,8 @@ export const api = {
   placeCheck: () => call('GET /api/place-reports'),
   closePlaceReport: (id: number) => call('PUT /api/place-reports/:id', { params: { id: String(id) }, body: { closed: true } }),
   status: () => call('GET /api/status'),
+  /** «Controlla adesso» (#261): GitHub asked now; the answer is the section's state */
+  checkUpdate: () => call('POST /api/update/check'),
   installUpdate: () => call('POST /api/update/install'),
   desktopAutostart: (startsWithComputer: boolean) => call('PUT /api/desktop', { body: { startsWithComputer } }),
   quitDesktop: () => call('POST /api/desktop/quit'),

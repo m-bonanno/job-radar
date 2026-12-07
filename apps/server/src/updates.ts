@@ -125,6 +125,26 @@ async function askGitHub(ask: Ask): Promise<{ latest: Latest } | { error: string
  */
 export async function checkForUpdate(now = Date.now(), ask: Ask = fetch): Promise<void> {
   if (!config.updateCheck || checking || !due(now)) return;
+  await check(now, ask);
+}
+
+/** «Controlla adesso» (#261): a check asked by hand is done at most this often, GitHub allowing 60 an hour */
+export const CHECK_NOW_MS = 60_000;
+
+/**
+ * «Controlla adesso» in the header's updates panel (#261): asks GitHub now, unless a check is under way or the last
+ * one is less than a minute old (that answer stands). An Italian error when the check is off; else what the page shows
+ */
+export async function checkNow(now = Date.now(), ask: Ask = fetch): Promise<string | undefined> {
+  if (!config.updateCheck) return 'Il controllo degli aggiornamenti è spento: si riaccende nel file delle impostazioni (UPDATE_CHECK).';
+  const last = Date.parse(getSetting(KEY.checkedAt) ?? '');
+  if (checking || (Number.isFinite(last) && now >= last && now - last < CHECK_NOW_MS)) return undefined;
+  await check(now, ask);
+  return undefined;
+}
+
+/** One check: GitHub's answer written down with when to ask next, and the open pages told (the header's mark) */
+async function check(now: number, ask: Ask): Promise<void> {
   checking = true;
   try {
     const answer = await askGitHub(ask);
@@ -144,6 +164,7 @@ export async function checkForUpdate(now = Date.now(), ask: Ask = fetch): Promis
   } finally {
     checking = false;
   }
+  broadcast('status', {});
 }
 
 /**
@@ -175,7 +196,7 @@ export function updateStatus(): UpdateStatus {
 export function howText(how: UpdateStatus['how']): string {
   if (how === 'script') return 'Per aggiornare, dal terminale nella cartella di Job Radar: ./scripts/update.sh';
   if (how === 'download') return `La nuova versione si scarica da ${RELEASES_URL}`;
-  if (how === 'app') return 'Per aggiornare basta un clic: Stato → Aggiornamenti → «Aggiorna ora».';
+  if (how === 'app') return 'Per aggiornare basta un clic: il pulsante degli aggiornamenti in alto, accanto al logo, poi «Aggiorna ora».';
   return `Come aggiornare: ${UPDATE_GUIDE_URL}`;
 }
 

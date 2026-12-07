@@ -13,7 +13,7 @@ import type { StepId } from '../src/lib/onboarding.ts';
 // at the top of Impostazioni, and the rows of tabs rendered to HTML (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
 
-const trouble = (ai: AiState, problems: number, sourcesOn: boolean, more: { screenshot?: boolean; update?: boolean; inBox?: StepId[] } = {}) =>
+const trouble = (ai: AiState, problems: number, sourcesOn: boolean, more: { screenshot?: boolean; inBox?: StepId[] } = {}) =>
   troubleOf({ ai, problems, sourcesOn, ...more });
 
 describe('pages and addresses', () => {
@@ -60,7 +60,7 @@ describe('the mark on «Gestione»', () => {
 
   it('stays off for the AI or the sources while «Primi passi» shows that very step open: one alarm for one problem (#248)', () => {
     assert.equal(trouble('setup', 0, false, { inBox: ['cv', 'model', 'source'] }), null);
-    assert.equal(trouble('setup', 0, true, { inBox: ['model'], update: true }), 'update');
+    assert.equal(trouble('setup', 0, true, { inBox: ['model'] }), null);
     // A real problem shows all the same
     assert.equal(trouble('down', 0, false, { inBox: ['model', 'source'] }), 'ai');
     assert.equal(trouble('ready', 1, true, { inBox: ['model'] }), 'problems');
@@ -74,14 +74,6 @@ describe('the mark on «Gestione»', () => {
     assert.equal(trouble('ready', 0, false, { inBox: ['cv'] }), 'nosource');
   });
 
-  it('is a step to take for a newer version to install, after every other trouble (#160)', () => {
-    assert.equal(trouble('ready', 0, true, { update: true }), 'update');
-    assert.equal(troubleTone('update'), 'mid');
-    assert.equal(trouble('ready', 0, false, { update: true }), 'nosource');
-    assert.equal(trouble('ready', 1, true, { update: true }), 'problems');
-    assert.equal(trouble('ready', 0, true, { screenshot: true, update: true }), null);
-  });
-
   it('never shows in the screenshot view (the demo has no AI server)', () => {
     assert.equal(trouble('down', 3, true, { screenshot: true }), null);
     assert.equal(trouble('setup', 0, false, { screenshot: true }), null);
@@ -90,7 +82,7 @@ describe('the mark on «Gestione»', () => {
   it('sits on the page where it is dealt with: Impostazioni for the AI to install and the sources, Stato otherwise', () => {
     assert.equal(troublePage('setup'), 'settings');
     assert.equal(troublePage('nosource'), 'settings');
-    for (const t of ['ai', 'problems', 'update'] as const) assert.equal(troublePage(t), 'status', t);
+    for (const t of ['ai', 'problems'] as const) assert.equal(troublePage(t), 'status', t);
   });
 });
 
@@ -101,8 +93,6 @@ describe('the line at the top of Impostazioni (#248)', () => {
     assert.deepEqual(troubleCallout('nosource', 'settings'), {
       tone: 'mid', text: 'Nessuna fonte accesa: Job Radar non cerca annunci', action: 'Accendi una fonte', tab: 'settings', section: 'fonti',
     });
-    assert.deepEqual(troubleCallout('update', 'settings'),
-      { tone: 'mid', text: 'Nuova versione disponibile', action: 'Vedi come aggiornare', tab: 'status', section: 'aggiornamenti' });
     assert.deepEqual(troubleCallout('ai', 'settings'), { tone: 'bad', text: 'AI non raggiungibile', action: 'Vedi in Stato', tab: 'status' });
   });
 
@@ -182,14 +172,6 @@ describe('the tabs, for the keyboard and screen readers', () => {
     assert.deepEqual(manage!.tabs, [
       { name: 'Impostazioni: AI da installare', current: null },
       { name: 'Stato', current: 'page' },
-    ]);
-  });
-
-  it('puts the mark of a newer version on Stato, where «Aggiornamenti» is (#248)', async () => {
-    const [, manage] = await render('settings', 'update');
-    assert.deepEqual(manage!.tabs, [
-      { name: 'Impostazioni', current: 'page' },
-      { name: 'Stato: Nuova versione disponibile', current: null },
     ]);
   });
 

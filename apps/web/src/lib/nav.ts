@@ -36,25 +36,23 @@ export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || ta
 
 /**
  * Why «Gestione» shows a mark: a problem when the AI can't be reached (the same rule as Stato's) or Stato lists one;
- * a step still to take: the AI to install, every source switched off (nothing is searched), or a newer Job Radar to
- * install (#160). Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not
+ * a step still to take: the AI to install, or every source switched off (nothing is searched). A newer Job Radar has
+ * the button next to the logo instead (#261). Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not
  * for the AI to install while «Primi passi» shows its step still open, nor for the sources while it shows theirs
  * (`inBox`: the ids of the required steps still open in the box above the jobs).
  */
-export type Trouble = 'ai' | 'problems' | 'setup' | 'nosource' | 'update';
+export type Trouble = 'ai' | 'problems' | 'setup' | 'nosource';
 export function troubleOf(s: {
-  ai: AiState; problems: number; sourcesOn: boolean; screenshot?: boolean; update?: boolean; inBox?: readonly StepId[];
+  ai: AiState; problems: number; sourcesOn: boolean; screenshot?: boolean; inBox?: readonly StepId[];
 }): Trouble | null {
   if (s.screenshot) return null;
   if (s.ai === 'down') return 'ai';
   if (s.problems > 0) return 'problems';
   if (s.ai === 'setup' && !s.inBox?.includes('model')) return 'setup';
-  if (!s.sourcesOn && !s.inBox?.includes('source')) return 'nosource';
-  return s.update ? 'update' : null;
+  return !s.sourcesOn && !s.inBox?.includes('source') ? 'nosource' : null;
 }
 export const TROUBLE_TEXT: Record<Trouble, string> = {
   ai: 'AI non raggiungibile', problems: 'Qualcosa non funziona', setup: 'AI da installare', nosource: 'Nessuna fonte accesa',
-  update: 'Nuova versione disponibile',
 };
 /** A problem (red, a warning sign) or a step still to take (amber, a dot): not by colour alone (WCAG 1.4.1) */
 export const troubleTone = (trouble: Trouble): 'bad' | 'mid' => (trouble === 'ai' || trouble === 'problems' ? 'bad' : 'mid');
@@ -73,7 +71,7 @@ export interface Callout {
   text: string;
   action: string;
   tab: ManageTab;
-  section?: 'modello' | 'fonti' | 'aggiornamenti';
+  section?: 'modello' | 'fonti';
 }
 export function troubleCallout(trouble: Trouble | null, page: ManageTab): Callout | null {
   if (!trouble || page === 'status') return null;
@@ -81,7 +79,6 @@ export function troubleCallout(trouble: Trouble | null, page: ManageTab): Callou
   const text = TROUBLE_TEXT[trouble];
   if (trouble === 'setup') return { tone, text, action: "Installa l'AI", tab: 'settings', section: 'modello' };
   if (trouble === 'nosource') return { tone, text: `${text}: Job Radar non cerca annunci`, action: 'Accendi una fonte', tab: 'settings', section: 'fonti' };
-  if (trouble === 'update') return { tone, text, action: 'Vedi come aggiornare', tab: 'status', section: 'aggiornamenti' };
   return { tone, text, action: 'Vedi in Stato', tab: 'status' };
 }
 

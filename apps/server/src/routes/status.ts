@@ -12,7 +12,7 @@ import { listProfiles } from '../profiles.ts';
 import { withoutAi } from '../scorer.ts';
 import { currentStatus } from '../status.ts';
 import { canSee, memberStatus, sessionAudience } from '../tenancy.ts';
-import { startInstall, updateStatus } from '../updates.ts';
+import { checkNow, startInstall, updateStatus } from '../updates.ts';
 
 /** «Stato», a search started by hand, the distances and their reports, and the live updates (Server-Sent Events) */
 export function statusRoutes(app: FastifyInstance): void {
@@ -24,6 +24,12 @@ export function statusRoutes(app: FastifyInstance): void {
     // Signed in, each person learns which of their own profiles have no AI
     const own = { ...status, llm: { ...status.llm, noAi: status.llm.noAi.filter((id) => canSee(person, id)) } };
     return person.role !== 'admin' ? memberStatus(own) : own;
+  });
+
+  // «Controlla adesso» (#261): GitHub asked now, at most once a minute; the answer is the section's state
+  app.post<ServerRoute<'POST /api/update/check'>>('/api/update/check', async (_req, reply) => {
+    const error = await checkNow();
+    return error ? reply.code(409).send({ error }) : updateStatus();
   });
 
   // «Aggiorna ora» (the desktop app): asked of the app's shell; how it goes comes as the `update` event

@@ -786,6 +786,24 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer;
 }
 .brand .new-profile:hover { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.45); }
+/* «Aggiornamenti» next to the logo (#261): an icon on the dark header, an amber mark while a newer version is out;
+   its panel opens under it, towards the page (the brand is on the left) */
+.brand .updates > .btn {
+  position: relative; min-height: 32px; min-width: 32px; padding: 0; justify-content: center;
+  background: transparent; color: var(--header-text); border: 1px solid rgb(255 255 255 / 0.28);
+}
+.brand .updates > .btn:hover:not(:disabled), .brand .updates > .btn[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.45);
+}
+.updates-mark {
+  position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 0 2px var(--header-bg);
+}
+.brand .updates .popover-panel { left: 0; right: auto; width: min(360px, calc(100vw - 32px)); font-size: var(--fs-md); }
+.updates-panel { display: grid; gap: var(--s2); }
+.updates-panel h3, .updates-panel > p { margin: 0; }
+/* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
+.updates-panel > .status-text:empty { position: absolute; }
 /* Its tabs (lib/profileTabs.ts), the row of the lists of Annunci; every panel stays mounted, one shown */
 .profile-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .profile-panel[hidden] { display: none; }
@@ -810,6 +828,9 @@ details.danger-zone[open] > summary { color: var(--text); }
 @media (max-width: 760px) {
   .brand .new-profile-text { display: none; }
   .brand .new-profile { min-height: var(--control-h); min-width: var(--control-h); justify-content: center; font-size: var(--fs-lg); }
+  .brand .updates > .btn { min-height: var(--control-h); min-width: var(--control-h); }
+  /* The button sits mid-row: the panel spans the screen under the header instead of running off its edge */
+  .brand .updates .popover-panel { position: fixed; top: var(--header-h); left: var(--s3); right: var(--s3); width: auto; }
 }
 
 /* Stato: AI models */

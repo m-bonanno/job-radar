@@ -9,12 +9,15 @@ is in Italian: words in «» are the ones on the screen.
   they look for). **Impostazioni** and **Stato**, for whoever manages Job Radar, sit behind the **«Gestione»**
   gear. It always opens the one of the two seen last (Impostazioni the first time). It carries a red warning sign
   when something stops working («Gestione · problema» on a wide screen), and an amber dot for a step still to take
-  («Gestione · da fare»): the AI to install, every source switched off, or a newer Job Radar to install. The mark
+  («Gestione · da fare»): the AI to install or every source switched off. The mark
   sits on the sub-tab where it is dealt with too, and a line at the top of Impostazioni says what it is, with its
   button: «AI non raggiungibile» or «Qualcosa non funziona» → «Vedi in Stato», «AI da installare» → «Installa
-  l'AI», «Nessuna fonte accesa» → «Accendi una fonte», «Nuova versione disponibile» → «Vedi come aggiornare» (Stato
-  → «Aggiornamenti»). While «Primi passi» above the postings shows the AI's step or the sources' step still open, the
-  gear stays quiet about that one: one alarm for one thing.
+  l'AI», «Nessuna fonte accesa» → «Accendi una fonte». While «Primi passi» above the postings shows the AI's step or the sources' step still open, the
+  gear stays quiet about that one: one alarm for one thing. Stato opens even before the first profile exists.
+- **Updates.** Next to the logo, whoever manages Job Radar has a round button with the refresh arrow
+  («Aggiornamenti»), with an amber dot when a newer version is out. It opens the same «Aggiornamenti» panel as
+  Stato's (below), with «Controlla adesso» and, in the desktop app, «Aggiorna ora». The person looking for work
+  doesn't see it.
 - **On a phone** the three tabs are a bar at the bottom of the screen, always in reach, with the page on screen
   marked; the header above has only the logo, the profile and the person's name. Messages at the bottom of the
   screen (the undo after a click, unsaved changes, tooltips) sit above the bar. In the desktop app's window the tabs
@@ -594,8 +597,10 @@ Telegram reads «Collegato» also when a profile's alerts go to the private chat
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
 
-**Stato → «Aggiornamenti»** says whether this is the newest Job Radar: once a day it asks GitHub the number of the
-latest release ([Privacy](privacy.md)). When a newer one is out it says when it came out, links «Cosa cambia» (the
+**Stato → «Aggiornamenti»** (and the updates button next to the logo) says whether this is the newest Job Radar:
+once a day it asks GitHub the number of the latest release ([Privacy](privacy.md)); **«Controlla adesso»** asks at
+once (at most once a minute) and says what it found: «Nessuna versione nuova: hai già l'ultima.» or «C'è la versione
+…». When a newer one is out it says when it came out, links «Cosa cambia» (the
 release notes) and says how to update: with Docker «Come aggiornare» and the command `./scripts/update.sh`, with
 «Copia il comando»; in the desktop app the
 **«Aggiorna ora»** button, which downloads the new version, installs it and starts Job Radar again (the page shows

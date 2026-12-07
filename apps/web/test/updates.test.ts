@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { installView, newerVersion, updateView } from '../src/lib/updates.ts';
+import { checkedText, installView, newerVersion, updatesButton, updateView } from '../src/lib/updates.ts';
 import type { UpdateInstall, UpdateStatus } from '../src/api.ts';
 
 // «Aggiornamenti» in Stato (#58): the newest version, its notes and how to update this copy (lib/updates.ts), and the
@@ -87,14 +87,14 @@ describe('«Aggiornamenti»', () => {
     assert.deepEqual(view.install, { button: true, text: '', percent: null, failed: false, download: false });
     assert.equal(view.download, null);
     let $ = await section(app(null));
-    assert.equal($('button').text(), 'Aggiorna ora');
+    assert.equal($('button.primary').text(), 'Aggiorna ora');
     assert.match($('p').text(), /Per aggiornare basta un clic: Job Radar scarica la nuova versione, si riavvia e tiene i tuoi dati\./);
     assert.equal($('[role=progressbar]').length, 0);
 
     assert.deepEqual(installView({ state: 'checking', percent: null, error: null }),
       { button: false, text: 'Cerco la nuova versione…', percent: null, failed: false, download: false });
     $ = await section(app({ state: 'downloading', percent: 40, error: null }));
-    assert.equal($('button').length, 0, 'not pressed twice');
+    assert.equal($('button.primary').length, 0, 'not pressed twice');
     assert.equal($('[role=progressbar]').attr('aria-valuenow'), '40');
     assert.equal($('p[role=status]').text(), 'Scarico la nuova versione…');
     assert.equal(installView({ state: 'downloading', percent: null, error: null }).percent, 0);
@@ -108,7 +108,7 @@ describe('«Aggiornamenti»', () => {
     assert.equal(none.download, false);
     assert.equal(none.text, 'La nuova versione non è ancora pronta da scaricare per questo computer: riprova tra un po\'.');
     const $ = await section(update({ how: 'app', howUrl: RELEASES, install: { state: 'failed', percent: null, error: 'network down' } }));
-    assert.equal($('button').text(), 'Aggiorna ora');
+    assert.equal($('button.primary').text(), 'Aggiorna ora');
     assert.equal($('p[role=status]').text(),
       'L\'aggiornamento non è riuscito (network down). Riprova più tardi, oppure scarica la nuova versione dalla pagina delle versioni.');
     assert.ok($('p[role=status]').hasClass('bad'));
@@ -155,5 +155,51 @@ describe('«Aggiornamenti»', () => {
     const $ = await section(update({ enabled: false }));
     assert.equal($('a').length, 0);
     assert.equal($('p.muted').length, 0);
+    // Nothing to check by hand either
+    assert.equal($('button').length, 0);
+  });
+});
+
+describe('the button next to the logo (#261)', () => {
+  it('carries an amber mark and says the version while a newer one is out, else just its name', () => {
+    assert.deepEqual(updatesButton(update()), { label: 'Aggiornamenti: c\'è la versione 1.3.0', mark: true });
+    assert.deepEqual(updatesButton(update({ newer: false })), { label: 'Aggiornamenti', mark: false });
+    assert.deepEqual(updatesButton(update({ devBuild: true })), { label: 'Aggiornamenti', mark: false });
+    assert.deepEqual(updatesButton(update({ enabled: false })), { label: 'Aggiornamenti', mark: false });
+  });
+
+  it('renders as an icon with its name and tooltip, the panel closed until clicked', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { UpdatesButton } = await import('../src/status/UpdatesButton.tsx');
+    const $ = load(renderToStaticMarkup(createElement(UpdatesButton, { update: update(), version: '1.2.3' })));
+    const button = $('.updates > button');
+    assert.equal(button.attr('aria-label'), 'Aggiornamenti: c\'è la versione 1.3.0');
+    assert.equal(button.attr('title'), 'Aggiornamenti: c\'è la versione 1.3.0');
+    assert.equal(button.attr('aria-expanded'), 'false');
+    assert.equal($('.updates-mark').length, 1);
+    assert.equal($('.popover-panel').length, 0);
+    const quiet = load(renderToStaticMarkup(createElement(UpdatesButton, { update: update({ newer: false }), version: '1.3.0' })));
+    assert.equal(quiet('.updates-mark').length, 0);
+  });
+
+  it('opens «Aggiornamenti» as in Stato, with «Controlla adesso», and no second address of the section', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { Updates } = await import('../src/status/StatusView.tsx');
+    const $ = load(renderToStaticMarkup(createElement(Updates, { update: update(), version: '1.2.3', inPanel: true })));
+    assert.equal($('#aggiornamenti').length, 0);
+    assert.equal($('.updates-panel h3').text(), 'Aggiornamenti');
+    assert.equal($('button').filter((_, b) => $(b).text().includes('Controlla adesso')).length, 1);
+    const page = await section(update());
+    assert.equal(page('#aggiornamenti button').filter((_, b) => page(b).text().includes('Controlla adesso')).length, 1);
+  });
+
+  it('«Controlla adesso» says what GitHub answered', () => {
+    assert.equal(checkedText(update()), 'C\'è la versione 1.3.0.');
+    assert.equal(checkedText(update({ newer: false })), 'Nessuna versione nuova: hai già l\'ultima.');
+    assert.equal(checkedText(update({ latest: null, newer: false })), 'GitHub non ha ancora una versione da proporre.');
+    assert.equal(checkedText(update({ error: 'GitHub non risponde: controlla la connessione a internet.' })),
+      'GitHub non risponde: controlla la connessione a internet.');
   });
 });

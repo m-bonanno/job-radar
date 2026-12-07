@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 /** A button that opens a small panel below it; closes on Escape, a click outside, or the focus moving out (#166) */
-export function Popover(props: { button: ReactNode; buttonLabel?: string; children: ReactNode; className?: string }) {
+export function Popover(props: { button: ReactNode; buttonLabel?: string; buttonTitle?: string; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -33,7 +33,7 @@ export function Popover(props: { button: ReactNode; buttonLabel?: string; childr
         if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) setOpen(false);
       }}>
       <button type="button" className="btn" aria-expanded={open} aria-controls={id} aria-label={props.buttonLabel}
-        onClick={() => setOpen((o) => !o)}>
+        title={props.buttonTitle} onClick={() => setOpen((o) => !o)}>
         {props.button}
       </button>
       {open && <div className="popover-panel" id={id}>{props.children}</div>}

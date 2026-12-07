@@ -16,6 +16,7 @@ import type { FirstStepId } from './lib/firstSteps.ts';
 import { SettingsView } from './settings/SettingsView.tsx';
 import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
+import { UpdatesButton } from './status/UpdatesButton.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
@@ -33,7 +34,6 @@ import {
 } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
-import { newerVersion } from './lib/updates.ts';
 import { pageScroller, scrollByKeys } from './lib/desktopWindow.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
@@ -166,10 +166,11 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const ai = status ? aiState(activity?.queue.phase, healthy, setup) : 'ready';
   // The required steps the box above the jobs still shows: the header doesn't say them again (one alarm for one problem)
   const inBox = openRequired(setupSteps);
-  // The mark on «Gestione»: a problem, or a step (the AI to install, every source off, a newer version)
+  // The mark on «Gestione»: a problem, or a step (the AI to install, every source off). A newer version has the
+  // button next to the logo (#261)
   const trouble = troubleOf({
     ai, problems: status?.problems.length ?? 0, sourcesOn: status?.sources.some((s) => s.enabled) ?? true, screenshot: SHOT.static,
-    update: status ? newerVersion(status.update) !== null : false, inBox,
+    inBox,
   });
   // The gear always opens the page of «Gestione» seen last, Impostazioni the first time; on one of its pages it keeps
   // it, like any tab already open. Its mark is explained at the top of Impostazioni (troubleCallout)
@@ -220,6 +221,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         <div className="brand">
           <img className="logo" src="/icon.svg" alt="" />
           <h1>Job Radar</h1>
+          {/* Whoever manages Job Radar: the version, «Controlla adesso» and «Aggiorna ora», with or without a profile (#261) */}
+          {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
           {profile && profiles && profiles.length > 1 ? (
             <select value={profileId} aria-label="Profilo" onChange={(e) => setProfileId(e.target.value)}>
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -285,6 +288,10 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           loading && <p className="empty">Caricamento…</p>
         ) : tab === 'settings' ? (
           <SettingsView lanUrls={status?.lanUrls ?? []} onChanged={() => void loadStatus()} go={go} me={person} desktop={status?.desktop} />
+        ) : tab === 'status' && !creating ? (
+          // Stato needs no profile: an install with none still sees what doesn't work and how to update (#261)
+          <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profiles?.length ?? 0}
+            onRefresh={loadStatus} go={go} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} manage={manage} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             switchProfile(p.id);
@@ -317,10 +324,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
               showTab('jobs');
               void reload();
             }} />
-        ) : (
-          <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profiles?.length ?? 0}
-            onRefresh={loadStatus} go={go} />
-        )}
+        ) : null}
       </main>
       {leaving && (
         <ConfirmDialog {...LEAVE} onCancel={() => setLeaving(null)} onConfirm={() => {

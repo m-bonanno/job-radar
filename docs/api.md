@@ -128,6 +128,7 @@ not a public API and may change in any release. The tables below are **generated
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
 | `GET /api/status` | — | — | `Status` | — |
+| `POST /api/update/check` | — | — | `UpdateStatus` | «Controlla adesso» (#261): GitHub is asked for the latest release now, at most once a minute (409 with the check off) |
 | `POST /api/update/install` | — | — | `UpdateStatus` | «Aggiorna ora»: the desktop app updates itself and starts again (409 for other kinds of install) |
 | `PUT /api/desktop` | — | `startsWithComputer: boolean` | `{ ok: true }` | The desktop app starts with the computer or not (#163): asked of the app; the change comes as the `status` event (409 for other installs) |
 | `POST /api/desktop/quit` | — | — | `{ ok: true }` | «Spegni Job Radar» in the desktop app: the app quits, its server with it (only from this computer; 409 for other installs) |
@@ -191,6 +192,6 @@ carry no names), and the stream closes once its session has ended.
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
 | `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again |
 | `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
-| `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (Stato → Aggiornamenti) |
+| `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (the header's updates panel, and Stato → Aggiornamenti) |
 
 <!-- end generated:api-events -->
