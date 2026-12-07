@@ -6,7 +6,7 @@ its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
 
 | Source | Method | Notes |
 |---|---|---|
-| [freehire](https://freehire.me) | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn are skipped |
+| [freehire](https://freehire.me) | Public API, no key | On by default. Company career pages; keyless use is allowed for a tool you run for yourself. Its agent search sends the whole description; its links count clicks by origin (`src=api`, `src=telegram`) and are never opened by the app. Postings it takes from LinkedIn, Indeed and Adzuna are skipped; those from other job sites too when Impostazioni asks |
 | [Jooble](https://jooble.org/api/about) | Official API | Free key (Italian keys work on `it.jooble.org`). Searched every 4 hours: each search covers 3 days. On with a key, unless switched off in Impostazioni (off keeps the key, one in `.env` too) |
 | [Adzuna](https://developer.adzuna.com) | Official API | Optional, free keys for personal job search. Searched within its free limits (80 calls a day); a slider in Impostazioni makes it search less often, down to once a day; switched off there, it keeps its keys; its postings carry the link to Adzuna its terms ask for |
 | [ClicLavoro Veneto](https://www.cliclavoroveneto.it) | Public pages, no key | **Off by default** (switch in Impostazioni). The Veneto job centres' offers, for profiles living near Veneto; personal, non-commercial reuse citing «Regione del Veneto, www.cliclavoroveneto.it», shown with every posting |
@@ -26,8 +26,13 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   300 requests a minute per IP, identified with the project User-Agent. `/agent/jobs/search` gives the whole
   description (`/jobs/search` only a ~1000-character preview), so the AI reads the full text and no posting page
   needs to be opened. Its `apply_url` is a click-counting redirect: `src=api` in the app, `src=telegram` in
-  messages, and never fetched by the app. It also aggregates LinkedIn: those postings are skipped (LinkedIn is an
-  opt-in source of its own). Searched hourly (`POLL_MINUTES`), for the profile's search place and accepted places.
+  messages, and never fetched by the app. It also aggregates LinkedIn, Indeed and Adzuna: the searches exclude them
+  (`source_exclude`, repeated) and the mapper skips any that slip through (LinkedIn is an opt-in source of its own,
+  Indeed is never used, and Adzuna's terms want its link next to its postings, which only the Adzuna source gives).
+  Impostazioni's «Solo annunci dalle pagine delle aziende» (off by default) adds `source_type_exclude=aggregator`, so
+  the searches leave out every posting freehire took from another job site (WhatJobs, Jobleads, Jobgether, EURES…):
+  their links often end on the site's home page once the posting is gone there (#255). It drops about half of the
+  Italian postings and two thirds of the remote developer ones; postings already stored stay. Searched hourly (`POLL_MINUTES`), for the profile's search place and accepted places.
   Search leaves closed postings out, but `GET /jobs/{slug}` answers for them too, with `closed_at` set:
   `expiry.ts` asks it once a day about each posting still in «Da vedere» or «Salvati» (at most 200 an hour, spaced
   like the searches). A 429, a 5xx or no answer stops the run until the next hour; a refusal or an odd answer about

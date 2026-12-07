@@ -202,6 +202,38 @@ export function SourceSetting(props: {
   );
 }
 
+/**
+ * freehire without the postings it takes from other job sites (#255): their links often open the site's home page
+ * once the posting has gone there. Fewer postings, among them EURES's
+ */
+function CompanyPagesOnly(props: { on: boolean; onSwitch: (on: boolean) => Promise<unknown> }) {
+  const toggle = useAction(6000);
+  const hintId = useId();
+  return (
+    <div className="field">
+      <label className="check">
+        <input type="checkbox" checked={props.on} disabled={toggle.busy} aria-describedby={hintId}
+          onChange={(e) => {
+            const want = e.target.checked;
+            void toggle.run(async () => {
+              await props.onSwitch(want);
+              return want
+                ? 'Dalle prossime ricerche, solo annunci dalle pagine delle aziende.'
+                : 'Dalle prossime ricerche, anche gli annunci presi da altri siti.';
+            });
+          }} />
+        Solo annunci dalle pagine delle aziende
+      </label>
+      <small className="hint" id={hintId}>
+        freehire prende anche annunci da altri siti di lavoro (WhatJobs, Jobleads, Jobgether…). Il loro link spesso apre la
+        pagina iniziale di quel sito invece dell&apos;annuncio, o chiede di registrarsi. Con questa scelta restano meno annunci,
+        e vanno via anche quelli di EURES, il portale europeo. Gli annunci già trovati restano.
+      </small>
+      <StatusText msg={toggle.msg} />
+    </div>
+  );
+}
+
 /** Light or dark for this device: the same field as in the account menu */
 function ThemeChoice() {
   return (
@@ -383,8 +415,13 @@ export function SettingsView(props: {
         <SourceSetting name="freehire" switchLabel="Cerca su freehire" on={settings.freehire.enabled}
           hint={<>Raccoglie gli annunci dalle pagine «lavora con noi» delle aziende. Gratuito e senza chiave, per uso
             personale (<a href="https://freehire.me/terms" target="_blank" rel="noreferrer">termini</a>). Gli annunci che
-            freehire prende da LinkedIn sono esclusi.</>}
-          onSwitch={(on) => update({ freehireEnabled: on })} />
+            freehire prende da LinkedIn, Indeed e Adzuna sono esclusi.</>}
+          onSwitch={(on) => update({ freehireEnabled: on })}>
+          {settings.freehire.enabled && (
+            <CompanyPagesOnly on={settings.freehire.companyPagesOnly}
+              onSwitch={(on) => update({ freehireCompanyPagesOnly: on })} />
+          )}
+        </SourceSetting>
         <SourceSetting name="ClicLavoro Veneto" switchLabel="Cerca su ClicLavoro Veneto" on={settings.cliclavoro.enabled}
           hint={<>Le offerte dei Centri per l&apos;Impiego del Veneto, dal portale della Regione: senza chiave, per uso personale
             citando la fonte (<a href="https://www.cliclavoroveneto.it/note-legali" target="_blank" rel="noreferrer">note

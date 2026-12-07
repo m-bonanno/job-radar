@@ -16,6 +16,7 @@ const KEY = {
   telegramWarnChatId: 'secret:telegram.warnChatId',
   linkedinEnabled: 'option:linkedin.enabled',
   freehireEnabled: 'option:freehire.enabled',
+  freehireCompanyPagesOnly: 'option:freehire.companyPagesOnly',
   cliclavoroEnabled: 'option:cliclavoro.enabled',
   joobleEnabled: 'option:jooble.enabled',
   adzunaEnabled: 'option:adzuna.enabled',
@@ -104,6 +105,9 @@ export function freehireEnabled(): boolean {
   return app !== undefined ? app === 'true' : config.freehire.enabled;
 }
 
+/** freehire without the postings it takes from other job sites (#255): off unless switched on in the app */
+export const freehireCompanyPagesOnly = () => fromApp(KEY.freehireCompanyPagesOnly) === 'true';
+
 /** ClicLavoro Veneto: off unless switched on in the app or with CLICLAVORO_ENABLED=true */
 export function cliclavoroEnabled(): boolean {
   const app = fromApp(KEY.cliclavoroEnabled);
@@ -145,7 +149,7 @@ export function appSettings(
       toLink,
     },
     linkedin: { enabled: linkedinEnabled(), source: fromApp(KEY.linkedinEnabled) !== undefined ? 'app' : 'env' },
-    freehire: { enabled: freehireEnabled() },
+    freehire: { enabled: freehireEnabled(), companyPagesOnly: freehireCompanyPagesOnly() },
     cliclavoro: { enabled: cliclavoroEnabled() },
   };
 }
@@ -228,6 +232,9 @@ export function updateSettings(body: unknown): string | undefined {
   if (typeof b.adzunaEnabled === 'boolean') setSetting(KEY.adzunaEnabled, String(b.adzunaEnabled));
   if (typeof b.linkedinEnabled === 'boolean') setSetting(KEY.linkedinEnabled, String(b.linkedinEnabled));
   if (typeof b.freehireEnabled === 'boolean') setSetting(KEY.freehireEnabled, String(b.freehireEnabled));
+  if (typeof b.freehireCompanyPagesOnly === 'boolean') {
+    setSetting(KEY.freehireCompanyPagesOnly, String(b.freehireCompanyPagesOnly));
+  }
   if (typeof b.cliclavoroEnabled === 'boolean') setSetting(KEY.cliclavoroEnabled, String(b.cliclavoroEnabled));
   if (b.braveRefreshMonths !== undefined) setSetting(KEY.braveRefreshMonths, String(b.braveRefreshMonths));
   if (b.adzunaEveryHours === null) setSetting(KEY.adzunaEveryHours, '');

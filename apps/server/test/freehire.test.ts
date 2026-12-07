@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import {
   asRemote, freehireCities, freehireClosedAt, freehireDay, freehireLink, freehireRemoteGeo, freehireToRaw, type FreehireJob,
 } from '../src/sources/freehire-map.ts';
+import { baseParams } from '../src/sources/freehire.ts';
+import { freehireCompanyPagesOnly, updateSettings } from '../src/settings.ts';
 import { link } from '../src/messages.ts';
 import type { Profile } from '../../../shared/types.ts';
 
@@ -42,8 +44,11 @@ describe('freehireToRaw', () => {
     assert.equal(freehireToRaw(job({ description: '' }))?.fullText, false);
   });
 
-  it('drops postings freehire took from LinkedIn; without a redirect it links the posting on freehire', () => {
+  it('drops postings freehire took from LinkedIn, Indeed or Adzuna; without a redirect it links the posting on freehire', () => {
     assert.equal(freehireToRaw(job({ source: 'linkedin' })), undefined);
+    assert.equal(freehireToRaw(job({ source: 'Indeed' })), undefined);
+    assert.equal(freehireToRaw(job({ source: 'adzuna' })), undefined);
+    assert.ok(freehireToRaw(job({ source: 'eures' })));
     assert.equal(freehireToRaw(job({ url: '', apply_url: '' }))?.url, 'https://freehire.me/jobs/segretario-a-di-direzione-abc123');
   });
 });
@@ -101,5 +106,24 @@ describe('the site a posting came through (#110 follow-up)', () => {
     db.db.prepare("UPDATE jobs SET via = NULL WHERE id = 'freehire:via-1'").run();
     db.upsertJob(r);
     assert.equal(db.getJob('freehire:via-1')?.via, 'whatjobs-it');
+  });
+});
+
+describe('what a freehire search leaves out (#255)', () => {
+  it('always LinkedIn, Indeed and Adzuna, each as its own value', () => {
+    const p = baseParams('impiegato', false);
+    assert.deepEqual(p.getAll('source_exclude'), ['linkedin', 'indeed', 'adzuna']);
+    assert.equal(p.get('source_type_exclude'), null);
+    assert.equal(p.get('q'), 'impiegato');
+  });
+
+  it('every other job site too, when Impostazioni asks for company pages only (off at first)', () => {
+    assert.equal(freehireCompanyPagesOnly(), false);
+    assert.equal(baseParams('impiegato').get('source_type_exclude'), null);
+    assert.equal(updateSettings({ freehireCompanyPagesOnly: true }), undefined);
+    assert.equal(freehireCompanyPagesOnly(), true);
+    assert.equal(baseParams('impiegato').get('source_type_exclude'), 'aggregator');
+    assert.equal(updateSettings({ freehireCompanyPagesOnly: false }), undefined);
+    assert.equal(baseParams('impiegato').get('source_type_exclude'), null);
   });
 });

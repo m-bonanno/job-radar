@@ -768,7 +768,8 @@ export interface AppSettings {
     toLink: boolean;
   };
   linkedin: { enabled: boolean; source: 'app' | 'env' };
-  freehire: { enabled: boolean };
+  /** `companyPagesOnly`: leave out what freehire takes from other job sites (#255), off unless switched on */
+  freehire: { enabled: boolean; companyPagesOnly: boolean };
   /** ClicLavoro Veneto: off unless switched on (here or with CLICLAVORO_ENABLED=true) */
   cliclavoro: { enabled: boolean };
 }
@@ -805,6 +806,7 @@ export interface SettingsUpdate {
   adzunaEnabled?: boolean;
   linkedinEnabled?: boolean;
   freehireEnabled?: boolean;
+  freehireCompanyPagesOnly?: boolean;
   cliclavoroEnabled?: boolean;
 }
 

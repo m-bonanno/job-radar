@@ -1,13 +1,16 @@
 import { config, VERSION } from '../config.ts';
-import { freehireEnabled } from '../settings.ts';
+import { freehireCompanyPagesOnly, freehireEnabled } from '../settings.ts';
 import type { RawJob, Source } from '../types.ts';
-import { asRemote, freehireCities, freehireRemoteGeo, freehireToRaw, type FreehireJob } from './freehire-map.ts';
+import {
+  asRemote, FREEHIRE_SKIPPED, freehireCities, freehireRemoteGeo, freehireToRaw, type FreehireJob,
+} from './freehire-map.ts';
 import { fetchText, HttpError, throttle } from './http.ts';
 
 // freehire.me public API (https://freehire.me/openapi.yaml): no key, 300 requests a minute per IP.
 // Its terms allow keyless use "for personal and non-commercial use — a tool you run for yourself",
 // which is what a Job Radar install is. It aggregates company career pages (Teamtailor, Workday,
-// inRecruiting…) and also LinkedIn: those are excluded here, LinkedIn being an opt-in source of its own.
+// inRecruiting…) and also LinkedIn, Indeed, Adzuna and other job sites: LinkedIn, Indeed and Adzuna are always excluded
+// (FREEHIRE_SKIPPED), and every job site («aggregator») when Impostazioni asks for company pages only (#255).
 
 // The agent search: same filters as /jobs/search, but each posting has its whole description instead of
 // the ~1000-character preview, so the AI reads the full text and no posting page needs to be opened
@@ -40,15 +43,21 @@ export const freehire: Source = {
   },
 };
 
-function baseParams(query: string): URLSearchParams {
-  return new URLSearchParams({
+/**
+ * The parameters every search shares. freehire's facets repeat (`source_exclude=a&source_exclude=b`). Its postings
+ * from job sites often lead to the site's home page once they expire there (#255): `companyPagesOnly` leaves them out
+ */
+export function baseParams(query: string, companyPagesOnly = freehireCompanyPagesOnly()): URLSearchParams {
+  const params = new URLSearchParams({
     q: query,
-    source_exclude: 'linkedin',
     open_within_days: String(OPEN_WITHIN_DAYS),
     sort: 'posted_at',
     limit: '100',
     description_format: 'text',
   });
+  for (const site of FREEHIRE_SKIPPED) params.append('source_exclude', site);
+  if (companyPagesOnly) params.set('source_type_exclude', 'aggregator');
+  return params;
 }
 
 /**
