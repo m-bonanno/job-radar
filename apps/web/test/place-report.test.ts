@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { Match, PlaceNumbers, PlaceReport } from '../../../shared/types.ts';
 import {
-  anyWrong, cell, NUMBER_ROWS, numbersText, reportSent, usedLine, usedMapUrl, wrongChoices, wrongLine,
+  anyWrong, cell, HOME_POINT_HINT, NUMBER_ROWS, numbersText, reportSent, townSourcesText, usedLine, usedMapUrl, wrongChoices, wrongLine,
 } from '../src/lib/placeReport.ts';
 import { match } from './fixtures.ts';
 
@@ -26,6 +26,7 @@ const report = (r: Partial<PlaceReport> = {}, used: Partial<PlaceReport['used']>
 const numbers = (n: Partial<PlaceNumbers> = {}): PlaceNumbers => ({
   profileId: 'p', name: 'Alex Prova', home: 'street', total: 50, remote: 3, noDistance: 5, approximate: 20,
   bySource: { manual: 1, company: 10, posting: 9, branch: 10, place: 8, town: 12 },
+  townWhy: { noEmployer: 8, notChecked: 1, notOnMap: 3, other: 0, textUnread: 2, sources: { freehire: 4, jooble: 8 } },
   bus: { expected: 40, missing: 4, slowerThanWalking: 2, overAnHour: 1 }, ...n,
 });
 
@@ -111,5 +112,20 @@ describe("Stato's numbers", () => {
     assert.match(text, /- workplace: manual 1, company 10, posting address 9, branch 10, named place 8, town only 12/);
     assert.match(text, /- bus: 40 expected, 4 missing \(10%\), 2 slower than walking \(5%\), 1 over an hour/);
     assert.match(text, /Profile 2 \(home point: pinned\)[\s\S]*- bus: not used/);
+    assert.ok(text.includes('- town only, why: no employer or an agency 8, employer not looked up yet 1, not on the map 3, '
+      + 'found but far 0; text not read for an address yet 2; by source: jooble 8, freehire 4'), text);
+  });
+
+  it('split «solo il paese» into its causes, as a share of it, and say its job sources by name (#110)', () => {
+    const subs = NUMBER_ROWS.filter((r) => r.sub);
+    assert.equal(NUMBER_ROWS[NUMBER_ROWS.indexOf(subs[0]!) - 1]!.label, 'Solo il paese');
+    assert.deepEqual(subs.map((r) => cell(r.value(numbers()), r.of?.(numbers()))), ['8 (67%)', '1 (8%)', '3 (25%)', '0 (0%)', '2 (17%)']);
+    assert.equal(townSourcesText({ freehire: 4, jooble: 8, adzuna: 0 }), 'Jooble 8, freehire 4');
+    assert.equal(townSourcesText({}), '');
+  });
+
+  it("tell what to do about a home whose precision isn't known", () => {
+    assert.match(HOME_POINT_HINT.unknown, /Correggi il punto di casa/);
+    assert.equal(HOME_POINT_HINT.house, '');
   });
 });

@@ -103,6 +103,24 @@ describe("Stato's distances", () => {
     assert.equal(placeNumbers({ ...profile, travel: { modes: ['car'] } } as Profile, true).bus, null);
   });
 
+  it('say why a posting has only its town: the employer, the text not read yet, the job sources (#110)', () => {
+    // The fixtures: three town-only postings, their employers not looked up yet, their text not read for an address
+    assert.deepEqual(placeNumbers(profile, false).townWhy,
+      { noEmployer: 0, notChecked: 3, notOnMap: 0, other: 0, textUnread: 3, sources: { freehire: 3 } });
+    // A staffing agency, and an employer looked up and not found, whose text the AI has read
+    const agency = posting('agency', { location: 'Altrove (MI)', distance: [12, false] });
+    db.db.prepare('UPDATE jobs SET company = ? WHERE id = ?').run('Adecco Italia S.p.A.', agency);
+    const missing = posting('missing', { location: 'Altrove (MI)', distance: [12, false] });
+    db.saveCompany({ key: 'missing|borgo prova', found: 0, osm_name: null, osm_type: null, address: null, lat: null, lon: null }, LOOKUP_VERSION);
+    db.setJobCompanyKey(missing, 'missing|borgo prova');
+    db.setPostingAddress(missing, null, null);
+    const why = placeNumbers(profile, false).townWhy;
+    assert.deepEqual([why.noEmployer, why.notChecked, why.notOnMap, why.textUnread], [1, 3, 1, 4]);
+    // A profile without AI: no text waits for it
+    assert.equal(placeNumbers(profile, false, false).townWhy.textUnread, 0);
+    db.db.prepare('DELETE FROM matches WHERE job_id IN (?, ?)').run(agency, missing);
+  });
+
   it('say how the home was placed', () => {
     assert.equal(homePoint({ ...profile, home: { ...profile.home!, pinned: true } }), 'pinned');
     assert.equal(homePoint({ ...profile, home: { address: 'Via Prova 1', lat: 45, lon: 9 } }), 'unknown');

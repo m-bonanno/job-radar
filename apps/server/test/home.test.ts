@@ -63,6 +63,9 @@ describe('how precise the address lookup was', () => {
     assert.match(homePrecisionNote({ precision: 'street' })!, /solo la via/);
     assert.match(homePrecisionNote({ precision: 'area' })!, /solo la zona/);
     assert.equal(homePrecisionNote({ precision: 'street', pinned: true }), null);
+    // Found before the precision was kept: maybe only the street (#110)
+    assert.match(homePrecisionNote({ lat: 45, precision: undefined })!, /Non si sa/);
+    assert.equal(homePrecisionNote({ lat: 45, pinned: true }), null);
   });
 
   it('says how far the point moved, in metres or km', () => {

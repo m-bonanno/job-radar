@@ -273,8 +273,12 @@ export function parseCoords(text: string): { lat: number; lon: number } | string
 }
 
 /** Under the home address: what a lookup that didn't find the house means for the distances (null: nothing to say) */
-export function homePrecisionNote(home: { precision?: HomePrecision; pinned?: boolean } | undefined): string | null {
+export function homePrecisionNote(home: { precision?: HomePrecision; pinned?: boolean; lat?: number } | undefined): string | null {
   if (!home || home.pinned) return null;
+  // Placed before the lookup's precision was kept (#110): it may be only the street
+  if (home.lat !== undefined && !home.precision) {
+    return 'Non si sa se casa è stata trovata al numero civico o solo come via: se i km o i minuti a piedi ti sembrano sbagliati, correggi il punto qui sotto.';
+  }
   if (home.precision === 'street') {
     return 'Trovata solo la via, non il numero civico: distanze e minuti a piedi possono sbagliare di qualche centinaio di metri. Correggi il punto qui sotto.';
   }

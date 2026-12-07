@@ -122,7 +122,10 @@ Wrong workplaces, km and bus times are measured and collected (#110, `placeRepor
   loop places; for a profile with no AI at all, its unscored postings too), per profile, as their cards show them: no km (none stored, or hidden by `showDistance`), «circa», by
   workplace source (`manual`, `company`, `posting`, `branch`, the named `place`, only the `town`), and bus times
   missing, slower than walking the straight line (× 1.3 at 4.5 km/h) or over an hour; with how the home's point was
-  placed (`home.pinned`, `home.precision`). «Copia i numeri» gives the numbers alone, in English, for the issue.
+  placed (`home.pinned`, `home.precision`). «Solo il paese» is split by why (`townWhy`, from what is stored): the
+  employer not named or a staffing agency, named but not looked up on the map yet, looked up and not found, or found
+  far from the posting's area; then, overlapping, the text the AI hasn't read for an address yet, and the job sources
+  of those postings. «Copia i numeri» gives the numbers alone, in English, for the issue.
 - **«Posizione sbagliata?»** (in a card's «Dettagli») stores a `place_reports` row with what the card showed:
   the workplace (`workplaceOf`, from what is stored: no lookup, nothing written) and its lookup version, the stored
   km and minutes, how home was placed. The right address, if given, is saved as the job's workplace by its own

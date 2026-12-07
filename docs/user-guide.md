@@ -444,7 +444,8 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   takes any word (a trailing `*` matches any ending, «rappresentant*»).
 - **Casa** (in «Dove»): the home address (looked up once to find its position). When the lookup found only the
   street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
-  a few hundred metres off. «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
+  a few hundred metres off. A home found before Job Radar kept the precision gets a note too («Non si sa se casa è
+  stata trovata al numero civico»). «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
   attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
   pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
   changes, and the distances follow it in a few minutes.
@@ -667,9 +668,12 @@ Ko-fi open in the browser.
 
 **Stato → «Per chi segnala problemi: distanze e posizioni»**, closed until opened, counts, for each profile's scored postings from 50 that aren't hidden or expired (without any AI, its postings to see, saved or applied), as their
 cards show them, how many have no km, km «circa», and where their workplace comes from (typed, the company on
-OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town), and, with
-timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo
-come via» means distances can be off by a few hundred metres (Profilo → «Correggi il punto di casa» fixes it).
+OpenStreetMap, the posting's address, a chain's shop, the centre of a named place, or only the town). Under «Solo il
+paese» it says why: an agency or no employer named, an employer not yet looked up on the map, not found there, or
+found far from the posting's place; how many texts the AI hasn't read yet for an address; and which job sources those
+postings come from. With timetables, how many bus times are missing, slower than walking or over an hour. It also says how the home's point was placed: «trovata solo
+come via» means distances can be off by a few hundred metres (Profilo → «Correggi il punto di casa» fixes it), and
+«precisione non nota» (a home found before Job Radar kept the precision) points to the same fix.
 «Copia i numeri» copies the numbers alone, without names or places, for a GitHub issue. The open «Posizione
 sbagliata?» reports stay in view above it («Segnalazioni «Posizione sbagliata?»»), each with what the app used and
 a link to that point on OpenStreetMap; «Vista» closes one (kept 90 days). Signed in at home, admins see every profile's numbers and reports: the reports are sent

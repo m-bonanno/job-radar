@@ -6,7 +6,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { clock } from '../lib/format.ts';
 import {
-  cell, CLOSED_KEPT, HOME_POINT_LABEL, NUMBER_ROWS, NUMBERS_SCOPE, numbersText, usedLine, usedMapUrl, wrongLine,
+  cell, CLOSED_KEPT, HOME_POINT_HINT, HOME_POINT_LABEL, NUMBER_ROWS, NUMBERS_SCOPE, numbersText, townSourcesText, usedLine, usedMapUrl, wrongLine,
 } from '../lib/placeReport.ts';
 
 // Stato → the cases reported with «Posizione sbagliata?», each with what the app used, in view while some are still
@@ -103,18 +103,25 @@ export function PlaceCheck() {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.label}>
-                  <th scope="row">{r.label}</th>
+                <tr key={r.label} className={r.sub ? 'is-sub' : undefined}>
+                  <th scope="row">{r.sub ? <><span aria-hidden>↳ </span><span className="sr-only">di cui: </span>{r.label}</> : r.label}</th>
                   {data.profiles.map((n) => <td key={n.profileId}>{cell(r.value(n), r.of?.(n))}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        {data.profiles.map((n) => {
+          const sources = townSourcesText(n.townWhy.sources);
+          return sources && (
+            <p key={`src-${n.profileId}`} className="muted small">
+              Solo il paese{many ? ` (${n.name})` : ''}, per fonte: {sources}.
+            </p>
+          );
+        })}
         {data.profiles.map((n) => (
           <p key={n.profileId} className="muted small">
-            Casa{many ? ` di ${n.name}` : ''}: {HOME_POINT_LABEL[n.home]}
-            {n.home === 'street' || n.home === 'area' ? ': le distanze possono sbagliare di qualche centinaio di metri (si corregge nel Profilo).' : '.'}
+            Casa{many ? ` di ${n.name}` : ''}: {HOME_POINT_LABEL[n.home]}.{HOME_POINT_HINT[n.home] && ` ${HOME_POINT_HINT[n.home]}`}
           </p>
         ))}
 
