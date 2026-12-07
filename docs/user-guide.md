@@ -254,7 +254,8 @@ later, «Ripristina» in the archive puts it back in «Da vedere». Under a Tele
 **Postings that came through another site.** freehire also takes postings from sites that only gather other
 sites' postings, such as WhatJobs: then «Apri annuncio» leads there, not to the employer, and the offer there may
 read differently or be gone. «Dettagli» says so («Fonte: freehire, da WhatJobs») and suggests looking for it on the
-employer's own site.
+employer's own site. To stop getting them, tick «Solo annunci dalle pagine delle aziende» under freehire in
+Impostazioni → Fonti degli annunci: fewer postings (EURES's go too), from the next searches on.
 
 **Found by itself.** Job Radar asks freehire (and ClicLavoro Veneto, when on) once a day whether its postings still in «Da vedere» or «Salvati» are
 open, and moves to «Scaduti» the ones it says have closed; the card there reads «Chiuso il 3 dic». A posting of
@@ -588,7 +589,7 @@ modelli»; while Ollama doesn't answer, how to open it, or install it, on this c
 it asks again by itself when you come back to the page; «Togli» on a model asks first, since it must be downloaded
 again; the advice says to pick «Leggero» when each posting takes more than a minute; each model's messages show in
 its row), Fonti degli annunci (every source one block alike: its name, what it is, the switch «Cerca su …» and, for
-Jooble and Adzuna, the key under it; freehire first, as it needs no key; ClicLavoro Veneto for profiles living near
+Jooble and Adzuna, the key under it; freehire first, as it needs no key, with «Solo annunci dalle pagine delle aziende» under it while it is on; ClicLavoro Veneto for profiles living near
 Veneto; switching a source off keeps its key, one in the `.env` file too, and a source without its key waits for it;
 Adzuna's frequency under «Altre opzioni di Adzuna»; LinkedIn's risk in an amber box, its switch «Cerca anche su
 LinkedIn (a tuo rischio)»),

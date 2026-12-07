@@ -79,8 +79,16 @@ export function freehireVia(j: Pick<FreehireJob, 'source'>): string | undefined 
   return via && /^[a-z0-9][a-z0-9_.-]{1,39}$/.test(via) ? via : undefined;
 }
 
+/**
+ * Sites whose postings freehire also carries but Job Radar leaves out: LinkedIn is a source of its own (opt-in), Indeed
+ * is never used (bot checks), and Adzuna's terms ask for its link next to its postings, which only the Adzuna source
+ * gives. The searches exclude them; the check here is a second guard
+ */
+export const FREEHIRE_SKIPPED = ['linkedin', 'indeed', 'adzuna'] as const;
+
 export function freehireToRaw(j: FreehireJob): RawJob | undefined {
-  if (!j.public_slug || !j.title || j.source === 'linkedin') return undefined;
+  const via = j.source?.trim().toLowerCase();
+  if (!j.public_slug || !j.title || (FREEHIRE_SKIPPED as readonly (string | undefined)[]).includes(via)) return undefined;
   // The employer's page (paid plans only), else freehire's redirect to it, else the posting on freehire
   const link = j.url || (j.apply_url ? freehireLink(j.apply_url, 'api') : `https://freehire.me/jobs/${encodeURIComponent(j.public_slug)}`);
   const description = descriptionText(j.description);
