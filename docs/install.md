@@ -108,7 +108,7 @@ stay a week among that run's artifacts.
   full disk or a folder that can't be written, the data folder. «Dettagli» shows the last lines of the log, with
   «Segnala il problema» (a new issue on GitHub, in the browser, with only the version and the system filled in). By
   hand: [Backups → going back to a copy](#backups-and-moving).
-- **Updating:** Stato → «Aggiornamenti» → **«Aggiorna ora»** when a new version is out. The app downloads it from the
+- **Updating:** the updates button next to the logo (or Stato → «Aggiornamenti») → **«Aggiorna ora»** when a new version is out. The app downloads it from the
   release, checks that it is signed with the project's key, stops the server, installs it and starts again; the page
   follows how far it is, the window comes back by itself (if it was open), and the files above stay. On Windows the
   installer shows its progress; installed from the `.deb`, Linux asks for the password. If installing fails, the app
@@ -225,10 +225,10 @@ With the **ready-made image** (`docker-compose.image.yml`): set `APP_VERSION` to
 `latest`), then run `docker compose -f docker-compose.yml -f docker-compose.image.yml --profile llm pull` and the same
 with `up -d`. **Without Docker:** `git fetch --tags`, `git checkout` the newest `vX.Y.Z` tag, `npm install`,
 `npm run build`, then start it again. **The one-file server**: download the new release. **The desktop app**:
-«Aggiorna ora» in Stato ([The desktop app](#the-desktop-app)).
+«Aggiorna ora» in the updates button next to the logo ([The desktop app](#the-desktop-app)).
 
-Stato → «Aggiornamenti» says when a new version is out, and how to update this kind of install. Job Radar asks GitHub
-once a day; `UPDATE_CHECK=false` in `.env` turns that off. On Mondays the technical warnings chat hears of it too, when
+The updates button next to the logo (and Stato → «Aggiornamenti») says when a new version is out, and how to update
+this kind of install. Job Radar asks GitHub once a day, and when «Controlla adesso» is pressed (at most once a minute); `UPDATE_CHECK=false` in `.env` turns that off. On Mondays the technical warnings chat hears of it too, when
 one is set in Impostazioni → Telegram; otherwise the weekly summary gets a line.
 
 ## Docker on Windows and Mac (not tried yet)

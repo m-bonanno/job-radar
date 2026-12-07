@@ -10,7 +10,7 @@ delete process.env.JOB_RADAR_PACKAGE;
 const db = await import('../src/db.ts');
 const { config, VERSION } = await import('../src/config.ts');
 const {
-  checkForUpdate, howText, isNewer, parseVersion, readRelease, tellUpdate, updateProblem, updateStatus, weeklyUpdateLine,
+  checkForUpdate, checkNow, CHECK_NOW_MS, howText, isNewer, parseVersion, readRelease, tellUpdate, updateProblem, updateStatus, weeklyUpdateLine,
 } = await import('../src/updates.ts');
 const { currentStatus } = await import('../src/status.ts');
 const { sendWeekly } = await import('../src/health.ts');
@@ -194,6 +194,43 @@ describe('the daily check', () => {
     assert.equal(gh.asked.length, 0);
     assert.equal(updateStatus().enabled, false);
     assert.equal((await currentStatus()).update.enabled, false);
+  });
+});
+
+describe('«Controlla adesso» (#261)', () => {
+  it('asks GitHub at once, even the day after a check, and moves the daily one on', async () => {
+    await found('v1.2.3');
+    const gh = github(() => release('v1.3.0'));
+    assert.equal(await checkNow(T0 + HOUR, gh.ask), undefined);
+    assert.equal(gh.asked.length, 1);
+    assert.equal(updateStatus().latest?.version, '1.3.0');
+    assert.equal(updateStatus().newer, true);
+    assert.equal(updateStatus().checkedAt, new Date(T0 + HOUR).toISOString());
+    // The daily check counts from this one
+    await checkForUpdate(T0 + DAY, gh.ask);
+    assert.equal(gh.asked.length, 1);
+  });
+
+  it('at most once a minute: a click right after keeps the answer it has', async () => {
+    const gh = github(() => release('v1.3.0'));
+    await checkNow(T0, gh.ask);
+    await checkNow(T0 + CHECK_NOW_MS - 1, gh.ask);
+    assert.equal(gh.asked.length, 1);
+    await checkNow(T0 + CHECK_NOW_MS, gh.ask);
+    assert.equal(gh.asked.length, 2);
+  });
+
+  it('says when GitHub doesn\'t answer, as the daily check does', async () => {
+    const down = github(() => Promise.reject(new TypeError('fetch failed')));
+    assert.equal(await checkNow(T0, down.ask), undefined);
+    assert.match(updateStatus().error ?? '', /GitHub non risponde/);
+  });
+
+  it('with UPDATE_CHECK=false: never asks, and says it is off', async () => {
+    config.updateCheck = false;
+    const gh = github(() => release('v9.0.0'));
+    assert.match(await checkNow(T0, gh.ask) ?? '', /^Il controllo degli aggiornamenti è spento/);
+    assert.equal(gh.asked.length, 0);
   });
 });
 

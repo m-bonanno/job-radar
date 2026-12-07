@@ -61,7 +61,7 @@ No terminal needed.
    [Ollama](https://ollama.com) (the free program that runs the AI; the page shows how) and its model, the home
    address and Telegram.
 
-It starts with the computer and searches while it is on; Stato → «Aggiorna ora» updates it. On Windows nobody
+It starts with the computer and searches while it is on; the updates button next to the logo → «Aggiorna ora» updates it. On Windows nobody
 has tried it yet: tell us how it went
 ([installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml)).
 More: [Install → The desktop app](docs/install.md#the-desktop-app).
@@ -108,8 +108,8 @@ Then open http://127.0.0.1:4320.
 - **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
   names; **the sources** receive the searches (jobs and towns), and freehire and ClicLavoro Veneto the ids of their postings you still have
   to look at, to know which have closed (Adzuna the titles of its postings you saved, to know which it still lists).
-- **GitHub** is asked once a day for the latest release's number (`UPDATE_CHECK=false` turns it off), and gives the
-  desktop app its new version when you press «Aggiorna ora».
+- **GitHub** is asked once a day (and on «Controlla adesso») for the latest release's number (`UPDATE_CHECK=false`
+  turns it off), and gives the desktop app its new version when you press «Aggiorna ora».
 - **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons.
 - Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
   backups too.

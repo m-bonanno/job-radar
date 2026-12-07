@@ -16,7 +16,7 @@ import type { Go } from '../lib/sections.ts';
 import {
   aiLine, allGoodFacts, RESTORE_GUIDE_URL, RESTORE_STEPS, speedLine, steps, telegramLine, updateStep, type StatusLine,
 } from '../lib/statusPage.ts';
-import { type InstallView, newerVersion, updateView } from '../lib/updates.ts';
+import { checkedText, type InstallView, newerVersion, updateView } from '../lib/updates.ts';
 import { OpenFolder } from '../settings/DesktopApp.tsx';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
@@ -171,11 +171,15 @@ function Install({ view, releases }: { view: InstallView; releases: string }) {
   );
 }
 
-/** «Aggiornamenti»: the newest version, its notes and how to update this copy */
-export function Updates({ update, version }: { update: UpdateStatus; version: string }) {
+/**
+ * «Aggiornamenti»: the newest version, its notes, how to update this copy, and «Controlla adesso» (#261). In Stato,
+ * and in the panel of the button next to the logo (`inPanel`: no section of the page, so no address of its own)
+ */
+export function Updates({ update, version, inPanel = false }: { update: UpdateStatus; version: string; inPanel?: boolean }) {
   const view = updateView(update, version);
+  const check = useAction();
   return (
-    <div className="section" id="aggiornamenti">
+    <div className={inPanel ? 'updates-panel' : 'section'} id={inPanel ? undefined : 'aggiornamenti'}>
       <h3>Aggiornamenti</h3>
       <p className="small"><span className={`dot ${view.tone}`} aria-hidden="true" /> {view.text}</p>
       {view.notes && (
@@ -202,6 +206,14 @@ export function Updates({ update, version }: { update: UpdateStatus; version: st
         </p>
       )}
       {view.note && <p className="small muted">{view.note}</p>}
+      {update.enabled && (
+        <div className="add-row">
+          <button type="button" className="btn" disabled={check.busy} onClick={() => void check.run(async () => checkedText(await api.checkUpdate()))}>
+            <Icon d={ICON.refresh} /> {check.busy ? 'Controllo…' : 'Controlla adesso'}
+          </button>
+          <StatusText msg={check.msg} />
+        </div>
+      )}
     </div>
   );
 }

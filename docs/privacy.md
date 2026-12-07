@@ -89,7 +89,8 @@ page in the same pull request.
   talks only to Ollama. Ollama's cloud models, which run on ollama.com, are never listed or used: the CV would leave
   the computer. While Ollama doesn't answer, Modello AI links its download page: your browser opens it only when you
   click, without saying where it came from.
-- **GitHub** is asked once a day (6 hours later when it didn't answer) for the number and date of Job Radar's
+- **GitHub** is asked once a day (6 hours later when it didn't answer), and when «Controlla adesso» is pressed (at
+  most once a minute), for the number and date of Job Radar's
   latest release, saying who we are (the
   project User-Agent, with this copy's version): nothing about you, your profiles or your postings goes, though
   GitHub sees the computer's internet address, as for any page. Stato → «Aggiornamenti» says whether a newer version
@@ -128,7 +129,7 @@ then be looked up on OpenStreetMap for the distance from home (see above).
 **The desktop app** starts the server on the computer and shows the page in its window (links to other sites open in the
 browser only when you click them). Its installers download nothing, except on Windows the system's WebView2 when it is
 missing (from Microsoft; part of Windows 11 and of an up-to-date Windows 10). It asks something of the internet itself
-only when «Aggiorna ora» is pressed in Stato: GitHub for the latest release's `latest.json`, then the new version for
+only when «Aggiorna ora» is pressed (next to the logo, or in Stato): GitHub for the latest release's `latest.json`, then the new version for
 this computer from that release, saying nothing about you (GitHub sees the computer's internet address, as for any
 page); the download is installed only if it is signed with the project's key. Starting with the computer is an entry on
 the computer itself (an autostart file on Linux, the registry's Run key on Windows, a LaunchAgent on macOS).
