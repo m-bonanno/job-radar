@@ -18,6 +18,7 @@ import { ProfileView } from './profile/ProfileView.tsx';
 import { StatusView } from './status/StatusView.tsx';
 import { UpdatesButton } from './status/UpdatesButton.tsx';
 import { NotificationsBell } from './components/NotificationsBell.tsx';
+import { useSystemNotifications } from './hooks/useSystemNotifications.ts';
 import type { NotificationGo } from './lib/notifications.ts';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
@@ -42,6 +43,8 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 
 /** ?static=1: the screenshot view of the demo (lib/shot.ts) */
 const SHOT = readShot(window.location.search);
+/** No profiles yet: the same empty list each time, so the notifications' hook isn't run again for nothing */
+const NO_PROFILES: readonly { id: string; name: string }[] = [];
 
 /**
  * The app once in: `person` is who is signed in (AUTH_MODE=household; null without sign-in). Members don't get
@@ -221,6 +224,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       pageScroller().scrollTo(0, 0);
     });
   };
+  // «Notifiche sul computer», turned on in the bell: its new rows as the system's notifications on this device
+  const system = useSystemNotifications(notifications, profiles ?? NO_PROFILES, goFromBell);
   const canShowSteps = stepsHidden && setupSteps !== undefined && onboardingView(setupSteps, false) !== null;
   // What Telegram can do here: «Manda su Telegram» shows on the cards only for a profile that can get messages
   const tgToken = status?.telegram.token ?? false;
@@ -246,7 +251,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
           {/* What happened while away (#262): each person's own, the problems for whoever manages Job Radar */}
           {!SHOT.static && (
-            <NotificationsBell list={notifications} profiles={profiles ?? []} manage={manage} onRead={readNotifications} onGo={goFromBell} />
+            <NotificationsBell list={notifications} profiles={profiles ?? []} manage={manage} onRead={readNotifications} onGo={goFromBell} system={system} />
           )}
           {profile && profiles && profiles.length > 1 ? (
             <select value={profileId} aria-label="Profilo" onChange={(e) => setProfileId(e.target.value)}>

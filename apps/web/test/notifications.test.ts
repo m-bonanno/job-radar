@@ -47,6 +47,7 @@ describe('the bell', () => {
     const { NotificationsBell } = await import('../src/components/NotificationsBell.tsx');
     const html = (list: NotificationList) => load(renderToStaticMarkup(createElement(NotificationsBell, {
       list, profiles: [], manage: true, onRead: async () => undefined, onGo: () => undefined,
+      system: { on: false, usable: true, note: '', turn: () => undefined },
     })));
     let $ = html({ items: [row({})], unread: 1 });
     assert.equal($('button').attr('aria-label'), 'Notifiche, 1 da leggere');

@@ -6,7 +6,7 @@
 // in the browser, files the page downloads go to the Downloads folder. It updates itself when Stato's «Aggiorna ora»
 // asks (the server passes the ask on): the newest release's package, checked against the project's signing key, then
 // the app starts again. Only then does the shell itself ask anything of the internet (GitHub); the server's own
-// requests are in docs/privacy.md.
+// requests are in docs/privacy.md. The page may show the computer's notifications, when the person turns them on.
 
 // No console window on Windows
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -105,8 +105,9 @@ const REOPEN_MARK: &str = "reopen-window";
 const CLOSE_NOTE_MARK: &str = "close-explained";
 /// What the page in the window may ask of the shell, and nothing more: its header is the window's title bar, so it
 /// moves the window (Tauri's drag region, a double click maximises or restores it) and, on Windows and Linux, has the
-/// buttons to minimise, maximise or restore and close it (closing hides it, as ever)
-const WINDOW_PERMISSIONS: [&str; 7] = [
+/// buttons to minimise, maximise or restore and close it (closing hides it, as ever). It may also show the computer's
+/// notifications (#262): the page's own `Notification`, which the notification plugin's script makes the system's
+const WINDOW_PERMISSIONS: [&str; 10] = [
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",
@@ -115,6 +116,10 @@ const WINDOW_PERMISSIONS: [&str; 7] = [
     "core:window:allow-close",
     // Ctrl/Cmd + and − (and the wheel with Ctrl) enlarge the text: on a Mac and on Linux Tauri does it from the page
     "core:webview:allow-set-webview-zoom",
+    // «Notifiche sul computer», turned on in the page's bell: asking whether they may show, and showing one
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify",
 ];
 /// Where the Mac's three buttons sit, over the page's header (60 pixels high): the page leaves them room
 #[cfg(target_os = "macos")]
@@ -1303,6 +1308,9 @@ fn main() {
         // them, which the page isn't allowed to do, so they would do nothing. The window's own handlers open them
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Its script makes the page's `Notification` the computer's own (#262): the page shows them, also while its
+        // window is hidden in the tray, when the person turned them on
+        .plugin(tauri_plugin_notification::init())
         .setup(setup)
         .on_window_event(|window, event| {
             // The page's window only hides; the starting window may close (Alt+F4)
@@ -1421,7 +1429,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_in_the_window_may_only_move_minimise_maximise_close_it_and_zoom() {
+    fn the_page_in_the_window_may_only_move_minimise_maximise_close_it_zoom_and_notify() {
         use tauri::ipc::RuntimeCapability;
         use tauri::utils::acl::capability::{CapabilityFile, PermissionEntry};
 
@@ -1454,10 +1462,13 @@ mod tests {
                 "core:window:allow-is-maximized",
                 "core:window:allow-close",
                 "core:webview:allow-set-webview-zoom",
+                "notification:allow-is-permission-granted",
+                "notification:allow-request-permission",
+                "notification:allow-notify",
             ]
         );
-        // Each is one Tauri knows (an unknown one would stop the app when the window opens): the window and webview
-        // plugins' permissions as the build found them
+        // Each is one Tauri knows (an unknown one would stop the app when the window opens): the window, webview and
+        // notification plugins' permissions as the build found them
         let manifests: serde_json::Value =
             serde_json::from_str(include_str!("../gen/schemas/acl-manifests.json")).unwrap();
         for permission in WINDOW_PERMISSIONS {

@@ -31,7 +31,14 @@ is in Italian: words in «» are the ones on the screen.
 
   A row is read once clicked; «Segna tutto come letto» reads them all, on every page and device of the same person.
   Read rows go after 30 days, any row after 90. Nothing leaves the computer: the rows are in the local database.
-  Notifications of the computer itself (with Job Radar open) may come later; the phone already has Telegram.
+  - **«Notifiche sul computer»**, at the bottom of the list, off until turned on, on each device apart: the new rows
+    also as the computer's notifications, while the person isn't looking at the page (at most three at once, the
+    last saying how many more are in the bell). In the desktop app they come also with the window closed, as long
+    as Job Radar is on; in a browser only while its page is open, and only from a secure address: http://127.0.0.1
+    or localhost on the computer itself, or the `tailscale serve` https address, not a plain `http://192.168…`
+    address of the home Wi-Fi (the switch then says so). A phone's browser doesn't show them: there Telegram does
+    the job. A click on one in a browser opens its place, as in the bell. Nothing goes through anybody's push
+    server: the page shows them itself, and nothing comes with Job Radar closed.
 - **On a phone** the three tabs are a bar at the bottom of the screen, always in reach, with the page on screen
   marked; the header above has only the logo, the profile and the person's name. Messages at the bottom of the
   screen (the undo after a click, unsaved changes, tooltips) sit above the bar. In the desktop app's window the tabs

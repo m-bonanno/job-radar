@@ -902,6 +902,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .bell-text { display: flex; align-items: baseline; gap: var(--s1-5); }
 .bell-text .dot.accent { background: var(--accent); align-self: center; }
 .bell-note { font-size: var(--fs-sm); color: var(--muted); }
+.bell-foot { border-top: 1px solid var(--border); margin-top: var(--s2); padding-top: var(--s2); display: grid; gap: var(--s1); }
+.bell-foot p { margin: 0; }
 .updates-mark {
   position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--amber); box-shadow: 0 0 0 2px var(--header-bg);

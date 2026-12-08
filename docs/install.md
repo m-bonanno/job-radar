@@ -63,6 +63,8 @@ stay a week among that run's artifacts.
   «App sul computer» (shown only in the app's window, to whoever manages Job Radar), as a tick and «Spegni Job
   Radar». GNOME shows tray icons only with the «AppIndicator and KStatusNotifierItem Support» extension (Ubuntu has
   it on); without it, opening the app again brings the window back, and «Spegni Job Radar» in Impostazioni stops it.
+- **Notifications:** «Notifiche sul computer» at the bottom of the bell's list (off until turned on) shows the
+  bell's new rows as the system's notifications, also with the window closed (Tauri's notification plugin).
 - **The window:** once the server answers, the page shows in a window of its own: the same page as
   http://127.0.0.1:4317 in a browser, or on a phone. Closing the window hides it: the searches and the alerts go on
   until «Esci», and «Apri Job Radar» (or opening the app again) brings it back. The first close says so in a message
