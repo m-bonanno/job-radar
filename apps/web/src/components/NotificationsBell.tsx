@@ -1,4 +1,5 @@
 import type { NotificationList, Profile } from '../api.ts';
+import type { SystemNotifications } from '../hooks/useSystemNotifications.ts';
 import { bellBadge, bellLabel, emptyText, notificationGo, rowNote, type NotificationGo } from '../lib/notifications.ts';
 import { Icon, ICON } from './Icon.tsx';
 import { Popover } from './Popover.tsx';
@@ -6,7 +7,8 @@ import { Popover } from './Popover.tsx';
 /**
  * The bell next to the logo (#262): the number of unread rows on it; a click opens the list, newest first. A row
  * leads to its page and is read from then on; «Segna tutto come letto» reads them all. Each person sees their own
- * profiles' rows, and whoever manages Job Radar the new versions and the problems too. Nothing leaves the computer
+ * profiles' rows, and whoever manages Job Radar the new versions and the problems too. At the bottom, «Notifiche sul
+ * computer»: the same rows as the system's notifications, on this device. Nothing leaves the computer
  */
 export function NotificationsBell(props: {
   list: NotificationList;
@@ -14,8 +16,9 @@ export function NotificationsBell(props: {
   manage: boolean;
   onRead: (ids?: number[]) => Promise<void>;
   onGo: (to: NotificationGo) => void;
+  system: SystemNotifications;
 }) {
-  const { list, profiles, manage, onRead, onGo } = props;
+  const { list, profiles, manage, onRead, onGo, system } = props;
   const badge = bellBadge(list);
   const read = (ids?: number[]) => void onRead(ids).catch(() => undefined);
   return (
@@ -51,6 +54,14 @@ export function NotificationsBell(props: {
               ))}
             </ul>
           )}
+          <div className="bell-foot">
+            <label className="check">
+              <input type="checkbox" checked={system.on && system.usable} disabled={!system.usable} aria-describedby="bell-system-note"
+                onChange={(e) => system.turn(e.target.checked)} />
+              Notifiche sul computer
+            </label>
+            <p className="muted small" id="bell-system-note">{system.note}</p>
+          </div>
         </div>
       )}
     </Popover>
