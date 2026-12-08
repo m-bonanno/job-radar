@@ -682,6 +682,34 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 29,
+    name: 'the notifications of the bell in the header',
+    up: (db) => {
+      // One row per thing the bell tells (#262). profile_id NULL: for whoever manages Job Radar (an update, a
+      // problem). key: what the row is about, so the same thing isn't told twice. matches.bell_at: the posting was
+      // counted in a «annunci nuovi» row, so a new score of it (a rescore) doesn't count it again.
+      addColumn(db, 'matches', 'bell_at', 'TEXT');
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS notifications (
+          id         INTEGER PRIMARY KEY,
+          profile_id TEXT REFERENCES profiles (id) ON DELETE CASCADE,
+          kind       TEXT NOT NULL,
+          key        TEXT NOT NULL,
+          text       TEXT NOT NULL,
+          count      INTEGER NOT NULL DEFAULT 1,
+          target     TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          read_at    TEXT,
+          ended_at   TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS notifications_key ON notifications (profile_id, key) WHERE profile_id IS NOT NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS notifications_manage_key ON notifications (key) WHERE profile_id IS NULL;
+        CREATE INDEX IF NOT EXISTS notifications_updated ON notifications (updated_at);
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

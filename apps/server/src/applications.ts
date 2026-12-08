@@ -2,6 +2,7 @@ import { APP_STAGES, DEFAULT_FOLLOW_UP_DAYS, daysSince, displayTitle, employerLa
 import type { AppStage, Application } from '../../../shared/types.ts';
 import { followUpsDue, getMatch, markReminded } from './db.ts';
 import { log } from './log.ts';
+import { noteFollowUps } from './notifications.ts';
 import { localHour } from './time.ts';
 import { followUpKeyboard } from './messages.ts';
 import { buttonRef } from './refs.ts';
@@ -32,6 +33,8 @@ const DAY_END = 20;
 
 /** Send the follow-up reminders due for one profile (Telegram on, daytime); returns how many went */
 export async function sendFollowUps(profile: Profile, now = new Date()): Promise<number> {
+  // The bell first (#262): it tells every due one, with Telegram or not, before Telegram marks it sent
+  noteFollowUps(profile, now);
   const days = followUpDays(profile);
   if (!profile.notify.telegram || !telegramReady(profile) || days <= 0) return 0;
   const hour = localHour(now);

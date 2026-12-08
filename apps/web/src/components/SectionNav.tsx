@@ -1,21 +1,20 @@
 import { Icon, ICON } from './Icon.tsx';
 import {
-  isManage, MANAGE_LABEL, MANAGE_TABS, SEEKER_TABS, TAB_LABEL, TROUBLE_TEXT, troublePage, troubleTone, troubleWord,
+  isManage, MANAGE_LABEL, MANAGE_TABS, SEEKER_TABS, TAB_LABEL, TROUBLE_TEXT, TROUBLE_WORD, troublePage,
   type Callout, type ManageTab, type Tab, type Trouble,
 } from '../lib/nav.ts';
 
 /**
- * The mark of a problem (a red warning sign) or of a step still to take (an amber dot): two shapes, not two colours
- * alone (WCAG 1.4.1). Screen readers hear it as part of the tab's name ("Gestione: AI non raggiungibile"); `word`:
- * on a wide screen «problema» or «da fare» beside it, for the eyes only (the name says it in full)
+ * The mark of a step still to take (an amber dot; problems are the bell's, #262). Screen readers hear it as part of
+ * the tab's name ("Gestione: AI da installare"); `word`: on a wide screen «da fare» beside it, for the eyes only (the
+ * name says it in full)
  */
 function TroubleMark({ trouble, title, word }: { trouble: Trouble; title?: string; word?: boolean }) {
   const text = TROUBLE_TEXT[trouble];
-  const tone = troubleTone(trouble);
   return (
-    <span className={`trouble ${tone}`} title={title ?? text}>
-      {tone === 'bad' ? <Icon d={ICON.alert} /> : <span className="dot mid" />}
-      {word && <span className="trouble-word" aria-hidden="true">· {troubleWord(trouble)}</span>}
+    <span className="trouble mid" title={title ?? text}>
+      <span className="dot mid" />
+      {word && <span className="trouble-word" aria-hidden="true">· {TROUBLE_WORD}</span>}
       <span className="sr-only">: {text}</span>
     </span>
   );
@@ -67,8 +66,8 @@ export function ManageNav(props: { tab: ManageTab; trouble: Trouble | null; onOp
 /** What the mark on «Gestione» is about, in one line at the top of Impostazioni, with its button (lib/nav.ts) */
 export function ManageCallout({ callout, onAction }: { callout: Callout; onAction: () => void }) {
   return (
-    <p className={`page-note ${callout.tone}`}>
-      {callout.tone === 'bad' ? <Icon d={ICON.alert} /> : <span className="dot mid" aria-hidden="true" />}
+    <p className="page-note mid">
+      <span className="dot mid" aria-hidden="true" />
       <span>{callout.text}</span>
       <button type="button" className="btn" onClick={onAction}>{callout.action}</button>
     </p>

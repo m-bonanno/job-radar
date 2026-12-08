@@ -7,17 +7,31 @@ is in Italian: words in «» are the ones on the screen.
 
 - **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
   they look for). **Impostazioni** and **Stato**, for whoever manages Job Radar, sit behind the **«Gestione»**
-  gear. It always opens the one of the two seen last (Impostazioni the first time). It carries a red warning sign
-  when something stops working («Gestione · problema» on a wide screen), and an amber dot for a step still to take
-  («Gestione · da fare»): the AI to install or every source switched off. The mark
-  sits on the sub-tab where it is dealt with too, and a line at the top of Impostazioni says what it is, with its
-  button: «AI non raggiungibile» or «Qualcosa non funziona» → «Vedi in Stato», «AI da installare» → «Installa
-  l'AI», «Nessuna fonte accesa» → «Accendi una fonte». While «Primi passi» above the postings shows the AI's step or the sources' step still open, the
+  gear. It always opens the one of the two seen last (Impostazioni the first time). It carries an amber dot for a
+  step still to take («Gestione · da fare» on a wide screen): the AI to install or every source switched off. The
+  mark sits on Impostazioni's sub-tab too, and a line at the top of Impostazioni says what it is, with its button:
+  «AI da installare» → «Installa l'AI», «Nessuna fonte accesa» → «Accendi una fonte». Problems are the bell's
+  (below). While «Primi passi» above the postings shows the AI's step or the sources' step still open, the
   gear stays quiet about that one: one alarm for one thing. Stato opens even before the first profile exists.
 - **Updates.** Next to the logo, whoever manages Job Radar has a round button with the refresh arrow
   («Aggiornamenti»), with an amber dot when a newer version is out. It opens the same «Aggiornamenti» panel as
   Stato's (below), with «Controlla adesso» and, in the desktop app, «Aggiorna ora». The person looking for work
   doesn't see it.
+- **The bell** (#262), next to it, for everyone: what happened while you were away, with the number of unread
+  ones on it («9+» past nine). A click opens the list, newest first, each row with when and, for someone who sees
+  several profiles, whose («2 h fa · per Ana»):
+  - «3 annunci nuovi da 80 in su»: postings scored from the profile's alert score (Profilo → Avvisi), new, not
+    looking like fluff, first seen in the last two days. One row counts on until it is read, then a new one starts.
+    It opens «Da vedere» of that profile;
+  - «Candidatura senza risposta da 9 giorni: …»: an application due a follow-up, as on Telegram; it opens
+    «Candidature». Without Telegram the bell is the reminder, and «Ricordamelo più avanti» brings a new one;
+  - for whoever manages Job Radar only: «È disponibile Job Radar v0.61.0» (it opens Stato → «Aggiornamenti») and
+    each problem Stato lists, when it starts (it opens Stato); when it is over the row says «risolto». A problem
+    back within the hour is the same row again.
+
+  A row is read once clicked; «Segna tutto come letto» reads them all, on every page and device of the same person.
+  Read rows go after 30 days, any row after 90. Nothing leaves the computer: the rows are in the local database.
+  Notifications of the computer itself (with Job Radar open) may come later; the phone already has Telegram.
 - **On a phone** the three tabs are a bar at the bottom of the screen, always in reach, with the page on screen
   marked; the header above has only the logo, the profile and the person's name. Messages at the bottom of the
   screen (the undo after a click, unsaved changes, tooltips) sit above the bar. In the desktop app's window the tabs

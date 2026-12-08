@@ -147,6 +147,9 @@ export const api = {
   /** Stato: how the distances stand, and the open reports */
   placeCheck: () => call('GET /api/place-reports'),
   closePlaceReport: (id: number) => call('PUT /api/place-reports/:id', { params: { id: String(id) }, body: { closed: true } }),
+  /** The bell in the header (#262): the signed-in person's rows, and marking them read (all of them without ids) */
+  notifications: () => call('GET /api/notifications'),
+  readNotifications: (ids?: number[]) => call('POST /api/notifications/read', { body: ids ? { ids } : {} }),
   status: () => call('GET /api/status'),
   /** «Controlla adesso» (#261): GitHub asked now; the answer is the section's state */
   checkUpdate: () => call('POST /api/update/check'),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onServerEvent } from '../../../../shared/api.ts';
-import { api, type Activity, type Match, type MatchList, type Profile, type Status } from '../api.ts';
+import { api, type Activity, type Match, type MatchList, type NotificationList, type Profile, type Status } from '../api.ts';
 import { keyOf, mergeList, upsert } from '../lib/lists.ts';
 import { readShot } from '../lib/shot.ts';
 
@@ -28,6 +28,8 @@ export function useLiveData() {
   /** Bumped when the profile on screen's ratings or what the AI learned from them change («Cosa l'AI ha imparato») */
   const [tasteVersion, setTasteVersion] = useState(0);
   const [status, setStatus] = useState<Status>();
+  /** The bell in the header (#262): the person's rows, newest first, and how many are unread */
+  const [notifications, setNotifications] = useState<NotificationList>({ items: [], unread: 0 });
   // Background work: pushed by the server as it changes, also part of the status (the newest one wins)
   const [activity, setActivity] = useState<Activity>();
   const [live, setLive] = useState(false);
@@ -96,6 +98,18 @@ export function useLiveData() {
     }
   }, [takeActivity]);
 
+  const loadNotifications = useCallback(async () => {
+    try {
+      setNotifications(await api.notifications());
+    } catch {
+      // The live dot already shows the server as offline
+    }
+  }, []);
+  /** Marks rows as read (all of them without ids); the server's answer is the list as it is now */
+  const readNotifications = useCallback(async (ids?: number[]) => {
+    setNotifications(await api.readNotifications(ids));
+  }, []);
+
   /** Profiles, then the matches of the selected (or first) profile, then the status */
   const load = useCallback(async () => {
     setLoading(true);
@@ -115,7 +129,8 @@ export function useLiveData() {
       setLoading(false);
     }
     void loadStatus();
-  }, [fetchMatches, loadStatus]);
+    void loadNotifications();
+  }, [fetchMatches, loadStatus, loadNotifications]);
 
   const setProfileId = useCallback(
     (id: string) => {
@@ -188,6 +203,9 @@ export function useLiveData() {
       }
     });
 
+    // The bell's rows changed (#262): a posting counted, a follow-up, a problem, read on another page
+    onServerEvent(es, 'notifications', () => debounce('notifications', 500, () => void loadNotifications()));
+
     // «Aggiorna ora» in the desktop app: how it goes, into Stato's «Aggiornamenti»
     onServerEvent(es, 'update', (install) => {
       setStatus((s) => {
@@ -200,7 +218,7 @@ export function useLiveData() {
       es.close();
       for (const t of timers.values()) window.clearTimeout(t);
     };
-  }, [load, loadMatches, loadStatus, takeActivity]);
+  }, [load, loadMatches, loadStatus, loadNotifications, takeActivity]);
 
   /** Replace one match in the list (after a user action) */
   const patchMatch = useCallback((m: Match) => {
@@ -230,5 +248,6 @@ export function useLiveData() {
     profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions,
     languageExclusions: seen.languageExclusions, listVersion, tasteVersion,
     patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload: load,
+    notifications, readNotifications,
   };
 }

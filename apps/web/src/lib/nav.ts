@@ -35,31 +35,23 @@ export const tabFromHash = (hash: string): Tab => {
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 
 /**
- * Why «Gestione» shows a mark: a problem when the AI can't be reached (the same rule as Stato's) or Stato lists one;
- * a step still to take: the AI to install, or every source switched off (nothing is searched). A newer Job Radar has
- * the button next to the logo instead (#261). Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not
- * for the AI to install while «Primi passi» shows its step still open, nor for the sources while it shows theirs
- * (`inBox`: the ids of the required steps still open in the box above the jobs).
+ * Why «Gestione» shows a mark: a step still to take, the AI to install or every source switched off (nothing is
+ * searched). Problems are told by the bell next to the logo (#262), and a newer Job Radar by the updates button (#261).
+ * Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not for the AI to
+ * install while «Primi passi» shows its step still open, nor for the sources while it shows theirs (`inBox`: the ids
+ * of the required steps still open in the box above the jobs).
  */
-export type Trouble = 'ai' | 'problems' | 'setup' | 'nosource';
-export function troubleOf(s: {
-  ai: AiState; problems: number; sourcesOn: boolean; screenshot?: boolean; inBox?: readonly StepId[];
-}): Trouble | null {
+export type Trouble = 'setup' | 'nosource';
+export function troubleOf(s: { ai: AiState; sourcesOn: boolean; screenshot?: boolean; inBox?: readonly StepId[] }): Trouble | null {
   if (s.screenshot) return null;
-  if (s.ai === 'down') return 'ai';
-  if (s.problems > 0) return 'problems';
   if (s.ai === 'setup' && !s.inBox?.includes('model')) return 'setup';
   return !s.sourcesOn && !s.inBox?.includes('source') ? 'nosource' : null;
 }
-export const TROUBLE_TEXT: Record<Trouble, string> = {
-  ai: 'AI non raggiungibile', problems: 'Qualcosa non funziona', setup: 'AI da installare', nosource: 'Nessuna fonte accesa',
-};
-/** A problem (red, a warning sign) or a step still to take (amber, a dot): not by colour alone (WCAG 1.4.1) */
-export const troubleTone = (trouble: Trouble): 'bad' | 'mid' => (trouble === 'ai' || trouble === 'problems' ? 'bad' : 'mid');
+export const TROUBLE_TEXT: Record<Trouble, string> = { setup: 'AI da installare', nosource: 'Nessuna fonte accesa' };
 /** The word beside «Gestione» on a wide screen */
-export const troubleWord = (trouble: Trouble): string => (troubleTone(trouble) === 'bad' ? 'problema' : 'da fare');
+export const TROUBLE_WORD = 'da fare';
 /** The page of «Gestione» where it is dealt with, which carries the mark among its sub-tabs */
-export const troublePage = (trouble: Trouble): ManageTab => (trouble === 'setup' || trouble === 'nosource' ? 'settings' : 'status');
+export const troublePage = (_trouble: Trouble): ManageTab => 'settings';
 
 /**
  * The line at the top of Impostazioni while «Gestione» has a mark (#248): what it is and the button to where it is
@@ -67,7 +59,6 @@ export const troublePage = (trouble: Trouble): ManageTab => (trouble === 'setup'
  * problems and «Da completare»), so there is none there.
  */
 export interface Callout {
-  tone: 'bad' | 'mid';
   text: string;
   action: string;
   tab: ManageTab;
@@ -75,11 +66,9 @@ export interface Callout {
 }
 export function troubleCallout(trouble: Trouble | null, page: ManageTab): Callout | null {
   if (!trouble || page === 'status') return null;
-  const tone = troubleTone(trouble);
   const text = TROUBLE_TEXT[trouble];
-  if (trouble === 'setup') return { tone, text, action: "Installa l'AI", tab: 'settings', section: 'modello' };
-  if (trouble === 'nosource') return { tone, text: `${text}: Job Radar non cerca annunci`, action: 'Accendi una fonte', tab: 'settings', section: 'fonti' };
-  return { tone, text, action: 'Vedi in Stato', tab: 'status' };
+  if (trouble === 'setup') return { text, action: "Installa l'AI", tab: 'settings', section: 'modello' };
+  return { text: `${text}: Job Radar non cerca annunci`, action: 'Accendi una fonte', tab: 'settings', section: 'fonti' };
 }
 
 /**
