@@ -40,7 +40,7 @@ mounted). They are in the project folder, or all in `JOB_RADAR_HOME` when it is 
   near a place a posting names), and what its website, Wikipedia and a web search say about it. Shared by the jobs
   that name it (`jobs.company_key`, `jobs.branch_key`).
 - **Places** (`geo_places`, `area_places`): positions of job locations, and the districts and nearby towns of a
-  profile's town. Lookups cached so that OpenStreetMap is asked as little as possible.
+  profile's town (and of a job's town). Lookups cached so that OpenStreetMap is asked as little as possible.
 - **Source runs** (`source_status`): how each source's last search went, for «Stato» and the health checks.
 - **Settings** (`settings`): a key-value table for everything else that must survive a restart (see below).
 - **Application**: not a table of its own: the `applied_at`, `app_*` columns of a match.
@@ -307,12 +307,13 @@ employer's shop near a place a posting names.
 
 ### `area_places`
 
-A town's districts and nearby towns from OpenStreetMap (Overpass), offered as zones in the profile (`areas.ts`).
+A town's districts and nearby towns from OpenStreetMap (Overpass), offered as zones in the profile (`areas.ts`), and
+the districts and villages around the centre of a job's town that isn't the profile's, for the place a posting names.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `key` | TEXT, primary key | Normalized town and radius in km |
-| `data` | TEXT, not null | JSON `AreaPlaces` |
+| `key` | TEXT, primary key | Normalized town and radius in km; `near\|v1\|lat,lon` for the places around a job town's centre (rounded to 3 decimals) |
+| `data` | TEXT, not null | JSON `AreaPlaces`; for a job town, a JSON list of places (name, lat, lon) |
 | `checked_at` | TEXT, not null | When it was looked up (again after 90 days) |
 
 ### `geo_places`

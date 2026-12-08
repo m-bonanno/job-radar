@@ -149,7 +149,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `companyRefresh.ts` | Companies searched again on Brave from Impostazioni |
 | `albo.ts` | `npm run albo:update`: the dated snapshot of the ministry's Albo informatico in `shared/agencies.ts`, by hand |
 | `geo.ts` | Nominatim (cached, shared throttle: 1/s for what you wait for, one every 15 s in the background); the home's coordinates (how precise the lookup was, or a point placed by hand); distances |
-| `areas.ts` | Districts and nearby towns (Overpass) |
+| `areas.ts` | Districts and nearby towns (Overpass): of the profile's town, and around a job's own town |
 | `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home, a search for a profile with no AI) |
 | `placeReports.ts` | «Posizione sbagliata?» reports with what the app used, and Stato's numbers on distances ([Transit](transit.md#when-a-place-is-wrong)) |
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing; the Mobility Database's catalogue (`feeds.ts`) and the chosen feeds' import and weekly check (`feedImport.ts`) ([Transit](transit.md)) |
