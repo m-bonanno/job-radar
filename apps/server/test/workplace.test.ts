@@ -3,13 +3,14 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import type { ServerResponse } from 'node:http';
-import { describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import type { Profile } from '../src/types.ts';
 
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { EACH_MAX, expiredTrips, needsLookup, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
+const { EACH_MAX, expiredTrips, lookupJobTown, needsLookup, placesFor, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
+const { nearKey } = await import('../src/areas.ts');
 const { addClient } = await import('../src/events.ts');
 const { branchSearchable, LOOKUP_VERSION, pickBranch, pickInTown } = await import('../src/company.ts');
 const db = await import('../src/db.ts');
@@ -268,6 +269,68 @@ describe("the workplace at the address on the employer's website (#110)", () => 
     db.setCompanySite('studio site-3|rho', '["Via Nessuna 1, 20017 Rho"]', 'Via Nessuna 1, 20017 Rho', null);
     const r = db.getWorkplaceRow(id, 'site')!;
     assert.deepEqual([r.company_site_address, r.company_site_lat, r.company_site_checked], [null, null, '["Via Nessuna 1, 20017 Rho"]']);
+  });
+});
+
+describe("a district of the job's own town, when it isn't the profile's (#110)", () => {
+  // Invented: the profile's town Rho, and a job in Altavilla, 9 km away, whose district Borgo Fiume is 2 km north
+  const centre = { lat: 45.6, lon: 9.0 };
+  const fiume = { name: 'Borgo Fiume', lat: centre.lat + 2 / 111.2, lon: centre.lon };
+  const profile = {
+    id: 'town', location: { searchWhere: 'Rho', radiusKm: 10 }, home: { address: 'Via Roma 1, Rho', lat: 45.53, lon: 9.04 },
+  } as unknown as Profile;
+  // The profile's area as the cache has it: its town's districts are far from Altavilla, one is named like the job's
+  // (set before these tests only: the ones above find no area cached)
+  before(() => {
+    db.saveAreaPlaces('v3|rho|10', {
+      town: 'Rho', districts: [{ name: 'Borgo Fiume', km: 1, major: false, lat: 45.52, lon: 9.03 }],
+      towns: [{ name: 'Altavilla', km: 9, major: true, lat: centre.lat, lon: centre.lon }],
+    });
+    db.savePlace(db.normalize('Altavilla (MI)'), centre);
+  });
+  const posting = (id: string, title: string) => {
+    const { row } = db.upsertJob({
+      source: 'jooble', sourceId: id, title, location: 'Altavilla (MI)', url: `https://example.com/${id}`,
+      description: 'Per azienda cliente cerchiamo una persona per il magazzino.',
+    });
+    db.createMatch(row.id, 'town', 'q', null);
+    return row.id;
+  };
+  it('is looked up once per town by the background loop, then placed from the cache', async () => {
+    const id = posting('town-1', 'Magazziniere/a zona Molinetto');
+    const before = await resolveWorkplace(db.getWorkplaceRow(id, 'town')!, profile, false);
+    assert.equal(before?.address, 'Altavilla (MI)');
+    // Not cached yet: the pass noted the town, and the loop asks Overpass for it once (a stand-in answers here)
+    const sent: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: string, init: { body: URLSearchParams }) => {
+      sent.push(init.body.get('data') ?? '');
+      const node = (name: string, lat: number, place = 'suburb') => ({ lat, lon: centre.lon, tags: { name, place } });
+      return Response.json({ elements: [node('Molinetto', centre.lat - 1 / 111.2), node('Altavilla', centre.lat, 'town'), node(fiume.name, fiume.lat)] });
+    }) as unknown as typeof fetch;
+    try {
+      assert.equal(await lookupJobTown(), true);
+      assert.equal(await lookupJobTown(), false);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal(sent.length, 1);
+    assert.match(sent[0]!, /around:4000,45\.60000,9\.00000/);
+    assert.doesNotMatch(sent[0]!, /45\.53/); // never the home
+    assert.deepEqual(JSON.parse(db.getAreaPlaces(nearKey(centre))!.data).map((p: { name: string }) => p.name), ['Molinetto', 'Borgo Fiume']);
+    const after = await resolveWorkplace(db.getWorkplaceRow(id, 'town')!, profile, false);
+    assert.deepEqual(after, { address: 'Molinetto', source: 'area', approximate: true, lat: centre.lat - 1 / 111.2, lon: centre.lon });
+    assert.equal(db.getWorkplaceRow(id, 'town')?.place_name, 'Molinetto');
+  });
+  it("takes the job town's district over one of the profile's town named the same", async () => {
+    const id = posting('town-2', 'Addetto/a alle vendite Borgo Fiume');
+    const work = await resolveWorkplace(db.getWorkplaceRow(id, 'town')!, profile, false);
+    assert.deepEqual([work?.address, work?.lat], ['Borgo Fiume', fiume.lat]);
+  });
+  it('lists the places of the job town first', () => {
+    const a = { name: 'A', lat: 1, lon: 1 };
+    const b = { name: 'B', lat: 2, lon: 2 };
+    assert.deepEqual(placesFor([a], [b]), [a, b]);
   });
 });
 

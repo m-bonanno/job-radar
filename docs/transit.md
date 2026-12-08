@@ -98,7 +98,11 @@ first (`unscoredWorkplaces`), at the same pace. «Più vicini prima» sorts by d
    chain the map knows (its site names the head office) nor a staffing agency. A website read before addresses were
    looked for is read again once for them;
 5. **branch**: the employer's shop on OpenStreetMap nearest the district or village of the area the posting names
-   (within 2.5 km), for a chain or a business the map doesn't place in the town;
+   (within 2.5 km), for a chain or a business the map doesn't place in the town. The places a posting may name are the
+   districts within 8 km of the profile's town and the villages and towns of its radius, and, for a job in another
+   town, the districts and villages within 4 km of that town's centre (`placesNear` in `areas.ts`, #110), which win
+   over a place of the profile's town named the same. Those are asked of Overpass once per town (one query a pass of
+   the background loop, before its other lookups; cached 90 days); only the town's centre goes out;
 6. **area**: the centre of that district or village, else the centre of the job's town (approximate: «circa»).
 
 A posting that names only the town gets «circa» the distance and the bus to its centre: for another town, and for

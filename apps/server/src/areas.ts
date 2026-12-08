@@ -1,7 +1,7 @@
 import type { AreaPlaces, NearPlace } from '../../../shared/types.ts';
 import { config, USER_AGENT } from './config.ts';
 import { getAreaPlaces, normalize, saveAreaPlaces } from './db.ts';
-import { haversineKm, placeCoords, type Coords } from './geo.ts';
+import { haversineKm, osmEnabled, placeCoords, type Coords } from './geo.ts';
 import type { PlacePoint } from './text.ts';
 import { log } from './log.ts';
 
@@ -150,5 +150,37 @@ async function lookup(town: string, radius: number, key: string): Promise<Cached
   } catch (err) {
     log('[areas]', err instanceof Error ? err.message : err);
     return empty('OpenStreetMap non risponde ora: riprova più tardi.');
+  }
+}
+
+/** Districts and villages of the job's own town: this close to its centre */
+export const JOB_TOWN_KM = 4;
+
+/** The cache key of the places around a job's town centre (rounded: about 100 m) */
+export const nearKey = (centre: Coords) => `near|v1|${centre.lat.toFixed(3)},${centre.lon.toFixed(3)}`;
+
+/**
+ * The districts and villages around the centre of a job's town, for the place a posting names when that town isn't
+ * the profile's own (placesAround knows the districts of the profile's town only, #110). From the cache; looked up
+ * on Overpass only with `lookups` (the centre's position goes out, never the home's). Undefined: not looked up yet,
+ * or the lookup failed (not cached: tried again later).
+ */
+export async function placesNear(centre: Coords, ownTown: string, lookups: boolean): Promise<PlacePoint[] | undefined> {
+  const key = nearKey(centre);
+  const cached = getAreaPlaces(key);
+  if (cached && (!lookups || Date.now() - Date.parse(cached.checked_at) < CACHE_DAYS * 86_400_000)) {
+    return JSON.parse(cached.data) as PlacePoint[];
+  }
+  if (!lookups || !osmEnabled()) return undefined;
+  const at = `${centre.lat.toFixed(5)},${centre.lon.toFixed(5)}`;
+  const query = '[out:json][timeout:25];'
+    + `node(around:${JOB_TOWN_KM * 1000},${at})["place"~"^(suburb|quarter|neighbourhood|village)$"]["name"];out;`;
+  try {
+    const places = nearest(await overpass(query), centre, ownTown, MAX_DISTRICTS).map(({ name, lat, lon }) => ({ name, lat, lon }));
+    saveAreaPlaces(key, places);
+    return places;
+  } catch (err) {
+    log('[areas] near a job town:', err instanceof Error ? err.message : err);
+    return undefined;
   }
 }

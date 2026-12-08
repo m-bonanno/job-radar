@@ -3,7 +3,7 @@ import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, PLACE_MIN_S
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
-import { placesAround } from './areas.ts';
+import { nearKey, placesAround, placesNear } from './areas.ts';
 import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
 import {
   getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setCompanySite, setDistance,
@@ -11,7 +11,7 @@ import {
 } from './db.ts';
 import { broadcast } from './events.ts';
 import {
-  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, placeCoords, type Coords, type Distance, type MapPriority,
+  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, osmEnabled, placeCoords, type Coords, type Distance, type MapPriority,
 } from './geo.ts';
 import { log } from './log.ts';
 import { aiSetup } from './models.ts';
@@ -19,7 +19,7 @@ import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, RefusedHostError, safeFetch } from './net.ts';
-import { mayHaveStreet, namedPlace, STREET, type PlacePoint } from './text.ts';
+import { mayHaveStreet, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
@@ -207,7 +207,7 @@ export async function resolveWorkplace(
     }
   }
   // The district or village the posting names: the employer's branch there, else its centre
-  const place = await postingPlace(row, profile, Boolean(lookups));
+  const place = await postingPlace(row, profile, lookups, area);
   if (place) {
     if (row.company && !agency) {
       let branch: { address: string | null; coords: Coords } | null = null;
@@ -255,17 +255,61 @@ async function lookupSiteAddress(row: WorkplaceRow, area: Coords | null, priorit
 }
 
 /**
- * The district or village of the profile's area the posting names (namedPlace), stored on the job when it changes.
- * The area's places come from the cache, or OpenStreetMap with `lookups`; without them, what the job has stored.
+ * The places a posting may name: the districts and villages of the job's own town first, when it isn't the
+ * profile's (a name both have is then the job town's), then those of the profile's area
  */
-async function postingPlace(row: WorkplaceRow, profile: Profile, lookups: boolean): Promise<PlacePoint | null> {
-  const places = await placesAround(profile.location.searchWhere, profile.location.radiusKm, lookups);
-  if (!places.length) {
+export function placesFor(nearJob: readonly PlacePoint[], around: readonly PlacePoint[]): PlacePoint[] {
+  return [...nearJob, ...around];
+}
+
+/**
+ * The centres of jobs' towns whose districts aren't known yet, found by a pass without lookups: the background loop
+ * looks one up per pass (workplaceStep). Keyed like the cache, so one lookup serves every job in that town.
+ */
+const nearPending = new Map<string, { centre: Coords; town: string }>();
+/** Looked up since the app started (found or not): not again until it restarts */
+const nearTried = new Set<string>();
+
+/**
+ * The district or village the posting names (namedPlace), stored on the job when it changes: of the job's own town
+ * (`area`, its centre) or of the profile's area. Those come from the cache, or OpenStreetMap with `lookups` (the job
+ * town's in the background only); without them, what the job has stored when the profile's area isn't known yet.
+ */
+async function postingPlace(row: WorkplaceRow, profile: Profile, lookups: false | MapPriority, area: Coords | null): Promise<PlacePoint | null> {
+  const around = await placesAround(profile.location.searchWhere, profile.location.radiusKm, Boolean(lookups));
+  if (!around.length) {
     return row.place_name && row.place_lat !== null && row.place_lon !== null ? { name: row.place_name, lat: row.place_lat, lon: row.place_lon } : null;
   }
-  const place = namedPlace(row.title, row.description, places, (row.location ?? '').split(/[,(·]/)[0] ?? '');
+  const town = (row.location ?? '').split(/[,(·]/)[0]?.trim() ?? '';
+  let nearJob: PlacePoint[] = [];
+  if (area && town && townOf(town) !== townOf(profile.location.searchWhere)) {
+    // Looked up in the background only: «Come arrivare» doesn't wait for Overpass (the loop does it soon after)
+    const near = await placesNear(area, town, lookups === 'background');
+    if (near) nearJob = near;
+    else if (!nearTried.has(nearKey(area))) nearPending.set(nearKey(area), { centre: area, town });
+  }
+  const place = namedPlace(row.title, row.description, placesFor(nearJob, around), town);
   if ((place?.name ?? null) !== row.place_name) setJobPlace(row.job_id, place);
   return place;
+}
+
+/**
+ * Looks up the districts of one job town still unknown (found by the last pass), as a pass's one lookup: true when it
+ * did. The postings there get the place they name at the next pass, from the cache.
+ */
+export async function lookupJobTown(): Promise<boolean> {
+  if (!osmEnabled()) {
+    nearPending.clear();
+    return false;
+  }
+  for (const [key, { centre, town }] of nearPending) {
+    nearPending.delete(key);
+    if (nearTried.has(key)) continue;
+    nearTried.add(key);
+    await placesNear(centre, town, true);
+    return true;
+  }
+  return false;
 }
 
 /** Centre of the job's town or district; without lookups only from the cache */
@@ -559,6 +603,8 @@ export async function workplaceStep(profiles: Profile[]): Promise<void> {
     next = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), !noAi.has(profile.id), next);
   }
   for (const profile of placed.filter((p) => noAi.has(p.id))) next = await walk(profile, unscoredWorkplaces(profile.id), false, next);
+  // The districts of a job's town come first: one query serves every posting there
+  if (await lookupJobTown()) return;
   if (!next) return;
   const { profile, row, ai } = next;
   tried.add(triedKey(profile.id, row.job_id, ai));
