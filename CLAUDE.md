@@ -4,6 +4,15 @@ Open-source (MIT) job-alert tool for Italian job seekers. It polls job sources, 
 
 Keep the code generic: no names, places or preferences of a specific candidate in code, prompts or defaults (they belong in the profile). Italian wording is gender-neutral: role names with "/a" ("Segretario/a"), and the profile's name or impersonal phrasing instead of "la candidata".
 
+## Commands
+
+```bash
+npm run dev:server     # API server
+npm run dev:web        # web UI (Vite)
+npm run typecheck && npm test   # both workspaces; run before committing
+npm run docs           # regenerate docs/api.md and docs/data-model.md
+```
+
 ## Language
 
 - Code, comments, commit messages, docs: **English**.
@@ -25,7 +34,8 @@ The docs are in `docs/` (index: `docs/README.md`): read the page for the area yo
 
 - `private/` (CVs, `profiles/*.json` incl. the home address and coordinates) and `data/` (SQLite DB, timetable PDFs and derived data) are git-ignored.
 - `.env` holds secrets (Telegram token, Jooble key, UI password): never print their values.
-- The CV text goes only to the local LLM, or to Anthropic or DeepSeek for a profile that chose Claude or DeepSeek on the internet (opt-in per profile, the person's own key or, for Claude, the household's, sealed: `cloudAi.ts`). The home address is looked up once on OpenStreetMap when it is set; after that the address and its coordinates stay in the profile, locally (and in its backups), and distances and routing are computed here. Company names, workplace addresses, town and bus-stop names may go to OpenStreetMap (background lookups at most one every 15 s); company names (and the job's town) to Wikipedia and, with the user's key, Brave Search (results not stored, only the summary); the company's own site and the original posting page (never Jooble's or LinkedIn's, nor freehire's or Adzuna's click-counting links) are read once, with the project User-Agent, through `safeFetch`. Telegram receives the alerts (brief mode, the default for new profiles: no AI reasons). The Mobility Database (`files.mobilitydatabase.org`) gives its catalogue and the bus timetables chosen in Impostazioni → «Autobus» (downloaded whole and filtered here, so the home's position isn't sent; checked once a week). GitHub is asked once a day (6 hours later after a failure), and on «Controlla adesso» at most once a minute, for the latest release's number (`updates.ts`; `UPDATE_CHECK=false` turns it off), and the desktop app downloads the new version from the release only when «Aggiorna ora» is pressed (installed only if signed with the project's key). Keep `docs/privacy.md` (and the README's «Privacy in short» when it changes) in sync with any new outbound request.
+- The CV text goes only to the local LLM, or to an AI on the internet that a profile chose (Anthropic or DeepSeek, opt-in per profile: `cloudAi.ts`). The home address is looked up once on OpenStreetMap; its address and coordinates never leave the computer, and routing is computed here.
+- Every outbound request is listed in `docs/privacy.md`, and the README's «Privacy in short» follows it. A new outbound request goes into both in the same pull request.
 
 ## Running
 
@@ -36,13 +46,15 @@ The docs are in `docs/` (index: `docs/README.md`): read the page for the area yo
 
 ## Sources etiquette
 
-- Indeed is deliberately not used (bot check: we never bypass bot protection).
-- LinkedIn: off by default (`LINKEDIN_ENABLED=true` in `.env` turns it on, Impostazioni overrides it). The owner's install has it on in `.env` but off in Impostazioni since 2 Dec 2026 (decision in #16, numbers in #57). Public logged-out pages only, low frequency, backs off on 429/999/403/authwall.
+Per-source details and what each one receives: `docs/sources.md` and `docs/privacy.md`. The rules that bind code changes:
+
+- Indeed, Subito and Bakeca are never used or crawled: they block automated clients, and we never bypass bot protection.
+- LinkedIn: off by default (`LINKEDIN_ENABLED=true` in `.env` turns it on, Impostazioni overrides it). The owner's install has it on in `.env` but off in Impostazioni since 2 Dec 2026 (decision in #16, numbers in #57). Public logged-out pages only; back off on 429/999/403/authwall.
 - Jooble: Italian key, host `it.jooble.org`; searches spaced 3-4 s apart (it answers 429 to bursts).
-- freehire.me: public API, no key, on by default; keyless use is allowed for personal, self-run tools. Skip its LinkedIn-, Indeed- and Adzuna-sourced postings (other job sites too when Impostazioni asks for company pages only). Identify with the project User-Agent. `/agent/jobs/search` gives the whole description (`/jobs/search` only a preview). Its `apply_url` is a click-counting redirect: `src=api` in the app, `src=telegram` in messages, never fetched by the app (nor Adzuna's links).
-- ClicLavoro Veneto: the Veneto job centres' public offers page (`cpi-lavoratore.cliclavoroveneto.it`, no login, `robots.txt` allows it), off by default (switch in Impostazioni) until the owner sends the courtesy note (#117); only for profiles near Veneto, every 6 hours, 4-6 s apart; the page of each offer still in «Da vedere» or «Salvati» is read once a day to see whether it closed; every posting cites «Regione del Veneto, www.cliclavoroveneto.it».
-- Adzuna: official API, optional (keys in Impostazioni or `.env`), at most 80 calls a day (the free plan allows 2500 a month); its terms ask for the link to Adzuna wherever its postings appear (`SOURCES` in `shared/sources.ts` drives it). New sources: `apps/server/src/sources/README.md`; each source's details: `docs/sources.md`.
-- Subito, Bakeca and Indeed actively block automated clients (403, bot checks): never crawl them.
+- freehire.me: public API, keyless use allowed for self-run tools. Identify with the project User-Agent. Its `apply_url` is a click-counting redirect, never fetched by the app; the same goes for Adzuna's links.
+- ClicLavoro Veneto: off by default until the owner sends the courtesy note (#117); only for profiles near Veneto; every posting cites «Regione del Veneto, www.cliclavoroveneto.it».
+- Adzuna: official API, optional keys, at most 80 calls a day; its terms require the link to Adzuna wherever its postings appear (`SOURCES` in `shared/sources.ts` drives it).
+- New sources: `apps/server/src/sources/README.md`.
 
 ## Commits and releases
 
