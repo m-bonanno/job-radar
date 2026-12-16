@@ -100,6 +100,42 @@ describe('the language a posting is written in (#260)', () => {
     const f = filterRule(job({ location: 'Bologna', description: `${german} Provvigioni.` }), skipping(['de']));
     assert.equal(f?.kind, 'keyword');
   });
+
+  it('leaves out a posting that asks for a language the profile does not read, in any language', () => {
+    const f = filterRule(job({ location: 'Bologna', description: `${italian} Richiesto tedesco fluente.` }), skipping(['de']));
+    assert.deepEqual(f, { kind: 'foreign-language', value: 'de' });
+    assert.equal(filterText(f!), 'Chiede la conoscenza di tedesco');
+    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Ottima conoscenza dell'inglese.` }), skipping(['en']))?.kind, 'foreign-language');
+    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} German (C1) required.` }), skipping(['de']))?.kind, 'foreign-language');
+  });
+
+  it('keeps a posting that only names a language, with no rule set', () => {
+    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Il tedesco è un plus.` }), skipping(['de'])), null);
+    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Richiesto tedesco fluente.` }), profile), null);
+  });
+});
+
+describe('title rules before the AI (#287)', () => {
+  const titled = (exclude: Partial<Profile['exclude']>) => ({ ...profile, exclude: { ...profile.exclude, ...exclude } });
+  const text = 'Azienda con sede a Bologna. Lavoro in ufficio con gestione della posta.';
+
+  it('leaves out a title that has none of the must-have words, and keeps one that has them', () => {
+    const p = titled({ titleMustHave: ['sviluppat*', 'developer'] });
+    assert.deepEqual(filterRule(job({ location: 'Bologna', title: 'Segretaria', description: text }), p), { kind: 'title-missing', value: '' });
+    assert.equal(filterRule(job({ location: 'Bologna', title: 'Sviluppatore web', description: text }), p), null);
+    assert.equal(filterRule(job({ location: 'Bologna', title: 'Frontend Developer', description: text }), p), null);
+  });
+
+  it('leaves out a title with an excluded word, but not a description that says it', () => {
+    const p = titled({ titleWords: ['senior', 'java*'] });
+    assert.deepEqual(filterRule(job({ location: 'Bologna', title: 'Senior Developer', description: text }), p), { kind: 'title-word', value: 'senior' });
+    assert.equal(filterRule(job({ location: 'Bologna', title: 'Developer', description: `${text} Senior.` }), p), null);
+    assert.equal(filterRule(job({ location: 'Bologna', title: 'Javascript developer', description: text }), p)?.kind, 'title-word');
+  });
+
+  it('changes nothing when the lists are empty', () => {
+    assert.equal(filterRule(job({ location: 'Bologna', title: 'Segretaria', description: text }), titled({ titleMustHave: [], titleWords: [] })), null);
+  });
 });
 
 describe('remote postings abroad', () => {

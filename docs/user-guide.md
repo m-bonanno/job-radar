@@ -479,6 +479,10 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   time and, with the AI on the internet, no money; an unticked language says how many postings it has discarded. Job
   Radar tells only these four apart, from the description's words: a posting in another language, in several, or too
   short to tell always passes. On «Salva» the rule is applied again to the postings already found, as the words are.
+  A posting that asks for a language left unticked («tedesco fluente», «ottima conoscenza dell'inglese») is left out
+  too, in any language it is written in; a bare mention («il tedesco è un plus») passes.
+  Under **Titolo**, two more lists: «Il titolo deve contenere almeno una di queste parole» (with `*` as above; a title
+  with none of them is left out) and «Escludi se il titolo contiene» (the title only, not the text). Both empty at first.
 - **Casa** (in «Dove»): the home address (looked up once to find its position). When the lookup found only the
   street or the area, not the house, a warning says so under the address: the distances and walking minutes can be
   a few hundred metres off. A home found before Job Radar kept the precision gets a note too («Non si sa se casa è

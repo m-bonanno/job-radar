@@ -20,8 +20,9 @@ export function PostingLanguages(props: {
       <h3>Lingua degli annunci</h3>
       <p className="hint">
         Togli la spunta alle lingue che non leggi: gli annunci scritti in quelle lingue finiscono in «Esclusi dal profilo»
-        prima che l&apos;AI li legga. Job Radar riconosce solo queste lingue: un annuncio in un&apos;altra lingua, in più
-        lingue o troppo corto passa comunque.
+        prima che l&apos;AI li legga, come quelli che chiedono di conoscerle («tedesco fluente», «ottima conoscenza
+        dell&apos;inglese»; una semplice menzione passa). Job Radar riconosce solo queste lingue: un annuncio in un&apos;altra
+        lingua, in più lingue o troppo corto passa comunque.
       </p>
       <ul className="presets" aria-label="Lingua degli annunci">
         <li>

@@ -62,7 +62,12 @@ const normalize = (p: Profile): Profile => {
     ...rest,
     location: { ...p.location, searchWhere: p.location.searchWhere.trim() },
     tracks: p.tracks.map((t) => ({ ...t, label: t.label.trim() || 'Lavori cercati', queries: clean(t.queries) })),
-    exclude: { ...p.exclude, keywords: clean(p.exclude.keywords) },
+    exclude: {
+      ...p.exclude,
+      keywords: clean(p.exclude.keywords),
+      ...(p.exclude.titleMustHave && { titleMustHave: clean(p.exclude.titleMustHave) }),
+      ...(p.exclude.titleWords && { titleWords: clean(p.exclude.titleWords) }),
+    },
     ...(address && { home: { ...home, address } }),
   };
 };
@@ -321,6 +326,28 @@ export function ProfileView(props: {
             const { languages: _old, ...rest } = draft.exclude;
             set('exclude', languages.length ? { ...rest, languages } : rest);
           }} />
+        <div className="preset-group">
+          <h3>Titolo</h3>
+          <div className="field">
+            <span>Il titolo deve contenere almeno una di queste parole</span>
+            <small className="hint">
+              Senza nessuna, l&apos;annuncio finisce in «Esclusi dal profilo» prima dell&apos;AI. Come sopra, con * alla fine
+              (es. «sviluppat*», «developer», «engineer»). Vuoto: nessun filtro.
+            </small>
+            <TermsPicker terms={draft.exclude.titleMustHave ?? []} label="Parole che il titolo deve contenere"
+              placeholder="Aggiungi una parola…" limit={LIMITS.excludeWords}
+              onChange={(titleMustHave) => set('exclude', { ...draft.exclude, titleMustHave })} />
+          </div>
+          <div className="field">
+            <span>Escludi se il titolo contiene</span>
+            <small className="hint">
+              Guarda solo il titolo, non il testo (es. «senior», «lead», «java*»). Vuoto: nessun filtro.
+            </small>
+            <TermsPicker terms={draft.exclude.titleWords ?? []} label="Parole da escludere nel titolo"
+              placeholder="Aggiungi una parola…" limit={LIMITS.excludeWords}
+              onChange={(titleWords) => set('exclude', { ...draft.exclude, titleWords })} />
+          </div>
+        </div>
       </div>
     ),
     dove: (
