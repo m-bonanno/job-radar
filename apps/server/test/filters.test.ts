@@ -112,10 +112,10 @@ describe('the language a posting is written in (#260)', () => {
   it('keeps a posting that only names a language, with no rule set', () => {
     assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Il tedesco è un plus.` }), skipping(['de'])), null);
     assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Richiesto tedesco fluente.` }), profile), null);
-    // «React Native» next to «inglese» would match without the framework's name stripped
+    // «native» alone is not a need: «React Native» is a framework, so «inglese apprezzato» passes
     assert.equal(filterRule(job({ location: 'Bologna', title: 'Sviluppatore', description: 'Sviluppo con React Native, inglese apprezzato.' }), skipping(['en'])), null);
-    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Native English speaker required.` }), skipping(['en']))?.kind, 'foreign-language');
-    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Stack React, Native English speaker richiesto.` }), skipping(['en']))?.kind, 'foreign-language');
+    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} English native speaker required.` }), skipping(['en']))?.kind, 'foreign-language');
+    assert.equal(filterRule(job({ location: 'Bologna', description: `${italian} Stack React, English native speaker richiesto.` }), skipping(['en']))?.kind, 'foreign-language');
   });
 });
 

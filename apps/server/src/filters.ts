@@ -33,16 +33,16 @@ const LANGUAGE_NAMES: Record<PostingLanguage, string[]> = {
   fr: ['french', 'francese', 'francais'],
   es: ['spanish', 'spagnolo', 'espanol'],
 };
-/** Words that say a language is needed, not just named: fluent, native, C1, «ottima conoscenza» (normalized) */
-const NEEDED = 'fluent|fluente|fluenza|fluency|madrelingua|native speaker|native|bilingue|bilingual|fluido|c1|c2|b2|'
+/** Words that say a language is needed, not just named: fluent, native speaker, C1, «ottima conoscenza» (normalized) */
+const NEEDED = 'fluent|fluente|fluenza|fluency|madrelingua|native speaker|bilingue|bilingual|fluido|c1|c2|b2|'
   + 'flie end|ottima conoscenza|buona conoscenza|eccellente conoscenza|conoscenza fluente|conoscenza avanzata|excellent knowledge|strong knowledge|proficient';
 
 /**
  * The posting asks for the language: a need word next to its name, with at most one word between ("fluent German",
  * "tedesco fluente", "German (C1)", "ottima conoscenza dell'inglese"). A bare mention ("German is a plus") passes.
  * shortcut: two words apart or a list of needs ("conoscenza fluente della lingua inglese") stay with the AI, a name
- * after «madrelingua» or «buona conoscenza» on the same line is read as needed even where it says a plus, and «native»
- * in a tech name other than «React Native» is read as needed too; upgrade with a real grammar when it misfires.
+ * after «madrelingua» or «buona conoscenza» on the same line is read as needed even where it says a plus; upgrade with
+ * a real grammar when it misfires.
  */
 function needsLanguage(text: string, lang: PostingLanguage): boolean {
   const names = `(?:${LANGUAGE_NAMES[lang].join('|')})`;
@@ -246,8 +246,7 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   const lang = skipped.length ? postingLanguage(job.description ?? null) : null;
   if (lang && skipped.includes(lang)) return { kind: 'language', value: lang };
   // Asks for a language the person doesn't read, written in any language (#287)
-  // «React Native» is a framework, not a language the posting asks for
-  const needed = skipped.length ? normalize([job.title, job.description].filter(Boolean).join(' ').replace(/\breact[\s-]+native\b/gi, ' ')) : '';
+  const needed = skipped.length ? normalize([job.title, job.description].filter(Boolean).join(' ')) : '';
   const asked = skipped.find((l) => needed && needsLanguage(needed, l));
   if (asked) return { kind: 'foreign-language', value: asked };
 
