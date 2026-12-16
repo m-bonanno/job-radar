@@ -229,7 +229,7 @@ export function exclusionCounts(profileId: string): Record<string, number> {
 export function languageExclusionCounts(profileId: string): Partial<Record<PostingLanguage, number>> {
   const rows = db.prepare(
     `SELECT filter_value AS lang, COUNT(*) AS n FROM matches
-     WHERE profile_id = ? AND filter_kind = 'language' GROUP BY filter_value`,
+     WHERE profile_id = ? AND filter_kind IN ('language', 'foreign-language') GROUP BY filter_value`,
   ).all(profileId) as { lang: string; n: number }[];
   const counts: Partial<Record<PostingLanguage, number>> = {};
   for (const r of rows) if (POSTING_LANGUAGES.includes(r.lang as PostingLanguage)) counts[r.lang as PostingLanguage] = r.n;
