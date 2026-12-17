@@ -1,7 +1,7 @@
 import { postingLanguage } from './postingLanguage.ts';
 import { normalize, STREET } from './text.ts';
 import type { Profile } from './types.ts';
-import type { FilterResult, RemoteArea } from '../../../shared/types.ts';
+import type { FilterResult, PostingLanguage, RemoteArea } from '../../../shared/types.ts';
 
 export const REMOTE = /\b(remote|da remoto|smart working|telelavoro|full remote)\b/;
 
@@ -24,6 +24,29 @@ function hasKeyword(text: string, keyword: string): boolean {
   const k = normalize(keyword);
   if (!k) return false;
   return prefix ? ` ${text}`.includes(` ${k}`) : mentions(text, k);
+}
+
+// The names a posting uses for each language it can be told apart in, normalized (#287)
+const LANGUAGE_NAMES: Record<PostingLanguage, string[]> = {
+  en: ['english', 'inglese'],
+  de: ['german', 'tedesco', 'deutsch'],
+  fr: ['french', 'francese', 'francais'],
+  es: ['spanish', 'spagnolo', 'espanol'],
+};
+/** Words that say a language is needed, not just named: fluent, native speaker, C1, «ottima conoscenza» (normalized) */
+const NEEDED = 'fluent|fluente|fluenza|fluency|madrelingua|native speaker|bilingue|bilingual|fluido|c1|c2|b2|'
+  + 'flie end|ottima conoscenza|buona conoscenza|eccellente conoscenza|conoscenza fluente|conoscenza avanzata|excellent knowledge|strong knowledge|proficient';
+
+/**
+ * The posting asks for the language: a need word next to its name, with at most one word between ("fluent German",
+ * "tedesco fluente", "German (C1)", "ottima conoscenza dell'inglese"). A bare mention ("German is a plus") passes.
+ * shortcut: two words apart or a list of needs ("conoscenza fluente della lingua inglese") stay with the AI, a name
+ * after «madrelingua» or «buona conoscenza» on the same line is read as needed even where it says a plus; upgrade with
+ * a real grammar when it misfires.
+ */
+function needsLanguage(text: string, lang: PostingLanguage): boolean {
+  const names = `(?:${LANGUAGE_NAMES[lang].join('|')})`;
+  return new RegExp(`\\b(?:${NEEDED}) (?:[a-z0-9]+ )?${names}\\b|\\b${names} (?:[a-z0-9]+ )?(?:${NEEDED})\\b`).test(text);
 }
 
 /** Locations too vague to judge (a whole region, "Italia"): left to the LLM. Compared after normalize() */
@@ -212,10 +235,20 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   for (const keyword of profile.exclude.keywords) {
     if (hasKeyword(text, keyword)) return { kind: 'keyword', value: keyword.replace(/\*$/, '') };
   }
+  // The title (#287): one of the must-have words, and none of the words that discard it
+  const title = normalize(job.title);
+  const must = profile.exclude.titleMustHave ?? [];
+  if (must.length && !must.some((w) => hasKeyword(title, w))) return { kind: 'title-missing', value: '' };
+  const titleWord = (profile.exclude.titleWords ?? []).find((w) => hasKeyword(title, w));
+  if (titleWord) return { kind: 'title-word', value: titleWord.replace(/\*$/, '') };
   // Written in a language the person doesn't read (#260). Italian, a mix and a text too short to tell always pass
   const skipped = profile.exclude.languages ?? [];
   const lang = skipped.length ? postingLanguage(job.description ?? null) : null;
   if (lang && skipped.includes(lang)) return { kind: 'language', value: lang };
+  // Asks for a language the person doesn't read, written in any language (#287)
+  const needed = skipped.length ? normalize([job.title, job.description].filter(Boolean).join(' ')) : '';
+  const asked = skipped.find((l) => needed && needsLanguage(needed, l));
+  if (asked) return { kind: 'foreign-language', value: asked };
 
   if (!job.location) return null;
   const loc = normalize(job.location);

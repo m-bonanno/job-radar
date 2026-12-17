@@ -907,6 +907,9 @@ const FILTER_TEXT: Record<FilterKind, (value: string) => string> = {
   'not-remote': (location) => `Non da remoto: ${location}`,
   'out-of-area': (location) => `Fuori zona: ${location}`,
   'language': (lang) => `Scritto in ${LANGUAGE_NAME[lang as Language] ?? lang}`,
+  'title-missing': () => 'Titolo senza le parole richieste',
+  'title-word': (word) => `Titolo contiene «${word}»`,
+  'foreign-language': (lang) => `Chiede la conoscenza di ${LANGUAGE_NAME[lang as Language] ?? lang}`,
 };
 
 /** Why a job was discarded, as the card shows it (the one place that words it) */

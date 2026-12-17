@@ -129,7 +129,10 @@ sends it to the profile's company.
 - **Postings the AI never reads**: the profile's rules (`filters.ts`) run first, so a posting they leave out costs
   nothing. Besides places and words, «Lingua degli annunci» (#260) leaves out the postings written in a language the
   person doesn't read (`postingLanguage`: English, German, French or Spanish, told from the description's words),
-  which matters most for remote searches across Europe.
+  which matters most for remote searches across Europe. Also before the AI (#287): a title with none of the profile's
+  must-have words («Il titolo deve contenere», `titleMustHave`), a title with an excluded word (`titleWords`, title
+  only), and a posting that asks for a language the profile doesn't read («tedesco fluente», «German (C1)»; a bare
+  mention passes), each shown with its reason in «Esclusi dal profilo».
 
 ## What is judged
 

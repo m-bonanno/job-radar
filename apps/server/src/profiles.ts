@@ -402,6 +402,12 @@ export function validateProfile(body: unknown, id: string): Profile | string {
         ...(Array.isArray(exclude.languages) && exclude.languages.some((l) => POSTING_LANGUAGES.includes(l as PostingLanguage)) && {
           languages: POSTING_LANGUAGES.filter((l) => (exclude.languages as unknown[]).includes(l)),
         }),
+        ...(exclude.titleMustHave !== undefined && {
+          titleMustHave: strList(exclude.titleMustHave, 'exclude.titleMustHave', LIMITS.excludeWords),
+        }),
+        ...(exclude.titleWords !== undefined && {
+          titleWords: strList(exclude.titleWords, 'exclude.titleWords', LIMITS.excludeWords),
+        }),
       },
       languages: str(body.languages, 'languages', LIMITS.languages, { empty: true }),
       notes: str(body.notes, 'notes', LIMITS.notes, { empty: true }),

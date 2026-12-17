@@ -110,6 +110,8 @@ describe('validateProfile limits', () => {
     ['location.blockedPlaces', L.places, (list) => withLoc({ blockedPlaces: list })],
     ['location.vaguePlaces', L.vaguePlaces, (list) => withLoc({ vaguePlaces: list })],
     ['exclude.keywords', L.excludeWords, (list) => ({ ...example, exclude: { keywords: list } })],
+    ['exclude.titleMustHave', L.excludeWords, (list) => ({ ...example, exclude: { keywords: [], titleMustHave: list } })],
+    ['exclude.titleWords', L.excludeWords, (list) => ({ ...example, exclude: { keywords: [], titleWords: list } })],
     ['hours', L.hours, (list) => ({ ...example, hours: list })],
   ];
   for (const [field, limit, build] of lists) {

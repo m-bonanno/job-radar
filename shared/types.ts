@@ -53,7 +53,14 @@ export interface Profile {
    * Words or phrases that reject a job; a trailing * matches any ending ("provvigion*"). `languages`: postings
    * written in one of these are left out before the AI (#260); missing or empty: none
    */
-  exclude: { keywords: string[]; languages?: PostingLanguage[] };
+  exclude: {
+    keywords: string[];
+    languages?: PostingLanguage[];
+    /** #287: the title must contain one of these words (same syntax as keywords); none ticked: no rule */
+    titleMustHave?: string[];
+    /** #287: the title must not contain any of these words (title only) */
+    titleWords?: string[];
+  };
   languages: string;
   notes: string;
   /** Year of birth (optional, stays local): apprenticeships are only up to 29 years of age */
@@ -543,7 +550,8 @@ export interface AuthState {
 
 /** The rule that discarded a job (filters.ts on the server), stored apart from its wording */
 export type FilterKind =
-  | 'keyword' | 'blocked-place' | 'blocked-in-text' | 'abroad' | 'outside-remote-area' | 'not-remote' | 'out-of-area' | 'language';
+  | 'keyword' | 'blocked-place' | 'blocked-in-text' | 'abroad' | 'outside-remote-area' | 'not-remote' | 'out-of-area' | 'language'
+  | 'title-missing' | 'title-word' | 'foreign-language';
 
 /** Why the rule filters discarded a job: the rule, and the excluded word or the place that decided it */
 export interface FilterResult {
