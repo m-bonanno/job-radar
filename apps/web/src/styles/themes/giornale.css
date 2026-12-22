@@ -1,0 +1,57 @@
+/* GIORNALE — the page of job ads: pink newsprint, printer's rules, square corners, and a biro circling the good ones */
+@font-face { font-family: 'Besley Variable'; font-weight: 400 900; src: url('@fontsource-variable/besley/files/besley-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Besley Variable'; font-weight: 400 900; src: url('@fontsource-variable/besley/files/besley-latin-ext-wght-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+100-2FF, U+1E00-1E9F; }
+@scope ([data-theme='giornale']) to (:scope :is([data-theme], .cv-page)) {
+  :scope, .topbar {
+    --base-1: light-dark(oklch(98.2% 0.011 38), oklch(21% 0.009 25));
+    --base-2: light-dark(oklch(94.6% 0.022 38), oklch(25.5% 0.011 25));
+    --base-3: light-dark(oklch(89.8% 0.034 38), oklch(30.5% 0.013 25));
+    --base-4: light-dark(oklch(53% 0.022 32), oklch(58% 0.02 32));
+    --base-5: light-dark(oklch(36% 0.018 28), oklch(78% 0.02 36));
+    --base-6: light-dark(oklch(25% 0.014 25), oklch(93% 0.016 38));
+    --base-7: light-dark(oklch(17% 0.012 25), oklch(97% 0.01 38));
+    --global-foreground: light-dark(oklch(19% 0.012 25), oklch(94.5% 0.014 38));
+    --global-background: light-dark(oklch(92.4% 0.034 36), oklch(16% 0.008 25));
+    --global-primary: light-dark(oklch(43% 0.2 264), oklch(78% 0.11 262));
+    --global-muted: light-dark(oklch(44% 0.022 28), oklch(77% 0.02 36));
+    --global-interactive-text: light-dark(oklch(25% 0.014 25), oklch(93% 0.016 38));
+    --global-contrast: light-dark(oklch(19% 0.012 25 / 0.2), oklch(94% 0.014 38 / 0.18));
+    --radius-xs: 0; --radius-s: 0; --radius-m: 0; --radius-l: 0; --radius-xl: 0; --radius-pill: 0;
+    --corner-shape: round;
+    --font-family-heading: 'Besley Variable', Georgia, serif;
+    --font-heading-weight: 700;
+    --control-border: light-dark(oklch(50% 0.008 80), var(--base-4));
+    --header-edge: var(--text);
+    --good: light-dark(oklch(47% 0.1 163), var(--color-green-30));
+  }
+  h1, h2, h3, h4, .score-num, details.section > summary { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.012em; }
+  /* The printer's double rule under the masthead, and an ad's frame */
+  .topbar { box-shadow: 0 1px 0 var(--text), 0 3px 0 var(--bg), 0 4px 0 var(--text); }
+  .card { border-color: color-mix(in oklab, var(--text) 62%, transparent); }
+  .card:has(> .score.high:not(.suspicious)) { outline: 1px solid color-mix(in oklab, var(--text) 62%, transparent); outline-offset: 2px; }
+  .cards { gap: 18px; }
+  /* The score, circled by pen when it fits well, underlined when it fits; three hands, so they never look stamped */
+  .score:not(.muted) .score-bar { display: none; }
+  .score:not(.muted) .score-num { position: relative; box-sizing: content-box; padding-block: 9px 7px; color: var(--text); }
+  .score.low .score-num { color: var(--muted); }
+  .score:is(.high, .mid) .score-num::after { content: ''; position: absolute; background: var(--global-primary); }
+  .score.high .score-num::after {
+    inset: -5px -17px -3px -16px; rotate: -5deg;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 64' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='3' d='M63 9C42 3 13 8 6 27c-6 18 14 31 42 31 27 0 47-11 47-28C95 13 71 4 44 6c-9 1-16 3-22 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  .cards > li:nth-child(3n + 2) .score.high .score-num::after { rotate: 3deg; scale: -1 1; }
+  .cards > li:nth-child(3n) .score.high .score-num::after { rotate: 176deg; inset: -4px -18px -2px -15px; }
+  .score.mid .score-num::after {
+    inset: auto -7px 0 -7px; block-size: 7px; rotate: -2deg;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 9' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-linecap='round' stroke-width='2.6'%3E%3Cpath d='M2 4C15 2 40 2 58 3 42 4 24 5 12 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  /* On a phone the score heads the card: room for the circle before the words */
+  @media (max-width: 760px) { .score:is(.high, .mid) .score-num { margin-inline: 14px 18px; } }
+  /* «Sospetto» is never circled: crossed out in red, whatever its score */
+  .score.suspicious .score-num { color: var(--muted); }
+  .cards > li .score.suspicious .score-num::after {
+    content: ''; position: absolute; inset: 4px -9px 4px -9px; rotate: none; scale: none; background: var(--bad);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-linecap='round' stroke-width='2.6'%3E%3Cpath d='M3 24C20 19 40 10 57 5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  .quick-filter { border-radius: 0; }
+}

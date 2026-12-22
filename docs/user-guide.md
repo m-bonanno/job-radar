@@ -57,8 +57,11 @@ Stato). The interface is in Italian: words in «» are the ones on the screen.
   nothing here waits for it, and neither the strip nor the gear mentions it. A lost
   connection reads «Connessione persa: riprovo da solo» in the strip, and in the same words over the page if it
   lasts. **Stato** shows everything.
-- **Theme:** light or dark in Impostazioni → Aspetto, and with sign-in at home in the menu under the person's name
-  (per device; «Automatico» follows the system).
+- **Theme:** Impostazioni → Aspetto offers seven, each beside a small sample of it: Cartelline (the first one),
+  Stazione, Giornale, Radar, Tonale, Espressivo and Classico. Each is light and dark, and under «Chiaro o scuro»
+  «Automatico» follows the system. Both choices are for this device alone, so the phone can differ from the computer.
+  With sign-in at home they are in the menu under the person's name too, folded under «Aspetto». A CV is the same sheet
+  of paper in every theme.
 - **Live:** the page updates by itself as postings arrive and are evaluated; there is nothing to reload.
 - **The desktop app** shows this page in a window of its own. Closing it leaves Job Radar searching in the tray (on
   a Mac, the menu bar): «Apri Job Radar» there brings the window back, «Esci» stops it, as «Spegni Job Radar» in
@@ -121,7 +124,7 @@ enters straight away, as before.
   Whoever manages Job Radar needs a PIN to enter from another device. A device stays signed in for 60 days after it
   was last used. A wrong password or PIN is said under its field, which gets the cursor back with what was typed
   selected.
-- **The name at the top right** (with a person and a small arrow: it is a menu) opens the PIN, the theme and «Esci».
+- **The name at the top right** (with a person and a small arrow: it is a menu) opens the PIN, «Aspetto» and «Esci».
   «Cambia il PIN» (or «Metti un PIN») unfolds the form: the PIN in use, if any, and «Nuovo PIN», which can't be left
   empty. «Togli il PIN» is apart and asks first («Togliere il PIN?», with the PIN in use, «Sì, togli il PIN»); whoever
   manages Job Radar can remove theirs only on the computer where it runs, so on another device the menu says so
@@ -324,9 +327,10 @@ voti: …»; the star is only the one you give); Telegram doesn't. The stars can
 AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
 stars.
 
-- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+, green), «Adatto» (50-74, black, white in the dark), «Poco adatto»
-  (below 50, grey), with the reasons it fits (green) and what to watch out for (amber). Red is kept for «Sospetto»
-  and for errors, amber for what needs you (a follow-up due, a step to take, «Nuovo», the last day to apply).
+- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with the
+  reasons it fits (green) and what to watch out for (amber). Each theme draws the score its own way (a folder's tab, a
+  ticket's stub, a circle in pen…), always with green for «Molto adatto» and grey for «Poco adatto». Red is kept for
+  «Sospetto» and for errors, amber for what needs you (a follow-up due, a step to take, «Nuovo», the last day to apply).
 - **Trust**: «Affidabile», «Da verificare», or **«Azienda non indicata»** for a posting that doesn't name the
   employer, from someone who isn't an authorised employment agency or a public body: it is listed and sent with a
   reminder to ask for the name before sending the CV. **«Sospetto»** postings (a fee to pay, commission-only pay,
@@ -647,7 +651,7 @@ steps in a few Italian words with the link to the guide), with sign-in at home P
 casa»» turns sign-in on and «Torna a una persona sola», asked first, turns it off: the people stay for next time,
 Job Radar restarts and the page loads again by itself), in the desktop app's window App sul computer («Avvia con il computer»,
 as the app says, «Apri la cartella dei dati», whose `.env` explains the advanced settings in Italian, the way to the
-copies in Stato, and «Spegni Job Radar», which asks first: closing the window doesn't stop it), and Aspetto (theme).
+copies in Stato, and «Spegni Job Radar», which asks first: closing the window doesn't stop it), and Aspetto (the theme).
 In the desktop app Dal telefono names no settings: «Apri al telefono» with a password of at least 10 characters
 («Mostra» shows it) opens it to the same Wi-Fi (the phone asks for that password once), «Cambia la password» and
 «Chiudi l'accesso dal telefono» (asked first) change it again; Job Radar restarts for a few seconds and the page

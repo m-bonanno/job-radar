@@ -184,7 +184,7 @@ the demo on invented data.
 
 | Path | What |
 |---|---|
-| `main.tsx`, `App.tsx` | Start, theme before the first paint; the header, which page each address opens (`lib/nav.ts`), leaving unsaved edits, and the screenshot view |
+| `main.tsx`, `App.tsx` | Start, the theme before the first paint; the header, which page each address opens (`lib/nav.ts`), leaving unsaved edits, and the screenshot view |
 | `api.ts` | `api('METHOD /path', …)`: every call by its key in `ApiRoutes` |
 | `hooks/useLiveData.ts` | Profiles, matches and status, kept up to date by one `EventSource` |
 | `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useMinute` (the page's clock: the lists and the header's counts move on together), `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useCloudAi` (whether a profile uses an AI on the internet, for the privacy hints), `useOnboarding` («Primi passi» of the profile on screen, each step done or not: the box, the guide and the header share it), `useMoreAfter` (Profilo's row of tabs fades at its end while part of it is hidden there), `useSystemNotifications` («Notifiche sul computer»: the bell's new rows as the system's notifications, #262) |
@@ -195,27 +195,28 @@ the demo on invented data.
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included), the AI model, and «Nuova versione» in the header (`UpdatesButton.tsx`: «Aggiornamenti» of Stato in a popover, #261) |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before going on (`ConfirmDialog.tsx`: unsaved edits, stopping Job Radar), the header's pages with their counts and the gear with its mark (`SectionNav.tsx`), the menu of the profiles (`ProfileMenu.tsx`), the bell (`NotificationsBell.tsx`, #262), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library), the CV as a sheet of paper in its two templates (`CvPreview.tsx`), printing one part of the page alone (`printOnly.ts`) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, «Primi passi» (`onboarding.ts`: the steps, the box; `firstSteps.ts`: the guide), the new profile's form (`newProfile.ts`), the steps to install Ollama (`ollama.ts`), what the pay leaves once the trip to work is paid for (`tripCost.ts`, #267), the bell's rows (`notifications.ts`: where each leads, its note) and which become the computer's notifications (`systemNotifications.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI, Telegram, speed and «Tutto funziona» lines (`statusPage.ts`), the index of Impostazioni, with how each subject is going (`managePage.ts`), its words that need more than a label (`settingsPage.ts`: where a key is set, what removing it costs, a key's last search, the bot's name, the phone's access, removing or promoting a person), the privacy hints that follow the profile's AI (`privacyHints.ts`), a card's fixed tags and the place next to them (`workTags.ts`), the interview's day and time and the trip asked for it (`interview.ts`), the CV form's helpers (`cvForm.ts`), «Cosa hai» against what a posting asks (`requirements.ts`: the «Requisiti» row, the card's amber tag), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, the addresses of the pages, the lists and the subjects of Impostazioni (`nav.ts`), Profilo's tabs (`profileTabs.ts`: which section is in which tab, and each tab's address, `#profilo/dove`) and its form (`profileForm.ts`: the bar at the bottom after a save, what keeps «Salva» from working, the plain words for the bus hours, the Telegram threshold, how often the AI learns and the languages «Lingua degli annunci» leaves out) |
-| `styles/` | Plain CSS: `index.css` (the order of the layers and the files below), `boundary.css` and `viraui-theme.css` («ViraUI», below), `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--column-w`, `--pill-h`), `base.css`, `app.css` (what more than one page uses: one `.count`, one tag shape and one toggle height for all; `test/styles.test.ts` keeps them so), then a sheet for each part of the app: `shell.css` (the header, the desktop app's window, the strip), `jobs.css`, `profile.css`, `manage.css` (Impostazioni and Stato), `start.css` («Primi passi», «Chi sei?») |
+| `styles/` | Plain CSS: `index.css` (the order of the layers and the files below), `boundary.css` and `viraui-theme.css` («ViraUI», below), `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--column-w`, `--pill-h`), `base.css`, `app.css` (what more than one page uses: one `.count`, one tag shape and one toggle height for all; `test/styles.test.ts` keeps them so), then a sheet for each part of the app: `shell.css` (the header, the desktop app's window, the strip), `jobs.css`, `profile.css`, `manage.css` (Impostazioni and Stato), `start.css` («Primi passi», «Chi sei?»); `themes/`, one sheet for each of the seven themes («Themes», below) |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
 stubs the browser global it needs, and `tsx-loader.ts` renders a component to HTML.
 
 ### ViraUI
 
-The whole app has the look of [ViraUI](https://docs.viraui.dev) (#289): its theme (`@viraui/foundation`: black on white,
-white on black, Geist) and its buttons, links, menus, popovers, badges, switches, checkboxes, radios and text fields
-(`@viraui/react`, on Base UI). Both are npm dependencies only, at an exact version: they are proprietary, not MIT, so nothing of their source or specs is
-copied here.
+The whole app stands on [ViraUI](https://docs.viraui.dev) (#289): its tokens (`@viraui/foundation`: black on white, white
+on black, Geist, until a theme sets them) and its buttons, links, menus, popovers, badges, switches, checkboxes, radios
+and text fields (`@viraui/react`, on Base UI). Both are npm dependencies only, at an exact version: they are proprietary,
+not MIT, so nothing of their source or specs is copied here.
 
-- **Layers** (`index.css`, the page's first import): ViraUI's reset and theme, then the app's CSS, then ViraUI's
-  components, then the few overrides. `boundary.css` keeps the two apart: the reset is undone on the app's elements, and
+- **Layers** (`index.css`, the page's first import): ViraUI's reset and tokens, then the app's CSS, then ViraUI's
+  components, then the few overrides, then the theme. `boundary.css` keeps the two apart: the reset is undone on the app's elements, and
   the app's rules on ViraUI's (every class of theirs starts with `viraui__`), so where a ViraUI button sits in a card or
   in the header is an override in `viraui-theme.css`, not a rule of the app's sheets.
-- **Theme**: `tokens.css` gives ViraUI's tokens the app's roles (`--panel`, `--muted`, `--amber-text`…), and the app's own
+- **Tokens**: `tokens.css` gives ViraUI's the app's roles (`--panel`, `--muted`, `--amber-text`…), and the app's own
   parts read those. Different from ViraUI's on purpose (`viraui-theme.css`): the edge of a field or a switch that is off
   at 3:1, 44px controls for a finger, and the primary button's text where the browser lacks `contrast-color()`.
-- **Light and dark**: ViraUI reads `data-mode` on `<html>`, always `light` or `dark`. `lib/theme.ts` writes it before the
-  first paint and again when the system changes under «Automatico».
+- **Light and dark**: ViraUI reads `data-mode` on `<html>`, always `light` or `dark`. `lib/theme.ts` writes it, with the
+  theme, before the first paint (the script holds it back: `vite.config.ts`) and again when the system changes under
+  «Automatico».
 - **Buttons**: `primary` is the one main action, `secondary` the others, `flat` the quiet ones, `destructive` what can't be
   undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`). Their words never wrap:
   keep them short and say where they lead in the hint under them, or the page gets wider than a phone's screen.
@@ -224,6 +225,24 @@ copied here.
 - **Not ViraUI's**, only drawn like it, because the app's own do more: selects (the phone's own picker), sliders («ogni 6
   ore» read aloud), segmented choices, dialogs, progress bars, long texts (the types of ViraUI's `Textarea`
   don't give the text typed) and the CV's colours.
+
+### Themes
+
+Seven looks for the same page, chosen in Impostazioni → Aspetto (`components/ThemeField.tsx`) and kept on the device
+(`lib/theme.ts`): Cartelline, the first one, Stazione, Giornale, Radar, Tonale, Espressivo and Classico.
+
+- **A sheet each**, `styles/themes/<id>.css`, all of them in the page's one stylesheet: `data-theme` on `<html>` says
+  which applies. A sheet sets the tokens (colours, corners, letters), then the few rules that give the cards, the score
+  and the header their shape. All of it is inside `@scope ([data-theme='<id>']) to (…)`: a theme stops at the samples of
+  the others in «Aspetto», which the same rules draw, and at a CV (`.cv-page`), a sheet of paper that is the same in all.
+- **Tokens on `:scope, .topbar`**, not on the page alone: a header can be dark on a light page (`color-scheme: dark`),
+  and the build turns `light-dark()` into variables worked out where they are declared, so the header needs its own. The
+  exception is its background, `--header-bg`: declared on the page, it stays the page's.
+- **Letters**: Fontsource's npm packages (OFL), served by the app like the rest: a browser takes a theme's font when
+  something on the page is written in it, and the second file, with the letters of other languages (š, ł, ș), when one is.
+- **A new one** is a sheet, its line in `index.css` and its name in `THEMES`. `test/theme.test.ts` checks that the three
+  are there, and that words and edges have enough contrast, light and dark.
+- A browser without `@scope` (before Chrome 118, Safari 17.4, Firefox 146) keeps ViraUI's black on white.
 
 ### `shared/`
 

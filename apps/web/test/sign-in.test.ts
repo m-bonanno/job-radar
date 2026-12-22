@@ -158,7 +158,7 @@ describe('the header for a member', () => {
   });
 });
 
-describe('the PIN in the account menu (#248)', () => {
+describe('the PIN and the theme in the account menu (#248)', () => {
   const panel = (person: Person, thisComputer = true) => render('../src/auth/AccountMenu.tsx', 'AccountPanel', {
     person, thisComputer, onPerson: () => undefined, onSignOut: () => undefined,
   });
@@ -166,21 +166,21 @@ describe('the PIN in the account menu (#248)', () => {
 
   it('offers «Metti un PIN» to whoever has none, and nothing to remove', async () => {
     const $ = await panel(sam);
-    assert.equal($('details.account-pin summary').text(), 'Metti un PIN');
-    assert.deepEqual($('details label > span').map((_, s) => $(s).text()).get(), ['Nuovo PIN']);
+    assert.equal($('details:has(form) summary').text(), 'Metti un PIN');
+    assert.deepEqual($('details:has(form) label > span').map((_, s) => $(s).text()).get(), ['Nuovo PIN']);
     assert.ok(!$('button').map((_, b) => $(b).text()).get().includes('Togli il PIN'));
   });
 
   it('folds «Cambia il PIN», where the new PIN is required: an empty field never removes it', async () => {
     const $ = await panel(alex);
-    assert.equal($('details.account-pin summary').text(), 'Cambia il PIN');
-    assert.equal($('details:not([open])').length, 1, 'folded');
-    assert.deepEqual($('details label > span').map((_, s) => $(s).text()).get(), ['PIN attuale', 'Nuovo PIN']);
-    const field = $('details label').last().find('input');
+    assert.equal($('details:has(form) summary').text(), 'Cambia il PIN');
+    assert.equal($('details:has(form):not([open])').length, 1, 'folded');
+    assert.deepEqual($('details:has(form) label > span').map((_, s) => $(s).text()).get(), ['PIN attuale', 'Nuovo PIN']);
+    const field = $('details:has(form) label').last().find('input');
     assert.ok(field.is('[required]'));
     assert.equal(field.attr('pattern'), '\\d{4,8}');
     assert.equal(field.attr('inputmode'), 'numeric');
-    assert.match($('details .hint').text(), /Chi gestisce Job Radar ne ha bisogno per entrare dal telefono/);
+    assert.match($('details:has(form) .hint').text(), /Chi gestisce Job Radar ne ha bisogno per entrare dal telefono/);
   });
 
   it('keeps «Togli il PIN» apart, a plain button that asks first', async () => {
@@ -195,11 +195,18 @@ describe('the PIN in the account menu (#248)', () => {
     const $ = await panel(alex, false);
     assert.equal(removeButtons($).length, 0);
     assert.match($.text(), /Il PIN si toglie solo dal computer dove gira Job Radar/);
-    assert.equal($('details.account-pin summary').text(), 'Cambia il PIN', 'changing it still works');
+    assert.equal($('details:has(form) summary').text(), 'Cambia il PIN', 'changing it still works');
     // A member can remove theirs from any device
     const member = await panel({ ...sam, hasPin: true }, false);
     assert.equal(removeButtons(member).length, 1);
     assert.doesNotMatch(member.text(), /si toglie solo/);
+  });
+
+  it('folds the seven themes under «Aspetto», for a member too, who has no Impostazioni', async () => {
+    const $ = await panel(sam);
+    const look = $('details:has([role="radiogroup"])');
+    assert.equal(look.find('summary').text(), 'Aspetto');
+    assert.ok(!look.is('[open]'));
   });
 
   it('names the roles with the words used everywhere', () => {

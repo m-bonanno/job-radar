@@ -221,7 +221,7 @@ function CompanyPagesOnly(props: { on: boolean; onSwitch: (on: boolean) => Promi
   );
 }
 
-/** Light or dark for this device: the same field as in the account menu */
+/** The theme on this device, light or dark: the same choices as in the account menu */
 function ThemeChoice() {
   return (
     <div className="section" id="aspetto">

@@ -13,8 +13,8 @@
 @layer viraui.overrides {
   /* 16px: under it, an iPhone zooms the page when a field is tapped */
   input[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
-  /* The name of a type of work heads its card */
-  .track-label input[class*='viraui__'] { font-weight: var(--fw-semibold); --vui-basic-input-font-size: var(--fs-lg); }
+  /* The name of a type of work heads its card, in the body's letters whatever the theme's titles are */
+  .track-label input[class*='viraui__'] { font-weight: var(--fw-semibold); --vui-basic-input-font-size: 1.15rem; }
   /* The edge of a field and a switch that is off: 3:1 on the panel; and a readable placeholder */
   [class*='viraui__textfield']:not([data-invalid], [data-disabled]) { --vui-textfield-control-group-border-color: var(--control-border); }
   [role='switch'][class*='viraui__']:not([data-checked], [data-disabled]) { --vui-switch-track-background: var(--control-border); }
@@ -39,6 +39,13 @@
     --vui-radio-indicator-color: var(--on-accent);
   }
   [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-accent); }
+  /* Windows' high contrast drops backgrounds and shadows, all that draws these: they keep them, in the system's colours */
+  @media (forced-colors: active) {
+    :is([role='switch'], [role='checkbox'], [role='radio'])[class*='viraui__'] {
+      forced-color-adjust: none; --panel: Canvas; --base-1: Canvas; --control-border: CanvasText;
+      --global-primary: Highlight; --on-accent: HighlightText;
+    }
+  }
 
   /* ---- where this app's buttons sit ---- */
   /* An icon and words together, side by side */

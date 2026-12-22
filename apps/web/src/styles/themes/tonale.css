@@ -1,0 +1,64 @@
+/* TONALE — Material as on today's Android: soft tonal fields and no lines, all tones worked out from the icon's petrol */
+@font-face { font-family: 'Roboto Flex Variable'; font-weight: 100 1000; font-stretch: 25% 151%; src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-wdth-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Roboto Flex Variable'; font-weight: 100 1000; font-stretch: 25% 151%; src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-ext-wdth-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+100-2FF, U+1E00-1E9F; }
+@scope ([data-theme='tonale']) to (:scope :is([data-theme], .cv-page)) {
+  :scope { --header-bg: var(--bg); }
+  :scope, .topbar {
+    --base-1: light-dark(#fdfdff, #161e26);
+    --base-2: light-dark(#eef4fb, #1f2830);
+    --base-3: light-dark(#cfe3f7, #364764);
+    --base-4: light-dark(#6d7883, #87929d);
+    --base-5: light-dark(#3d4852, #bcc8d3);
+    --base-6: light-dark(#232b32, #dbe3ed);
+    --base-7: light-dark(#141c23, #f6f9ff);
+    --global-foreground: light-dark(#141c23, #e3ebf5);
+    --global-background: light-dark(#dfeaf6, #0c141b);
+    --global-primary: light-dark(#00608d, #8ccdff);
+    --global-muted: light-dark(#3f4b56, #bcc8d3);
+    --global-interactive-text: light-dark(#232b32, #dbe3ed);
+    --global-contrast: light-dark(rgb(16 44 66 / 0.17), rgb(206 226 246 / 0.16));
+    --radius-xs: 0.5rem; --radius-s: 1.25rem; --radius-m: 1.25rem; --radius-l: 1.5rem;
+    --corner-shape: round;
+    --font-family-heading: 'Roboto Flex Variable', Roboto, sans-serif; --font-family-body: 'Roboto Flex Variable', Roboto, sans-serif;
+    --font-heading-weight: 600;
+    --fs-lg: 1.28rem; --fs-xl: 1.7rem;
+    --control-border: light-dark(#6d7883, #87929d);
+    --header-edge: transparent;
+    --tonal: light-dark(#c3dcf4, #364764); --on-tonal: light-dark(#0f2f4a, #d5e3ff);
+    --field-high: light-dark(#bdf0cf, #0d4a30); --on-high: light-dark(#04391f, #b5f1cb);
+    --field-mid: light-dark(#cae6ff, #004b70); --on-mid: light-dark(#003f60, #cae6ff);
+    --field-low: light-dark(#e4eaf1, #2a333c); --on-low: light-dark(#3d4852, #c4d0db);
+    --field-bad: light-dark(#ffdad6, #7a1410); --on-bad-field: light-dark(#8c1009, #ffdad6);
+  }
+  h1, h2, h3, h4, details.section > summary { font-family: var(--font-family-heading); font-weight: 600; letter-spacing: -0.005em; }
+  /* Material's tonal button */
+  [data-variant='secondary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-background: var(--tonal); --vui-button-color: var(--on-tonal); }
+  /* The page you are on sits in a pill */
+  .nav-item { border-radius: 999px; min-height: 40px; }
+  .nav-item:hover { background: color-mix(in oklab, var(--accent) 9%, transparent); }
+  .nav-item[aria-current] { background: var(--base-3); color: var(--base-7); }
+  /* Roomier pages, unless a new version or two names need the room */
+  @media (min-width: 1240px) { .topbar:not(:has(.updates-word, .who ~ .who)) { .nav { gap: 4px; } .nav-item { padding: 0 20px; } } }
+  @media (max-width: 760px) {
+    .nav { background: var(--base-2); }
+    /* The current page as Material marks it on a phone: a pill around the icon, its name under it */
+    .nav-item[aria-current] { background: none; color: var(--text); }
+    .nav-item .icon { box-sizing: content-box; padding: 3px 12px; margin-block: -1px; border-radius: 999px; }
+    .nav-item[aria-current] .icon { background: var(--base-3); color: var(--base-7); }
+  }
+  .tab[aria-pressed='true'], .tab[aria-current='page'] { color: var(--accent); border-bottom-width: 3px; }
+  .quick-filter, .suggestion, .reason-chip { border-radius: 8px; }
+  .card, .section:not(.danger-zone) { border-color: transparent; }
+  /* The score in a tonal field, its bar the way Material draws progress now: a gap, then what is missing */
+  .card > .score { margin: 8px 0 8px 8px; border: 0; border-radius: 16px; background: var(--field); }
+  .card { grid-template-columns: 88px minmax(0, 1fr); --field: var(--field-low); --on-field: var(--on-low); }
+  .card:has(> .score.mid) { --field: var(--field-mid); --on-field: var(--on-mid); }
+  .card:has(> .score.high) { --field: var(--field-high); --on-field: var(--on-high); }
+  .card:has(> .score.suspicious) { --field: var(--field-bad); --on-field: var(--on-bad-field); }
+  .card > .score, .card > .score :is(.score-of, .score-trust, .score-taste) { color: var(--on-field); }
+  .score-num { font-family: var(--font-family-heading); font-weight: 700; font-stretch: 112%; font-size: 1.7rem; }
+  .score-bar { display: flex; gap: 3px; inline-size: 48px; background: none; }
+  .score-bar::after { content: ''; flex: 1; border-radius: 2px; background: color-mix(in oklab, currentColor 28%, transparent); }
+  .score-bar span, .score.suspicious .score-bar span { flex: none; background: currentColor; }
+  @media (max-width: 760px) { .card { grid-template-columns: minmax(0, 1fr); } .card > .score { margin: 8px 8px 0; padding-block: 10px; border-radius: 16px; } }
+}

@@ -163,12 +163,12 @@ describe('the desktop app\'s window (#163)', () => {
 describe('ViraUI beside the app\'s CSS (#289)', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-  it('finds the order of the layers set before its own CSS: the app over its reset, under its components', () => {
+  it('finds the order of the layers set before its own CSS: the app over its reset, under its components, the theme last', () => {
     const first = read('../src/main.tsx').match(/^import .*$/m)?.[0];
     assert.equal(first, "import './styles/index.css';", 'the first @layer statement of the page decides');
     const index = read('../src/styles/index.css');
-    assert.match(index, /@layer viraui\.preflight, viraui\.app, viraui\.components, viraui\.overrides;/);
-    const sheets = readdirSync(new URL('../src/styles/', import.meta.url)).filter((file) => !['index.css', 'viraui-theme.css'].includes(file));
+    assert.match(index, /@layer viraui\.preflight, viraui\.app, viraui\.components, viraui\.overrides, themes;/);
+    const sheets = readdirSync(new URL('../src/styles/', import.meta.url)).filter((file) => file.endsWith('.css') && !['index.css', 'viraui-theme.css'].includes(file));
     for (const file of sheets) assert.ok(index.includes(`@import './${file}' layer(viraui.app);`), file);
   });
 
