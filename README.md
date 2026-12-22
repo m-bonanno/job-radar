@@ -136,6 +136,6 @@ Index: [docs/README.md](docs/README.md). [Contributing](CONTRIBUTING.md), [secur
 
 [MIT](LICENSE). Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; the Qwen3.5 and
 Qwen3-Embedding models are Apache-2.0; llama.cpp is MIT; Brave's logo is a trademark of Brave Software;
-the interface's theme and controls are ViraUI's (`@viraui/react`, `@viraui/foundation`), proprietary
-and not under MIT;
+the interface's theme and controls are ViraUI's (`@viraui/react`, `@viraui/foundation`): free but proprietary,
+not under MIT, shipped unmodified with its author's permission (a fork must follow ViraUI's own terms);
 the Geist font is OFL.
