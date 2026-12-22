@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Field } from '@base-ui/react/field';
-import { Radio, RadioGroup, Textfield } from '@viraui/react';
+import { Button, Radio, RadioGroup, Textfield } from '@viraui/react';
 import { CLOUD_PROVIDERS, defaultModelOf, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -110,10 +110,10 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
       {form === null && !confirmOff && !confirmHousehold && (
         <div className="add-row">
           {!cloud ? (
-            <button type="button" className="btn" onClick={() => {
+            <Button variant="secondary" onClick={() => {
               pick('anthropic');
               setForm('on');
-            }}>Usa un&apos;AI su internet…</button>
+            }}>Usa un&apos;AI su internet…</Button>
           ) : (
             <>
               <select aria-label="Modello" value={cloud.model} disabled={action.busy}
@@ -121,14 +121,14 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                 {modelOptions(cloud.provider).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
               {ownKey && view.household.includes(cloud.provider) && (
-                <button type="button" className="btn" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</button>
+                <Button variant="secondary" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</Button>
               )}
-              <button type="button" className="btn" onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</button>
-              <button type="button" className="btn" onClick={() => {
+              <Button variant="secondary" onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</Button>
+              <Button variant="secondary" onClick={() => {
                 pick(other);
                 setForm('on');
-              }}>Passa a {PROVIDER[other].ai}…</button>
-              <button type="button" className="btn" onClick={() => setConfirmOff(true)}>Torna all&apos;AI di questo computer</button>
+              }}>Passa a {PROVIDER[other].ai}…</Button>
+              <Button variant="secondary" onClick={() => setConfirmOff(true)}>Torna all&apos;AI di questo computer</Button>
             </>
           )}
         </div>
@@ -137,11 +137,11 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
       {confirmHousehold && cloud && (
         <div className="add-row">
           <span>Usare la chiave di casa? La tua chiave viene cancellata da questo computer.</span>
-          <button type="button" className="btn primary" disabled={action.busy} onClick={() => {
+          <Button variant="primary" disabled={action.busy} onClick={() => {
             setConfirmHousehold(false);
             choose(cloud.provider, cloud.model, 'household');
-          }}>Sì, usa la chiave di casa</button>
-          <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmHousehold(false)}>Annulla</button>
+          }}>Sì, usa la chiave di casa</Button>
+          <Button variant="flat" autoFocus onClick={() => setConfirmHousehold(false)}>Annulla</Button>
         </div>
       )}
 
@@ -152,12 +152,12 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
               ? "Tornare all'AI di questo computer? La chiave viene cancellata da questo computer."
               : "Tornare all'AI di questo computer? La chiave di casa resta, e potrai sceglierla di nuovo."}
           </span>
-          <button type="button" className="btn primary" disabled={action.busy} onClick={() => action.run(async () => {
+          <Button variant="primary" disabled={action.busy} onClick={() => action.run(async () => {
             setView(await api.useLocalAi(profileId));
             setConfirmOff(false);
             return ownKey ? "Fatto: da adesso valuta l'AI di questo computer, e la chiave è cancellata." : "Fatto: da adesso valuta l'AI di questo computer.";
-          })}>Sì, torna all&apos;AI di questo computer</button>
-          <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmOff(false)}>Annulla</button>
+          })}>Sì, torna all&apos;AI di questo computer</Button>
+          <Button variant="flat" autoFocus onClick={() => setConfirmOff(false)}>Annulla</Button>
         </div>
       )}
 
@@ -246,11 +246,11 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
               label={`Ho capito: il CV di ${name} e gli annunci vanno ${cloudWhere(provider)}`} />
           )}
           <div className="add-row">
-            <button type="submit" className="btn primary"
+            <Button type="submit" variant="primary"
               disabled={action.busy || (!household && (!key || typedError !== null)) || (form === 'on' && !understood)}>
               {action.busy ? 'Controllo la chiave…' : form === 'on' ? `Usa ${company.ai}` : ownKey ? 'Cambia chiave' : 'Usa la tua chiave'}
-            </button>
-            <button type="button" className="btn ghost" disabled={action.busy} onClick={close}>Annulla</button>
+            </Button>
+            <Button variant="flat" disabled={action.busy} onClick={close}>Annulla</Button>
           </div>
         </form>
       )}

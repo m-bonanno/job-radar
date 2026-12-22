@@ -1,9 +1,11 @@
 import { useId, type ReactNode } from 'react';
+import { Textfield } from '@viraui/react';
 import {
   COUNTRY_FILTER_LABEL, COUNTRY_FILTERS, LANGUAGE_FILTERS, languageFilterLabel, MODE_FILTER_LABEL, MODE_FILTERS, SORT_LABEL, SORTS, TRUST_MIN,
   type CountryFilter, type LanguageFilter, type ModeFilter, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import type { Profile, QuickFilter } from '../api.ts';
+import { Check } from '../components/Check.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
 import { useMoreAfter } from '../hooks/useMoreAfter.ts';
@@ -95,11 +97,10 @@ export function JobsToolbar(props: {
       </nav>
 
       <div className="toolbar-row">
-        <label className="search">
-          <Icon d={ICON.search} />
-          <input type="search" placeholder="Cerca titolo, azienda, luogo…" aria-label="Cerca negli annunci"
-            value={props.query} onChange={(e) => props.onQuery(e.target.value)} />
-        </label>
+        <div className="search">
+          <Textfield type="search" startAddon={<Icon d={ICON.search} />} placeholder="Cerca titolo, azienda, luogo…" aria-label="Cerca negli annunci"
+            value={props.query} onValueChange={props.onQuery} fullWidth />
+        </div>
 
         {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row. Applications are in
             the order they were sent, whatever is chosen: said instead of a menu that would do nothing */}
@@ -178,10 +179,8 @@ export function JobsToolbar(props: {
                 <input type="range" min={0} max={100} step={5} value={f.minScore}
                   onChange={(e) => set({ minScore: Number(e.target.value) })} />
               </label>
-              <label className="check" title={`Affidabilità sotto ${TRUST_MIN} su 100`}>
-                <input type="checkbox" checked={f.hideFluff} onChange={(e) => set({ hideFluff: e.target.checked })} />
-                Nascondi annunci poco affidabili
-              </label>
+              <Check label="Nascondi annunci poco affidabili" title={`Affidabilità sotto ${TRUST_MIN} su 100`}
+                checked={f.hideFluff} onCheckedChange={(hideFluff) => set({ hideFluff })} />
             </>
           )}
           <button type="button" className="link" disabled={changed === 0} onClick={() => onFilters({ ...d, sort: f.sort })}>

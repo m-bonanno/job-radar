@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -44,9 +44,9 @@ export function AiSpendLimit({ profileId, view, onView }: { profileId: string; v
             <Textfield id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
               invalid={value === undefined ? true : undefined} onValueChange={setTyped} />
           </div>
-          <button type="submit" className="btn" disabled={action.busy || value === undefined || unchanged}>Salva</button>
+          <Button type="submit" variant="secondary" disabled={action.busy || value === undefined || unchanged}>Salva</Button>
           {limit.monthly !== null && (
-            <button type="button" className="btn ghost" disabled={action.busy} onClick={() => save(null)}>Togli il massimo</button>
+            <Button variant="flat" disabled={action.busy} onClick={() => save(null)}>Togli il massimo</Button>
           )}
         </form>
       )}

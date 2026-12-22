@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { relatedGroups } from '../../../../shared/suggestions.ts';
 import { api, type Profile } from '../api.ts';
@@ -66,10 +66,10 @@ export function NewProfile(props: { first: boolean; manage: boolean; onCreated: 
             suggestions={relatedGroups(queries).map(({ group, related }) => ({ heading: group.area, words: group.words, related }))} />
         </div>
         <div className="add-row">
-          <button type="submit" className="btn primary" disabled={create.busy}>
+          <Button type="submit" variant="primary" disabled={create.busy}>
             {create.busy ? 'Creo…' : 'Crea il profilo'}
-          </button>
-          {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Annulla</button>}
+          </Button>
+          {onCancel && <Button variant="flat" onClick={onCancel}>Annulla</Button>}
         </div>
         <StatusText msg={create.msg} />
       </form>

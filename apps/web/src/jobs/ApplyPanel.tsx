@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, ButtonLink, Textfield } from '@viraui/react';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { api, type Contacts, type CoverLetter, type LetterStyle, type Match } from '../api.ts';
 import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
@@ -117,19 +118,19 @@ export function ApplyPanel(props: {
           {emails.map((e) => (
             <li key={e}>
               <Icon d={ICON.mail} /> <span className="contact-value">{e}</span>
-              <CopyButton text={e} className="ghost" />
+              <CopyButton text={e} variant="flat" />
               {draft && (
-                <a className="btn ghost" href={mailto(e, draft.subject, draft.email)}>
-                  <Icon d={ICON.send} /> Email pronta
-                </a>
+                <ButtonLink variant="flat" addon={<Icon d={ICON.send} />} href={mailto(e, draft.subject, draft.email)}>
+                  Email pronta
+                </ButtonLink>
               )}
             </li>
           ))}
           {phones.map((p) => (
             <li key={p}>
               <Icon d={ICON.phone} /> <span className="contact-value">{p}</span>
-              <CopyButton text={p} className="ghost" />
-              <a className="btn ghost" href={`tel:${p.replace(/[^\d+]/g, '')}`}>Chiama</a>
+              <CopyButton text={p} variant="flat" />
+              <ButtonLink variant="flat" href={`tel:${p.replace(/[^\d+]/g, '')}`}>Chiama</ButtonLink>
             </li>
           ))}
         </ul>
@@ -143,9 +144,9 @@ export function ApplyPanel(props: {
           <p className="hint">{letterHint(cloud)}</p>
           <StyleChoice style={style} onChange={chooseStyle} />
           <div>
-            <button type="button" className="btn primary" disabled={write.busy} onClick={generate}>
-              <Icon d={ICON.pencil} /> {write.busy ? "L'AI sta scrivendo… (fino a un minuto)" : 'Scrivi la lettera di presentazione'}
-            </button>
+            <Button variant="primary" addon={<Icon d={ICON.pencil} />} disabled={write.busy} onClick={generate}>
+              {write.busy ? "L'AI sta scrivendo… (fino a un minuto)" : 'Scrivi la lettera di presentazione'}
+            </Button>
           </div>
         </div>
       ) : (
@@ -157,7 +158,7 @@ export function ApplyPanel(props: {
           {kind === 'email' && (
             <label className="field">
               <span>Oggetto</span>
-              <input type="text" value={draft.subject} maxLength={200} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+              <Textfield type="text" value={draft.subject} maxLength={200} onValueChange={(subject) => setDraft({ ...draft, subject })} />
             </label>
           )}
           <label className="field">
@@ -169,13 +170,13 @@ export function ApplyPanel(props: {
             <CopyButton text={kind === 'email' ? `${draft.subject}\n\n${draft.email}` : draft.message}
               label={kind === 'email' ? 'Copia oggetto e testo' : 'Copia il messaggio'} />
             {dirty && (
-              <button type="button" className="btn primary" disabled={save.busy}
+              <Button variant="primary" disabled={save.busy}
                 onClick={() => save.run(async () => {
                   const saved = await api.saveLetter(m, draft);
                   setLetter(saved);
                   setDraft(saved);
                   return 'Modifiche salvate.';
-                })}>Salva le modifiche</button>
+                })}>Salva le modifiche</Button>
             )}
             <span className="spacer" />
           </div>
@@ -188,20 +189,20 @@ export function ApplyPanel(props: {
               <span>Riscrivere la lettera?</span>
               <small className="hint">Le correzioni che hai fatto si perdono: l&apos;AI ne scrive una nuova dal CV.</small>
               <div className="add-row">
-                <button type="button" className="btn danger" onClick={() => {
+                <Button variant="destructive" onClick={() => {
                   setAskRewrite(false);
                   void generate();
-                }}>Sì, riscrivi</button>
-                <button type="button" className="btn ghost" autoFocus onClick={() => setAskRewrite(false)}>Annulla</button>
+                }}>Sì, riscrivi</Button>
+                <Button variant="flat" autoFocus onClick={() => setAskRewrite(false)}>Annulla</Button>
               </div>
             </div>
           ) : (
             <div className="add-row">
               <span className="spacer" />
-              <button type="button" className="btn ghost" ref={rewriteButton} disabled={write.busy}
+              <Button variant="flat" addon={<Icon d={ICON.refresh} />} ref={rewriteButton} disabled={write.busy}
                 onClick={() => (letter?.edited || dirty ? setAskRewrite(true) : void generate())}>
-                <Icon d={ICON.refresh} /> {write.busy ? 'Sto riscrivendo…' : 'Riscrivi'}
-              </button>
+                {write.busy ? 'Sto riscrivendo…' : 'Riscrivi'}
+              </Button>
             </div>
           )}
           <StatusText msg={save.msg} />
@@ -210,10 +211,10 @@ export function ApplyPanel(props: {
       <StatusText msg={write.msg} />
       {(m.userState === 'new' || m.userState === 'saved') && (
         <div className="apply-sent">
-          <button type="button" className="btn" disabled={sent.busy}
+          <Button variant="secondary" addon={<Icon d={ICON.check} />} disabled={sent.busy}
             onClick={() => sent.run(async () => onChange(await api.setState(m, 'applied')))}>
-            <Icon d={ICON.check} /> Ho inviato la candidatura
-          </button>
+            Ho inviato la candidatura
+          </Button>
           <StatusText msg={sent.msg} />
         </div>
       )}

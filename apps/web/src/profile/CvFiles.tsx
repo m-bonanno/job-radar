@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Button } from '@viraui/react';
 import { CV_MAX_BYTES, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -62,10 +63,10 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
           {profile.cvFiles.map((f) => (
             <li key={f}>
               <span className="cv-name">{f.split('/').pop()}</span>
-              <button type="button" className="btn ghost" disabled={action.busy} onClick={() => remove(f)} data-cv={f}
+              <Button variant="flat" addon={<Icon d={ICON.x} />} disabled={action.busy} onClick={() => remove(f)} data-cv={f}
                 aria-label={`Togli ${f.split('/').pop()}`}>
-                <Icon d={ICON.x} /> Togli
-              </button>
+                Togli
+              </Button>
             </li>
           ))}
         </ul>
@@ -77,9 +78,9 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
             e.target.value = '';
             if (file) void upload(file);
           }} />
-        <button type="button" className="btn" disabled={action.busy || full} onClick={() => input.current?.click()} ref={addButton}>
-          <Icon d={ICON.plus} /> {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
-        </button>
+        <Button variant="secondary" addon={<Icon d={ICON.plus} />} disabled={action.busy || full} onClick={() => input.current?.click()} ref={addButton}>
+          {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
+        </Button>
         {full && <small className="hint">Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</small>}
       </div>
       <StatusText msg={action.msg} />

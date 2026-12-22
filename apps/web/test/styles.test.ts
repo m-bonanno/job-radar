@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 // The rules of the stylesheet that keep the pages alike (#161), read from app.css as text: one role per colour
-// (tokens.css: amber is what needs you, petrol the brand and what is selected, red only «Sospetto» and errors) and
+// (tokens.css: amber is what needs you, black (white in the dark) what is selected, red only «Sospetto» and errors) and
 // one title for the cards of every page; one shape for the counts, the tags and the pills (#167)
 
 const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
@@ -16,7 +16,7 @@ function rule(selector: string): string {
 }
 
 describe('the colours of a score', () => {
-  it('are green, petrol and muted: not the warning or the danger colour', () => {
+  it('are green, the accent and muted: not the warning or the danger colour', () => {
     assert.match(rule('.score.high'), /var\(--good\)/);
     assert.match(rule('.score.mid'), /var\(--accent\)/);
     assert.match(rule('.score.low'), /var\(--muted\)/);
@@ -29,14 +29,13 @@ describe('the colours of a score', () => {
 });
 
 describe('the status tags of a card (#248)', () => {
-  it('are amber for what needs you and a neutral outline for a posting no longer open: not red, not the selected petrol', () => {
+  it('are amber for what needs you and a neutral outline for a posting no longer open: not red, not the selected colour', () => {
     assert.match(rule('.status-tag.is-attention'), /var\(--amber-soft\)/);
     assert.match(rule('.status-tag.is-urgent'), /var\(--amber\)/);
     assert.doesNotMatch(rule('.status-tag.is-closed'), /--bad|--accent/);
   });
 
-  it('give «Apri annuncio» the same soft petrol everywhere, and the stars a finger\'s size on a phone', () => {
-    assert.match(rule('.card-actions .btn.open'), /var\(--accent-soft\)/);
+  it('give the stars a finger\'s size on a phone', () => {
     const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
     assert.match(phone, /\n {2}\.star \{ width: 44px; height: 44px; \}/);
   });
@@ -111,8 +110,9 @@ describe('a finger on a touch screen (#248)', () => {
     assert.doesNotMatch(css, /\.(quick-filter|section-index button|brand select) \{ min-height: 40px/);
   });
 
-  it('sizes the header\'s controls by the token: the account\'s button and the profile\'s select', () => {
-    assert.match(rule('.account > .btn'), /min-height: var\(--control-h\)/);
+  it('sizes the header\'s controls by the token: ViraUI\'s buttons and the profile\'s select', () => {
+    const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
+    assert.match(theme, /@media \(pointer: coarse\) \{\s*:root \{ --space-xl: 44px; --space-2xl: 44px; \}/);
     assert.match(rule('.brand select'), /min-height: var\(--control-h\)/);
   });
 

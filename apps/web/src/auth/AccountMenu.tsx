@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type Person } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
@@ -81,7 +81,7 @@ export function AccountPanel({ person, thisComputer, onPerson, onSignOut }: Prop
             <Textfield {...PIN_FIELD} value={pin} onValueChange={setPin} required />
             <small className="hint">Da 4 a 8 cifre.{admin ? ' Chi gestisce Job Radar ne ha bisogno per entrare dal telefono.' : ''}</small>
           </label>
-          <button type="submit" className="btn" disabled={save.busy}>Salva il PIN</button>
+          <Button type="submit" variant="secondary" disabled={save.busy}>Salva il PIN</Button>
         </form>
       </details>
       {person.hasPin && !canRemove && (
@@ -100,16 +100,16 @@ export function AccountPanel({ person, thisComputer, onPerson, onSignOut }: Prop
           </p>
           {currentField}
           <div className="add-row">
-            <button type="submit" className="btn danger" disabled={save.busy}>Sì, togli il PIN</button>
-            <button type="button" className="btn ghost" onClick={() => setRemoving(false)}>Annulla</button>
+            <Button type="submit" variant="destructive" disabled={save.busy}>Sì, togli il PIN</Button>
+            <Button variant="flat" onClick={() => setRemoving(false)}>Annulla</Button>
           </div>
         </form>
       ) : (
-        <button type="button" className="btn ghost" onClick={() => setRemoving(true)}>Togli il PIN</button>
+        <Button variant="flat" onClick={() => setRemoving(true)}>Togli il PIN</Button>
       ))}
       <StatusText msg={save.msg} />
       <ThemeField />
-      <button type="button" className="btn ghost" onClick={onSignOut}>Esci</button>
+      <Button variant="flat" onClick={onSignOut}>Esci</Button>
     </>
   );
 }

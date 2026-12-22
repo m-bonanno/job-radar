@@ -98,7 +98,7 @@ describe('the title of a card', () => {
     assert.equal(title.attr('aria-expanded'), 'false');
     assert.equal(title.attr('aria-controls'), $('.details-toggle').attr('aria-controls'));
     assert.equal($('.card-title a').length, 0, 'no link out of the app');
-    assert.equal($('.card-actions a.btn.open').attr('href'), 'https://example.com/1');
+    assert.equal($('.card-actions a.open').attr('href'), 'https://example.com/1');
     const open = await card(match({}), true);
     assert.equal(open('.card-title-btn').attr('aria-expanded'), 'true');
     assert.equal(open('.card-title-btn').attr('aria-controls'), open('.card-details').attr('id'));
@@ -190,7 +190,7 @@ describe('the status tag of a card', () => {
   it('is on its own line under the title, one at a time, in the colours of its role', async () => {
     const soon = await card(match({ applyBy: day(10) }));
     assert.equal(soon('.card-head + .card-status .status-tag').length, 1);
-    assert.ok(soon('.status-tag').hasClass('is-attention'), 'amber, not the selected petrol');
+    assert.ok(soon('.status-tag').hasClass('is-attention'), 'amber, not the selected colour');
     assert.match(soon('.status-tag').text(), /^Candidati entro/);
     const last = await card(match({ applyBy: day(0) }));
     assert.ok(last('.status-tag').hasClass('is-urgent'));

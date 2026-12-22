@@ -4,6 +4,7 @@
  */
 @layer viraui.preflight, viraui.app, viraui.components, viraui.overrides;
 
+@import '@viraui/foundation/vira.css' layer(viraui.preflight);
 @import './boundary.css' layer(viraui.app);
 @import './tokens.css' layer(viraui.app);
 @import './base.css' layer(viraui.app);

@@ -1,3 +1,4 @@
+import { ButtonLink } from '@viraui/react';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { QrCode } from '../components/QrCode.tsx';
 
@@ -19,7 +20,7 @@ export function TelegramLink(props: { url: string; after: string }) {
         </p>
         <p><strong>Con Telegram su questo computer:</strong></p>
         <div className="add-row">
-          <a className="btn primary" href={url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</a>
+          <ButtonLink variant="primary" href={url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</ButtonLink>
           <CopyButton text={url} label="Copia il link" />
         </div>
         <small className="hint">Il link vale un&apos;ora e si usa una volta. Appena premi «Avvia», {after}</small>

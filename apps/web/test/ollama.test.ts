@@ -74,7 +74,7 @@ describe('the guide on the page', () => {
     assert.equal($('.install-command code').first().text(), OLLAMA_LINUX_INSTALL);
     assert.match($('.install-command button').first().text(), /Copia/);
     assert.match($('ol li').last().text(), /premi «Riprova», poi scarica il modello consigliato/);
-    assert.equal($('button.btn').last().text(), 'Riprova');
+    assert.equal($('button[data-variant]').last().text(), 'Riprova');
     assert.equal($('a').length, 0);
   });
 
@@ -88,8 +88,8 @@ describe('the guide on the page', () => {
 
   it('can stop a download that was running', async () => {
     const running = await guide('mac', { download: { id: 'qwen3.5:9b-q4_K_M', received: 1, total: 2 } });
-    assert.deepEqual(running('button.btn').map((_, b) => running(b).text()).get(), ['Riprova', 'Annulla il download']);
+    assert.deepEqual(running('button[data-variant]').map((_, b) => running(b).text()).get(), ['Riprova', 'Annulla il download']);
     const failed = await guide('mac', { download: { id: 'qwen3.5:9b-q4_K_M', received: 1, total: 2, error: 'x' } });
-    assert.deepEqual(failed('button.btn').map((_, b) => failed(b).text()).get(), ['Riprova']);
+    assert.deepEqual(failed('button[data-variant]').map((_, b) => failed(b).text()).get(), ['Riprova']);
   });
 });

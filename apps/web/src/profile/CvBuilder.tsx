@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { CV_ACCENTS, CV_LIMITS, CV_TEMPLATE_LABEL, CV_TEMPLATES, emptyCv } from '../../../../shared/cv.ts';
 import type { CvAccent, CvDoc, CvExperience, CvPoint, CvSchool } from '../../../../shared/types.ts';
 import { api, type Profile } from '../api.ts';
@@ -56,11 +56,11 @@ export function CvBuilder({ profile }: { profile: Profile }) {
       <div className="stack">
         <div className="add-row">
           {hasCv && (
-            <button type="button" className="btn primary" disabled={fill.busy} onClick={() => void fromCv()}>
+            <Button variant="primary" disabled={fill.busy} onClick={() => void fromCv()}>
               {fill.busy ? "L'AI sta leggendo il CV…" : "Compila dal CV con l'AI"}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn" onClick={() => setDraft(emptyCv(profile.name))}>Comincia da zero</button>
+          <Button variant="secondary" onClick={() => setDraft(emptyCv(profile.name))}>Comincia da zero</Button>
         </div>
         <StatusText msg={fill.msg} />
       </div>
@@ -149,7 +149,7 @@ export function CvBuilder({ profile }: { profile: Profile }) {
             <div key={i} className="add-row">
               <Text label="Lingua" value={l.name} onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
               <Text label="Livello" value={l.level} placeholder="es. madrelingua, B1" onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, level: v } : x)))} />
-              <button type="button" className="btn ghost" onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}>Togli</button>
+              <Button variant="flat" onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}>Togli</Button>
             </div>
           ))}
           {draft.languages.length < CV_LIMITS.languages && (
@@ -169,7 +169,7 @@ export function CvBuilder({ profile }: { profile: Profile }) {
       <div ref={sheet} className="cv-print"><CvPreview doc={draft} /></div>
 
       <div className="cv-actions add-row">
-        <button type="button" className="btn primary" disabled={save.busy || !cvChanged(draft, saved)}
+        <Button variant="primary" disabled={save.busy || !cvChanged(draft, saved)}
           onClick={() => save.run(async () => {
             const { doc } = await api.saveCvDoc(profile.id, draft);
             setSaved(doc);
@@ -177,12 +177,12 @@ export function CvBuilder({ profile }: { profile: Profile }) {
             return 'CV salvato.';
           })}>
           Salva il CV
-        </button>
-        <button type="button" className="btn" onClick={() => printOnly(sheet.current)}>
-          <Icon d={ICON.file} /> Stampa o salva in PDF
-        </button>
+        </Button>
+        <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
+          Stampa o salva in PDF
+        </Button>
         {hasCv && !startOver && (
-          <button type="button" className="btn ghost" onClick={() => setStartOver(true)}>Riprendi i testi dal CV originale</button>
+          <Button variant="flat" onClick={() => setStartOver(true)}>Riprendi i testi dal CV originale</Button>
         )}
         <StatusText msg={save.msg} />
       </div>
@@ -190,10 +190,10 @@ export function CvBuilder({ profile }: { profile: Profile }) {
         <div className="cv-start-over">
           <p>L&apos;AI rilegge il CV caricato e riscrive tutti i campi: le correzioni fatte a mano si perdono (finché non salvi, il CV salvato resta).</p>
           <div className="add-row">
-            <button type="button" className="btn" disabled={fill.busy} onClick={() => void fromCv()}>
+            <Button variant="secondary" disabled={fill.busy} onClick={() => void fromCv()}>
               {fill.busy ? "L'AI sta leggendo il CV…" : 'Sì, riprendi dal CV'}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => setStartOver(false)}>Annulla</button>
+            </Button>
+            <Button variant="flat" onClick={() => setStartOver(false)}>Annulla</Button>
           </div>
         </div>
       )}
@@ -237,9 +237,9 @@ function Entry(props: {
         {props.children}
         <div className="add-row">
           <div><Check checked={!props.hidden} onCheckedChange={(on) => props.onHide(!on)} label="Nel PDF" /></div>
-          <button type="button" className="btn ghost" aria-label="Sposta su" onClick={() => props.onMove(-1)}>↑</button>
-          <button type="button" className="btn ghost" aria-label="Sposta giù" onClick={() => props.onMove(1)}>↓</button>
-          <button type="button" className="btn ghost" onClick={props.onRemove}>Togli</button>
+          <Button variant="flat" aria-label="Sposta su" onClick={() => props.onMove(-1)}>↑</Button>
+          <Button variant="flat" aria-label="Sposta giù" onClick={() => props.onMove(1)}>↓</Button>
+          <Button variant="flat" onClick={props.onRemove}>Togli</Button>
         </div>
       </div>
     </details>
@@ -260,9 +260,9 @@ function Points(props: { label: string; points: CvPoint[]; max: number; placehol
               onValueChange={(text) => at(i, { ...p, text })} fullWidth />
           </div>
           <div><Check checked={!p.hidden} onCheckedChange={(on) => at(i, { text: p.text, ...(!on && { hidden: true }) })} label="Nel PDF" /></div>
-          <button type="button" className="btn ghost" aria-label="Togli la riga" onClick={() => onChange(points.filter((_, j) => j !== i))}>
+          <Button variant="flat" aria-label="Togli la riga" onClick={() => onChange(points.filter((_, j) => j !== i))}>
             <Icon d={ICON.x} />
-          </button>
+          </Button>
         </div>
       ))}
       {points.length < props.max && (

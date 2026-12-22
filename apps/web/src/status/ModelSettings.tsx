@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 import { api, type ModelChoice, type ModelsState } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -17,7 +18,7 @@ function StepText({ step }: { step: InstallStep }) {
       {step.command && (
         <span className="install-command">
           <code>{step.command}</code>
-          <CopyButton text={step.command} className="ghost" />
+          <CopyButton text={step.command} variant="flat" />
         </span>
       )}
     </>
@@ -67,9 +68,9 @@ export function OllamaGuide(props: {
         </>
       )}
       <div className="model-actions">
-        <button type="button" className="btn" disabled={props.busy} onClick={props.retry}>Riprova</button>
+        <Button variant="secondary" disabled={props.busy} onClick={props.retry}>Riprova</Button>
         {download && !download.error && (
-          <button type="button" className="btn ghost" disabled={props.busy} onClick={props.cancel}>Annulla il download</button>
+          <Button variant="flat" disabled={props.busy} onClick={props.cancel}>Annulla il download</Button>
         )}
       </div>
     </div>
@@ -216,32 +217,32 @@ export function ModelSettings() {
           {m.installed ? (
             <>
               {ai && !inUse && (
-                <button type="button" className="btn" disabled={action.busy}
-                  onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`, m.id)}>Usa questo</button>
+                <Button variant="secondary" disabled={action.busy}
+                  onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`, m.id)}>Usa questo</Button>
               )}
               {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
               {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (removing === m.id ? (
                 <span className="add-row confirm">
                   <span>Togliere {name}? Il file si cancella da questo computer: per usarlo di nuovo va riscaricato, {gb(m.sizeGb)}.</span>
-                  <button type="button" className="btn danger" disabled={action.busy} onClick={() => {
+                  <Button variant="destructive" disabled={action.busy} onClick={() => {
                     setRemoving(undefined);
                     void act(() => api.removeModel(m.id), `Modello tolto: ${gb(m.sizeGb)} liberati.`, m.id);
-                  }}>Sì, togli il modello</button>
-                  <button type="button" className="btn ghost" autoFocus onClick={() => setRemoving(undefined)}>Annulla</button>
+                  }}>Sì, togli il modello</Button>
+                  <Button variant="flat" autoFocus onClick={() => setRemoving(undefined)}>Annulla</Button>
                 </span>
               ) : (
-                <button type="button" className="btn ghost" disabled={action.busy} onClick={() => setRemoving(m.id)}>Togli</button>
+                <Button variant="flat" disabled={action.busy} onClick={() => setRemoving(m.id)}>Togli</Button>
               ))}
             </>
           ) : thisDl && !thisDl.error ? (
-            <button type="button" className="btn ghost" disabled={action.busy} onClick={() => act(api.cancelDownload, undefined, m.id)}>
+            <Button variant="flat" disabled={action.busy} onClick={() => act(api.cancelDownload, undefined, m.id)}>
               Annulla il download
-            </button>
+            </Button>
           ) : (
-            <button type="button" className={`btn${first ? ' primary' : ''}`} disabled={action.busy || Boolean(downloading)}
+            <Button variant={first ? 'primary' : 'secondary'} disabled={action.busy || Boolean(downloading)}
               onClick={() => act(() => api.downloadModel(m.id), undefined, m.id)}>
               {thisDl?.error ? 'Riprova' : first ? `Scarica il consigliato · ${gb(m.sizeGb)}` : 'Scarica'}
-            </button>
+            </Button>
           )}
         </div>
         <StatusText msg={target === m.id ? action.msg : undefined} />

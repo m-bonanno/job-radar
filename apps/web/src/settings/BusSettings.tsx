@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@viraui/react';
 import { api, type TransitFeed, type TransitFeedsState } from '../api.ts';
 import { Check } from '../components/Check.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -96,22 +97,22 @@ export function BusSettings({ go }: { go: Go }) {
             {state.chosen.map((f) => <li key={f.id}><strong>{feedName(f)}</strong><div className="muted small">{feedDetail(f)}</div></li>)}
           </ul>
           <div className="add-row">
-            <button type="button" className="btn" disabled={running || action.busy} onClick={() => action.run(async () => {
+            <Button variant="secondary" disabled={running || action.busy} onClick={() => action.run(async () => {
               setState(await api.refreshTransitFeeds());
               return undefined;
-            })}>Aggiorna gli orari</button>
+            })}>Aggiorna gli orari</Button>
             {confirmStop ? (
               <>
                 <span>Togliere gli orari? Gli annunci non mostreranno più «Come arrivare».</span>
-                <button type="button" className="btn danger" disabled={running || action.busy} onClick={() => action.run(async () => {
+                <Button variant="destructive" disabled={running || action.busy} onClick={() => action.run(async () => {
                   setState(await api.stopTransitFeeds());
                   setConfirmStop(false);
                   return 'Orari tolti.';
-                })}>Sì, togli gli orari</button>
-                <button type="button" className="btn" autoFocus onClick={() => setConfirmStop(false)}>Annulla</button>
+                })}>Sì, togli gli orari</Button>
+                <Button variant="secondary" autoFocus onClick={() => setConfirmStop(false)}>Annulla</Button>
               </>
             ) : (
-              <button type="button" className="btn ghost" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</button>
+              <Button variant="flat" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</Button>
             )}
           </div>
         </div>
@@ -124,9 +125,9 @@ export function BusSettings({ go }: { go: Go }) {
         </p>
       ) : (
         <div>
-          <button type="button" className="btn" disabled={search.busy || running} onClick={find}>
+          <Button variant="secondary" disabled={search.busy || running} onClick={find}>
             {search.busy ? 'Cerco…' : state.chosen.length ? 'Cerca altri orari della zona' : 'Cerca gli orari della zona'}
-          </button>
+          </Button>
         </div>
       )}
       <StatusText msg={search.msg} />
@@ -148,12 +149,12 @@ export function BusSettings({ go }: { go: Go }) {
             ))}
           </ul>
           <div className="add-row">
-            <button type="button" className="btn primary" disabled={!picked.size || running || action.busy} onClick={() => action.run(async () => {
+            <Button variant="primary" disabled={!picked.size || running || action.busy} onClick={() => action.run(async () => {
               setState(await api.chooseTransitFeeds([...picked]));
               setFound(undefined);
               return 'Scarico gli orari scelti: intanto Job Radar si usa come sempre.';
-            })}>Usa gli orari scelti</button>
-            <button type="button" className="btn ghost" onClick={() => setFound(undefined)}>Annulla</button>
+            })}>Usa gli orari scelti</Button>
+            <Button variant="flat" onClick={() => setFound(undefined)}>Annulla</Button>
           </div>
         </fieldset>
       )}

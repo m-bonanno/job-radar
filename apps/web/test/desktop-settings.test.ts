@@ -32,7 +32,7 @@ describe('«App sul computer» in Impostazioni', () => {
     const box = on('label:contains("Avvia con il computer") [role=switch]');
     assert.equal(box.length, 1);
     assert.equal(box.attr('aria-checked'), 'true');
-    assert.equal(box.attr('aria-disabled'), undefined);
+    assert.notEqual(box.attr('aria-disabled'), 'true');
     const off = (await section(app(false)))('[role=switch]');
     assert.equal(off.attr('aria-checked'), 'false');
     const unknown = (await section(app(null)))('[role=switch]');
@@ -76,13 +76,13 @@ describe('«Dal telefono» in the desktop app', () => {
     assert.match($.text(), /Almeno 10 caratteri: il telefono la chiede la prima volta/);
     assert.doesNotMatch($.text(), /UI_PASSWORD|HOST|\.env/);
     // Nothing typed yet and no password set before: nothing to open with
-    assert.equal($('button:contains("Apri al telefono")').prop('disabled'), true);
+    assert.equal($('button:contains("Apri al telefono")').attr('aria-disabled'), 'true');
     assert.match($.text(), /Job Radar si riavvia per qualche secondo/);
   });
 
   it('opens with the password set before, which may be kept', async () => {
     const $ = await phone(app(true, { phonePassword: true }));
-    assert.equal($('button:contains("Apri al telefono")').prop('disabled'), false);
+    assert.notEqual($('button:contains("Apri al telefono")').attr('aria-disabled'), 'true');
     assert.match($.text(), /Lasciala vuota per tenere quella scelta l'altra volta/);
   });
 
@@ -90,8 +90,8 @@ describe('«Dal telefono» in the desktop app', () => {
     const $ = await phone(app(true, { phone: true, phonePassword: true }));
     assert.equal($('.field label').text(), 'Nuova password per il telefono');
     assert.equal($('button:contains("Apri al telefono")').length, 0);
-    assert.equal($('button:contains("Cambia la password")').prop('disabled'), true, 'until a new one is typed');
-    assert.equal($('button:contains("Chiudi l\'accesso dal telefono")').prop('disabled'), false);
+    assert.equal($('button:contains("Cambia la password")').attr('aria-disabled'), 'true', 'until a new one is typed');
+    assert.notEqual($('button:contains("Chiudi l\'accesso dal telefono")').attr('aria-disabled'), 'true');
     assert.equal($('dialog').length, 0, 'the question only once pressed');
     assert.doesNotMatch($.text(), /Lasciala vuota/);
     const { CLOSE_PHONE } = await import('../src/lib/settingsPage.ts');
@@ -110,7 +110,7 @@ async function household(on: boolean) {
 describe('«Più persone in casa» in the desktop app', () => {
   it('says what turning it on does, and who manages Job Radar after, without naming a setting', async () => {
     const $ = await household(false);
-    assert.equal($('button:contains("Accendi «Più persone in casa»")').prop('disabled'), false);
+    assert.notEqual($('button:contains("Accendi «Più persone in casa»")').attr('aria-disabled'), 'true');
     assert.match($.text(), /ognuna entra con il proprio nome e, se lo sceglie, un PIN/);
     assert.match($.text(), /Chi lo accende entra per primo, da questo computer: gestisce Job Radar/);
     assert.match($.text(), /Job Radar si riavvia per qualche secondo/);

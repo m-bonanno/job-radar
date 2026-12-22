@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Switch, Textfield } from '@viraui/react';
+import { Button, Switch, Textfield } from '@viraui/react';
 import { UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
@@ -67,9 +67,9 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
       </div>
       <div className="field">
         <div>
-          <button type="button" className="btn" disabled={quit.busy} onClick={() => setAsking(true)}>
+          <Button variant="secondary" disabled={quit.busy} onClick={() => setAsking(true)}>
             Spegni Job Radar
-          </button>
+          </Button>
         </div>
         <small className="hint">Come «Esci» nel menu della sua icona.</small>
         <StatusText msg={quit.msg} />
@@ -120,9 +120,9 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
             <Textfield id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
               spellCheck={false} aria-describedby={`${fieldId}-hint`} onValueChange={setPassword} />
           </div>
-          <button type="button" className="btn ghost" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
+          <Button variant="flat" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
             {shown ? 'Nascondi' : 'Mostra'}
-          </button>
+          </Button>
         </div>
         <small className="hint" id={`${fieldId}-hint`}>
           Almeno {UI_PASSWORD_MIN} caratteri: il telefono la chiede la prima volta (il nome utente non conta).
@@ -132,18 +132,18 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
       <div className="add-row">
         {phone ? (
           <>
-            <button type="button" className="btn" disabled={change.busy || !long} onClick={() => send(true, password)}>
+            <Button variant="secondary" disabled={change.busy || !long} onClick={() => send(true, password)}>
               Cambia la password
-            </button>
-            <button type="button" className="btn ghost" disabled={change.busy} onClick={() => setClosing(true)}>
+            </Button>
+            <Button variant="flat" disabled={change.busy} onClick={() => setClosing(true)}>
               Chiudi l'accesso dal telefono
-            </button>
+            </Button>
           </>
         ) : (
-          <button type="button" className="btn primary" disabled={change.busy || (password ? !long : !phonePassword)}
+          <Button variant="primary" disabled={change.busy || (password ? !long : !phonePassword)}
             onClick={() => send(true, password || undefined)}>
             Apri al telefono
-          </button>
+          </Button>
         )}
       </div>
       <small className="hint">Job Radar si riavvia per qualche secondo.</small>
@@ -191,9 +191,9 @@ export function HouseholdSwitch(props: { on: boolean }) {
           suoi. Le altre persone si aggiungono poi qui.
         </p>
         <div className="add-row">
-          <button type="button" className="btn" disabled={busy} onClick={() => send(true)}>
+          <Button variant="secondary" disabled={busy} onClick={() => send(true)}>
             Accendi «Più persone in casa»
-          </button>
+          </Button>
         </div>
         <small className="hint">Job Radar si riavvia per qualche secondo.</small>
         <StatusText msg={msg} />
@@ -203,9 +203,9 @@ export function HouseholdSwitch(props: { on: boolean }) {
   return (
     <div className="field">
       <div>
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(true)}>
+        <Button variant="flat" disabled={busy} onClick={() => setAsking(true)}>
           Torna a una persona sola
-        </button>
+        </Button>
       </div>
       <small className="hint">Si entra di nuovo senza nome né PIN. Le persone restano qui, per la prossima volta.</small>
       <StatusText msg={msg} />
@@ -234,12 +234,12 @@ export function OpenFolder(props: { folder: DesktopFolder }) {
   const open = useAction(4000);
   return (
     <div className="add-row">
-      <button type="button" className="btn" disabled={open.busy}
+      <Button variant="secondary" disabled={open.busy}
         onClick={() => void open.run(async () => {
           await api.openDesktopFolder(props.folder);
         })}>
         {FOLDER_LABEL[props.folder]}
-      </button>
+      </Button>
       <StatusText msg={open.msg} />
     </div>
   );

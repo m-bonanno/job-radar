@@ -1,5 +1,6 @@
 import { balanceLine, limitLine, modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
+import { Button, IconButton } from '@viraui/react';
 import { activityLines, aiState } from '../../../../shared/activity.ts';
 import {
   api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status, type StatusProblem,
@@ -115,10 +116,8 @@ function SourceRow({ s, busy, onPoll, go }: { s: SourceStatus; busy: boolean; on
           )}
         </div>
       )}
-      <button type="button" className="btn ghost icon-only" disabled={busy || !s.enabled || s.running}
-        aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={onPoll}>
-        <Icon d={ICON.refresh} />
-      </button>
+      <IconButton variant="flat" icon={<Icon d={ICON.refresh} />} disabled={busy || !s.enabled || s.running}
+        aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={onPoll} />
     </li>
   );
 }
@@ -149,9 +148,9 @@ function Install({ view, releases }: { view: InstallView; releases: string }) {
     <>
       <p className="small">Per aggiornare basta un clic: Job Radar scarica la nuova versione, si riavvia e tiene i tuoi dati.</p>
       {view.button && (
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void run(async () => {
+        <Button variant="primary" disabled={busy} onClick={() => void run(async () => {
           await api.installUpdate();
-        })}>Aggiorna ora</button>
+        })}>Aggiorna ora</Button>
       )}
       {view.percent !== null && (
         <div className="progress" role="progressbar" aria-label="Download della nuova versione" aria-valuemin={0} aria-valuemax={100}
@@ -190,7 +189,7 @@ export function Updates({ update, version, inPanel = false }: { update: UpdateSt
           <p className="small">Come aggiornare: apri il terminale nella cartella di Job Radar e scrivi questo comando.</p>
           <span className="install-command">
             <code>{view.command}</code>
-            <CopyButton text={view.command} label="Copia il comando" className="ghost" />
+            <CopyButton text={view.command} label="Copia il comando" variant="flat" />
           </span>
         </div>
       )}
@@ -208,9 +207,9 @@ export function Updates({ update, version, inPanel = false }: { update: UpdateSt
       {view.note && <p className="small muted">{view.note}</p>}
       {update.enabled && (
         <div className="add-row">
-          <button type="button" className="btn" disabled={check.busy} onClick={() => void check.run(async () => checkedText(await api.checkUpdate()))}>
-            <Icon d={ICON.refresh} /> {check.busy ? 'Controllo…' : 'Controlla adesso'}
-          </button>
+          <Button variant="secondary" addon={<Icon d={ICON.refresh} />} disabled={check.busy} onClick={() => void check.run(async () => checkedText(await api.checkUpdate()))}>
+            {check.busy ? 'Controllo…' : 'Controlla adesso'}
+          </Button>
           <StatusText msg={check.msg} />
         </div>
       )}
@@ -229,7 +228,7 @@ export function Problems({ problems, go }: { problems: StatusProblem[]; go: Go }
             {p.text}
             {p.action && (
               <>
-                {' '}<button type="button" className="btn" onClick={() => go('settings', p.action!.section)}>{p.action.label}</button>
+                {' '}<Button variant="secondary" onClick={() => go('settings', p.action!.section)}>{p.action.label}</Button>
               </>
             )}
             {p.detail && <TechDetails text={p.detail} />}
@@ -320,7 +319,7 @@ export function StatusView(props: {
                 {l.text}
                 {l.action && (
                   <>
-                    {' '}<button type="button" className="btn" onClick={() => go(l.action!.tab, l.action!.section)}>{l.action.label}</button>
+                    {' '}<Button variant="secondary" onClick={() => go(l.action!.tab, l.action!.section)}>{l.action.label}</Button>
                   </>
                 )}
               </li>
@@ -376,9 +375,9 @@ export function StatusView(props: {
           <div className="section">
             <div className="section-head">
               <h3>Fonti</h3>
-              <button type="button" className="btn ghost" disabled={busy} onClick={() => void poll()}>
-                <Icon d={ICON.refresh} /> Cerca ora
-              </button>
+              <Button variant="flat" addon={<Icon d={ICON.refresh} />} disabled={busy} onClick={() => void poll()}>
+                Cerca ora
+              </Button>
             </div>
             <StatusText msg={msg} />
             <ul className="sources">
@@ -398,7 +397,7 @@ export function StatusView(props: {
                 {speed.action ? <Line line={speed} go={go} /> : <p className="small muted">{speed.text}</p>}
                 {!speed.action && (
                   <div>
-                    <button type="button" className="btn ghost" onClick={() => go('settings', 'modello')}>Cambia modello in Impostazioni</button>
+                    <Button variant="flat" onClick={() => go('settings', 'modello')}>Cambia modello in Impostazioni</Button>
                   </div>
                 )}
               </>

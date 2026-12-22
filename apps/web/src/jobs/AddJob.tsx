@@ -1,4 +1,5 @@
 import { useRef, useState, type Ref } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -12,10 +13,10 @@ import { addedText, canAdd } from '../lib/addJob.ts';
  */
 export function AddJobButton(props: { open: boolean; onToggle: () => void; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" className="btn add-job-toggle" aria-expanded={props.open} aria-label="Aggiungi un annuncio"
+    <Button variant="secondary" className="add-job-toggle" addon={<Icon d={ICON.plus} />} aria-expanded={props.open} aria-label="Aggiungi un annuncio"
       ref={props.ref} onClick={props.onToggle}>
-      <Icon d={ICON.plus} /> <span>Aggiungi<span className="add-job-more"> un annuncio</span></span>
-    </button>
+      <span>Aggiungi<span className="add-job-more"> un annuncio</span></span>
+    </Button>
   );
 }
 
@@ -74,14 +75,14 @@ export function AddJob(props: { profile: Profile; noAi?: boolean; onClose: () =>
       )}
       <label className="field">
         <span>{noAi ? "Link dell'annuncio" : 'Link (facoltativo)'}</span>
-        <input type="url" value={url} placeholder="https://…" required={noAi} autoFocus={noAi} ref={link}
-          onChange={(e) => setUrl(e.target.value)} />
+        <Textfield type="url" value={url} placeholder="https://…" required={noAi} autoFocus={noAi} ref={link}
+          onValueChange={setUrl} />
       </label>
       <div className="add-row">
-        <button type="submit" className="btn primary" disabled={add.busy || !canAdd(text, url, noAi)}>
+        <Button type="submit" variant="primary" disabled={add.busy || !canAdd(text, url, noAi)}>
           {add.busy ? 'Leggo l\'annuncio…' : 'Aggiungi'}
-        </button>
-        <button type="button" className="btn ghost" onClick={props.onClose}>Chiudi</button>
+        </Button>
+        <Button variant="flat" onClick={props.onClose}>Chiudi</Button>
         <StatusText msg={add.msg} />
       </div>
       {notes.length > 0 && <ul className="add-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}

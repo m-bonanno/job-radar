@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@viraui/react';
 import { RELEARN_EVERY, TASTE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Taste, type TasteSummary } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -103,12 +104,12 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
           ))}
           <p className="hint">Quello che scrivi tu resta anche quando l'AI aggiorna il riassunto.</p>
           <div className="add-row">
-            <button type="button" className="btn primary" disabled={save.busy} onClick={() => save.run(async () => {
+            <Button variant="primary" disabled={save.busy} onClick={() => save.run(async () => {
               setTaste(await api.saveTaste(profileId, edited ?? NO_TASTE));
               setEditing(null);
               return n === 0 ? 'Salvato.' : "Salvato: i punteggi degli annunci da vedere e salvati si aggiornano appena l'AI è libera.";
-            })}>Salva il riassunto</button>
-            <button type="button" className="btn ghost" onClick={() => setEditing(null)}>Annulla</button>
+            })}>Salva il riassunto</Button>
+            <Button variant="flat" onClick={() => setEditing(null)}>Annulla</Button>
           </div>
         </div>
       ) : (
@@ -132,24 +133,24 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
                   punteggi tornano come senza voti. Le stelle restano sugli annunci.
                 </small>
                 <div className="add-row">
-                  <button type="button" className="btn danger" disabled={reset.busy} onClick={() => reset.run(async () => {
+                  <Button variant="destructive" disabled={reset.busy} onClick={() => reset.run(async () => {
                     setTaste(await api.resetTaste(profileId));
                     setConfirmReset(false);
                     return 'Fatto: si riparte dai prossimi voti.';
-                  })}>Sì, ricomincia</button>
-                  <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmReset(false)}>Annulla</button>
+                  })}>Sì, ricomincia</Button>
+                  <Button variant="flat" autoFocus onClick={() => setConfirmReset(false)}>Annulla</Button>
                 </div>
               </div>
             ) : (
               <div className="add-row">
-                <button type="button" className="btn" ref={editButton} disabled={taste.learning} onClick={startEdit}
+                <Button variant="secondary" ref={editButton} disabled={taste.learning} onClick={startEdit}
                   aria-describedby={taste.learning ? 'taste-edit-why' : undefined}>
                   {isEmptyTaste(summary) ? 'Scrivilo tu' : 'Correggi'}
-                </button>
+                </Button>
                 {(taste.ratings > 0 || !isEmptyTaste(summary)) && (
-                  <button type="button" className="btn ghost" ref={resetButton} onClick={() => setConfirmReset(true)}>
+                  <Button variant="flat" ref={resetButton} onClick={() => setConfirmReset(true)}>
                     Ricomincia da zero
-                  </button>
+                  </Button>
                 )}
                 {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
                 {taste.learning && (

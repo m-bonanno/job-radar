@@ -57,7 +57,7 @@ describe('the dialog that asks', () => {
     const dialog = $('dialog');
     assert.equal($(`#${dialog.attr('aria-labelledby')}`).text(), 'Uscire senza salvare?');
     assert.deepEqual($('button').toArray().map((b) => $(b).text()), ['Sì, esci senza salvare', 'Resta']);
-    assert.equal($('button.danger').text(), 'Sì, esci senza salvare');
+    assert.equal($('button[data-variant=destructive]').text(), 'Sì, esci senza salvare');
   });
 
   it('keeps red for what can\'t be undone: a question with a harmless answer gets the main colour (#248)', async () => {
@@ -68,7 +68,7 @@ describe('the dialog that asks', () => {
       title: 'Aprire la pagina?', text: 'Si apre nel browser.', confirm: 'Sì, apri', cancel: 'Resta', tone: 'primary',
       onConfirm: () => undefined, onCancel: () => undefined,
     })));
-    assert.equal($('button.primary').text(), 'Sì, apri');
-    assert.equal($('button.danger').length, 0);
+    assert.equal($('button[data-variant=primary]').text(), 'Sì, apri');
+    assert.equal($('button[data-variant=destructive]').length, 0);
   });
 });

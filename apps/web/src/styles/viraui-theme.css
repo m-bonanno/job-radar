@@ -1,73 +1,11 @@
 /*
- * ViraUI in the app's colours, type and sizes (#289): its theme tokens, each read from tokens.css. The names are
- * ViraUI's (its specs: foundation/theme-topics.xml); a colour keeps the role it has in tokens.css.
+ * The few things of ViraUI set for this app (#289); everything else is its own theme (@viraui/foundation, index.css),
+ * which tokens.css reads.
  */
 @layer viraui.app {
-  :root {
-    --base-1: var(--panel);
-    --base-2: var(--panel-2);
-    --base-6: var(--muted);
-    --base-7: var(--text);
-    --global-background: var(--bg);
-    --global-foreground: var(--text);
-    --global-muted: var(--muted);
-    --global-primary: var(--accent);
-    --global-interactive-text: var(--accent);
-    --global-link-decoration: solid;
-    --global-outline: var(--accent);
-    /* The edge of a field and a switch that is off: 3:1 on the panel */
-    --global-contrast: var(--control-border);
-    /* Also ViraUI's placeholders, which must stay readable */
-    --global-disabled-foreground: var(--placeholder);
-    --global-disabled-background: var(--border);
-    --highlight-red: var(--bad);
-    --highlight-green: var(--good);
-    --highlight-yellow: var(--amber-text);
-
-    --space-2xs: 2px;
-    --space-xs: var(--s1);
-    --space-s: var(--s2);
-    --space-m: var(--s4);
-    --space-l: var(--s6);
-    /* The heights of ViraUI's controls: 44px for a finger, like the app's */
-    --space-xl: var(--pill-h);
-    --space-2xl: var(--control-h);
-    --space-3xl: 48px;
-    --space-4xl: 64px;
-
-    --radius-xs: var(--radius-sm);
-    --radius-s: var(--radius-sm);
-    --radius-m: var(--radius-md);
-    --radius-l: var(--radius-lg);
-    --radius-xl: var(--radius-lg);
-    --radius-full: var(--radius-pill);
-
-    --font-root-size: 100%;
-    /* 14px and 13px under 16px: --fs-sm and --fs-xs */
-    --font-body-typescale: 1.105;
-    --font-heading-typescale: 1.105;
-    --font-heading-weight: var(--fw-bold);
-    --font-family-body: var(--font-sans);
-    --font-family-heading: var(--font-sans);
-    --font-family-mono: var(--font-mono);
-    --font-leading-xs: 1.2;
-    --font-leading-s: 1.35;
-    --font-leading-m: 1.5;
-    --font-leading-l: 1.6;
-
-    --duration-instant: 0.08s;
-    --duration-fast: 0.15s;
-    --duration-normal: 0.25s;
-    --duration-slow: 0.4s;
-    --duration-slowest: 0.6s;
-    --easing-standard: ease;
-    --easing-entrance: ease-out;
-    --easing-exit: ease-in;
-
-    --effect-corner-shape: initial;
-    --effect-holofoil: initial;
-    --effect-shadows: initial;
-    --effect-vibrancy: initial;
+  /* A finger, not a mouse: ViraUI's small and medium controls are 44px high too */
+  @media (pointer: coarse) {
+    :root { --space-xl: 44px; --space-2xl: 44px; }
   }
 }
 
@@ -77,6 +15,10 @@
   input[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
   /* The name of a type of work heads its card */
   .track-label input[class*='viraui__'] { font-weight: var(--fw-semibold); --vui-basic-input-font-size: var(--fs-lg); }
+  /* The edge of a field and a switch that is off: 3:1 on the panel; and a readable placeholder */
+  [class*='viraui__textfield']:not([data-invalid], [data-disabled]) { --vui-textfield-control-group-border-color: var(--control-border); }
+  [role='switch'][class*='viraui__']:not([data-checked], [data-disabled]) { --vui-switch-track-background: var(--control-border); }
+  [class*='viraui__']::placeholder { color: var(--placeholder); opacity: 1; }
   /* A field's label in line with the text around it */
   [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
   /* Options apart enough for a finger: ViraUI trims the space over and under their text */
@@ -93,5 +35,28 @@
   [class*='viraui__'][data-checked]:not([data-disabled]) {
     --vui-switch-thumb-background: var(--on-accent); --vui-checkbox-indicator-color: var(--on-accent);
     --vui-radio-indicator-color: var(--on-accent);
+  }
+  [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-accent); }
+
+  /* ---- where this app's buttons sit ---- */
+  /* An icon and words together, side by side */
+  [class*='viraui__button-module__Content'] { display: inline-flex; align-items: center; gap: var(--s1-5); }
+  .brand :is(.updates, .bell) > button { overflow: visible; min-inline-size: 0; inline-size: var(--control-h); padding: 0; }
+  .account > button { max-width: 14em; }
+  .account > button > span { min-width: 0; }
+  .account > button[aria-expanded='true'] .icon:last-child { rotate: 180deg; }
+  .people-pick .person { inline-size: 100%; justify-content: flex-start; }
+  .card-footer .details-toggle { margin-inline-start: auto; }
+  .details-close { justify-self: end; }
+  .details-toggle .icon { transition: rotate 0.15s; }
+  .details-toggle[aria-expanded='true'] .icon, .details-close .icon { rotate: 180deg; }
+  .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
+  .source > button { grid-row: 1 / span 3; grid-column: 2; }
+  :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }
+  @media (max-width: 760px) {
+    .trip-head > [class*='viraui__button'] { inline-size: 100%; }
+    /* The search keeps the most of its row */
+    .toolbar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s2); font-size: var(--fs-sm); }
+    .search input[class*='viraui__'] { --vui-basic-input-padding-inline: var(--s1); }
   }
 }

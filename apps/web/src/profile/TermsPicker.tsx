@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { focusTarget, nextInList } from '../lib/a11y.ts';
 import { pairForms, type SuggestionChip } from '../../../../shared/suggestions.ts';
@@ -143,9 +143,9 @@ export function TermsPicker(props: {
         {options?.length ? (
           <datalist id={listId}>{options.filter((o) => !has(terms, o)).map((o) => <option key={o} value={o} />)}</datalist>
         ) : null}
-        <button type="button" className="btn" onClick={add} disabled={!text.trim()}>
-          <Icon d={ICON.plus} /> Aggiungi
-        </button>
+        <Button variant="secondary" addon={<Icon d={ICON.plus} />} onClick={add} disabled={!text.trim()}>
+          Aggiungi
+        </Button>
       </div>
       {problem ? <small className="hint bad">{problem}</small>
         : limit && full && <small className="hint">Elenco pieno: al massimo {limit.items} voci.</small>}

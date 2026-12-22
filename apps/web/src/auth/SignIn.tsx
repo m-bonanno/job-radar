@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type AuthState, type Person } from '../api.ts';
 import { afterPick, firstStep, PIN_FIELD, typedPin, type SignInStep } from '../lib/auth.ts';
 import { WindowControls } from '../components/WindowControls.tsx';
@@ -88,7 +88,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
                 Da 4 a 8 cifre: senza PIN chiunque usi questo computer può entrare come te. Per entrare dal telefono serve.
               </small>
             </label>
-            <button type="submit" className="btn primary" disabled={busy}>Inizia</button>
+            <Button type="submit" variant="primary" disabled={busy}>Inizia</Button>
           </form>
         )}
 
@@ -98,7 +98,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
               Nessuno può ancora entrare: apri Job Radar sul computer dove è installato e crea la prima persona.
             </p>
             {/* Once that is done, this device goes on without reloading the page */}
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => {
+            <Button variant="secondary" disabled={busy} onClick={() => void run(async () => {
               const now = await api.auth();
               const next = firstStep(now);
               if (next.kind === 'wait-first') throw new Error('Ancora nessuno: crea prima la persona sul computer di Job Radar.');
@@ -106,7 +106,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
               setStep(next);
             })}>
               Riprova
-            </button>
+            </Button>
           </div>
         )}
 
@@ -126,7 +126,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
                 autoComplete="current-password" required autoFocus {...invalid} />
             </label>
             {errorText}
-            <button type="submit" className="btn primary" disabled={busy}>Avanti</button>
+            <Button type="submit" variant="primary" disabled={busy}>Avanti</Button>
           </form>
         )}
 
@@ -136,7 +136,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             <ul className="people-pick">
               {step.people.map((p) => (
                 <li key={p.id}>
-                  <button type="button" className="btn person" disabled={busy} onClick={() => pick(p, step.people)}>{p.name}</button>
+                  <Button variant="secondary" className="person" disabled={busy} onClick={() => pick(p, step.people)}>{p.name}</Button>
                 </li>
               ))}
             </ul>
@@ -152,10 +152,10 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             </label>
             {errorText}
             <div className="add-row">
-              <button type="submit" className="btn primary" disabled={busy}>Entra</button>
-              <button type="button" className="btn ghost" onClick={() => setStep({ kind: 'people', people: step.people })}>
+              <Button type="submit" variant="primary" disabled={busy}>Entra</Button>
+              <Button variant="flat" onClick={() => setStep({ kind: 'people', people: step.people })}>
                 Non sono io
-              </button>
+              </Button>
             </div>
             <small className="hint">PIN dimenticato? Chi gestisce Job Radar può toglierlo da Impostazioni → Persone.</small>
           </form>

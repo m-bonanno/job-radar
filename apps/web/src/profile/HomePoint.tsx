@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { homePrecisionNote, parseCoords } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -46,7 +46,7 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
         <div className="stack home-point-panel">
           {canLocate() && (
             <div className="home-point-here">
-              <button type="button" className="btn" disabled={busy} onClick={useHere}>Usa la mia posizione attuale</button>
+              <Button variant="secondary" disabled={busy} onClick={useHere}>Usa la mia posizione attuale</Button>
               <small className="hint">Fallo quando sei a casa, per esempio dal telefono. La posizione va solo a questo computer.</small>
             </div>
           )}
@@ -60,7 +60,7 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
               onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) { e.preventDefault(); void savePasted(); } }} />
           </label>
           <div>
-            <button type="button" className="btn" disabled={busy || !text.trim()} onClick={() => void savePasted()}>Salva il punto</button>
+            <Button variant="secondary" disabled={busy || !text.trim()} onClick={() => void savePasted()}>Salva il punto</Button>
           </div>
         </div>
       )}

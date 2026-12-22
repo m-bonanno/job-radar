@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button, ButtonLink } from '@viraui/react';
 import { api, type PlaceCheck as Check, type PlaceReport } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -32,11 +33,11 @@ function ReportItem({ r, showProfile, onClose }: { r: PlaceReport; showProfile: 
       {r.note && <p className="small">«{r.note}»</p>}
       <div className="add-row">
         {map && (
-          <a className="btn ghost" href={map} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Punto usato sulla mappa</a>
+          <ButtonLink variant="flat" addon={<Icon d={ICON.map} />} href={map} target="_blank" rel="noreferrer">Punto usato sulla mappa</ButtonLink>
         )}
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(onClose)}>
-          <Icon d={ICON.check} /> Vista
-        </button>
+        <Button variant="flat" addon={<Icon d={ICON.check} />} disabled={busy} onClick={() => void run(onClose)}>
+          Vista
+        </Button>
       </div>
       <StatusText msg={msg} />
     </li>
@@ -86,7 +87,7 @@ export function PlaceCheck() {
         <summary>Per chi segnala problemi: distanze e posizioni</summary>
         {data.profiles.length > 0 && (
           <div className="add-row">
-            <CopyButton text={numbersText(data.profiles)} label="Copia i numeri" className="ghost" />
+            <CopyButton text={numbersText(data.profiles)} label="Copia i numeri" variant="flat" />
           </div>
         )}
         <p className="muted small">

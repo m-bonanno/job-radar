@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Switch, Textfield } from '@viraui/react';
+import { Button, Switch, Textfield } from '@viraui/react';
 import { CLOUD_PROVIDERS, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type HouseholdAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -138,10 +138,10 @@ function HouseholdKey({ provider, view, onView }: {
               <Textfield id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${company.keyStart}…`} value={key}
                 onValueChange={setKey} aria-describedby={ids.hint} invalid={typedError ? true : undefined} />
             </div>
-            <button type="submit" className="btn" disabled={action.busy || !key || typedError !== null}>
+            <Button type="submit" variant="secondary" disabled={action.busy || !key || typedError !== null}>
               {action.busy ? 'Controllo la chiave…' : 'Salva'}
-            </button>
-            {open && <button type="button" className="btn ghost" disabled={action.busy} onClick={close}>Annulla</button>}
+            </Button>
+            {open && <Button variant="flat" disabled={action.busy} onClick={close}>Annulla</Button>}
           </form>
           {typedError && <small className="hint bad">{typedError}</small>}
         </div>
@@ -150,12 +150,12 @@ function HouseholdKey({ provider, view, onView }: {
       {confirmRemove && (
         <div className="add-row confirm">
           <span>{householdRemoveText(using, provider)}</span>
-          <button type="button" className="btn danger" disabled={action.busy} onClick={() => void action.run(async () => {
+          <Button variant="destructive" disabled={action.busy} onClick={() => void action.run(async () => {
             onView(await api.removeHouseholdKey(provider));
             setConfirmRemove(false);
             return 'Chiave di casa tolta.';
-          })}>Sì, togli la chiave</button>
-          <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmRemove(false)}>Annulla</button>
+          })}>Sì, togli la chiave</Button>
+          <Button variant="flat" autoFocus onClick={() => setConfirmRemove(false)}>Annulla</Button>
         </div>
       )}
       <StatusText msg={action.msg} />
@@ -185,7 +185,7 @@ function HouseholdLimit({ profile, onView }: { profile: HouseholdAi['profiles'][
         <Textfield id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
           invalid={value === undefined ? true : undefined} onValueChange={setTyped} />
       </div>
-      <button type="submit" className="btn" disabled={action.busy || value === undefined || value === profile.monthlyLimit}>Salva</button>
+      <Button type="submit" variant="secondary" disabled={action.busy || value === undefined || value === profile.monthlyLimit}>Salva</Button>
       <small className={value === undefined ? 'hint bad' : 'hint'} id={ids.hint}>
         {value === undefined ? LIMIT_HINT : `Questo mese ${dollars(profile.spent)}.`}
       </small>

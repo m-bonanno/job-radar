@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Field } from '@base-ui/react/field';
-import { Radio, RadioGroup, Switch, Textfield } from '@viraui/react';
+import { Button, Radio, RadioGroup, Switch, Textfield } from '@viraui/react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type DesktopApp, type Person, type SettingSource, type SettingsUpdate,
@@ -85,9 +85,9 @@ export function SecretField(props: {
   const removing = asking && (
     <div className="add-row confirm">
       <span>{ask.question}</span>
-      <button type="button" className="btn danger" disabled={save.busy}
-        onClick={() => submit(inputs.map((i) => (i.source === 'app' || i.source === 'both' ? '' : undefined)), ask.done)}>{ask.confirm}</button>
-      <button type="button" className="btn ghost" autoFocus disabled={save.busy} onClick={() => setAsking(false)}>Annulla</button>
+      <Button variant="destructive" disabled={save.busy}
+        onClick={() => submit(inputs.map((i) => (i.source === 'app' || i.source === 'both' ? '' : undefined)), ask.done)}>{ask.confirm}</Button>
+      <Button variant="flat" autoFocus disabled={save.busy} onClick={() => setAsking(false)}>Annulla</Button>
     </div>
   );
   const askRemove = inApp && !asking && (
@@ -122,16 +122,16 @@ export function SecretField(props: {
   ));
   const buttons = (
     <>
-      <button type="submit" className="btn" disabled={save.busy || values.every((v) => !v.trim())}>Salva</button>
+      <Button type="submit" variant="secondary" disabled={save.busy || values.every((v) => !v.trim())}>Salva</Button>
       {/* Changing a key: «Togli» is on its line; half a pair set in the app can still be taken away here */}
       {!open && inApp && !asking && (
-        <button type="button" className="btn ghost" disabled={save.busy} onClick={() => setAsking(true)}>Togli</button>
+        <Button variant="flat" disabled={save.busy} onClick={() => setAsking(true)}>Togli</Button>
       )}
       {open && (
-        <button type="button" className="btn ghost" disabled={save.busy} onClick={() => {
+        <Button variant="flat" disabled={save.busy} onClick={() => {
           setOpen(false);
           setValues(empty());
-        }}>Annulla</button>
+        }}>Annulla</Button>
       )}
     </>
   );
@@ -314,14 +314,14 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
       </Field.Root>
       {plan.counts[scope] > plan.left && <small className="hint">Ne cerco {plan.left}, quelle rimaste questa settimana: le altre dalla prossima.</small>}
       <div>
-        <button type="button" className="btn" disabled={run.busy || n === 0 || plan.running !== null}
+        <Button variant="secondary" disabled={run.busy || n === 0 || plan.running !== null}
           onClick={() => void run.run(async () => {
             const { started } = await api.startCompanyRefresh(scope);
             void load();
             return `Avviata per ${aziende(started)}: l'avanzamento è nella barra in alto.`;
           })}>
           {plan.running ? `In corso: ${plan.running.done} di ${plan.running.total}` : n === 0 ? 'Niente da cercare' : `Cerca ${aziende(n)}`}
-        </button>
+        </Button>
       </div>
       <StatusText msg={run.msg} />
       {!plan.running && plan.note && <p className="small status-text bad">{plan.note}</p>}
@@ -476,7 +476,7 @@ export function SettingsView(props: {
             {/* Only while a profile still has nowhere for its alerts */}
             {telegram.toLink && !telegram.botRefused && (
               <div>
-                <button type="button" className="btn primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</button>
+                <Button variant="primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</Button>
               </div>
             )}
           </div>
@@ -682,7 +682,7 @@ function FoundChats(props: {
               {/* Who it is, as people know it; the number only on hover, for whoever compares it with Telegram */}
               <span title={c.id}>{chatLabel(c)}</span>
               {inUse(c) ? <span className="muted small">in uso</span> : (
-                <button type="button" className="btn" disabled={busy} aria-label={`Usa ${chatLabel(c)}`} onClick={() => onPick(c.id)}>Usa questa</button>
+                <Button variant="secondary" disabled={busy} aria-label={`Usa ${chatLabel(c)}`} onClick={() => onPick(c.id)}>Usa questa</Button>
               )}
             </li>
           ))}

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import { Button, ButtonLink, IconButton } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { ANY_WORK, DEFAULT_FOLLOW_UP_DAYS, filtersWork, SCORE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
@@ -271,7 +272,7 @@ export function JobsView(props: {
     if (!focusLost(document.activeElement, document.body)) return;
     // The card's title (it opens «Dettagli», #248), else its first button
     const target = (id: string | null | undefined) =>
-      (id ? cards[ids.indexOf(id)]?.querySelector<HTMLElement>('.card-title button, .card-actions .btn') : null) ?? null;
+      (id ? cards[ids.indexOf(id)]?.querySelector<HTMLElement>('.card-title button, .card-actions :is(button, a)') : null) ?? null;
     const back = target(restored.current);
     if (back) {
       restored.current = null;
@@ -393,11 +394,11 @@ export function JobsView(props: {
       {view === 'applied' && <ApplicationsSummary matches={matches} due={counts.due} />}
       {(view === 'saved' || view === 'applied') && list.length > 0 && (
         <p className="export-row">
-          <a className="btn ghost" download
+          <ButtonLink variant="flat" addon={<Icon d={ICON.file} />} download
             href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' } satisfies ExportQuery)}`}
             title="Annunci salvati e candidature in un file da aprire con Excel o LibreOffice">
-            <Icon d={ICON.file} /> Esporta salvati e candidature (CSV)
-          </a>
+            Esporta salvati e candidature (CSV)
+          </ButtonLink>
         </p>
       )}
       {view === 'archive' && (
@@ -456,17 +457,17 @@ export function JobsView(props: {
                 {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
                 {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
               </span>
-              <button type="button" className="btn ghost" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
+              <Button variant="flat" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
                 Mostra
-              </button>
+              </Button>
             </li>
           ))),
           waiting.folded > 0 && (
             <li key="pending-fold" className="folded pending-fold">
               <span>{plural(waiting.folded, 'annuncio', 'annunci')} in valutazione</span>
-              <button type="button" className="btn ghost" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
+              <Button variant="flat" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
                 {showPending ? 'Nascondi' : 'Mostra'}
-              </button>
+              </Button>
             </li>
           ),
           ...waiting.shown.map((m) => row(m, null, null)),
@@ -475,9 +476,9 @@ export function JobsView(props: {
 
       {!loading && remaining > 0 && (
         <p className="below">
-          <button type="button" className="btn" disabled={archived.busy} onClick={archived.more}>
+          <Button variant="secondary" disabled={archived.busy} onClick={archived.more}>
             Mostra altri {Math.min(ARCHIVE_PAGE, remaining)} (ne restano {remaining})
-          </button>
+          </Button>
         </p>
       )}
 
@@ -492,14 +493,12 @@ export function JobsView(props: {
             closeUndo();
           }}>
           <span className="toast-text" aria-hidden="true">{undoText(undo)}{undoFailed && <b className="toast-error"> {UNDO_FAILED}</b>}</span>
-          <button type="button" className="btn" ref={undoButton} onClick={() => void restore()}>
-            <Icon d={ICON.undo} /> Annulla
-          </button>
+          <Button variant="secondary" addon={<Icon d={ICON.undo} />} ref={undoButton} onClick={() => void restore()}>
+            Annulla
+          </Button>
           {/* From the keyboard the focus goes back to the list, as with Esc; a click leaves the page where it is */}
-          <button type="button" className="btn ghost icon-only" aria-label="Chiudi" title="Chiudi" aria-keyshortcuts="Escape"
-            onClick={() => (keyboard.current ? closeUndo() : setUndo(null))}>
-            <Icon d={ICON.x} />
-          </button>
+          <IconButton variant="flat" icon={<Icon d={ICON.x} />} aria-label="Chiudi" title="Chiudi" aria-keyshortcuts="Escape"
+            onClick={() => (keyboard.current ? closeUndo() : setUndo(null))} />
           <span className="toast-keys" aria-hidden="true">Esc: chiudi e torna all&apos;elenco</span>
           {undo.m.userState === 'hidden' && <HideWhy key={`${undo.m.profileId}:${undo.m.jobId}`} m={undo.m} onChange={rated} />}
         </div>
@@ -571,9 +570,9 @@ function EmptyInbox({ activity, manage, go, hidden, onShow }: {
   return (
     <>
       <p role="status">{text}</p>
-      {some && <p><button type="button" className="btn" onClick={onShow}>Mostrali</button></p>}
+      {some && <p><Button variant="secondary" onClick={onShow}>Mostrali</Button></p>}
       {noSource && (manage && go
-        ? <p><button type="button" className="btn" onClick={() => go('settings', 'fonti')}>Accendi una fonte in Impostazioni</button></p>
+        ? <p><Button variant="secondary" onClick={() => go('settings', 'fonti')}>Accendi una fonte in Impostazioni</Button></p>
         : <p className="muted">Chiedi a chi gestisce Job Radar di accenderne una.</p>)}
     </>
   );

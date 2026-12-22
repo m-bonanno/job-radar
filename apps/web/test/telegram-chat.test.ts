@@ -73,7 +73,7 @@ describe('the Telegram settings of a profile', () => {
     // «Rinvia» can't go with edits not saved: the reason is in view, not in a tooltip
     $ = await render({ chatId: '555001', telegram: true }, { dirty: true });
     const resend = $('button').filter((_, b) => $(b).text() === 'Rinvia');
-    assert.ok(resend.is('[disabled]'));
+    assert.ok(resend.is('[disabled], [aria-disabled=true]'));
     assert.equal($(`#${resend.attr('aria-describedby')}`).text(), 'Prima salva le modifiche del profilo.');
     assert.equal(resend.attr('title'), undefined);
   });

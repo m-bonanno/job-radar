@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react';
+import { Button } from '@viraui/react';
 
 /**
  * A question that needs an answer before going on, in a dialog of the page: the browser's own (window.confirm) is
@@ -40,8 +41,8 @@ export function ConfirmDialog(props: {
       <h2 id={titleId}>{props.title}</h2>
       {props.text && <p>{props.text}</p>}
       <div className="add-row">
-        <button type="button" className={`btn ${tone}`} onClick={props.onConfirm}>{props.confirm}</button>
-        <button type="button" className="btn" ref={stay} onClick={props.onCancel}>{props.cancel}</button>
+        <Button variant={tone === 'danger' ? 'destructive' : 'primary'} onClick={props.onConfirm}>{props.confirm}</Button>
+        <Button variant="secondary" ref={stay} onClick={props.onCancel}>{props.cancel}</Button>
       </div>
     </dialog>
   );

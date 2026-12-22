@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { isPrivateChat, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -96,11 +96,11 @@ export function FirstSteps(props: {
         {current.id === 'done' && <GettingStarted steps={setup} go={go} inGuide onGuide={onStep} />}
         {note && <p className="hint">{note}</p>}
         <div className="add-row fs-nav">
-          {index > 0 && <button type="button" className="btn ghost" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</button>}
-          {last ? <button type="button" className="btn primary" onClick={onClose}>Vai agli annunci</button> : (
-            <button type="button" className={`btn ${done === false ? '' : 'primary'}`} disabled={moving} onClick={() => void next()}>
+          {index > 0 && <Button variant="flat" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</Button>}
+          {last ? <Button variant="primary" onClick={onClose}>Vai agli annunci</Button> : (
+            <Button variant={done === false ? 'secondary' : 'primary'} disabled={moving} onClick={() => void next()}>
               {moving ? 'Salvo…' : forwardText(done)}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -158,9 +158,9 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
         {found && <small className={`home-status ${found.ok ? 'ok' : 'bad'}`}>{found.text}</small>}
       </label>
       <div>
-        <button type="submit" className="btn" disabled={save.busy || !address.trim() || address.trim() === saved}>
+        <Button type="submit" variant="secondary" disabled={save.busy || !address.trim() || address.trim() === saved}>
           {save.busy ? 'Cerco…' : "Salva l'indirizzo"}
-        </button>
+        </Button>
       </div>
       <StatusText msg={save.msg} />
     </form>
@@ -180,9 +180,9 @@ function SourceStep({ status, go }: { status: Status | undefined; go: Go }) {
         ? <p className="home-status ok">{on.length === 1 ? 'Accesa' : 'Accese'}: {on.join(', ')}.</p>
         : <p className="home-status bad">Nessuna fonte accesa: Job Radar non cerca annunci.</p>}
       <div>
-        <button type="button" className="btn" onClick={() => go('settings', 'fonti')}>
+        <Button variant="secondary" onClick={() => go('settings', 'fonti')}>
           {on.length ? 'Altre fonti in Impostazioni → Fonti degli annunci' : 'Accendi una fonte in Impostazioni → Fonti degli annunci'}
-        </button>
+        </Button>
       </div>
       <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui.</small>
     </>
@@ -211,7 +211,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
       <>
         <p>Prima serve il bot di Job Radar: si crea una volta sola, in pochi minuti, seguendo i passi in Impostazioni.</p>
         <div>
-          <button type="button" className="btn" onClick={() => go('settings', 'telegram')}>Crea il bot in Impostazioni → Telegram</button>
+          <Button variant="secondary" onClick={() => go('settings', 'telegram')}>Crea il bot in Impostazioni → Telegram</Button>
         </div>
         <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</small>
       </>
@@ -220,9 +220,9 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   return (
     <>
       <div>
-        <button type="button" className="btn" disabled={linking.busy} onClick={() => linking.run(async () => {
+        <Button variant="secondary" disabled={linking.busy} onClick={() => linking.run(async () => {
           setLink(await api.telegramLink(profile.id));
-        })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</button>
+        })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</Button>
       </div>
       {link
         ? <TelegramLink url={link.url} after="qui compare «Collegato»." />

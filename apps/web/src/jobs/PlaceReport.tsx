@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { PLACE_REPORT_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Match } from '../api.ts';
+import { Check } from '../components/Check.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -28,7 +30,7 @@ export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: bo
   useEffect(() => {
     if (!open) return;
     form.current?.scrollIntoView({ block: 'nearest' });
-    form.current?.querySelector('input')?.focus();
+    form.current?.querySelector<HTMLElement>('[role=checkbox]')?.focus();
   }, [open]);
 
   const close = () => {
@@ -62,16 +64,13 @@ export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: bo
           <fieldset className="field">
             <legend>Cosa non torna?</legend>
             {wrongChoices(m, busShown).map((k) => (
-              <label key={k} className="check">
-                <input type="checkbox" checked={wrong[k]} onChange={(e) => setWrong({ ...wrong, [k]: e.target.checked })} />
-                {WRONG_LABEL[k]}
-              </label>
+              <Check key={k} label={WRONG_LABEL[k]} checked={wrong[k]} onCheckedChange={(on) => setWrong({ ...wrong, [k]: on })} />
             ))}
           </fieldset>
           <label className="field">
             <span>Indirizzo giusto, se lo sai</span>
-            <input type="text" value={address} maxLength={PLACE_REPORT_LIMITS.address} placeholder="Via, numero civico, città"
-              onChange={(e) => setAddress(e.target.value)} />
+            <Textfield type="text" value={address} maxLength={PLACE_REPORT_LIMITS.address} placeholder="Via, numero civico, città"
+              onValueChange={setAddress} />
           </label>
           <label className="field">
             <span>Altro da dire (facoltativo)</span>
@@ -80,10 +79,10 @@ export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: bo
           </label>
           <p className="hint">{REPORT_HINT}</p>
           <div className="add-row">
-            <button type="submit" className="btn primary" disabled={send.busy || !anyWrong(wrong)}>
+            <Button type="submit" variant="primary" disabled={send.busy || !anyWrong(wrong)}>
               {send.busy ? 'Invio…' : 'Segnala'}
-            </button>
-            <button type="button" className="btn ghost" disabled={send.busy} onClick={close}>Annulla</button>
+            </Button>
+            <Button variant="flat" disabled={send.busy} onClick={close}>Annulla</Button>
           </div>
         </form>
       ) : (

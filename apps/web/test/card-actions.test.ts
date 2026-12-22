@@ -18,7 +18,7 @@ async function render(component: 'CardActions' | 'FollowUp', props: object) {
 }
 async function actions(component: 'CardActions' | 'FollowUp', props: object) {
   const $ = await render(component, props);
-  return $('button').toArray().map((b) => ({ text: $(b).text().trim(), hidden: $(b).find('[aria-hidden="true"]:not(svg)').length }));
+  return $('button').toArray().map((b) => ({ text: $(b).text().trim(), hidden: $(b).find('[aria-hidden="true"]:not(svg)').filter((_, e) => $(e).text() !== '').length }));
 }
 const labels = async (props: object) => (await actions('CardActions', props)).map((b) => b.text);
 const line = async (props: object) => (await actions('FollowUp', props)).map((b) => b.text);
@@ -37,7 +37,7 @@ describe('the buttons on a card', () => {
   it('give «Apri annuncio» the same soft style on every card, however good the match', async () => {
     for (const score of [92, 60, 30]) {
       const $ = await render('CardActions', { m: match({ score }) });
-      assert.deepEqual($('a.btn').attr('class')!.split(/\s+/), ['btn', 'open'], String(score));
+      assert.deepEqual([$('a.open').length, $('a.open').attr('data-variant')], [1, 'secondary'], String(score));
     }
   });
 
