@@ -98,7 +98,7 @@ export function ManageView({ tab, subject, status, activity, live, profile, prof
             }}>{TAB_LABEL.settings}</ButtonLink>
           )}
           {shown === 'stato'
-            ? <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profilesCount} onRefresh={onRefresh} go={go} />
+            ? <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profilesCount} go={go} />
             : <SettingsView section={shown} status={status} onChanged={onRefresh} go={go} me={me} />}
         </div>
       )}

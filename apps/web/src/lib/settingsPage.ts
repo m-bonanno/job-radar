@@ -1,8 +1,8 @@
-import type { AppSettings, KeySearch, SettingSource, TelegramChat } from '../api.ts';
-import { timeAgo } from './format.ts';
+import type { AppSettings, KeySearch, SettingSource, SourceStatus, TelegramChat } from '../api.ts';
+import { clock, plural, timeAgo } from './format.ts';
 
 // Impostazioni's words that need more than a label (#248): where a key is set, plain words first and the file's name
-// as an aside; what removing each key costs, asked before it goes; how a key's last search went; the bot's name; who
+// as an aside; what removing each key costs, asked before it goes; how each source is going (#311); the bot's name; who
 // a found chat is; whether the phone can come in; and what removing or promoting a person means. No DOM: tested in Node.
 
 /** The ending a key's words agree with: «la chiave» (a), «il token», «il canale» (o), «le chiavi» (e) */
@@ -98,18 +98,56 @@ export interface KeyNote {
 export const KEY_SAVED = 'Chiave salvata: la proverò alla prossima ricerca.';
 export const KEYS_SAVED = 'Chiavi salvate: le proverò alla prossima ricerca.';
 
+/** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
+function when(iso: string, now: number): string {
+  const day = (ms: number) => new Date(ms).toDateString();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const at = Date.parse(iso);
+  if (day(at) === day(now)) return `alle ${clock(iso)}`;
+  if (day(at) === tomorrow.toDateString()) return `domani alle ${clock(iso)}`;
+  return `il ${new Date(at).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
+}
+
 /**
- * How the last search after the key went, under its line (null: none yet, or the source is off): «Jooble risponde»,
- * or that it turned the key down
+ * Whether a source is worth keeping on (the postings it brought lately that fit, not how many it finds) and when it
+ * searches. Switched off, only what it had brought. `note`: the words under it (sourceNote), whose times aren't said twice
+ * (a pause's always say when it goes on)
  */
-export function keySearchNote(name: string, search: KeySearch | null, on: boolean, now = Date.now()): KeyNote | null {
-  if (!on || !search) return null;
-  if (search.ok) {
-    const ago = timeAgo(search.at, now);
-    return { tone: 'ok', text: `${name} risponde (ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}).` };
-  }
-  if (search.keyRefused) return { tone: 'bad', text: `${name} rifiuta la chiave: controlla di averla copiata intera.` };
-  return { tone: 'bad', text: `L'ultima ricerca su ${name} non è riuscita: i dettagli sono in Stato.` };
+export function sourceFacts(s: Pick<SourceStatus, 'fitsWeek' | 'lastRunAt' | 'nextRunAt' | 'health'>, note = '', now = Date.now()): string {
+  const fits = `${s.fitsWeek ? plural(s.fitsWeek, 'annuncio adatto', 'annunci adatti') : 'Nessun annuncio adatto'} negli ultimi 7 giorni`;
+  if (s.health.state === 'off' || s.health.state === 'nokey') return s.fitsWeek ? fits : '';
+  if (!s.lastRunAt) return s.nextRunAt ? `Non ha ancora cercato: parte ${when(s.nextRunAt, now)}` : 'È la sua prima ricerca';
+  const ago = timeAgo(s.lastRunAt, now);
+  const times = [
+    ...(/ultima ricerca/i.test(note) ? [] : [`ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}`]),
+    ...(!s.nextRunAt || s.health.state === 'paused' || note.includes(clock(s.nextRunAt)) ? [] : [`prossima ${when(s.nextRunAt, now)}`]),
+  ];
+  return [fits, times.join(', ')].filter(Boolean).join(' · ');
+}
+
+export interface SourceNote {
+  /** Amber for a pause or a partial run, red for a source that fails */
+  tone: 'mid' | 'bad';
+  text: string;
+  /** The error as it came, folded */
+  detail?: string;
+}
+
+/**
+ * What is going on with a source and whether to do anything, under its row: the server's words, except about its key,
+ * which is changed right there. `key`: its last search after the key was last changed, null when none came yet
+ */
+export function sourceNote(s: Pick<SourceStatus, 'label' | 'lastError' | 'health'>, key?: KeySearch | null): SourceNote | null {
+  const { state, note } = s.health;
+  if (!note) return null;
+  const failed = state === 'failing' || state === 'partial';
+  if (failed && key === null) return { tone: 'mid', text: 'È successo prima del cambio di chiave: alla prossima ricerca provo quella nuova.' };
+  return {
+    tone: state === 'failing' ? 'bad' : 'mid',
+    text: state === 'failing' && key?.keyRefused ? `${s.label} rifiuta la chiave: controlla di averla copiata intera.` : note,
+    ...(failed && s.lastError && { detail: s.lastError }),
+  };
 }
 
 /** The bot token's line: the bot's name once Telegram told it, or that Telegram turned the token down */

@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Field } from '@base-ui/react/field';
-import { Button, Radio, RadioGroup, Switch, Textfield } from '@viraui/react';
+import { Button, Radio, RadioGroup, Textfield } from '@viraui/react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type Person, type SettingSource, type SettingsUpdate, type Status,
   type TelegramChat,
 } from '../api.ts';
 import {
-  botNote, chatLabel, type Ending, KEY_SAVED, KEYS_SAVED, type KeyNote, keySearchNote, phoneAccessLine, REMOVE, type RemoveAsk,
-  removeAsk, TAILSCALE_STEPS, tokenSaved, whereText,
+  botNote, chatLabel, type Ending, type KeyNote, phoneAccessLine, REMOVE, type RemoveAsk, removeAsk, TAILSCALE_STEPS, tokenSaved, whereText,
 } from '../lib/settingsPage.ts';
 import { BusSettings } from './BusSettings.tsx';
 import { DesktopAppSettings, HouseholdSwitch, PhoneAccess } from './DesktopApp.tsx';
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
+import { SourcesSettings } from './SourcesSettings.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -46,7 +46,7 @@ export function SecretField(props: {
   ending?: Ending;
   /** What is set, when it can be named without its value (the channel's title) */
   value?: string;
-  /** How it last worked, under its line: the bot's name, a source's last search */
+  /** How it last worked, under its line: the bot's name */
   note?: KeyNote | null;
   /** Asked before it is removed from the app */
   remove: RemoveAsk;
@@ -71,10 +71,11 @@ export function SecretField(props: {
   const inApp = inputs.some((i) => i.source === 'app' || i.source === 'both');
   // A key in the .env file behind every one saved here comes back once they go: the question says so
   const ask = removeAsk(remove, inputs.map((i) => i.source));
-  // Saved or cancelled, the inputs give way to one line: the focus goes to its «Cambia»
-  const change = useReturnFocus(!(set && !open));
   useDirty(hintId, values.some((v) => v.trim() !== ''));
+  // Saved, cancelled or removed: the focus goes to «Togli» if it was asking, else to the line's «Cambia», else to the inputs
   const togli = useReturnFocus(asking);
+  const change = useReturnFocus(!set || open || asking);
+  const first = useReturnFocus<HTMLInputElement>(asking);
 
   const submit = (next: (string | undefined)[], done: string) => void save.run(async () => {
     const said = await onSave(next);
@@ -102,9 +103,11 @@ export function SecretField(props: {
           <span className="key-label">{label}</span>
           {value && <b>{value}</b>}
           <span className="home-status ok">{whereText(inputs.map((i) => i.source), ending)}</span>
-          <span aria-hidden="true">·</span>
-          <button type="button" className="link" ref={change} aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</button>
-          {askRemove && <><span aria-hidden="true">·</span>{askRemove}</>}
+          {/* On a line of their own, together, where there is no room */}
+          <span className="key-actions">
+            <button type="button" className="link" ref={change} aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</button>
+            {askRemove && <><span aria-hidden="true">·</span>{askRemove}</>}
+          </span>
         </p>
         {note && <small className={`status-text ${note.tone}`}>{note.text}</small>}
         {removing}
@@ -115,7 +118,7 @@ export function SecretField(props: {
 
   const fields = inputs.map((input, i) => (
     <div key={input.label} className="grow">
-      <Textfield type={input.secret === false ? 'text' : 'password'} autoComplete="off" value={values[i]} autoFocus={open && i === 0}
+      <Textfield ref={i === 0 ? first : undefined} type={input.secret === false ? 'text' : 'password'} autoComplete="off" value={values[i]} autoFocus={open && i === 0}
         placeholder={input.source ? 'Sostituisci…' : input.placeholder} label={pair ? input.label : undefined}
         aria-label={pair ? undefined : input.label} aria-describedby={hintId}
         onValueChange={(v) => setValues((vs) => vs.map((old, j) => (j === i ? v : old)))} />
@@ -158,121 +161,12 @@ export function SecretField(props: {
   );
 }
 
-/**
- * One source of postings (#248): its name, what it is, the switch «Cerca su …» and, for one that needs a key, the key
- * under it. Every source is switched on and off the same way: off keeps its key. `needsKey`: the key is still missing,
- * so the switch waits for it
- */
-export function SourceSetting(props: {
-  name: string;
-  hint: ReactNode;
-  /** A risk to accept before switching it on (LinkedIn): amber, not an ordinary hint */
-  caution?: boolean;
-  switchLabel: string;
-  on: boolean;
-  needsKey?: boolean;
-  /** It keeps a key while off: said when it is switched off */
-  keeps?: string;
-  onSwitch: (on: boolean) => Promise<unknown>;
-  children?: ReactNode;
-}) {
-  const { name, hint, caution, switchLabel, on, needsKey = false, keeps, onSwitch, children } = props;
-  const toggle = useAction(6000);
-  const hintId = useId();
-  return (
-    <div className="field source-setting">
-      <span className="source-name">{name}</span>
-      {caution ? <p className="caution" id={hintId}>{hint}</p> : <small className="hint" id={hintId}>{hint}</small>}
-      <Switch size="m" label={switchLabel} checked={on && !needsKey} disabled={toggle.busy || needsKey} aria-describedby={hintId}
-        onCheckedChange={(want) => void toggle.run(async () => {
-          await onSwitch(want);
-          return want ? `Job Radar cerca su ${name}.` : `${name} spento${keeps ? `: ${keeps}` : ''}.`;
-        })} />
-      {needsKey && <small className="hint">Si accende quando c&apos;è la chiave, qui sotto.</small>}
-      <StatusText msg={toggle.msg} />
-      {children}
-    </div>
-  );
-}
-
-/**
- * freehire without the postings it takes from other job sites (#255): their links often open the site's home page
- * once the posting has gone there. Fewer postings, among them EURES's
- */
-function CompanyPagesOnly(props: { on: boolean; onSwitch: (on: boolean) => Promise<unknown> }) {
-  const toggle = useAction(6000);
-  const hintId = useId();
-  return (
-    <div className="field">
-      <Switch size="m" label="Solo annunci dalle pagine delle aziende" checked={props.on} disabled={toggle.busy} aria-describedby={hintId}
-        onCheckedChange={(want) => void toggle.run(async () => {
-          await props.onSwitch(want);
-          return want
-            ? 'Dalle prossime ricerche, solo annunci dalle pagine delle aziende.'
-            : 'Dalle prossime ricerche, anche gli annunci presi da altri siti.';
-        })} />
-      <small className="hint" id={hintId}>
-        freehire prende anche annunci da altri siti di lavoro (WhatJobs, Jobleads, Jobgether…). Il loro link spesso apre la
-        pagina iniziale di quel sito invece dell&apos;annuncio, o chiede di registrarsi. Con questa scelta restano meno annunci,
-        e vanno via anche quelli di EURES, il portale europeo. Gli annunci già trovati restano.
-      </small>
-      <StatusText msg={toggle.msg} />
-    </div>
-  );
-}
-
 /** The theme on this device, light or dark: the same choices as in the account menu */
 function ThemeChoice() {
   return (
     <div className="section" id="aspetto">
       <h2>Aspetto</h2>
       <ThemeField />
-    </div>
-  );
-}
-
-/** "ogni ora", "ogni 6 ore", "una volta al giorno" */
-const everyText = (h: number) => (h >= 24 ? 'una volta al giorno' : h === 1 ? 'ogni ora' : `ogni ${h} ore`);
-
-/**
- * How often to search on Adzuna: from the shortest interval its free limit allows (computed from the
- * number of searches) to once a day. At the minimum nothing is stored, so it follows the searches.
- */
-function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; everyHours: number | null; onSave: (h: number | null) => Promise<void> }) {
-  const min = Math.min(minHours, 24);
-  const [hours, setHours] = useState(Math.max(min, everyHours ?? min));
-  const save = useAction(4000);
-  const id = useId();
-  const timer = useRef<number | undefined>(undefined);
-  // Saved once the slider stops moving, or at once when the page is left before that
-  const unsaved = useRef<(() => Promise<void>) | null>(null);
-  useEffect(() => () => {
-    window.clearTimeout(timer.current);
-    unsaved.current?.().catch(() => undefined);
-  }, []);
-  const change = (h: number) => {
-    setHours(h);
-    unsaved.current = () => onSave(h <= min ? null : h);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void save.run(async () => {
-      const store = unsaved.current;
-      unsaved.current = null;
-      await store?.();
-      return 'Salvato.';
-    }), 700);
-  };
-  const value = `${everyText(hours)}${hours <= min && min < 24 ? ' (il più spesso possibile)' : ''}`;
-  // The label names the slider; the value it shows is the slider's own (aria-valuetext), so the name stays the same
-  return (
-    <div className="field">
-      <label htmlFor={id}>Adzuna: cerca <b aria-hidden="true">{value}</b></label>
-      <input id={id} type="range" min={min} max={24} step={1} value={hours} disabled={min >= 24}
-        aria-valuetext={value} aria-describedby={`${id}-hint`} onChange={(e) => change(Number(e.target.value))} />
-      <small className="hint" id={`${id}-hint`}>
-        Il minimo lo calcola Job Radar dal numero di ricerche, per restare nel limite gratuito di Adzuna (2500 chiamate al
-        mese). Puoi scegliere di cercare meno spesso.
-      </small>
-      <StatusText msg={save.msg} />
     </div>
   );
 }
@@ -389,11 +283,10 @@ export function SettingsView(props: {
   };
 
   if (error) return <p className="status-text bad">{error}</p>;
-  // The phone, the app's window and turning sign-in on there are about how Job Radar runs, which only the status tells
-  const needsStatus = section === 'telefono' || section === 'app' || (section === 'persone' && !props.me);
+  // How each source is going, the phone, the app's window and turning sign-in on there: only the status tells them
+  const needsStatus = section === 'fonti' || section === 'telefono' || section === 'app' || (section === 'persone' && !props.me);
   if (!settings || (needsStatus && !status)) return <p className="empty">Caricamento…</p>;
-  const { jooble, adzuna, telegram } = settings;
-  const adzunaSet = Boolean(adzuna.appId && adzuna.appKey);
+  const { telegram } = settings;
   const phoneOpen = desktop ? desktop.phone : lanUrls.length > 0;
   const phoneLine = phoneAccessLine(phoneOpen);
 
@@ -404,77 +297,9 @@ export function SettingsView(props: {
         <ModelSettings />
       </div>}
 
-      {section === 'fonti' && <div className="section" id="fonti">
-        <h2>Fonti degli annunci</h2>
-        {/* The one that needs no key first: the others are optional */}
-        <SourceSetting name="freehire" switchLabel="Cerca su freehire" on={settings.freehire.enabled}
-          hint={<>Raccoglie gli annunci dalle pagine «lavora con noi» delle aziende. Gratuito e senza chiave, per uso
-            personale (<a href="https://freehire.me/terms" target="_blank" rel="noreferrer">termini</a>). Gli annunci che
-            freehire prende da LinkedIn, Indeed e Adzuna sono esclusi.</>}
-          onSwitch={(on) => update({ freehireEnabled: on })}>
-          {settings.freehire.enabled && (
-            <CompanyPagesOnly on={settings.freehire.companyPagesOnly}
-              onSwitch={(on) => update({ freehireCompanyPagesOnly: on })} />
-          )}
-        </SourceSetting>
-        <SourceSetting name="ClicLavoro Veneto" switchLabel="Cerca su ClicLavoro Veneto" on={settings.cliclavoro.enabled}
-          hint={<>Le offerte dei Centri per l&apos;Impiego del Veneto, dal portale della Regione: senza chiave, per uso personale
-            citando la fonte (<a href="https://www.cliclavoroveneto.it/note-legali" target="_blank" rel="noreferrer">note
-            legali</a>). Cerca solo per i profili che abitano in Veneto o vicino. Per candidarti serve entrare nel portale
-            (SPID).</>}
-          onSwitch={(on) => update({ cliclavoroEnabled: on })} />
-        <SourceSetting name="Jooble" switchLabel="Cerca su Jooble" on={jooble.enabled} needsKey={!jooble.source}
-          keeps="la chiave resta salvata, per quando lo riaccendi"
-          hint="Jooble raccoglie gli annunci di molti siti. Serve una chiave, gratuita."
-          onSwitch={(on) => update({ joobleEnabled: on })}>
-          <SecretField label="Chiave Jooble" remove={REMOVE.jooble}
-            inputs={[{ label: 'Chiave Jooble', placeholder: 'Incolla la chiave', source: jooble.source }]}
-            note={keySearchNote('Jooble', jooble.lastSearch, jooble.enabled)}
-            hint={<>Chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>:
-              arriva per email.</>}
-            onSave={async ([key]) => {
-              await update({ joobleKey: key });
-              return key ? KEY_SAVED : undefined;
-            }} />
-        </SourceSetting>
-        <SourceSetting name="Adzuna" switchLabel="Cerca su Adzuna" on={adzuna.enabled} needsKey={!adzunaSet}
-          keeps="le chiavi restano salvate, per quando lo riaccendi"
-          hint={<>Un altro aggregatore di annunci. Le chiavi sono gratuite per la ricerca di lavoro personale. Il limite
-            gratuito è stretto, quindi Job Radar cerca su Adzuna meno spesso. Adzuna chiede di mostrare un link al suo sito
-            vicino ai suoi annunci: Job Radar lo fa da solo.</>}
-          onSwitch={(on) => update({ adzunaEnabled: on })}>
-          <SecretField label="Chiavi Adzuna" ending="e" remove={REMOVE.adzuna}
-            inputs={[
-              { label: 'App ID', placeholder: "Incolla l'App ID", source: adzuna.appId, secret: false },
-              { label: 'App Key', placeholder: "Incolla l'App Key", source: adzuna.appKey },
-            ]}
-            note={keySearchNote('Adzuna', adzuna.lastSearch, adzuna.enabled)}
-            hint={<>Le trovi su <a href="https://developer.adzuna.com/signup" target="_blank" rel="noreferrer">developer.adzuna.com</a>{' '}
-              (servono App ID e App Key).</>}
-            onSave={async ([appId, appKey]) => {
-              const patch: SettingsUpdate = {};
-              if (appId !== undefined) patch.adzunaAppId = appId;
-              if (appKey !== undefined) patch.adzunaAppKey = appKey;
-              const next = await update(patch);
-              return next.adzuna.appId && next.adzuna.appKey && (appId || appKey) ? KEYS_SAVED : undefined;
-            }} />
-          {adzunaSet && (
-            <details className="more-options">
-              <summary>Altre opzioni di Adzuna</summary>
-              <div className="stack">
-                <AdzunaFrequency minHours={adzuna.minHours} everyHours={adzuna.everyHours}
-                  onSave={async (h) => {
-                    await update({ adzunaEveryHours: h });
-                  }} />
-              </div>
-            </details>
-          )}
-        </SourceSetting>
-        <SourceSetting name="LinkedIn" switchLabel="Cerca anche su LinkedIn (a tuo rischio)" on={settings.linkedin.enabled} caution
-          hint={<>Legge le pagine pubbliche degli annunci di LinkedIn, piano e poche volte all&apos;ora. I termini di LinkedIn
-            non permettono la lettura automatica: attivalo solo se accetti questo rischio, per uso personale.</>}
-          onSwitch={(on) => update({ linkedinEnabled: on })} />
-      </div>}
+      {section === 'fonti' && status && (
+        <SourcesSettings settings={settings} sources={status.sources} update={update} onRefresh={onChanged} />
+      )}
 
       {section === 'telegram' && <div className="section" id="telegram">
         <h2>Telegram</h2>

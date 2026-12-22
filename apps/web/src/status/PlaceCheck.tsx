@@ -14,6 +14,8 @@ import {
 // to look at; and, folded under «Per chi segnala problemi» (#160), how often a workplace, its km or its bus time are
 // missing or a guess (#110), the numbers to paste on GitHub. Loaded when Stato opens.
 
+const NUMBERS_TITLE = 'Per chi segnala problemi: distanze e posizioni';
+
 const day = (iso: string) => `${new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
 
 function ReportItem({ r, showProfile, onClose }: { r: PlaceReport; showProfile: boolean; onClose: () => Promise<void> }) {
@@ -60,7 +62,8 @@ export function PlaceCheck() {
   }, [load]);
 
   if (error) return <div className="section"><h3>Distanze e posizioni</h3><p className="status-text bad">{error}</p></div>;
-  if (!data) return null;
+  // Its place from the start, or what is under it would move when the numbers come
+  if (!data) return <details className="section disclosure"><summary>{NUMBERS_TITLE}</summary></details>;
   const many = data.profiles.length > 1;
   // The bus rows only when some profile goes by bus with the timetables imported
   const rows = NUMBER_ROWS.filter((r) => data.profiles.some((n) => r.value(n) !== null));
@@ -84,7 +87,7 @@ export function PlaceCheck() {
         </div>
       )}
       <details className="section disclosure place-check">
-        <summary>Per chi segnala problemi: distanze e posizioni</summary>
+        <summary>{NUMBERS_TITLE}</summary>
         {data.profiles.length > 0 && (
           <div className="add-row">
             <CopyButton text={numbersText(data.profiles)} label="Copia i numeri" variant="flat" />

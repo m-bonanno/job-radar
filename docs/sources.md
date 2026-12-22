@@ -82,9 +82,9 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   is fetched for postings that only have a snippet; its pages are never read for a workplace address.
 - **Subito, Bakeca, Indeed** actively block automated clients (403, bot checks): never crawled.
 
-A search for the same words, place and radius is sent once per run even when two profiles share it. «Stato» shows
-each source's last run, its next search, and how many fitting postings it brought in the last 7 days; a source
-that finds nothing several runs in a row is reported (its format may have changed).
+A search for the same words, place and radius is sent once per run even when two profiles share it. Impostazioni →
+Fonti degli annunci shows each source's last run, its next search, and how many fitting postings it brought in the last
+7 days; a source that finds nothing several runs in a row is reported in Stato (its format may have changed).
 
 ## Etiquette
 

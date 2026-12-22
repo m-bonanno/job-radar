@@ -14,6 +14,8 @@ html[data-desktop] { --pinned: 0px; }
 }
 .manage-index ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .manage-page { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+/* «Caricamento…» as high as a screen: the page's last line doesn't come up only to go back down */
+.manage-page > .empty { min-height: 100vh; }
 .settings-page { display: grid; grid-template-columns: minmax(0, 1fr); }
 /* Narrower than ViraUI's «medium» (useBreakpoints), which grows with the browser's text size */
 @media not all and (min-width: 60em) {
@@ -69,16 +71,25 @@ html[data-desktop] { --pinned: 0px; }
 .recap tr.is-sub td { font-weight: 400; color: var(--muted); }
 .recap tr:last-child th, .recap tr:last-child td { border-bottom: 0; }
 
-/* «Fonti» */
-.sources { list-style: none; margin: 0; padding: 0; }
-.source { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--s3); padding: var(--s2) 0; }
-.source + .source { border-top: 1px solid var(--border); }
-.source-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.source-facts, .source-note { grid-column: 1; }
-.source-note { display: grid; gap: 2px; }
-.source-note details { color: var(--muted); }
-.source-note summary { cursor: pointer; font-size: var(--fs-xs); }
-.source-note code { display: block; white-space: pre-wrap; word-break: break-word; font-size: var(--fs-xs); }
+/* Impostazioni → Fonti (#311): each source a row, apart from the next one; what opens is under it */
+#fonti > .section-head { min-height: var(--control-h); }
+#fonti > .section-head + .hint { margin-top: calc(-1 * var(--s3)); }
+#fonti > .status-text:empty { position: absolute; }
+.source-list { list-style: none; margin: 0; padding: 0; }
+.source-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s4) 0 var(--s2); border-top: 1px solid var(--border); }
+.source-item:last-child { padding-bottom: 0; }
+.source-item p { margin: 0; }
+.source-item .mid { color: var(--amber-text); }
+.source-item .dot.busy { background: var(--accent); }
+.source-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s1) var(--s4); }
+.source-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); min-width: 0; }
+.source-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
+.source-foot > .status-text { flex: 1; text-align: end; }
+.source-panel { display: grid; gap: var(--s3); padding: var(--s3) 0 var(--s2); }
+@media (max-width: 760px) {
+  /* A message on a line of its own, under the buttons */
+  .source-foot > .status-text { order: 1; flex-basis: 100%; text-align: start; }
+}
 
 /* Stato: AI models */
 .model-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
@@ -137,18 +148,16 @@ html[data-desktop] { --pinned: 0px; }
 /* A key already set (Impostazioni): one line, «Cambia» opens the field */
 .key-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); margin: 0; font-size: var(--fs-sm); }
 .key-line .key-label { font-weight: var(--fw-semibold); }
-/* Impostazioni → Fonti (#248): every source one block alike (name, what it is, «Cerca su …», its key), apart from the
-   next one */
-.source-setting + .source-setting { padding-top: var(--s3); border-top: 1px solid var(--border); }
-.source-setting .source-name { font-size: var(--fs-md); }
+.key-actions { display: inline-flex; align-items: baseline; gap: var(--s2); }
 .phone-state { display: flex; align-items: center; gap: var(--s2); margin: 0; }
 /* A message after a row's action, under its buttons; out of the way while empty (still a live region) */
 :is(.person-row, .model-list li) > .status-text { flex-basis: 100%; }
 :is(.person-row, .model-list li) > .status-text:empty { position: absolute; }
-/* Phones: the small links of these pages are buttons for a finger too (#248): «Cambia · Togli» on a key's line, the way
-   from a source in Stato to Impostazioni, the copies in Stato from «App sul computer» */
-@media (max-width: 760px) {
-  :is(.key-line, .source-facts) > button.link, .settings-page .hint > button.link { min-height: 44px; }
+/* What is small on these pages is a finger's size too (#248): «Cambia · Togli» on a key's line, the copies in Stato from
+   «App sul computer», how often to search on Adzuna, an error's «Dettagli tecnici» */
+@media (max-width: 760px), (pointer: coarse) {
+  .key-actions > button.link, .settings-page .hint > button.link, .source-panel input[type='range'],
+  :is(.source-item, .status) .tech-details summary { min-height: 44px; align-content: center; }
 }
 
 /* «Persone» */

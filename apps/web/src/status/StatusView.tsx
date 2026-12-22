@@ -1,42 +1,29 @@
 import { balanceLine, limitLine, modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
-import { Button, IconButton } from '@viraui/react';
-import { activityLines, aiState } from '../../../../shared/activity.ts';
-import {
-  api, type Activity, type Profile, type Recap, type SourceHealth, type SourceId, type SourceStatus, type Status, type StatusProblem,
-  type UpdateStatus,
-} from '../api.ts';
+import { Button } from '@viraui/react';
+import { aiState } from '../../../../shared/activity.ts';
+import { api, type Activity, type Profile, type Recap, type Status, type StatusProblem, type UpdateStatus } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { SOURCE_LABEL, skippedText, SUPPORT_LINKS } from '../lib/constants.ts';
+import { SUPPORT_LINKS } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
 import {
-  aiLine, allGoodFacts, RESTORE_GUIDE_URL, RESTORE_STEPS, speedLine, type StatusLine, stepsLeft, telegramLine,
+  aiLine, allGoodFacts, broken, failingSources, named, nowLines, RESTORE_GUIDE_URL, RESTORE_STEPS, sourcesLine, speedLine, type StatusLine,
+  stepsLeft, telegramLine,
 } from '../lib/statusPage.ts';
 import { checkedText, type InstallView, updateView } from '../lib/updates.ts';
 import { OpenFolder } from '../settings/DesktopApp.tsx';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
 // «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
-// What is wrong and what is still to do (each with the way to where it is done), then what is happening now (live),
-// what happened today and this week, each source, the AI, Telegram, the copies, whether this is the newest Job Radar
-// and the free limits; at the end the «Posizione sbagliata?» reports with the numbers for whoever reports problems
-// (PlaceCheck), and how to support Job Radar.
-
-/** "alle 13:17", "domani alle 10:20", "il 5 dicembre alle 9:00" */
-function when(iso: string): string {
-  const d = new Date(iso);
-  const day = (x: Date) => x.toDateString();
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (day(d) === day(new Date())) return `alle ${clock(iso)}`;
-  if (day(d) === day(tomorrow)) return `domani alle ${clock(iso)}`;
-  return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
-}
+// What is wrong and what is still to do (each with the way to where it is done), then what is happening now (live), the
+// sources, what happened today and this week, the AI, Telegram, the copies, whether this is the newest Job Radar and
+// the free limits; at the end the «Posizione sbagliata?» reports with the numbers for whoever reports problems
+// (PlaceCheck), and how to support Job Radar. Each problem once (lib/statusPage.ts).
 
 /** "oggi alle 0:01", "ieri alle 0:01", "il 5 dicembre alle 0:01" */
 function past(iso: string): string {
@@ -47,20 +34,6 @@ function past(iso: string): string {
   if (d.toDateString() === yesterday.toDateString()) return `ieri alle ${clock(iso)}`;
   return `il ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
 }
-
-/** "ogni ora", "ogni 4 ore", "una volta al giorno", "ogni 30 min" */
-function every(minutes: number): string {
-  if (minutes >= 24 * 60) return 'una volta al giorno';
-  if (minutes >= 120) return `ogni ${Math.round(minutes / 60)} ore`;
-  if (minutes >= 60) return 'ogni ora';
-  return `ogni ${minutes} min`;
-}
-
-const STATE_DOT: Record<SourceHealth['state'], string> = {
-  off: '', nokey: '', searching: 'mid', paused: 'mid', partial: 'mid', failing: 'bad', ok: 'good',
-};
-/** The note's colour: amber for a pause or a partial run, red for a source that fails */
-const NOTE_TONE: Partial<Record<SourceHealth['state'], string>> = { paused: 'mid', partial: 'mid', failing: 'bad' };
 
 /** A line of «Stato» with its dot, and the button to where its step is taken */
 function Line({ line, go }: { line: StatusLine; go: Go }) {
@@ -73,52 +46,6 @@ function Line({ line, go }: { line: StatusLine; go: Go }) {
         </>
       )}
     </p>
-  );
-}
-
-function SourceRow({ s, busy, onPoll, go }: { s: SourceStatus; busy: boolean; onPoll: () => void; go: Go }) {
-  const { state, label, note } = s.health;
-  // Whether a source is worth keeping on: the postings it brought lately that fit, not how many it finds
-  const fits = `Adatti negli ultimi 7 giorni: ${s.fitsWeek}`;
-  // A source searching now says so in its label («Sta cercando…»); one switched off only when it brought some
-  const settings = state === 'off' || state === 'nokey';
-  const facts = state === 'searching' ? fits
-    : settings ? (s.fitsWeek ? `${fits}.` : '')
-    : s.lastRunAt
-      ? `${fits} · ultima ricerca ${timeAgo(s.lastRunAt)}`
-        + `${s.nextRunAt ? ` · prossima ${when(s.nextRunAt)}` : ''} (${every(s.pollMinutes)})`
-      : `Non ha ancora cercato${s.nextRunAt ? `: parte ${when(s.nextRunAt)}` : ''}.`;
-  return (
-    <li className="source">
-      <div className="source-main">
-        <b>{s.label}</b>
-        <span className={`dot ${STATE_DOT[state]}`} aria-hidden="true" />
-        <span className="small">{label}</span>
-      </div>
-      {settings && (
-        // The label beside the name already says off or without its key: here the way to change it, the same words
-        // for every source (#248)
-        <p className="small source-facts">
-          <button type="button" className="link" onClick={() => go('settings', 'fonti')}>
-            {state === 'off' ? 'Si accende in Impostazioni' : 'La chiave si mette in Impostazioni'}
-          </button>
-        </p>
-      )}
-      {facts && <p className="muted small source-facts">{facts}</p>}
-      {note && (
-        <div className={`source-note ${NOTE_TONE[state] ?? ''} small`}>
-          <p>{note}</p>
-          {(state === 'partial' || state === 'failing') && s.lastError && (
-            <details>
-              <summary>Dettagli tecnici</summary>
-              <code>{s.lastError}</code>
-            </details>
-          )}
-        </div>
-      )}
-      <IconButton variant="flat" icon={<Icon d={ICON.refresh} />} disabled={busy || !s.enabled || s.running}
-        aria-label={`Cerca ora su ${s.label}`} title={`Cerca ora su ${s.label}`} onClick={onPoll} />
-    </li>
   );
 }
 
@@ -260,11 +187,9 @@ export function StatusView(props: {
   live: boolean;
   profile?: Profile;
   profilesCount: number;
-  onRefresh: () => void;
   go: Go;
 }) {
-  const { status, activity, live, profile, profilesCount, onRefresh, go } = props;
-  const { busy, msg, run } = useAction();
+  const { status, activity, live, profile, profilesCount, go } = props;
   // While the page is open the "3 min fa" move on every half minute (the counters: ManageView)
   const [, tick] = useState(0);
   useEffect(() => {
@@ -273,36 +198,30 @@ export function StatusView(props: {
   }, []);
   if (!status) return <p className="empty">Caricamento…</p>;
 
-  const poll = (source?: SourceId) => run(async () => {
-    const { started, skipped } = await api.poll(source);
-    onRefresh();
-    const names = started.map((id) => SOURCE_LABEL[id] ?? id).join(', ');
-    const head = started.length ? `Ricerca avviata: ${names}.` : skipped.length ? 'Nessuna ricerca avviata.' : 'Nessuna fonte attiva da avviare.';
-    return [head, skippedText(skipped)].filter(Boolean).join(' ');
-  });
-
   const current = activity ?? status.activity;
-  const setup = status.llm.setup;
-  const now = activityLines(current, live, SOURCE_LABEL, clock, setup);
+  const { problems } = status;
+  const ai = aiState(current.queue.phase, status.llm.healthy, status.llm.setup);
+  const now = nowLines(current, live, ai, problems);
+  const aiNow = aiLine(ai, problems, now);
+  const sources = sourcesLine(status.sources, problems);
   const { today, week } = status.recent;
   const quietToday = today.found === 0 && today.evaluated === 0;
   const notify = profile?.notify;
-  const ai = aiState(current.queue.phase, status.llm.healthy, setup);
-  const aiNow = aiLine(ai, setup);
   const desktop = status.desktop ? (inAppWindow() ? 'window' : 'elsewhere') : null;
   // A newer version is a step too, but nothing is broken: «Tutto funziona» still shows with it
   const { blocking, todo } = stepsLeft(status, activity, desktop);
   const telegram = telegramLine(status.telegram, profile);
   const lastSearch = status.sources.filter((s) => s.enabled && s.lastRunAt).map((s) => s.lastRunAt!).sort().at(-1) ?? null;
-  const facts = allGoodFacts(lastSearch, ai, telegram.tone === 'good');
+  const facts = allGoodFacts(lastSearch, ai, telegram.tone === 'good' && notify?.telegram !== false);
   const speed = speedLine(status.llm.msPerPosting);
 
   return (
-    <section className="status" aria-labelledby="status-title">
+    // «controlla in Stato» (App) goes to what says how the AI is: its section, or what is over it
+    <section className="status" aria-labelledby="status-title" id={aiNow ? undefined : 'ai'}>
       {/* The page's name is on its tab already: the heading only for screen readers */}
       <h2 id="status-title" className="sr-only">Stato</h2>
 
-      {status.problems.length > 0 && <Problems problems={status.problems} go={go} />}
+      {problems.length > 0 && <Problems problems={problems} go={go} />}
       {todo.length > 0 && (
         // Steps still to take, not breakdowns: each with the way to where it is done
         <div className="steps">
@@ -321,10 +240,10 @@ export function StatusView(props: {
           </ul>
         </div>
       )}
-      {status.problems.length === 0 && blocking.length === 0 && ai !== 'down' && (
-        // The AI is a problem only after half an hour with postings waiting; until then its section says it. As visible
-        // as a problem would be (#248): the answer most visits come for. Only the title is a live region: the facts
-        // line changes every 30 s («5 min fa», the AI at work) and would be read out each time
+      {problems.length === 0 && blocking.length === 0 && ai !== 'down' && failingSources(status.sources).length === 0 && (
+        // The AI is a problem only after half an hour with postings waiting, a source after a day; until then their
+        // lines say it. As visible as a problem would be (#248): the answer most visits come for. Only the title is a
+        // live region: the facts line changes every 30 s («5 min fa», the AI at work) and would be read out each time
         <div className="all-good">
           <p className="all-good-title" role="status"><span className="dot good" aria-hidden="true" /> Tutto funziona</p>
           {facts && <p className="small">{facts}</p>}
@@ -333,20 +252,32 @@ export function StatusView(props: {
 
       <div className="status-grid">
         <div className="status-col">
-          <div className="section">
-            <h3>Adesso</h3>
-            <ul className="now-list">
-              {now.map((l) => (
-                <li key={l.id} className={`now tone-${l.tone}`}>
-                  <span className={`dot${l.pulse ? ' pulse' : ''}`} aria-hidden="true" />
-                  <span className="now-text">{l.detail}</span>
-                  {l.percent !== null && (
-                    <span className="meter now-bar" aria-hidden="true"><span style={{ width: `${l.percent}%` }} /></span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {now.length > 0 && (
+            <div className="section">
+              <h3>Adesso</h3>
+              <ul className="now-list">
+                {now.map((l) => (
+                  <li key={l.id} className={`now tone-${l.tone}`}>
+                    <span className={`dot${l.pulse ? ' pulse' : ''}`} aria-hidden="true" />
+                    <span className="now-text">{l.detail}</span>
+                    {l.percent !== null && (
+                      <span className="meter now-bar" aria-hidden="true"><span style={{ width: `${l.percent}%` }} /></span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {sources && (
+            <div className="section">
+              <div className="section-head">
+                <h3>Fonti</h3>
+                <Button size="s" variant="flat" onClick={() => go('settings', 'fonti')}>Vedi le fonti</Button>
+              </div>
+              <Line line={sources} go={go} />
+            </div>
+          )}
 
           <div className="section">
             <h3>Oggi e ultimi 7 giorni</h3>
@@ -358,64 +289,53 @@ export function StatusView(props: {
                 ))}
               </tbody>
             </table>
-            {quietToday && (
-              <p className="muted small">
-                Ancora niente oggi{status.activity.nextSearchAt ? `: la prossima ricerca è ${when(status.activity.nextSearchAt)}` : ''}.
-              </p>
-            )}
+            {quietToday && <p className="muted small">Ancora niente oggi.</p>}
             {profilesCount > 1 && <p className="muted small">Tutti i profili insieme.</p>}
           </div>
 
-          <div className="section">
-            <div className="section-head">
-              <h3>Fonti</h3>
-              <Button variant="flat" addon={<Icon d={ICON.refresh} />} disabled={busy} onClick={() => void poll()}>
-                Cerca ora
-              </Button>
+          {(ai !== 'setup' || status.cloudAi.length > 0) && (
+            <div className="section" id={aiNow ? 'ai' : undefined}>
+              <div className="section-head">
+                <h3>AI</h3>
+                {ai !== 'setup' && !speed.action && (
+                  <Button size="s" variant="flat" onClick={() => go('settings', 'modello')}>Cambia modello</Button>
+                )}
+              </div>
+              {aiNow && <Line line={aiNow} go={go} />}
+              {ai !== 'setup' && (
+                <>
+                  {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}
+                  {/* Slow (over a minute a posting): said in amber, with the way to a lighter model (#248) */}
+                  {speed.action ? <Line line={speed} go={go} /> : <p className="small muted">{speed.text}</p>}
+                </>
+              )}
+              {status.cloudAi.length > 0 && (
+                <>
+                  <h4>AI su internet</h4>
+                  <ul className="small">
+                    {status.cloudAi.map((c) => (
+                      <li key={c.profileId}>
+                        {c.name}: {modelName(c.model)}{c.household ? ', con la chiave di casa' : ''}. {usageLine(c.month, c.total)}{' '}
+                        {c.limit.monthly !== null && !(c.limit.reached && named(problems, c.name)) && (
+                          <span className={c.limit.reached ? 'bad' : undefined}>{limitLine(c.limit, c.month.cost)}</span>
+                        )}
+                        {c.balance && !(c.balance.low && named(problems, 'credito DeepSeek')) && (
+                          <> <span className={c.balance.low ? 'bad' : undefined}>{balanceLine(c.balance)}</span></>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
-            <StatusText msg={msg} />
-            <ul className="sources">
-              {status.sources.map((s) => <SourceRow key={s.id} s={s} busy={busy} onPoll={() => void poll(s.id)} go={go} />)}
-            </ul>
-          </div>
+          )}
         </div>
 
         <div className="status-col">
-          <div className="section" id="ai">
-            <h3>AI</h3>
-            <Line line={aiNow} go={go} />
-            {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}
-            {ai !== 'setup' && (
-              <>
-                {/* Slow (over a minute a posting): said in amber, with the way to a lighter model (#248) */}
-                {speed.action ? <Line line={speed} go={go} /> : <p className="small muted">{speed.text}</p>}
-                {!speed.action && (
-                  <div>
-                    <Button variant="flat" onClick={() => go('settings', 'modello')}>Cambia modello</Button>
-                  </div>
-                )}
-              </>
-            )}
-            {status.cloudAi.length > 0 && (
-              <>
-                <h4>AI su internet</h4>
-                <ul className="small">
-                  {status.cloudAi.map((c) => (
-                    <li key={c.profileId}>
-                      {c.name}: {modelName(c.model)}{c.household ? ', con la chiave di casa' : ''}. {usageLine(c.month, c.total)}{' '}
-                      {c.limit.monthly !== null && <span className={c.limit.reached ? 'bad' : undefined}>{limitLine(c.limit, c.month.cost)}</span>}
-                      {c.balance && <> <span className={c.balance.low ? 'bad' : undefined}>{balanceLine(c.balance)}</span></>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-
           <div className="section">
             <h3>Telegram</h3>
-            <Line line={telegram} go={go} />
-            {profile && notify && (notify.telegram ? (
+            {!broken(problems, 'telegram') && <Line line={telegram} go={go} />}
+            {status.telegram.token && profile && notify && (notify.telegram ? (
               <>
                 <p className="small">
                   {notify.digestHour !== undefined
