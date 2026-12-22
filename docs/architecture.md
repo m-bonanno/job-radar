@@ -204,8 +204,8 @@ stubs the browser global it needs, and `tsx-loader.ts` renders a component to HT
 
 The whole app has the look of [ViraUI](https://docs.viraui.dev) (#289): its theme (`@viraui/foundation`: black on white,
 white on black, Geist) and its buttons, switches, checkboxes, radios and text fields (`@viraui/react`, on Base UI). Both
-are npm dependencies only, at an exact version: they are proprietary, not MIT, so nothing of their source or specs is
-copied here.
+are npm dependencies only, at an exact version: they are proprietary, not MIT, shipped with their author's permission,
+so nothing of their source or specs is copied here.
 
 - **Layers** (`index.css`, the page's first import): ViraUI's reset and theme, then the app's CSS, then ViraUI's
   components, then the few overrides. `boundary.css` keeps the two apart: the reset is undone on the app's elements, and
