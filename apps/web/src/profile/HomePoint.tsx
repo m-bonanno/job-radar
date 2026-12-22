@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { homePrecisionNote, parseCoords } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -54,8 +55,8 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
             <small className="hint">
               Su Google Maps tieni premuto sul punto esatto: in alto compaiono le coordinate (es. 45.4642, 9.1900), toccale per copiarle.
             </small>
-            <input type="text" inputMode="decimal" value={text} placeholder="45.4642, 9.1900" autoComplete="off"
-              onChange={(e) => setText(e.target.value)}
+            <Textfield type="text" inputMode="decimal" value={text} placeholder="45.4642, 9.1900" autoComplete="off" fullWidth
+              onValueChange={setText}
               onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) { e.preventDefault(); void savePasted(); } }} />
           </label>
           <div>

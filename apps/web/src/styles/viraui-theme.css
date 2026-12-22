@@ -75,6 +75,8 @@
 @layer viraui.overrides {
   /* 16px: under it, an iPhone zooms the page when a field is tapped */
   input[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
+  /* The name of a type of work heads its card */
+  .track-label input[class*='viraui__'] { font-weight: var(--fw-semibold); --vui-basic-input-font-size: var(--fs-lg); }
   /* A field's label in line with the text around it */
   [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
   /* Options apart enough for a finger: ViraUI trims the space over and under their text */

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { isPrivateChat, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -152,8 +153,8 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
     }}>
       <label className="field">
         <span>Indirizzo di casa</span>
-        <input type="text" value={address} maxLength={LIMITS.homeAddress} autoComplete="street-address"
-          placeholder="Via Roma 12, 20121 Milano" onChange={(e) => setAddress(e.target.value)} />
+        <Textfield type="text" value={address} maxLength={LIMITS.homeAddress} autoComplete="street-address"
+          placeholder="Via Roma 12, 20121 Milano" onValueChange={setAddress} fullWidth />
         {found && <small className={`home-status ${found.ok ? 'ok' : 'bad'}`}>{found.text}</small>}
       </label>
       <div>

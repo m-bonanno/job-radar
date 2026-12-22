@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { relatedGroups } from '../../../../shared/suggestions.ts';
 import { api, type Profile } from '../api.ts';
@@ -49,14 +50,14 @@ export function NewProfile(props: { first: boolean; manage: boolean; onCreated: 
         <label className="field">
           <span>Nome di chi cerca lavoro</span>
           <small className="hint">Basta il nome: l'AI lo usa nelle spiegazioni.</small>
-          <input ref={nameField} type="text" value={name} maxLength={LIMITS.name} required autoFocus autoComplete="given-name"
-            onChange={(e) => setName(e.target.value)} />
+          <Textfield ref={nameField} type="text" value={name} maxLength={LIMITS.name} required autoFocus autoComplete="given-name"
+            onValueChange={setName} fullWidth />
         </label>
         <label className="field">
           <span>Città o paese dove cercare lavoro</span>
           <small className="hint">Le zone precise le scegli dopo.</small>
-          <input ref={townField} type="text" value={town} maxLength={LIMITS.town} required placeholder="Per esempio Bologna"
-            onChange={(e) => setTown(e.target.value)} />
+          <Textfield ref={townField} type="text" value={town} maxLength={LIMITS.town} required placeholder="Per esempio Bologna"
+            onValueChange={setTown} fullWidth />
         </label>
         <div className="field" ref={jobsBox}>
           <span>Che lavori cerchi?</span>

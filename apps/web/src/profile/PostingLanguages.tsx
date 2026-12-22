@@ -1,6 +1,7 @@
 import { POSTING_LANGUAGES } from '../../../../shared/rules.ts';
 import type { PostingLanguage } from '../../../../shared/types.ts';
 import { languageLabel, languagesSkipped } from '../lib/profileForm.ts';
+import { Check } from '../components/Check.tsx';
 
 const discarded = (n: number) => `ha scartato ${n} ${n === 1 ? 'annuncio' : 'annunci'}`;
 
@@ -26,26 +27,15 @@ export function PostingLanguages(props: {
       </p>
       <ul className="presets" aria-label="Lingua degli annunci">
         <li>
-          <label className="check">
-            <input type="checkbox" checked disabled />
-            <span>
-              <strong>Italiano</strong>
-              <span className="muted small preset-why">Sempre.</span>
-            </span>
-          </label>
+          <Check checked disabled label={<strong>Italiano</strong>} description="Sempre." />
         </li>
         {POSTING_LANGUAGES.map((lang) => {
           const read = !skipped.includes(lang);
           const n = counts[lang];
           return (
             <li key={lang}>
-              <label className="check">
-                <input type="checkbox" checked={read} onChange={(e) => onChange(languagesSkipped(skipped, lang, e.target.checked))} />
-                <span>
-                  <strong>{languageLabel(lang)}</strong>
-                  {!read && n ? <span className="count">{discarded(n)}</span> : null}
-                </span>
-              </label>
+              <Check checked={read} onCheckedChange={(on) => onChange(languagesSkipped(skipped, lang, on))}
+                label={<><strong>{languageLabel(lang)}</strong>{!read && n ? <span className="count">{discarded(n)}</span> : null}</>} />
             </li>
           );
         })}

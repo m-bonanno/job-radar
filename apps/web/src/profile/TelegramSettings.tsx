@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, DIGEST_NO_AI_MAX, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -7,6 +8,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { channelInUse, SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
 import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
+import { Check } from '../components/Check.tsx';
 
 type Notify = Profile['notify'];
 
@@ -143,8 +145,8 @@ export function TelegramSettings(props: {
               <option value="other">Un altro canale (scrivi l'ID)</option>
             </select>
             {(typing || (notify.chatId && !known)) && (
-              <input type="text" value={notify.chatId ?? ''} placeholder="-1001234567890 oppure @nomecanale" aria-label="ID del canale"
-                onChange={(e) => onChange({ ...notify, chatId: e.target.value.trim() || undefined })} />
+              <Textfield type="text" value={notify.chatId ?? ''} placeholder="-1001234567890 oppure @nomecanale" aria-label="ID del canale" fullWidth
+                onValueChange={(v) => onChange({ ...notify, chatId: v.trim() || undefined })} />
             )}
             <small className="hint">
               Con più profili, ognuno può avere il suo canale: aggiungi il bot come amministratore di un canale nuovo e
@@ -153,11 +155,8 @@ export function TelegramSettings(props: {
           </label>
         </details>
       )}
-      <label className="check">
-        <input type="checkbox" checked={notify.telegram} disabled={!ready}
-          onChange={(e) => onChange({ ...notify, telegram: e.target.checked })} />
-        {noAi ? 'Invia i nuovi annunci su Telegram' : 'Invia i nuovi annunci adatti su Telegram'}
-      </label>
+      <Check checked={notify.telegram} disabled={!ready} onCheckedChange={(on) => onChange({ ...notify, telegram: on })}
+        label={noAi ? 'Invia i nuovi annunci su Telegram' : 'Invia i nuovi annunci adatti su Telegram'} />
       {notify.telegram && (
         <>
           {!noAi && (
@@ -205,11 +204,8 @@ export function TelegramSettings(props: {
             )}
           </label>
           <div className="field">
-            <label className="check">
-              <input type="checkbox" checked={notify.brief ?? false}
-                onChange={(e) => onChange({ ...notify, brief: e.target.checked || undefined })} />
-              {noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"}
-            </label>
+            <Check checked={notify.brief ?? false} onCheckedChange={(on) => onChange({ ...notify, brief: on || undefined })}
+              label={noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"} />
             {/* What goes through Telegram's servers, said under the choice that decides it */}
             <small className="hint">
               {noAi

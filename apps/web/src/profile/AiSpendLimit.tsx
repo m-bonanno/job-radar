@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -39,8 +40,10 @@ export function AiSpendLimit({ profileId, view, onView }: { profileId: string; v
           if (value !== undefined && !unchanged) save(value);
         }}>
           <label htmlFor={ids.field}>Massimo al mese ($)</label>
-          <input id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
-            aria-invalid={value === undefined ? true : undefined} onChange={(e) => setTyped(e.target.value)} />
+          <div className="grow">
+            <Textfield id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
+              invalid={value === undefined ? true : undefined} onValueChange={setTyped} />
+          </div>
           <button type="submit" className="btn" disabled={action.busy || value === undefined || unchanged}>Salva</button>
           {limit.monthly !== null && (
             <button type="button" className="btn ghost" disabled={action.busy} onClick={() => save(null)}>Togli il massimo</button>

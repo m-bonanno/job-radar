@@ -1,5 +1,7 @@
+import { Textfield } from '@viraui/react';
 import { PROFILE_LIMITS as LIMITS, REMOTE_AREA_LABEL, TRAVEL_LABEL, TRIP_COST } from '../../../../shared/rules.ts';
 import type { RemoteArea, Travel, TravelMode } from '../api.ts';
+import { Check } from '../components/Check.tsx';
 
 const MODES = Object.keys(TRAVEL_LABEL) as TravelMode[];
 
@@ -41,10 +43,7 @@ export function TravelSettings(props: {
         </small>
         <div className="travel-modes">
           {MODES.map((m) => (
-            <label key={m} className="check">
-              <input type="checkbox" checked={modes.includes(m)} disabled={remoteOnly} onChange={(e) => toggle(m, e.target.checked)} />
-              {TRAVEL_LABEL[m]}
-            </label>
+            <Check key={m} checked={modes.includes(m)} disabled={remoteOnly} onCheckedChange={(on) => toggle(m, on)} label={TRAVEL_LABEL[m]} />
           ))}
         </div>
         {remoteOnly && <small className="hint">Con «Solo lavoro da remoto» i mezzi non servono.</small>}
@@ -58,23 +57,27 @@ export function TravelSettings(props: {
           </small>
           {transit && (
             <div className="add-row">
-              <input type="number" className="narrow" min={LIMITS.busPass.min} max={LIMITS.busPass.max} step={1}
-                placeholder={String(TRIP_COST.busPass)} aria-label="Abbonamento del bus o del treno, euro al mese"
-                value={travel?.busPass ?? ''} onChange={(e) => {
-                  const v = e.target.valueAsNumber;
-                  setCost('busPass', Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
-                }} />
+              <div className="narrow">
+                <Textfield type="number" min={LIMITS.busPass.min} max={LIMITS.busPass.max} step={1} fullWidth
+                  placeholder={String(TRIP_COST.busPass)} aria-label="Abbonamento del bus o del treno, euro al mese"
+                  value={travel?.busPass ?? ''} onChange={(e) => {
+                    const v = e.target.valueAsNumber;
+                    setCost('busPass', Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
+                  }} />
+              </div>
               <span className="muted">€ al mese di abbonamento del bus o del treno</span>
             </div>
           )}
           {car && (
             <div className="add-row">
-              <input type="number" className="narrow" min={0} max={LIMITS.carCents.max / 100} step={0.01}
-                placeholder={(TRIP_COST.carCents / 100).toFixed(2).replace('.', ',')} aria-label="Costo dell'auto, euro al chilometro"
-                value={travel?.carCents !== undefined ? travel.carCents / 100 : ''} onChange={(e) => {
-                  const v = e.target.valueAsNumber;
-                  setCost('carCents', Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : undefined);
-                }} />
+              <div className="narrow">
+                <Textfield type="number" min={0} max={LIMITS.carCents.max / 100} step={0.01} fullWidth
+                  placeholder={(TRIP_COST.carCents / 100).toFixed(2).replace('.', ',')} aria-label="Costo dell'auto, euro al chilometro"
+                  value={travel?.carCents !== undefined ? travel.carCents / 100 : ''} onChange={(e) => {
+                    const v = e.target.valueAsNumber;
+                    setCost('carCents', Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : undefined);
+                  }} />
+              </div>
               <span className="muted">€ al km in auto, tra carburante e usura</span>
             </div>
           )}
@@ -82,16 +85,12 @@ export function TravelSettings(props: {
       )}
       <fieldset className="field travel">
         <legend>Lavoro da remoto</legend>
-        <label className="check">
-          <input type="checkbox" checked={allowRemote || remoteOnly}
-            onChange={(e) => onChange({ ...costs, modes, ...(remoteOnly && e.target.checked && { remoteOnly }) }, e.target.checked)} />
-          Va bene anche lavoro da remoto
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={remoteOnly}
-            onChange={(e) => onChange({ ...costs, modes, ...(e.target.checked && { remoteOnly: true }) }, e.target.checked || allowRemote)} />
-          Solo lavoro da remoto (gli annunci in sede vengono scartati)
-        </label>
+        <div className="stack">
+          <Check checked={allowRemote || remoteOnly} label="Va bene anche lavoro da remoto"
+            onCheckedChange={(on) => onChange({ ...costs, modes, ...(remoteOnly && on && { remoteOnly }) }, on)} />
+          <Check checked={remoteOnly} label="Solo lavoro da remoto (gli annunci in sede vengono scartati)"
+            onCheckedChange={(on) => onChange({ ...costs, modes, ...(on && { remoteOnly: true }) }, on || allowRemote)} />
+        </div>
         {(allowRemote || remoteOnly) && (
           <label className="field remote-area">
             <span>Annunci da remoto: cerca in</span>

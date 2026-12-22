@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { focusTarget, nextInList } from '../lib/a11y.ts';
 import { pairForms, type SuggestionChip } from '../../../../shared/suggestions.ts';
@@ -128,15 +129,17 @@ export function TermsPicker(props: {
         </ul>
       )}
       <div className="add-row">
-        <input ref={field} value={text} placeholder={props.placeholder} aria-label={`Aggiungi a: ${label}`}
-          list={options?.length ? listId : undefined}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              add();
-            }
-          }} />
+        <div className="grow">
+          <Textfield ref={field} value={text} placeholder={props.placeholder} aria-label={`Aggiungi a: ${label}`}
+            list={options?.length ? listId : undefined}
+            onValueChange={setText}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                add();
+              }
+            }} />
+        </div>
         {options?.length ? (
           <datalist id={listId}>{options.filter((o) => !has(terms, o)).map((o) => <option key={o} value={o} />)}</datalist>
         ) : null}

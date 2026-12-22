@@ -515,7 +515,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 
 /* «Il tuo CV» (#264): the fields, then the sheet under them (the profile column is too narrow for both side by side) */
 .cv-builder { display: grid; gap: var(--s4); }
-.cv-fieldset { display: grid; gap: var(--s2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--s3) var(--s4); }
+.cv-fieldset { display: grid; gap: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--s3) var(--s4); }
 .cv-fieldset > legend { font-weight: var(--fw-semibold); padding: 0 var(--s1); }
 .cv-accents { display: flex; gap: var(--s2); }
 .cv-accent { position: relative; cursor: pointer; }
@@ -527,7 +527,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .cv-entry-edit > summary { cursor: pointer; font-weight: var(--fw-medium); }
 .cv-entry-edit > .stack { margin-top: var(--s2); }
 .cv-entry-edit.is-hidden > summary { color: var(--muted); }
-.cv-point input[type='text'] { flex: 1; min-width: 12em; }
 .cv-actions { align-items: center; }
 .cv-start-over { display: grid; gap: var(--s2); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .cv-start-over p { margin: 0; }
@@ -695,7 +694,7 @@ html[data-desktop] { --pinned: 0px; }
 .application.stage-offer { border-color: var(--good); }
 .application.stage-no { opacity: 1; background: var(--panel); }
 .track-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.track-label { flex: 1 1 220px; font-weight: var(--fw-semibold); font-size: var(--fs-lg); }
+.track-label { flex: 1 1 220px; }
 /* Profilo, «Cosa ho imparato dai tuoi voti» */
 .taste-status { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .taste-lists { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -753,8 +752,8 @@ html[data-desktop] { --pinned: 0px; }
 /* An inline «Sì, …» / «Annulla» with what it costs: on a line of its own, the sentence above the buttons */
 .add-row.confirm { flex-basis: 100%; }
 .add-row.confirm > span { flex-basis: 100%; }
-/* Text fields grow in their row; a checkbox and a narrow field (the birth year) keep their own size */
-.add-row input:not([type='checkbox'], [type='radio'], .narrow), .grow { flex: 1; min-width: 0; max-width: 360px; }
+/* Text fields grow in their row; a checkbox keeps its own size */
+.add-row input:not([type='checkbox'], [type='radio']), .grow { flex: 1; min-width: 0; max-width: 360px; }
 
 .area { display: grid; gap: var(--s6); }
 .zone-group { display: grid; gap: var(--s3); }
@@ -965,7 +964,7 @@ details.danger-zone[open] > summary { color: var(--text); }
 .progress span { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width 0.5s; }
 
 /* Impostazioni → «Autobus»: the timetables of the area */
-.feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+.feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .progress small { position: relative; padding: 0 var(--s2); line-height: 22px; font-size: var(--fs-xs); }
 /* Ollama not answering: the steps to install it */
 .install-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); }
@@ -1030,7 +1029,7 @@ details.danger-zone[open] > summary { color: var(--text); }
 /* Profile: how the candidate gets to work */
 fieldset.travel { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
-.travel-modes { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: var(--s2) 0; }
+.travel-modes { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s8); margin: var(--s2) 0; }
 
 .commute-note { margin: 0; padding: var(--s3); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--fs-sm); color: var(--muted); }
 
@@ -1044,11 +1043,8 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   border: 1px dashed var(--border-strong); background: none; color: var(--text);
 }
 .suggestion:hover { border-style: solid; background: var(--panel-2); }
-.chip .count, .check .count { margin-left: 6px; font-weight: var(--fw-medium); }
+.chip .count, .presets .count { margin-left: 6px; font-weight: var(--fw-medium); }
 .presets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-.presets .check { align-items: flex-start; }
-.presets .check input { margin-top: 3px; }
-.preset-why { display: block; }
 .place-km { color: var(--muted); font-size: var(--fs-xs); margin-left: 4px; }
 
 /* "Candidatura": contacts and the cover letter */

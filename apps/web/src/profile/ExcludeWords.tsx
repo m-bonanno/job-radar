@@ -2,6 +2,7 @@ import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { EXCLUDE_GROUPS, EXCLUDE_PRESETS } from '../../../../shared/suggestions.ts';
 import { coveredBy } from '../lib/profileForm.ts';
 import { TermsPicker } from './TermsPicker.tsx';
+import { Check } from '../components/Check.tsx';
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const key = (w: string) => w.toLowerCase().replace(/\*$/, '');
@@ -35,17 +36,10 @@ export function ExcludeWords(props: { words: string[]; counts: Record<string, nu
               const n = counts[key(p.word)];
               return (
                 <li key={p.word}>
-                  <label className="check">
-                    <input type="checkbox" checked={on || Boolean(covered)} disabled={Boolean(covered) || (!on && full)}
-                      onChange={(e) => toggle(p.word, e.target.checked)} />
-                    <span>
-                      <strong>{p.word.replace(/\*$/, '…')}</strong>
-                      {on && n ? <span className="count">{discarded(n)}</span> : null}
-                      <span className="muted small preset-why">
-                        {covered ? `Già scartati da «${covered}».` : p.why}
-                      </span>
-                    </span>
-                  </label>
+                  <Check checked={on || Boolean(covered)} disabled={Boolean(covered) || (!on && full)}
+                    onCheckedChange={(want) => toggle(p.word, want)}
+                    label={<><strong>{p.word.replace(/\*$/, '…')}</strong>{on && n ? <span className="count">{discarded(n)}</span> : null}</>}
+                    description={covered ? `Già scartati da «${covered}».` : p.why} />
                 </li>
               );
             })}

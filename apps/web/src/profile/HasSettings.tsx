@@ -6,6 +6,7 @@ import { hasAfter } from '../lib/requirements.ts';
 import {
   REQUIREMENT_GROUP_LABEL, TICKABLE, type Requirement, type RequirementGroup,
 } from '../../../../shared/requirements.ts';
+import { Check } from '../components/Check.tsx';
 
 const GROUPS = Object.keys(REQUIREMENT_GROUP_LABEL) as RequirementGroup[];
 
@@ -37,12 +38,8 @@ export function HasSettings(props: { profileId: string; hasCv: boolean; has?: Re
           <ul className="presets" aria-label={REQUIREMENT_GROUP_LABEL[g]}>
             {TICKABLE.filter((r) => r.group === g).map((r) => (
               <li key={r.id}>
-                <label className="check">
-                  <input type="checkbox" checked={ticked.includes(r.id)}
-                    onChange={(e) => onChange(hasAfter(has, r.id, e.target.checked))} />
-                  {r.label}
-                  {fromCv.includes(r.id) && !ticked.includes(r.id) && <span className="fact-tag is-attention">dal CV</span>}
-                </label>
+                <Check checked={ticked.includes(r.id)} onCheckedChange={(on) => onChange(hasAfter(has, r.id, on))}
+                  label={<>{r.label}{fromCv.includes(r.id) && !ticked.includes(r.id) && <> <span className="fact-tag is-attention">dal CV</span></>}</>} />
               </li>
             ))}
           </ul>

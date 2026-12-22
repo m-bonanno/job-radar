@@ -1,4 +1,6 @@
 import { useEffect, useId, useState } from 'react';
+import { Field } from '@base-ui/react/field';
+import { Radio, RadioGroup, Textfield } from '@viraui/react';
 import { CLOUD_PROVIDERS, defaultModelOf, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type ProfileAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -6,6 +8,7 @@ import { useAction } from '../hooks/useAction.ts';
 import { AiSpendLimit } from './AiSpendLimit.tsx';
 import { cloudAiChanged } from '../hooks/useCloudAi.ts';
 import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, PROVIDER_CHOICE, usageLine } from '../lib/cloudAi.ts';
+import { Check } from '../components/Check.tsx';
 
 /**
  * Profilo, «Quale AI usa»: the AI on this computer (the default) or one on the internet, Claude or DeepSeek (#187),
@@ -169,15 +172,14 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
         }}>
           {form === 'on' && (
             <>
-              <fieldset className="field">
-                <legend>Quale AI su internet</legend>
-                {CLOUD_PROVIDERS.map((p) => (
-                  <label className="check" key={p}>
-                    <input type="radio" name={ids.which} checked={provider === p} onChange={() => pick(p)} />
-                    {PROVIDER_CHOICE[p]}
-                  </label>
-                ))}
-              </fieldset>
+              <div className="field">
+                <span id={ids.which}>Quale AI su internet</span>
+                <Field.Root>
+                  <RadioGroup<CloudProvider> value={provider} onValueChange={pick} aria-labelledby={ids.which}>
+                    {CLOUD_PROVIDERS.map((p) => <Radio key={p} size="m" value={p} label={PROVIDER_CHOICE[p]} />)}
+                  </RadioGroup>
+                </Field.Root>
+              </div>
               <div className="caution" id={ids.warning}>
                 <p>
                   Di solito Job Radar usa l&apos;AI di questo computer, e il CV e gli annunci restano qui. Con {company.ai},
@@ -209,18 +211,16 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                 )}
               </div>
               {householdOffered && (
-                <fieldset className="field" aria-describedby={ids.whose}>
-                  <legend>Con quale chiave</legend>
+                <div className="field">
+                  <span id={`${ids.whose}-name`}>Con quale chiave</span>
                   <small className="hint" id={ids.whose}>Chi gestisce Job Radar ha messo una chiave di casa e la concede a questo profilo.</small>
-                  <label className="check">
-                    <input type="radio" name={ids.whose} checked={withHousehold} onChange={() => setWithHousehold(true)} />
-                    La chiave di casa
-                  </label>
-                  <label className="check">
-                    <input type="radio" name={ids.whose} checked={!withHousehold} onChange={() => setWithHousehold(false)} />
-                    Una chiave tua
-                  </label>
-                </fieldset>
+                  <Field.Root>
+                    <RadioGroup<boolean> value={withHousehold} onValueChange={setWithHousehold} aria-labelledby={`${ids.whose}-name`} aria-describedby={ids.whose}>
+                      <Radio size="m" value={true} label="La chiave di casa" />
+                      <Radio size="m" value={false} label="Una chiave tua" />
+                    </RadioGroup>
+                  </Field.Root>
+                </div>
               )}
               <label className="field" htmlFor={ids.model}>
                 <span>Modello</span>
@@ -236,16 +236,14 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
               <span>
                 {form === 'on' ? 'Chiave API di ' : ownKey ? 'Nuova chiave API di ' : 'La tua chiave API di '}{PROVIDER[keyFor].company}
               </span>
-              <input id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${PROVIDER[keyFor].keyStart}…`} value={key}
-                onChange={(e) => setKey(e.target.value)} aria-invalid={typedError ? true : undefined} />
+              <Textfield id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${PROVIDER[keyFor].keyStart}…`} value={key}
+                onValueChange={setKey} invalid={typedError ? true : undefined} fullWidth />
               {typedError && <small className="hint bad">{typedError}</small>}
             </label>
           )}
           {form === 'on' && (
-            <label className="check">
-              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} aria-describedby={ids.warning} />
-              Ho capito: il CV di {name} e gli annunci vanno {cloudWhere(provider)}
-            </label>
+            <Check checked={understood} onCheckedChange={setUnderstood} aria-describedby={ids.warning}
+              label={`Ho capito: il CV di ${name} e gli annunci vanno ${cloudWhere(provider)}`} />
           )}
           <div className="add-row">
             <button type="submit" className="btn primary"

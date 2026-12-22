@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Field } from '@base-ui/react/field';
-import { Checkbox } from '@viraui/react';
 import { api, type TransitFeed, type TransitFeedsState } from '../api.ts';
+import { Check } from '../components/Check.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import type { Go } from '../lib/sections.ts';
@@ -143,10 +142,8 @@ export function BusSettings({ go }: { go: Go }) {
           <ul className="feed-list">
             {found.map((f) => (
               <li key={f.id}>
-                <Field.Root>
-                  <Checkbox size="m" label={feedName(f)} description={feedDetail(f)} checked={picked.has(f.id)}
-                    disabled={!picked.has(f.id) && picked.size >= MAX_FEEDS} onCheckedChange={(on) => toggle(f.id, on)} />
-                </Field.Root>
+                <Check label={feedName(f)} description={feedDetail(f)} checked={picked.has(f.id)}
+                  disabled={!picked.has(f.id) && picked.size >= MAX_FEEDS} onCheckedChange={(on) => toggle(f.id, on)} />
               </li>
             ))}
           </ul>
