@@ -81,6 +81,8 @@ try {
     if (!found) await sleep(100);
   }
   if (!found) throw new Error(`${selector} not found on ${url}`);
+  // No scrollbar here: without this, the room the page keeps for it is an empty strip on the right
+  await evaluate(`document.documentElement.style.scrollbarGutter = 'auto'`);
   // The fonts, then what the page still asks for (a posting's details): a moment to settle
   await evaluate('document.fonts.ready.then(() => true)');
   await sleep(1500);
