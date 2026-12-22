@@ -266,8 +266,8 @@ export const DEFAULT_FILTERS = {
 export const sortFor = (sort: Sort, noAi: boolean, home: boolean): Sort => (noAi && sort === 'score' ? (home ? 'near' : 'recent') : sort);
 
 /**
- * The line above «Da vedere» for a profile with no AI at all (#225): there is no score, and in what order the postings
- * are (said only for the two a list without AI starts with)
+ * The line under the title of «Da vedere» for a profile with no AI at all (#225): there is no score, and in what order
+ * the postings are (said only for the two a list without AI starts with)
  */
 export function noAiText(sort: Sort): string {
   const order = sort === 'near' ? ', dal più vicino a casa' : sort === 'recent' ? ', dal più recente' : '';
@@ -332,10 +332,12 @@ export interface Filtered {
   pending: Match[];
   /** How many jobs at the top of the list are new since the last visit */
   fresh: number;
-  /** Jobs that pass every other filter but score below minScore */
+  /** Jobs that pass every other filter but score below minScore: what a minimum of 0 would add */
   hiddenByScore: number;
-  /** Jobs that pass every other filter but look unreliable */
+  /** Jobs that pass every other filter but look unreliable: what showing the doubtful ones would add */
   hiddenFluff: number;
+  /** Jobs that are both: they show up only without either filter */
+  hiddenBoth: number;
 }
 
 /** Apply every filter in one pass, counting what the score and trust filters hide */
@@ -346,6 +348,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   const pending: Match[] = [];
   let hiddenByScore = 0;
   let hiddenFluff = 0;
+  let hiddenBoth = 0;
   const now = f.now ?? Date.now();
   const work: WorkFilters = { mode: f.mode ?? ANY_WORK.mode, country: f.country ?? ANY_WORK.country, lang: f.lang ?? ANY_WORK.lang };
   for (const m of matches) {
@@ -364,9 +367,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     // rescore put it under the filters (otherwise the filters apply to it like to any other)
     if (inbox && m.status === 'pending' && !f.noAi) pending.push(m);
     else if (f.keep?.has(m.jobId) || (m.notifiedAt && (f.sentOnly || q))) list.push(m);
-    else if (inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore) hiddenByScore++;
-    else if (inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN) hiddenFluff++;
-    else list.push(m);
+    else {
+      const low = inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore;
+      const fluff = inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN;
+      if (low && fluff) hiddenBoth++;
+      else if (low) hiddenByScore++;
+      else if (fluff) hiddenFluff++;
+      else list.push(m);
+    }
   }
   const isNew = (m: Match) => inbox && f.since !== null && m.firstSeenAt > f.since;
   // Under the profile's «Netto minimo» after the others, only in this order (#266); same score: the posting that
@@ -396,8 +404,18 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   list.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || byOrder(a, b));
   pending.sort(byOrder);
   const fresh = list.filter(isNew).length;
-  return { list, pending, fresh, hiddenByScore, hiddenFluff };
+  return { list, pending, fresh, hiddenByScore, hiddenFluff, hiddenBoth };
 }
+
+/** How many postings the minimum score and the trust filter hide, together */
+export const hiddenOf = (h: Filtered): number => h.hiddenByScore + h.hiddenFluff + h.hiddenBoth;
+
+/** «Mostrali»: the filters with all that is hidden shown, taking off only the ones that hide something */
+export const revealed = <F extends { minScore: number; hideFluff: boolean }>(f: F, h: Filtered): F => ({
+  ...f,
+  minScore: h.hiddenByScore + h.hiddenBoth > 0 ? 0 : f.minScore,
+  hideFluff: f.hideFluff && h.hiddenFluff + h.hiddenBoth === 0,
+});
 
 /**
  * How many jobs of the list each quick filter keeps, with the ones already on, but not the one it would turn off
@@ -442,9 +460,9 @@ export function stagesText(matches: Match[]): string[] {
 
 /**
  * Numbers for the lines above the list, counting only what the list shows (the score filter and, with
- * `hideFluff`, the trust one, as filterMatches): very good ones (not suspicious), scored in the last day (the ones
- * still waiting for the AI have their own line, except without an AI: `noAi`); and the ones sent, found with
- * «Su Telegram» whatever the filters
+ * `hideFluff`, the trust one, as filterMatches): very good ones (not suspicious, and none without an AI: `noAi`),
+ * arrived in the last day (the ones still waiting for the AI have their own line, except without one); and the ones
+ * sent, found with «Su Telegram» whatever the filters
  */
 export function summarize(
   matches: Match[], minScore: number, hideFluff: boolean, now = Date.now(), noAi = false,
@@ -458,7 +476,7 @@ export function summarize(
     if (m.notifiedAt) sent++;
     if (m.status === 'pending' && !noAi) continue;
     if (m.status === 'scored' && ((m.score ?? 0) < minScore || (hideFluff && m.trust !== null && m.trust < TRUST_MIN))) continue;
-    if (isGreat(m)) great++;
+    if (!noAi && isGreat(m)) great++;
     if (m.firstSeenAt >= dayAgo) today++;
   }
   return { great, today, sent };

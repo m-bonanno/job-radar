@@ -2,7 +2,7 @@
 
 /* ---- masthead: what the list holds, beside what finds it; under them the quick filters ---- */
 .masthead {
-  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(42%); align-items: start; gap: var(--s3) var(--s5);
+  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); align-items: start; gap: var(--s3) var(--s5);
   margin: var(--s5) 0 var(--s3);
 }
 .masthead-text { display: grid; gap: var(--s2); }
@@ -13,12 +13,18 @@
 .toolbar-row { display: grid; grid: auto auto / auto-flow; grid-template-columns: minmax(8em, 15em) auto; align-items: center; gap: var(--s2); }
 .search .icon { color: var(--muted); }
 .sort select { width: 100%; }
+/* «Archivio» has nothing to say under its name: its controls in one row */
+.masthead.in-archive { grid-template-columns: minmax(0, 1fr) auto; }
+.in-archive .toolbar-row { grid: auto / minmax(8em, 15em) auto auto auto; }
 /* What the posting says, apart from your stars (#248) */
-.quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px var(--s1); background: var(--border-strong); }
+.quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-strong); }
 .quick-count { font-variant-numeric: tabular-nums; }
 /* Nothing narrows the list: no room taken */
 .found:has(.link) { margin-bottom: var(--s3); }
+/* In the middle, the sentence on a row of its own: no dot before what follows it */
 .found.empty { justify-content: center; }
+.found.empty > :first-child { flex-basis: 100%; }
+.found.empty > :nth-child(2)::before { content: none; }
 
 /* Something to do in a list («2 da sollecitare», #248): an amber dot, in the header after its count */
 .due-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
@@ -405,8 +411,9 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .card-footer > .card-actions { display: contents; }
   .commute-panel { padding: var(--s3) var(--s3) var(--s4); }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
-  .masthead { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
-  .toolbar-row { grid: auto / minmax(0, 1fr) auto auto; }
+  .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
+  .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
+  :is(.masthead, .in-archive) .toolbar-row { grid: auto / minmax(0, 1fr) auto auto; }
   .toolbar-row .sort { display: none; }
   .popover-body .sort-field { display: grid; }
 }

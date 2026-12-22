@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
-import { filterMatches, noAiText, sortFor, summarize } from '../src/lib/matches.ts';
+import { filterMatches, hiddenOf, noAiText, sortFor, summarize } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
 
 register('./tsx-loader.ts', import.meta.url);
@@ -28,8 +28,7 @@ describe('«Da vedere» without an AI', () => {
     const r = filterMatches(list, filters({ noAi: true, sort: 'recent', now: t }));
     assert.deepEqual(ids(r.list), ['newest', 'far', 'near', 'older']);
     assert.deepEqual(r.pending, []);
-    assert.equal(r.hiddenByScore, 0);
-    assert.equal(r.hiddenFluff, 0);
+    assert.equal(hiddenOf(r), 0);
     // With an AI, even one that is down or busy, they wait folded as before
     const folded = filterMatches(list, filters({ sort: 'recent', now: t }));
     assert.deepEqual(folded.list, []);
@@ -62,7 +61,8 @@ describe('«Da vedere» without an AI', () => {
   });
 
   it('counts the new ones of the last day, and none as «molto adatto»', () => {
-    assert.deepEqual(summarize(list, 50, true, t, true), { great: 0, today: 3, sent: 0 });
+    // Not even one with a high score, from a time the profile had an AI
+    assert.deepEqual(summarize([...list, match({ jobId: 'good', score: 90, firstSeenAt: at(30) })], 50, true, t, true), { great: 0, today: 3, sent: 0 });
     assert.equal(summarize(list, 50, true, t).today, 0, 'with an AI they are counted once scored');
   });
 

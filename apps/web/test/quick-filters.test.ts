@@ -4,7 +4,7 @@ import { payView } from '../../../shared/pay.ts';
 import { filterMatches, quickCounts } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
 
-// «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», «Con stelle», «Senza stelle» and «Più stelle prima» in the
+// «Indirizzo preciso», «Nome azienda», «Stipendio indicato», «Con stelle», «Senza stelle» and «Più stelle prima» in the
 // lists of the web UI (lib/matches.ts). The rules
 // (shared/rules.ts) and the archive the server pages in SQL, which must agree with these lists on every posting,
 // are tested with the server (apps/server/test/quick-filters.test.ts)

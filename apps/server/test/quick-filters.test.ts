@@ -7,7 +7,7 @@ import {
 import type { JobFacts, ListSort, QuickFilter } from '../../../shared/types.ts';
 import { filterMatches, quickCounts, type Filters } from '../../web/src/lib/matches.ts';
 
-// «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», «Con stelle», «Senza stelle»: the rules
+// «Indirizzo preciso», «Nome azienda», «Stipendio indicato», «Con stelle», «Senza stelle»: the rules
 // (shared/rules.ts), and the archive the server pages in SQL (listArchive), which must agree on every posting with
 // the lists of the web UI (lib/matches.ts, tested in apps/web/test/quick-filters.test.ts), in its order too
 

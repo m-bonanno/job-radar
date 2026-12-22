@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, inboxCount, isGreat,
-  listedWhole, listHeadline, order, placeOf, scoreErrorText, stagesText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending, unnarrowed,
+  arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenOf, hiddenWords, inboxCount,
+  isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts, travelOf, trusted,
+  unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -20,7 +21,7 @@ describe('filterMatches', () => {
     const low = match({ jobId: 'low', score: 40 });
     const r = filterMatches([sent, low], filters());
     assert.deepEqual(r.list, []);
-    assert.equal(r.hiddenByScore, 2);
+    assert.equal(hiddenOf(r), 2);
     assert.deepEqual(filterMatches([sent, low], filters({ sentOnly: true })).list.map((m) => m.jobId), ['sent']);
     assert.deepEqual(filterMatches([sent, low], filters({ query: 'studio' })).list.map((m) => m.jobId), ['sent']);
   });
@@ -40,6 +41,29 @@ describe('filterMatches', () => {
     const r = filterMatches([match({ jobId: 'x', trust: 20 })], filters());
     assert.equal(r.list.length, 0);
     assert.equal(r.hiddenFluff, 1);
+  });
+
+  it('counts apart what each of the two filters hides alone, so each «mostra» adds what it says (#310)', () => {
+    const list = [
+      match({ jobId: 'good' }), match({ jobId: 'low', score: 30 }), match({ jobId: 'lower', score: 10 }), match({ jobId: 'doubtful', trust: 20 }),
+      match({ jobId: 'both', score: 30, trust: 20 }),
+    ];
+    const r = filterMatches(list, filters());
+    assert.deepEqual([r.list.length, r.hiddenByScore, r.hiddenFluff, r.hiddenBoth], [1, 2, 1, 1]);
+    const shown = (f: Parameters<typeof filters>[0]) => filterMatches(list, filters(f)).list.length;
+    assert.equal(shown({ minScore: 0 }), 1 + r.hiddenByScore);
+    assert.equal(shown({ hideFluff: false }), 1 + r.hiddenFluff);
+    assert.equal(shown(revealed({ minScore: 50, hideFluff: true }, r)), 1 + hiddenOf(r));
+  });
+
+  it('«Mostrali» takes off only the filter that hides something (#310)', () => {
+    const f = { minScore: 50, hideFluff: true };
+    const after = (m: Partial<Match>) => revealed(f, filterMatches([match(m)], filters()));
+    assert.deepEqual(after({ score: 30 }), { minScore: 0, hideFluff: true });
+    assert.deepEqual(after({ trust: 20 }), { minScore: 50, hideFluff: false });
+    assert.deepEqual(after({ score: 30, trust: 20 }), { minScore: 0, hideFluff: false });
+    // Shown already: they stay shown
+    assert.deepEqual(revealed({ minScore: 50, hideFluff: false }, filterMatches([match({ score: 30 })], filters())), { minScore: 0, hideFluff: false });
   });
 
   it('keeps a posting opened in this visit when its new score or trust is under the filters', () => {

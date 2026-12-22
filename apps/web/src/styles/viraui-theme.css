@@ -67,8 +67,10 @@
   .manage-back { justify-self: start; }
   /* As high as the search beside it */
   .masthead-title { justify-self: start; min-block-size: var(--control-h); align-content: center; }
-  .quick-filters { grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-  .quick-filter { flex: none; }
+  .sr-only > .masthead-title { text-wrap: nowrap; }
+  /* One row, with a hundred postings too */
+  .quick-filters { grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--s1-5); }
+  .quick-filter { flex: none; --vui-button-padding-inline: 7px; }
   .people-pick .person { inline-size: 100%; justify-content: flex-start; }
   .card-footer .details-toggle { margin-inline-start: auto; }
   .details-close { justify-self: end; }
@@ -93,4 +95,6 @@
     .toolbar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s2); font-size: var(--fs-sm); }
     .search input[class*='viraui__'] { --vui-basic-input-padding-inline: var(--s1); }
   }
+  /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
+  @media (max-width: 360px) { .masthead-title { font-size: 1.3rem; } }
 }

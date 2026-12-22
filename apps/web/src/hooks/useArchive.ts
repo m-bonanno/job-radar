@@ -147,6 +147,8 @@ export function useArchive(
     place,
     /** The list's first page is on its way */
     loading: Boolean(query) && !current && !failed,
+    /** The pages are for the filters in use: false while the ones for new filters are on their way */
+    upToDate: current !== undefined && current.key === key,
     failed,
     /** A next page is on its way */
     busy,

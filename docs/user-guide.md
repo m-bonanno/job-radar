@@ -207,13 +207,13 @@ site), «Paese» («In Italia», or «All'estero», which takes in a remote job 
 «Lingue» («Solo italiano»: written in Italian and asking for no other language, a «gradita» one aside; or one
 language: written in it or asking for it, required or welcome). The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Indirizzo preciso»: the workplace address, typed by you, found on the map or
-in the posting, not just the town), who hires («Nome dell'azienda»: not a staffing agency signing the posting, see the
+in the posting, not just the town), who hires («Nome azienda»: not a staffing agency signing the posting, see the
 card below) or what it pays («Stipendio indicato», not the estimate from the national agreement); after a thin
 divider, the ones you gave stars to («Con stelle») or the AI scored and you haven't rated yet («Senza stelle»:
-rating them teaches the AI). Only one of these two is on at a time: turning one on turns the other off. In «Da vedere»
-the last one, «Su Telegram», keeps the postings that were sent there. Each shows how many postings it would keep; on a
-phone they scroll sideways. They work in every list, the archive's too. From the keyboard they are one stop: Tab
-reaches them, the arrows move among them.
+rating them teaches the AI). Only one of these two is on at a time: turning one on turns the other off. They work in
+every list, the archive's too; only «Da vedere» has one more, «Su Telegram», with the postings that were sent there. Each
+shows how many postings it would keep; on a phone they scroll sideways. From the keyboard they are one stop: Tab reaches
+them, the arrows move among them.
 
 **A card** has three bands, always in the same order (#248). First what decides: the title (two lines at most; the
 whole of it is in «Dettagli»), its age, then on a line of its own **one status tag**, the one that stops you first:
@@ -249,7 +249,7 @@ the job is for and who hires, the agency or the business itself: a temp agency h
 headhunter's client hires you directly, and the Albo snapshot doesn't say which kind it is («Dettagli» says it too);
 «tramite Atlas» for another publisher (a job site). A staffing agency of the known ones (or calling itself «agenzia
 per il lavoro» or «ApL») that signs the posting is never taken for the employer, even when the AI reads it so: it
-reads «Azienda non indicata · tramite l'agenzia …», isn't counted by «Nome dell'azienda», its office and website
+reads «Azienda non indicata · tramite l'agenzia …», isn't counted by «Nome azienda», its office and website
 aren't looked up as the employer's, and the AI judges the posting as any agency's. The exception is the agency's own
 staff: a title such as «Recruiter», «Consulente di filiale», «Selezionatore/trice del personale» or «Stage in ricerca
 e selezione» names the agency as the employer (not «Selezione personale per nuova apertura - Addetti/e vendita» or

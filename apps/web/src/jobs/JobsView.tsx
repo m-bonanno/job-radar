@@ -7,8 +7,8 @@ import { Segmented } from '../components/Segmented.tsx';
 import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, listHeadline, noAiText, placeOf, quickCounts, sortFor, stagesText,
-  summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filters, type ListItem, type Sort,
+  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, listHeadline, noAiText, placeOf, quickCounts, revealed,
+  sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filtered, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
@@ -64,7 +64,7 @@ export function JobsView(props: {
   // «Punteggio» means nothing without an AI: the nearest first with a home, else the newest (another order chosen stays)
   const sort = sortFor(filters.sort, noAi, Boolean(profile.home));
   const [sentOnly, setSentOnly] = useState(false);
-  // «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», the stars: on in every list, like the filters
+  // «Indirizzo preciso», «Nome azienda», «Stipendio indicato», the stars: on in every list, like the filters
   const [quick, setQuick] = useState<readonly QuickFilter[]>([]);
   const current: Bucket = view === 'archive' ? archive : view;
   // Jobs found since the last visit to this profile's list are shown first, marked as new. A tab left
@@ -228,10 +228,11 @@ export function JobsView(props: {
   // The archive's jobs in the server's order, without the ones just moved to another list
   const archivedList = useMemo(() => archived.matches.filter((m) => bucket(m, now) === current), [archived.matches, current, now]);
   const { list, pending, fresh } = own ?? { list: archivedList, pending: [], fresh: 0 };
-  // «Da vedere» before anything is searched or narrowed: its title and the line under it stay still while the list below changes
-  const { list: all, hiddenByScore, hiddenFluff } = useMemo(
-    () => filterMatches(matches, { bucket: 'inbox', query: '', since: null, ...unnarrowed(filters), noAi, keep: kept, now }), [matches, filters, noAi, kept, now],
-  );
+  // «Da vedere» before anything is searched or narrowed: its title and the line under it stay still while the list below
+  // changes. The title counts as the header does, without what only stays because it was opened in this visit
+  const whole = useMemo<Filters>(() => ({ bucket: 'inbox', query: '', since: null, ...unnarrowed(filters), noAi, now }), [filters, noAi, now]);
+  const shown = useMemo(() => filterMatches(matches, whole).list.length, [matches, whole]);
+  const all = useMemo(() => filterMatches(matches, { ...whole, keep: kept }), [matches, whole, kept]);
   const sentLeft = useMemo(
     () => (ownFilters && current === 'inbox' ? filterMatches(matches, { ...ownFilters, sentOnly: true }).list.length : 0), [matches, ownFilters, current],
   );
@@ -316,24 +317,27 @@ export function JobsView(props: {
   // What the default filters hide, shown on request (the «Filtri» badge then counts what was changed)
   const showLow = () => refilter((f) => ({ ...f, minScore: 0 }));
   const showFluff = () => refilter((f) => ({ ...f, hideFluff: false }));
-  const showHidden = () => refilter((f) => ({ ...f, minScore: 0, hideFluff: false }));
+  const showHidden = (h: Filtered) => refilter((f) => revealed(f, h));
   // The archive that doesn't answer says so, whatever is chosen
   const failed = inArchive && archived.failed;
+  // The archive's numbers are known once the server answers for the filters in use
+  const known = !loading && !failed && (!inArchive || archived.upToDate);
   // Nothing in the list and no filter chosen here: the empty state says what Job Radar is doing, and what is hidden
-  const empty = !loading && !failed && !narrowed && list.length === 0 && pending.length === 0;
+  const empty = known && !narrowed && list.length === 0 && pending.length === 0;
   // What the filters chosen here leave of the list, and how many more they would find among the hidden ones
-  const found = narrowed && !loading && !failed ? (inArchive ? archived.total : list.length) : null;
-  const missed = found === null || !own ? 0 : own.hiddenByScore + own.hiddenFluff;
+  const found = known && narrowed ? (inArchive ? archived.total : list.length) : null;
+  const missed = found === null || !own ? 0 : hiddenOf(own);
   const counts = tabCounts(matches, followUpDays, now);
 
   // The line under the title: who the postings are for, what is new and what is hidden (at the top rather than after the
   // whole list, #248); the applications by stage
   const line: ReactNode[] = [];
-  if (view === 'inbox' && props.loaded && !empty) {
+  if (view === 'inbox' && props.loaded && all.list.length + all.pending.length > 0) {
     // On a narrow screen the header is enough: it names the profile when there is more than one
-    if (roomy && all.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
+    if (roomy && all.list.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
     if (summary.today > 0) line.push(arrivedText(summary.today));
-    if (hiddenByScore + hiddenFluff > 0) {
+    if (hiddenOf(all) > 0) {
+      const { hiddenByScore, hiddenFluff, hiddenBoth } = all;
       const fluff = plural(hiddenFluff, 'poco affidabile', 'poco affidabili');
       const show = roomy ? 'mostra anche' : 'mostra';
       line.push(
@@ -348,6 +352,10 @@ export function JobsView(props: {
             <button type="button" className="link" aria-label={`${show} ${fluff}`} title={`Affidabilità sotto ${TRUST_MIN} su 100`} onClick={showFluff}>
               {hiddenByScore > 0 ? fluff : `${show} ${fluff}`}
             </button>
+          )}
+          {/* Under both filters: taking off one alone would add nothing */}
+          {hiddenByScore + hiddenFluff === 0 && (
+            <button type="button" className="link" onClick={() => showHidden(all)}>{show} {plural(hiddenBoth, 'nascosto', 'nascosti')}</button>
           )}
         </>,
       );
@@ -365,10 +373,11 @@ export function JobsView(props: {
 
   return (
     <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur}>
-      <div className="masthead">
-        <div className="masthead-text">
+      <div className={`masthead${inArchive ? ' in-archive' : ''}`}>
+        {/* «Archivio» has no numbers of its own: on a narrow screen, where the header says its name, no room taken */}
+        <div className={inArchive && !roomy ? 'sr-only' : 'masthead-text'}>
           <Title size="5" lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
-            {props.loaded ? listHeadline(view, { shown: all.length, great: noAi ? 0 : summary.great, ...counts }, !roomy) : listLabel(view)}
+            {props.loaded ? listHeadline(view, { shown, great: summary.great, ...counts }, !roomy) : listLabel(view)}
           </Title>
           {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
           {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
@@ -403,8 +412,8 @@ export function JobsView(props: {
         <span role="status">
           {found !== null && `${found > 0 ? plural(found, 'annuncio', 'annunci') : `Nessun annuncio${pending.length > 0 ? ' già valutato' : ''}`} con questi filtri`}
         </span>
-        {missed > 0 && <span><button type="button" className="link" onClick={showHidden}>mostra anche {plural(missed, 'nascosto', 'nascosti')}</button></span>}
-        {found !== null && <span><button type="button" className="link" onClick={clearFilters}>Togli i filtri</button></span>}
+        {missed > 0 && <span><button type="button" className="link" onClick={() => showHidden(own!)}>mostra anche {plural(missed, 'nascosto', 'nascosti')}</button></span>}
+        {narrowed && !loading && !failed && <span><button type="button" className="link" onClick={clearFilters}>Togli i filtri</button></span>}
       </p>
       {failed && (
         <div className="empty" role="alert">
@@ -423,7 +432,7 @@ export function JobsView(props: {
           <img src="/icon.svg" alt="" />
           {current === 'inbox'
             ? <EmptyInbox activity={props.activity} manage={props.manage ?? false} go={props.go}
-              hidden={{ score: hiddenByScore, fluff: hiddenFluff }} onShow={showHidden} />
+              hidden={{ score: all.hiddenByScore + all.hiddenBoth, fluff: all.hiddenFluff }} onShow={() => showHidden(all)} />
             : <p>{EMPTY[current]}</p>}
         </div>
       )}
