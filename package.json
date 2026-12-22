@@ -35,5 +35,11 @@
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "husky": "^9.1.7",
     "semantic-release": "^25.0.9"
+  },
+  "overrides": {
+    "cheerio": {
+      "parse5": "^8.1.1",
+      "css-what": "^8.1.0"
+    }
   }
 }
