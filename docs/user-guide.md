@@ -77,13 +77,14 @@ what Job Radar needs, one thing a screen («Primi passi · Passo 1 di 5»): «Il
 valuta gli annunci» (the AI model: «Scarica il consigliato» first, the others folded; its download says about how
 long it still takes and goes on by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e
 voti), «Dove cercare gli annunci» (which sources are on, with the way to Impostazioni → Fonti degli annunci; these two
-only for whoever manages Job Radar), «Casa» (the home address, looked up once) and «Gli annunci sul telefono» (Telegram:
-the link to the chat with the bot, or the bot to create first in Impostazioni). The way on reads «Salta per ora» while a
-step isn't done, «Avanti» once it is (an address typed and not saved yet is saved first), and «Chiudi» leaves the
-guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI e voti), a line at its top, «Stai
-seguendo i primi passi», has «Torna ai primi passi». The last screen says what is still missing («Manca ancora un
-passo», «Mancano ancora 2 passi», or «Tutto pronto»), counts the steps done as the box does, and lists them, each
-reopening its screen. The box above the postings opens the guide again, at the next step.
+only for whoever manages Job Radar), «Casa» (the home address, looked up once; or, behind «Hai le coordinate?
+Incollale qui», the home's coordinates, with the address optional and nothing looked up) and «Gli annunci sul
+telefono» (Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). The way on reads
+«Salta per ora» while a step isn't done, «Avanti» once it is (an address or coordinates typed and not saved yet are
+saved first), and «Chiudi» leaves the guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI
+e voti), a line at its top, «Stai seguendo i primi passi», has «Torna ai primi passi». The last screen says what is
+still missing («Manca ancora un passo», «Mancano ancora 2 passi», or «Tutto pronto»), counts the steps done as the box
+does, and lists them, each reopening its screen. The box above the postings opens the guide again, at the next step.
 
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
@@ -488,8 +489,9 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   a few hundred metres off. A home found before Job Radar kept the precision gets a note too («Non si sa se casa è
   stata trovata al numero civico»). «Correggi il punto di casa» places the home exactly, with «Usa la mia posizione
   attuale» (from home, on a phone: browsers offer it only on HTTPS or on the computer itself) or with coordinates
-  pasted from a maps app (on Google Maps, a long press on the house shows them). The point stays until the address
-  changes, and the distances follow it in a few minutes.
+  pasted from a maps app (on Google Maps, a long press on the house shows them). A home given only by its coordinates
+  shows them in place of the address. The point stays until the address changes, and the distances follow it in a few
+  minutes.
 - **Zone di lavoro** (in «Dove»): «Città o paese dove cercare lavoro», the town the sites search around, which can be
   changed (a mistyped town no longer means a new profile): once saved the search starts there, the new town is an
   accepted zone, and its districts and nearby towns are looked up on OpenStreetMap; the zones accepted before stay,

@@ -119,6 +119,9 @@ describe('«Primi passi»', () => {
     assert.equal($('h2').text(), 'Casa');
     assert.equal($('input[autocomplete=street-address]').length, 1);
     assert.ok($('button[type=submit]').is('[disabled], [aria-disabled=true]'), 'nothing to save yet');
+    // The coordinates are behind a link: the address stays the default (#286)
+    assert.equal($('button[aria-expanded=false]').text(), 'Hai le coordinate? Incollale qui');
+    assert.equal($('form input').length, 1);
     const found = await screen('home', { p: profile({ home: { address: 'Via Roma 1, Rho', lat: 45.5, lon: 9.0, found: 'Via Roma, Rho' } }) });
     assert.equal(found('.home-status.ok').text(), 'Trovato: Via Roma, Rho');
     assert.deepEqual(homeText({ address: 'Via Inventata 99' }), { ok: false, text: 'Indirizzo non trovato: controlla via e numero civico' });

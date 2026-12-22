@@ -31,9 +31,10 @@ export interface ApiRoutes {
   'DELETE /api/profiles/:id': { reply: { ok: true } };
   /**
    * The home's exact point, placed by the person (their phone's position or pasted coordinates) instead of the one
-   * the address lookup found; movedMeters: how far it moved (null: there was none)
+   * the address lookup found; movedMeters: how far it moved (null: there was none). address: a new home address saved
+   * with it, not looked up; with no address at all, the coordinates stand for it
    */
-  'PUT /api/profiles/:id/home-point': { body: { lat: number; lon: number }; reply: { profile: Profile; movedMeters: number | null } };
+  'PUT /api/profiles/:id/home-point': { body: { lat: number; lon: number; address?: string }; reply: { profile: Profile; movedMeters: number | null } };
   /** A link that makes a private chat with the bot this profile's (one use, valid for an hour) */
   'POST /api/profiles/:id/telegram-link': { reply: { url: string; expiresAt: string } };
   /** A PDF CV as base64; chars: how many characters of text were read from it */

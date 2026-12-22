@@ -42,9 +42,10 @@ page in the same pull request.
   after that the address and its coordinates stay in the profile on the computer (and in its copies, `data/backups`),
   nothing more is sent, and distances and routes are computed here. Saving the profile again with the same address
   sends nothing; an address the lookup couldn't place is tried again only when Job Radar starts. A point placed
-  by hand («Correggi il punto di casa»: the device's position or pasted coordinates) goes from the browser to this
-  computer only, and replaces the lookup's point without a new lookup. A route's «Apri in Google Maps» button opens
-  Google Maps in the browser with home and destination: only if you press it.
+  by hand («Correggi il punto di casa»: the device's position or pasted coordinates; or the coordinates pasted in the
+  «Casa» step of «Primi passi», where the address is optional) goes from the browser to this computer only, and
+  replaces the lookup's point without a new lookup; an address given with it isn't looked up either. A route's «Apri
+  in Google Maps» button opens Google Maps in the browser with home and destination: only if you press it.
 - **«Posizione sbagliata?» reports** stay in the database on the computer: what is wrong, the right address and the
   note if given, copies of the posting's title, company and town and of the workplace, km and bus time used, and how
   the home was placed (never where). They are for whoever manages Job Radar (Stato), with sign-in at home too, and
@@ -117,8 +118,8 @@ page in the same pull request.
   full messages add those and the reasons written by the AI, which mention the name and the experience in the CV.
   The technical warnings («Avvisi tecnici») say which source or service isn't working, nothing about the person.
   «Preparati al colloquio» → «Manda su Telegram» (only when pressed) sends that sheet: the posting, the day and time
-  written, a map link from the home address to the workplace, what to bring and the questions with their notes
-  from the CV.
+  written, a map link from the home address (or the coordinates given in its place) to the workplace, what to bring
+  and the questions with their notes from the CV.
   When a bot token is saved, Job Radar asks Telegram who the bot is (`getMe`, with that token alone): a token
   Telegram turns down isn't saved, and Impostazioni names the bot. Every 15 minutes it asks again, and then also
   whether the bot still reaches each chat in use (`getChat` with each chat's id, which Telegram already knows: the

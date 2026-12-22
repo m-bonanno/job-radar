@@ -86,6 +86,7 @@ export interface Profile {
    * profile file: distances to jobs are computed locally, never sent anywhere.
    */
   home?: {
+    /** As typed; the coordinates ("45.46420, 9.19000") when the person gave only those (`pinHome` in geo.ts) */
     address: string;
     lat?: number;
     lon?: number;

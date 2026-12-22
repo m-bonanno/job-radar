@@ -4,6 +4,7 @@ import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
 import { throttle } from './sources/http.ts';
 import type { HomePrecision, Profile } from './types.ts';
 import { log } from './log.ts';
+import { parseCoords } from '../../../shared/rules.ts';
 
 // Positions from OpenStreetMap (Nominatim) and straight-line distances.
 // Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request/second, an identifying
@@ -207,6 +208,12 @@ export async function locateHome(profile: Profile, before: Profile | undefined):
     }
     return undefined;
   }
+  // Coordinates typed as the address are the point itself: never sent to OpenStreetMap
+  const typed = parseCoords(home.address);
+  if (typeof typed !== 'string') {
+    pinHome(profile, typed);
+    return undefined;
+  }
   try {
     const place = await geocodeAddress(home.address);
     if (!place) return HOME_NOT_FOUND;
@@ -223,12 +230,13 @@ export async function locateHome(profile: Profile, before: Profile | undefined):
 
 /**
  * The person placed their home's point themselves (their phone's position, or coordinates they pasted): it replaces
- * what the lookup found, and nothing is looked up. Returns how many metres the point moved (null: there was none).
+ * what the lookup found, and nothing is looked up. Without an address the coordinates stand for it, and follow the
+ * point when it moves. Returns how many metres the point moved (null: there was none).
  */
-export function pinHome(profile: Profile, at: Coords): number | null {
-  const home = profile.home;
-  if (!home) throw new Error('no home address');
+export function pinHome(profile: Profile, at: Coords, address = profile.home?.address): number | null {
   const was = homeCoords(profile);
+  const home = (profile.home ??= { address: '' });
+  home.address = address && typeof parseCoords(address) === 'string' ? address : `${at.lat.toFixed(5)}, ${at.lon.toFixed(5)}`;
   home.lat = at.lat;
   home.lon = at.lon;
   home.pinned = true;

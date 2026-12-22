@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Textfield } from '@viraui/react';
-import { isPrivateChat, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
+import { isPrivateChat, parseCoords, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -14,6 +14,7 @@ import { missingText, progressText, SETUP_TITLE, type Step } from '../lib/onboar
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
+import { CoordsField } from './HomePoint.tsx';
 import { TelegramLink } from './TelegramLink.tsx';
 
 /**
@@ -109,30 +110,45 @@ export function FirstSteps(props: {
 }
 
 /**
- * The home address: saved alone, looked up once on OpenStreetMap, and whether it was found. An address typed and not
- * saved is saved by the guide's «Avanti» too (flush), so it isn't lost
+ * The home address: saved alone, looked up once on OpenStreetMap, and whether it was found; or the home's coordinates,
+ * the address then optional and nothing looked up (#286). What is typed and not saved is saved by the guide's «Avanti»
+ * too (flush), so it isn't lost
  */
 function HomeStep({ profile, onSaved, flush, onPending }: {
   profile: Profile; onSaved: (p: Profile) => void; flush: { current: (() => Promise<boolean>) | null };
-  /** An address typed and not saved yet: the guide's «Avanti» saves it, so it doesn't read «Salta per ora» */
+  /** An address or coordinates typed and not saved yet: the guide's «Avanti» saves them, so it doesn't read «Salta per ora» */
   onPending: (pending: boolean) => void;
 }) {
   const [address, setAddress] = useState(profile.home?.address ?? '');
+  // The coordinates pasted; undefined while their field is closed
+  const [coords, setCoords] = useState<string>();
   const [warning, setWarning] = useState<string>();
   const save = useAction();
   const saved = profile.home?.address ?? '';
   const found = address.trim() === saved ? homeText(profile.home, warning) : null;
-  const typed = address.trim() !== '' && address.trim() !== saved;
+  const point = coords?.trim();
+  const typed = Boolean(point) || (address.trim() !== '' && address.trim() !== saved);
   useEffect(() => {
     onPending(typed);
     return () => onPending(false);
   }, [typed]);
-  // Resolves true when saved and found (or nothing new to save); false when saving failed or the address wasn't found:
+  // Resolves true when saved and found (or nothing new to save); false when saving failed (coordinates that can't be
+  // read too) or the address wasn't found:
   // the guide stays on this screen once, so its message is seen (a second «Avanti» goes on)
   const store = (): Promise<boolean> => {
-    if (!address.trim() || address.trim() === saved) return Promise.resolve(true);
+    if (!typed) return Promise.resolve(true);
     let ok = false;
     return save.run(async () => {
+      if (point) {
+        const at = parseCoords(point);
+        if (typeof at === 'string') throw new Error(at);
+        const { profile: pinned } = await api.pinHome(profile.id, at, address.trim() || undefined);
+        setAddress(pinned.home?.address ?? '');
+        setCoords(undefined);
+        onSaved(pinned);
+        ok = true;
+        return;
+      }
       const { searchStarted, skipped, homeWarning, ...updated } = await api.saveProfile({ ...profile, home: { address: address.trim() } });
       setWarning(homeWarning);
       onSaved(updated);
@@ -152,14 +168,29 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
       void store();
     }}>
       <label className="field">
-        <span>Indirizzo di casa</span>
+        <span>Indirizzo di casa{coords !== undefined && ' (facoltativo)'}</span>
         <Textfield type="text" value={address} maxLength={LIMITS.homeAddress} autoComplete="street-address"
           placeholder="Via Roma 12, 20121 Milano" onValueChange={setAddress} fullWidth />
         {found && <small className={`home-status ${found.ok ? 'ok' : 'bad'}`}>{found.text}</small>}
       </label>
+      <div className="home-point">
+        <button type="button" className="link" aria-expanded={coords !== undefined}
+          onClick={() => {
+            save.clear();
+            setCoords(coords === undefined ? '' : undefined);
+          }}>
+          {coords === undefined ? 'Hai le coordinate? Incollale qui' : "Usa solo l'indirizzo"}
+        </button>
+        {coords !== undefined && (
+          <div className="stack home-point-panel">
+            <CoordsField label="Coordinate di casa" value={coords} onChange={setCoords} />
+            <small className="hint">Con le coordinate non viene cercato niente su OpenStreetMap: il punto resta su questo computer.</small>
+          </div>
+        )}
+      </div>
       <div>
-        <Button type="submit" variant="secondary" disabled={save.busy || !address.trim() || address.trim() === saved}>
-          {save.busy ? 'Cerco…' : "Salva l'indirizzo"}
+        <Button type="submit" variant="secondary" disabled={save.busy || !typed}>
+          {save.busy ? (point ? 'Salvo…' : 'Cerco…') : point ? 'Salva il punto' : "Salva l'indirizzo"}
         </Button>
       </div>
       <StatusText msg={save.msg} />

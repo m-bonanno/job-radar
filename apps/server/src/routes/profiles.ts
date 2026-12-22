@@ -3,7 +3,7 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { cleanCv } from '../../../../shared/cv.ts';
 import { requirementInfo, requirementsOf } from '../../../../shared/requirements.ts';
 import { cvDocFromCv } from '../cvDoc.ts';
-import { checkCoords, CV_MAX_BYTES } from '../../../../shared/rules.ts';
+import { checkCoords, CV_MAX_BYTES, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
 import { cvDocOf, deleteProfileData, getSetting, saveCvDoc, resetMatches, setOwner, setSetting } from '../db.ts';
@@ -88,7 +88,8 @@ export function profileRoutes(app: FastifyInstance): void {
     // A new search town (Profilo → Dove): accepted as a zone, and the area's name follows. The search below starts
     // there, and its districts and nearby towns are looked up when Profilo asks for them (GET /api/areas)
     moveTown(before.location, profile.location);
-    // Coordinates never come from the client: kept for the same address, else looked up again
+    // The client's lat and lon are ignored: kept for the same address, else looked up again (coordinates typed as the
+    // address are the point)
     const homeWarning = await locateHome(profile, before);
     saveProfile(profile);
     const homeKey = (p: Profile) => JSON.stringify(p.home ?? null);
@@ -119,15 +120,17 @@ export function profileRoutes(app: FastifyInstance): void {
   });
 
   // The home's exact point, placed by the person: it replaces the lookup's, and the distances follow. It goes from the
-  // browser to this computer only; nothing is looked up.
+  // browser to this computer only; nothing is looked up, nor a new address that comes with it.
   app.put<ServerRoute<'PUT /api/profiles/:id/home-point'>>('/api/profiles/:id/home-point', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    if (!profile.home) return reply.code(400).send({ error: "Scrivi prima l'indirizzo di casa e salva" });
-    const { lat, lon } = req.body ?? {};
+    const { lat, lon, address } = req.body ?? {};
+    if (address !== undefined && (typeof address !== 'string' || address.length > PROFILE_LIMITS.homeAddress)) {
+      return reply.code(400).send({ error: `Indirizzo di casa: al massimo ${PROFILE_LIMITS.homeAddress} caratteri` });
+    }
     const at = typeof lat === 'number' && typeof lon === 'number' ? checkCoords(lat, lon) : 'Coordinate mancanti';
     if (typeof at === 'string') return reply.code(400).send({ error: at });
-    const movedMeters = pinHome(profile, at);
+    const movedMeters = pinHome(profile, at, address?.trim() || undefined);
     saveProfile(profile);
     log(`[geo] home point placed by hand for a profile (moved ${movedMeters ?? '-'} m)`);
     void recomputeDistances(profile);

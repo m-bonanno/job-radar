@@ -109,14 +109,10 @@ describe('a point the person places themselves', () => {
 });
 
 describe('PUT /api/profiles/:id/home-point', () => {
-  it('needs a home address, a point in Italy, and then keeps it through the profile\'s saves', async () => {
+  it('needs a point in Italy, and then keeps it through the profile\'s saves', async () => {
     const created = await call('POST', '/api/profiles', { name: 'Sam Prova', town: 'Rho', queries: ['segretario'] });
     assert.equal(created.statusCode, 200);
     const profile = created.json<Profile>();
-
-    const noHome = await call('PUT', `/api/profiles/${profile.id}/home-point`, { lat: 45.53, lon: 9.04 });
-    assert.equal(noHome.statusCode, 400);
-    assert.match(noHome.json<{ error: string }>().error, /indirizzo di casa/);
 
     // The lookup can't run here: the address is saved without a point
     const withHome = await call('PUT', `/api/profiles/${profile.id}`, { ...profile, home: { address: 'Via Roma 1, Rho' } });
@@ -138,6 +134,39 @@ describe('PUT /api/profiles/:id/home-point', () => {
     const again = await call('PUT', `/api/profiles/${profile.id}`, { ...reply.profile, home: { address: 'Via Roma 1, Rho', lat: 1, lon: 1 } });
     assert.equal(again.statusCode, 200);
     assert.deepEqual(again.json<Profile>().home, { address: 'Via Roma 1, Rho', lat: 45.53, lon: 9.04, pinned: true });
+  });
+});
+
+describe('the home from its coordinates alone (#286)', () => {
+  const homeOf = async (id: string) => (await call('GET', '/api/profiles')).json<Profile[]>().find((p) => p.id === id)?.home;
+
+  it('needs no address, keeps the point as it is and asks OpenStreetMap nothing', async () => {
+    const { id } = (await call('POST', '/api/profiles', { name: 'Robin Prova', town: 'Rho', queries: ['segretario'] })).json<Profile>();
+    const put = (body: object) => call('PUT', `/api/profiles/${id}/home-point`, body);
+    const before = asked.length;
+
+    const alone = await put({ lat: 45.531234, lon: 9.041 });
+    assert.equal(alone.statusCode, 200);
+    // With no address the coordinates stand for it
+    assert.deepEqual(await homeOf(id), { address: '45.53123, 9.04100', lat: 45.531234, lon: 9.041, pinned: true });
+
+    // Moved: the coordinates that stand for the address follow
+    await put({ lat: 45.54, lon: 9.05 });
+    assert.deepEqual(await homeOf(id), { address: '45.54000, 9.05000', lat: 45.54, lon: 9.05, pinned: true });
+
+    // An address given with the point is saved, not looked up
+    await put({ lat: 45.55, lon: 9.06, address: ' Via Nuova 3, Rho ' });
+    assert.deepEqual(await homeOf(id), { address: 'Via Nuova 3, Rho', lat: 45.55, lon: 9.06, pinned: true });
+    assert.equal((await put({ lat: 45.55, lon: 9.06, address: 'x'.repeat(201) })).statusCode, 400);
+    assert.equal((await put({ lat: 45.55, lon: 9.06, address: 5 })).statusCode, 400);
+
+    // Coordinates typed as the address in Profilo are the point too
+    const profile = (await call('GET', '/api/profiles')).json<Profile[]>().find((p) => p.id === id)!;
+    const typed = await call('PUT', `/api/profiles/${id}`, { ...profile, home: { address: '45.56, 9.07' } });
+    assert.equal(typed.statusCode, 200);
+    assert.deepEqual(await homeOf(id), { address: '45.56000, 9.07000', lat: 45.56, lon: 9.07, pinned: true });
+
+    assert.deepEqual(asked.slice(before).filter((url) => /nominatim|openstreetmap/.test(url) && /Nuova|45\.|9\.0/.test(url)), []);
   });
 });
 
