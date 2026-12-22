@@ -21,7 +21,7 @@ sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages,
 
 - Node 24 runs the TypeScript server directly (type stripping, no build); Fastify, `node:sqlite`. Only erasable
   TypeScript syntax: no enums, namespaces or parameter properties.
-- Web UI: React + Vite, plain CSS with tokens (ViraUI's controls in Impostazioni and Profilo, below), live updates over Server-Sent Events.
+- Web UI: React + Vite, plain CSS with tokens (ViraUI's controls in some pages, below), live updates over Server-Sent Events.
 - `shared/` holds the types and rules both apps use (labels, thresholds, pay estimates), imported by relative path.
 - Everything runs on the user's computer; what leaves it is listed in [Privacy](privacy.md).
 
@@ -202,9 +202,9 @@ stubs the browser global it needs, and `tsx-loader.ts` renders a component to HT
 
 ### ViraUI
 
-Impostazioni and Profilo take their switches, checkboxes, radios and text fields from [ViraUI](https://docs.viraui.dev)
-(`@viraui/react`, on Base UI), a pilot (#289). It is an npm dependency only, at an exact version: it is proprietary, not
-MIT, so nothing of its source or specs is copied here.
+Impostazioni, Profilo, the sign-in screen, the account menu and the bell take their switches, checkboxes, radios and
+text fields from [ViraUI](https://docs.viraui.dev) (`@viraui/react`, on Base UI), a pilot (#289). It is an npm
+dependency only, at an exact version: it is proprietary, not MIT, so nothing of its source or specs is copied here.
 
 - **Layers** (`index.css`, the page's first import): ViraUI's reset, then the app's CSS, then ViraUI's components, then
   the few overrides. `boundary.css` keeps the two apart: the reset is undone on the app's elements, and the app's
@@ -212,7 +212,7 @@ MIT, so nothing of its source or specs is copied here.
 - **Theme** (`viraui-theme.css`): ViraUI's tokens, each read from `tokens.css`; no colour is written twice.
 - **Light and dark**: ViraUI reads `data-mode` on `<html>`, always `light` or `dark`. `lib/theme.ts` writes it before the
   first paint and again when the system changes under «Automatico».
-- **Switch or checkbox**: a `Switch` acts at once (Impostazioni); a choice that waits for «Salva» (Profilo) is a
+- **Switch or checkbox**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva» (Profilo) is a
   `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after it).
 - **Not ViraUI's**, because the app's own do more: buttons, selects (the phone's own picker), sliders («ogni 6 ore»
   read aloud), the theme's toggle, dialogs, progress bars, long texts (the types of ViraUI's `Textarea` don't give the

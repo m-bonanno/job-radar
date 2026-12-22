@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Textfield } from '@viraui/react';
 import { api, type AuthState, type Person } from '../api.ts';
 import { afterPick, firstStep, PIN_FIELD, typedPin, type SignInStep } from '../lib/auth.ts';
 import { WindowControls } from '../components/WindowControls.tsx';
@@ -78,11 +79,11 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             </p>
             <label className="field">
               <span>Il tuo nome</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" required autoFocus />
+              <Textfield value={name} onValueChange={setName} autoComplete="given-name" required autoFocus />
             </label>
             <label className="field">
               <span>PIN (facoltativo)</span>
-              <input {...PIN_FIELD} value={pin} onChange={(e) => setPin(e.target.value)} />
+              <Textfield {...PIN_FIELD} value={pin} onValueChange={setPin} />
               <small className="hint">
                 Da 4 a 8 cifre: senza PIN chiunque usi questo computer può entrare come te. Per entrare dal telefono serve.
               </small>
@@ -121,7 +122,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             </p>
             <label className="field">
               <span>Password</span>
-              <input ref={passwordField} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+              <Textfield ref={passwordField} type="password" value={password} onValueChange={setPassword}
                 autoComplete="current-password" required autoFocus {...invalid} />
             </label>
             {errorText}
@@ -147,7 +148,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             <h2>{step.person.name}</h2>
             <label className="field">
               <span>PIN</span>
-              <input {...PIN_FIELD} ref={pinField} value={pin} onChange={(e) => setPin(e.target.value)} required autoFocus {...invalid} />
+              <Textfield {...PIN_FIELD} ref={pinField} value={pin} onValueChange={setPin} required autoFocus {...invalid} />
             </label>
             {errorText}
             <div className="add-row">

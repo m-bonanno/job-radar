@@ -1,3 +1,4 @@
+import { Switch } from '@viraui/react';
 import type { NotificationList, Profile } from '../api.ts';
 import type { SystemNotifications } from '../hooks/useSystemNotifications.ts';
 import { bellBadge, bellLabel, emptyText, notificationGo, rowNote, type NotificationGo } from '../lib/notifications.ts';
@@ -55,11 +56,8 @@ export function NotificationsBell(props: {
             </ul>
           )}
           <div className="bell-foot">
-            <label className="check">
-              <input type="checkbox" checked={system.on && system.usable} disabled={!system.usable} aria-describedby="bell-system-note"
-                onChange={(e) => system.turn(e.target.checked)} />
-              Notifiche sul computer
-            </label>
+            <Switch size="m" label="Notifiche sul computer" checked={system.on && system.usable} disabled={!system.usable}
+              aria-describedby="bell-system-note" onCheckedChange={system.turn} />
             <p className="muted small" id="bell-system-note">{system.note}</p>
           </div>
         </div>
