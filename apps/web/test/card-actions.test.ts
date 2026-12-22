@@ -38,6 +38,7 @@ describe('the buttons on a card', () => {
     for (const score of [92, 60, 30]) {
       const $ = await render('CardActions', { m: match({ score }) });
       assert.deepEqual([$('a.open').length, $('a.open').attr('data-variant')], [1, 'secondary'], String(score));
+      assert.equal($('button[data-variant=flat]').length, 2, '«Salva» and «Non mi interessa» stay quiet');
     }
   });
 

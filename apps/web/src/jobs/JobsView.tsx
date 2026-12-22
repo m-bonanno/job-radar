@@ -375,17 +375,21 @@ export function JobsView(props: {
           {hiddenByScore > 0 && (
             <>
               {' · '}
-              <span title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`}>
-                {plural(hiddenByScore, 'meno adatto nascosto', 'meno adatti nascosti')}
-              </span>{' '}
-              (<button type="button" className="link" onClick={showLow}>mostra</button>)
+              <span className="part">
+                <span title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`}>
+                  {plural(hiddenByScore, 'meno adatto nascosto', 'meno adatti nascosti')}
+                </span>{' '}
+                (<button type="button" className="link" onClick={showLow}>mostra</button>)
+              </span>
             </>
           )}
           {hiddenFluff > 0 && (
             <>
               {' · '}
-              {plural(hiddenFluff, 'poco affidabile nascosto', 'poco affidabili nascosti')}{' '}
-              (<button type="button" className="link" onClick={showFluff}>mostra</button>)
+              <span className="part">
+                {plural(hiddenFluff, 'poco affidabile nascosto', 'poco affidabili nascosti')}{' '}
+                (<button type="button" className="link" onClick={showFluff}>mostra</button>)
+              </span>
             </>
           )}
         </p>

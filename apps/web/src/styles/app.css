@@ -201,7 +201,7 @@ main > .page-note:first-child { margin-top: var(--s5); }
 /* A count (#167), one shape everywhere: the lists' tabs, the quick filters, «Filtri», the words' chips. Neutral;
    .on what you chose (the accent) */
 .count {
-  display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; min-width: 20px;
+  display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.25rem; min-width: calc(1.25rem + 2px);
   text-align: center; white-space: nowrap; border-radius: var(--radius-pill); padding: 0 6px;
   background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
 }
@@ -220,6 +220,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .field select.fit { justify-self: start; max-width: 100%; }
 
 .summary { color: var(--muted); font-size: var(--fs-sm); margin: 0 0 var(--s3); }
+/* A part wraps whole: never «(» at the end of a line and «mostra)» on the next */
+.summary .part { display: inline-block; }
 /* A row of exclusive choices: a framed track as wide as its buttons, also inside a grid (.field) */
 .segmented {
   display: inline-flex; justify-self: start; gap: 2px; padding: 3px;
@@ -606,7 +608,7 @@ html[data-desktop] { --pinned: 0px; }
 .section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(var(--pinned) + var(--s4)); margin-top: var(--s5); }
 .section-index ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .section-index button {
-  display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); background: none;
+  display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); border-radius: 0; background: none;
   color: var(--muted); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
 }
 .section-index button:hover { color: var(--text); background: var(--panel-2); }
@@ -931,7 +933,7 @@ details.danger-zone[open] > summary { color: var(--text); }
 /* «Primi passi» above the jobs: a compact card, the next step's button and the list folded (#159) */
 .getting-started {
   margin: var(--s5) 0 var(--s4); padding: var(--s3) var(--s5) var(--s4); border-radius: var(--radius-lg);
-  border: 1px solid var(--border); border-left: 4px solid var(--amber); background: var(--panel);
+  border: 1px solid var(--border); background: var(--panel);
 }
 .getting-started h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
 .gs-progress { color: var(--muted); font-size: var(--fs-md); font-weight: normal; }
@@ -949,7 +951,6 @@ details.danger-zone[open] > summary { color: var(--text); }
 .gs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
 .getting-started > p { margin: 0 0 var(--s2); }
 /* Only optional steps left: a quieter box */
-.getting-started.later { border-left-color: var(--accent); }
 .getting-started.later .gs-mark { border-color: var(--control-border); }
 /* Just hidden: one line in its place, with «Annulla» */
 .gs-hidden { margin: var(--s5) 0 var(--s4); }
@@ -1147,7 +1148,6 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
   .tabs { margin: 0 calc(-1 * var(--s1)); }
   /* Four tabs, three with a count, on a 390px screen */
   .tab { padding: 6px; gap: 4px; font-size: var(--fs-sm); }
-  .tab .count { min-width: 18px; padding: 0 5px; }
   .section { padding: var(--s4); }
   .commute-panel { padding: var(--s3) var(--s3) var(--s4); }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */

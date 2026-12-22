@@ -66,6 +66,8 @@ describe('the title of a card', () => {
 describe('the small parts every page repeats (#167)', () => {
   it('have one count: the tabs, the quick filters, «Filtri» and the chips alike', () => {
     assert.match(rule('.count'), /border-radius: var\(--radius-pill\)/);
+    // One digit is a circle: as wide as tall, its border included
+    assert.match(rule('.count'), /line-height: 1\.25rem; min-width: calc\(1\.25rem \+ 2px\)/);
     for (const old of ['.tab .count', '.quick-filter .count', '.badge', '.chip-count']) {
       assert.ok(!css.includes(`\n${old} {`), `a shape of its own for ${old}`);
     }
