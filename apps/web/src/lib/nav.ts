@@ -16,7 +16,7 @@ const TABS: readonly Tab[] = ['jobs', 'profile', 'settings', 'status'];
 export const TAB_LABEL: Record<Tab, string> = { jobs: 'Annunci', profile: 'Profilo', settings: 'Impostazioni', status: 'Stato' };
 
 /**
- * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" the page's own tab
+ * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" a part of the page
  * ("#profilo/dove", lib/profileTabs.ts)
  */
 const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };

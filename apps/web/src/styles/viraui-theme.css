@@ -25,6 +25,11 @@
   [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
   /* Options apart enough for a finger: ViraUI trims the space over and under their text */
   [role='radiogroup'][class*='viraui__'] { row-gap: var(--space-m); }
+  /* A finger again: the title of a folded part, and in Profilo the whole row of a choice */
+  @media (pointer: coarse) {
+    [class*='viraui__disclosure-module__Trigger'] { min-block-size: 44px; }
+    .profile [class*='viraui__checkbox-module__Label'] { display: grid; align-content: center; min-block-size: 44px; }
+  }
   /* Off is an empty box, not a grey one that reads as disabled */
   [role='checkbox'][class*='viraui__']:not([data-checked], [data-disabled]) {
     --vui-checkbox-background: var(--panel); --vui-checkbox-border-color: var(--control-border);
@@ -104,6 +109,8 @@
     /* The search keeps the most of its row */
     .toolbar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s2); font-size: var(--fs-sm); }
     .search input[class*='viraui__'] { --vui-basic-input-padding-inline: var(--s1); }
+    /* «Annulla le modifiche» and «Salva» in one row at 320px too: the bar covers less of the page */
+    .savebar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s3); }
   }
   /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
   @media (max-width: 360px) { .masthead-title { font-size: 1.3rem; } }

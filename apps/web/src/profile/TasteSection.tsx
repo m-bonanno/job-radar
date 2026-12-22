@@ -10,6 +10,7 @@ import { useDirty } from '../lib/dirty.ts';
 import { tasteHint } from '../lib/privacyHints.ts';
 import { relearnOptions, SAVES_NOW } from '../lib/profileForm.ts';
 import { agreementView, examplesText, fromLines, isEmptyTaste, NO_TASTE, tasteStatus, toLines } from '../lib/rating.ts';
+import { Columns } from './Columns.tsx';
 
 /** «Quanto l'AI ti capisce»: whether the scores agree with the stars, and whether that got better */
 export function AgreementBox({ view }: { view: ReturnType<typeof agreementView> }) {
@@ -42,7 +43,7 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
   onEvery: (n: number | undefined) => Promise<void>;
   /** Bumped when the ratings or the summary change (live event): read again */
   version: number;
-  /** «Correggi» has edits not saved yet: Profilo marks its tab */
+  /** «Correggi» has edits not saved yet: Profilo's index says so */
   onDirty?: (dirty: boolean) => void;
 }) {
   const cloud = useCloudAi(profileId);
@@ -94,14 +95,16 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
 
       {editing ? (
         <div className="stack">
-          {LISTS.map(({ key, title, hint }) => (
-            <label key={key} className="field">
-              <span>{title}</span>
-              <small className="hint">Una cosa per riga, al massimo {TASTE_LIMITS[key]} ({hint}).</small>
-              <textarea rows={3} value={editing[key]} maxLength={TASTE_LIMITS[key] * (TASTE_LIMITS.length + 1)}
-                onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />
-            </label>
-          ))}
+          <Columns colMinWidth="15rem">
+            {LISTS.map(({ key, title, hint }) => (
+              <label key={key} className="field">
+                <span>{title}</span>
+                <textarea rows={5} value={editing[key]} maxLength={TASTE_LIMITS[key] * (TASTE_LIMITS.length + 1)}
+                  onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />
+                <small className="hint">Una cosa per riga, al massimo {TASTE_LIMITS[key]} ({hint}).</small>
+              </label>
+            ))}
+          </Columns>
           <p className="hint">Quello che scrivi tu resta anche quando l'AI aggiorna il riassunto.</p>
           <div className="add-row">
             <Button variant="primary" disabled={save.busy} onClick={() => save.run(async () => {
@@ -115,14 +118,14 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
       ) : (
         <>
           {!isEmptyTaste(summary) && (
-            <div className="taste-lists">
+            <Columns colMinWidth="12rem">
               {LISTS.filter(({ key }) => summary![key].length > 0).map(({ key, title }) => (
                 <div key={key} className={`taste-list ${key}`}>
                   <h3>{title}</h3>
                   <ul>{summary![key].map((item) => <li key={item}>{item}</li>)}</ul>
                 </div>
               ))}
-            </div>
+            </Columns>
           )}
           {taste && (
             confirmReset ? (

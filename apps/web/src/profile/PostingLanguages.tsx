@@ -25,7 +25,7 @@ export function PostingLanguages(props: {
         dell&apos;inglese»; una semplice menzione passa). Job Radar riconosce solo queste lingue: un annuncio in un&apos;altra
         lingua, in più lingue o troppo corto passa comunque.
       </p>
-      <ul className="presets" aria-label="Lingua degli annunci">
+      <ul className="presets in-row" aria-label="Lingua degli annunci">
         <li>
           <Check checked disabled label={<strong>Italiano</strong>} description="Sempre." />
         </li>

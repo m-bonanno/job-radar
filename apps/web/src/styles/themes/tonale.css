@@ -46,7 +46,6 @@
     .nav-item .icon { box-sizing: content-box; padding: 3px 12px; margin-block: -1px; border-radius: 999px; }
     .nav-item[aria-current] .icon { background: var(--base-3); color: var(--base-7); }
   }
-  .tab[aria-pressed='true'], .tab[aria-current='page'] { color: var(--accent); border-bottom-width: 3px; }
   .quick-filter, .suggestion, .reason-chip { border-radius: 8px; }
   .card, .section:not(.danger-zone) { border-color: transparent; }
   /* The score in a tonal field, its bar the way Material draws progress now: a gap, then what is missing */

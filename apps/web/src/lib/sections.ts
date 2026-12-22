@@ -1,10 +1,10 @@
 // Parts of Profilo, Impostazioni and Stato that other places link to: each is the id of its section, so
-// go(tab, section) opens the page and scrolls to it (see revealSection in reveal.ts). Profilo's sections are in its
-// own tabs (lib/profileTabs.ts): go() opens the one holding the section first. Impostazioni's are a page each.
+// go(tab, section) opens the page and scrolls to it (see revealSection in reveal.ts). Profilo's sections are in the
+// parts of its index (lib/profileTabs.ts): go() opens the one holding the section first. Impostazioni's are a page each.
 
 export type SectionTab = 'profile' | 'settings' | 'status';
 
-/** Profilo's sections, each in one of its tabs */
+/** Profilo's sections, each in a part of its index */
 export type ProfileSectionId =
   // «Dove» is the home («Casa»), «Spostamenti» how one gets to work («Come ti sposti»)
   | 'cerca' | 'escludi' | 'dove' | 'zone' | 'spostamenti' | 'persona' | 'curriculum' | 'il-tuo-cv' | 'cosa-hai' | 'elimina' | 'avvisi' | 'gusti'

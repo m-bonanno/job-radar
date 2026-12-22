@@ -107,19 +107,17 @@
 
 :root {
   /* The layout's fixed sizes (#167): the header's band, the activity strip under it; how wide the header is, with a
-     page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips) and
-     of a row of tabs (Profilo's: a finger's 44px at every width); the pages' bar at the bottom of a phone's screen
-     (shell.css), 0 elsewhere */
+     page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips); the
+     pages' bar at the bottom of a phone's screen (shell.css), 0 elsewhere */
   --header-h: 60px;
   --strip-h: 36px;
   --content-w: 1240px;
   --column-w: 880px;
   --pill-h: 36px;
-  --tab-h: 44px;
   --bottom-bar: 0px;
 
   --s1: 4px;
-  /* Between a field's label, hint and input, and inside a button or a tab (icon and word) */
+  /* Between a field's label, hint and input, and inside a button (icon and word) */
   --s1-5: 6px;
   --s2: 8px;
   --s3: 12px;

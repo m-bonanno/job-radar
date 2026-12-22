@@ -1,4 +1,4 @@
-/* CLASSICO — the first Material, 2014: a coloured bar with the tabs in it, white sheets that cast a shadow, Roboto */
+/* CLASSICO — the first Material, 2014: a coloured bar, white sheets that cast a shadow, Roboto */
 @font-face { font-family: 'Roboto Variable'; font-weight: 100 900; src: url('@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Roboto Variable'; font-weight: 100 900; src: url('@fontsource-variable/roboto/files/roboto-latin-ext-wght-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+100-2FF, U+1E00-1E9F; }
 @scope ([data-theme='classico']) to (:scope :is([data-theme], .cv-page)) {
@@ -36,15 +36,6 @@
   .nav-item[aria-current] { background: none; box-shadow: inset 0 -3px 0 var(--pink); }
   @media (min-width: 761px) { .nav { align-self: stretch; align-items: stretch; } .nav-item { block-size: auto; max-block-size: none; } }
   @media (min-width: 960px) { .nav-item { text-transform: uppercase; letter-spacing: 0.035em; font-size: 0.8125rem; } }
-  /* The bar goes on under the header and holds the page's tabs */
-  .tabs { position: relative; border-bottom: 0; background: var(--header-bg); box-shadow: 0 0 0 100vmax var(--header-bg); clip-path: inset(-60px -100vmax 0); }
-  .tab, .tab:hover { color: #dfe2f6; }
-  .tab:focus-visible { outline-color: #fff; }
-  .tabs .dot.bad { background: #ff8a80; }
-  /* What stands over the tabs is over the bar too: no connection, back to the first steps */
-  .banner, .page-note { position: relative; z-index: 1; }
-  .tab[aria-pressed='true'], .tab[aria-current='page'] { color: #fff; border-bottom: 3px solid var(--pink); }
-  .tabs .count, .tab[aria-pressed='true'] .count:not(.due) { background: rgb(255 255 255 / 0.16); border-color: transparent; color: #fff; }
   .card, .section:not(.danger-zone) { border-color: transparent; box-shadow: var(--shadow); }
   /* The card's actions in capitals, the first in the bar's colour */
   .card-footer :is(button, a)[class*='viraui__button'] { text-transform: uppercase; letter-spacing: 0.035em; font-weight: 500; font-size: 0.8125rem; }
@@ -63,8 +54,6 @@
     :scope:not([data-desktop]) .nav { padding-block: 0; }
     .nav .nav-item { block-size: 56px; max-block-size: none; }
     .nav-item[aria-current] { box-shadow: inset 0 3px 0 var(--pink); }
-    /* Over the colour the tabs spread up under it */
-    .topbar { position: relative; }
     .card > .score { border-bottom: 0; padding-bottom: 0; }
   }
 }

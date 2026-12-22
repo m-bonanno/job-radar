@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, Separator, Textfield } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, DIGEST_NO_AI_MAX, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { channelInUse, SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
+import { Columns } from './Columns.tsx';
+import { Folded } from './Folded.tsx';
 import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
 import { Check } from '../components/Check.tsx';
@@ -76,12 +78,12 @@ export function TelegramSettings(props: {
   const [picking, setPicking] = useState(scoreChoiceOf(notify.minScore) === 'custom');
   const choice: ScoreChoice = picking ? 'custom' : scoreChoiceOf(notify.minScore);
   const ids = { which: useId(), resendWhy: useId() };
-  // A channel of its own or the one of Impostazioni: the channel's part opens unfolded (only at first: what is picked
-  // there afterwards doesn't fold it again under the pointer). Not a private chat: after «Scollega» it stays folded
-  const [channelOpen] = useState(() => channelInUse(notify.chatId, configured));
+  // The channel's part opens unfolded with a channel in use, its own or the one of Impostazioni; after «Scollega» it
+  // stays folded
+  const [hadPrivateChat] = useState(privateChat);
 
   return (
-    <div className="stack">
+    <>
       {!hasToken && (manage ? (
         <p className="muted">
           Telegram non è collegato: il bot si imposta in{' '}
@@ -127,9 +129,8 @@ export function TelegramSettings(props: {
         </div>
       )}
       {hasToken && !privateChat && (
-        // Rarer than the private chat: folded, open when the page opens with a channel in use
-        <details className="disclosure" open={channelOpen || undefined}>
-          <summary>Usa un canale invece della chat privata</summary>
+        // Rarer than the private chat
+        <Folded title="Usa un canale invece della chat privata" open={channelInUse(notify.chatId, configured) && !hadPrivateChat}>
           <label className="field">
             <span>Canale</span>
             <select className="fit" value={typing || (notify.chatId && !known) ? 'other' : notify.chatId ?? ''}
@@ -153,56 +154,58 @@ export function TelegramSettings(props: {
               sceglilo qui.
             </small>
           </label>
-        </details>
+        </Folded>
       )}
       <Check checked={notify.telegram} disabled={!ready} onCheckedChange={(on) => onChange({ ...notify, telegram: on })}
         label={noAi ? 'Invia i nuovi annunci su Telegram' : 'Invia i nuovi annunci adatti su Telegram'} />
       {notify.telegram && (
         <>
-          {!noAi && (
-            <div className="field">
-              <label htmlFor={ids.which}>Quali annunci inviare</label>
-              <select id={ids.which} className="fit" value={choice} onChange={(e) => {
-                const picked = SCORE_CHOICES.find((c) => c.id === e.target.value);
-                setPicking(picked?.id === 'custom');
-                if (picked?.min !== undefined) onChange({ ...notify, minScore: picked.min });
-              }}>
-                {SCORE_CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-              {choice === 'custom' && (
-                <label className="score-pick">
-                  <span>Punteggio <b>{scoreWords(notify.minScore)}</b></span>
-                  {/* Narrower than PROFILE_LIMITS.minScore on purpose: below 40 nearly every posting goes, above 95 nearly none */}
-                  <input type="range" min={40} max={95} step={5} value={notify.minScore}
-                    onChange={(e) => onChange({ ...notify, minScore: Number(e.target.value) })} />
-                </label>
-              )}
-              <small className="hint">Solo gli annunci trovati dopo l&apos;attivazione, mai quelli vecchi.</small>
-            </div>
-          )}
-          <label className="field">
-            <span>Quando</span>
-            <select className="fit" value={notify.digestHour ?? -1} onChange={(e) => {
-              const hour = Number(e.target.value);
-              onChange({ ...notify, digestHour: hour < 0 ? undefined : hour });
-            }}>
-              <option value={-1}>Subito, un messaggio per annuncio</option>
-              {DIGEST_HOURS.map((h) => <option key={h} value={h}>Un riepilogo al giorno, alle {h}:00</option>)}
-            </select>
-            {noAi && notify.digestHour === undefined ? (
-              // Without an AI no posting gets a score, so none goes on its own: only the summary lists them
-              <small className="hint">Senza AI arriva solo il riepilogo del giorno: scegli l&apos;ora qui sopra.</small>
-            ) : (
-              <small className="hint">
-                {noAi
-                  ? `Un solo messaggio con gli annunci nuovi delle ultime 24 ore che rispettano le regole del profilo: senza AI non hanno un punteggio, quindi al massimo ${DIGEST_NO_AI_MAX}, ${home ? 'i più vicini a casa' : 'i più recenti'} prima (anche quando non ce ne sono).`
-                  : notify.digestHour !== undefined
-                    ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
-                    : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`}
-                {' '}{SILENCE_HINT}
-              </small>
+          <Columns>
+            {!noAi && (
+              <div className="field">
+                <label htmlFor={ids.which}>Quali annunci inviare</label>
+                <select id={ids.which} className="fit" value={choice} onChange={(e) => {
+                  const picked = SCORE_CHOICES.find((c) => c.id === e.target.value);
+                  setPicking(picked?.id === 'custom');
+                  if (picked?.min !== undefined) onChange({ ...notify, minScore: picked.min });
+                }}>
+                  {SCORE_CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+                {choice === 'custom' && (
+                  <label className="score-pick">
+                    <span>Punteggio <b>{scoreWords(notify.minScore)}</b></span>
+                    {/* Narrower than PROFILE_LIMITS.minScore on purpose: below 40 nearly every posting goes, above 95 nearly none */}
+                    <input type="range" min={40} max={95} step={5} value={notify.minScore}
+                      onChange={(e) => onChange({ ...notify, minScore: Number(e.target.value) })} />
+                  </label>
+                )}
+                <small className="hint">Solo gli annunci trovati dopo l&apos;attivazione, mai quelli vecchi.</small>
+              </div>
             )}
-          </label>
+            <label className="field">
+              <span>Quando</span>
+              <select className="fit" value={notify.digestHour ?? -1} onChange={(e) => {
+                const hour = Number(e.target.value);
+                onChange({ ...notify, digestHour: hour < 0 ? undefined : hour });
+              }}>
+                <option value={-1}>Subito, un messaggio per annuncio</option>
+                {DIGEST_HOURS.map((h) => <option key={h} value={h}>Un riepilogo al giorno, alle {h}:00</option>)}
+              </select>
+              {noAi && notify.digestHour === undefined ? (
+                // Without an AI no posting gets a score, so none goes on its own: only the summary lists them
+                <small className="hint">Senza AI arriva solo il riepilogo del giorno: scegli l&apos;ora qui sopra.</small>
+              ) : (
+                <small className="hint">
+                  {noAi
+                    ? `Un solo messaggio con gli annunci nuovi delle ultime 24 ore che rispettano le regole del profilo: senza AI non hanno un punteggio, quindi al massimo ${DIGEST_NO_AI_MAX}, ${home ? 'i più vicini a casa' : 'i più recenti'} prima (anche quando non ce ne sono).`
+                    : notify.digestHour !== undefined
+                      ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
+                      : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`}
+                  {' '}{SILENCE_HINT}
+                </small>
+              )}
+            </label>
+          </Columns>
           <div className="field">
             <Check checked={notify.brief ?? false} onCheckedChange={(on) => onChange({ ...notify, brief: on || undefined })}
               label={noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"} />
@@ -226,22 +229,8 @@ export function TelegramSettings(props: {
           {props.note && <p className="hint bad">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</p>}
         </>
       )}
-
-      <label className="field">
-        <span>Promemoria per sollecitare una candidatura senza risposta</span>
-        <select className="fit" value={followUp} onChange={(e) => onChange({ ...notify, followUpDays: Number(e.target.value) })}>
-          <option value={0}>Mai</option>
-          {[5, 7, 10, 14].map((d) => <option key={d} value={d}>Dopo {d} giorni</option>)}
-        </select>
-        <small className="hint">
-          {followUp === 0 ? 'Nessun promemoria.'
-            : `Nella lista Candidature${notify.telegram ? ', e una volta sola anche su Telegram (di giorno)' : ''}.`}
-        </small>
-      </label>
-
       {ready && (
-        <details className="disclosure">
-          <summary>Prova e rinvia</summary>
+        <Folded title="Prova e rinvia">
           <div className="stack">
             <div>
               <Button variant="secondary" disabled={busy} onClick={() => run(async () => {
@@ -270,8 +259,21 @@ export function TelegramSettings(props: {
             </p>}
             <StatusText msg={msg} />
           </div>
-        </details>
+        </Folded>
       )}
-    </div>
+
+      <Separator />
+      <label className="field">
+        <span>Promemoria per sollecitare una candidatura senza risposta</span>
+        <select className="fit" value={followUp} onChange={(e) => onChange({ ...notify, followUpDays: Number(e.target.value) })}>
+          <option value={0}>Mai</option>
+          {[5, 7, 10, 14].map((d) => <option key={d} value={d}>Dopo {d} giorni</option>)}
+        </select>
+        <small className="hint">
+          {followUp === 0 ? 'Nessun promemoria.'
+            : `Nella lista Candidature${notify.telegram ? ', e una volta sola anche su Telegram (di giorno)' : ''}.`}
+        </small>
+      </label>
+    </>
   );
 }
