@@ -151,3 +151,20 @@ describe('the desktop app\'s window (#163)', () => {
     assert.match(rule('html[data-desktop] .activity'), /background:/);
   });
 });
+
+describe('ViraUI beside the app\'s CSS (#289)', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+  it('finds the order of the layers set before its own CSS: the app over its reset, under its components', () => {
+    const first = read('../src/main.tsx').match(/^import .*$/m)?.[0];
+    assert.equal(first, "import './styles/index.css';", 'the first @layer statement of the page decides');
+    const index = read('../src/styles/index.css');
+    assert.match(index, /@layer viraui\.preflight, viraui\.app, viraui\.components, viraui\.overrides;/);
+    for (const file of ['boundary', 'tokens', 'base', 'app']) assert.ok(index.includes(`@import './${file}.css' layer(viraui.app);`), file);
+  });
+
+  it('gets its colours from tokens.css: none written twice', () => {
+    const rules = read('../src/styles/viraui-theme.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|rgb\(|light-dark\(/i);
+  });
+});

@@ -26,9 +26,24 @@ function headerColor(): string {
   return color;
 }
 
+/** The one ViraUI's components read (data-mode on <html>): they don't know «auto», so it is the system's now */
+export const modeOf = (theme: Theme, systemDark: boolean): 'light' | 'dark' =>
+  theme === 'auto' ? (systemDark ? 'dark' : 'light') : theme;
+
+// The theme on the page now: while it is «auto», data-mode follows the system's changes
+let applied: Theme | undefined;
+
 export function applyTheme(theme: Theme): void {
-  if (theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const setMode = () => {
+    root.dataset.mode = modeOf(applied ?? 'auto', system.matches);
+  };
+  if (applied === undefined) system.addEventListener('change', setMode);
+  applied = theme;
+  setMode();
+  if (theme === 'auto') delete root.dataset.theme;
+  else root.dataset.theme = theme;
   const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   setThemeColors(metas, theme === 'auto' ? undefined : headerColor());
 }

@@ -1,0 +1,95 @@
+/*
+ * ViraUI in the app's colours, type and sizes (#289): its theme tokens, each read from tokens.css. The names are
+ * ViraUI's (its specs: foundation/theme-topics.xml); a colour keeps the role it has in tokens.css.
+ */
+@layer viraui.app {
+  :root {
+    --base-1: var(--panel);
+    --base-2: var(--panel-2);
+    --base-6: var(--muted);
+    --base-7: var(--text);
+    --global-background: var(--bg);
+    --global-foreground: var(--text);
+    --global-muted: var(--muted);
+    --global-primary: var(--accent);
+    --global-interactive-text: var(--accent);
+    --global-link-decoration: solid;
+    --global-outline: var(--accent);
+    /* The edge of a field and a switch that is off: 3:1 on the panel */
+    --global-contrast: var(--control-border);
+    /* Also ViraUI's placeholders, which must stay readable */
+    --global-disabled-foreground: var(--placeholder);
+    --global-disabled-background: var(--border);
+    --highlight-red: var(--bad);
+    --highlight-green: var(--good);
+    --highlight-yellow: var(--amber-text);
+
+    --space-2xs: 2px;
+    --space-xs: var(--s1);
+    --space-s: var(--s2);
+    --space-m: var(--s4);
+    --space-l: var(--s6);
+    /* The heights of ViraUI's controls: 44px for a finger, like the app's */
+    --space-xl: var(--pill-h);
+    --space-2xl: var(--control-h);
+    --space-3xl: 48px;
+    --space-4xl: 64px;
+
+    --radius-xs: var(--radius-sm);
+    --radius-s: var(--radius-sm);
+    --radius-m: var(--radius-md);
+    --radius-l: var(--radius-lg);
+    --radius-xl: var(--radius-lg);
+    --radius-full: var(--radius-pill);
+
+    --font-root-size: 100%;
+    /* 14px and 13px under 16px: --fs-sm and --fs-xs */
+    --font-body-typescale: 1.105;
+    --font-heading-typescale: 1.105;
+    --font-heading-weight: var(--fw-bold);
+    --font-family-body: var(--font-sans);
+    --font-family-heading: var(--font-sans);
+    --font-family-mono: var(--font-mono);
+    --font-leading-xs: 1.2;
+    --font-leading-s: 1.35;
+    --font-leading-m: 1.5;
+    --font-leading-l: 1.6;
+
+    --duration-instant: 0.08s;
+    --duration-fast: 0.15s;
+    --duration-normal: 0.25s;
+    --duration-slow: 0.4s;
+    --duration-slowest: 0.6s;
+    --easing-standard: ease;
+    --easing-entrance: ease-out;
+    --easing-exit: ease-in;
+
+    --effect-corner-shape: initial;
+    --effect-holofoil: initial;
+    --effect-shadows: initial;
+    --effect-vibrancy: initial;
+  }
+}
+
+/* What the theme has no token for, on ViraUI's own variables */
+@layer viraui.overrides {
+  /* 16px: under it, an iPhone zooms the page when a field is tapped */
+  input[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
+  /* A field's label in line with the text around it */
+  [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
+  /* Options apart enough for a finger: ViraUI trims the space over and under their text */
+  [role='radiogroup'][class*='viraui__'] { row-gap: var(--space-m); }
+  /* Off is an empty box, not a grey one that reads as disabled */
+  [role='checkbox'][class*='viraui__']:not([data-checked], [data-disabled]) {
+    --vui-checkbox-background: var(--panel); --vui-checkbox-border-color: var(--control-border);
+  }
+  [role='radio'][class*='viraui__']:not([data-checked], [data-disabled]) {
+    --vui-radio-background: var(--panel); --vui-radio-border-color: var(--control-border);
+  }
+  /* ViraUI computes this with contrast-color(), which older browsers (and a Linux webview) lack: there the mark would
+     be transparent */
+  [class*='viraui__'][data-checked]:not([data-disabled]) {
+    --vui-switch-thumb-background: var(--on-accent); --vui-checkbox-indicator-color: var(--on-accent);
+    --vui-radio-indicator-color: var(--on-accent);
+  }
+}

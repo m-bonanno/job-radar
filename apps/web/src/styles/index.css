@@ -1,0 +1,11 @@
+/*
+ * The order of every stylesheet, set once (#289): the app's CSS sits between ViraUI's page reset and its components.
+ * main.tsx imports this file first: the first @layer statement on the page decides the order.
+ */
+@layer viraui.preflight, viraui.app, viraui.components, viraui.overrides;
+
+@import './boundary.css' layer(viraui.app);
+@import './tokens.css' layer(viraui.app);
+@import './base.css' layer(viraui.app);
+@import './app.css' layer(viraui.app);
+@import './viraui-theme.css';

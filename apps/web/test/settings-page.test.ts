@@ -161,13 +161,14 @@ describe('a source of postings', () => {
       name: 'Jooble', switchLabel: 'Cerca su Jooble', hint: 'Serve una chiave.', on: true, needsKey: true,
       onSwitch: async () => undefined,
     }));
-    const box = $('label.check:contains("Cerca su Jooble") input[type=checkbox]');
-    assert.deepEqual([box.prop('checked'), box.prop('disabled')], [false, true]);
+    const box = $('label:contains("Cerca su Jooble") [role=switch]');
+    assert.deepEqual([box.attr('aria-checked'), box.attr('aria-disabled')], ['false', 'true']);
     assert.match($.text(), /Si accende quando c'è la chiave/);
     const on = await render((h, m) => h(m.SourceSetting, {
       name: 'Jooble', switchLabel: 'Cerca su Jooble', hint: '', on: false, onSwitch: async () => undefined,
     }));
-    assert.deepEqual([on('input').prop('checked'), on('input').prop('disabled')], [false, false], 'off with its key: it can come on again');
+    const free = on('[role=switch]');
+    assert.deepEqual([free.attr('aria-checked'), free.attr('aria-disabled')], ['false', undefined], 'off with its key: it can come on again');
   });
 
   it('shows a risk to accept as a caution, not an ordinary hint (LinkedIn)', async () => {
@@ -176,7 +177,7 @@ describe('a source of postings', () => {
       on: false, onSwitch: async () => undefined,
     }));
     assert.equal($('p.caution').text(), 'I termini non lo permettono.');
-    assert.equal($('input').attr('aria-describedby'), $('p.caution').attr('id'));
-    assert.match($('label.check').text(), /a tuo rischio/);
+    assert.equal($('[role=switch]').attr('aria-describedby'), $('p.caution').attr('id'));
+    assert.match($('label:has([role=switch])').text(), /a tuo rischio/);
   });
 });

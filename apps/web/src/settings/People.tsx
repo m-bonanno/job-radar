@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Textfield } from '@viraui/react';
 import { api, type Household, type Person, type PersonDetail, type UserRole } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -159,7 +160,7 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
         });
       }}>
         <label className="sr-only" htmlFor={nameId}>Nome della persona</label>
-        <input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" required />
+        <div className="grow"><Textfield id={nameId} value={name} onValueChange={setName} placeholder="Nome" required /></div>
         <select aria-label="Cosa può fare" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>

@@ -29,14 +29,14 @@ describe('«App sul computer» in Impostazioni', () => {
 
   it('ticks «Avvia con il computer» as the app said, and waits for it before it said', async () => {
     const on = await section(app(true));
-    const box = on('label.check:contains("Avvia con il computer") input[type=checkbox]');
+    const box = on('label:contains("Avvia con il computer") [role=switch]');
     assert.equal(box.length, 1);
-    assert.equal(box.prop('checked'), true);
-    assert.equal(box.prop('disabled'), false);
-    const off = (await section(app(false)))('input[type=checkbox]');
-    assert.equal(off.prop('checked'), false);
-    const unknown = (await section(app(null)))('input[type=checkbox]');
-    assert.equal(unknown.prop('disabled'), true);
+    assert.equal(box.attr('aria-checked'), 'true');
+    assert.equal(box.attr('aria-disabled'), undefined);
+    const off = (await section(app(false)))('[role=switch]');
+    assert.equal(off.attr('aria-checked'), 'false');
+    const unknown = (await section(app(null)))('[role=switch]');
+    assert.equal(unknown.attr('aria-disabled'), 'true');
   });
 
   it('has «Spegni Job Radar», which asks first', async () => {
@@ -65,7 +65,9 @@ describe('«Dal telefono» in the desktop app', () => {
   it('asks for a password of 10 characters at least, without naming a setting or a file', async () => {
     const $ = await phone(app(true));
     const label = $('.field label:contains("Password per il telefono")');
-    const field = $(`#${label.attr('for')}`);
+    // The id ViraUI's field gets from the label comes once it is on the page: here, the hint they share
+    const field = $(`input[aria-describedby="${label.attr('for')}-hint"]`);
+    assert.equal(label.length, 1);
     assert.equal(field.attr('type'), 'password');
     assert.equal(field.attr('autocomplete'), 'new-password');
     // It can be shown, to check it before the phone asks for it (#248)

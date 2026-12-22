@@ -754,7 +754,7 @@ html[data-desktop] { --pinned: 0px; }
 .add-row.confirm { flex-basis: 100%; }
 .add-row.confirm > span { flex-basis: 100%; }
 /* Text fields grow in their row; a checkbox and a narrow field (the birth year) keep their own size */
-.add-row input:not([type='checkbox'], [type='radio'], .narrow) { flex: 1; min-width: 0; max-width: 360px; }
+.add-row input:not([type='checkbox'], [type='radio'], .narrow), .grow { flex: 1; min-width: 0; max-width: 360px; }
 
 .area { display: grid; gap: var(--s6); }
 .zone-group { display: grid; gap: var(--s3); }
@@ -965,11 +965,7 @@ details.danger-zone[open] > summary { color: var(--text); }
 .progress span { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width 0.5s; }
 
 /* Impostazioni → «Autobus»: the timetables of the area */
-.feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-.feed-list .check { align-items: flex-start; }
-.feed-list .check input { margin-top: 2px; }
-.feed-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); font-weight: normal; }
-.feed-info small { flex-basis: 100%; }
+.feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
 .progress small { position: relative; padding: 0 var(--s2); line-height: 22px; font-size: var(--fs-xs); }
 /* Ollama not answering: the steps to install it */
 .install-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); }
@@ -1142,7 +1138,6 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 /* A key already set (Impostazioni): one line, «Cambia» opens the field */
 .key-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); margin: 0; font-size: var(--fs-sm); }
 .key-line .key-label { font-weight: var(--fw-semibold); }
-.key-form .field input { max-width: 360px; }
 /* Impostazioni → Fonti (#248): every source one block alike (name, what it is, «Cerca su …», its key), apart from the
    next one */
 .source-setting + .source-setting { padding-top: var(--s3); border-top: 1px solid var(--border); }

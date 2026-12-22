@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Switch, Textfield } from '@viraui/react';
 import { UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
@@ -30,23 +31,19 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
         finestra, apri Job Radar come ogni programma.
       </p>
       <div className="field">
-        <label className="check">
-          <input type="checkbox" checked={on === true} disabled={on === null || autostart.busy}
-            onChange={(e) => {
-              const want = e.target.checked;
-              setOn(want);
-              void autostart.run(async () => {
-                try {
-                  await api.desktopAutostart(want);
-                } catch (err) {
-                  setOn(known);
-                  throw err;
-                }
-                return want ? 'Job Radar partirà con il computer.' : 'Job Radar non partirà più con il computer.';
-              });
-            }} />
-          Avvia con il computer
-        </label>
+        <Switch size="m" label="Avvia con il computer" checked={on === true} disabled={on === null || autostart.busy}
+          onCheckedChange={(want) => {
+            setOn(want);
+            void autostart.run(async () => {
+              try {
+                await api.desktopAutostart(want);
+              } catch (err) {
+                setOn(known);
+                throw err;
+              }
+              return want ? 'Job Radar partirà con il computer.' : 'Job Radar non partirà più con il computer.';
+            });
+          }} />
         <small className="hint">
           Parte da solo quando accendi il computer, senza aprire la finestra: così cerca annunci anche se non lo apri.
         </small>
@@ -118,13 +115,15 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
     <div className="stack">
       <div className="field">
         <label htmlFor={fieldId}>{phone ? 'Nuova password per il telefono' : 'Password per il telefono'}</label>
-        <span className="add-row">
-          <input id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
-            spellCheck={false} aria-describedby={`${fieldId}-hint`} onChange={(e) => setPassword(e.target.value)} />
+        <div className="add-row">
+          <div className="grow">
+            <Textfield id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
+              spellCheck={false} aria-describedby={`${fieldId}-hint`} onValueChange={setPassword} />
+          </div>
           <button type="button" className="btn ghost" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
             {shown ? 'Nascondi' : 'Mostra'}
           </button>
-        </span>
+        </div>
         <small className="hint" id={`${fieldId}-hint`}>
           Almeno {UI_PASSWORD_MIN} caratteri: il telefono la chiede la prima volta (il nome utente non conta).
           {!phone && phonePassword && ' Lasciala vuota per tenere quella scelta l\'altra volta.'}

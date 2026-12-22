@@ -21,7 +21,7 @@ sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages,
 
 - Node 24 runs the TypeScript server directly (type stripping, no build); Fastify, `node:sqlite`. Only erasable
   TypeScript syntax: no enums, namespaces or parameter properties.
-- Web UI: React + Vite, plain CSS with tokens, live updates over Server-Sent Events.
+- Web UI: React + Vite, plain CSS with tokens (ViraUI's controls in Impostazioni, below), live updates over Server-Sent Events.
 - `shared/` holds the types and rules both apps use (labels, thresholds, pay estimates), imported by relative path.
 - Everything runs on the user's computer; what leaves it is listed in [Privacy](privacy.md).
 
@@ -195,10 +195,25 @@ the demo on invented data.
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included), the AI model, and the updates button next to the logo (`UpdatesButton.tsx`: «Aggiornamenti» of Stato in a popover, #261) |
 | `components/` | Shared pieces: the activity strip, tabs, popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before going on (`ConfirmDialog.tsx`: unsaved edits, stopping Job Radar), the header's tabs with the mark on «Gestione» and the line explaining it (`SectionNav.tsx`), the bell next to the logo (`NotificationsBell.tsx`, #262), the index of a long page's sections (`SectionIndex.tsx`, Impostazioni), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library), the CV as a sheet of paper in its two templates (`CvPreview.tsx`), printing one part of the page alone (`printOnly.ts`) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, «Primi passi» (`onboarding.ts`: the steps, the box; `firstSteps.ts`: the guide), the new profile's form (`newProfile.ts`), the steps to install Ollama (`ollama.ts`), what the pay leaves once the trip to work is paid for (`tripCost.ts`, #267), the bell's rows (`notifications.ts`: where each leads, its note) and which become the computer's notifications (`systemNotifications.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its AI, Telegram, speed and «Tutto funziona» lines (`statusPage.ts`), Impostazioni's words that need more than a label (`settingsPage.ts`: where a key is set, what removing it costs, a key's last search, the bot's name, the phone's access, removing or promoting a person), the privacy hints that follow the profile's AI (`privacyHints.ts`), a card's fixed tags and the place next to them (`workTags.ts`), the interview's day and time and the trip asked for it (`interview.ts`), the CV form's helpers (`cvForm.ts`), «Cosa hai» against what a posting asks (`requirements.ts`: the «Requisiti» row, the card's amber tag), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, navigation, Profilo's tabs (`profileTabs.ts`: which section is in which tab, and each tab's address, `#profilo/dove`) and its form (`profileForm.ts`: the bar at the bottom after a save, what keeps «Salva» from working, the plain words for the bus hours, the Telegram threshold, how often the AI learns and the languages «Lingua degli annunci» leaves out) |
-| `styles/` | Plain CSS: `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--pill-h`), `base.css`, `app.css` (one `.count`, one tag shape and one toggle height for every page; `test/styles.test.ts` keeps them so) |
+| `styles/` | Plain CSS: `index.css` (the order of the layers and the files below), `boundary.css` and `viraui-theme.css` («ViraUI», below), `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--pill-h`), `base.css`, `app.css` (one `.count`, one tag shape and one toggle height for every page; `test/styles.test.ts` keeps them so) |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
 stubs the browser global it needs, and `tsx-loader.ts` renders a component to HTML.
+
+### ViraUI
+
+Impostazioni takes its switches, checkboxes, radios and text fields from [ViraUI](https://docs.viraui.dev)
+(`@viraui/react`, on Base UI), a pilot (#289). It is an npm dependency only, at an exact version: it is proprietary, not
+MIT, so nothing of its source or specs is copied here.
+
+- **Layers** (`index.css`, the page's first import): ViraUI's reset, then the app's CSS, then ViraUI's components, then
+  the few overrides. `boundary.css` keeps the two apart: the reset is undone on the app's elements, and the app's
+  element rules on ViraUI's (every class of theirs starts with `viraui__`). A page without ViraUI looks as before.
+- **Theme** (`viraui-theme.css`): ViraUI's tokens, each read from `tokens.css`; no colour is written twice.
+- **Light and dark**: ViraUI reads `data-mode` on `<html>`, always `light` or `dark`. `lib/theme.ts` writes it before the
+  first paint and again when the system changes under «Automatico».
+- **Not ViraUI's**, because the app's own do more: buttons, selects (the phone's own picker), the slider («ogni 6 ore»
+  read aloud), the theme's toggle, dialogs and progress bars.
 
 ### `shared/`
 

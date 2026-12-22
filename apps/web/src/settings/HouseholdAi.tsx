@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Switch, Textfield } from '@viraui/react';
 import { CLOUD_PROVIDERS, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type HouseholdAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -58,17 +59,13 @@ export function HouseholdAiSettings() {
           <ul className="people-list">
             {view.profiles.map((p) => (
               <li key={p.id} className="person-row">
-                <label className="check">
-                  <input type="checkbox" checked={p.granted} disabled={action.busy}
-                    onChange={(e) => {
-                      const granted = e.target.checked;
-                      void action.run(async () => {
-                        setView(await api.grantHouseholdKey(p.id, granted));
-                        return grantSaved(p.name, granted, p.using !== null, keys);
-                      });
-                    }} />
-                  {p.name}
-                </label>
+                <div>
+                  <Switch size="m" label={p.name} checked={p.granted} disabled={action.busy}
+                    onCheckedChange={(granted) => void action.run(async () => {
+                      setView(await api.grantHouseholdKey(p.id, granted));
+                      return grantSaved(p.name, granted, p.using !== null, keys);
+                    })} />
+                </div>
                 {p.using && <span className="hint">{keys > 1 ? `usa quella per ${PROVIDER[p.using].ai}` : 'la sta usando'}</span>}
                 {p.granted && <HouseholdLimit profile={p} onView={setView} />}
               </li>
@@ -137,8 +134,10 @@ function HouseholdKey({ provider, view, onView }: {
               return open ? 'Chiave di casa cambiata.' : 'Chiave di casa salvata. Ora scegli quali profili possono usarla.';
             });
           }}>
-            <input id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${company.keyStart}…`} value={key}
-              onChange={(e) => setKey(e.target.value)} aria-describedby={ids.hint} aria-invalid={typedError ? true : undefined} />
+            <div className="grow">
+              <Textfield id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${company.keyStart}…`} value={key}
+                onValueChange={setKey} aria-describedby={ids.hint} invalid={typedError ? true : undefined} />
+            </div>
             <button type="submit" className="btn" disabled={action.busy || !key || typedError !== null}>
               {action.busy ? 'Controllo la chiave…' : 'Salva'}
             </button>
@@ -182,8 +181,10 @@ function HouseholdLimit({ profile, onView }: { profile: HouseholdAi['profiles'][
       if (value !== undefined && value !== profile.monthlyLimit) save(value);
     }}>
       <label htmlFor={ids.field}>Massimo al mese ($)</label>
-      <input id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
-        aria-invalid={value === undefined ? true : undefined} onChange={(e) => setTyped(e.target.value)} />
+      <div className="grow">
+        <Textfield id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
+          invalid={value === undefined ? true : undefined} onValueChange={setTyped} />
+      </div>
       <button type="submit" className="btn" disabled={action.busy || value === undefined || value === profile.monthlyLimit}>Salva</button>
       <small className={value === undefined ? 'hint bad' : 'hint'} id={ids.hint}>
         {value === undefined ? LIMIT_HINT : `Questo mese ${dollars(profile.spent)}.`}
