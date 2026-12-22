@@ -397,7 +397,7 @@ export function StatusView(props: {
                 {speed.action ? <Line line={speed} go={go} /> : <p className="small muted">{speed.text}</p>}
                 {!speed.action && (
                   <div>
-                    <Button variant="flat" onClick={() => go('settings', 'modello')}>Cambia modello in Impostazioni</Button>
+                    <Button variant="flat" onClick={() => go('settings', 'modello')}>Cambia modello</Button>
                   </div>
                 )}
               </>

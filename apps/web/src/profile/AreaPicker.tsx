@@ -122,7 +122,7 @@ export function AreaPicker(props: {
       )}
       <div className="zone-group">
         <h3>Altre zone accettate</h3>
-        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Scrivi un paese o un quartiere…"
+        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Paese o quartiere"
           options={knownPlaces} limit={PLACES} elsewhere={allowed.length - others.length} />
       </div>
       {blocked.length > 0 || excluding ? (
@@ -130,7 +130,7 @@ export function AreaPicker(props: {
           <h3>Zone da escludere</h3>
           <p className="hint">Scartate anche quando l&apos;annuncio dice solo «{town}» ma la descrizione le nomina.</p>
           <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
-            placeholder="Scrivi un paese o un quartiere da escludere…" options={knownPlaces} limit={PLACES} />
+            placeholder="Paese o quartiere" options={knownPlaces} limit={PLACES} />
         </div>
       ) : (
         <button type="button" className="link" onClick={openExcluded}>+ Escludi una zona</button>

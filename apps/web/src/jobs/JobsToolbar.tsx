@@ -26,6 +26,8 @@ export interface ToolbarFilters extends WorkFilters {
 const MAX_KM = [5, 10, 15, 20, 30];
 /** «Candidature» has one order: the ones to follow up, then the newest application (byOrder in lib/matches.ts) */
 const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
+/** The phones where the search has room for one word */
+const NARROW = '(max-width: 520px)';
 
 export interface Tab {
   id: View;
@@ -98,7 +100,8 @@ export function JobsToolbar(props: {
 
       <div className="toolbar-row">
         <div className="search">
-          <Textfield type="search" startAddon={<Icon d={ICON.search} />} placeholder="Cerca titolo, azienda, luogo…" aria-label="Cerca negli annunci"
+          <Textfield type="search" startAddon={<Icon d={ICON.search} />} aria-label="Cerca negli annunci"
+            placeholder={globalThis.matchMedia?.(NARROW).matches ? 'Cerca…' : 'Cerca titolo, azienda, luogo…'}
             value={props.query} onValueChange={props.onQuery} fullWidth />
         </div>
 

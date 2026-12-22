@@ -116,6 +116,11 @@ describe('a finger on a touch screen (#248)', () => {
     assert.match(rule('.brand select'), /min-height: var\(--control-h\)/);
   });
 
+  it('sees the header\'s panels whole on a phone, the bell\'s like the updates\' one, and a long name end in «…»', () => {
+    assert.match(css, /\n {2}\.brand :is\(\.updates, \.bell\) \.popover-panel \{ position: fixed;/);
+    assert.match(rule('.brand .who'), /overflow: hidden; text-overflow: ellipsis/);
+  });
+
   it('gives the small text links a finger\'s height on a phone', () => {
     const links = css.match(/:is\(([^)]*)\) > button\.link \{\s*min-height: 44px;/);
     assert.ok(links, 'no rule for the links');

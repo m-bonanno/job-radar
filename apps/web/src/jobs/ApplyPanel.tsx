@@ -44,7 +44,7 @@ function StyleChoice({ style, onChange }: { style: LetterStyle; onChange: (s: Le
       <span className="small muted">Tono</span>
       <Segmented label="Tono della lettera" options={TONES} value={style.tone} onChange={(tone) => onChange({ ...style, tone })} />
       <span className="small muted">Lunghezza</span>
-      <Segmented label="Lunghezza della lettera" options={LENGTHS} value={style.length} onChange={(length) => onChange({ ...style, length })} />
+      <Segmented label="Lunghezza della lettera" className="wrap" options={LENGTHS} value={style.length} onChange={(length) => onChange({ ...style, length })} />
     </div>
   );
 }
@@ -145,7 +145,7 @@ export function ApplyPanel(props: {
           <StyleChoice style={style} onChange={chooseStyle} />
           <div>
             <Button variant="primary" addon={<Icon d={ICON.pencil} />} disabled={write.busy} onClick={generate}>
-              {write.busy ? "L'AI sta scrivendo… (fino a un minuto)" : 'Scrivi la lettera di presentazione'}
+              {write.busy ? "L'AI sta scrivendo…" : 'Scrivi la lettera'}
             </Button>
           </div>
         </div>

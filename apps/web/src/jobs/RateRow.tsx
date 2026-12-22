@@ -133,7 +133,7 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
           <ReasonChips stars={stars} picked={shown.reasons} onToggle={toggle} />
           <div className="add-row">
             <div className="grow"><Textfield type="text" value={note} maxLength={RATING_NOTE_MAX} aria-label="Una nota (facoltativa)"
-              placeholder="Due parole tue, es. troppi turni nel weekend" fullWidth
+              placeholder="es. troppi turni" fullWidth
               onValueChange={(text) => {
                 typing.current = true;
                 setNote(text);

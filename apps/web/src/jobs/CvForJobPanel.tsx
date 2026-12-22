@@ -35,7 +35,7 @@ export function CvForJobPanel({ m }: { m: Match }) {
           </p>
           <div className="add-row">
             <Button variant="secondary" disabled={make.busy} onClick={() => make.run(async () => setResult(await api.cvForJob(m)))}>
-              {make.busy ? "L'AI sta scegliendo l'ordine…" : result ? 'Rifai' : 'Prepara il CV per questo annuncio'}
+              {make.busy ? "L'AI sceglie l'ordine…" : result ? 'Rifai' : 'Prepara il CV'}
             </Button>
             {result && (
               <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>

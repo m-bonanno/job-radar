@@ -217,7 +217,8 @@ copied here.
 - **Light and dark**: ViraUI reads `data-mode` on `<html>`, always `light` or `dark`. `lib/theme.ts` writes it before the
   first paint and again when the system changes under «Automatico».
 - **Buttons**: `primary` is the one main action, `secondary` the others, `flat` the quiet ones, `destructive` what can't be
-  undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`).
+  undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`). Their words never wrap:
+  keep them short and say where they lead in the hint under them, or the page gets wider than a phone's screen.
 - **Switch or checkbox**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva» (Profilo) is a
   `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after it).
 - **Not ViraUI's**, only drawn like it, because the app's own do more: selects (the phone's own picker), sliders («ogni 6

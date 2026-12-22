@@ -13,8 +13,12 @@
 .brand { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
 .brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
-.brand .who { color: var(--header-muted); font-size: var(--fs-sm); white-space: nowrap; }
-.brand select { min-height: var(--control-h); }
+.brand .who { color: var(--header-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand select { min-height: var(--control-h); min-width: 0; text-overflow: ellipsis; }
+/* At 320px (or a computer's page at 400%) the logo stands for the name, still read out: the profile's needs the room */
+@media (max-width: 360px) {
+  .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 .nav { display: flex; align-self: stretch; margin-left: auto; }
 .nav-item {
   display: inline-flex; align-items: center; gap: var(--s1-5);
@@ -90,7 +94,6 @@ html[data-desktop='linux']:not([data-maximized])::after {
   }
   /* The brand takes what the first row leaves, the profile's menu narrower if needed */
   html[data-desktop] .brand { flex: 1 1 0; }
-  html[data-desktop] .brand select { min-width: 0; }
   html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--s4)); }
   .window-controls { height: 48px; }
 }
@@ -216,7 +219,7 @@ main > .page-note:first-child { margin-top: var(--s5); }
 /* A group of choices (radio buttons) laid out like the other fields */
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
-.field .narrow { width: 96px; }
+.field .narrow { width: 7.5em; }
 .field select.fit { justify-self: start; max-width: 100%; }
 
 .summary { color: var(--muted); font-size: var(--fs-sm); margin: 0 0 var(--s3); }
@@ -242,7 +245,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .cards-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 .cards-divider.new { color: var(--amber-text); }
 .sort select { min-height: 40px; }
-.sort-fixed { white-space: nowrap; }
+/* On two lines, or the search beside it is too narrow for its own hint */
+.sort-fixed { max-width: 13em; }
 /* The order inside Filtri, on a phone only */
 .popover-panel .sort-field { display: none; }
 .below { text-align: center; color: var(--muted); font-size: var(--fs-sm); margin: var(--s4) 0 0; }
@@ -729,6 +733,10 @@ html[data-desktop] { --pinned: 0px; }
 .add-row.confirm > span { flex-basis: 100%; }
 /* Text fields grow in their row; a checkbox keeps its own size */
 .add-row input:not([type='checkbox'], [type='radio']), .grow { flex: 1; min-width: 0; max-width: 360px; }
+/* With less room than this beside its buttons, a field takes a line of its own */
+.grow { flex-basis: 10em; }
+/* A line of the CV is a sentence: on a phone it has the whole width, «Nel PDF» and its × under it */
+.cv-point .grow { flex-basis: 100%; }
 
 .area { display: grid; gap: var(--s6); }
 .zone-group { display: grid; gap: var(--s3); }
@@ -891,8 +899,8 @@ details.danger-zone > summary { font-size: var(--fs-md); color: var(--muted); }
 details.danger-zone[open] > summary { color: var(--text); }
 @media (max-width: 760px) {
   .brand .new-profile-text { display: none; }
-  /* The button sits mid-row: the panel spans the screen under the header instead of running off its edge */
-  .brand .updates .popover-panel { position: fixed; top: var(--header-h); left: var(--s3); right: var(--s3); width: auto; }
+  /* These buttons sit mid-row: their panel spans the screen under the header instead of running off its edge */
+  .brand :is(.updates, .bell) .popover-panel { position: fixed; top: var(--header-h); left: var(--s3); right: var(--s3); width: auto; }
 }
 
 /* Stato: AI models */
@@ -1237,9 +1245,11 @@ fieldset.travel legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-s
 .account-pin > summary { min-height: var(--control-h); align-content: center; }
 /* The theme apart from the PIN above it */
 .account .popover-panel > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
-.people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.people-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .person-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .person-row > :first-child { min-width: 9em; }
+/* A menu is as wide as its longest choice: never wider than its row */
+.person-row select { max-width: 100%; }
 
 /* Windows' high contrast (forced colours) drops backgrounds and shadows: the chosen choice and the status dots keep
    a mark of their own */

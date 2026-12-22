@@ -51,7 +51,7 @@ export function ExcludeWords(props: { words: string[]; counts: Record<string, nu
         <small className="hint">
           Con * alla fine vale ogni finale: «rappresentant*» scarta sia «rappresentante» sia «rappresentanti».
         </small>
-        <TermsPicker terms={others} label="Altre parole da escludere" placeholder="Aggiungi una parola o una frase…"
+        <TermsPicker terms={others} label="Altre parole da escludere" placeholder="Parola o frase"
           counts={counts} countLabel={discarded} limit={LIMIT} elsewhere={words.length - others.length}
           onChange={(list) => onChange([...words.filter(isPreset), ...list])} />
       </div>

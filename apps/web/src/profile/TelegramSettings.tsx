@@ -145,7 +145,7 @@ export function TelegramSettings(props: {
               <option value="other">Un altro canale (scrivi l'ID)</option>
             </select>
             {(typing || (notify.chatId && !known)) && (
-              <Textfield type="text" value={notify.chatId ?? ''} placeholder="-1001234567890 oppure @nomecanale" aria-label="ID del canale" fullWidth
+              <Textfield type="text" value={notify.chatId ?? ''} placeholder="@nomecanale o -100…" aria-label="ID del canale" fullWidth
                 onValueChange={(v) => onChange({ ...notify, chatId: v.trim() || undefined })} />
             )}
             <small className="hint">

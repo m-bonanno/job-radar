@@ -56,7 +56,7 @@ export function tasteHint(cloud: CloudChoice): string {
 /** «Candidatura» → the cover letter */
 export function letterHint(cloud: CloudChoice): string {
   const from = "una lettera di presentazione partendo dal CV, da questo annuncio e da quello che si sa dell'azienda";
-  const check = "Usa solo quello che c'è nel CV: rileggila sempre prima di inviarla.";
+  const check = "Ci mette fino a un minuto. Usa solo quello che c'è nel CV: rileggila sempre prima di inviarla.";
   if (cloud) return `${named(cloud)} scrive ${from}. ${check}`;
   return `L'AI scrive ${from}${cloud === false ? ', sul tuo computer' : ''}. ${check}`;
 }
