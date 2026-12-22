@@ -64,8 +64,9 @@ function anchors(path: string): Set<string> {
 /** The relative links of a page ([text](target), and its HTML's links and images), outside code */
 function links(text: string): string[] {
   const prose = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  // The README's images open at /raw/main/: on GitHub's page a click on a relative link with ?raw=true ends in an error
   return [...prose.matchAll(/\]\(([^)\s]+)\)|\s(?:href|src|srcset)="([^"]+)"/g)]
-    .map((m) => (m[1] ?? m[2])!.replace(/\?raw=true$/, '')).filter((t) => !/^[a-z]+:/i.test(t));
+    .map((m) => (m[1] ?? m[2])!.replace('https://github.com/m-bonanno/job-radar/raw/main/', '')).filter((t) => !/^[a-z]+:/i.test(t));
 }
 
 describe('docs links', () => {

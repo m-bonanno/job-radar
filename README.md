@@ -9,14 +9,14 @@ computer**. Free, open source, no telemetry. It is made for job seekers in Italy
 **[Download](https://github.com/m-bonanno/job-radar/releases/latest)** · [Try the demo](#try-it-in-two-minutes) ·
 [User guide](docs/user-guide.md) · [Privacy](#privacy-in-short)
 
-<p><a href="docs/screenshots/jobs.png?raw=true"><picture>
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/jobs.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png"><img src="docs/screenshots/jobs.png" width="100%" alt="The list of postings, the best matches first, each with its score, pay and reasons">
 </picture></a><br>
 <sub>Click an image to enlarge it. The person, the postings and the Telegram chat are invented.</sub></p>
 
 ## How to read a posting
 
-<p><a href="docs/screenshots/card.png?raw=true"><picture>
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/card.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card.png" width="100%" alt="One posting's card, its six parts numbered as in the list below">
 </picture></a></p>
 
@@ -36,9 +36,9 @@ Open a posting for the rest: how the pay was worked out, who the employer is, th
 your area's timetables), and a cover letter the AI writes from your CV, in the tone and length you choose. Then
 Job Radar keeps track of your applications, reminds you to follow up and prepares you for the interview.
 
-<p><a href="docs/screenshots/pay.png?raw=true"><picture>
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/pay.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pay-dark.png"><img src="docs/screenshots/pay.png" width="400" align="top" alt="The facts of a posting: gross and take-home pay, contract, hours, and how the pay was estimated">
-</picture></a>&emsp;<a href="docs/screenshots/letter.png?raw=true"><picture>
+</picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/letter.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to, the letter's tone and length, the button that writes it">
 </picture></a></p>
 
@@ -47,9 +47,9 @@ Job Radar keeps track of your applications, reminds you to follow up and prepare
 The best postings reach you on Telegram, with buttons to save them, hide them, say you applied or give them stars. The
 whole page opens on the phone too ([how](docs/install.md#from-a-phone)).
 
-<p><a href="docs/screenshots/telegram.png?raw=true"><picture>
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/telegram.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/telegram-dark.png"><img src="docs/screenshots/telegram.png" width="400" align="top" alt="Three alerts on Telegram, each with its buttons and stars">
-</picture></a>&emsp;<a href="docs/screenshots/mobile.png?raw=true"><picture>
+</picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/mobile.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-dark.png"><img src="docs/screenshots/mobile.png" width="400" align="top" alt="The list of postings on a phone">
 </picture></a></p>
 
