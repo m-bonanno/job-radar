@@ -64,13 +64,18 @@ const FACTS: Record<string, Facts> = {
   }),
 };
 
-// A mix for the quick filters: two postings write their street (placed here: the demo asks no map), one source
+// A mix for the quick filters: some postings have their street (placed here: the demo asks no map), one source
 // gives the pay in its own field; the others have only the town and a pay estimated from the CCNL
 const STREET: Record<string, { address: string; lat: number; lon: number }> = {
   'fit-dental': { address: 'Via dei Mille, Bergamo', lat: 45.6935, lon: 9.6712 },
   'fit-shop': { address: 'Via XX Settembre, Bergamo', lat: 45.6941, lon: 9.6676 },
+  'fit-backoffice': { address: 'Via Provinciale, Dalmine', lat: 45.6489, lon: 9.6046 },
 };
 const SALARY: Record<string, string> = { 'fit-cashier': '9,50 €/ora lordi' };
+
+// The images made from here go around: no real company on an invented posting, no address somebody may really have
+const invented = (text: string) =>
+  text.replace(/Adecco(?: Italia S\.?p\.?A\.?)?/gi, 'Orizzonti ApL').replace(/@([\w-]+)\.it\b/g, '@$1.example');
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 // The eval's variants of the same posting (injections, excerpts) would show as doubles: left out. Postings the
@@ -81,8 +86,8 @@ let n = 0;
 for (const item of shown) {
   const s = scores[item.id]!;
   const { row } = db.upsertJob({
-    source: sourceOf(item), sourceId: item.id, title: item.title, company: item.company ?? undefined, location: item.location,
-    description: item.description, url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(3 + n * 5), salary: SALARY[item.id],
+    source: sourceOf(item), sourceId: item.id, title: item.title, company: item.company ? invented(item.company) : undefined, location: item.location,
+    description: invented(item.description), url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(3 + n * 5), salary: SALARY[item.id],
   });
   n++;
   db.createMatch(row.id, 'demo', item.title, null);
@@ -92,7 +97,7 @@ for (const item of shown) {
   db.db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, fit_score = ?, trust = ?, anonymous = ?, reasons = ?, red_flags = ?, trust_notes = ?,
        roles = ?, track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,
-  ).run(s.score, s.score, s.trust, s.anonymous ? 1 : 0, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), JSON.stringify(s.trustNotes), JSON.stringify(s.roles),
+  ).run(s.score, s.score, s.trust, s.anonymous ? 1 : 0, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), invented(JSON.stringify(s.trustNotes)), JSON.stringify(s.roles),
     item.kind === 'fit' && /negozio|vendite|commess/i.test(item.title) ? 'retail' : 'office', new Date().toISOString(), item.km ?? null, row.id);
 }
 // Where the search stands: one saved, one application with an interview, one sent to Telegram

@@ -22,11 +22,11 @@ until curl -sf http://127.0.0.1:4320/api/status > /dev/null; do
 done
 node --disable-warning=ExperimentalWarning apps/server/demo/telegram.ts "$WORK/telegram.html" > /dev/null
 
-# shot <file> <url> <width,height> <selector> [clip]: waits for <selector>, then shoots the window or, with clip,
-# that element (apps/server/demo/shot.ts). ?static=1 keeps the page from opening its live connection, &open=
-# opens a posting's details, &theme= sets the theme (apps/web/src/lib/shot.ts)
+# shot <file> <url> <width,height> <selector> [clip|plain] [marks]: waits for <selector>, then shoots the window or,
+# with clip, that element, its parts numbered by marks (apps/server/demo/shot.ts). ?static=1 keeps the page from
+# opening its live connection, &open= opens a posting's details, &theme= sets the theme (apps/web/src/lib/shot.ts)
 shot() {
-  if CHROME="$CHROME" node --disable-warning=ExperimentalWarning apps/server/demo/shot.ts "$2" "$WORK/$1" "$3" "$4" "${5:-}" \
+  if CHROME="$CHROME" node --disable-warning=ExperimentalWarning apps/server/demo/shot.ts "$2" "$WORK/$1" "$3" "$4" "${5:-}" "${6:-}" \
     && [ -s "$WORK/$1" ]; then
     cp "$WORK/$1" "docs/screenshots/$1" && echo "docs/screenshots/$1"
   else
@@ -34,16 +34,26 @@ shot() {
   fi
 }
 APP=http://127.0.0.1:4320/?static=1
-# The expanded card: a good, trustworthy posting from an invented employer (the eval's fit-dental). Never a
+# The open posting: a good, trustworthy one from an invented employer (the eval's fit-dental). Never a
 # suspicious one: their names may belong to real companies
 OPEN=freehire:fit-dental
-for theme in light dark; do
-  s=$([ "$theme" = dark ] && echo -dark || true)
-  shot "jobs$s.png" "$APP&theme=$theme#annunci" 1280,1100 '.cards > li'
-  shot "mobile$s.png" "$APP&theme=$theme#annunci" 390,1000 '.cards > li'
-  shot "details$s.png" "$APP&theme=$theme&open=$OPEN#annunci" 1280,1000 "li[data-job='$OPEN']" clip
-  shot "telegram$s.png" "file://$WORK/telegram.html?theme=$theme" 390,844 '.post'
-done
+# The windows are as narrow as their layout allows: the README shows them at most 840 pixels wide, a phone 330
+shots() {
+  s=$([ "$1" = dark ] && echo -dark || true)
+  shot "jobs$s.png" "$APP&theme=$1#annunci" 880,760 '.cards > li'
+  # One card, its parts numbered as in the README's legend («How to read a posting»): change them together
+  shot "card$s.png" "$APP&theme=$1#annunci" 780,900 "li[data-job='freehire:fit-backoffice']" clip \
+    '.score-num;.score-trust;.card-facts;.fact-line;.card-reasons;.rate-label'
+  # Two parts of the open posting, in a window tall enough to keep the phone's bottom bar off them
+  shot "pay$s.png" "$APP&theme=$1&open=$OPEN#annunci" 560,2400 "li[data-job='$OPEN'] .job-facts" clip
+  shot "letter$s.png" "$APP&theme=$1&open=$OPEN#annunci" 560,2400 "li[data-job='$OPEN'] .apply" clip
+  shot "telegram$s.png" "file://$WORK/telegram.html?theme=$1" 390,860 '.post'
+  shot "mobile$s.png" "$APP&theme=$1#annunci" 390,860 '.cards > li'
+}
+shots light &
+LIGHT=$!
+shots dark
+wait $LIGHT
 # The repository's preview on GitHub and when its link is shared (Settings → Social preview, uploaded by hand):
 # a page of its own, not the app (docs/screenshots/social-preview.html)
-shot "social-preview.png" "file://$PWD/docs/screenshots/social-preview.html" 1280,640 'h1'
+shot "social-preview.png" "file://$PWD/docs/screenshots/social-preview.html" 1280,640 'h1' plain

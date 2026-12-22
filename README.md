@@ -1,76 +1,79 @@
-# <img src="apps/web/public/icon.svg" width="40" height="40" alt=""> Job Radar
+# <img src="apps/web/public/icon.svg" width="40" height="40" align="absmiddle" alt=""> Job Radar
 
-<p>
-  <a href="https://github.com/m-bonanno/job-radar/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/m-bonanno/job-radar?sort=semver&label=release"></a> <a href="https://github.com/m-bonanno/job-radar/actions/workflows/release.yml"><img alt="Checks and release on main" src="https://img.shields.io/github/actions/workflow/status/m-bonanno/job-radar/release.yml?branch=main&label=build"></a> <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/github/license/m-bonanno/job-radar?label=licence"></a>
-  <a href="https://github.com/sponsors/m-bonanno"><img alt="Sponsor on GitHub" src="https://img.shields.io/badge/sponsor-on%20GitHub-ea4aaa?logo=githubsponsors"></a> <a href="https://ko-fi.com/notsosnake"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/support-on%20Ko--fi-ff5e5b?logo=kofi&logoColor=white"></a>
-</p>
+<a href="https://github.com/m-bonanno/job-radar/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/m-bonanno/job-radar?sort=semver&label=release"></a> <a href="https://github.com/m-bonanno/job-radar/actions/workflows/release.yml"><img alt="Checks and release on main" src="https://img.shields.io/github/actions/workflow/status/m-bonanno/job-radar/release.yml?branch=main&label=build"></a> <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/github/license/m-bonanno/job-radar?label=licence"></a>
 
-**The right job postings, not all of them.** Job Radar reads the new job postings of your area every day and
-compares them with your CV using an AI that runs **on your own computer**. It tells you how well each posting fits
-and why, whether it looks genuine or a waste of time, who is really hiring, the pay (as written, or estimated from
-the national collective agreement) and how far it is from home, and learns from the stars you give what you like.
-The best ones reach you on Telegram, with the buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura».
+**The right job postings, not all of them.** Job Radar reads the new job postings of your area every day, compares
+them with your CV and tells you which ones deserve your time, and why. The AI that does it runs **on your own
+computer**. Free, open source, no telemetry. It is made for job seekers in Italy: the interface is in Italian.
 
-Free and open source (MIT). No telemetry: the CV never leaves the computer (unless a profile chooses an AI on the
-internet), and nothing reaches the people who wrote the program. The interface is in Italian: it is made for job
-seekers in Italy. If it helps you, support it on [GitHub Sponsors](https://github.com/sponsors/m-bonanno) or
-[Ko-fi](https://ko-fi.com/notsosnake).
+**[Download](https://github.com/m-bonanno/job-radar/releases/latest)** · [Try the demo](#try-it-in-two-minutes) ·
+[User guide](docs/user-guide.md) · [Privacy](#privacy-in-short)
 
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png">
-    <img src="docs/screenshots/jobs.png" alt="The list of postings: fit in words, pay, the AI's reasons" width="72%">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-dark.png">
-    <img src="docs/screenshots/mobile.png" alt="The same list on a phone" width="24%">
-  </picture>
-</p>
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/details-dark.png">
-    <img src="docs/screenshots/details.png" alt="A posting's details: pay, the posting's text, who the employer is, the application" width="55%">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/telegram-dark.png">
-    <img src="docs/screenshots/telegram.png" alt="Alerts on Telegram, with their buttons" width="41%">
-  </picture>
-</p>
-<sub>Demo with invented data (<code>npm run demo</code>): the person and the postings don't exist, and the Telegram
-channel is a mock (nothing was sent).</sub>
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/jobs.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png"><img src="docs/screenshots/jobs.png" width="100%" alt="The list of postings, the best matches first, each with its score, pay and reasons">
+</picture></a><br>
+<sub>Click an image to enlarge it. The person, the postings and the Telegram chat are invented.</sub></p>
 
-## Who it's for
+## How to read a posting
 
-- **People looking for a job in Italy**, especially in a local market (offices, shops, services), who want fewer
-  anonymous, fake or far-away postings. They use Telegram and, when needed, the web page.
-- **Whoever installs it**: the job seeker themself, with the desktop app (a download and a double click), or a
-  relative or friend who is handy with computers, with Docker on a Linux computer that stays on.
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/card.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card.png" width="100%" alt="One posting's card, its six parts numbered as in the list below">
+</picture></a></p>
+
+1. **How well it fits**, from 0 to 100 and in words: «Molto adatto» is a very good match with your CV.
+2. **Whether to trust it**: «Affidabile» looks genuine. Suspicious ones (a fee to pay, commission-only pay, someone
+   collecting CVs) are hidden and never sent to you.
+3. **Who is hiring, where, how far from home**, and if it is on site, hybrid or remote. When an agency published it
+   for someone else, it says so.
+4. **The pay**, take-home a month and gross a year. «stima» means the posting doesn't say it: Job Radar estimates it
+   from the national collective agreement (CCNL).
+5. **Why**: what matches your CV, and what to watch out for.
+6. **Your stars**: they teach it what you like.
+
+## Before you apply
+
+Open a posting for the rest: how the pay was worked out, who the employer is, the trip there by bus or train (with
+your area's timetables), and a cover letter the AI writes from your CV, in the tone and length you choose. Then
+Job Radar keeps track of your applications, reminds you to follow up and prepares you for the interview.
+
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/pay.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pay-dark.png"><img src="docs/screenshots/pay.png" width="400" align="top" alt="The facts of a posting: gross and take-home pay, contract, hours, and how the pay was estimated">
+</picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/letter.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to, the letter's tone and length, the button that writes it">
+</picture></a></p>
+
+## On your phone
+
+The best postings reach you on Telegram, with buttons to save them, hide them, say you applied or give them stars. The
+whole page opens on the phone too ([how](docs/install.md#from-a-phone)).
+
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/telegram.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/telegram-dark.png"><img src="docs/screenshots/telegram.png" width="400" align="top" alt="Three alerts on Telegram, each with its buttons and stars">
+</picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/mobile.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-dark.png"><img src="docs/screenshots/mobile.png" width="400" align="top" alt="The list of postings on a phone">
+</picture></a></p>
 
 ## Install the desktop app
 
-For Windows 10 or 11, Macs with Apple Silicon (M1 or later; the AI on the computer, Ollama, needs macOS 14) and Linux.
-No terminal needed.
+**If you are looking for a job**: a download and a double click, no terminal. For Windows 10 or 11, Linux, and Macs
+with Apple Silicon (M1 or later, with macOS 14 for Ollama, the program that runs the AI).
 
-1. From the [latest release](https://github.com/m-bonanno/job-radar/releases/latest), download the file for your
-   computer: `Job-Radar-X.Y.Z-Windows.exe`, `-Mac.dmg`, `-Linux.deb` (Ubuntu, Debian, Mint) or `-Linux.AppImage`.
+1. [Download](https://github.com/m-bonanno/job-radar/releases/latest) the file for your computer:
+   `Job-Radar-X.Y.Z-Windows.exe`, `-Mac.dmg`, `-Linux.deb` (Ubuntu, Debian, Mint) or `-Linux.AppImage`.
 2. Install it: open the `.exe`; drag Job Radar from the `.dmg` into Applications; `sudo apt install ./…deb`, or
    make the AppImage executable. It isn't signed yet: Windows asks first («Ulteriori informazioni» → «Esegui
    comunque»), and so does the Mac (System Settings → Privacy & Security → «Apri comunque»).
-3. Open Job Radar: it opens in a window of its own, and its icon stays in the tray (on a Mac, in the menu bar):
-   closing the window leaves it searching. Create the profile: **Primi passi** then go through the CV,
-   [Ollama](https://ollama.com) (the free program that runs the AI; the page shows how) and its model, the home
-   address and Telegram.
+3. Open Job Radar and create the profile. **Primi passi** then goes through the CV, [Ollama](https://ollama.com)
+   (free; the page shows how to install it) and its model, the home address and Telegram.
 
-It starts with the computer and searches while it is on; the updates button next to the logo → «Aggiorna ora» updates it. On Windows nobody
-has tried it yet: tell us how it went
-([installation report](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml)).
-More: [Install → The desktop app](docs/install.md#the-desktop-app).
+On Windows nobody has tried it yet: [tell us how it went](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml).
+Starting with the computer, the tray, updates: [Install → The desktop app](docs/install.md#the-desktop-app).
 
 ## Install with Docker
 
-For a computer with **Linux, git and Docker** that stays **on**, with a **graphics card with 8 GB** for the AI
-(NVIDIA, or AMD/Intel with Vulkan; without one it still works, much more slowly, with the «Leggero» model) and about
-**15 GB of disk**. It costs nothing but the electricity: when it has nothing to do, the AI frees the graphics card.
+**If you set it up for a relative or a friend**, on a Linux computer that stays **on**: it needs git, Docker, about
+15 GB of disk and, better, a graphics card with 8 GB (NVIDIA, or AMD/Intel with Vulkan). Without one it still works,
+much more slowly, with the «Leggero» model.
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
@@ -79,63 +82,62 @@ cd job-radar
 ```
 
 Then open http://127.0.0.1:4317 and follow **Primi passi**. Updating: `./scripts/update.sh`. Telegram, `.env`,
-backups, the page **from a phone**: [Install and run](docs/install.md#from-a-phone).
+backups, several people: [Install and run](docs/install.md).
 
 ## Try it in two minutes
 
-Without installing anything for real: the demo runs the real web page on invented data, with no keys, no AI and
-no Docker. It needs git and [Node.js 24](https://nodejs.org).
+**If you only want a look**: the real web page on invented data, with no keys, no AI and no Docker. It needs git and
+[Node.js 24](https://nodejs.org).
 
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
 cd job-radar
-npm install
-npm run build
-npm run demo
+npm install && npm run build && npm run demo
 ```
 
 Then open http://127.0.0.1:4320.
 
 ## Privacy in short
 
-- **The CV** and your ratings go only to the local AI; profiles, CVs and the database stay on the computer and never
-  go into git. A profile can choose an **AI on the internet** instead, Claude or DeepSeek, with the person's own key
-  (or, for Claude, one an admin shares; off by default, after a warning): then its CV, ratings and postings go to
-  Anthropic or to DeepSeek (servers in China).
-- **The home address** is looked up once on OpenStreetMap to find its position; distances and bus routes are
-  computed on the computer, with timetables downloaded from the Mobility Database when chosen (its catalogue is
-  filtered here: the position isn't sent).
-- **OpenStreetMap, Wikipedia and Brave Search** (with your key) receive company names, workplaces and place
-  names; **the sources** receive the searches (jobs and towns), and freehire and ClicLavoro Veneto the ids of their postings you still have
-  to look at, to know which have closed (Adzuna the titles of its postings you saved, to know which it still lists).
-- **GitHub** is asked once a day (and on «Controlla adesso») for the latest release's number (`UPDATE_CHECK=false`
-  turns it off), and gives the desktop app its new version when you press «Aggiorna ora».
-- **Telegram** is optional; «Messaggi essenziali», the default, sends no distance from home and no AI reasons (a «Preparati al colloquio» sheet goes only when you send it).
-- Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the
-  backups too.
-- It is a personal tool for job seekers, **not for selecting candidates**.
+Unless you choose an AI on the internet, your CV, your ratings and your profile never leave your computer; distances
+and bus routes are worked out there too. Nothing reaches the people who wrote the program. What goes out, and to whom:
 
-Every request that leaves the computer, and the rules for installing it for someone else: [Privacy](docs/privacy.md).
+| To | What it gets |
+|---|---|
+| **OpenStreetMap** | The home address, once, to find its position; then company names, workplaces and place names |
+| **Wikipedia, Brave Search** (with your key) | Company names; Brave also the town |
+| **The pages a posting names** (its own, the company's site) | A visit, to find the workplace's address and who the employer is |
+| **The job sources** | The searches (jobs and towns). To know which postings have closed: the ids of those to see or saved (freehire, ClicLavoro Veneto), the titles of those saved (Adzuna) |
+| **Telegram** (optional) | The alerts, by default («Messaggi essenziali») without the distance from home or the AI's reasons; a «Preparati al colloquio» sheet only when you send it |
+| **GitHub** | Once a day, and on «Controlla adesso», the question of which release is the latest (`UPDATE_CHECK=false` turns it off); «Aggiorna ora» downloads it |
+| **Mobility Database, Hugging Face, Ollama** | Nothing about you: they give the bus timetables and the AI models you choose |
+| **Anthropic**, or **DeepSeek** (servers in China) | Only if a profile chooses their AI instead of the local one: its CV, ratings and postings. Off by default, after a warning, with the person's own key (or, for Claude, one an admin shares) |
+
+Postings are deleted after 90 days (saved ones and applications stay); deleting a profile removes it from the backups
+too. It is a personal tool for job seekers, **not for selecting candidates**. Every request that leaves the computer,
+and the rules for installing it for someone else: [Privacy](docs/privacy.md).
 
 ## Documentation
 
-- [Install and run](docs/install.md): the desktop app, Docker, GPU, from a phone, several people, updates, backups
-- [User guide](docs/user-guide.md): Annunci, Profilo, Gestione, Telegram, filters and sorting, «Come arrivare»
-- [Privacy](docs/privacy.md): what leaves the computer, retention, deleting a profile, intended use
-- [Architecture](docs/architecture.md): the pipeline, the background loops, the module map
-- [Data model](docs/data-model.md): tables and columns, settings, migrations
-- [API](docs/api.md): every route and the live events
-- [Sources](docs/sources.md): each job source, its etiquette, adding one
-- [Scoring](docs/scoring.md): the local AI, the prompt, the fixed rules, the eval
-- [Transit](docs/transit.md): bus timetables, routing, where the work is
-- [Contributing](docs/contributing.md): issue → branch → pull request, commits, tests, keeping the docs current
+- **Using it:** [Install and run](docs/install.md), [User guide](docs/user-guide.md), [Privacy](docs/privacy.md),
+  [help](SUPPORT.md)
+- **How it works:** [Architecture](docs/architecture.md), [Scoring](docs/scoring.md) (the AI and the fixed rules),
+  [Sources](docs/sources.md), [Transit](docs/transit.md), [Data model](docs/data-model.md), [API](docs/api.md)
+- **Working on it:** [How work flows](docs/contributing.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md),
+  [index of the docs](docs/README.md)
 
-Index: [docs/README.md](docs/README.md). [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [help](SUPPORT.md).
+## Built with
+
+The interface is made with [ViraUI](https://viraui.dev), React and Vite, the server with Node.js and SQLite, the
+desktop app with [Tauri](https://tauri.app). The AI is Qwen3.5, run by
+[llama.cpp](https://github.com/ggml-org/llama.cpp) or [Ollama](https://ollama.com).
+
+If it helps you, support it on [GitHub Sponsors](https://github.com/sponsors/m-bonanno) or
+[Ko-fi](https://ko-fi.com/notsosnake).
 
 ## License
 
-[MIT](LICENSE). Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; the Qwen3.5 and
-Qwen3-Embedding models are Apache-2.0; llama.cpp is MIT; Brave's logo is a trademark of Brave Software;
-the interface's theme and controls are ViraUI's (`@viraui/react`, `@viraui/foundation`): free but proprietary,
-not under MIT, shipped unmodified with its author's permission (a fork must follow ViraUI's own terms);
-the Geist font is OFL.
+Job Radar's own code is [MIT](LICENSE). ViraUI (`@viraui/react`, `@viraui/foundation`) is free but proprietary, not
+under MIT: it is shipped unmodified with its author's permission, and a fork must follow ViraUI's own terms. The
+Qwen3.5 and Qwen3-Embedding models are Apache-2.0, llama.cpp is MIT, the Geist font is OFL. Map data © OpenStreetMap
+contributors (ODbL); Wikipedia text CC BY-SA; Brave's logo is a trademark of Brave Software.

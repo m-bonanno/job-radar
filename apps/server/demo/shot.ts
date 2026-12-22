@@ -1,18 +1,20 @@
-// node apps/server/demo/shot.ts <url> <out.png> <width,height> <selector> [clip]
+// node apps/server/demo/shot.ts <url> <out.png> <width,height> <selector> [clip|plain] [marks]
 //
 // One screenshot for scripts/screenshots.sh, through Chrome's DevTools protocol (CHROME: its path): waits
-// until <selector> is on the page, then shoots the window or, with "clip", that element and a margin wherever
-// it is (Chrome's own --screenshot comes out blank once the page has scrolled). A new browser profile each
-// time, next to <out.png> (a sandboxed Chrome may only write in some folders), deleted after.
+// until <selector> is on the page, then shoots the window or, with "clip", that element wherever it is (Chrome's own
+// --screenshot comes out blank once the page has scrolled); "plain" is the window at its own size, nothing added.
+// [marks]: selectors inside the element, separated by ";", that get the numbers 1, 2, 3… of the README's legend.
+// A new browser profile each time, next to <out.png> (a sandboxed Chrome may only write in some folders), deleted
+// after.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-const [url, out, size, selector, clip] = process.argv.slice(2);
+const [url, out, size, selector, clip, marks = ''] = process.argv.slice(2);
 const [width, height] = (size ?? '').split(',').map(Number);
 if (!url || !out || !width || !height || !selector) {
-  console.error('Uso: node apps/server/demo/shot.ts <url> <file.png> <larghezza,altezza> <selettore> [clip]');
+  console.error('Uso: node apps/server/demo/shot.ts <url> <file.png> <larghezza,altezza> <selettore> [clip|plain] [numeri]');
   process.exit(1);
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -71,7 +73,8 @@ try {
   const evaluate = async <T>(expression: string) =>
     (await send<{ result: { value: T } }>('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
 
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  // Twice the pixels: sharp once enlarged
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: clip === 'plain' ? 1 : 2, mobile: false });
   await send('Page.navigate', { url });
   const sel = JSON.stringify(selector);
   let found = false;
@@ -87,15 +90,29 @@ try {
   await evaluate('document.fonts.ready.then(() => true)');
   await sleep(1500);
 
+  // The numbers, each on the left of its part's first line, in a blue the app doesn't have: not a part of it
+  await evaluate(`${JSON.stringify(marks.split(';').filter(Boolean))}.forEach((part, i) => {
+    const b = document.querySelector(${sel}).querySelector(part).getBoundingClientRect();
+    const mark = document.body.appendChild(document.createElement('b'));
+    mark.textContent = i + 1;
+    mark.style.cssText = 'position: absolute; z-index: 99; width: 20px; height: 20px; border-radius: 50%; background: #0969da; '
+      + 'color: #fff; font: 700 12px/20px sans-serif; text-align: center; '
+      + 'left: ' + (b.left + scrollX - 23) + 'px; top: ' + (b.top + scrollY + Math.min(b.height, 26) / 2 - 10) + 'px';
+  })`);
+
   const area = clip === 'clip'
     ? await evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
         const b = document.querySelector(${sel}).getBoundingClientRect();
-        const pad = 8; // under the gap between two cards
-        const x = Math.max(b.left + scrollX - pad, 0);
-        const y = Math.max(b.top + scrollY - pad, 0);
-        return { x, y, width: b.width + 2 * pad, height: b.height + 2 * pad };
+        // The numbers stick out on the left; above and below, less than the gap between two cards
+        const [padX, padY] = ${marks ? '[16, 8]' : '[1, 1]'};
+        return { x: b.left + scrollX - padX, y: b.top + scrollY - padY, width: b.width + 2 * padX, height: b.height + 2 * padY };
       })()`)
     : undefined;
+  // A whole window gets a thin edge: its white top would melt into a white page
+  if (!clip) {
+    await evaluate(`document.body.appendChild(document.createElement('div')).style.cssText =
+      'position: fixed; inset: 0; z-index: 99; border: 1px solid rgb(128 128 128 / .45); pointer-events: none'`);
+  }
   const shot = await send<{ data: string }>('Page.captureScreenshot', {
     format: 'png', ...(area ? { clip: { ...area, scale: 1 }, captureBeyondViewport: true } : {}),
   });
