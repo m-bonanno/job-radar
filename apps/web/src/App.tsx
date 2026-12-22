@@ -172,6 +172,14 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   // «Primi passi» of the profile on screen: the box above the jobs, the guide, and what the header keeps quiet about
   const setupSteps = useOnboarding(profile, status, manage);
   const [stepsHidden, setStepsHidden] = useStepsHidden(profile?.id);
+  // Annunci is first drawn with its postings and that box together, or one would push the other down. The box comes
+  // with the status, which may be slow or never answer: half a second after the postings the list shows anyway
+  const [drawn, setDrawn] = useState(SHOT.static);
+  useEffect(() => {
+    if (drawn || loading) return;
+    const t = setTimeout(() => setDrawn(true), setupSteps ? 0 : 500);
+    return () => clearTimeout(t);
+  }, [drawn, loading, setupSteps]);
   // The same rule as «Stato»: the live queue first, then the last check of the status. The AI here only if a profile
   // this person sees has no other: one on the AI on the internet waits for nothing (aiNeeded)
   const { setup, healthy } = status ? aiNeeded(status.llm) : { setup: null, healthy: true };
@@ -336,6 +344,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         ) : tab === 'jobs' && guide?.profileId === profile.id ? (
           <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go}
             onSaved={patchProfile} onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => setGuide(undefined)} />
+        ) : tab === 'jobs' && !drawn ? (
+          <p className="empty">Caricamento…</p>
         ) : tab === 'jobs' ? (
           <>
             {/* ?static=1 is the screenshot view of the demo: the list only */}
@@ -369,7 +379,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       </TelegramContext.Provider>
       </TransitContext.Provider>
 
-      {status && (
+      {status && drawn && (
         <footer className="app-footer">
           Job Radar {/^\d/.test(status.version) ? `v${status.version}` : status.version} · Dati delle mappe ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>

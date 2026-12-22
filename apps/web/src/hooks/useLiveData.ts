@@ -110,9 +110,11 @@ export function useLiveData() {
     setNotifications(await api.readNotifications(ids));
   }, []);
 
-  /** Profiles, then the matches of the selected (or first) profile, then the status */
+  /** Profiles, then the matches of the selected (or first) profile; the status meanwhile: the page is drawn with both */
   const load = useCallback(async () => {
     setLoading(true);
+    void loadStatus();
+    void loadNotifications();
     try {
       const list = await api.profiles();
       setProfiles(list);
@@ -128,8 +130,6 @@ export function useLiveData() {
     } finally {
       setLoading(false);
     }
-    void loadStatus();
-    void loadNotifications();
   }, [fetchMatches, loadStatus, loadNotifications]);
 
   const setProfileId = useCallback(

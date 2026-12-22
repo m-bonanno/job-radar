@@ -17,9 +17,10 @@ const APPLIED_HINT = 'Lo segui in «Candidature», e Job Radar ti ricorda di sol
 
 /**
  * The actions always visible on a card, the same on every card of a state (#248): «Apri annuncio» (the way out to
- * the posting, in the same strong style everywhere), then save and not interested (or applied once saved, or put
- * back). What comes after opening the posting is a line of its own above them (FollowUp). The same words on a phone:
- * the help texts and Telegram name them, and a voice command says what it sees.
+ * the posting, in the same style everywhere, and the only filled button of a posting still to look at), then save and
+ * not interested (or applied once saved, or put back). What comes after opening the posting is a line of its own above
+ * them (FollowUp). The same words on a phone: the help texts and Telegram name them, and a voice command says what it
+ * sees.
  */
 export function CardActions({ m, onChange, onVisit }: { m: Match; onChange: StateChange; onVisit: () => void }) {
   const { busy, msg, run } = useAction(4000);
@@ -33,7 +34,7 @@ export function CardActions({ m, onChange, onVisit }: { m: Match; onChange: Stat
       )}
       {m.userState === 'new' ? (
         <>
-          <Button size="s" variant="secondary" addon={<Icon d={ICON.bookmark} />} disabled={busy} onClick={() => setState('saved')}>
+          <Button size="s" variant="flat" addon={<Icon d={ICON.bookmark} />} disabled={busy} onClick={() => setState('saved')}>
             Salva
           </Button>
           <Button size="s" variant="flat" addon={<Icon d={ICON.hide} />} disabled={busy} onClick={() => setState('hidden')}
