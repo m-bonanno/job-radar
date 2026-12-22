@@ -97,8 +97,8 @@ does, and lists them, each reopening its screen. The box above the postings open
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
 Impostazioni» for whoever manages Job Radar; a member is told to ask them). It says the same when every posting is
-below the minimum score or looks doubtful: those are counted under it, each with «mostra». «Nessun annuncio con questi
-filtri» comes only from a search or a filter chosen here. The quick filters appear with the first posting.
+below the minimum score or looks doubtful: it counts those, with «Mostrali». «Nessun annuncio con questi filtri» comes
+only from a search or a filter chosen here. The quick filters appear with the first posting.
 
 Above the list, the **«Primi passi»** box has the same steps as the guide, in the same order and counted alike:
 «Carica il CV» (Profilo → Chi sei), «Installa l'AI» (Impostazioni → Modello AI: Ollama first when it isn't there, then
@@ -161,22 +161,27 @@ The lists:
   (remembered per profile in this browser);
 - **Salvati**: the postings saved with «Salva»;
 - **Candidature**: the applications, with reminders to follow up (the header always counts them all; when some are
-  due, an amber dot follows the number, on a phone the number itself turns amber, and the line above the list says how
-  many: «2 da sollecitare»);
+  due, an amber dot follows the number, on a phone the number itself turns amber, and the list's title says how many);
 - **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto», or closed by itself),
   «Più vecchi di 21 giorni», «Esclusi dal profilo» (by the profile's zones and words, with the reason).
 
 The number beside «Da vedere» in the header is how many it lists with nothing searched or filtered.
 
-**The line above «Da vedere»** counts the «molto adatti», the postings «arrivati nelle ultime 24 ore» («nuovi» is
-the word for new since your last visit) and the ones that reached Telegram (press it to see only those). What the
-filters hide by default is said there too, at the top rather than after the whole list: «12 meno adatti nascosti»
-(under the «Punteggio minimo») and «2 poco affidabili nascosti», each with «mostra». When nothing is left to see, the
-page says so in one sentence with what is hidden («Nessun annuncio adatto per ora: 12 hanno un punteggio più basso e
-2 sembrano poco affidabili.») and when the next search runs, with «Mostrali»; a list emptied by your own filters
-offers «Togli i filtri», which takes off the words, the quick filters, «arrivati su Telegram» and the filters that
-narrow the list («Tipo di lavoro», «Zona», «Distanza massima», «Come si lavora», «Paese», «Lingue»); «Punteggio
+**Each list opens with a title that says what is in it** (#310) and what needs you: «7 annunci da vedere, 5 molto
+adatti» («7 da vedere…» on a narrow screen), «4 annunci salvati», «3 candidature, 1 da sollecitare»; an empty one has
+its name. The search, the order, «Filtri» and «Aggiungi» are beside it, on a phone under it. The line under «Da vedere»
+says who the postings are for, how many are «arrivati nelle ultime 24 ore» («nuovi» is the word for new since your last
+visit) and what the filters hide by default: «mostra anche 12 meno adatti» (under the «Punteggio minimo») and «2 poco
+affidabili», each a link that shows them. The one under «Candidature» counts the applications by stage.
+
+**While you search or filter**, the title and its line stay as they are: a line right above the cards says how many
+postings are left («3 annunci con questi filtri»), how many more the same filters would find among the hidden ones
+(«mostra anche 1 nascosto»), and offers «Togli i filtri», which takes off the words, the quick filters and the filters
+that narrow the list («Tipo di lavoro», «Zona», «Distanza massima», «Come si lavora», «Paese», «Lingue»); «Punteggio
 minimo» and the doubtful postings stay as they are.
+
+**When nothing is left to see**, the page says so in one sentence with what is hidden («Nessun annuncio adatto per ora:
+12 hanno un punteggio più basso e 2 sembrano poco affidabili.») and when the next search runs, with «Mostrali».
 
 **Postings the AI hasn't scored yet** wait at the end of «Da vedere» under one line, «12 annunci in valutazione»,
 with «Mostra»; the header doesn't count them until they have a score. A posting opened in this visit, or just added
@@ -187,7 +192,7 @@ postings then get no score, no reasons, no trust and no pay estimated from the n
 lists them all anyway, and the header counts them. The nearest come first when the profile has a home (the distance is
 worked out after each search, and the bus time in the background, with timetables), else the newest; the
 other orders still work, without «Più adatti prima», and «Punteggio minimo» and «Nascondi annunci poco affidabili»
-are left out. A line above the list says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
+are left out. The text under the title says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
 l'AI» for whoever manages Job Radar and «Usa un'AI su internet» (Profilo → AI e voti). The card's score column reads
 «senza AI». An AI that is only busy, closed or not answering is not this case: its postings wait folded, as above.
 On Telegram they come only in the daily summary ([Telegram](#telegram)).
@@ -202,11 +207,13 @@ site), «Paese» («In Italia», or «All'estero», which takes in a remote job 
 «Lingue» («Solo italiano»: written in Italian and asking for no other language, a «gradita» one aside; or one
 language: written in it or asking for it, required or welcome). The **quick filters** above the list, always in view, keep only
 the postings that say where the job is («Indirizzo preciso»: the workplace address, typed by you, found on the map or
-in the posting, not just the town), who hires («Nome dell'azienda»: not a staffing agency signing the posting, see the
+in the posting, not just the town), who hires («Nome azienda»: not a staffing agency signing the posting, see the
 card below) or what it pays («Stipendio indicato», not the estimate from the national agreement); after a thin
-divider, the ones you gave stars to («Con le tue stelle») or the AI scored and you haven't rated yet («Senza stelle»:
-rating them teaches the AI). Only one of the last two is on at a time: turning one on turns the other off. Each shows
-how many postings it would keep. They work in every list, the archive's too.
+divider, the ones you gave stars to («Con stelle») or the AI scored and you haven't rated yet («Senza stelle»:
+rating them teaches the AI). Only one of these two is on at a time: turning one on turns the other off. They work in
+every list, the archive's too; only «Da vedere» has one more, «Su Telegram», with the postings that were sent there. Each
+shows how many postings it would keep; on a phone they scroll sideways. From the keyboard they are one stop: Tab reaches
+them, the arrows move among them.
 
 **A card** has three bands, always in the same order (#248). First what decides: the title (two lines at most; the
 whole of it is in «Dettagli»), its age, then on a line of its own **one status tag**, the one that stops you first:
@@ -242,7 +249,7 @@ the job is for and who hires, the agency or the business itself: a temp agency h
 headhunter's client hires you directly, and the Albo snapshot doesn't say which kind it is («Dettagli» says it too);
 «tramite Atlas» for another publisher (a job site). A staffing agency of the known ones (or calling itself «agenzia
 per il lavoro» or «ApL») that signs the posting is never taken for the employer, even when the AI reads it so: it
-reads «Azienda non indicata · tramite l'agenzia …», isn't counted by «Nome dell'azienda», its office and website
+reads «Azienda non indicata · tramite l'agenzia …», isn't counted by «Nome azienda», its office and website
 aren't looked up as the employer's, and the AI judges the posting as any agency's. The exception is the agency's own
 staff: a title such as «Recruiter», «Consulente di filiale», «Selezionatore/trice del personale» or «Stage in ricerca
 e selezione» names the agency as the employer (not «Selezione personale per nuova apertura - Addetti/e vendita» or
@@ -282,7 +289,7 @@ scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salva
 nothing from it, unlike «Non mi interessa». The button is in Dettagli, and on the line over the buttons once the
 posting was opened from its card (then not a second time in Dettagli); an application keeps its own state. For a while «Annulla» puts it back where it was;
 later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
-«Scaduto (ripristina)». Added again with «Aggiungi un annuncio», it counts as open again.
+«Scaduto (ripristina)». Added again with «Aggiungi», it counts as open again.
 
 **Postings that came through another site.** freehire also takes postings from sites that only gather other
 sites' postings, such as WhatJobs: then «Apri annuncio» leads there, not to the employer, and the offer there may
@@ -391,7 +398,7 @@ prints the sheet alone; «Manda su Telegram» sends it to the profile's chat (wh
 Leaving a section or switching profile with edits not
 saved yet (the profile, a letter) asks in a small window of the page: «Sì, esci senza salvare» or «Resta».
 
-**Postings found elsewhere** («Aggiungi un annuncio»): paste the text and/or a link from any site (Subito, Indeed,
+**Postings found elsewhere** («Aggiungi», by the search): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
 worked around, and the pasted text is used instead. Links to LinkedIn, Jooble, freehire and Adzuna are never read
 (their terms, or a click counted for the employer): the pasted text is used. No zone or word filters apply: the
@@ -403,7 +410,7 @@ sentence asking for the link on the company's or agency's own site. The posting 
 score, with its distance from home. Adding one from copied text needs an AI; a profile whose AI is only down is told
 to try later.
 
-**Export:** «Esporta salvati e candidature (CSV)», under Salvati and Candidature: a file that Excel or LibreOffice in
+**Export:** «Esporta salvati e candidature (CSV)», under the title of Salvati and of Candidature: a file that Excel or LibreOffice in
 Italian opens into columns, with your stars and why.
 
 ## Who the employer is («Azienda»)

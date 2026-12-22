@@ -7,15 +7,12 @@ import { useAction } from '../hooks/useAction.ts';
 import { focusLost } from '../lib/a11y.ts';
 import { addedText, canAdd } from '../lib/addJob.ts';
 
-/**
- * The button in the list's toolbar that opens the form: «Aggiungi un annuncio», «Aggiungi» on a phone.
- * `ref`: where the focus goes back when the form closes (JobsView)
- */
+/** The button by the list's search that opens the form. `ref`: where the focus goes back when it closes (JobsView) */
 export function AddJobButton(props: { open: boolean; onToggle: () => void; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <Button variant="secondary" className="add-job-toggle" addon={<Icon d={ICON.plus} />} aria-expanded={props.open} aria-label="Aggiungi un annuncio"
+    <Button variant="secondary" addon={<Icon d={ICON.plus} />} aria-expanded={props.open} aria-label="Aggiungi un annuncio"
       ref={props.ref} onClick={props.onToggle}>
-      <span>Aggiungi<span className="add-job-more"> un annuncio</span></span>
+      Aggiungi
     </Button>
   );
 }

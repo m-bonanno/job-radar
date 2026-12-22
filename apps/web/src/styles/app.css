@@ -26,7 +26,14 @@
 .page-note > span { flex: 1 1 200px; }
 main > .page-note:first-child { margin-top: var(--s5); }
 
-/* A count (#167), one shape everywhere: the quick filters, «Filtri», the words' chips. Neutral; .on what you chose
+/* Facts on one line, a dot between two of them and none left alone where the line wraps: it falls outside, cut off */
+.dots { display: flex; flex-wrap: wrap; column-gap: 1.2em; margin: 0; clip-path: inset(-12px -12px -12px -4px); }
+.dots > * { position: relative; }
+.dots > * + *::before { content: '·'; content: '·' / ''; position: absolute; inset-inline-start: -0.75em; }
+/* Nothing said yet: no room before what follows it */
+.dots > :empty { margin-inline-end: -1.2em; }
+
+/* A count (#167), one shape everywhere: «Filtri», the words' chips. Neutral; .on what you chose
    (the accent) */
 .count {
   display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.25rem; min-width: calc(1.25rem + 2px);
@@ -267,12 +274,12 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 /* Windows' high contrast (forced colours) drops backgrounds and shadows: the chosen choice and the status dots keep
    a mark of their own */
 @media (forced-colors: active) {
-  .segmented button[aria-pressed='true'], .quick-filter[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .segmented button[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; }
   .dot, .activity-dot { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
 
 /* A pill stays round */
-:is(.quick-filter, .place, .suggestion, .reason-chip) { corner-shape: round; }
+:is(.place, .suggestion, .reason-chip) { corner-shape: round; }
 /* ViraUI's corner on the app's own boxes (a rounder curve where the browser knows it) */
 :is(.card, .section, .detail-box, .segmented, .segmented button, .banner, .page-note, .add-job,
   .sign-in-card, .confirm-dialog, .toast, .savebar, .problems, .steps, .all-good, .tip-bubble) { corner-shape: var(--corner-shape); }

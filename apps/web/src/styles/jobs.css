@@ -1,45 +1,40 @@
 /* Annunci: the lists, a posting's card and its details, the message after an action */
 
-/* ---- jobs toolbar ---- */
-.toolbar { display: grid; gap: var(--s3); margin: var(--s5) 0 var(--s3); }
-.toolbar-row { display: flex; gap: var(--s2); align-items: center; }
-.search { flex: 1; }
-.search .icon { color: var(--muted); }
-
-/* «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», then your stars: on/off pills under the search row,
-   with how many postings each keeps. On: a tick and the soft fill, not the colour alone */
-.quick-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-/* What the posting says, apart from your stars (#248) */
-.quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px var(--s1); background: var(--border-strong); }
-.quick-filter {
-  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
-  min-height: var(--pill-h); padding: 4px 8px 4px 12px; border-radius: var(--radius-pill);
-  border: 1px solid var(--control-border); background: var(--panel); color: var(--muted);
-  font-size: var(--fs-sm); font-weight: var(--fw-medium);
+/* ---- masthead: what the list holds, beside what finds it; under them the quick filters ---- */
+.masthead {
+  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); align-items: start; gap: var(--s3) var(--s5);
+  margin: var(--s5) 0 var(--s3);
 }
-.quick-filter:hover { color: var(--text); background: var(--panel-2); }
-.quick-filter[aria-pressed='true'] { color: var(--text); background: var(--accent-soft); border-color: var(--accent); font-weight: var(--fw-semibold); }
-/* The tick is not read out (the button says it is on); older browsers that don't know '/ alt' still draw it */
-.quick-filter[aria-pressed='true']::before { content: '✓'; content: '✓' / ''; color: var(--accent); font-weight: var(--fw-bold); }
-.quick-filter[aria-pressed='true'] .count { background: var(--panel); color: var(--text); border-color: transparent; }
+.masthead-text { display: grid; gap: var(--s2); }
+/* Taller to the touch than its line */
+:is(.masthead-text, .found) .link { position: relative; }
+:is(.masthead-text, .found) .link::after { content: ''; position: absolute; inset: -10px 0; }
+/* The search over the order, «Filtri» over «Aggiungi»: beside the title, and beside the line under it */
+.toolbar-row { display: grid; grid: auto auto / auto-flow; grid-template-columns: minmax(8em, 15em) auto; align-items: center; gap: var(--s2); }
+.search .icon { color: var(--muted); }
+.sort select { width: 100%; }
+/* «Archivio» has nothing to say under its name: its controls in one row */
+.masthead.in-archive { grid-template-columns: minmax(0, 1fr) auto; }
+.in-archive .toolbar-row { grid: auto / minmax(8em, 15em) auto auto auto; }
+/* What the posting says, apart from your stars (#248) */
+.quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-strong); }
+.quick-count { font-variant-numeric: tabular-nums; }
+/* Nothing narrows the list: no room taken */
+.found:has(.link) { margin-bottom: var(--s3); }
+/* In the middle, the sentence on a row of its own: no dot before what follows it */
+.found.empty { justify-content: center; }
+.found.empty > :first-child { flex-basis: 100%; }
+.found.empty > :nth-child(2)::before { content: none; }
 
 /* Something to do in a list («2 da sollecitare», #248): an amber dot, in the header after its count */
-.due-text { display: inline-flex; align-items: center; gap: 4px; color: var(--amber-text); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
-.summary .due-text { font-size: inherit; }
 .due-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
 
-.summary { color: var(--muted); font-size: var(--fs-sm); margin: 0 0 var(--s3); }
-/* A part wraps whole: never «(» at the end of a line and «mostra)» on the next */
-.summary .part { display: inline-block; }
 .cards-divider {
   list-style: none; display: flex; align-items: center; gap: var(--s3);
   color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-semibold);
 }
 .cards-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 .cards-divider.new { color: var(--amber-text); }
-.sort select { min-height: 40px; }
-/* On two lines, or the search beside it is too narrow for its own hint */
-.sort-fixed { max-width: 13em; }
 /* The order inside Filtri, on a phone only */
 .popover-body .sort-field { display: none; }
 .below { text-align: center; color: var(--muted); font-size: var(--fs-sm); margin: var(--s4) 0 0; }
@@ -337,8 +332,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .reason-chip[aria-pressed='true'] { color: var(--text); background: var(--accent-soft); border-color: var(--accent); font-weight: var(--fw-semibold); }
 .reason-chip[aria-pressed='true']::before { content: '✓'; content: '✓' / ''; color: var(--accent); font-weight: var(--fw-bold); }
 
-.export-row { margin: 0 0 var(--s3); display: flex; justify-content: flex-end; }
-
 .commute-note { margin: 0; padding: var(--s3); border-radius: var(--radius-md); background: var(--panel-2); font-size: var(--fs-sm); color: var(--muted); }
 
 /* "Candidatura": contacts and the cover letter */
@@ -418,17 +411,11 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .card-footer > .card-actions { display: contents; }
   .commute-panel { padding: var(--s3) var(--s3) var(--s4); }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
+  .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
+  .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
+  :is(.masthead, .in-archive) .toolbar-row { grid: auto / minmax(0, 1fr) auto auto; }
   .toolbar-row .sort { display: none; }
-  .toolbar { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
-  .search { min-width: 0; }
-  /* The quick filters: one row from edge to edge that scrolls sideways, with room for the focus ring, 8px
-     under the search row (and the toolbar 8px nearer the top): the first card stays high on the screen */
-  .quick-filters {
-    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-    margin: -8px calc(-1 * var(--s4)) -4px; padding: 4px var(--s4); scroll-padding-inline: var(--s4);
-  }
   .popover-body .sort-field { display: grid; }
-  .add-job-more { display: none; }
 }
 
 @media (max-width: 520px) {

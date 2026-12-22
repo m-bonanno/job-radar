@@ -7,7 +7,7 @@ import {
 import type { JobFacts, ListSort, QuickFilter } from '../../../shared/types.ts';
 import { filterMatches, quickCounts, type Filters } from '../../web/src/lib/matches.ts';
 
-// «Indirizzo preciso», «Nome dell'azienda», «Stipendio indicato», «Con le tue stelle», «Senza stelle»: the rules
+// «Indirizzo preciso», «Nome azienda», «Stipendio indicato», «Con stelle», «Senza stelle»: the rules
 // (shared/rules.ts), and the archive the server pages in SQL (listArchive), which must agree on every posting with
 // the lists of the web UI (lib/matches.ts, tested in apps/web/test/quick-filters.test.ts), in its order too
 
@@ -160,7 +160,7 @@ describe('the quick filters in the archive', () => {
       assert.equal(server.total, browser.list.length, quick.join(','));
       assert.deepEqual(server.quickCounts, quickCounts(all, filters({ bucket: 'hidden', quick })), quick.join(','));
     }
-    // «Senza stelle» counts what it would show even while «Con le tue stelle» is on
+    // «Senza stelle» counts what it would show even while «Con stelle» is on
     assert.equal(page(['rated']).quickCounts.unrated, 6);
     assert.equal(page(['employer', 'rated']).quickCounts.unrated, 3);
     // The same order: by your stars, then as «Più adatti prima»
