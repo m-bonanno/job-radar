@@ -7,6 +7,23 @@ import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { canLocate, currentFix, savedText } from '../lib/homePoint.ts';
 
+/** Where the home's coordinates are pasted, here and in «Primi passi». onEnter: instead of submitting the form around it */
+export function CoordsField({ label, value, onChange, onEnter }: {
+  label: string; value: string; onChange: (text: string) => void; onEnter?: () => void;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <small className="hint">
+        Su Google Maps tieni premuto sul punto esatto: in alto compaiono le coordinate (es. 45.4642, 9.1900), toccale per copiarle.
+      </small>
+      <Textfield type="text" inputMode="decimal" value={value} placeholder="45.4642, 9.1900" autoComplete="off" fullWidth
+        onValueChange={onChange}
+        onKeyDown={(e) => { if (onEnter && e.key === 'Enter' && value.trim()) { e.preventDefault(); onEnter(); } }} />
+    </label>
+  );
+}
+
 /**
  * Under the saved home address: a warning when the lookup found only the street or the area, and «Correggi il punto
  * di casa», which places the home exactly (the device's position, or pasted coordinates) without a new lookup.
@@ -50,15 +67,8 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
               <small className="hint">Fallo quando sei a casa, per esempio dal telefono. La posizione va solo a questo computer.</small>
             </div>
           )}
-          <label className="field">
-            <span>{canLocate() ? 'Oppure incolla le coordinate' : 'Incolla le coordinate di casa'}</span>
-            <small className="hint">
-              Su Google Maps tieni premuto sul punto esatto: in alto compaiono le coordinate (es. 45.4642, 9.1900), toccale per copiarle.
-            </small>
-            <Textfield type="text" inputMode="decimal" value={text} placeholder="45.4642, 9.1900" autoComplete="off" fullWidth
-              onValueChange={setText}
-              onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) { e.preventDefault(); void savePasted(); } }} />
-          </label>
+          <CoordsField label={canLocate() ? 'Oppure incolla le coordinate' : 'Incolla le coordinate di casa'} value={text} onChange={setText}
+            onEnter={() => void savePasted()} />
           <div>
             <Button variant="secondary" disabled={busy || !text.trim()} onClick={() => void savePasted()}>Salva il punto</Button>
           </div>
