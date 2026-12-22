@@ -69,7 +69,7 @@
 
   /* The layout's fixed sizes (#167): the header's band, the activity strip under it, the content's column; the
      height of every pill (on/off choices, chips) and of a row of tabs (the lists', Profilo's, Gestione's: a finger's
-     44px at every width); the tabs' bar at the bottom of a phone's screen (app.css), 0 elsewhere */
+     44px at every width); the tabs' bar at the bottom of a phone's screen (shell.css), 0 elsewhere */
   --header-h: 60px;
   --strip-h: 36px;
   --content-w: 880px;

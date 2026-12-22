@@ -1,7 +1,7 @@
 // The pages of the web UI and the header that opens them. Annunci and Profilo are the tabs of the person looking
 // for work; Impostazioni and Stato, for whoever manages Job Radar, sit behind «Gestione»: one more tab in the
 // header, with the two as sub-tabs. Each page keeps its own address and title. On a phone the same tabs are a bar at
-// the bottom of the screen (app.css).
+// the bottom of the screen (shell.css).
 // No DOM here: tested in Node (apps/web/test).
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';

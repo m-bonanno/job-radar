@@ -1,0 +1,229 @@
+/* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, the strip, what
+   opens from the header (updates, the bell, the account) */
+.app { max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
+
+/* ---- header: a full-width band ---- */
+.topbar {
+  position: sticky; top: 0; z-index: 5; background: var(--header-bg); color: var(--header-text);
+  /* In the dark theme the header is nearly the page's colour: a line marks where it ends */
+  box-shadow: 0 1px 0 var(--header-edge);
+}
+.topbar-inner {
+  max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5); min-height: var(--header-h);
+  display: flex; align-items: center; gap: var(--s4);
+}
+.brand { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
+.brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
+.brand .who { color: var(--header-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand select { min-height: var(--control-h); min-width: 0; text-overflow: ellipsis; }
+/* At 320px (or a computer's page at 400%) the logo stands for the name, still read out: the profile's needs the room */
+@media (max-width: 360px) {
+  .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+.nav { display: flex; align-self: stretch; margin-left: auto; }
+.nav-item {
+  display: inline-flex; align-items: center; gap: var(--s1-5);
+  border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none;
+  padding: 3px 14px 0; color: var(--header-muted); font-weight: var(--fw-medium);
+}
+.nav-item:hover { color: var(--header-text); background: var(--panel-2); }
+/* 'page' on Annunci and Profilo, 'true' on «Gestione» while one of its pages is open */
+.nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--header-text); }
+.nav-item .icon { width: 18px; height: 18px; }
+/* The mark on «Gestione» and on its sub-tab: a warning sign for a problem,
+   an amber dot for a step still to take; on a wide screen the word beside it, «problema» or «da fare» */
+.trouble { display: inline-flex; align-items: center; gap: var(--s1); }
+.trouble .icon { width: 16px; height: 16px; }
+.trouble.bad .icon { color: var(--bad); }
+.topbar .trouble.bad .icon { color: var(--header-bad); }
+.topbar .dot.bad { background: var(--header-bad); }
+.topbar .dot.mid { background: var(--amber); }
+.trouble-word { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.topbar .trouble.bad .trouble-word { color: var(--header-bad); }
+
+/* ---- the desktop app's window (#113): the header is its title bar ----
+   Only where the app marked the page, <html data-desktop> (lib/desktopWindow.ts): in a browser none of this applies.
+   The header moves the window (data-tauri-drag-region); a Mac's three buttons sit over its left end, the page's own
+   buttons (WindowControls) at its right end on Windows and Linux. The header stays at the top at any width. */
+html[data-desktop='mac'] { --window-lights: 84px; }
+html[data-desktop='windows'], html[data-desktop='linux'] { --window-buttons: 138px; }
+html[data-desktop] .topbar { position: sticky; -webkit-user-select: none; user-select: none; cursor: default; }
+/* Only the box under the header scrolls (#163): a page that scrolls as a whole puts its scroll bar beside the header
+   (classic scroll bars, as WebView2's), and «Chiudi» off the window's corner. Not on «Chi sei?», which has no header
+   and scrolls as in a browser. The box keeps the room of its scroll bar, as the page does in a browser (base.css),
+   and holds what is placed in it (relative), so nothing hidden for screen readers makes the window itself scroll */
+html[data-desktop]:has(#root > .scroller) { height: 100%; overflow: hidden; scrollbar-gutter: auto; }
+html[data-desktop] body:has(#root > .scroller) { height: 100%; }
+html[data-desktop] #root:has(> .scroller) { display: flex; flex-direction: column; height: 100%; }
+html[data-desktop] #root > .topbar { flex: none; }
+html[data-desktop] .scroller {
+  position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; scroll-padding-top: var(--s3);
+}
+html[data-desktop] .scroller:has(.savebar) { scroll-padding-bottom: 80px; }
+@media (max-width: 999px) {
+  html[data-desktop] .scroller:has(.section-index) { scroll-padding-top: 64px; }
+}
+/* The column (--content-w, centred) keeps clear of the buttons when the window is too narrow for both */
+html[data-desktop] .topbar-inner {
+  padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - var(--content-w)) / 2)));
+  padding-right: max(var(--s5), calc(var(--window-buttons, 0px) + var(--s3) - max(0px, (100% - var(--content-w)) / 2)));
+}
+.window-controls { position: absolute; top: 0; right: 0; height: var(--header-h); display: flex; }
+.window-controls button {
+  width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--header-muted);
+}
+.window-controls button:hover { background: var(--panel-2); color: var(--header-text); }
+.window-controls .window-close:hover { background: var(--window-close); color: #fff; }
+.window-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.window-controls .icon { stroke-width: 1.5; }
+/* «Chi sei?» has no header: a band of its colour, to move the window and hold its buttons */
+.window-bar { display: none; }
+html[data-desktop] .window-bar {
+  display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: var(--header-h); background: var(--header-bg);
+}
+html[data-desktop] .sign-in { padding-top: calc(var(--header-h) + var(--s5)); }
+/* Linux: a window without the system's frame has no shadow either; a thin line shows where it ends */
+html[data-desktop='linux']:not([data-maximized])::after {
+  content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
+}
+@media (max-width: 760px) {
+  /* Two rows: the buttons beside the first, the tabs below across the whole width */
+  html[data-desktop] .topbar-inner { padding-left: var(--s4); padding-right: var(--window-buttons, var(--s4)); }
+  html[data-desktop] .nav {
+    width: calc(100% + var(--s4) + var(--window-buttons, var(--s4))); margin-right: calc(-1 * var(--window-buttons, var(--s4)));
+  }
+  /* The brand takes what the first row leaves, the profile's menu narrower if needed */
+  html[data-desktop] .brand { flex: 1 1 0; }
+  html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--s4)); }
+  .window-controls { height: 48px; }
+}
+
+/* Activity strip under the header: one line, always the same height */
+.activity { border-top: 1px solid var(--border); min-height: var(--strip-h); }
+/* In the app's window the header is the title bar: the strip, a button that opens Stato, has a darker surface of its
+   own (its sides still move the window, ActivityStrip) and lights up under the pointer, as the window's buttons do */
+html[data-desktop] .activity { background: var(--bg); }
+html[data-desktop] button.activity-inner:hover { background: var(--panel-2); }
+.activity-inner {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: var(--content-w); height: var(--strip-h); margin: 0 auto;
+  padding: 0 var(--s5); background: none; border: 0; border-radius: 0; color: var(--header-muted);
+  font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+}
+.activity-inner:hover { color: var(--header-text); }
+.activity-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.activity-text .short { display: none; }
+.activity-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--header-track); }
+/* Work in progress in the header's white (it pulses), amber for a step still to take; postings waiting on purpose keep
+   the neutral track colour */
+.tone-busy .activity-dot { background: var(--header-text); }
+.tone-setup .activity-dot { background: var(--amber); }
+.tone-quiet .activity-dot { background: var(--header-good); }
+.tone-bad .activity-dot { background: var(--header-bad); }
+.activity-dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
+@keyframes activity-pulse { 50% { opacity: 0.25; } }
+.activity-bar { flex: none; width: 160px; height: 6px; border-radius: 3px; background: var(--header-track); overflow: hidden; }
+.activity-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--header-text); transition: width 0.4s linear; }
+.tone-bad .activity-bar > span, .tone-offline .activity-bar > span { background: var(--header-muted); }
+.activity-pct { flex: none; width: 4ch; text-align: right; color: var(--header-text); font-variant-numeric: tabular-nums; }
+.activity-chevron { flex: none; margin-left: auto; font-size: var(--fs-md); line-height: 1; }
+
+.banner {
+  display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap;
+  margin-top: var(--s4); padding: var(--s2) var(--s3) var(--s2) var(--s4); border-radius: var(--radius-md);
+  background: var(--bad-soft); color: var(--text);
+}
+/* Information (the connection lost for a while, a new version): not an error's red (#167) */
+.banner.info { background: var(--accent-soft); }
+
+.app-footer { margin-top: var(--s6); text-align: center; color: var(--muted); font-size: var(--fs-xs); }
+
+/* The bell (#262): the unread count on its corner, the list under it towards the page */
+.bell-count {
+  position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--bad); color: var(--on-bad); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  box-shadow: 0 0 0 2px var(--header-bg);
+}
+.brand .bell .popover-panel {
+  left: 0; right: auto; width: min(380px, calc(100vw - 32px)); max-height: min(70vh, 520px); overflow-y: auto;
+  font-size: var(--fs-md); gap: var(--s2);
+}
+.bell-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.bell-head h3 { margin: 0; }
+.bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bell-list button {
+  display: grid; gap: 2px; width: 100%; padding: var(--s2) var(--s3); text-align: left; cursor: pointer;
+  background: transparent; color: var(--text); border: 0; border-radius: var(--radius-md); font: inherit;
+}
+.bell-list button:hover, .bell-list button:focus-visible { background: rgb(127 127 127 / 0.12); }
+.bell-list .unread .bell-text { font-weight: 600; }
+.bell-list .read { color: var(--muted); }
+.bell-text { display: flex; align-items: baseline; gap: var(--s1-5); }
+.bell-text .dot.accent { background: var(--accent); align-self: center; }
+.bell-note { font-size: var(--fs-sm); color: var(--muted); }
+.bell-foot { border-top: 1px solid var(--border); margin-top: var(--s2); padding-top: var(--s3); display: grid; gap: var(--s2); }
+.bell-foot p { margin: 0; }
+.updates-mark {
+  position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 0 2px var(--header-bg);
+}
+.brand .updates .popover-panel { left: 0; right: auto; width: min(360px, calc(100vw - 32px)); font-size: var(--fs-md); }
+.updates-panel { display: grid; gap: var(--s2); }
+.updates-panel h3, .updates-panel > p { margin: 0; }
+/* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
+.updates-panel > .status-text:empty { position: absolute; }
+
+/* The account menu (AUTH_MODE=household) */
+.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .popover-panel { color: var(--text); }
+.account-pin > summary { min-height: var(--control-h); align-content: center; }
+/* The theme apart from the PIN above it */
+.account .popover-panel > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
+
+/* ---- small screens ---- */
+@media (max-width: 760px) {
+  .app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }
+  .topbar { position: static; }
+  .topbar-inner { flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s4) 0; }
+  .activity-inner { padding: 0 var(--s4); }
+  .brand .logo { width: 28px; height: 28px; }
+  .nav { order: 3; width: calc(100% + 2 * var(--s4)); margin: 0 calc(-1 * var(--s4)); overflow-x: auto; scrollbar-width: none; }
+  .nav-item { flex: 1; justify-content: center; min-height: 44px; padding: 3px 8px 0; font-size: var(--fs-sm); }
+  .topbar-inner > .account { margin-left: auto; }
+  /* The mark on «Gestione» without its word */
+  .trouble-word { display: none; }
+  .brand .new-profile-text { display: none; }
+  /* These buttons sit mid-row: their panel spans the screen under the header instead of running off its edge */
+  .brand :is(.updates, .bell) .popover-panel { position: fixed; top: var(--header-h); left: var(--s3); right: var(--s3); width: auto; }
+
+  /* The tabs in a bar at the bottom of the screen (#248): always in reach of a thumb, the page on screen always
+     marked, as phones' own apps do, and the header one row shorter. Not in the desktop app's window, whose header
+     never scrolls away. What sits at the bottom of the screen (the undo message, the bar of unsaved changes, a
+     tooltip) stays above it */
+  html:not([data-desktop]) { --bottom-bar: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  html:not([data-desktop]) .topbar-inner { padding-bottom: var(--s2); }
+  html:not([data-desktop]) .nav {
+    position: fixed; z-index: 20; inset: auto 0 0; width: auto; height: var(--bottom-bar); margin: 0; overflow: visible;
+    padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--header-bg);
+    box-shadow: 0 -1px 0 var(--header-edge), 0 -2px 8px rgb(0 0 0 / 0.12);
+  }
+  html:not([data-desktop]) .nav-item { border-bottom: 0; border-top: 3px solid transparent; padding: 0 var(--s2) 3px; }
+  html:not([data-desktop]) .nav-item[aria-current] { border-top-color: var(--header-text); }
+  html:not([data-desktop]) .toast { bottom: calc(var(--s3) + var(--bottom-bar)); }
+  html:not([data-desktop]) .savebar { bottom: calc(var(--s3) + var(--bottom-bar)); }
+  html:not([data-desktop]) .tip-bubble { bottom: calc(var(--s4) + var(--bottom-bar)); }
+}
+
+@media (max-width: 520px) {
+  .activity-text { flex: 0 1 auto; }
+  .activity-text .long { display: none; }
+  .activity-text .short { display: inline; }
+  .activity-bar { flex: 1 1 56px; width: auto; }
+  /* In the desktop app's narrow window «Gestione» is its gear alone: Annunci and Profilo share the rest of the row
+     (in a browser the bar at the bottom has room for its word) */
+  html[data-desktop] .nav-item.manage { flex: none; padding: 3px var(--s5) 0; }
+  html[data-desktop] .label-wide {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}

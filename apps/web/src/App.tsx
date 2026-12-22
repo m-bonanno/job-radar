@@ -289,7 +289,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
        )}
       </header>
 
-      {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (app.css) */}
+      {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (shell.css) */}
       <div className="scroller">
       <div className="app">
 

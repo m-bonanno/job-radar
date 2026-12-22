@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-// The rules of the stylesheet that keep the pages alike (#161), read from app.css as text: one role per colour
+// The rules of the stylesheets that keep the pages alike (#161), read as text in the page's order: one role per colour
 // (tokens.css: amber is what needs you, black (white in the dark) what is selected, red only «Sospetto» and errors) and
 // one title for the cards of every page; one shape for the counts, the tags and the pills (#167)
 
-const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
+const css = ['app', 'shell', 'jobs', 'profile', 'manage', 'start']
+  .map((sheet) => readFileSync(new URL(`../src/styles/${sheet}.css`, import.meta.url), 'utf8')).join('\n');
 
 /** The declarations of the first rule with exactly this selector */
 function rule(selector: string): string {
@@ -167,7 +168,8 @@ describe('ViraUI beside the app\'s CSS (#289)', () => {
     assert.equal(first, "import './styles/index.css';", 'the first @layer statement of the page decides');
     const index = read('../src/styles/index.css');
     assert.match(index, /@layer viraui\.preflight, viraui\.app, viraui\.components, viraui\.overrides;/);
-    for (const file of ['boundary', 'tokens', 'base', 'app']) assert.ok(index.includes(`@import './${file}.css' layer(viraui.app);`), file);
+    const sheets = readdirSync(new URL('../src/styles/', import.meta.url)).filter((file) => !['index.css', 'viraui-theme.css'].includes(file));
+    for (const file of sheets) assert.ok(index.includes(`@import './${file}' layer(viraui.app);`), file);
   });
 
   it('gets its colours from tokens.css: none written twice', () => {

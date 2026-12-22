@@ -24,7 +24,7 @@ function TroubleMark({ trouble, title, word }: { trouble: Trouble; title?: strin
 /**
  * The header's tabs: Annunci, Profilo and «Gestione» (a gear; its word folds into it in the desktop app's narrow
  * window), marked current on both its pages (aria-current="true": the page itself is a sub-tab). On a phone they are
- * a bar at the bottom of the screen (app.css), always in reach.
+ * a bar at the bottom of the screen (shell.css), always in reach.
  */
 export function MainNav(props: { tab: Tab; trouble: Trouble | null; onOpen: (tab: Tab) => void; onManage?: () => void }) {
   const { tab, trouble, onOpen, onManage } = props;
