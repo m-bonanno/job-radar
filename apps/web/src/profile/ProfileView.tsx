@@ -1,4 +1,5 @@
 import { Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -33,6 +34,7 @@ import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints
 import type { Go } from '../lib/sections.ts';
 import type { PostingLanguage } from '../../../../shared/types.ts';
 import { DEFAULT_COMMUTE, INBOX_DAYS, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
+import { Check } from '../components/Check.tsx';
 
 /**
  * Suggestions for one track: titles recurring among its well-scored postings first, then the curated
@@ -188,7 +190,7 @@ export function ProfileView(props: {
   const removeTrack = (i: number) => {
     setRemovingTrack(null);
     set('tracks', draft.tracks.filter((_, j) => j !== i));
-    focusLater((box) => box.querySelectorAll<HTMLElement>('.track .track-label')[Math.min(i, draft.tracks.length - 2)]);
+    focusLater((box) => box.querySelectorAll<HTMLElement>('.track .track-label input')[Math.min(i, draft.tracks.length - 2)]);
   };
   const setTrack = (i: number, patch: Partial<Profile['tracks'][number]>) =>
     setDraft((d) => ({ ...d, tracks: d.tracks.map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
@@ -231,18 +233,20 @@ export function ProfileView(props: {
         {draft.tracks.map((t, i) => (
           <div key={t.id} className="track">
             <div className="track-head">
-              <input type="text" className="track-label" value={t.label} maxLength={LIMITS.trackLabel} aria-label="Nome del tipo di lavoro"
-                placeholder="Nome, es. Ufficio" onChange={(e) => setTrack(i, { label: e.target.value })} />
-              <button type="button" className={`btn ghost star-toggle${t.priority === 1 ? ' on' : ''}`} aria-pressed={t.priority === 1}
+              <div className="track-label">
+                <Textfield type="text" value={t.label} maxLength={LIMITS.trackLabel} aria-label="Nome del tipo di lavoro"
+                  placeholder="Nome, es. Ufficio" onValueChange={(label) => setTrack(i, { label })} fullWidth />
+              </div>
+              <Button variant="flat" className={t.priority === 1 ? 'star-toggle on' : 'star-toggle'} addon={<Icon d={ICON.star} />} aria-pressed={t.priority === 1}
                 aria-describedby={ids.starWhy} onClick={() => setTrack(i, { priority: t.priority === 1 ? 2 : 1 })}>
-                <Icon d={ICON.star} /> {t.priority === 1 ? 'Preferito' : 'Rendi preferito'}
-              </button>
+                {t.priority === 1 ? 'Preferito' : 'Rendi preferito'}
+              </Button>
               {draft.tracks.length > 1 && (
-                <button type="button" className="btn ghost" aria-label={`Togli ${t.label}`} data-remove-track={t.id}
+                <Button variant="flat" addon={<Icon d={ICON.x} />} aria-label={`Togli ${t.label}`} data-remove-track={t.id}
                   aria-expanded={t.queries.length > 0 ? removingTrack === t.id : undefined}
                   onClick={() => (t.queries.length > 0 ? setRemovingTrack(removingTrack === t.id ? null : t.id) : removeTrack(i))}>
-                  <Icon d={ICON.x} /> Togli
-                </button>
+                  Togli
+                </Button>
               )}
             </div>
             {removingTrack === t.id && (
@@ -253,11 +257,11 @@ export function ProfileView(props: {
                 </span>
                 <small className="hint">Diventa definitivo quando salvi il profilo.</small>
                 <div className="add-row">
-                  <button type="button" className="btn danger" onClick={() => removeTrack(i)}>Sì, togli</button>
-                  <button type="button" className="btn ghost" autoFocus onClick={() => {
+                  <Button variant="destructive" onClick={() => removeTrack(i)}>Sì, togli</Button>
+                  <Button variant="flat" autoFocus onClick={() => {
                     setRemovingTrack(null);
                     focusLater((box) => box.querySelector<HTMLElement>(`[data-remove-track="${t.id}"]`));
-                  }}>Annulla</button>
+                  }}>Annulla</Button>
                 </div>
               </div>
             )}
@@ -268,20 +272,18 @@ export function ProfileView(props: {
         ))}
         {draft.tracks.length < LIMITS.tracks && (
           <div>
-            <button type="button" className="btn" onClick={() => set('tracks', [
+            <Button variant="secondary" addon={<Icon d={ICON.plus} />} onClick={() => set('tracks', [
               ...draft.tracks, { id: newTrackId(draft.tracks), label: '', priority: 2, queries: [] },
             ])}>
-              <Icon d={ICON.plus} /> Aggiungi un tipo di lavoro
-            </button>
+              Aggiungi un tipo di lavoro
+            </Button>
             <p className="hint">Es. «Ufficio» e «Negozi»: ogni tipo ha le sue ricerche, e nella lista puoi filtrare per tipo.</p>
           </div>
         )}
         <div className="field">
           <span>Turni e weekend</span>
-          <label className="check">
-            <input type="checkbox" checked={draft.shiftsOk} onChange={(e) => set('shiftsOk', e.target.checked)} />
-            Vanno bene turni a rotazione, sere, sabato e domenica
-          </label>
+          <Check checked={draft.shiftsOk} onCheckedChange={(on) => set('shiftsOk', on)}
+            label="Vanno bene turni a rotazione, sere, sabato e domenica" />
           <small className="hint">
             Se non lo spunti, i turni non vengono scartati: scrivi qui sotto, in «Cosa ti interessa e cosa no», cosa non
             va (es. «niente domenica»). Per l&apos;AI il lavoro di notte è dalle 22 alle 6.
@@ -294,12 +296,14 @@ export function ProfileView(props: {
             Quelli senza paga scritta restano dove sono.
           </small>
           <div className="add-row">
-            <input type="number" className="narrow" min={LIMITS.minNetMonthly.min} max={LIMITS.minNetMonthly.max} step={50}
-              placeholder="es. 1200" aria-label="Netto minimo al mese, in euro" value={draft.minNetMonthly ?? ''}
-              onChange={(e) => {
-                const v = e.target.valueAsNumber;
-                set('minNetMonthly', Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
-              }} />
+            <div className="narrow">
+              <Textfield type="number" min={LIMITS.minNetMonthly.min} max={LIMITS.minNetMonthly.max} step={50} fullWidth
+                placeholder="es. 1200" aria-label="Netto minimo al mese, in euro" value={draft.minNetMonthly ?? ''}
+                onChange={(e) => {
+                  const v = e.target.valueAsNumber;
+                  set('minNetMonthly', Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
+                }} />
+            </div>
             <span className="muted">€ netti al mese</span>
           </div>
         </div>
@@ -356,10 +360,10 @@ export function ProfileView(props: {
         <label className="field">
           <span>Indirizzo di casa</span>
           <small className="hint">Serve a calcolare la distanza dagli annunci. {HOME_HINT}</small>
-          <input type="text" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address"
+          <Textfield type="text" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address" fullWidth
             placeholder="Via Roma 12, 20121 Milano"
             // The same address as saved keeps its position; a new one is looked up on save
-            onChange={(e) => set('home', e.target.value.trim() === profile.home?.address ? profile.home : { address: e.target.value })} />
+            onValueChange={(address) => set('home', address.trim() === profile.home?.address ? profile.home : { address })} />
           {homeStatus(profile, draft, homeWarning)}
         </label>
         {profile.home && draft.home?.address.trim() === profile.home.address && (
@@ -375,8 +379,8 @@ export function ProfileView(props: {
         <h2>Zone di lavoro</h2>
         <label className="field">
           <span>Città o paese dove cercare lavoro</span>
-          <input type="text" value={draft.location.searchWhere} maxLength={LIMITS.town} required autoComplete="address-level2"
-            placeholder="Per esempio Bologna" onChange={(e) => set('location', { ...draft.location, searchWhere: e.target.value })} />
+          <Textfield type="text" value={draft.location.searchWhere} maxLength={LIMITS.town} required autoComplete="address-level2" fullWidth
+            placeholder="Per esempio Bologna" onValueChange={(searchWhere) => set('location', { ...draft.location, searchWhere })} />
           {draft.location.searchWhere.trim() && draft.location.searchWhere.trim() !== profile.location.searchWhere && (
             <small className="hint">
               Quando salvi, Job Radar cerca lavoro a {draft.location.searchWhere.trim()} e qui sotto compaiono i suoi
@@ -387,12 +391,14 @@ export function ProfileView(props: {
         <div className="field">
           <label className="radius-row">
             Cerca entro{' '}
-            <input type="number" min={RADIUS.min} max={RADIUS.max} value={draft.location.radiusKm} className="narrow"
-              onChange={(e) => {
-                // An empty field keeps the last number (0 km would find nothing)
-                const km = e.target.valueAsNumber;
-                if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS.max, Math.max(RADIUS.min, Math.round(km))) });
-              }} />
+            <span className="narrow">
+              <Textfield type="number" min={RADIUS.min} max={RADIUS.max} value={draft.location.radiusKm} fullWidth
+                onChange={(e) => {
+                  // An empty field keeps the last number (0 km would find nothing)
+                  const km = e.target.valueAsNumber;
+                  if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS.max, Math.max(RADIUS.min, Math.round(km))) });
+                }} />
+            </span>
             {' '}km da {draft.location.searchWhere.trim() || 'il paese scritto sopra'}
           </label>
           <small className="hint">Fin lì cercano i siti di annunci; poi restano solo le zone che accetti qui sotto.</small>
@@ -419,24 +425,25 @@ export function ProfileView(props: {
         <label className="field">
           <span>Nome di chi cerca lavoro</span>
           <small className="hint">Basta il nome: l&apos;AI lo usa nelle spiegazioni.</small>
-          <input type="text" value={draft.name} maxLength={LIMITS.name} required autoComplete="given-name"
-            onChange={(e) => set('name', e.target.value)} />
+          <Textfield type="text" value={draft.name} maxLength={LIMITS.name} required autoComplete="given-name" fullWidth
+            onValueChange={(name) => set('name', name)} />
         </label>
         <div className="field">
           <span>Anno di nascita (facoltativo)</span>
           <small className="hint">{birthYearHint(cloud)}</small>
           <div className="add-row">
-            <input type="number" className="narrow" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990"
-              aria-label="Anno di nascita" value={draft.birthYear ?? ''}
-              onChange={(e) => {
-                const y = e.target.valueAsNumber;
-                set('birthYear', Number.isFinite(y) ? Math.round(y) : undefined);
-              }} />
-            <label className="check">
-              <input type="checkbox" checked={draft.naspi ?? false}
-                onChange={(e) => set('naspi', e.target.checked || undefined)} />
-              Prendi la NASpI (indennità di disoccupazione)
-            </label>
+            <div className="narrow">
+              <Textfield type="number" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990" fullWidth
+                aria-label="Anno di nascita" value={draft.birthYear ?? ''}
+                onChange={(e) => {
+                  const y = e.target.valueAsNumber;
+                  set('birthYear', Number.isFinite(y) ? Math.round(y) : undefined);
+                }} />
+            </div>
+            <div>
+              <Check checked={draft.naspi ?? false} onCheckedChange={(on) => set('naspi', on || undefined)}
+                label="Prendi la NASpI (indennità di disoccupazione)" />
+            </div>
           </div>
         </div>
       </div>
@@ -484,14 +491,14 @@ export function ProfileView(props: {
         </p>
         {confirmDelete ? (
           <div className="add-row">
-            <button type="button" className="btn danger" disabled={remove.busy} onClick={() => remove.run(async () => {
+            <Button variant="destructive" disabled={remove.busy} onClick={() => remove.run(async () => {
               await api.deleteProfile(profile.id);
               onDeleted();
-            })}>Sì, elimina {profile.name}</button>
-            <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</button>
+            })}>Sì, elimina {profile.name}</Button>
+            <Button variant="flat" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</Button>
           </div>
         ) : (
-          <div><button type="button" className="btn" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</button></div>
+          <div><Button variant="secondary" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</Button></div>
         )}
         <StatusText msg={remove.msg} />
       </details>
@@ -527,18 +534,18 @@ export function ProfileView(props: {
             {confirmRescore ? (
               <div className="add-row">
                 <span>Rivalutare gli annunci?</span>
-                <button type="button" className="btn primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
+                <Button variant="primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
                   const { count } = await api.rescore(profile.id);
                   setConfirmRescore(false);
                   setRescoreHint(false);
                   return rescoreText(count);
-                })}>Sì, rivaluta</button>
-                <button type="button" className="btn" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</button>
+                })}>Sì, rivaluta</Button>
+                <Button variant="secondary" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</Button>
               </div>
             ) : (
               <div className="add-row">
-                <button type="button" className="btn" disabled={dirty} aria-describedby={dirty ? 'rescore-why' : undefined}
-                  ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta gli annunci</button>
+                <Button variant="secondary" disabled={dirty} aria-describedby={dirty ? 'rescore-why' : undefined}
+                  ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta gli annunci</Button>
                 {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
                 {dirty && <small className="hint" id="rescore-why">Prima salva le modifiche del profilo.</small>}
               </div>
@@ -574,14 +581,14 @@ export function ProfileView(props: {
             <div className="savebar-row">
               <span>Modifiche non salvate</span>
               <span className="spacer" />
-              <button type="button" className="btn" disabled={saving.busy} onClick={() => {
+              <Button variant="secondary" disabled={saving.busy} onClick={() => {
                 setDraft(profile);
                 saving.clear();
-              }}>Annulla le modifiche</button>
-              <button type="button" className="btn primary" disabled={saving.busy || problems.length > 0}
+              }}>Annulla le modifiche</Button>
+              <Button variant="primary" disabled={saving.busy || problems.length > 0}
                 aria-describedby={problems.length ? ids.saveWhy : undefined} onClick={save}>
                 {saving.busy ? 'Salvataggio…' : 'Salva'}
-              </button>
+              </Button>
             </div>
           )}
           {rows.includes('edits') && problems.length > 0 && <p className="hint bad" id={ids.saveWhy}>{problems.join(' ')}</p>}
@@ -593,16 +600,16 @@ export function ProfileView(props: {
                 migliori degli ultimi 3 giorni?
               </p>
               <div className="add-row">
-                <button type="button" className="btn primary" disabled={sendBest.busy} onClick={() => sendBest.run(async () => {
+                <Button variant="primary" disabled={sendBest.busy} onClick={() => sendBest.run(async () => {
                   const { count, alreadyThere } = await api.resend(profile.id, { days: 3, limit: RESEND_MAX });
                   setSendBestHint(false);
                   keepFocus();
                   return count ? `Invio di ${count} annunci in corso.` : alreadyThere ? 'Sono già tutti su Telegram.' : 'Niente da inviare per ora.';
-                })}>Manda ora i migliori</button>
-                <button type="button" className="btn ghost" onClick={() => {
+                })}>Manda ora i migliori</Button>
+                <Button variant="flat" onClick={() => {
                   setSendBestHint(false);
                   sendBest.clear();
-                }}>Non ora</button>
+                }}>Non ora</Button>
               </div>
             </div>
           )}
@@ -613,16 +620,16 @@ export function ProfileView(props: {
                 qualche minuto, intanto Job Radar continua a cercare.
               </p>
               <div className="add-row">
-                <button type="button" className="btn primary" disabled={rescoreNow.busy} onClick={() => rescoreNow.run(async () => {
+                <Button variant="primary" disabled={rescoreNow.busy} onClick={() => rescoreNow.run(async () => {
                   const { count } = await api.rescore(profile.id);
                   setRescoreHint(false);
                   keepFocus();
                   return rescoreText(count);
-                })}>Rivaluta ora</button>
-                <button type="button" className="btn ghost" onClick={() => {
+                })}>Rivaluta ora</Button>
+                <Button variant="flat" onClick={() => {
                   setRescoreHint(false);
                   rescoreNow.clear();
-                }}>Non ora</button>
+                }}>Non ora</Button>
               </div>
             </div>
           )}

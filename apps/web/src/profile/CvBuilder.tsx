@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { CV_ACCENTS, CV_LIMITS, CV_TEMPLATE_LABEL, CV_TEMPLATES, emptyCv } from '../../../../shared/cv.ts';
 import type { CvAccent, CvDoc, CvExperience, CvPoint, CvSchool } from '../../../../shared/types.ts';
 import { api, type Profile } from '../api.ts';
@@ -10,6 +11,7 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { cvChanged, moved, newExperience, newSchool } from '../lib/cvForm.ts';
 import { useDirty } from '../lib/dirty.ts';
+import { Check } from '../components/Check.tsx';
 
 /**
  * «Il tuo CV» (#264), in Profilo → Chi sei: the CV as fields, filled once by the profile's AI from the uploaded PDF
@@ -54,11 +56,11 @@ export function CvBuilder({ profile }: { profile: Profile }) {
       <div className="stack">
         <div className="add-row">
           {hasCv && (
-            <button type="button" className="btn primary" disabled={fill.busy} onClick={() => void fromCv()}>
+            <Button variant="primary" disabled={fill.busy} onClick={() => void fromCv()}>
               {fill.busy ? "L'AI sta leggendo il CV…" : "Compila dal CV con l'AI"}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn" onClick={() => setDraft(emptyCv(profile.name))}>Comincia da zero</button>
+          <Button variant="secondary" onClick={() => setDraft(emptyCv(profile.name))}>Comincia da zero</Button>
         </div>
         <StatusText msg={fill.msg} />
       </div>
@@ -147,7 +149,7 @@ export function CvBuilder({ profile }: { profile: Profile }) {
             <div key={i} className="add-row">
               <Text label="Lingua" value={l.name} onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
               <Text label="Livello" value={l.level} placeholder="es. madrelingua, B1" onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, level: v } : x)))} />
-              <button type="button" className="btn ghost" onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}>Togli</button>
+              <Button variant="flat" onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}>Togli</Button>
             </div>
           ))}
           {draft.languages.length < CV_LIMITS.languages && (
@@ -160,16 +162,14 @@ export function CvBuilder({ profile }: { profile: Profile }) {
         <Points label="Patenti e attestati" points={draft.certificates} max={CV_LIMITS.certificates} placeholder="es. Patente B, Attestato HACCP"
           onChange={(certificates) => set('certificates', certificates)} />
         <Text label="Disponibilità" value={draft.availability} placeholder="es. da subito, anche nel weekend" onChange={(v) => set('availability', v)} />
-        <label className="check">
-          <input type="checkbox" checked={draft.consent} onChange={(e) => set('consent', e.target.checked)} />
-          In fondo, la frase sul trattamento dei dati personali (GDPR)
-        </label>
+        <Check checked={draft.consent} onCheckedChange={(on) => set('consent', on)}
+          label="In fondo, la frase sul trattamento dei dati personali (GDPR)" />
       </div>
 
       <div ref={sheet} className="cv-print"><CvPreview doc={draft} /></div>
 
       <div className="cv-actions add-row">
-        <button type="button" className="btn primary" disabled={save.busy || !cvChanged(draft, saved)}
+        <Button variant="primary" disabled={save.busy || !cvChanged(draft, saved)}
           onClick={() => save.run(async () => {
             const { doc } = await api.saveCvDoc(profile.id, draft);
             setSaved(doc);
@@ -177,12 +177,12 @@ export function CvBuilder({ profile }: { profile: Profile }) {
             return 'CV salvato.';
           })}>
           Salva il CV
-        </button>
-        <button type="button" className="btn" onClick={() => printOnly(sheet.current)}>
-          <Icon d={ICON.file} /> Stampa o salva in PDF
-        </button>
+        </Button>
+        <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
+          Stampa o salva in PDF
+        </Button>
         {hasCv && !startOver && (
-          <button type="button" className="btn ghost" onClick={() => setStartOver(true)}>Riprendi i testi dal CV originale</button>
+          <Button variant="flat" onClick={() => setStartOver(true)}>Riprendi i testi dal CV originale</Button>
         )}
         <StatusText msg={save.msg} />
       </div>
@@ -190,10 +190,10 @@ export function CvBuilder({ profile }: { profile: Profile }) {
         <div className="cv-start-over">
           <p>L&apos;AI rilegge il CV caricato e riscrive tutti i campi: le correzioni fatte a mano si perdono (finché non salvi, il CV salvato resta).</p>
           <div className="add-row">
-            <button type="button" className="btn" disabled={fill.busy} onClick={() => void fromCv()}>
+            <Button variant="secondary" disabled={fill.busy} onClick={() => void fromCv()}>
               {fill.busy ? "L'AI sta leggendo il CV…" : 'Sì, riprendi dal CV'}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => setStartOver(false)}>Annulla</button>
+            </Button>
+            <Button variant="flat" onClick={() => setStartOver(false)}>Annulla</Button>
           </div>
         </div>
       )}
@@ -208,11 +208,8 @@ export function CvBuilder({ profile }: { profile: Profile }) {
 
 function Text(props: { label: string; value: string; placeholder?: string; onChange: (v: string) => void }) {
   return (
-    <label className="field compact">
-      <span>{props.label}</span>
-      <input type="text" value={props.value} maxLength={CV_LIMITS.line} placeholder={props.placeholder}
-        onChange={(e) => props.onChange(e.target.value)} />
-    </label>
+    <Textfield type="text" label={props.label} value={props.value} maxLength={CV_LIMITS.line} placeholder={props.placeholder}
+      onValueChange={props.onChange} fullWidth />
   );
 }
 
@@ -239,12 +236,10 @@ function Entry(props: {
       <div className="stack">
         {props.children}
         <div className="add-row">
-          <label className="check">
-            <input type="checkbox" checked={!props.hidden} onChange={(e) => props.onHide(!e.target.checked)} /> Nel PDF
-          </label>
-          <button type="button" className="btn ghost" aria-label="Sposta su" onClick={() => props.onMove(-1)}>↑</button>
-          <button type="button" className="btn ghost" aria-label="Sposta giù" onClick={() => props.onMove(1)}>↓</button>
-          <button type="button" className="btn ghost" onClick={props.onRemove}>Togli</button>
+          <div><Check checked={!props.hidden} onCheckedChange={(on) => props.onHide(!on)} label="Nel PDF" /></div>
+          <Button variant="flat" aria-label="Sposta su" onClick={() => props.onMove(-1)}>↑</Button>
+          <Button variant="flat" aria-label="Sposta giù" onClick={() => props.onMove(1)}>↓</Button>
+          <Button variant="flat" onClick={props.onRemove}>Togli</Button>
         </div>
       </div>
     </details>
@@ -260,15 +255,14 @@ function Points(props: { label: string; points: CvPoint[]; max: number; placehol
       <span>{props.label}</span>
       {points.map((p, i) => (
         <div key={i} className="add-row cv-point">
-          <input type="text" value={p.text} maxLength={CV_LIMITS.point} placeholder={props.placeholder} aria-label={`${props.label}, riga ${i + 1}`}
-            onChange={(e) => at(i, { ...p, text: e.target.value })} />
-          <label className="check small">
-            <input type="checkbox" checked={!p.hidden} onChange={(e) => at(i, { text: p.text, ...(!e.target.checked && { hidden: true }) })} />
-            Nel PDF
-          </label>
-          <button type="button" className="btn ghost" aria-label="Togli la riga" onClick={() => onChange(points.filter((_, j) => j !== i))}>
+          <div className="grow">
+            <Textfield type="text" value={p.text} maxLength={CV_LIMITS.point} placeholder={props.placeholder} aria-label={`${props.label}, riga ${i + 1}`}
+              onValueChange={(text) => at(i, { ...p, text })} fullWidth />
+          </div>
+          <div><Check checked={!p.hidden} onCheckedChange={(on) => at(i, { text: p.text, ...(!on && { hidden: true }) })} label="Nel PDF" /></div>
+          <Button variant="flat" aria-label="Togli la riga" onClick={() => onChange(points.filter((_, j) => j !== i))}>
             <Icon d={ICON.x} />
-          </button>
+          </Button>
         </div>
       ))}
       {points.length < props.max && (

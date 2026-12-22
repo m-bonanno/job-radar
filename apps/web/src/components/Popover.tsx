@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@viraui/react';
 
 /**
  * A button that opens a small panel below it; closes on Escape, a click outside, or the focus moving out (#166).
@@ -37,10 +38,10 @@ export function Popover(props: {
         // window left) is not a move out: the click outside closes it
         if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) setOpen(false);
       }}>
-      <button type="button" className="btn" aria-expanded={open} aria-controls={id} aria-label={props.buttonLabel}
+      <Button variant="secondary" aria-expanded={open} aria-controls={id} aria-label={props.buttonLabel}
         title={props.buttonTitle} onClick={() => setOpen((o) => !o)}>
         {props.button}
-      </button>
+      </Button>
       {open && (
         <div className="popover-panel" id={id}>
           {typeof props.children === 'function' ? props.children(() => setOpen(false)) : props.children}

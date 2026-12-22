@@ -87,14 +87,14 @@ describe('«Aggiornamenti»', () => {
     assert.deepEqual(view.install, { button: true, text: '', percent: null, failed: false, download: false });
     assert.equal(view.download, null);
     let $ = await section(app(null));
-    assert.equal($('button.primary').text(), 'Aggiorna ora');
+    assert.equal($('button[data-variant=primary]').text(), 'Aggiorna ora');
     assert.match($('p').text(), /Per aggiornare basta un clic: Job Radar scarica la nuova versione, si riavvia e tiene i tuoi dati\./);
     assert.equal($('[role=progressbar]').length, 0);
 
     assert.deepEqual(installView({ state: 'checking', percent: null, error: null }),
       { button: false, text: 'Cerco la nuova versione…', percent: null, failed: false, download: false });
     $ = await section(app({ state: 'downloading', percent: 40, error: null }));
-    assert.equal($('button.primary').length, 0, 'not pressed twice');
+    assert.equal($('button[data-variant=primary]').length, 0, 'not pressed twice');
     assert.equal($('[role=progressbar]').attr('aria-valuenow'), '40');
     assert.equal($('p[role=status]').text(), 'Scarico la nuova versione…');
     assert.equal(installView({ state: 'downloading', percent: null, error: null }).percent, 0);
@@ -108,7 +108,7 @@ describe('«Aggiornamenti»', () => {
     assert.equal(none.download, false);
     assert.equal(none.text, 'La nuova versione non è ancora pronta da scaricare per questo computer: riprova tra un po\'.');
     const $ = await section(update({ how: 'app', howUrl: RELEASES, install: { state: 'failed', percent: null, error: 'network down' } }));
-    assert.equal($('button.primary').text(), 'Aggiorna ora');
+    assert.equal($('button[data-variant=primary]').text(), 'Aggiorna ora');
     assert.equal($('p[role=status]').text(),
       'L\'aggiornamento non è riuscito (network down). Riprova più tardi, oppure scarica la nuova versione dalla pagina delle versioni.');
     assert.ok($('p[role=status]').hasClass('bad'));

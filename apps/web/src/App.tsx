@@ -1,5 +1,6 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 import { SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
@@ -264,9 +265,9 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           {/* In Profilo, next to the profile's name: a profile for someone else (#248), not a part of this one's form.
               Edits not saved yet are asked about first, like leaving the page */}
           {profile && tab === 'profile' && !creating && (
-            <button type="button" className="new-profile" aria-label="Nuovo profilo" onClick={() => whenSaved(() => setCreating(true), ask)}>
+            <Button variant="secondary" className="new-profile" aria-label="Nuovo profilo" onClick={() => whenSaved(() => setCreating(true), ask)}>
               <span aria-hidden="true">+</span><span className="new-profile-text" aria-hidden="true"> Nuovo profilo</span>
-            </button>
+            </Button>
           )}
         </div>
         <MainNav tab={tab} trouble={manage ? trouble : null} onOpen={open} onManage={manage ? openManage : undefined} />
@@ -286,7 +287,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       {error ? (
         <div className="banner" role="alert">
           <span>{error}</span>
-          <button type="button" className="btn" onClick={() => void reload()} disabled={loading}>Riprova</button>
+          <Button variant="secondary" onClick={() => void reload()} disabled={loading}>Riprova</Button>
         </div>
       ) : offline && profiles ? (
         // The strip's words, and what to check if it lasts
@@ -296,7 +297,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       ) : updated && (
         <div className="banner info" role="status">
           <span>Job Radar è stato aggiornato alla versione {status?.version}.</span>
-          <button type="button" className="btn" onClick={() => window.location.reload()}>Ricarica la pagina</button>
+          <Button variant="secondary" onClick={() => window.location.reload()}>Ricarica la pagina</Button>
         </div>
       )}
 
@@ -307,7 +308,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         {guide && guide.profileId === profile?.id && tab !== 'jobs' && (
           <p className="page-note guide-note">
             <span>Stai seguendo i primi passi</span>
-            <button type="button" className="btn" onClick={() => open('jobs')}>Torna ai primi passi</button>
+            <Button variant="secondary" onClick={() => open('jobs')}>Torna ai primi passi</Button>
           </p>
         )}
         {isManage(tab) && <ManageNav tab={tab} trouble={trouble} onOpen={open} />}

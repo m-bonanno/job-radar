@@ -67,13 +67,13 @@ describe('the Telegram settings of a profile', () => {
 
   it('says what «Messaggi essenziali» leaves out, and folds the tests under «Prova e rinvia» (#248)', async () => {
     let $ = await render({ chatId: '555001', telegram: true });
-    assert.ok($('label.check').toArray().some((l) => $(l).text() === "Messaggi essenziali (senza i motivi dell'AI)"));
+    assert.ok($('label:has([role=checkbox])').toArray().some((l) => $(l).text() === "Messaggi essenziali (senza i motivi dell'AI)"));
     assert.ok($('summary').toArray().some((s) => $(s).text() === 'Prova e rinvia'));
     assert.doesNotMatch($.text(), /Strumenti/);
     // «Rinvia» can't go with edits not saved: the reason is in view, not in a tooltip
     $ = await render({ chatId: '555001', telegram: true }, { dirty: true });
     const resend = $('button').filter((_, b) => $(b).text() === 'Rinvia');
-    assert.ok(resend.is('[disabled]'));
+    assert.ok(resend.is('[disabled], [aria-disabled=true]'));
     assert.equal($(`#${resend.attr('aria-describedby')}`).text(), 'Prima salva le modifiche del profilo.');
     assert.equal(resend.attr('title'), undefined);
   });
@@ -81,7 +81,7 @@ describe('the Telegram settings of a profile', () => {
   it('without any AI, says that only the daily summary brings postings, and asks for its hour (#225)', async () => {
     const on = { chatId: '555001', telegram: true };
     let $ = await render(on, { noAi: true });
-    assert.match($('label.check').first().text(), /^Invia i nuovi annunci su Telegram$/);
+    assert.match($('label:has([role=checkbox])').first().text(), /^Invia i nuovi annunci su Telegram$/);
     assert.equal($('input[type=range]').length, 0, 'no score threshold: nothing has a score');
     assert.equal($('select').first().closest('label').find('small.hint').text(),
       "Senza AI arriva solo il riepilogo del giorno: scegli l'ora qui sopra.");

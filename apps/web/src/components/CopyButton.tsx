@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 import { Icon, ICON } from './Icon.tsx';
 
 /**
@@ -27,20 +28,19 @@ async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-export function CopyButton(props: { text: string; label?: string; className?: string }) {
-  const { text, label = 'Copia', className } = props;
+export function CopyButton(props: { text: string; label?: string; variant?: 'secondary' | 'flat' }) {
+  const { text, label = 'Copia', variant = 'secondary' } = props;
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
-    <button type="button" className={`btn ${className ?? ''}`} disabled={!text}
+    <Button variant={variant} disabled={!text} addon={<Icon d={state === 'done' ? ICON.check : ICON.copy} />}
       onClick={async () => {
         setState((await copyText(text)) ? 'done' : 'failed');
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setState('idle'), 2000);
       }}>
-      <Icon d={state === 'done' ? ICON.check : ICON.copy} />
       <span aria-live="polite">{state === 'done' ? 'Copiato' : state === 'failed' ? 'Non riesco a copiare' : label}</span>
-    </button>
+    </Button>
   );
 }

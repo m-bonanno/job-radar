@@ -1,0 +1,62 @@
+/*
+ * The few things of ViraUI set for this app (#289); everything else is its own theme (@viraui/foundation, index.css),
+ * which tokens.css reads.
+ */
+@layer viraui.app {
+  /* A finger, not a mouse: ViraUI's small and medium controls are 44px high too */
+  @media (pointer: coarse) {
+    :root { --space-xl: 44px; --space-2xl: 44px; }
+  }
+}
+
+/* What the theme has no token for, on ViraUI's own variables */
+@layer viraui.overrides {
+  /* 16px: under it, an iPhone zooms the page when a field is tapped */
+  input[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
+  /* The name of a type of work heads its card */
+  .track-label input[class*='viraui__'] { font-weight: var(--fw-semibold); --vui-basic-input-font-size: var(--fs-lg); }
+  /* The edge of a field and a switch that is off: 3:1 on the panel; and a readable placeholder */
+  [class*='viraui__textfield']:not([data-invalid], [data-disabled]) { --vui-textfield-control-group-border-color: var(--control-border); }
+  [role='switch'][class*='viraui__']:not([data-checked], [data-disabled]) { --vui-switch-track-background: var(--control-border); }
+  [class*='viraui__']::placeholder { color: var(--placeholder); opacity: 1; }
+  /* A field's label in line with the text around it */
+  [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
+  /* Options apart enough for a finger: ViraUI trims the space over and under their text */
+  [role='radiogroup'][class*='viraui__'] { row-gap: var(--space-m); }
+  /* Off is an empty box, not a grey one that reads as disabled */
+  [role='checkbox'][class*='viraui__']:not([data-checked], [data-disabled]) {
+    --vui-checkbox-background: var(--panel); --vui-checkbox-border-color: var(--control-border);
+  }
+  [role='radio'][class*='viraui__']:not([data-checked], [data-disabled]) {
+    --vui-radio-background: var(--panel); --vui-radio-border-color: var(--control-border);
+  }
+  /* ViraUI computes this with contrast-color(), which older browsers (and a Linux webview) lack: there the mark would
+     be transparent */
+  [class*='viraui__'][data-checked]:not([data-disabled]) {
+    --vui-switch-thumb-background: var(--on-accent); --vui-checkbox-indicator-color: var(--on-accent);
+    --vui-radio-indicator-color: var(--on-accent);
+  }
+  [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-accent); }
+
+  /* ---- where this app's buttons sit ---- */
+  /* An icon and words together, side by side */
+  [class*='viraui__button-module__Content'] { display: inline-flex; align-items: center; gap: var(--s1-5); }
+  .brand :is(.updates, .bell) > button { overflow: visible; min-inline-size: 0; inline-size: var(--control-h); padding: 0; }
+  .account > button { max-width: 14em; }
+  .account > button > span { min-width: 0; }
+  .account > button[aria-expanded='true'] .icon:last-child { rotate: 180deg; }
+  .people-pick .person { inline-size: 100%; justify-content: flex-start; }
+  .card-footer .details-toggle { margin-inline-start: auto; }
+  .details-close { justify-self: end; }
+  .details-toggle .icon { transition: rotate 0.15s; }
+  .details-toggle[aria-expanded='true'] .icon, .details-close .icon { rotate: 180deg; }
+  .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
+  .source > button { grid-row: 1 / span 3; grid-column: 2; }
+  :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }
+  @media (max-width: 760px) {
+    .trip-head > [class*='viraui__button'] { inline-size: 100%; }
+    /* The search keeps the most of its row */
+    .toolbar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s2); font-size: var(--fs-sm); }
+    .search input[class*='viraui__'] { --vui-basic-input-padding-inline: var(--s1); }
+  }
+}

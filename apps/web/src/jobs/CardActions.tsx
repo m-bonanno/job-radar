@@ -1,3 +1,4 @@
+import { Button, ButtonLink } from '@viraui/react';
 import { api, type Match, type UserState } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -26,41 +27,41 @@ export function CardActions({ m, onChange, onVisit }: { m: Match; onChange: Stat
   return (
     <div className="card-actions">
       {/^https?:/.test(m.url) && (
-        <a className="btn open" href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
-          Apri annuncio <Icon d={ICON.external} />
-        </a>
+        <ButtonLink size="s" variant="secondary" className="open" addon={<Icon d={ICON.external} />} addonPosition="end" href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
+          Apri annuncio
+        </ButtonLink>
       )}
       {m.userState === 'new' ? (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={() => setState('saved')}>
-            <Icon d={ICON.bookmark} /> Salva
-          </button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('hidden')}
+          <Button size="s" variant="secondary" addon={<Icon d={ICON.bookmark} />} disabled={busy} onClick={() => setState('saved')}>
+            Salva
+          </Button>
+          <Button size="s" variant="flat" addon={<Icon d={ICON.hide} />} disabled={busy} onClick={() => setState('hidden')}
             title="Non lo vedrai più tra gli annunci da vedere (lo trovi nell'archivio)">
-            <Icon d={ICON.hide} /> Non mi interessa
-          </button>
+            Non mi interessa
+          </Button>
         </>
       ) : m.userState === 'saved' ? (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
-            <Icon d={ICON.check} /> Ho inviato la candidatura
-          </button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('new')}
+          <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
+            Ho inviato la candidatura
+          </Button>
+          <Button size="s" variant="flat" addon={<Icon d={ICON.undo} />} disabled={busy} onClick={() => setState('new')}
             title="Togli dai salvati e rimetti tra gli annunci da vedere">
-            <Icon d={ICON.undo} /> Togli dai salvati
-          </button>
+            Togli dai salvati
+          </Button>
         </>
       ) : m.userState === 'applied' ? (
         // Rarely needed (a mistaken click): the way an application ends is «A che punto è» → «Non è andata»
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('new')}
+        <Button size="s" variant="flat" addon={<Icon d={ICON.undo} />} disabled={busy} onClick={() => setState('new')}
           title="Toglila dalle candidature e rimetti l'annuncio tra quelli da vedere">
-          <Icon d={ICON.undo} /> Non era una candidatura
-        </button>
+          Non era una candidatura
+        </Button>
       ) : (
-        <button type="button" className="btn" disabled={busy} onClick={() => setState('new')}
+        <Button size="s" variant="secondary" addon={<Icon d={ICON.undo} />} disabled={busy} onClick={() => setState('new')}
           title="Rimetti tra gli annunci da vedere">
-          <Icon d={ICON.undo} /> Ripristina
-        </button>
+          Ripristina
+        </Button>
       )}
       <StatusText msg={msg} />
     </div>
@@ -82,13 +83,13 @@ export function FollowUp({ m, onChange, visited, gone }: { m: Match; onChange: S
     <div className={`card-followup${gone && !visited ? ' is-gone' : ''}`}>
       {line.note && <span className="card-followup-note">{line.note}</span>}
       {line.apply && (
-        <button type="button" className="btn" disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
-          <Icon d={ICON.check} /> Ho inviato la candidatura
-        </button>
+        <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
+          Ho inviato la candidatura
+        </Button>
       )}
-      <button type="button" className="btn ghost" disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
-        <Icon d={ICON.clock} /> {line.expire}
-      </button>
+      <Button size="s" variant="flat" addon={<Icon d={ICON.clock} />} disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
+        {line.expire}
+      </Button>
       <StatusText msg={msg} />
     </div>
   );

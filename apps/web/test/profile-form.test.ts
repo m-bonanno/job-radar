@@ -205,6 +205,9 @@ describe('«Cosa cerchi» (#248)', () => {
     const row = $('li').filter((_, li) => $(li).find('strong').text() === 'solo provvigioni');
     assert.ok(row.find('input').is('[disabled]'));
     assert.match(row.text(), /Già scartati da «provvigion…»/);
+    // Its name is the word alone: the explanation is its description, not said twice
+    const box = row.find('[role=checkbox]');
+    assert.equal(row.find(`[id="${box.attr('aria-labelledby')}"]`).text(), 'solo provvigioni');
     // The «*» is taught where words are typed, not to everyone at the top
     assert.match($('.field').last().find('small.hint').text(), /^Con \* alla fine vale ogni finale/);
   });

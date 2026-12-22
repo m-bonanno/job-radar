@@ -1,6 +1,7 @@
 import { attributionOf } from '../../../../shared/sources.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { memo, useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 import {
   agencyHint, ASK_EMPLOYER, DEFAULT_FOLLOW_UP_DAYS, isAgencyPublisher, jobMapsUrl, trustLevelOf,
 } from '../../../../shared/rules.ts';
@@ -266,10 +267,10 @@ export const JobCard = memo(function JobCard(props: CardProps) {
           <CardActions m={m} onChange={onChange} onVisit={visit} />
           {/* The stars on the actions' line, their «Perché?» panel on a line of its own under it (#161) */}
           <RateRow m={m} onChange={onRated ?? onChange} onState={onChange} />
-          <button type="button" className="btn ghost details-toggle" aria-expanded={open} aria-controls={detailsId} ref={toggle}
+          <Button size="s" variant="flat" className="details-toggle" addon={<Icon d={ICON.chevron} />} addonPosition="end" aria-expanded={open} aria-controls={detailsId} ref={toggle}
             onClick={flip}>
-            Dettagli <Icon d={ICON.chevron} />
-          </button>
+            Dettagli
+          </Button>
         </div>
 
       </div>

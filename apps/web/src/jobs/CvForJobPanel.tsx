@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 import type { CvForJob } from '../../../../shared/types.ts';
 import { api, type Match } from '../api.ts';
 import { CvPreview } from '../components/CvPreview.tsx';
@@ -33,13 +34,13 @@ export function CvForJobPanel({ m }: { m: Match }) {
             del tuo CV (Profilo → Chi sei → «Il tuo CV»): non aggiunge e non riscrive niente.
           </p>
           <div className="add-row">
-            <button type="button" className="btn" disabled={make.busy} onClick={() => make.run(async () => setResult(await api.cvForJob(m)))}>
+            <Button variant="secondary" disabled={make.busy} onClick={() => make.run(async () => setResult(await api.cvForJob(m)))}>
               {make.busy ? "L'AI sta scegliendo l'ordine…" : result ? 'Rifai' : 'Prepara il CV per questo annuncio'}
-            </button>
+            </Button>
             {result && (
-              <button type="button" className="btn" onClick={() => printOnly(sheet.current)}>
-                <Icon d={ICON.file} /> Stampa o salva in PDF
-              </button>
+              <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
+                Stampa o salva in PDF
+              </Button>
             )}
             <StatusText msg={make.msg} />
           </div>

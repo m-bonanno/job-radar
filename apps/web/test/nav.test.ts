@@ -169,7 +169,7 @@ describe('the tabs, for the keyboard and screen readers', () => {
     const { ManageCallout } = await import('../src/components/SectionNav.tsx');
     const callout = troubleCallout('nosource', 'settings')!;
     const $ = load(renderToStaticMarkup(createElement(ManageCallout, { callout, onAction: () => undefined })));
-    assert.equal($('p.page-note.mid span:not(.dot)').text(), 'Nessuna fonte accesa: Job Radar non cerca annunci');
+    assert.equal($('p.page-note.mid > span:not(.dot)').text(), 'Nessuna fonte accesa: Job Radar non cerca annunci');
     assert.equal($('button').text(), 'Accendi una fonte');
   });
 });

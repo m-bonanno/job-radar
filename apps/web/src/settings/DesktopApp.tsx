@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Button, Switch, Textfield } from '@viraui/react';
 import { UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
@@ -30,23 +31,19 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
         finestra, apri Job Radar come ogni programma.
       </p>
       <div className="field">
-        <label className="check">
-          <input type="checkbox" checked={on === true} disabled={on === null || autostart.busy}
-            onChange={(e) => {
-              const want = e.target.checked;
-              setOn(want);
-              void autostart.run(async () => {
-                try {
-                  await api.desktopAutostart(want);
-                } catch (err) {
-                  setOn(known);
-                  throw err;
-                }
-                return want ? 'Job Radar partirà con il computer.' : 'Job Radar non partirà più con il computer.';
-              });
-            }} />
-          Avvia con il computer
-        </label>
+        <Switch size="m" label="Avvia con il computer" checked={on === true} disabled={on === null || autostart.busy}
+          onCheckedChange={(want) => {
+            setOn(want);
+            void autostart.run(async () => {
+              try {
+                await api.desktopAutostart(want);
+              } catch (err) {
+                setOn(known);
+                throw err;
+              }
+              return want ? 'Job Radar partirà con il computer.' : 'Job Radar non partirà più con il computer.';
+            });
+          }} />
         <small className="hint">
           Parte da solo quando accendi il computer, senza aprire la finestra: così cerca annunci anche se non lo apri.
         </small>
@@ -70,9 +67,9 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
       </div>
       <div className="field">
         <div>
-          <button type="button" className="btn" disabled={quit.busy} onClick={() => setAsking(true)}>
+          <Button variant="secondary" disabled={quit.busy} onClick={() => setAsking(true)}>
             Spegni Job Radar
-          </button>
+          </Button>
         </div>
         <small className="hint">Come «Esci» nel menu della sua icona.</small>
         <StatusText msg={quit.msg} />
@@ -118,13 +115,15 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
     <div className="stack">
       <div className="field">
         <label htmlFor={fieldId}>{phone ? 'Nuova password per il telefono' : 'Password per il telefono'}</label>
-        <span className="add-row">
-          <input id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
-            spellCheck={false} aria-describedby={`${fieldId}-hint`} onChange={(e) => setPassword(e.target.value)} />
-          <button type="button" className="btn ghost" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
+        <div className="add-row">
+          <div className="grow">
+            <Textfield id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
+              spellCheck={false} aria-describedby={`${fieldId}-hint`} onValueChange={setPassword} />
+          </div>
+          <Button variant="flat" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
             {shown ? 'Nascondi' : 'Mostra'}
-          </button>
-        </span>
+          </Button>
+        </div>
         <small className="hint" id={`${fieldId}-hint`}>
           Almeno {UI_PASSWORD_MIN} caratteri: il telefono la chiede la prima volta (il nome utente non conta).
           {!phone && phonePassword && ' Lasciala vuota per tenere quella scelta l\'altra volta.'}
@@ -133,18 +132,18 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
       <div className="add-row">
         {phone ? (
           <>
-            <button type="button" className="btn" disabled={change.busy || !long} onClick={() => send(true, password)}>
+            <Button variant="secondary" disabled={change.busy || !long} onClick={() => send(true, password)}>
               Cambia la password
-            </button>
-            <button type="button" className="btn ghost" disabled={change.busy} onClick={() => setClosing(true)}>
+            </Button>
+            <Button variant="flat" disabled={change.busy} onClick={() => setClosing(true)}>
               Chiudi l'accesso dal telefono
-            </button>
+            </Button>
           </>
         ) : (
-          <button type="button" className="btn primary" disabled={change.busy || (password ? !long : !phonePassword)}
+          <Button variant="primary" disabled={change.busy || (password ? !long : !phonePassword)}
             onClick={() => send(true, password || undefined)}>
             Apri al telefono
-          </button>
+          </Button>
         )}
       </div>
       <small className="hint">Job Radar si riavvia per qualche secondo.</small>
@@ -192,9 +191,9 @@ export function HouseholdSwitch(props: { on: boolean }) {
           suoi. Le altre persone si aggiungono poi qui.
         </p>
         <div className="add-row">
-          <button type="button" className="btn" disabled={busy} onClick={() => send(true)}>
+          <Button variant="secondary" disabled={busy} onClick={() => send(true)}>
             Accendi «Più persone in casa»
-          </button>
+          </Button>
         </div>
         <small className="hint">Job Radar si riavvia per qualche secondo.</small>
         <StatusText msg={msg} />
@@ -204,9 +203,9 @@ export function HouseholdSwitch(props: { on: boolean }) {
   return (
     <div className="field">
       <div>
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(true)}>
+        <Button variant="flat" disabled={busy} onClick={() => setAsking(true)}>
           Torna a una persona sola
-        </button>
+        </Button>
       </div>
       <small className="hint">Si entra di nuovo senza nome né PIN. Le persone restano qui, per la prossima volta.</small>
       <StatusText msg={msg} />
@@ -235,12 +234,12 @@ export function OpenFolder(props: { folder: DesktopFolder }) {
   const open = useAction(4000);
   return (
     <div className="add-row">
-      <button type="button" className="btn" disabled={open.busy}
+      <Button variant="secondary" disabled={open.busy}
         onClick={() => void open.run(async () => {
           await api.openDesktopFolder(props.folder);
         })}>
         {FOLDER_LABEL[props.folder]}
-      </button>
+      </Button>
       <StatusText msg={open.msg} />
     </div>
   );

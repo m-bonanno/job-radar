@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type Household, type Person, type PersonDetail, type UserRole } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -36,8 +37,8 @@ export function PersonRow({ p, me, reload, onRemoved }: {
   const confirm = (text: string, label: string, onYes: () => void) => (
     <span className="add-row confirm">
       <span>{text}</span>
-      <button type="button" className="btn danger" disabled={action.busy} onClick={onYes}>{label}</button>
-      <button type="button" className="btn ghost" autoFocus disabled={action.busy} onClick={() => setAsk(undefined)}>Annulla</button>
+      <Button variant="destructive" disabled={action.busy} onClick={onYes}>{label}</Button>
+      <Button variant="flat" autoFocus disabled={action.busy} onClick={() => setAsk(undefined)}>Annulla</Button>
     </span>
   );
   return (
@@ -55,10 +56,10 @@ export function PersonRow({ p, me, reload, onRemoved }: {
       </select>
       <span className="hint">{p.hasPin ? 'con PIN' : 'senza PIN'}</span>
       {p.hasPin && !mine && ask !== 'pin' && (
-        <button type="button" className="btn ghost" ref={pin} disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</button>
+        <Button variant="flat" ref={pin} disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</Button>
       )}
       {!mine && ask !== 'remove' && (
-        <button type="button" className="btn ghost" ref={togli} disabled={action.busy} onClick={() => setAsk('remove')}>Togli</button>
+        <Button variant="flat" ref={togli} disabled={action.busy} onClick={() => setAsk('remove')}>Togli</Button>
       )}
       {ask === 'promote' && confirm(promoteText(p.name), 'Sì, cambia', () => change(
         () => api.updateUser(p.id, { role: 'admin' }), `Salvato: ora anche ${p.name} gestisce Job Radar.`,
@@ -97,8 +98,8 @@ function OwnerRow({ pr, people, reload }: { pr: Household['profiles'][number]; p
       {moving !== undefined && pr.cloud && (
         <span className="add-row confirm">
           <span>{ownerChangeWarning(pr.name, pr.cloud)}</span>
-          <button type="button" className="btn danger" disabled={action.busy} onClick={() => give(moving)}>Sì, cambia</button>
-          <button type="button" className="btn ghost" autoFocus onClick={() => setMoving(undefined)}>Annulla</button>
+          <Button variant="destructive" disabled={action.busy} onClick={() => give(moving)}>Sì, cambia</Button>
+          <Button variant="flat" autoFocus onClick={() => setMoving(undefined)}>Annulla</Button>
         </span>
       )}
       <StatusText msg={action.msg} />
@@ -159,11 +160,11 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
         });
       }}>
         <label className="sr-only" htmlFor={nameId}>Nome della persona</label>
-        <input id={nameId} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" required />
+        <div className="grow"><Textfield id={nameId} value={name} onValueChange={setName} placeholder="Nome" required /></div>
         <select aria-label="Cosa può fare" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>
-        <button type="submit" className="btn" disabled={add.busy}>Aggiungi</button>
+        <Button type="submit" variant="secondary" disabled={add.busy}>Aggiungi</Button>
       </form>
       <StatusText msg={add.msg} />
 

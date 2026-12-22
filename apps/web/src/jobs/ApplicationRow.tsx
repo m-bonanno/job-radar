@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { APP_STAGE_LABEL, APP_STAGES, daysSince, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
 import { api, type AppStage, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -59,8 +60,8 @@ export function ApplicationRow(props: {
       <div className="application-row">
         <label className="field compact">
           <span>Inviata il</span>
-          <input type="date" value={dayValue(app.at)} max={dayValue(new Date().toISOString())} disabled={save.busy}
-            onChange={(e) => e.target.value && update({ at: new Date(`${e.target.value}T12:00:00`).toISOString() })} />
+          <Textfield type="date" value={dayValue(app.at)} max={dayValue(new Date().toISOString())} disabled={save.busy}
+            onValueChange={(day) => day && update({ at: new Date(`${day}T12:00:00`).toISOString() })} />
         </label>
         <label className="field compact">
           <span>A che punto è</span>
@@ -73,9 +74,9 @@ export function ApplicationRow(props: {
         </span>
         {onPrepare && (
           // Once they answered or called for an interview it is the next thing to do: a button, else a link
-          <button type="button" className={app.stage === 'reply' || app.stage === 'interview' ? 'btn' : 'link small'} onClick={onPrepare}>
-            <Icon d={ICON.briefcase} /> Preparati al colloquio
-          </button>
+          app.stage === 'reply' || app.stage === 'interview'
+            ? <Button variant="secondary" addon={<Icon d={ICON.briefcase} />} onClick={onPrepare}>Preparati al colloquio</Button>
+            : <button type="button" className="link small" onClick={onPrepare}><Icon d={ICON.briefcase} /> Preparati al colloquio</button>
         )}
       </div>
       {due !== null && (
@@ -85,12 +86,12 @@ export function ApplicationRow(props: {
             per chiedere a che punto sono mostra interesse.
           </p>
           <div className="add-row">
-            <button type="button" className="btn" disabled={followed.busy} onClick={() => putOff('done')}>
-              <Icon d={ICON.check} /> Ho sollecitato
-            </button>
-            <button type="button" className="btn ghost" disabled={followed.busy} onClick={() => putOff('later')}>
+            <Button variant="secondary" addon={<Icon d={ICON.check} />} disabled={followed.busy} onClick={() => putOff('done')}>
+              Ho sollecitato
+            </Button>
+            <Button variant="flat" disabled={followed.busy} onClick={() => putOff('later')}>
               Ricordamelo tra {SNOOZE_DAYS} giorni
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -104,12 +105,12 @@ export function ApplicationRow(props: {
               onChange={(e) => setNotes(e.target.value)} />
           </label>
           <div className="add-row">
-            <button type="button" className="btn primary" disabled={save.busy}
-              onClick={() => update({ notes }, 'Note salvate.')}>Salva le note</button>
-            <button type="button" className="btn ghost" onClick={() => {
+            <Button variant="primary" disabled={save.busy}
+              onClick={() => update({ notes }, 'Note salvate.')}>Salva le note</Button>
+            <Button variant="flat" onClick={() => {
               setNotes(app.notes);
               setEditing(false);
-            }}>Annulla</button>
+            }}>Annulla</Button>
           </div>
         </div>
       ) : app.notes ? (

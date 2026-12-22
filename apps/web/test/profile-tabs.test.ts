@@ -64,7 +64,7 @@ describe('the tabs of Profilo', () => {
     assert.deepEqual(panels.not('[hidden]').toArray().map((p) => $(p).attr('data-tab')), ['ai']);
     // What was typed in another tab is still there (one draft, the fields not unmounted)
     assert.equal($('[data-tab="cerca"] textarea').text(), 'Note di prova');
-    assert.equal($('[data-tab="cerca"] .track-label').attr('value'), 'Ufficio');
+    assert.equal($('[data-tab="cerca"] .track-label input').attr('value'), 'Ufficio');
     assert.equal($('[data-tab="chi-sei"] input[aria-label="Anno di nascita"]').length, 1);
     // The name is in «Chi sei» with the rest about the person (#248); nothing above the tabs
     assert.equal($('[data-tab="chi-sei"] #persona input[autocomplete="given-name"]').attr('value'), 'Alex Prova');

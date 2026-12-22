@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useState } from 'react';
+import { Button, ButtonLink, Textfield } from '@viraui/react';
 import { assumedShift, isWeekend, mapsDirectionsUrl } from '../../../../shared/rules.ts';
 import { api, type BusLeg, type Itinerary, type Match, type Profile, type RouteResult, type TransitDay, type WalkLeg, type Workplace } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -120,8 +121,8 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
         </div>
         {preset === 'custom' && (
           <div className="add-row">
-            <label className="time-field">Entrata <input type="time" value={custom.start} onChange={(e) => setCustom({ ...custom, start: e.target.value })} /></label>
-            <label className="time-field">Uscita <input type="time" value={custom.end} onChange={(e) => setCustom({ ...custom, end: e.target.value })} /></label>
+            <label className="time-field">Entrata <Textfield type="time" value={custom.start} onValueChange={(start) => setCustom({ ...custom, start })} /></label>
+            <label className="time-field">Uscita <Textfield type="time" value={custom.end} onValueChange={(end) => setCustom({ ...custom, end })} /></label>
             {!customValid && <span className="status-text bad">L'uscita deve essere dopo l'entrata</span>}
           </div>
         )}
@@ -183,13 +184,13 @@ function WorkplaceLine(props: { m: Match; workplace: Workplace | null | undefine
       )}
       {editing ? (
         <form className="add-row" onSubmit={(e) => { e.preventDefault(); void submit(text.trim()); }}>
-          <input type="text" value={text} maxLength={200} placeholder="Via, numero civico, città" aria-label="Indirizzo del posto di lavoro"
-            onChange={(e) => setText(e.target.value)} autoFocus />
-          <button type="submit" className="btn primary" disabled={save.busy || !text.trim()}>{save.busy ? 'Cerco…' : 'Salva'}</button>
+          <div className="grow"><Textfield type="text" value={text} maxLength={200} placeholder="Via, numero civico, città" aria-label="Indirizzo del posto di lavoro"
+            onValueChange={setText} autoFocus fullWidth /></div>
+          <Button type="submit" variant="primary" disabled={save.busy || !text.trim()}>{save.busy ? 'Cerco…' : 'Salva'}</Button>
           {m.workSource === 'manual' && (
-            <button type="button" className="btn" disabled={save.busy} onClick={() => void submit('')}>Rimuovi</button>
+            <Button variant="secondary" disabled={save.busy} onClick={() => void submit('')}>Rimuovi</Button>
           )}
-          <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Annulla</button>
+          <Button variant="flat" onClick={() => setEditing(false)}>Annulla</Button>
         </form>
       ) : (
         <button type="button" className="link" ref={opener} onClick={() => setEditing(true)}>
@@ -213,9 +214,9 @@ export function TripSection(props: { title: string; list: Itinerary[]; note?: st
         <h5>{title}</h5>
         <span className="spacer" />
         {maps && (
-          <a className="btn" href={maps} target="_blank" rel="noreferrer" title="Apri il percorso con i mezzi pubblici in Google Maps">
-            <Icon d={ICON.external} /> Apri in Google Maps
-          </a>
+          <ButtonLink variant="secondary" addon={<Icon d={ICON.external} />} href={maps} target="_blank" rel="noreferrer" title="Apri il percorso con i mezzi pubblici in Google Maps">
+            Apri in Google Maps
+          </ButtonLink>
         )}
       </div>
       {!it ? (

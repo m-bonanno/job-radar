@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Field } from '@base-ui/react/field';
+import { Button, Radio, RadioGroup, Switch, Textfield } from '@viraui/react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
   api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type DesktopApp, type Person, type SettingSource, type SettingsUpdate,
@@ -83,9 +85,9 @@ export function SecretField(props: {
   const removing = asking && (
     <div className="add-row confirm">
       <span>{ask.question}</span>
-      <button type="button" className="btn danger" disabled={save.busy}
-        onClick={() => submit(inputs.map((i) => (i.source === 'app' || i.source === 'both' ? '' : undefined)), ask.done)}>{ask.confirm}</button>
-      <button type="button" className="btn ghost" autoFocus disabled={save.busy} onClick={() => setAsking(false)}>Annulla</button>
+      <Button variant="destructive" disabled={save.busy}
+        onClick={() => submit(inputs.map((i) => (i.source === 'app' || i.source === 'both' ? '' : undefined)), ask.done)}>{ask.confirm}</Button>
+      <Button variant="flat" autoFocus disabled={save.busy} onClick={() => setAsking(false)}>Annulla</Button>
     </div>
   );
   const askRemove = inApp && !asking && (
@@ -110,30 +112,26 @@ export function SecretField(props: {
     );
   }
 
-  const fields = inputs.map((input, i) => {
-    const el = (
-      <input key={input.label} type={input.secret === false ? 'text' : 'password'} autoComplete="off" value={values[i]} autoFocus={open && i === 0}
-        placeholder={input.source ? 'Sostituisci…' : input.placeholder} aria-label={pair ? undefined : input.label}
-        aria-describedby={hintId}
-        onChange={(e) => {
-          const v = e.target.value;
-          setValues((vs) => vs.map((old, j) => (j === i ? v : old)));
-        }} />
-    );
-    return pair ? <label key={input.label} className="field compact"><span>{input.label}</span>{el}</label> : el;
-  });
+  const fields = inputs.map((input, i) => (
+    <div key={input.label} className="grow">
+      <Textfield type={input.secret === false ? 'text' : 'password'} autoComplete="off" value={values[i]} autoFocus={open && i === 0}
+        placeholder={input.source ? 'Sostituisci…' : input.placeholder} label={pair ? input.label : undefined}
+        aria-label={pair ? undefined : input.label} aria-describedby={hintId}
+        onValueChange={(v) => setValues((vs) => vs.map((old, j) => (j === i ? v : old)))} />
+    </div>
+  ));
   const buttons = (
     <>
-      <button type="submit" className="btn" disabled={save.busy || values.every((v) => !v.trim())}>Salva</button>
+      <Button type="submit" variant="secondary" disabled={save.busy || values.every((v) => !v.trim())}>Salva</Button>
       {/* Changing a key: «Togli» is on its line; half a pair set in the app can still be taken away here */}
       {!open && inApp && !asking && (
-        <button type="button" className="btn ghost" disabled={save.busy} onClick={() => setAsking(true)}>Togli</button>
+        <Button variant="flat" disabled={save.busy} onClick={() => setAsking(true)}>Togli</Button>
       )}
       {open && (
-        <button type="button" className="btn ghost" disabled={save.busy} onClick={() => {
+        <Button variant="flat" disabled={save.busy} onClick={() => {
           setOpen(false);
           setValues(empty());
-        }}>Annulla</button>
+        }}>Annulla</Button>
       )}
     </>
   );
@@ -145,7 +143,7 @@ export function SecretField(props: {
       {missing.length > 0 && missing.length < inputs.length && (
         <small className="home-status bad">Manca: {missing.map((i) => i.label).join(' e ')}</small>
       )}
-      <form className={pair ? 'stack key-form' : 'add-row'} onSubmit={(e) => {
+      <form className={pair ? 'stack' : 'add-row'} onSubmit={(e) => {
         e.preventDefault();
         submit(values.map((v) => v.trim() || undefined), saved);
       }}>
@@ -184,17 +182,11 @@ export function SourceSetting(props: {
     <div className="field source-setting">
       <span className="source-name">{name}</span>
       {caution ? <p className="caution" id={hintId}>{hint}</p> : <small className="hint" id={hintId}>{hint}</small>}
-      <label className="check">
-        <input type="checkbox" checked={on && !needsKey} disabled={toggle.busy || needsKey} aria-describedby={hintId}
-          onChange={(e) => {
-            const want = e.target.checked;
-            void toggle.run(async () => {
-              await onSwitch(want);
-              return want ? `Job Radar cerca su ${name}.` : `${name} spento${keeps ? `: ${keeps}` : ''}.`;
-            });
-          }} />
-        {switchLabel}
-      </label>
+      <Switch size="m" label={switchLabel} checked={on && !needsKey} disabled={toggle.busy || needsKey} aria-describedby={hintId}
+        onCheckedChange={(want) => void toggle.run(async () => {
+          await onSwitch(want);
+          return want ? `Job Radar cerca su ${name}.` : `${name} spento${keeps ? `: ${keeps}` : ''}.`;
+        })} />
       {needsKey && <small className="hint">Si accende quando c&apos;è la chiave, qui sotto.</small>}
       <StatusText msg={toggle.msg} />
       {children}
@@ -211,19 +203,13 @@ function CompanyPagesOnly(props: { on: boolean; onSwitch: (on: boolean) => Promi
   const hintId = useId();
   return (
     <div className="field">
-      <label className="check">
-        <input type="checkbox" checked={props.on} disabled={toggle.busy} aria-describedby={hintId}
-          onChange={(e) => {
-            const want = e.target.checked;
-            void toggle.run(async () => {
-              await props.onSwitch(want);
-              return want
-                ? 'Dalle prossime ricerche, solo annunci dalle pagine delle aziende.'
-                : 'Dalle prossime ricerche, anche gli annunci presi da altri siti.';
-            });
-          }} />
-        Solo annunci dalle pagine delle aziende
-      </label>
+      <Switch size="m" label="Solo annunci dalle pagine delle aziende" checked={props.on} disabled={toggle.busy} aria-describedby={hintId}
+        onCheckedChange={(want) => void toggle.run(async () => {
+          await props.onSwitch(want);
+          return want
+            ? 'Dalle prossime ricerche, solo annunci dalle pagine delle aziende.'
+            : 'Dalle prossime ricerche, anche gli annunci presi da altri siti.';
+        })} />
       <small className="hint" id={hintId}>
         freehire prende anche annunci da altri siti di lavoro (WhatJobs, Jobleads, Jobgether…). Il loro link spesso apre la
         pagina iniziale di quel sito invece dell&apos;annuncio, o chiede di registrarsi. Con questa scelta restano meno annunci,
@@ -314,33 +300,32 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
   if (!plan || (!plan.running && SCOPES.every((s) => plan.counts[s.id] === 0))) return null;
   const n = Math.min(plan.counts[scope], plan.left);
   return (
-    <fieldset className="field" aria-describedby={hintId}>
-      <legend>Cerca di nuovo le aziende già trovate</legend>
+    <div className="field">
+      <span id={`${hintId}-name`}>Cerca di nuovo le aziende già trovate</span>
       <small className="hint" id={hintId}>
         Le aziende viste prima della chiave non sono state cercate sul web. Serve una ricerca Brave per azienda: le{' '}
         {monthly} del mese sono distribuite sulle settimane, e questa settimana ne restano {plan.left}. Poi l'AI
         rivaluta i loro annunci con quello che ha trovato.
       </small>
-      {SCOPES.map((s) => (
-        <label key={s.id} className="check">
-          <input type="radio" name="company-scope" checked={scope === s.id} onChange={() => setScope(s.id)} />
-          {s.label} · {aziende(plan.counts[s.id])}
-        </label>
-      ))}
+      <Field.Root>
+        <RadioGroup<CompanyRefreshScope> value={scope} onValueChange={setScope} aria-labelledby={`${hintId}-name`} aria-describedby={hintId}>
+          {SCOPES.map((s) => <Radio key={s.id} size="m" value={s.id} label={`${s.label} · ${aziende(plan.counts[s.id])}`} />)}
+        </RadioGroup>
+      </Field.Root>
       {plan.counts[scope] > plan.left && <small className="hint">Ne cerco {plan.left}, quelle rimaste questa settimana: le altre dalla prossima.</small>}
       <div>
-        <button type="button" className="btn" disabled={run.busy || n === 0 || plan.running !== null}
+        <Button variant="secondary" disabled={run.busy || n === 0 || plan.running !== null}
           onClick={() => void run.run(async () => {
             const { started } = await api.startCompanyRefresh(scope);
             void load();
             return `Avviata per ${aziende(started)}: l'avanzamento è nella barra in alto.`;
           })}>
           {plan.running ? `In corso: ${plan.running.done} di ${plan.running.total}` : n === 0 ? 'Niente da cercare' : `Cerca ${aziende(n)}`}
-        </button>
+        </Button>
       </div>
       <StatusText msg={run.msg} />
       {!plan.running && plan.note && <p className="small status-text bad">{plan.note}</p>}
-    </fieldset>
+    </div>
   );
 }
 
@@ -491,7 +476,7 @@ export function SettingsView(props: {
             {/* Only while a profile still has nowhere for its alerts */}
             {telegram.toLink && !telegram.botRefused && (
               <div>
-                <button type="button" className="btn primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</button>
+                <Button variant="primary" onClick={() => go('profile', 'avvisi')}>Ora collega la tua chat</Button>
               </div>
             )}
           </div>
@@ -697,7 +682,7 @@ function FoundChats(props: {
               {/* Who it is, as people know it; the number only on hover, for whoever compares it with Telegram */}
               <span title={c.id}>{chatLabel(c)}</span>
               {inUse(c) ? <span className="muted small">in uso</span> : (
-                <button type="button" className="btn" disabled={busy} aria-label={`Usa ${chatLabel(c)}`} onClick={() => onPick(c.id)}>Usa questa</button>
+                <Button variant="secondary" disabled={busy} aria-label={`Usa ${chatLabel(c)}`} onClick={() => onPick(c.id)}>Usa questa</Button>
               )}
             </li>
           ))}

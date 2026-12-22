@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import type { Commute, Shift, Shifts, WeekdayPeriod } from '../api.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { commuteSummary, PERIOD_LABEL } from '../lib/profileForm.ts';
@@ -28,7 +29,7 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
       {!open ? (
         <>
           <ul className="commute-summary">{commuteSummary(commute).map((line) => <li key={line}>{line}</li>)}</ul>
-          <div><button type="button" className="btn" ref={toggle} onClick={() => setOpen(true)}>Cambia</button></div>
+          <div><Button variant="secondary" ref={toggle} onClick={() => setOpen(true)}>Cambia</Button></div>
         </>
       ) : (
         <div className="stack">
@@ -42,7 +43,7 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
           <ShiftFields shifts={commute} onChange={(s) => onChange({ ...commute, ...s })} />
           <h3>Sabato e domenica</h3>
           <ShiftFields shifts={weekend} onChange={(s) => onChange({ ...commute, weekend: s })} />
-          <div><button type="button" className="btn ghost" onClick={() => setOpen(false)}>Chiudi gli orari</button></div>
+          <div><Button variant="flat" onClick={() => setOpen(false)}>Chiudi gli orari</Button></div>
         </div>
       )}
     </div>
@@ -59,8 +60,8 @@ function ShiftFields(props: { shifts: Shifts; onChange: (s: Shifts) => void }) {
       <fieldset className="field">
         <legend>{label}</legend>
         <div className="add-row">
-          <label className="time-field">Entrata <input type="time" value={s.start} required onChange={(e) => set({ start: e.target.value })} /></label>
-          <label className="time-field">Uscita <input type="time" value={s.end} required onChange={(e) => set({ end: e.target.value })} /></label>
+          <label className="time-field">Entrata <Textfield type="time" value={s.start} required onValueChange={(start) => set({ start })} /></label>
+          <label className="time-field">Uscita <Textfield type="time" value={s.end} required onValueChange={(end) => set({ end })} /></label>
         </div>
       </fieldset>
     );

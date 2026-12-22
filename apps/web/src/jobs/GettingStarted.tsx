@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Button } from '@viraui/react';
 import type { FirstStepId } from '../lib/firstSteps.ts';
 import { onboardingView, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
@@ -58,7 +59,7 @@ export function GettingStarted(props: {
       )}
       {!view.required && <p className="muted small">Job Radar è pronto. Questi passi sono facoltativi.</p>}
       <div className="gs-next">
-        <button type="button" className="btn primary" onClick={() => open(next)}>{next.text}</button>
+        <Button variant="primary" onClick={() => open(next)}>{next.text}</Button>
         <p className="muted small">
           {next.optional && view.required && 'Facoltativo. '}{next.hint}
         </p>

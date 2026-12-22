@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@viraui/react';
 import { api, type TransitFeed, type TransitFeedsState } from '../api.ts';
+import { Check } from '../components/Check.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import type { Go } from '../lib/sections.ts';
 import { currentText, feedTitle, importing, jobText, MAX_FEEDS, NO_LICENSE } from '../lib/transitFeeds.ts';
 
-/** A feed's company, area, licence and whether it is still updated */
-function FeedInfo({ feed }: { feed: TransitFeed }) {
-  return (
-    <span className="feed-info">
-      <strong>{feedTitle(feed)}</strong>
-      {feed.inactive && <span className="model-tag soft">non più aggiornato</span>}
-      <small className="muted">
-        {feed.area && <>{feed.area} · </>}
-        {feed.license ? <a href={feed.license} target="_blank" rel="noreferrer">Licenza</a> : NO_LICENSE}
-      </small>
-    </span>
-  );
-}
+/** A feed's company, and whether it is still updated */
+const feedName = (feed: TransitFeed) => (
+  <>{feedTitle(feed)}{feed.inactive && <span className="model-tag soft">non più aggiornato</span>}</>
+);
+/** Its area and licence */
+const feedDetail = (feed: TransitFeed) => (
+  <>
+    {feed.area && <>{feed.area} · </>}
+    {feed.license ? <a href={feed.license} target="_blank" rel="noreferrer">Licenza</a> : NO_LICENSE}
+  </>
+);
 
 /**
  * Impostazioni → «Autobus» (#111): the bus timetables of the area, from the Mobility Database's catalogue (filtered on
@@ -94,25 +94,25 @@ export function BusSettings({ go }: { go: Go }) {
         <div className="field">
           <span>Orari scelti</span>
           <ul className="feed-list">
-            {state.chosen.map((f) => <li key={f.id}><FeedInfo feed={f} /></li>)}
+            {state.chosen.map((f) => <li key={f.id}><strong>{feedName(f)}</strong><div className="muted small">{feedDetail(f)}</div></li>)}
           </ul>
           <div className="add-row">
-            <button type="button" className="btn" disabled={running || action.busy} onClick={() => action.run(async () => {
+            <Button variant="secondary" disabled={running || action.busy} onClick={() => action.run(async () => {
               setState(await api.refreshTransitFeeds());
               return undefined;
-            })}>Aggiorna gli orari</button>
+            })}>Aggiorna gli orari</Button>
             {confirmStop ? (
               <>
                 <span>Togliere gli orari? Gli annunci non mostreranno più «Come arrivare».</span>
-                <button type="button" className="btn danger" disabled={running || action.busy} onClick={() => action.run(async () => {
+                <Button variant="destructive" disabled={running || action.busy} onClick={() => action.run(async () => {
                   setState(await api.stopTransitFeeds());
                   setConfirmStop(false);
                   return 'Orari tolti.';
-                })}>Sì, togli gli orari</button>
-                <button type="button" className="btn" autoFocus onClick={() => setConfirmStop(false)}>Annulla</button>
+                })}>Sì, togli gli orari</Button>
+                <Button variant="secondary" autoFocus onClick={() => setConfirmStop(false)}>Annulla</Button>
               </>
             ) : (
-              <button type="button" className="btn ghost" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</button>
+              <Button variant="flat" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</Button>
             )}
           </div>
         </div>
@@ -125,9 +125,9 @@ export function BusSettings({ go }: { go: Go }) {
         </p>
       ) : (
         <div>
-          <button type="button" className="btn" disabled={search.busy || running} onClick={find}>
+          <Button variant="secondary" disabled={search.busy || running} onClick={find}>
             {search.busy ? 'Cerco…' : state.chosen.length ? 'Cerca altri orari della zona' : 'Cerca gli orari della zona'}
-          </button>
+          </Button>
         </div>
       )}
       <StatusText msg={search.msg} />
@@ -143,21 +143,18 @@ export function BusSettings({ go }: { go: Go }) {
           <ul className="feed-list">
             {found.map((f) => (
               <li key={f.id}>
-                <label className="check">
-                  <input type="checkbox" checked={picked.has(f.id)} disabled={!picked.has(f.id) && picked.size >= MAX_FEEDS}
-                    onChange={(e) => toggle(f.id, e.target.checked)} />
-                  <FeedInfo feed={f} />
-                </label>
+                <Check label={feedName(f)} description={feedDetail(f)} checked={picked.has(f.id)}
+                  disabled={!picked.has(f.id) && picked.size >= MAX_FEEDS} onCheckedChange={(on) => toggle(f.id, on)} />
               </li>
             ))}
           </ul>
           <div className="add-row">
-            <button type="button" className="btn primary" disabled={!picked.size || running || action.busy} onClick={() => action.run(async () => {
+            <Button variant="primary" disabled={!picked.size || running || action.busy} onClick={() => action.run(async () => {
               setState(await api.chooseTransitFeeds([...picked]));
               setFound(undefined);
               return 'Scarico gli orari scelti: intanto Job Radar si usa come sempre.';
-            })}>Usa gli orari scelti</button>
-            <button type="button" className="btn ghost" onClick={() => setFound(undefined)}>Annulla</button>
+            })}>Usa gli orari scelti</Button>
+            <Button variant="flat" onClick={() => setFound(undefined)}>Annulla</Button>
           </div>
         </fieldset>
       )}

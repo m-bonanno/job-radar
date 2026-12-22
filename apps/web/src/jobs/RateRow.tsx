@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { RATING_NOTE_MAX, RATING_REASON_LABEL, STARS } from '../../../../shared/rules.ts';
 import { api, type Match, type RatingReason } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -124,24 +125,24 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
           {onState && offersSave(m, stars) && (
             <p className="rate-save">
               Salvalo, così non si perde tra quelli da vedere.{' '}
-              <button type="button" className="btn" disabled={saving.busy} onClick={save}><Icon d={ICON.bookmark} /> Salva</button>
+              <Button variant="secondary" addon={<Icon d={ICON.bookmark} />} disabled={saving.busy} onClick={save}>Salva</Button>
             </p>
           )}
           <StatusText msg={saving.msg} />
           <span className="rate-panel-title">Perché? <span className="hint">(facoltativo)</span></span>
           <ReasonChips stars={stars} picked={shown.reasons} onToggle={toggle} />
           <div className="add-row">
-            <input type="text" value={note} maxLength={RATING_NOTE_MAX} aria-label="Una nota (facoltativa)"
-              placeholder="Due parole tue, es. troppi turni nel weekend"
-              onChange={(e) => {
+            <div className="grow"><Textfield type="text" value={note} maxLength={RATING_NOTE_MAX} aria-label="Una nota (facoltativa)"
+              placeholder="Due parole tue, es. troppi turni nel weekend" fullWidth
+              onValueChange={(text) => {
                 typing.current = true;
-                setNote(e.target.value);
+                setNote(text);
               }}
               onBlur={saveNote}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') close();
-              }} />
-            <button type="button" className="btn" onClick={close}>Fatto</button>
+              }} /></div>
+            <Button variant="secondary" onClick={close}>Fatto</Button>
             <button type="button" className="link" onClick={remove}>Togli il voto</button>
           </div>
         </div>

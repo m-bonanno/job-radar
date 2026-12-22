@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { readTheme } from '../src/lib/theme.ts';
+import { modeOf, readTheme } from '../src/lib/theme.ts';
 import { setThemeColors, type ThemeColorMeta } from '../src/lib/themeColor.ts';
 
 // The theme chosen in Impostazioni → Aspetto (lib/theme.ts), and the browser bar's colour in the web UI
@@ -27,6 +27,14 @@ describe('the theme chosen on this device', () => {
       throw new Error('SecurityError');
     });
     assert.equal(readTheme(), 'auto');
+  });
+});
+
+describe('the mode ViraUI reads (data-mode)', () => {
+  it('is the chosen theme, and the system\'s while automatic: never «auto», which ViraUI ignores', () => {
+    assert.equal(modeOf('dark', false), 'dark');
+    assert.equal(modeOf('light', true), 'light');
+    assert.deepEqual([modeOf('auto', true), modeOf('auto', false)], ['dark', 'light']);
   });
 });
 

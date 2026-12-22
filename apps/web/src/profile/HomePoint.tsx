@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { homePrecisionNote, parseCoords } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -45,7 +46,7 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
         <div className="stack home-point-panel">
           {canLocate() && (
             <div className="home-point-here">
-              <button type="button" className="btn" disabled={busy} onClick={useHere}>Usa la mia posizione attuale</button>
+              <Button variant="secondary" disabled={busy} onClick={useHere}>Usa la mia posizione attuale</Button>
               <small className="hint">Fallo quando sei a casa, per esempio dal telefono. La posizione va solo a questo computer.</small>
             </div>
           )}
@@ -54,12 +55,12 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
             <small className="hint">
               Su Google Maps tieni premuto sul punto esatto: in alto compaiono le coordinate (es. 45.4642, 9.1900), toccale per copiarle.
             </small>
-            <input type="text" inputMode="decimal" value={text} placeholder="45.4642, 9.1900" autoComplete="off"
-              onChange={(e) => setText(e.target.value)}
+            <Textfield type="text" inputMode="decimal" value={text} placeholder="45.4642, 9.1900" autoComplete="off" fullWidth
+              onValueChange={setText}
               onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) { e.preventDefault(); void savePasted(); } }} />
           </label>
           <div>
-            <button type="button" className="btn" disabled={busy || !text.trim()} onClick={() => void savePasted()}>Salva il punto</button>
+            <Button variant="secondary" disabled={busy || !text.trim()} onClick={() => void savePasted()}>Salva il punto</Button>
           </div>
         </div>
       )}

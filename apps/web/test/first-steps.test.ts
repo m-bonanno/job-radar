@@ -79,7 +79,7 @@ describe('«Primi passi»', () => {
     assert.equal($('h2').text(), "L'AI che valuta gli annunci");
     assert.match($.text(), /Leggero/);
     assert.deepEqual(buttons($), ['Indietro', 'Avanti'], 'the AI is installed');
-    assert.ok($('.fs-nav button.primary').length);
+    assert.ok($('.fs-nav button[data-variant=primary]').length);
     assert.deepEqual(buttons(await screen('cv', { steps: undefined })), ['Avanti'], 'not known yet');
     // A member has no AI screen: the guide kept there goes on to the next step
     assert.equal((await screen('model', { manage: false }))('h2').text(), 'Casa');
@@ -118,7 +118,7 @@ describe('«Primi passi»', () => {
     const $ = await screen('home');
     assert.equal($('h2').text(), 'Casa');
     assert.equal($('input[autocomplete=street-address]').length, 1);
-    assert.ok($('button[type=submit]').is('[disabled]'), 'nothing to save yet');
+    assert.ok($('button[type=submit]').is('[disabled], [aria-disabled=true]'), 'nothing to save yet');
     const found = await screen('home', { p: profile({ home: { address: 'Via Roma 1, Rho', lat: 45.5, lon: 9.0, found: 'Via Roma, Rho' } }) });
     assert.equal(found('.home-status.ok').text(), 'Trovato: Via Roma, Rho');
     assert.deepEqual(homeText({ address: 'Via Inventata 99' }), { ok: false, text: 'Indirizzo non trovato: controlla via e numero civico' });
@@ -173,7 +173,7 @@ describe('the box above the jobs', () => {
   it('is titled «Primi passi» with the guide\'s count, and offers the next step', async () => {
     const $ = await box(setup());
     assert.equal($('.gs-head h2').text(), 'Primi passi · 2 di 5 fatti');
-    assert.equal($('.gs-next .btn.primary').text(), 'Carica il CV');
+    assert.equal($('.gs-next [data-variant=primary]').text(), 'Carica il CV');
     assert.equal($('.gs-head button').length, 0, 'no «Nascondi» while a required step is open');
     assert.equal($('details li').length, 5);
   });

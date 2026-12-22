@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { Button, ButtonLink } from '@viraui/react';
 import { aggregatorOf, attributionOf } from '../../../../shared/sources.ts';
 import { agencyAsk, COMPANY_WINDOW_DAYS, homeDistanceText, isAgencyPublisher, mapsSearchUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
@@ -235,37 +236,37 @@ export function CardDetails(props: {
       {(sentHere || expire || (telegram && m.status === 'scored' && m.userState !== 'expired') || maps) && (
         <div className="card-actions">
           {sentHere && (
-            <button type="button" className="btn" disabled={state.busy}
+            <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={state.busy}
               onClick={() => state.run(async () => onChange(await api.setState(m, 'applied'), m.userState))}>
-              <Icon d={ICON.check} /> Ho inviato la candidatura
-            </button>
+              Ho inviato la candidatura
+            </Button>
           )}
           {telegram && m.status === 'scored' && m.userState !== 'expired' && (
-            <button type="button" className="btn" disabled={send.busy} title="Manda questo annuncio su Telegram"
+            <Button size="s" variant="secondary" addon={<Icon d={ICON.send} />} disabled={send.busy} title="Manda questo annuncio su Telegram"
               onClick={() => send.run(async () => {
                 const r = await api.resend(m.profileId, { jobId: m.jobId });
                 return r.alreadyThere ? 'Già su Telegram.' : 'Mandato su Telegram.';
               })}>
-              <Icon d={ICON.send} /> {send.busy ? 'Invio…' : 'Manda su Telegram'}
-            </button>
+              {send.busy ? 'Invio…' : 'Manda su Telegram'}
+            </Button>
           )}
           {maps && (
-            <a className="btn" href={maps} target="_blank" rel="noreferrer"><Icon d={ICON.map} /> Mappa</a>
+            <ButtonLink size="s" variant="secondary" addon={<Icon d={ICON.map} />} href={maps} target="_blank" rel="noreferrer">Mappa</ButtonLink>
           )}
           {expire && (
-            <button type="button" className="btn" disabled={state.busy} title={EXPIRED_HINT}
+            <Button size="s" variant="secondary" addon={<Icon d={ICON.clock} />} disabled={state.busy} title={EXPIRED_HINT}
               onClick={() => state.run(async () => onChange(await api.setState(m, 'expired'), m.userState))}>
-              <Icon d={ICON.clock} /> Segna come scaduto
-            </button>
+              Segna come scaduto
+            </Button>
           )}
           <StatusText msg={send.msg ?? state.msg} />
         </div>
       )}
 
       {onClose && (
-        <button type="button" className="btn ghost details-close" aria-controls={id} onClick={onClose}>
-          Chiudi dettagli <Icon d={ICON.chevron} />
-        </button>
+        <Button size="s" variant="flat" className="details-close" addon={<Icon d={ICON.chevron} />} addonPosition="end" aria-controls={id} onClick={onClose}>
+          Chiudi dettagli
+        </Button>
       )}
     </div>
   );

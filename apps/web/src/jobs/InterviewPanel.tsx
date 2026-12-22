@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { contractLines } from '../../../../shared/pay.ts';
 import { whatToBring } from '../../../../shared/interview.ts';
 import { mapsDirectionsUrl } from '../../../../shared/rules.ts';
@@ -71,8 +72,8 @@ function Sheet(props: {
     <>
       <h3 className="print-only">Preparati al colloquio: {m.title}{m.company ? ` · ${m.company}` : ''}</h3>
       <div className="add-row no-print">
-        <label className="time-field">Giorno <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-        <label className="time-field">Ora <input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        <label className="time-field">Giorno <Textfield type="date" value={date} onValueChange={setDate} /></label>
+        <label className="time-field">Ora <Textfield type="time" value={time} onValueChange={setTime} /></label>
       </div>
       {when ? <p><strong>Quando:</strong> {when}</p> : <p className="hint no-print">Scrivi giorno e ora del colloquio: ti dico come arrivare in tempo.</p>}
       {place && <p><strong>Dove:</strong> {place}</p>}
@@ -104,12 +105,12 @@ function Sheet(props: {
         <p className="hint">Le domande le scrive l&apos;AI del profilo, dal CV e dall&apos;annuncio: non inventa niente che il CV non dica.</p>
       )}
       <div className="add-row no-print">
-        <button type="button" className="btn" disabled={write.busy}
+        <Button variant="secondary" disabled={write.busy}
           onClick={() => write.run(async () => {
             setPrep(await api.writeInterview(m));
           })}>
           {write.busy ? "L'AI sta scrivendo…" : prep ? 'Riscrivi le domande' : "Scrivi le domande con l'AI"}
-        </button>
+        </Button>
         <StatusText msg={write.msg} />
       </div>
 
@@ -117,15 +118,15 @@ function Sheet(props: {
       <ul>{contractLines(m).map((l) => <li key={l}>{l}</li>)}</ul>
 
       <div className="card-actions no-print">
-        <button type="button" className="btn" onClick={onPrint}><Icon d={ICON.file} /> Stampa</button>
+        <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={onPrint}>Stampa</Button>
         {telegram && (
-          <button type="button" className="btn" disabled={send.busy}
+          <Button variant="secondary" addon={<Icon d={ICON.send} />} disabled={send.busy}
             onClick={() => send.run(async () => {
               await api.sendInterview(m, when);
               return 'Mandato su Telegram.';
             })}>
-            <Icon d={ICON.send} /> Manda su Telegram
-          </button>
+            Manda su Telegram
+          </Button>
         )}
         <StatusText msg={send.msg} />
       </div>

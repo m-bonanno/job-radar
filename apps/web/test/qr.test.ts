@@ -48,7 +48,7 @@ describe('the QR code of the Telegram link', () => {
     assert.equal(svg.attr('role'), 'img');
     assert.ok(svg.attr('aria-label'));
     assert.equal(svg.find('rect').attr('fill'), '#fff', 'white around it in the dark theme too');
-    assert.equal($('a.btn.primary').attr('href'), LINK);
+    assert.equal($('a[data-variant=primary]').attr('href'), LINK);
     assert.ok($('button').map((_, b) => $(b).text()).get().some((t) => t.includes('Copia il link')));
     assert.match($.text(), /fotocamera/);
     assert.match($.text(), /vale un'ora e si usa una volta\. Appena premi «Avvia», qui compare «Collegato»\./);

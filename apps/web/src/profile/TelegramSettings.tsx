@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Button, Textfield } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, DIGEST_NO_AI_MAX, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
@@ -7,6 +8,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { channelInUse, SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
 import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
+import { Check } from '../components/Check.tsx';
 
 type Notify = Profile['notify'];
 
@@ -97,24 +99,24 @@ export function TelegramSettings(props: {
               {confirmUnlink ? (
                 <div className="add-row confirm">
                   <span>Scollegare la chat? Gli avvisi smettono subito di arrivare; per riaverli la colleghi di nuovo.</span>
-                  <button type="button" className="btn danger" disabled={unlinking.busy} onClick={() => unlinking.run(async () => {
+                  <Button variant="destructive" disabled={unlinking.busy} onClick={() => unlinking.run(async () => {
                     await onUnlink();
                     setConfirmUnlink(false);
                     return 'Chat scollegata: gli avvisi non arrivano più.';
-                  })}>Sì, scollega</button>
-                  <button type="button" className="btn ghost" autoFocus onClick={() => setConfirmUnlink(false)}>Annulla</button>
+                  })}>Sì, scollega</Button>
+                  <Button variant="flat" autoFocus onClick={() => setConfirmUnlink(false)}>Annulla</Button>
                 </div>
               ) : (
-                <div><button type="button" className="btn" ref={unlinkButton} onClick={() => setConfirmUnlink(true)}>Scollega</button></div>
+                <div><Button variant="secondary" ref={unlinkButton} onClick={() => setConfirmUnlink(true)}>Scollega</Button></div>
               )}
               <small className="hint">Vale subito, senza «Salva». Si può anche scrivere /stop nella chat.</small>
             </>
           ) : (
             <>
               <div>
-                <button type="button" className="btn" ref={unlinkButton} disabled={linking.busy} onClick={() => linking.run(async () => {
+                <Button variant="secondary" ref={unlinkButton} disabled={linking.busy} onClick={() => linking.run(async () => {
                   setLink(await api.telegramLink(profileId));
-                })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</button>
+                })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</Button>
               </div>
               {link
                 ? <TelegramLink url={link.url} after="questa pagina si aggiorna da sola." />
@@ -143,8 +145,8 @@ export function TelegramSettings(props: {
               <option value="other">Un altro canale (scrivi l'ID)</option>
             </select>
             {(typing || (notify.chatId && !known)) && (
-              <input type="text" value={notify.chatId ?? ''} placeholder="-1001234567890 oppure @nomecanale" aria-label="ID del canale"
-                onChange={(e) => onChange({ ...notify, chatId: e.target.value.trim() || undefined })} />
+              <Textfield type="text" value={notify.chatId ?? ''} placeholder="-1001234567890 oppure @nomecanale" aria-label="ID del canale" fullWidth
+                onValueChange={(v) => onChange({ ...notify, chatId: v.trim() || undefined })} />
             )}
             <small className="hint">
               Con più profili, ognuno può avere il suo canale: aggiungi il bot come amministratore di un canale nuovo e
@@ -153,11 +155,8 @@ export function TelegramSettings(props: {
           </label>
         </details>
       )}
-      <label className="check">
-        <input type="checkbox" checked={notify.telegram} disabled={!ready}
-          onChange={(e) => onChange({ ...notify, telegram: e.target.checked })} />
-        {noAi ? 'Invia i nuovi annunci su Telegram' : 'Invia i nuovi annunci adatti su Telegram'}
-      </label>
+      <Check checked={notify.telegram} disabled={!ready} onCheckedChange={(on) => onChange({ ...notify, telegram: on })}
+        label={noAi ? 'Invia i nuovi annunci su Telegram' : 'Invia i nuovi annunci adatti su Telegram'} />
       {notify.telegram && (
         <>
           {!noAi && (
@@ -205,11 +204,8 @@ export function TelegramSettings(props: {
             )}
           </label>
           <div className="field">
-            <label className="check">
-              <input type="checkbox" checked={notify.brief ?? false}
-                onChange={(e) => onChange({ ...notify, brief: e.target.checked || undefined })} />
-              {noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"}
-            </label>
+            <Check checked={notify.brief ?? false} onCheckedChange={(on) => onChange({ ...notify, brief: on || undefined })}
+              label={noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"} />
             {/* What goes through Telegram's servers, said under the choice that decides it */}
             <small className="hint">
               {noAi
@@ -248,24 +244,24 @@ export function TelegramSettings(props: {
           <summary>Prova e rinvia</summary>
           <div className="stack">
             <div>
-              <button type="button" className="btn" disabled={busy} onClick={() => run(async () => {
+              <Button variant="secondary" disabled={busy} onClick={() => run(async () => {
                 await api.testTelegram(profileId);
                 return 'Messaggio di prova inviato.';
-              })}>Invia messaggio di prova</button>
+              })}>Invia messaggio di prova</Button>
             </div>
             {!noAi && <div className="add-row">
               <span>Rinvia i migliori degli ultimi</span>
               <select value={days} aria-label="Periodo" onChange={(e) => setDays(Number(e.target.value))}>
                 {[1, 3, 7].map((d) => <option key={d} value={d}>{d === 1 ? '1 giorno' : `${d} giorni`}</option>)}
               </select>
-              <button type="button" className="btn" disabled={busy || dirty} aria-describedby={dirty ? ids.resendWhy : undefined}
+              <Button variant="secondary" disabled={busy || dirty} aria-describedby={dirty ? ids.resendWhy : undefined}
                 onClick={() => run(async () => {
                   const { count, alreadyThere } = await api.resend(profileId, { days, limit: RESEND_MAX });
                   const there = alreadyThere ? ` ${alreadyThere} già su Telegram, saltati.` : '';
                   return count
                     ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
                     : `Niente da inviare negli ultimi ${days === 1 ? 'giorno' : `${days} giorni`}.${there}`;
-                })}>Rinvia</button>
+                })}>Rinvia</Button>
               {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
               {dirty && <small className="hint" id={ids.resendWhy}>Prima salva le modifiche del profilo.</small>}
             </div>}

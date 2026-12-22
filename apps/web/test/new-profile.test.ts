@@ -45,7 +45,7 @@ describe('the new profile\'s form', () => {
     const $ = load(renderToStaticMarkup(createElement(NewProfile, { first: true, manage: true, onCreated: none, onCancel: none })));
     const submit = $('button[type=submit]');
     assert.equal(submit.length, 1);
-    assert.ok(!submit.is('[disabled]'));
+    assert.ok(!submit.is('[disabled], [aria-disabled=true]'));
     assert.ok($('form').is('[novalidate]'), 'the page says what is missing, not the browser');
     assert.equal($('h2.page-title').length, 1);
   });

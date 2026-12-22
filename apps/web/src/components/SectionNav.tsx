@@ -1,3 +1,4 @@
+import { Button } from '@viraui/react';
 import { Icon, ICON } from './Icon.tsx';
 import {
   isManage, MANAGE_LABEL, MANAGE_TABS, SEEKER_TABS, TAB_LABEL, TROUBLE_TEXT, TROUBLE_WORD, troublePage,
@@ -69,7 +70,7 @@ export function ManageCallout({ callout, onAction }: { callout: Callout; onActio
     <p className="page-note mid">
       <span className="dot mid" aria-hidden="true" />
       <span>{callout.text}</span>
-      <button type="button" className="btn" onClick={onAction}>{callout.action}</button>
+      <Button variant="secondary" onClick={onAction}>{callout.action}</Button>
     </p>
   );
 }

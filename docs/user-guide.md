@@ -204,7 +204,7 @@ entro il 24 dic» in amber, «Ultimo giorno per candidarti» filled in amber, «
 (in amber) for a posting new since your last visit. A posting no longer open, or maybe not, has a neutral outline:
 never red. Under it the employer, the place, how far and how long, and the pay. Then why: the AI's first reason and
 first warning. Then what to do: the buttons, the stars and «Dettagli». The title itself opens and closes «Dettagli»,
-like «Dettagli»; «Apri annuncio» is the way out to the posting, the same soft petrol button on every card. Every
+like «Dettagli»; «Apri annuncio» is the way out to the posting, the same button on every card. Every
 part of a card with a tooltip has a dotted underline.
 
 The fit in words is in the score column, and under it, when there is something to say, the trust: «Affidabile»
@@ -315,7 +315,7 @@ voti: …»; the star is only the one you give); Telegram doesn't. The stars can
 AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
 stars.
 
-- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+, green), «Adatto» (50-74, petrol blue), «Poco adatto»
+- **Fit**: a score 0-100 shown in words: «Molto adatto» (75+, green), «Adatto» (50-74, black, white in the dark), «Poco adatto»
   (below 50, grey), with the reasons it fits (green) and what to watch out for (amber). Red is kept for «Sospetto»
   and for errors, amber for what needs you (a follow-up due, a step to take, «Nuovo», the last day to apply).
 - **Trust**: «Affidabile», «Da verificare», or **«Azienda non indicata»** for a posting that doesn't name the
