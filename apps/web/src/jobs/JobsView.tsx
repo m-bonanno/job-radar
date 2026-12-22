@@ -1,39 +1,33 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Button, ButtonLink, IconButton } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
-import { ANY_WORK, DEFAULT_FOLLOW_UP_DAYS, filtersWork, SCORE_LABEL } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, filtersWork, SCORE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
-import { DEFAULT_MIN_SCORE, INBOX_DAYS } from '../lib/constants.ts';
+import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  arrivedText, bucket, emptyInbox, filterMatches, foldPublishers, noAiText, placeOf, quickCounts, sortFor, summarize, tabCounts, unfoldPending, unnarrowed,
-  type Bucket, type Filters, type ListItem, type Sort,
+  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, noAiText, placeOf, quickCounts, sortFor, summarize, tabCounts,
+  unfoldPending, unnarrowed, type Bucket, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
 import { HideWhy } from './RateRow.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
-import { JobsToolbar, type Tab, type ToolbarFilters } from './JobsToolbar.tsx';
+import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
 import { undoAfterChange, undoAfterRating, undoText, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useLastInputKeyboard } from '../hooks/useLastInputKeyboard.ts';
+import { listLabel, type JobList } from '../lib/nav.ts';
 import type { Go } from '../lib/sections.ts';
-
-export type View = 'inbox' | 'saved' | 'applied' | 'archive';
-
-/** Now, to the minute */
-const thisMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
-
-const DEFAULTS: ToolbarFilters = {
-  sort: 'score', track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0, ...ANY_WORK,
-};
 
 export function JobsView(props: {
   profile: Profile;
+  /** The list on screen, chosen in the header */
+  view: JobList;
   /** Saved jobs, applications and "Da vedere" (the archive is asked page by page) */
   matches: Match[];
   /** The matches are this profile's (false while its first list is on its way) */
@@ -46,6 +40,11 @@ export function JobsView(props: {
   onChange: (m: Match) => void;
   /** A posting opened from the start (the screenshot view's ?open=), kept in the list like one opened by hand */
   open?: string | null;
+  /**
+   * Now, to the minute, the same as the header's counts: jobs leave "Da vedere" after INBOX_DAYS days and "3 h fa" moves
+   * on, also on a tab left open (a tick redraws only the cards whose time text changes: JobCard)
+   */
+  now: number;
   /** The live activity: an empty «Da vedere» says whether a search is running, when the next is, or that none is on */
   activity?: Activity;
   /** Whoever manages Job Radar can switch a source on from there (go: Impostazioni → Fonti); a member is told to ask */
@@ -56,21 +55,12 @@ export function JobsView(props: {
    * or distance, and says why
    */
   noAi?: boolean;
-  /** A list asked from outside (a row of the bell, #262): shown once, then `onViewShown` */
-  showView?: View;
-  onViewShown?: () => void;
 }) {
-  const { profile, matches, onChange, showView, onViewShown } = props;
+  const { profile, matches, onChange, view, now } = props;
   const noAi = props.noAi ?? false;
-  const [view, setView] = useState<View>(showView ?? 'inbox');
-  useEffect(() => {
-    if (!showView) return;
-    setView(showView);
-    onViewShown?.();
-  }, [showView, onViewShown]);
   const [archive, setArchive] = useState<ArchiveBucket>('hidden');
   const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState(DEFAULTS);
+  const [filters, setFilters] = useState<ToolbarFilters>(DEFAULT_FILTERS);
   // «Punteggio» means nothing without an AI: the nearest first with a home, else the newest (another order chosen stays)
   const sort = sortFor(filters.sort, noAi, Boolean(profile.home));
   const [sentOnly, setSentOnly] = useState(false);
@@ -80,18 +70,10 @@ export function JobsView(props: {
   // Jobs found since the last visit to this profile's list are shown first, marked as new. A tab left
   // open all day starts a new visit when it comes back into view after a while.
   const [since, setSince] = useState(() => startVisit(profile.id));
-  // The lists' clock, to the minute: jobs leave "Da vedere" after INBOX_DAYS days and "3 h fa" moves on, also
-  // on a tab left open (a tick redraws only the cards whose time text changes: JobCard)
-  const [now, setNow] = useState(thisMinute);
   useEffect(() => {
-    const timer = setInterval(() => {
-      touchVisit(profile.id);
-      setNow(thisMinute());
-    }, 60_000);
+    const timer = setInterval(() => touchVisit(profile.id), 60_000);
     const onShow = () => {
-      if (document.visibilityState !== 'visible') return;
-      setSince(startVisit(profile.id));
-      setNow(thisMinute());
+      if (document.visibilityState === 'visible') setSince(startVisit(profile.id));
     };
     document.addEventListener('visibilitychange', onShow);
     return () => {
@@ -111,6 +93,8 @@ export function JobsView(props: {
   // update comes first): the control that had it and its card are noted here, and the effect after the list
   // moves a lost focus on
   const section = useRef<HTMLElement>(null);
+  // Where a lost focus lands when the list has no card left for it
+  const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<{ el: HTMLElement; jobId: string } | null>(null);
   const restored = useRef<string | null>(null);
   const order = useRef<string[]>([]);
@@ -195,14 +179,7 @@ export function JobsView(props: {
   const summary = useMemo(
     () => summarize(matches, filters.minScore, filters.hideFluff, now, noAi), [matches, filters.minScore, filters.hideFluff, now, noAi],
   );
-  // The inbox count is what the list shows with the current filters (not the postings still in valutazione, but
-  // those without an AI to score them), not every posting found
-  const inboxShown = useMemo(
-    () => filterMatches(matches, { bucket: 'inbox', query: '', since, ...filters, place: 'all', quick, now, noAi }).list.length,
-    [matches, since, filters, quick, now, noAi],
-  );
   const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
-  const counts = useMemo(() => tabCounts(matches, followUpDays, now), [matches, followUpDays, now]);
 
   // Places that appear in the current list, for the zone filter (the archive's come with its pages)
   const ownPlaces = useMemo(() => {
@@ -263,7 +240,7 @@ export function JobsView(props: {
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
   // After every drawing, with the cards' order of the one before: a lost focus goes to a posting brought back
   // with «Annulla»; when the focused card left, to the next card still there (scored or in valutazione, past
-  // the line of the folded ones), else the one before, else the list's tab
+  // the line of the folded ones), else the one before, else the list's title
   useEffect(() => {
     const cards = [...(section.current?.querySelectorAll<HTMLElement>('[data-job]') ?? [])];
     const ids = cards.map((c) => c.dataset.job!);
@@ -282,7 +259,7 @@ export function JobsView(props: {
     const f = focused.current;
     if (!f || ids.includes(f.jobId) || !before.includes(f.jobId)) return;
     focused.current = null;
-    (target(nextInList(before, ids, f.jobId)) ?? section.current?.querySelector<HTMLElement>('.tabs .tab[aria-pressed="true"]'))?.focus();
+    (target(nextInList(before, ids, f.jobId)) ?? heading.current)?.focus();
   });
   // After the effect above: «Annulla» takes the focus from where the list left it, unless it went out of the list
   useEffect(() => {
@@ -299,7 +276,7 @@ export function JobsView(props: {
     setUndo(null);
     const back = undoBack.current;
     undoBack.current = null;
-    (back?.isConnected ? back : section.current?.querySelector<HTMLElement>('.tabs .tab[aria-pressed="true"]'))?.focus();
+    (back?.isConnected ? back : heading.current)?.focus();
   };
   // A card with what goes before and after it (the same slots for every card)
   const row = (m: Match, before: ReactNode, after: ReactNode) => (
@@ -330,24 +307,12 @@ export function JobsView(props: {
   // Nothing in the list and no filter chosen here: the empty state says what Job Radar is doing, and what is hidden
   const empty = !loading && list.length === 0 && pending.length === 0 && !(inArchive && archived.failed);
 
-  // Applications: always all of them, with an amber dot and «2 da sollecitare» when some are due (#248)
-  const tabs: Tab[] = [
-    { id: 'inbox', label: 'Da vedere', count: props.loaded ? inboxShown : undefined },
-    { id: 'saved', label: 'Salvati', count: props.loaded ? counts.saved : undefined },
-    {
-      id: 'applied', label: 'Candidature', count: props.loaded ? counts.applied : undefined,
-      due: props.loaded && counts.due ? `${counts.due} da sollecitare` : undefined,
-    },
-    { id: 'archive', label: 'Archivio' },
-  ];
-
   return (
-    <section className="jobs" aria-label="Annunci" ref={section} onFocus={noteFocus} onBlur={noteBlur}>
-      <h2 className="sr-only">Annunci: {tabs.find((t) => t.id === view)?.label}</h2>
+    <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur}>
+      <h2 className="sr-only" tabIndex={-1} ref={heading}>Annunci: {listLabel(view)}</h2>
       <JobsToolbar
-        tabs={tabs} view={view} onView={setView}
-        query={query} onQuery={setQuery}
-        filters={active} defaults={DEFAULTS} onFilters={setFilters}
+        view={view} query={query} onQuery={setQuery}
+        filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
         profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}
         quick={quick} quickCounts={chipCounts} onQuick={setQuick}
         quickShown={!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0)}
@@ -395,7 +360,7 @@ export function JobsView(props: {
         </p>
       )}
       {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
-      {view === 'applied' && <ApplicationsSummary matches={matches} due={counts.due} />}
+      {view === 'applied' && <ApplicationsSummary matches={matches} due={tabCounts(matches, followUpDays, now).due} />}
       {(view === 'saved' || view === 'applied') && list.length > 0 && (
         <p className="export-row">
           <ButtonLink variant="flat" addon={<Icon d={ICON.file} />} download
@@ -446,7 +411,7 @@ export function JobsView(props: {
 
       {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione keeps
           its open details */}
-      <ul className="cards">
+      <ul className="cards" tabIndex={-1}>
         {!loading && [
           ...items.map(({ m, more }, i) => row(m, (
             <>

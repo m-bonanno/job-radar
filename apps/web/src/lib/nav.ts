@@ -1,25 +1,19 @@
-// The pages of the web UI and the header that opens them. Annunci and Profilo are the tabs of the person looking
-// for work; Impostazioni and Stato, for whoever manages Job Radar, sit behind «Gestione»: one more tab in the
-// header, with the two as sub-tabs. Each page keeps its own address and title. On a phone the same tabs are a bar at
-// the bottom of the screen (shell.css).
+// The pages of the web UI and the header that opens them: the four lists of postings and Profilo for the person looking
+// for work; behind the gear Impostazioni, for whoever manages Job Radar, with Stato as its first subject. Each page
+// keeps its own address and title. On a phone the lists and Profilo are a bar at the bottom of the screen (shell.css).
 // No DOM here: tested in Node (apps/web/test).
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
 import { SETUP_TITLE, type StepId } from './onboarding.ts';
 
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
-/** The pages behind «Gestione» */
+/** The pages behind the gear */
 export type ManageTab = 'settings' | 'status';
 
 const TABS: readonly Tab[] = ['jobs', 'profile', 'settings', 'status'];
-/** The job seeker's tabs, the first ones in the header */
-export const SEEKER_TABS = ['jobs', 'profile'] as const satisfies readonly Tab[];
-/** The sub-tabs of «Gestione», in their order */
-export const MANAGE_TABS = ['settings', 'status'] as const satisfies readonly ManageTab[];
 
-/** Each page's name: on its tab and in the browser tab's title */
+/** Each page's name: in the header and in the browser tab's title */
 export const TAB_LABEL: Record<Tab, string> = { jobs: 'Annunci', profile: 'Profilo', settings: 'Impostazioni', status: 'Stato' };
-export const MANAGE_LABEL = 'Gestione';
 
 /**
  * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" the page's own tab
@@ -32,11 +26,32 @@ export const tabFromHash = (hash: string): Tab => {
   return TABS.find((t) => hashOf(t) === page) ?? 'jobs';
 };
 
+/** The four lists of postings, in the header's order: each has its own address, like a page */
+export type JobList = 'inbox' | 'saved' | 'applied' | 'archive';
+export const LISTS: readonly { id: JobList; label: string; hash: string }[] = [
+  { id: 'inbox', label: 'Da vedere', hash: '#annunci' },
+  { id: 'saved', label: 'Salvati', hash: '#salvati' },
+  { id: 'applied', label: 'Candidature', hash: '#candidature' },
+  { id: 'archive', label: 'Archivio', hash: '#archivio' },
+];
+const listOf = (list: JobList) => LISTS.find((l) => l.id === list)!;
+export const listLabel = (list: JobList): string => listOf(list).label;
+export const listHash = (list: JobList): string => listOf(list).hash;
+export const listFromHash = (hash: string): JobList => LISTS.find((l) => l.hash === hash.split('/')[0])?.id ?? 'inbox';
+
+/** The subject of Impostazioni in an address ("#impostazioni/fonti"); without one, its index */
+export const subjectHash = (subject?: string): string => `${hashOf('settings')}${subject ? `/${subject}` : ''}`;
+export const subjectFromHash = (hash: string): string | undefined => {
+  const [page, subject] = hash.split('/');
+  return page === hashOf('settings') ? subject : undefined;
+};
+
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 
 /**
- * Why «Gestione» shows a mark: a step still to take, the AI to install or every source switched off (nothing is
- * searched). Problems are told by the bell next to the logo (#262), and a newer Job Radar by the updates button (#261).
+ * Why the gear shows a mark: a step still to take, the AI to install or every source switched off (nothing is
+ * searched). The index of Impostazioni says it on its line (lib/managePage.ts). Problems are told by the bell beside
+ * the gear (#262), and a newer Job Radar by «Nuova versione» (#261).
  * Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not for the AI to
  * install while «Primi passi» shows its step still open, nor for the sources while it shows theirs (`inBox`: the ids
  * of the required steps still open in the box above the jobs).
@@ -48,28 +63,6 @@ export function troubleOf(s: { ai: AiState; sourcesOn: boolean; screenshot?: boo
   return !s.sourcesOn && !s.inBox?.includes('source') ? 'nosource' : null;
 }
 export const TROUBLE_TEXT: Record<Trouble, string> = { setup: 'AI da installare', nosource: 'Nessuna fonte accesa' };
-/** The word beside «Gestione» on a wide screen */
-export const TROUBLE_WORD = 'da fare';
-/** The page of «Gestione» where it is dealt with, which carries the mark among its sub-tabs */
-export const troublePage = (_trouble: Trouble): ManageTab => 'settings';
-
-/**
- * The line at the top of Impostazioni while «Gestione» has a mark (#248): what it is and the button to where it is
- * dealt with. The gear always opens the page of the two seen last; Stato says it all at its top already (its
- * problems and «Da completare»), so there is none there.
- */
-export interface Callout {
-  text: string;
-  action: string;
-  tab: ManageTab;
-  section?: 'modello' | 'fonti';
-}
-export function troubleCallout(trouble: Trouble | null, page: ManageTab): Callout | null {
-  if (!trouble || page === 'status') return null;
-  const text = TROUBLE_TEXT[trouble];
-  if (trouble === 'setup') return { text, action: "Installa l'AI", tab: 'settings', section: 'modello' };
-  return { text: `${text}: Job Radar non cerca annunci`, action: 'Accendi una fonte', tab: 'settings', section: 'fonti' };
-}
 
 /**
  * Where a click on the strip under the header goes (whoever manages Job Radar): the AI to install where «Primi

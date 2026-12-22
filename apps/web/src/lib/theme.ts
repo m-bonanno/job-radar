@@ -48,6 +48,12 @@ export function applyTheme(theme: Theme): void {
   setThemeColors(metas, theme === 'auto' ? undefined : headerColor());
 }
 
+/** The page's font, there before the first words are drawn: arriving later it changes their width. Half a second at most */
+export const fontReady = (): Promise<unknown> => Promise.race([
+  document.fonts.load(`16px ${getComputedStyle(document.documentElement).fontFamily}`).catch(() => undefined),
+  new Promise((done) => setTimeout(done, 500)),
+]);
+
 export function saveTheme(theme: Theme): void {
   applyTheme(theme);
   try {

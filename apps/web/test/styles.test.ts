@@ -43,8 +43,7 @@ describe('the status tags of a card (#248)', () => {
 });
 
 describe('amber', () => {
-  it('marks neither the tab being read nor work in progress', () => {
-    assert.doesNotMatch(rule('.nav-item[aria-current]'), /amber/);
+  it('marks no work in progress', () => {
     assert.doesNotMatch(rule('.tone-busy .activity-dot'), /amber/);
     assert.doesNotMatch(rule('.now.tone-busy .dot'), /amber/);
   });
@@ -65,7 +64,7 @@ describe('the title of a card', () => {
 });
 
 describe('the small parts every page repeats (#167)', () => {
-  it('have one count: the tabs, the quick filters, «Filtri» and the chips alike', () => {
+  it('have one count: the quick filters, «Filtri» and the chips alike', () => {
     assert.match(rule('.count'), /border-radius: var\(--radius-pill\)/);
     // One digit is a circle: as wide as tall, its border included
     assert.match(rule('.count'), /line-height: 1\.25rem; min-width: calc\(1\.25rem \+ 2px\)/);
@@ -110,18 +109,19 @@ describe('a finger on a touch screen (#248)', () => {
   it('gets 44px controls and pills wherever the pointer is coarse, whatever the screen\'s width', () => {
     assert.match(tokens, /@media \(pointer: coarse\) \{\s*:root \{ --control-h: 44px; --pill-h: 44px; \}/);
     // No 40px of their own on a phone for what the tokens size
-    assert.doesNotMatch(css, /\.(quick-filter|section-index button|brand select) \{ min-height: 40px/);
+    assert.doesNotMatch(css, /\.quick-filter \{ min-height: 40px/);
   });
 
-  it('sizes the header\'s controls by the token: ViraUI\'s buttons and the profile\'s select', () => {
-    const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
+  const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
+
+  it('sizes ViraUI\'s buttons by the token', () => {
     assert.match(theme, /@media \(pointer: coarse\) \{\s*:root \{ --space-xl: 44px; --space-2xl: 44px; \}/);
-    assert.match(rule('.brand select'), /min-height: var\(--control-h\)/);
   });
 
-  it('sees the header\'s panels whole on a phone, the bell\'s like the updates\' one, and a long name end in «…»', () => {
-    assert.match(css, /\n {2}\.brand :is\(\.updates, \.bell\) \.popover-panel \{ position: fixed;/);
-    assert.match(rule('.brand .who'), /overflow: hidden; text-overflow: ellipsis/);
+  it('sees a panel whole on the narrowest screen, and scrolls inside a long one (#305)', () => {
+    assert.match(rule('.popover-body'), /width: min\(300px, calc\(100vw - 72px\)\)/);
+    assert.match(rule('.popover-body'), /max-height: calc\(var\(--available-height\) - 64px\); overflow-y: auto/);
+    assert.match(rule('.who-name'), /overflow: hidden; text-overflow: ellipsis/);
   });
 
   it('gives the small text links a finger\'s height on a phone', () => {
@@ -130,7 +130,7 @@ describe('a finger on a touch screen (#248)', () => {
     for (const where of ['.home-point', '.area', '.key-line', '.fs-head', '.stack']) assert.ok(links[1]!.includes(where), where);
   });
 
-  it('keeps the tabs in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {
+  it('keeps the pages in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {
     assert.match(css, /html:not\(\[data-desktop\]\) \{ --bottom-bar: calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
     assert.match(css, /html:not\(\[data-desktop\]\) \.nav \{\s*position: fixed;/);
     for (const part of ['.toast', '.savebar', '.tip-bubble']) {
@@ -148,10 +148,10 @@ describe('the desktop app\'s window (#163)', () => {
     assert.match(rule('html[data-desktop] .scroller'), /scrollbar-gutter: stable/);
   });
 
-  it('pins the sections\' index under what is pinned over the page, nothing in the window', () => {
+  it('pins the index of Impostazioni under what is pinned over the page, nothing in the window', () => {
     assert.match(rule(':root'), /--pinned: calc\(var\(--header-h\) \+ var\(--strip-h\) \+ 1px\)/);
     assert.match(rule('html[data-desktop]'), /--pinned: 0px/);
-    assert.match(rule('.section-index'), /top: calc\(var\(--pinned\) \+ var\(--s4\)\)/);
+    assert.match(rule('.manage-index'), /top: calc\(var\(--pinned\) \+ var\(--s4\)\)/);
     assert.equal(css.match(/var\(--header-h\) \+ var\(--strip-h\)/g)?.length, 1, 'the header\'s height counted once, in --pinned');
   });
 

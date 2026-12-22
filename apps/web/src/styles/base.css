@@ -7,13 +7,6 @@ html { scroll-padding-bottom: var(--bottom-bar); }
 @media (min-width: 761px) {
   html { scroll-padding-top: 108px; }
 }
-/* …and the row of the page's sections pinned under it, where it isn't a column beside them (Impostazioni) */
-@media (min-width: 761px) and (max-width: 999px) {
-  html:has(.section-index) { scroll-padding-top: 160px; }
-}
-@media (max-width: 760px) {
-  html:has(.section-index) { scroll-padding-top: 64px; }
-}
 html:has(.savebar) { scroll-padding-bottom: calc(80px + var(--bottom-bar)); }
 body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
@@ -44,6 +37,8 @@ select {
 select option { background: var(--panel); color: var(--text); }
 input[type='checkbox'], input[type='range'] { accent-color: var(--accent); padding: 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* What takes the focus only from the page itself («Salta al contenuto»), not a control: no ring around the whole of it */
+:is(main, .cards):focus { outline: none; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }

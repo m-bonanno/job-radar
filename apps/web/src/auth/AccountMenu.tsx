@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Avatar, Button, Textfield } from '@viraui/react';
 import { api, type Person } from '../api.ts';
-import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
@@ -14,23 +13,30 @@ interface Props {
   thisComputer: boolean;
   onPerson: (p: Person) => void;
   onSignOut: () => void;
+  /** «Nuovo profilo» (for someone else), where the header has no menu of the profiles (ProfileMenu) */
+  onNewProfile?: () => void;
 }
 
 /**
- * In the header (AUTH_MODE=household): who is signed in, behind a button that looks like a menu (a person, the name, a
- * chevron), with the PIN, the theme and «Esci» (AccountPanel)
+ * In the header (AUTH_MODE=household): who is signed in, by initial (a phone has no room for the name, and the person
+ * beside it is whose postings these are: ProfileMenu), with the PIN, the theme and «Esci» behind it (AccountPanel)
  */
 export function AccountMenu(props: Props) {
   const { name } = props.person;
   return (
-    <Popover className="account" buttonLabel={`${name}: PIN, tema ed esci`} button={(
-      <>
-        <Icon d={ICON.user} />
-        <span className="account-name">{name}</span>
-        <Icon d={ICON.chevron} />
-      </>
+    <Popover className="account" title={name} trigger={(
+      <Button variant="flat" className="who" aria-label={`${name}: PIN, tema ed esci`} addon={(
+        <Avatar size="xs" radius="pill" aria-hidden="true" fallback={<span className="who-initial">{Array.from(name)[0]?.toUpperCase()}</span>} />
+      )}>
+        <span className="who-name">{name}</span>
+      </Button>
     )}>
-      <AccountPanel {...props} />
+      {(close) => (
+        <AccountPanel {...props} onNewProfile={props.onNewProfile && (() => {
+          close();
+          props.onNewProfile!();
+        })} />
+      )}
     </Popover>
   );
 }
@@ -40,7 +46,7 @@ export function AccountMenu(props: Props) {
  * it, and «Togli il PIN» on its own, asked first with what it changes. Whoever manages Job Radar needs the PIN on
  * any other device (the server refuses to remove it from there): there, a line says where it can be removed instead
  */
-export function AccountPanel({ person, thisComputer, onPerson, onSignOut }: Props) {
+export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewProfile }: Props) {
   const [current, setCurrent] = useState('');
   const [pin, setPin] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -109,6 +115,7 @@ export function AccountPanel({ person, thisComputer, onPerson, onSignOut }: Prop
       ))}
       <StatusText msg={save.msg} />
       <ThemeField />
+      {onNewProfile && <Button variant="flat" onClick={onNewProfile}>Nuovo profilo</Button>}
       <Button variant="flat" onClick={onSignOut}>Esci</Button>
     </>
   );

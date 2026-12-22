@@ -33,3 +33,11 @@ export function revealSection(id: string): void {
   observer.observe(document.body, { childList: true, subtree: true });
   settle();
 }
+
+/**
+ * The focus to what the page holds, past the header: for «Salta al contenuto», and when what had it left with the page
+ * before. The list itself in Annunci: its first posting is the next stop of the keyboard
+ */
+export function focusPage(): void {
+  (document.querySelector<HTMLElement>('.cards:has(> li)') ?? document.querySelector<HTMLElement>('main'))?.focus({ preventScroll: true });
+}

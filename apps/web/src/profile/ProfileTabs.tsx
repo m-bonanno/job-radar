@@ -2,9 +2,9 @@ import { useMoreAfter } from '../hooks/useMoreAfter.ts';
 import { PROFILE_TABS, type ProfileTab, type TabProblem } from '../lib/profileTabs.ts';
 
 /**
- * Profilo's tabs, the same row as the lists of Annunci («Elenchi» in JobsToolbar): buttons marked aria-pressed, a
- * row that scrolls sideways on a phone and fades at its end while more of it is hidden there. An amber dot marks a
- * tab with edits not saved yet, a red one a tab with something to fix (the home address not found)
+ * Profilo's tabs: buttons marked aria-pressed, a row that scrolls sideways on a phone and fades at its end while more
+ * of it is hidden there. An amber dot marks a tab with edits not saved yet, a red one a tab with something to fix (the
+ * home address not found)
  */
 export function ProfileTabs(props: {
   tab: ProfileTab;

@@ -9,7 +9,7 @@ reviewed in the same pull requests. Parts of [API](api.md) and [Data model](data
 | Page | For | What |
 |---|---|---|
 | [Install and run](install.md) | Whoever installs it | Docker, GPU, Windows and Mac, without Docker, from a phone (Tailscale, Wi-Fi), the `.env` file, updates, backups and moving |
-| [User guide](user-guide.md) | The person looking for work | Annunci, Profilo, Gestione (Impostazioni, Stato), Telegram, filters and sorting, «Come arrivare», in the UI's own words |
+| [User guide](user-guide.md) | The person looking for work | The lists of postings, Profilo, Impostazioni and Stato, Telegram, filters and sorting, «Come arrivare», in the UI's own words |
 | [Privacy](privacy.md) | Everyone | Every request that leaves the computer, what is kept and for how long, deleting a profile, intended use |
 
 ## How it works

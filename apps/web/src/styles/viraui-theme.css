@@ -43,10 +43,21 @@
   /* ---- where this app's buttons sit ---- */
   /* An icon and words together, side by side */
   [class*='viraui__button-module__Content'] { display: inline-flex; align-items: center; gap: var(--s1-5); }
-  .brand :is(.updates, .bell) > button { overflow: visible; min-inline-size: 0; inline-size: var(--control-h); padding: 0; }
-  .account > button { max-width: 14em; }
-  .account > button > span { min-width: 0; }
-  .account > button[aria-expanded='true'] .icon:last-child { rotate: 180deg; }
+  /* The first stop of the keyboard, out of sight until it gets there */
+  .skip { position: fixed; z-index: 30; inset-block-start: var(--s2); inset-inline-start: calc(var(--window-lights, 0px) + var(--s3)); }
+  .skip:not(:focus) { clip-path: inset(50%); }
+  /* Windows' high contrast drops the background that marks the page on screen */
+  @media (forced-colors: active) { :is(.nav, .tools) [aria-current] { outline: 2px solid CanvasText; outline-offset: -2px; } }
+  /* The count on the bell's corner is wider than its icon */
+  .bell-button { overflow: visible; }
+  .who { max-inline-size: 14em; min-inline-size: 0; }
+  .who > [class*='viraui__button-module__Content']:last-child { min-inline-size: 0; }
+  /* The words of these buttons in line with the panel's other words */
+  .popover-body.account [data-variant='flat'] { justify-self: start; margin-inline-start: calc(-1 * var(--vui-button-padding-inline)); }
+  .manage-link { color: inherit; text-decoration: none; border-radius: inherit; }
+  /* Inside its surface, which cuts what goes past it */
+  .manage-link:focus-visible { outline-offset: -2px; }
+  .manage-back { justify-self: start; }
   .people-pick .person { inline-size: 100%; justify-content: flex-start; }
   .card-footer .details-toggle { margin-inline-start: auto; }
   .details-close { justify-self: end; }
@@ -56,6 +67,9 @@
   .source > button { grid-row: 1 / span 3; grid-column: 2; }
   :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }
   @media (max-width: 760px) {
+    /* The pages' bar: each its share of the width, as high as the bar allows */
+    .nav-item { flex: 1 1 auto; min-inline-size: 0; block-size: 48px; max-block-size: none; overflow: visible; --vui-button-padding-inline: 2px; }
+    .who { --vui-button-padding-inline: var(--s3); }
     .trip-head > [class*='viraui__button'] { inline-size: 100%; }
     /* The search keeps the most of its row */
     .toolbar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s2); font-size: var(--fs-sm); }

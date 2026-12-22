@@ -15,9 +15,9 @@ import { inAppWindow } from '../lib/desktopWindow.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
 import {
-  aiLine, allGoodFacts, RESTORE_GUIDE_URL, RESTORE_STEPS, speedLine, steps, telegramLine, updateStep, type StatusLine,
+  aiLine, allGoodFacts, RESTORE_GUIDE_URL, RESTORE_STEPS, speedLine, type StatusLine, stepsLeft, telegramLine,
 } from '../lib/statusPage.ts';
-import { checkedText, type InstallView, newerVersion, updateView } from '../lib/updates.ts';
+import { checkedText, type InstallView, updateView } from '../lib/updates.ts';
 import { OpenFolder } from '../settings/DesktopApp.tsx';
 import { PlaceCheck } from './PlaceCheck.tsx';
 
@@ -172,14 +172,14 @@ function Install({ view, releases }: { view: InstallView; releases: string }) {
 
 /**
  * «Aggiornamenti»: the newest version, its notes, how to update this copy, and «Controlla adesso» (#261). In Stato,
- * and in the panel of the button next to the logo (`inPanel`: no section of the page, so no address of its own)
+ * and in the panel of «Nuova versione» in the header (`inPanel`: no section of the page, so no title and address of its own)
  */
 export function Updates({ update, version, inPanel = false }: { update: UpdateStatus; version: string; inPanel?: boolean }) {
   const view = updateView(update, version);
   const check = useAction();
   return (
     <div className={inPanel ? 'updates-panel' : 'section'} id={inPanel ? undefined : 'aggiornamenti'}>
-      <h3>Aggiornamenti</h3>
+      {!inPanel && <h3>Aggiornamenti</h3>}
       <p className="small"><span className={`dot ${view.tone}`} aria-hidden="true" /> {view.text}</p>
       {view.notes && (
         <p className="small"><a href={view.notes.url} target="_blank" rel="noreferrer">{view.notes.label}</a></p>
@@ -265,16 +265,12 @@ export function StatusView(props: {
 }) {
   const { status, activity, live, profile, profilesCount, onRefresh, go } = props;
   const { busy, msg, run } = useAction();
-  // While the page is open: the counters every minute, the "3 min fa" every half minute
+  // While the page is open the "3 min fa" move on every half minute (the counters: ManageView)
   const [, tick] = useState(0);
   useEffect(() => {
-    const data = window.setInterval(onRefresh, 60_000);
     const time = window.setInterval(() => tick((n) => n + 1), 30_000);
-    return () => {
-      window.clearInterval(data);
-      window.clearInterval(time);
-    };
-  }, [onRefresh]);
+    return () => window.clearInterval(time);
+  }, []);
   if (!status) return <p className="empty">Caricamento…</p>;
 
   const poll = (source?: SourceId) => run(async () => {
@@ -294,10 +290,8 @@ export function StatusView(props: {
   const ai = aiState(current.queue.phase, status.llm.healthy, setup);
   const aiNow = aiLine(ai, setup);
   const desktop = status.desktop ? (inAppWindow() ? 'window' : 'elsewhere') : null;
-  const blocking = steps(ai, setup, status.sources.some((s) => s.enabled), status.weakPassword, desktop);
   // A newer version is a step too, but nothing is broken: «Tutto funziona» still shows with it
-  const update = updateStep(newerVersion(status.update));
-  const todo = update ? [...blocking, update] : blocking;
+  const { blocking, todo } = stepsLeft(status, activity, desktop);
   const telegram = telegramLine(status.telegram, profile);
   const lastSearch = status.sources.filter((s) => s.enabled && s.lastRunAt).map((s) => s.lastRunAt!).sort().at(-1) ?? null;
   const facts = allGoodFacts(lastSearch, ai, telegram.tone === 'good');

@@ -189,7 +189,7 @@ export const isEmptyTaste = (s: TasteSummary | null) => !s || (!s.likes.length &
 export function tasteStatus(t: Taste, every: number): string {
   if (t.learning) return "L'AI sta aggiornando il riassunto dai tuoi voti…";
   if (t.ratings === 0 && isEmptyTaste(t.summary)) {
-    return 'Ancora nessun voto: dai le stelline agli annunci (in Annunci, «Ti piace?», o sotto gli avvisi su Telegram) o premi «Non mi interessa».';
+    return 'Ancora nessun voto: dai le stelline agli annunci («Ti piace?», in ogni annuncio, o sotto gli avvisi su Telegram) o premi «Non mi interessa».';
   }
   const from = isEmptyTaste(t.summary) ? `${plural(t.ratings, 'voto', 'voti')} finora`
     : t.builtFrom === 0 ? 'Scritto da te'

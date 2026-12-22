@@ -141,7 +141,7 @@ then be looked up on OpenStreetMap for the distance from home (see above).
 **The desktop app** starts the server on the computer and shows the page in its window (links to other sites open in the
 browser only when you click them). Its installers download nothing, except on Windows the system's WebView2 when it is
 missing (from Microsoft; part of Windows 11 and of an up-to-date Windows 10). It asks something of the internet itself
-only when «Aggiorna ora» is pressed (next to the logo, or in Stato): GitHub for the latest release's `latest.json`, then the new version for
+only when «Aggiorna ora» is pressed (in the header, or in Stato): GitHub for the latest release's `latest.json`, then the new version for
 this computer from that release, saying nothing about you (GitHub sees the computer's internet address, as for any
 page); the download is installed only if it is signed with the project's key. Starting with the computer is an entry on
 the computer itself (an autostart file on Linux, the registry's Run key on Windows, a LaunchAgent on macOS).

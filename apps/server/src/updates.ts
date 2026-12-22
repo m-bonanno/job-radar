@@ -196,7 +196,7 @@ export function updateStatus(): UpdateStatus {
 export function howText(how: UpdateStatus['how']): string {
   if (how === 'script') return 'Per aggiornare, dal terminale nella cartella di Job Radar: ./scripts/update.sh';
   if (how === 'download') return `La nuova versione si scarica da ${RELEASES_URL}`;
-  if (how === 'app') return 'Per aggiornare basta un clic: il pulsante degli aggiornamenti in alto, accanto al logo, poi «Aggiorna ora».';
+  if (how === 'app') return 'Per aggiornare basta un clic: in alto «Nuova versione» (la freccia in cerchio), poi «Aggiorna ora».';
   return `Come aggiornare: ${UPDATE_GUIDE_URL}`;
 }
 

@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
+import type { FunctionComponent } from 'react';
 import {
-  hashOf, isManage, stripTarget, stripTargetName, tabFromHash, troubleCallout, troubleOf, troublePage, TROUBLE_WORD,
-  type ManageTab, type Tab, type Trouble,
+  hashOf, isManage, listFromHash, listHash, LISTS, stripTarget, stripTargetName, subjectFromHash, subjectHash, tabFromHash, troubleOf,
+  type Trouble,
 } from '../src/lib/nav.ts';
+import { settingsIndex } from '../src/lib/sections.ts';
+import type { NavCounts, NavPage } from '../src/components/SectionNav.tsx';
 import type { AiState } from '../../../shared/activity.ts';
 import type { StepId } from '../src/lib/onboarding.ts';
 
-// The web UI's header: which page each address opens, «Gestione» (Impostazioni and Stato) and its mark, the line
-// at the top of Impostazioni, and the rows of tabs rendered to HTML (tsx-loader.ts)
+// The web UI's header: which page each address opens, the mark on the gear, and the links rendered to HTML
+// (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
 
 const trouble = (ai: AiState, sourcesOn: boolean, more: { screenshot?: boolean; inBox?: StepId[] } = {}) =>
@@ -31,12 +34,34 @@ describe('pages and addresses', () => {
     assert.equal(tabFromHash('#Stato'), 'jobs');
   });
 
-  it('puts Impostazioni and Stato behind «Gestione», and only them', () => {
+  it('puts Impostazioni and Stato behind the gear, and only them', () => {
     assert.deepEqual((['jobs', 'profile', 'settings', 'status'] as const).filter(isManage), ['settings', 'status']);
+  });
+
+  it('gives each list an address of its own, on the page of the postings (#305)', () => {
+    assert.deepEqual(LISTS.map((l) => l.hash), ['#annunci', '#salvati', '#candidature', '#archivio']);
+    for (const { id, hash } of LISTS) {
+      assert.equal(listHash(id), hash);
+      assert.equal(listFromHash(hash), id);
+      assert.equal(tabFromHash(hash), 'jobs');
+    }
+    assert.equal(listFromHash(''), 'inbox');
+    assert.equal(listFromHash('#profilo'), 'inbox');
+  });
+
+  it('gives each subject of Impostazioni an address of its own, none to its index (#305)', () => {
+    for (const { id } of settingsIndex(true, true)) {
+      assert.equal(subjectFromHash(subjectHash(id)), id);
+      assert.equal(tabFromHash(subjectHash(id)), 'settings');
+    }
+    assert.equal(subjectHash('fonti'), '#impostazioni/fonti');
+    assert.equal(subjectHash(), '#impostazioni');
+    assert.equal(subjectFromHash('#impostazioni'), undefined);
+    assert.equal(subjectFromHash('#profilo/dove'), undefined);
   });
 });
 
-describe('the mark on «Gestione»', () => {
+describe('the mark on the gear', () => {
   it('is no longer for problems or the AI out of reach: the bell tells them (#262)', () => {
     assert.equal(trouble('ready', true), null);
     assert.equal(trouble('working', true), null);
@@ -48,7 +73,6 @@ describe('the mark on «Gestione»', () => {
     assert.equal(trouble('ready', false), 'nosource');
     assert.equal(trouble('setup', false), 'setup');
     assert.equal(trouble('down', false), 'nosource');
-    assert.equal(TROUBLE_WORD, 'da fare');
   });
 
   it('stays off for the AI or the sources while «Primi passi» shows that very step open: one alarm for one problem (#248)', () => {
@@ -67,26 +91,6 @@ describe('the mark on «Gestione»', () => {
   it('never shows in the screenshot view (the demo has no AI server)', () => {
     assert.equal(trouble('setup', false, { screenshot: true }), null);
   });
-
-  it('sits on Impostazioni, where the AI is installed and the sources switched on', () => {
-    assert.equal(troublePage('setup'), 'settings');
-    assert.equal(troublePage('nosource'), 'settings');
-  });
-});
-
-describe('the line at the top of Impostazioni (#248)', () => {
-  it('says the trouble with one verb and one place, the same as the header and «Primi passi»', () => {
-    assert.deepEqual(troubleCallout('setup', 'settings'),
-      { text: 'AI da installare', action: "Installa l'AI", tab: 'settings', section: 'modello' });
-    assert.deepEqual(troubleCallout('nosource', 'settings'), {
-      text: 'Nessuna fonte accesa: Job Radar non cerca annunci', action: 'Accendi una fonte', tab: 'settings', section: 'fonti',
-    });
-  });
-
-  it('is not on Stato, which lists it all at its top, nor without a trouble', () => {
-    assert.equal(troubleCallout('setup', 'status'), null);
-    assert.equal(troubleCallout(null, 'settings'), null);
-  });
 });
 
 describe('where a click on the strip under the header goes', () => {
@@ -104,72 +108,44 @@ describe('where a click on the strip under the header goes', () => {
   });
 });
 
-describe('the tabs, for the keyboard and screen readers', () => {
-  type Main = (p: { tab: Tab; trouble: Trouble | null; onOpen: (t: Tab) => void; onManage: () => void }) => null;
-  type Manage = (p: { tab: ManageTab; trouble: Trouble | null; onOpen: (t: ManageTab) => void }) => null;
-
-  async function render(tab: Tab, trouble: Trouble | null) {
+describe('the header\'s links, for the keyboard and screen readers', () => {
+  async function render(name: 'MainNav' | 'ManageLink', props: object) {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const path = new URL('../src/components/SectionNav.tsx', import.meta.url).href;
-    const { MainNav, ManageNav } = await import(path) as { MainNav: Main; ManageNav: Manage };
-    const noop = () => undefined;
-    const html = renderToStaticMarkup(createElement(MainNav, { tab, trouble, onOpen: noop, onManage: noop }))
-      + (isManage(tab) ? renderToStaticMarkup(createElement(ManageNav, { tab, trouble, onOpen: noop })) : '');
-    const $ = load(html);
-    // Each row of tabs: its name, and each button's name (without what aria-hidden hides) and aria-current
-    return $('nav').toArray().map((nav) => ({
-      label: $(nav).attr('aria-label'),
-      tabs: $(nav).find('button').toArray().map((b) => {
-        const button = $(b).clone();
-        button.find('[aria-hidden="true"]').remove();
-        return { name: button.text(), current: button.attr('aria-current') ?? null };
-      }),
-    }));
+    const nav = await import('../src/components/SectionNav.tsx');
+    return load(renderToStaticMarkup(createElement(nav[name] as FunctionComponent<object>, props)));
   }
+  const main = (current: NavPage | null, counts?: NavCounts) => render('MainNav', { current, counts, onOpen: () => undefined });
+  const gear = (current: boolean, trouble: Trouble | null) => render('ManageLink', { current, trouble, onOpen: () => undefined });
+  const words = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-  it('shows the job seeker two tabs and «Gestione», which is named by its word even where only the gear shows', async () => {
-    assert.deepEqual(await render('jobs', null), [{
-      label: 'Sezioni',
-      tabs: [{ name: 'Annunci', current: 'page' }, { name: 'Profilo', current: null }, { name: 'Gestione', current: null }],
-    }]);
+  it('are the four lists and Profilo, each a real link, the one on screen marked', async () => {
+    const $ = await main('saved', { inbox: 12, saved: 3, applied: 4, due: 0 });
+    assert.equal($('nav').attr('aria-label'), 'Sezioni');
+    assert.deepEqual($('nav a').map((_, a) => `${$(a).attr('href')} ${words($(a).text())}`).get(),
+      ['#annunci Da vedere 12', '#salvati Salvati 3', '#candidature Candidature 4', '#archivio Archivio', '#profilo Profilo']);
+    assert.deepEqual($('[aria-current="page"]').map((_, a) => $(a).attr('href')).get(), ['#salvati']);
+    // Behind the gear, or in the form of a new profile: none of them
+    assert.equal((await main(null))('[aria-current]').length, 0);
   });
 
-  it('marks «Gestione» current on its pages, and the page itself in its own row', async () => {
-    assert.deepEqual(await render('settings', null), [
-      { label: 'Sezioni', tabs: [{ name: 'Annunci', current: null }, { name: 'Profilo', current: null }, { name: 'Gestione', current: 'true' }] },
-      { label: 'Gestione', tabs: [{ name: 'Impostazioni', current: 'page' }, { name: 'Stato', current: null }] },
-    ]);
+  it('keep the room of a number still on its way, and say the applications to follow up in words', async () => {
+    const waiting = await main('inbox');
+    assert.deepEqual(waiting('.nav-count').map((_, n) => waiting(n).text()).get(), ['', '', '']);
+    const $ = await main('inbox', { inbox: 0, saved: 0, applied: 5, due: 2 });
+    assert.equal(words($('a[href="#candidature"]').text()), 'Candidature 5, 2 da sollecitare');
+    assert.equal($('.due-dot').length, 1);
+    assert.equal($('.nav-count.zero').length, 2);
   });
 
-  it('puts the dot of the AI to install on Impostazioni, where it is installed', async () => {
-    const [main, manage] = await render('status', 'setup');
-    assert.equal(main!.tabs[2]!.name, 'Gestione: AI da installare');
-    assert.deepEqual(manage!.tabs, [
-      { name: 'Impostazioni: AI da installare', current: null },
-      { name: 'Stato', current: 'page' },
-    ]);
-  });
-
-  it('marks a step to take with a dot, with a word for the eyes', async () => {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { MainNav } = await import('../src/components/SectionNav.tsx');
-    const noop = () => undefined;
-    const html = (t: Trouble) => load(renderToStaticMarkup(createElement(MainNav, { tab: 'jobs', trouble: t, onOpen: noop, onManage: noop })));
-    const $ = html('nosource');
-    assert.equal($('.trouble.mid .dot').length, 1);
-    assert.equal($('.trouble-word').text(), '· da fare');
-    assert.equal($('.trouble').attr('title'), 'Nessuna fonte accesa: vedi Impostazioni');
-  });
-
-  it('says the trouble at the top of Impostazioni with its button', async () => {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { ManageCallout } = await import('../src/components/SectionNav.tsx');
-    const callout = troubleCallout('nosource', 'settings')!;
-    const $ = load(renderToStaticMarkup(createElement(ManageCallout, { callout, onAction: () => undefined })));
-    assert.equal($('p.page-note.mid > span:not(.dot)').text(), 'Nessuna fonte accesa: Job Radar non cerca annunci');
-    assert.equal($('button').text(), 'Accendi una fonte');
+  it('end with the gear, marked while Impostazioni or Stato is open, which says in its name the step to take', async () => {
+    const quiet = await gear(false, null);
+    assert.equal(quiet('a').attr('href'), '#impostazioni');
+    assert.equal(quiet('a').attr('aria-label'), 'Impostazioni');
+    assert.equal(quiet('a').attr('aria-current'), undefined);
+    const $ = await gear(true, 'nosource');
+    assert.equal($('a').attr('aria-label'), 'Impostazioni: Nessuna fonte accesa');
+    assert.equal($('a').attr('title'), 'Impostazioni: Nessuna fonte accesa');
+    assert.equal($('a').attr('aria-current'), 'true');
   });
 });

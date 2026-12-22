@@ -7,6 +7,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { focusLost } from '../lib/a11y.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
 import { ownerChangeWarning, ownerSaved } from '../lib/cloudAi.ts';
+import { useDirty } from '../lib/dirty.ts';
 import { promoteText, removePersonText } from '../lib/settingsPage.ts';
 import { HouseholdSwitch } from './DesktopApp.tsx';
 
@@ -124,6 +125,7 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
   const removed = useAction(8000);
   const heading = useRef<HTMLHeadingElement>(null);
   const nameId = useId();
+  useDirty(nameId, name.trim() !== '');
 
   const reload = async () => setHousehold(await api.users());
   const onRemoved = (text: string) => void removed.run(async () => text);

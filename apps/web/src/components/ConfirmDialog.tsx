@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Button } from '@viraui/react';
+import { focusPage } from '../lib/reveal.ts';
 
 /**
  * A question that needs an answer before going on, in a dialog of the page: the browser's own (window.confirm) is
@@ -21,7 +22,7 @@ export function ConfirmDialog(props: {
   const stay = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   // A layout effect: closed while still in the page. The focus goes back where it was (the browser would do it only
-  // for a dialog closed before it is taken away)
+  // for a dialog closed before it is taken away), or to the page when what asked is gone (an entry of a menu)
   useLayoutEffect(() => {
     const d = box.current;
     const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -30,7 +31,8 @@ export function ConfirmDialog(props: {
     stay.current?.focus();
     return () => {
       d?.close();
-      if (back?.isConnected && !back.matches(':disabled')) back.focus();
+      if (!back?.isConnected) focusPage();
+      else if (!back.matches(':disabled')) back.focus();
     };
   }, []);
   return (

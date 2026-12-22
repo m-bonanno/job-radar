@@ -4,6 +4,7 @@ import { CLOUD_PROVIDERS, PROVIDER, type CloudProvider } from '../../../../share
 import { api, type HouseholdAi } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { useDirty } from '../lib/dirty.ts';
 import {
   balanceLine, dollars, grantSaved, householdRemoveText, keyError, LIMIT_HINT, limitField, typedLimit,
 } from '../lib/cloudAi.ts';
@@ -91,6 +92,7 @@ function HouseholdKey({ provider, view, onView }: {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const ids = { key: useId(), hint: useId() };
   const typedError = key ? keyError(key, provider) : null;
+  useDirty(ids.key, key !== '');
   const using = view.profiles.filter((p) => p.using === provider).map((p) => p.name);
   const close = () => {
     setOpen(false);
@@ -170,6 +172,7 @@ function HouseholdLimit({ profile, onView }: { profile: HouseholdAi['profiles'][
   const ids = { field: useId(), hint: useId() };
   const field = typed ?? limitField(profile.monthlyLimit);
   const value = typedLimit(field);
+  useDirty(ids.field, typed !== undefined && value !== profile.monthlyLimit);
   const save = (monthly: number | null) => void action.run(async () => {
     onView(await api.householdLimit(profile.id, monthly));
     setTyped(undefined);

@@ -1,7 +1,7 @@
 import { PIN_PATTERN, pinInput } from '../../../../shared/rules.ts';
 import type { AuthMode, AuthState, Person, PersonDetail, Profile, UserRole } from '../api.ts';
 
-// Signing in at home (AUTH_MODE=household): the steps of «Chi sei?», who may open «Gestione», and «Persone». No
+// Signing in at home (AUTH_MODE=household): the steps of «Chi sei?», who may open Impostazioni, and «Persone». No
 // DOM here: tested in Node (apps/web/test).
 
 /** What the sign-in screen shows */
@@ -46,7 +46,7 @@ export async function backIn(
 /** Impostazioni and Stato: for admins, and for everyone when nobody signs in */
 export const canManage = (person: Person | null) => person === null || person.role === 'admin';
 
-/** The admin is «chi gestisce Job Radar» everywhere, as the «Gestione» tab (#248) */
+/** The admin is «chi gestisce Job Radar» everywhere (#248) */
 export const ROLE_LABEL: Record<UserRole, string> = { admin: 'Gestisce Job Radar', member: 'Usa Job Radar' };
 
 /** The PIN fields («Chi sei?», the account menu): digits only, the phone's number pad */

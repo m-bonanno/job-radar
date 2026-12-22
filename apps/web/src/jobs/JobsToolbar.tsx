@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import {
   COUNTRY_FILTER_LABEL, COUNTRY_FILTERS, LANGUAGE_FILTERS, languageFilterLabel, MODE_FILTER_LABEL, MODE_FILTERS, SORT_LABEL, SORTS, TRUST_MIN,
   type CountryFilter, type LanguageFilter, type ModeFilter, type WorkFilters,
@@ -8,9 +8,8 @@ import type { Profile, QuickFilter } from '../api.ts';
 import { Check } from '../components/Check.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
-import { useMoreAfter } from '../hooks/useMoreAfter.ts';
 import type { Sort } from '../lib/matches.ts';
-import type { View } from './JobsView.tsx';
+import type { JobList } from '../lib/nav.ts';
 import { QuickFilters } from './QuickFilters.tsx';
 
 /** With «Come si lavora», «Paese» and «Lingue» (#223) */
@@ -29,19 +28,8 @@ const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
 /** The phones where the search has room for one word */
 const NARROW = '(max-width: 520px)';
 
-export interface Tab {
-  id: View;
-  label: string;
-  /** How many the list holds: always the same thing, on a phone too (#248) */
-  count?: number;
-  /** Things to do in it («2 da sollecitare»): an amber dot after the count, with these words (not on phones) */
-  due?: string;
-}
-
 export function JobsToolbar(props: {
-  tabs: Tab[];
-  view: View;
-  onView: (v: View) => void;
+  view: JobList;
   query: string;
   onQuery: (q: string) => void;
   filters: ToolbarFilters;
@@ -77,8 +65,6 @@ export function JobsToolbar(props: {
     scores && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
   const byDate = props.view === 'applied';
-  // On a narrow phone the lists' tabs scroll sideways: the row's end fades while more of it is hidden there
-  const { row: tabsRow, more } = useMoreAfter<HTMLElement>();
   const sortSelect = (
     <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
       {SORTS.filter((s) => !(props.noAi && s === 'score')).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
@@ -87,17 +73,6 @@ export function JobsToolbar(props: {
 
   return (
     <div className="toolbar">
-      <nav ref={tabsRow} className={`tabs${more ? ' more' : ''}`} aria-label="Elenchi">
-        {props.tabs.map((t) => (
-          <button key={t.id} type="button" className="tab" aria-pressed={props.view === t.id} onClick={() => props.onView(t.id)}
-            aria-label={t.due ? `${t.label}, ${t.count ?? 0}, ${t.due}` : undefined}>
-            {t.label}
-            {t.count ? <span className="count">{t.count}</span> : null}
-            {t.due && <span className="due-text"><span className="due-dot" /><span className="label-wide">{t.due}</span></span>}
-          </button>
-        ))}
-      </nav>
-
       <div className="toolbar-row">
         <div className="search">
           <Textfield type="search" startAddon={<Icon d={ICON.search} />} aria-label="Cerca negli annunci"
@@ -116,8 +91,11 @@ export function JobsToolbar(props: {
           </label>
         )}
 
-        <Popover className="filters" buttonLabel={changed ? `Filtri, ${changed} attivi` : 'Filtri'}
-          button={<><Icon d={ICON.filter} /> Filtri {changed > 0 && <span className="count on">{changed}</span>}</>}>
+        <Popover className="filters" title="Filtri" trigger={(
+          <Button variant="secondary" addon={<Icon d={ICON.filter} />} aria-label={changed ? `Filtri, ${changed} attivi` : undefined}>
+            Filtri {changed > 0 && <span className="count on">{changed}</span>}
+          </Button>
+        )}>
           {byDate ? (
             <p className="field sort-field muted small">{BY_DATE}</p>
           ) : (

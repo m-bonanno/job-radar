@@ -7,7 +7,7 @@ import {
   afterPick, backIn, canManage, firstStep, isOwnProfile, orphanProfiles, ownerOfProfile, ROLE_LABEL, typedPin,
 } from '../src/lib/auth.ts';
 
-// Signing in at home (AUTH_MODE=household): «Chi sei?», who gets «Gestione», «Persone». Invented names only.
+// Signing in at home (AUTH_MODE=household): «Chi sei?», who gets the gear, «Persone». Invented names only.
 register('./tsx-loader.ts', import.meta.url);
 
 const alex: Person = { id: 'a1', name: 'Alex Prova', role: 'admin', hasPin: true };
@@ -117,24 +117,40 @@ describe('the sign-in screen', () => {
 });
 
 describe('the header for a member', () => {
-  it('has no «Gestione»', async () => {
-    const nav = (onManage?: () => void) => render('../src/components/SectionNav.tsx', 'MainNav', {
-      tab: 'jobs', trouble: null, onOpen: () => undefined, onManage,
-    });
-    assert.equal((await nav(() => undefined))('.nav-item.manage').length, 1);
-    assert.equal((await nav())('.nav-item.manage').length, 0);
+  it('has no gear: Impostazioni and Stato are for whoever manages Job Radar', async (t) => {
+    // The page as it is first drawn, before anything has answered
+    Object.defineProperty(globalThis, 'window', { value: { location: { search: '', hash: '' } }, configurable: true });
+    t.after(() => Reflect.deleteProperty(globalThis, 'window'));
+    const links = async (person: Person) => {
+      const $ = await render('../src/App.tsx', 'App', { person, onPerson: () => undefined, onSignOut: () => undefined });
+      return $('header a').map((_, a) => $(a).attr('href')).get();
+    };
+    const lists = ['#annunci', '#salvati', '#candidature', '#archivio', '#profilo'];
+    assert.deepEqual(await links(alex), [...lists, '#impostazioni']);
+    assert.deepEqual(await links(sam), lists);
   });
 
   it('shows who is signed in on a button that looks like a menu, with the PIN, the theme and «Esci» behind it', async () => {
     const $ = await render('../src/auth/AccountMenu.tsx', 'AccountMenu', { person: sam, onPerson: () => undefined, onSignOut: () => undefined });
-    assert.equal($('.account > button').text(), 'Sam Prova');
-    assert.equal($('.account > button .account-name').text(), 'Sam Prova');
-    assert.equal($('.account > button svg').length, 2, 'a person and a chevron');
-    assert.equal($('.account > button').attr('aria-label'), 'Sam Prova: PIN, tema ed esci');
-    assert.equal($('.account > button').attr('aria-expanded'), 'false');
+    assert.equal($('button .who-name').text(), 'Sam Prova');
+    // On a phone the initial stands for the name (shell.css)
+    assert.equal($('button .who-initial').text(), 'S');
+    assert.equal($('button').attr('aria-label'), 'Sam Prova: PIN, tema ed esci');
+    assert.equal($('button').attr('aria-expanded'), 'false');
   });
 
-  it('a profile named as the person signed in has no «per …» beside the name', () => {
+  it('has «Nuovo profilo» where the header has no menu of the profiles, and only there (#305)', async () => {
+    const panel = async (more: object) => {
+      const $ = await render('../src/auth/AccountMenu.tsx', 'AccountPanel', {
+        person: sam, thisComputer: true, onPerson: () => undefined, onSignOut: () => undefined, ...more,
+      });
+      return $('button').map((_, b) => $(b).text()).get();
+    };
+    assert.ok((await panel({ onNewProfile: () => undefined })).includes('Nuovo profilo'));
+    assert.ok(!(await panel({})).includes('Nuovo profilo'));
+  });
+
+  it('a profile named as the person signed in has no menu of the profiles beside the name', () => {
     assert.ok(isOwnProfile('Sam Prova', sam));
     assert.ok(isOwnProfile(' sam prova ', sam));
     assert.ok(!isOwnProfile('Alex Prova', sam));
