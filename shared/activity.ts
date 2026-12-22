@@ -94,6 +94,9 @@ function idleLine(a: Activity, clock: (iso: string) => string, manage = true): A
     `Niente in corso. Prossima ricerca alle ${next}.`);
 }
 
+/** Where the AI's errors send whoever manages Job Radar: on the page, Stato is a link (the web's StatusText) */
+export const SEE_STATO = 'controlla in Stato';
+
 /** The page lost Job Radar: the same words in the strip and in the banner over the page (App.tsx) */
 export const OFFLINE_TEXT = 'Connessione persa: riprovo da solo';
 

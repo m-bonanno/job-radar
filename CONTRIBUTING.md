@@ -86,7 +86,7 @@ avoid it when a few lines will do, and explain it in the pull request.
 
 ```bash
 npm install                 # also enables the commit hooks
-npm run demo                # the app on invented data, at http://127.0.0.1:4320 (no keys, no AI needed)
+npm run demo                # builds the page, then the app on invented data at http://127.0.0.1:4320 (no keys, no AI)
 npm run dev:server          # the real server on :4317 (needs an LLM server, see docs/install.md)
 npm run dev:web             # UI on :5173
 npm run typecheck && npm test   # both workspaces (and the docs)

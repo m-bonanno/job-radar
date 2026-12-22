@@ -42,12 +42,14 @@ update. The process for outside contributors (issue templates, labels, the check
 
 ```bash
 npm install                 # also enables the commit hooks
-npm run demo                # the app on invented data, at http://127.0.0.1:4320 (no keys, no AI needed)
+npm run demo                # builds the page, then the app on invented data at http://127.0.0.1:4320 (no keys, no AI)
 npm run dev:server          # the real server on :4317 (needs an LLM server: Install)
 npm run dev:web             # Vite on :5173, proxies /api
 ```
 
-- `npm run demo` opens the app with invented data on :4320 (no sources, Telegram or maps);
+- `npm run demo` opens the app with invented data on :4320 (no sources, Telegram or maps). Its scores and its first
+  letter are written by hand (`apps/server/demo/`), so it shows an AI also on a computer without one;
+  `LLM_MODEL=local npm run demo` shows the pages as they are before the AI is installed.
   `scripts/screenshots.sh` takes the README images from it, light and dark, with a mock of the Telegram alerts
   (`apps/server/demo/telegram.ts`).
 - After a code change on a Docker install: `APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build`

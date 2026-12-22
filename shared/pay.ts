@@ -174,9 +174,10 @@ export function parsePay(text: string | null | undefined): PayAmount | null {
 const euro = (n: number) => n.toLocaleString('it-IT', {
   useGrouping: 'always', minimumFractionDigits: n < 100 && !Number.isInteger(n) ? 2 : 0, maximumFractionDigits: n < 100 ? 2 : 0,
 });
-const thousands = (n: number) => `${Math.round(n / 1000)}k`;
 /** 25.000, for a yearly amount shown to people who don't use "RAL 25k" */
 const roundThousands = (n: number) => euro(Math.round(n / 1000) * 1000);
+/** The yearly gross in figures, the same on the card and in «Dettagli»: an estimate rounded, the posting's own as written */
+export const yearlyText = ([lo, hi]: readonly [number, number], estimated: boolean) => range(lo, hi, estimated ? roundThousands : euro);
 function range(min: number, max: number, fmt: (n: number) => string): string {
   const a = fmt(min);
   const b = fmt(max);
@@ -393,7 +394,7 @@ export function payView(job: PayInput): PayView | null {
     ? ` per ${hours} ore a settimana`
     : partTime ? ' a tempo pieno (per un part-time va ridotta in proporzione alle ore)' : '';
   return withNet({
-    label: `circa ${roundThousands(ral)} € lordi l'anno${partTime && !hours ? ' a tempo pieno' : ''}`,
+    label: `circa ${yearlyText([ral, ral], true)} € lordi l'anno${partTime && !hours ? ' a tempo pieno' : ''}`,
     detail: `Stima, non scritta nell'annuncio: minimo del contratto nazionale (CCNL) ${table.name} `
       + `per il ${levelName(level)} (${why})${time}, ${table.payments} mensilità (tabelle da ${step.label}), `
       + `cioè circa ${euro(monthly * share)} € lordi al mese.`,
@@ -410,7 +411,7 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
 
   if (pay.period === 'year') {
     return {
-      label: `${range(pay.min, pay.max, roundThousands)} € ${pay.net ? 'netti' : 'lordi'} l'anno`,
+      label: `${yearlyText(yearly, false)} € ${pay.net ? 'netti' : 'lordi'} l'anno`,
       detail: `Indicata nell'annuncio: ${range(pay.min, pay.max, euro)} €${kind} ${PER_PERIOD.year}.`,
       estimated: false,
       ral: pay.net ? null : yearly,
@@ -423,7 +424,7 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
   }[pay.period];
   const asRal = pay.net === true
     ? ' Sono netti: la RAL (lorda) è più alta.'
-    : ` Su un anno, con ${assumptions}: circa ${range(yearly[0], yearly[1], thousands)} lordi`
+    : ` Su un anno, con ${assumptions}: circa ${yearlyText(yearly, false)} € lordi`
       + `${pay.net === null ? ' (se le cifre sono lorde: l\'annuncio non dice se sono nette)' : ''}.`;
   return {
     label: `${range(pay.min, pay.max, euro)} €/${PERIOD_UNIT[pay.period]}${kind}`,

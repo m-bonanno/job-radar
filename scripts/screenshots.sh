@@ -37,6 +37,8 @@ APP=http://127.0.0.1:4320/?static=1
 # The open posting: a good, trustworthy one from an invented employer (the eval's fit-dental). Never a
 # suspicious one: their names may belong to real companies
 OPEN=freehire:fit-dental
+# One whose letter is still to write: the README's picture is the choice of tone and length
+LETTER=freehire:fit-backoffice
 # The windows are as narrow as their layout allows: the README shows them at most 840 pixels wide, a phone 330
 shots() {
   s=$([ "$1" = dark ] && echo -dark || true)
@@ -46,7 +48,7 @@ shots() {
     '.score-num;.score-trust;.card-facts;.fact-line;.card-reasons;.rate-label'
   # Two parts of the open posting, in a window tall enough to keep the phone's bottom bar off them
   shot "pay$s.png" "$APP&theme=$1&open=$OPEN#annunci" 560,2400 "li[data-job='$OPEN'] .job-facts" clip
-  shot "letter$s.png" "$APP&theme=$1&open=$OPEN#annunci" 560,2400 "li[data-job='$OPEN'] .apply" clip
+  shot "letter$s.png" "$APP&theme=$1&open=$LETTER#annunci" 560,2400 "li[data-job='$LETTER'] .apply" clip
   shot "telegram$s.png" "file://$WORK/telegram.html?theme=$1" 390,860 '.post'
   shot "mobile$s.png" "$APP&theme=$1#annunci" 390,860 '.cards > li'
 }

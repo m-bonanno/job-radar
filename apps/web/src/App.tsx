@@ -38,6 +38,7 @@ import {
 } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
+import { OpenStatoContext } from './components/Status.tsx';
 import { pageScroller, scrollByKeys } from './lib/desktopWindow.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
@@ -303,6 +304,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
 
       <TransitContext.Provider value={status?.transit.available ?? false}>
       <TelegramContext.Provider value={telegramReach}>
+      <OpenStatoContext.Provider value={() => go('status', 'ai')}>
       <main>
         {/* The guide left for another page (Impostazioni → Telegram, the AI on the internet in Profilo): the way back */}
         {guide && guide.profileId === profile?.id && tab !== 'jobs' && (
@@ -363,6 +365,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           leaving();
         }} />
       )}
+      </OpenStatoContext.Provider>
       </TelegramContext.Provider>
       </TransitContext.Provider>
 

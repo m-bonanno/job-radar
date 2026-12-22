@@ -697,7 +697,7 @@ the step says to change it on the computer); and a newer Job Radar («È uscita 
 to «Aggiornamenti»), which is no breakdown, so «Tutto funziona» still shows with it. Elsewhere too a failed action
 says what happened in plain words, with the error as it came under «Dettagli tecnici»: a test message Telegram
 refused, a letter the AI didn't write, a posting the AI couldn't score («L'AI non è riuscita a valutare questo
-annuncio. Riprovo domani…»).
+annuncio. Riprovo domani…»). In «L'AI non è pronta: controlla in Stato» the page's name opens Stato at «AI».
 Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).

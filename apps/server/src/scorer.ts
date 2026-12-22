@@ -14,6 +14,7 @@ import { localDay } from './time.ts';
 import type { Profile, RatedPosting, Score, TastePrompt } from './types.ts';
 import { workModeOf } from './workTags.ts';
 import type { AiSetup, JobFacts, TravelMode } from '../../../shared/types.ts';
+import { SEE_STATO } from '../../../shared/activity.ts';
 import { nextMonthText } from '../../../shared/cloudAi.ts';
 import { FROM_SHIFTS, haveIt, REQUIREMENT_IDS, requirementInfo, type Requirement } from '../../../shared/requirements.ts';
 
@@ -530,7 +531,7 @@ export const withoutAi = (profileIds: readonly string[], setup: AiSetup | null):
 
 /** Said when a profile's AI can't answer now (Italian): Stato is only for whoever manages Job Radar (`manage`) */
 export function aiNotReady(profileId: string, manage = true): string {
-  if (!usesCloud(profileId)) return manage ? "L'AI non è pronta: controlla in Stato" : "L'AI non è pronta: riprova più tardi, o chiedi a chi gestisce Job Radar";
+  if (!usesCloud(profileId)) return manage ? `L'AI non è pronta: ${SEE_STATO}` : "L'AI non è pronta: riprova più tardi, o chiedi a chi gestisce Job Radar";
   if (cloudBusy(profileId)) return `${cloudCompany(profileId)} non risponde ora: riprova tra qualche minuto`;
   if (limitReached(profileId)) return `L'AI su internet di questo profilo ha raggiunto il limite di spesa del mese: riparte ${nextMonthText(localDay(new Date()))}`;
   return "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";
