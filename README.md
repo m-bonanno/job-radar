@@ -92,7 +92,7 @@ backups, several people: [Install and run](docs/install.md).
 ```bash
 git clone https://github.com/m-bonanno/job-radar.git
 cd job-radar
-npm install && npm run build && npm run demo
+npm install && npm run demo
 ```
 
 Then open http://127.0.0.1:4320.

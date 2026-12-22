@@ -17,7 +17,7 @@ export type SectionId =
   // Profilo
   | ProfileSectionId
   // Stato
-  | 'aggiornamenti' | 'copie';
+  | 'ai' | 'aggiornamenti' | 'copie';
 
 /** Open a tab and, when given, scroll to one of its sections */
 export type Go = (tab: SectionTab, section?: SectionId) => void;

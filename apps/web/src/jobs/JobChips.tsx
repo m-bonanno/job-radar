@@ -1,4 +1,4 @@
-import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
+import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL, yearlyText } from '../../../../shared/pay.ts';
 import type { Match } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
 import { payNote } from '../lib/format.ts';
@@ -116,7 +116,7 @@ function cardFacts(facts: Fact[], view: Match['pay']): Fact[] {
   if (!pay || !net || !view?.netMonthly) return facts;
   const gross = `Lordo: ${pay.value}${pay.tag ? ` (${pay.tag})` : ''}.`;
   const yearly: Fact | null = view.ral && {
-    ...pay, key: 'ral', className: `ral ${pay.className ?? ''}`.trim(), short: `${range(view.ral)} € lordi l'anno`,
+    ...pay, key: 'ral', className: `ral ${pay.className ?? ''}`.trim(), short: `${yearlyText(view.ral, view.estimated)} € lordi l'anno`,
   };
   return facts.flatMap((f) => {
     if (f === pay) return [];

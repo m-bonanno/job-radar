@@ -35,7 +35,7 @@ function seen($: Awaited<ReturnType<typeof card>>, selector: string): string {
 
 const pay = (estimated: boolean): Match['pay'] => ({
   label: 'circa 24.000 € lordi l\'anno', detail: 'Stima: dai minimi del contratto nazionale', estimated,
-  ral: [24000, 24000], netMonthly: [1420, 1420], netDetail: 'Netto stimato: con le detrazioni da lavoro dipendente',
+  ral: [24169, 24169], netMonthly: [1420, 1420], netDetail: 'Netto stimato: con le detrazioni da lavoro dipendente',
 });
 
 describe('the roles the AI matched', () => {
@@ -60,8 +60,8 @@ describe('the pay on a card', () => {
   });
 
   it('writes a stated pay without «stima», a range as a range', async () => {
-    const $ = await card(match({ pay: { ...pay(false)!, ral: [26000, 30000] } }));
-    assert.equal(seen($, '.fact-line .fact.ral'), "26.000–30.000 € lordi l'anno");
+    const $ = await card(match({ pay: { ...pay(false)!, ral: [26782, 30000] } }));
+    assert.equal(seen($, '.fact-line .fact.ral'), "26.782–30.000 € lordi l'anno");
     assert.equal($('.fact-line .fact-tag').length, 0);
     // A net stated by the posting has no gross to show
     const net = await card(match({ pay: { ...pay(false)!, ral: null } }));

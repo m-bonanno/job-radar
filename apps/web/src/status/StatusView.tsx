@@ -387,7 +387,7 @@ export function StatusView(props: {
         </div>
 
         <div className="status-col">
-          <div className="section">
+          <div className="section" id="ai">
             <h3>AI</h3>
             <Line line={aiNow} go={go} />
             {status.llm.model && <p className="small">Modello: {status.llm.model}</p>}

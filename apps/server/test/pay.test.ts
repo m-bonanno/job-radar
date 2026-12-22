@@ -35,7 +35,7 @@ describe('parsePay', () => {
 describe('payView', () => {
   it('shows a yearly figure as RAL', () => {
     const v = payView({ salary: '26.782 € - 35.000 €', facts: null, roles: [] });
-    assert.equal(v?.label, "27.000–35.000 € lordi l'anno");
+    assert.equal(v?.label, "26.782–35.000 € lordi l'anno", 'as the posting writes it');
     assert.equal(v?.estimated, false);
     assert.deepEqual(v?.ral, [26782, 35000]);
   });
@@ -44,6 +44,7 @@ describe('payView', () => {
     const v = payView({ salary: null, facts: facts({ pay: { min: 1450, max: 2300, period: 'month', net: false }, ccnl: 'Commercio' }), roles: [] });
     assert.equal(v?.label, '1.450–2.300 €/mese lordi');
     assert.deepEqual(v?.ral, [1450 * 14, 2300 * 14]);
+    assert.match(v!.detail, /Su un anno, con 14 mensilità: circa 20\.300–32\.200 € lordi\.$/);
   });
 
   it('has no yearly figure for net pay', () => {

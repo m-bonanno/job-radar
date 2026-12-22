@@ -2,7 +2,8 @@
 //
 // Job Radar with invented data: a fictional candidate and the invented postings of the eval set, already
 // scored (demo/scores.json), in a scratch folder. Nothing real is read or sent: no sources, no Telegram, no
-// maps. Opens on http://127.0.0.1:4320. scripts/screenshots.sh takes the README images from it.
+// maps. Builds the page, then opens on http://127.0.0.1:4320. scripts/screenshots.sh takes the README images from it.
+// LLM_MODEL=local npm run demo: the pages as on a computer with no AI yet.
 
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -31,6 +32,7 @@ Object.assign(process.env, env);
 
 const { ITEMS, PROFILE } = await import('../eval/dataset.ts');
 const db = await import('../src/db.ts');
+const { FACTS_VERSION } = await import('../src/facts.ts');
 type Facts = import('../../../shared/types.ts').JobFacts;
 
 const scores = JSON.parse(readFileSync(resolve(import.meta.dirname, 'scores.json'), 'utf8')) as Record<string, {
@@ -78,9 +80,9 @@ const invented = (text: string) =>
   text.replace(/Adecco(?: Italia S\.?p\.?A\.?)?/gi, 'Orizzonti ApL').replace(/@([\w-]+)\.it\b/g, '@$1.example');
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-// The eval's variants of the same posting (injections, excerpts) would show as doubles: left out. Postings the
-// eval marks as pasted by hand come from a source here, like most real ones.
-const shown = ITEMS.filter((i) => i.kind !== 'injection' && i.kind !== 'excerpt' && scores[i.id]);
+// The eval's variants of the same posting (injections, excerpts) would show as doubles: they have no score here.
+// Postings the eval marks as pasted by hand come from a source here, like most real ones.
+const shown = ITEMS.filter((i) => scores[i.id]);
 const sourceOf = (i: (typeof ITEMS)[number]) => (i.source === 'manual' ? 'freehire' : i.source);
 let n = 0;
 for (const item of shown) {
@@ -91,14 +93,15 @@ for (const item of shown) {
   });
   n++;
   db.createMatch(row.id, 'demo', item.title, null);
-  if (FACTS[item.id]) db.saveFacts(row.id, FACTS[item.id]!, 3);
+  // Read with today's prompt, also with nothing found: a computer's own AI has nothing to read again
+  db.saveFacts(row.id, FACTS[item.id] ?? null, FACTS_VERSION);
   const street = STREET[item.id];
   if (street) db.setPostingAddress(row.id, street.address, street);
   db.db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, fit_score = ?, trust = ?, anonymous = ?, reasons = ?, red_flags = ?, trust_notes = ?,
        roles = ?, track = ?, scored_at = ?, distance_km = ? WHERE job_id = ? AND profile_id = 'demo'`,
   ).run(s.score, s.score, s.trust, s.anonymous ? 1 : 0, JSON.stringify(s.reasons), JSON.stringify(s.redFlags), invented(JSON.stringify(s.trustNotes)), JSON.stringify(s.roles),
-    item.kind === 'fit' && /negozio|vendite|commess/i.test(item.title) ? 'retail' : 'office', new Date().toISOString(), item.km ?? null, row.id);
+    /commess|cassier|vendite/i.test(s.roles[0]!) ? 'retail' : 'office', new Date().toISOString(), item.km ?? null, row.id);
 }
 // Where the search stands: one saved, one application with an interview, one sent to Telegram
 const id = (key: string) => db.upsertJob({ source: sourceOf(ITEMS.find((i) => i.id === key)!), sourceId: key, title: '', url: '' }).row.id;
@@ -106,6 +109,26 @@ db.setUserState(id('fit-clinic'), 'demo', 'saved');
 db.setUserState(id('fit-school'), 'demo', 'applied');
 db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * 9), stage: 'interview', notes: 'Colloquio giovedì alle 10, portare il CV stampato.' });
 db.db.prepare(`UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_id = 'demo'`).run(hoursAgo(2), id('fit-dental'));
+// The first posting's letter, as the AI would write it from the invented CV: without an AI the button can't write one
+db.saveLetter(id('fit-dental'), 'demo', {
+  subject: 'Candidatura per Segretario/a studio dentistico – Alex Rossi',
+  email: `Gentile Responsabile della selezione,
+
+mi candido per il posto di segreteria presso lo Studio Odontoiatrico Ferri.
+
+Dal 2018 al 2024 ho seguito la segreteria e l'accoglienza dello Studio Dentistico Bianchi di Bergamo: agenda degli appuntamenti, telefono, accoglienza dei pazienti, incassi e fatture, archivio delle cartelle e ordini dei materiali, con un gestionale per studi medici. Sono le mansioni che descrive il vostro annuncio.
+
+Prima ho lavorato tre anni alle vendite in un negozio di abbigliamento, dove seguivo la cassa e i clienti. Ho il diploma di ragioneria e uso Word, Excel di base e i gestionali di fatturazione.
+
+L'orario dal lunedì al venerdì, 9-18, va bene per me. Sono a disposizione per un colloquio quando preferite.
+
+Cordiali saluti,
+Alex Rossi`,
+  message: 'Buongiorno, mi candido per il posto di segreteria nel vostro studio. Ho seguito per sei anni la segreteria di uno studio '
+    + 'dentistico di Bergamo: agenda, accoglienza dei pazienti, incassi e archivio, con un gestionale per studi medici. Grazie per '
+    + "l'attenzione. Alex Rossi",
+  updatedAt: hoursAgo(1), edited: false,
+});
 // One score the ratings moved, as its card says («Dai tuoi voti: …»)
 db.db.prepare(`UPDATE matches SET score = fit_score + 6, taste_shift = 6, taste_note = ? WHERE job_id = ? AND profile_id = 'demo'`)
   .run('Simile ai lavori di cassa vicino a casa valutati bene', id('fit-cashier'));
@@ -115,11 +138,12 @@ db.db.prepare('UPDATE jobs SET open_checked_at = ?, open_listed_at = ? WHERE id 
 db.db.prepare('UPDATE jobs SET open_checked_at = ?, open_missing_at = ? WHERE id = ?').run(hoursAgo(3), hoursAgo(27), id('fit-caf'));
 db.db.close();
 
-// The model the local AI server has (the demo has no models folder of its own), so the AI shows as ready
+// The model the local AI server has (the demo has no models folder of its own), so the AI shows as ready; without a
+// server one only by name, or the pages would say the AI is to install next to the scores it gave
 const llm = (process.env.LLM_BASE_URL ?? 'http://127.0.0.1:8080/v1').replace(/\/$/, '');
 const models = await fetch(`${llm}/models`, { headers: process.env.LLM_API_KEY ? { Authorization: `Bearer ${process.env.LLM_API_KEY}` } : {} })
   .then((r) => r.json() as Promise<{ data?: { id: string }[] }>, () => undefined);
-if (models?.data?.[0] && !process.env.LLM_MODEL) env.LLM_MODEL = models.data[0].id;
+env.LLM_MODEL = process.env.LLM_MODEL || models?.data?.[0]?.id || 'demo';
 
 // The server, on the demo folder
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', resolve(ROOT, 'apps/server/src/index.ts')], { env, stdio: 'inherit' });
