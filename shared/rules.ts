@@ -123,7 +123,7 @@ export const QUICK_FILTER_TEST: Record<QuickFilter, (m: Match) => boolean> = {
 };
 /** What the posting says, then your stars (#248): the same words as the stars' «Ti piace?» on the cards */
 export const QUICK_FILTER_LABEL: Record<QuickFilter, string> = {
-  address: 'Indirizzo preciso', employer: "Nome dell'azienda", pay: 'Stipendio indicato', rated: 'Con le tue stelle', unrated: 'Senza stelle',
+  address: 'Indirizzo preciso', employer: "Nome dell'azienda", pay: 'Stipendio indicato', rated: 'Con stelle', unrated: 'Senza stelle',
 };
 /** What each one keeps, in a sentence (the button's tooltip) */
 export const QUICK_FILTER_HINT: Record<QuickFilter, string> = {
@@ -145,7 +145,7 @@ export function toggleQuick(on: readonly QuickFilter[], k: QuickFilter): QuickFi
 
 /**
  * The quick filters that count with `k` in its button's number: the ones on, but not the one `k` would turn off
- * («Senza stelle» counts what it would show, even while «Con le tue stelle» is on)
+ * («Senza stelle» counts what it would show, even while «Con stelle» is on)
  */
 export const quickWith = (on: readonly QuickFilter[], k: QuickFilter): QuickFilter[] =>
   [...on.filter((x) => x !== QUICK_FILTER_EXCLUDES[k]), k];

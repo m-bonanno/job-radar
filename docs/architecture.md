@@ -203,8 +203,8 @@ stubs the browser global it needs, and `tsx-loader.ts` renders a component to HT
 ### ViraUI
 
 The whole app stands on [ViraUI](https://docs.viraui.dev) (#289): its tokens (`@viraui/foundation`: black on white, white
-on black, Geist, until a theme sets them) and its buttons, links, menus, popovers, badges, switches, checkboxes, radios
-and text fields (`@viraui/react`, on Base UI). Both are npm dependencies only, at an exact version: they are proprietary,
+on black, Geist, until a theme sets them) and its buttons, toggles, titles, links, menus, popovers, badges, switches,
+checkboxes, radios and text fields (`@viraui/react`, on Base UI). Both are npm dependencies only, at an exact version: they are proprietary,
 not MIT, so nothing of their source or specs is copied here.
 
 - **Layers** (`index.css`, the page's first import): ViraUI's reset and tokens, then the app's CSS, then ViraUI's
@@ -220,8 +220,9 @@ not MIT, so nothing of their source or specs is copied here.
 - **Buttons**: `primary` is the one main action, `secondary` the others, `flat` the quiet ones, `destructive` what can't be
   undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`). Their words never wrap:
   keep them short and say where they lead in the hint under them, or the page gets wider than a phone's screen.
-- **Switch or checkbox**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva» (Profilo) is a
-  `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after it).
+- **Switch, checkbox or toggle**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva»
+  (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
+  it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).
 - **Not ViraUI's**, only drawn like it, because the app's own do more: selects (the phone's own picker), sliders («ogni 6
   ore» read aloud), segmented choices, dialogs, progress bars, long texts (the types of ViraUI's `Textarea`
   don't give the text typed) and the CV's colours.

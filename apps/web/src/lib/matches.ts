@@ -1,6 +1,6 @@
 import {
-  ANY_WORK, companyParts, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, searchText,
-  showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
+  ANY_WORK, companyParts, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, SCORE_LABEL,
+  searchText, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
@@ -9,6 +9,7 @@ import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts'
 import { DEFAULT_MIN_SCORE } from './constants.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
 import { clipWords, clock, plural, timeAgo } from './format.ts';
+import { listLabel, type JobList } from './nav.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
@@ -359,7 +360,7 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.quick && !passesQuick(m, f.quick)) continue;
     // Not scored yet: after the list, folded (no score or trust to filter on), unless the profile has no AI to
     // score it. A posting opened in this visit stays: scored while its details are being read, it doesn't vanish
-    // with them. One sent to Telegram is always found with the search or «arrivati su Telegram», even if a later
+    // with them. One sent to Telegram is always found with the search or «Su Telegram», even if a later
     // rescore put it under the filters (otherwise the filters apply to it like to any other)
     if (inbox && m.status === 'pending' && !f.noAi) pending.push(m);
     else if (f.keep?.has(m.jobId) || (m.notifiedAt && (f.sentOnly || q))) list.push(m);
@@ -410,10 +411,40 @@ export function quickCounts(matches: Match[], f: Filters): Record<QuickFilter, n
 }
 
 /**
- * Numbers for the summary line above the list, counting only what the list shows (the score filter and, with
+ * The title over a list: what is in it and what needs you, «7 annunci da vedere, 5 molto adatti» («7 da vedere, …» on a
+ * narrow screen: `short`), «3 candidature, 1 da sollecitare». With nothing in it, its name: the page under it says why
+ */
+export function listHeadline(
+  list: JobList, n: { shown: number; great: number; saved: number; applied: number; due: number }, short = false,
+): string {
+  if (list === 'inbox' && n.shown > 0) {
+    const great = SCORE_LABEL.high.toLowerCase();
+    return `${short ? n.shown : plural(n.shown, 'annuncio', 'annunci')} da vedere`
+      + (n.great > 0 ? `, ${plural(n.great, great, great.replace(/o$/, 'i'))}` : '');
+  }
+  if (list === 'saved' && n.saved > 0) return plural(n.saved, 'annuncio salvato', 'annunci salvati');
+  if (list === 'applied' && n.applied > 0) return plural(n.applied, 'candidatura', 'candidature') + (n.due > 0 ? `, ${n.due} da sollecitare` : '');
+  return listLabel(list);
+}
+
+/** How the search is going, under the title of «Candidature»: the applications by stage */
+export function stagesText(matches: Match[]): string[] {
+  const n = { sent: 0, reply: 0, interview: 0, offer: 0, no: 0 };
+  for (const m of matches) if (m.userState === 'applied') n[m.application?.stage ?? 'sent']++;
+  return [
+    n.sent && `${n.sent} in attesa di risposta`,
+    n.reply && `${n.reply} con risposta`,
+    n.interview && plural(n.interview, 'colloquio', 'colloqui'),
+    n.offer && plural(n.offer, 'proposta', 'proposte'),
+    n.no && plural(n.no, 'non andata', 'non andate'),
+  ].filter((s) => typeof s === 'string');
+}
+
+/**
+ * Numbers for the lines above the list, counting only what the list shows (the score filter and, with
  * `hideFluff`, the trust one, as filterMatches): very good ones (not suspicious), scored in the last day (the ones
  * still waiting for the AI have their own line, except without an AI: `noAi`); and the ones sent, found with
- * «arrivati su Telegram» whatever the filters
+ * «Su Telegram» whatever the filters
  */
 export function summarize(
   matches: Match[], minScore: number, hideFluff: boolean, now = Date.now(), noAi = false,

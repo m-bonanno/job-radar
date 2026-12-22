@@ -53,8 +53,8 @@
   /* The first stop of the keyboard, out of sight until it gets there */
   .skip { position: fixed; z-index: 30; inset-block-start: var(--s2); inset-inline-start: calc(var(--window-lights, 0px) + var(--s3)); }
   .skip:not(:focus) { clip-path: inset(50%); }
-  /* Windows' high contrast drops the background that marks the page on screen */
-  @media (forced-colors: active) { :is(.nav, .tools) [aria-current] { outline: 2px solid CanvasText; outline-offset: -2px; } }
+  /* Windows' high contrast drops the background that marks the page on screen, and a filter that is on */
+  @media (forced-colors: active) { :is(.nav, .tools) [aria-current], .quick-filter[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; } }
   /* The count on the bell's corner is wider than its icon */
   .bell-button { overflow: visible; }
   .who { max-inline-size: 14em; min-inline-size: 0; }
@@ -65,6 +65,10 @@
   /* Inside its surface, which cuts what goes past it */
   .manage-link:focus-visible { outline-offset: -2px; }
   .manage-back { justify-self: start; }
+  /* As high as the search beside it */
+  .masthead-title { justify-self: start; min-block-size: var(--control-h); align-content: center; }
+  .quick-filters { grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  .quick-filter { flex: none; }
   .people-pick .person { inline-size: 100%; justify-content: flex-start; }
   .card-footer .details-toggle { margin-inline-start: auto; }
   .details-close { justify-self: end; }
@@ -78,6 +82,13 @@
     .nav-item { flex: 1 1 auto; min-inline-size: 0; block-size: 48px; max-block-size: none; overflow: visible; --vui-button-padding-inline: 2px; }
     .who { --vui-button-padding-inline: var(--s3); }
     .trip-head > [class*='viraui__button'] { inline-size: 100%; }
+    .masthead-title { min-block-size: 0; }
+    /* One row from edge to edge that scrolls sideways, with room for the focus ring, 8px under the search row: the
+       first card stays high on the screen */
+    .quick-filters {
+      flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+      margin: -8px calc(-1 * var(--s4)) -4px; padding: 4px var(--s4); scroll-padding-inline: var(--s4);
+    }
     /* The search keeps the most of its row */
     .toolbar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s2); font-size: var(--fs-sm); }
     .search input[class*='viraui__'] { --vui-basic-input-padding-inline: var(--s1); }

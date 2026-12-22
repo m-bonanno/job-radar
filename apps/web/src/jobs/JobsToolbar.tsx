@@ -28,6 +28,7 @@ const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
 /** The phones where the search has room for one word */
 const NARROW = '(max-width: 520px)';
 
+/** What finds, orders and narrows a list, by its title (.masthead): the search, the order, «Filtri», then the quick filters */
 export function JobsToolbar(props: {
   view: JobList;
   query: string;
@@ -47,7 +48,8 @@ export function JobsToolbar(props: {
   /** False hides the quick filters: no posting yet to filter (a new profile), only zeros to show */
   quickShown?: boolean;
   onQuick: (on: QuickFilter[]) => void;
-  /** At the end of the search row («Aggiungi») */
+  sent: Parameters<typeof QuickFilters>[0]['sent'];
+  /** After «Filtri» («Aggiungi») */
   children?: ReactNode;
 }) {
   const { filters: f, defaults: d, onFilters } = props;
@@ -72,18 +74,18 @@ export function JobsToolbar(props: {
   );
 
   return (
-    <div className="toolbar">
+    <>
       <div className="toolbar-row">
         <div className="search">
           <Textfield type="search" startAddon={<Icon d={ICON.search} />} aria-label="Cerca negli annunci"
-            placeholder={globalThis.matchMedia?.(NARROW).matches ? 'Cerca…' : 'Cerca titolo, azienda, luogo…'}
+            placeholder={globalThis.matchMedia?.(NARROW).matches ? 'Cerca…' : 'Titolo, azienda, luogo…'}
             value={props.query} onValueChange={props.onQuery} fullWidth />
         </div>
 
         {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row. Applications are in
             the order they were sent, whatever is chosen: said instead of a menu that would do nothing */}
         {byDate ? (
-          <span className="sort sort-fixed muted small">{BY_DATE}</span>
+          <span className="sort muted small">{BY_DATE}</span>
         ) : (
           <label className="sort">
             <span className="sr-only">Ordina</span>
@@ -172,7 +174,7 @@ export function JobsToolbar(props: {
       </div>
 
       {/* Not inside Filtri: always in view */}
-      {props.quickShown !== false && <QuickFilters on={props.quick} counts={props.quickCounts} onChange={props.onQuick} />}
-    </div>
+      {props.quickShown !== false && <QuickFilters on={props.quick} counts={props.quickCounts} onChange={props.onQuick} sent={props.sent} />}
+    </>
   );
 }

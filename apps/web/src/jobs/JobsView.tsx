@@ -1,14 +1,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
-import { Button, ButtonLink, IconButton } from '@viraui/react';
+import { Button, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
-import { DEFAULT_FOLLOW_UP_DAYS, filtersWork, SCORE_LABEL } from '../../../../shared/rules.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
 import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import {
-  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, noAiText, placeOf, quickCounts, sortFor, summarize, tabCounts,
-  unfoldPending, unnarrowed, type Bucket, type Filters, type ListItem, type Sort,
+  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, listHeadline, noAiText, placeOf, quickCounts, sortFor, stagesText,
+  summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
@@ -93,8 +93,8 @@ export function JobsView(props: {
   // update comes first): the control that had it and its card are noted here, and the effect after the list
   // moves a lost focus on
   const section = useRef<HTMLElement>(null);
-  // Where a lost focus lands when the list has no card left for it
-  const heading = useRef<HTMLHeadingElement>(null);
+  // The list's title, where a lost focus lands when no card is left for it
+  const heading = useRef<HTMLElement>(null);
   const focused = useRef<{ el: HTMLElement; jobId: string } | null>(null);
   const restored = useRef<string | null>(null);
   const order = useRef<string[]>([]);
@@ -179,6 +179,7 @@ export function JobsView(props: {
   const summary = useMemo(
     () => summarize(matches, filters.minScore, filters.hideFluff, now, noAi), [matches, filters.minScore, filters.hideFluff, now, noAi],
   );
+  const roomy = useBreakpoints('medium');
   const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
 
   // Places that appear in the current list, for the zone filter (the archive's come with its pages)
@@ -226,7 +227,14 @@ export function JobsView(props: {
   );
   // The archive's jobs in the server's order, without the ones just moved to another list
   const archivedList = useMemo(() => archived.matches.filter((m) => bucket(m, now) === current), [archived.matches, current, now]);
-  const { list, pending, fresh, hiddenByScore, hiddenFluff } = own ?? { list: archivedList, pending: [], fresh: 0, hiddenByScore: 0, hiddenFluff: 0 };
+  const { list, pending, fresh } = own ?? { list: archivedList, pending: [], fresh: 0 };
+  // «Da vedere» before anything is searched or narrowed: its title and the line under it stay still while the list below changes
+  const { list: all, hiddenByScore, hiddenFluff } = useMemo(
+    () => filterMatches(matches, { bucket: 'inbox', query: '', since: null, ...unnarrowed(filters), noAi, keep: kept, now }), [matches, filters, noAi, kept, now],
+  );
+  const sentLeft = useMemo(
+    () => (ownFilters && current === 'inbox' ? filterMatches(matches, { ...ownFilters, sentOnly: true }).list.length : 0), [matches, ownFilters, current],
+  );
   // The postings still in valutazione, folded under one line at the end of "Da vedere" unless shown (the ones
   // opened in this visit, or just added by hand, stay in view)
   const [showPending, setShowPending] = useState(false);
@@ -291,85 +299,95 @@ export function JobsView(props: {
   const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
   const loading = inArchive ? archived.loading : !props.loaded;
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
-    || quick.length > 0;
-  // «Togli i filtri»: takes off what narrowed the list (the words, the quick filters, «arrivati su Telegram» and the
-  // toolbar's narrowing ones), not the minimum score or the doubtful postings (unnarrowed, #248)
+    || quick.length > 0 || (sentOnly && current === 'inbox');
+  // The buttons that change the filters from the text go away with what they said: the focus goes to the title
+  const refilter = (change: (f: ToolbarFilters) => ToolbarFilters) => {
+    setFilters(change);
+    heading.current?.focus();
+  };
+  // «Togli i filtri»: takes off what narrowed the list (the words, the quick filters, «Su Telegram» and the toolbar's
+  // narrowing ones), not the minimum score or the doubtful postings (unnarrowed, #248)
   const clearFilters = () => {
     setQuery('');
     setSentOnly(false);
     setQuick([]);
-    setFilters(unnarrowed);
+    refilter(unnarrowed);
   };
   // What the default filters hide, shown on request (the «Filtri» badge then counts what was changed)
-  const showLow = () => setFilters((f) => ({ ...f, minScore: 0 }));
-  const showFluff = () => setFilters((f) => ({ ...f, hideFluff: false }));
-  const showHidden = () => setFilters((f) => ({ ...f, minScore: hiddenByScore > 0 ? 0 : f.minScore, hideFluff: hiddenFluff > 0 ? false : f.hideFluff }));
+  const showLow = () => refilter((f) => ({ ...f, minScore: 0 }));
+  const showFluff = () => refilter((f) => ({ ...f, hideFluff: false }));
+  const showHidden = () => refilter((f) => ({ ...f, minScore: 0, hideFluff: false }));
+  // The archive that doesn't answer says so, whatever is chosen
+  const failed = inArchive && archived.failed;
   // Nothing in the list and no filter chosen here: the empty state says what Job Radar is doing, and what is hidden
-  const empty = !loading && list.length === 0 && pending.length === 0 && !(inArchive && archived.failed);
+  const empty = !loading && !failed && !narrowed && list.length === 0 && pending.length === 0;
+  // What the filters chosen here leave of the list, and how many more they would find among the hidden ones
+  const found = narrowed && !loading && !failed ? (inArchive ? archived.total : list.length) : null;
+  const missed = found === null || !own ? 0 : own.hiddenByScore + own.hiddenFluff;
+  const counts = tabCounts(matches, followUpDays, now);
+
+  // The line under the title: who the postings are for, what is new and what is hidden (at the top rather than after the
+  // whole list, #248); the applications by stage
+  const line: ReactNode[] = [];
+  if (view === 'inbox' && props.loaded && !empty) {
+    // On a narrow screen the header is enough: it names the profile when there is more than one
+    if (roomy && all.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
+    if (summary.today > 0) line.push(arrivedText(summary.today));
+    if (hiddenByScore + hiddenFluff > 0) {
+      const fluff = plural(hiddenFluff, 'poco affidabile', 'poco affidabili');
+      const show = roomy ? 'mostra anche' : 'mostra';
+      line.push(
+        <>
+          {hiddenByScore > 0 && (
+            <button type="button" className="link" title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`} onClick={showLow}>
+              {show} {plural(hiddenByScore, 'meno adatto', 'meno adatti')}
+            </button>
+          )}
+          {hiddenByScore > 0 && hiddenFluff > 0 && ' e\u00a0'}
+          {hiddenFluff > 0 && (
+            <button type="button" className="link" aria-label={`${show} ${fluff}`} title={`Affidabilità sotto ${TRUST_MIN} su 100`} onClick={showFluff}>
+              {hiddenByScore > 0 ? fluff : `${show} ${fluff}`}
+            </button>
+          )}
+        </>,
+      );
+    }
+  }
+  if (view === 'applied') line.push(...stagesText(matches));
+  if ((view === 'saved' && counts.saved > 0) || (view === 'applied' && counts.applied > 0)) {
+    line.push(
+      <a className="link" download href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' } satisfies ExportQuery)}`}
+        title="Annunci salvati e candidature in un file da aprire con Excel o LibreOffice">
+        Esporta salvati e candidature (CSV)
+      </a>,
+    );
+  }
 
   return (
     <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur}>
-      <h2 className="sr-only" tabIndex={-1} ref={heading}>Annunci: {listLabel(view)}</h2>
-      <JobsToolbar
-        view={view} query={query} onQuery={setQuery}
-        filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
-        profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}
-        quick={quick} quickCounts={chipCounts} onQuick={setQuick}
-        quickShown={!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0)}
-      >
-        <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
-      </JobsToolbar>
+      <div className="masthead">
+        <div className="masthead-text">
+          <Title size="5" lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
+            {props.loaded ? listHeadline(view, { shown: all.length, great: noAi ? 0 : summary.great, ...counts }, !roomy) : listLabel(view)}
+          </Title>
+          {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
+          {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
+        </div>
+        <JobsToolbar
+          view={view} query={query} onQuery={setQuery}
+          filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
+          profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}
+          quick={quick} quickCounts={chipCounts} onQuick={setQuick}
+          quickShown={!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0)}
+          sent={current === 'inbox' && (summary.sent > 0 || sentOnly)
+            ? { on: sentOnly, count: sentLeft, onToggle: () => setSentOnly((s) => !s) } : undefined}
+        >
+          <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
+        </JobsToolbar>
+      </div>
 
       {adding && <div className="add-job-row"><AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} /></div>}
 
-      {/* The empty state says it all when the list is empty with no filter chosen here */}
-      {view === 'inbox' && !(empty && !narrowed) && (summary.great > 0 || summary.today > 0 || summary.sent > 0 || hiddenByScore > 0 || hiddenFluff > 0) && (
-        <p className="summary">
-          {/* Without an AI nothing is «molto adatto» */}
-          {!noAi && `${plural(summary.great, SCORE_LABEL.high.toLowerCase(), SCORE_LABEL.high.toLowerCase().replace(/o$/, 'i'))} · `}
-          {arrivedText(summary.today)}
-          {summary.sent > 0 && (
-            <>
-              {' · '}
-              <button type="button" className="link" aria-pressed={sentOnly} onClick={() => setSentOnly((s) => !s)}>
-                {sentOnly ? 'mostra tutti' : `${plural(summary.sent, 'arrivato', 'arrivati')} su Telegram`}
-              </button>
-            </>
-          )}
-          {/* What the default filters hide, here at the top rather than after the whole list (#248) */}
-          {hiddenByScore > 0 && (
-            <>
-              {' · '}
-              <span className="part">
-                <span title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`}>
-                  {plural(hiddenByScore, 'meno adatto nascosto', 'meno adatti nascosti')}
-                </span>{' '}
-                (<button type="button" className="link" onClick={showLow}>mostra</button>)
-              </span>
-            </>
-          )}
-          {hiddenFluff > 0 && (
-            <>
-              {' · '}
-              <span className="part">
-                {plural(hiddenFluff, 'poco affidabile nascosto', 'poco affidabili nascosti')}{' '}
-                (<button type="button" className="link" onClick={showFluff}>mostra</button>)
-              </span>
-            </>
-          )}
-        </p>
-      )}
-      {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
-      {view === 'applied' && <ApplicationsSummary matches={matches} due={tabCounts(matches, followUpDays, now).due} />}
-      {(view === 'saved' || view === 'applied') && list.length > 0 && (
-        <p className="export-row">
-          <ButtonLink variant="flat" addon={<Icon d={ICON.file} />} download
-            href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' } satisfies ExportQuery)}`}
-            title="Annunci salvati e candidature in un file da aprire con Excel o LibreOffice">
-            Esporta salvati e candidature (CSV)
-          </ButtonLink>
-        </p>
-      )}
       {view === 'archive' && (
         <Segmented label="Archivio" className="sub wrap" value={archive} onChange={setArchive} options={[
           { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
@@ -379,7 +397,16 @@ export function JobsView(props: {
         ]} />
       )}
 
-      {inArchive && archived.failed && (
+      {/* The title counts the whole list: this, what the filters chosen here leave. Always in the page, so screen readers
+          read what is put in it */}
+      <p className={`dots found ${found === 0 && pending.length === 0 ? 'empty' : 'muted small'}`}>
+        <span role="status">
+          {found !== null && `${found > 0 ? plural(found, 'annuncio', 'annunci') : `Nessun annuncio${pending.length > 0 ? ' già valutato' : ''}`} con questi filtri`}
+        </span>
+        {missed > 0 && <span><button type="button" className="link" onClick={showHidden}>mostra anche {plural(missed, 'nascosto', 'nascosti')}</button></span>}
+        {found !== null && <span><button type="button" className="link" onClick={clearFilters}>Togli i filtri</button></span>}
+      </p>
+      {failed && (
         <div className="empty" role="alert">
           <p>
             Archivio non raggiungibile ·{' '}
@@ -390,16 +417,8 @@ export function JobsView(props: {
       {loading ? (
         <p className="empty" role="status">Caricamento annunci…</p>
       ) : empty && (
-        // Only a filter chosen here empties the list «con questi filtri»: the low scores and the doubtful postings
-        // hidden by default are said with what Job Radar is doing, with their «Mostrali» (#248)
-        narrowed ? (
-        <div className="empty">
-          <p>
-            Nessun annuncio con questi filtri ·{' '}
-            <button type="button" className="link" onClick={clearFilters}>Togli i filtri</button>
-          </p>
-        </div>
-      ) : (
+        // The low scores and the doubtful postings hidden by default are said with what Job Radar is doing, with their
+        // «Mostrali» (#248)
         <div className="empty">
           <img src="/icon.svg" alt="" />
           {current === 'inbox'
@@ -407,7 +426,7 @@ export function JobsView(props: {
               hidden={{ score: hiddenByScore, fluff: hiddenFluff }} onShow={showHidden} />
             : <p>{EMPTY[current]}</p>}
         </div>
-      ))}
+      )}
 
       {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione keeps
           its open details */}
@@ -480,7 +499,7 @@ export function JobsView(props: {
 /** «Da vedere» without an AI (#225): there is no score, and where to get one (installing it is for whoever manages Job Radar) */
 function NoAiNote({ sort, manage, go }: { sort: Sort; manage: boolean; go?: Go }) {
   return (
-    <p className="summary">
+    <Text size="s" tone="muted" render={<p />}>
       {noAiText(sort)}{' '}
       {go && manage && (
         <>
@@ -495,29 +514,7 @@ function NoAiNote({ sort, manage, go }: { sort: Sort; manage: boolean; go?: Go }
           gestisce Job Radar di installarla.
         </>
       )}
-    </p>
-  );
-}
-
-/** How the search is going: the applications by stage, after the ones to follow up (`due`, amber like the tab's dot) */
-function ApplicationsSummary({ matches, due }: { matches: Match[]; due: number }) {
-  const n = { sent: 0, reply: 0, interview: 0, offer: 0, no: 0 };
-  for (const m of matches) if (m.userState === 'applied') n[m.application?.stage ?? 'sent']++;
-  const total = n.sent + n.reply + n.interview + n.offer + n.no;
-  if (total === 0) return null;
-  const parts = [
-    n.sent && `${n.sent} in attesa di risposta`,
-    n.reply && `${n.reply} con risposta`,
-    n.interview && `${plural(n.interview, 'colloquio', 'colloqui')}`,
-    n.offer && `${plural(n.offer, 'proposta', 'proposte')}`,
-    n.no && `${n.no} non andate`,
-  ].filter(Boolean);
-  return (
-    <p className="summary">
-      <b>{plural(total, 'candidatura', 'candidature')}</b>
-      {due > 0 && <>{' · '}<span className="due-text"><span className="due-dot" aria-hidden="true" />{due} da sollecitare</span></>}
-      {parts.length > 0 && ` · ${parts.join(' · ')}`}
-    </p>
+    </Text>
   );
 }
 

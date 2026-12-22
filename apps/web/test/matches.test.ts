@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, inboxCount, isGreat,
-  listedWhole, order, placeOf, scoreErrorText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending, unnarrowed,
+  listedWhole, listHeadline, order, placeOf, scoreErrorText, stagesText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -15,7 +15,7 @@ import { filters, match } from './fixtures.ts';
 const now = new Date().toISOString();
 
 describe('filterMatches', () => {
-  it('filters a job sent to Telegram like any other, but finds it with the search or «arrivati su Telegram»', () => {
+  it('filters a job sent to Telegram like any other, but finds it with the search or «Su Telegram»', () => {
     const sent = match({ jobId: 'sent', title: 'Segretario/a di studio', score: 40, trust: 30, notifiedAt: now });
     const low = match({ jobId: 'low', score: 40 });
     const r = filterMatches([sent, low], filters());
@@ -237,6 +237,30 @@ describe('what "Da vedere" shows first', () => {
   it('says the last day as «arrivati», as «nuovi» is the word for new since the last visit (#248)', () => {
     assert.equal(arrivedText(7), '7 arrivati nelle ultime 24 ore');
     assert.equal(arrivedText(1), '1 arrivato nelle ultime 24 ore');
+  });
+
+  it('opens a list with what is in it and what needs you, and with its name when it is empty (#310)', () => {
+    const none = { shown: 0, great: 0, saved: 0, applied: 0, due: 0 };
+    assert.equal(listHeadline('inbox', { ...none, shown: 7, great: 5 }), '7 annunci da vedere, 5 molto adatti');
+    assert.equal(listHeadline('inbox', { ...none, shown: 7, great: 5 }, true), '7 da vedere, 5 molto adatti', 'a narrow screen');
+    assert.equal(listHeadline('inbox', { ...none, shown: 1, great: 1 }), '1 annuncio da vedere, 1 molto adatto');
+    // Without an AI, or with none that good: the count alone
+    assert.equal(listHeadline('inbox', { ...none, shown: 21 }), '21 annunci da vedere');
+    assert.equal(listHeadline('saved', { ...none, saved: 1 }), '1 annuncio salvato');
+    assert.equal(listHeadline('saved', { ...none, saved: 4 }), '4 annunci salvati');
+    assert.equal(listHeadline('applied', { ...none, applied: 3, due: 1 }), '3 candidature, 1 da sollecitare');
+    assert.equal(listHeadline('applied', { ...none, applied: 1 }), '1 candidatura');
+    for (const [list, name] of [['inbox', 'Da vedere'], ['saved', 'Salvati'], ['applied', 'Candidature'], ['archive', 'Archivio']] as const) {
+      assert.equal(listHeadline(list, none), name);
+    }
+  });
+
+  it('says the applications by stage, only the stages there are (#310)', () => {
+    const at = (stage?: NonNullable<Match['application']>['stage']) =>
+      match({ userState: 'applied', application: stage ? { at: now, stage, notes: '', remindedAt: null, remindAfter: null } : null });
+    assert.deepEqual(stagesText([at(), at('sent'), at('interview'), at('no'), match({ userState: 'saved' })]),
+      ['2 in attesa di risposta', '1 colloquio', '1 non andata']);
+    assert.deepEqual(stagesText([]), []);
   });
 
   it('counts as new in the last day only the postings already scored above the score filter', () => {

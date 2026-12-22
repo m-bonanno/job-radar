@@ -13,7 +13,7 @@ its terms ask for) is `SOURCES` in [`shared/sources.ts`](../shared/sources.ts).
 | LinkedIn | Public job search pages | **Off by default.** LinkedIn's terms don't allow automated access; `LINKEDIN_ENABLED=true` turns it on, at your own risk. Logged-out pages only, backs off when asked to slow down |
 | Indeed, Subito, Bakeca | Not used | They block automated clients, and we never bypass bot protection |
 
-A posting from any site can still be **added by hand** (Annunci → «Aggiungi un annuncio»): the link the user gives
+A posting from any site can still be **added by hand** (Annunci → «Aggiungi»): the link the user gives
 is read once (`sources/page.ts` reads a schema.org `JobPosting` when the page has one, else its main text); a site
 that refuses automated reads (403) is not worked around and the pasted text is used. LinkedIn (its `lnkd.in` short
 links too), Jooble, freehire and Adzuna are never asked anything, not even for a link the user gives or one that only

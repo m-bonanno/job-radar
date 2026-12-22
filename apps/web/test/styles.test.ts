@@ -64,7 +64,7 @@ describe('the title of a card', () => {
 });
 
 describe('the small parts every page repeats (#167)', () => {
-  it('have one count: the quick filters, «Filtri» and the chips alike', () => {
+  it('have one count: «Filtri» and the chips alike', () => {
     assert.match(rule('.count'), /border-radius: var\(--radius-pill\)/);
     // One digit is a circle: as wide as tall, its border included
     assert.match(rule('.count'), /line-height: 1\.25rem; min-width: calc\(1\.25rem \+ 2px\)/);
@@ -82,7 +82,7 @@ describe('the small parts every page repeats (#167)', () => {
   });
 
   it('give the toggles one height', () => {
-    for (const pill of ['.quick-filter', '.segmented button', '.reason-chip', '.chip', '.place', '.suggestion']) {
+    for (const pill of ['.segmented button', '.reason-chip', '.chip', '.place', '.suggestion']) {
       assert.match(rule(pill), /min-height: var\(--pill-h\)/, pill);
     }
   });
