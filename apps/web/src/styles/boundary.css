@@ -4,7 +4,7 @@
  */
 
 /* ViraUI's reset (preflight.css) styles the whole document: undone on the app's own elements, back to the browser's
-   defaults that base.css and app.css start from. Not on an image or a drawing: `all` would drop its width, height and
+   defaults that base.css and the sheets after it start from. Not on an image or a drawing: `all` would drop its width, height and
    stroke attributes too */
 :where(:not([class*='viraui__'], img, svg, svg *)),
 :where(:not([class*='viraui__'], img, svg, svg *))::before,

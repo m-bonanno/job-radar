@@ -58,7 +58,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
 
   return (
     <main className="sign-in">
-      {/* The desktop app's window has no title bar but the page's (app.css) */}
+      {/* The desktop app's window has no title bar but the page's (shell.css) */}
       <div className="window-bar" data-tauri-drag-region="deep"><WindowControls /></div>
       <div className="sign-in-card">
         <div className="brand">

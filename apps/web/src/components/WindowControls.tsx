@@ -21,7 +21,7 @@ export function WindowControls({ desktop = HERE }: { desktop?: Desktop | null })
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, [shown]);
-  // The page's edge, drawn only while the window doesn't fill the screen (app.css)
+  // The page's edge, drawn only while the window doesn't fill the screen (shell.css)
   useEffect(() => {
     if (!shown) return;
     if (maximized) document.documentElement.dataset.maximized = '';

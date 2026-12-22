@@ -77,7 +77,7 @@ export function ActivityStrip({ activity, live, setup = null, manage = true, onO
     </>
   );
   return (
-    // In the desktop app's window the strip's sides move the window like the header; its button doesn't (app.css
+    // In the desktop app's window the strip's sides move the window like the header; its button doesn't (shell.css
     // gives the strip a surface of its own, so it doesn't read as title bar)
     <div className="activity" data-tauri-drag-region="">
       {line && (onOpen ? (

@@ -9,4 +9,9 @@
 @import './tokens.css' layer(viraui.app);
 @import './base.css' layer(viraui.app);
 @import './app.css' layer(viraui.app);
+@import './shell.css' layer(viraui.app);
+@import './jobs.css' layer(viraui.app);
+@import './profile.css' layer(viraui.app);
+@import './manage.css' layer(viraui.app);
+@import './start.css' layer(viraui.app);
 @import './viraui-theme.css';

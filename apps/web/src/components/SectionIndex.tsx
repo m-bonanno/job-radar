@@ -3,7 +3,7 @@ import { pageScroller } from '../lib/desktopWindow.ts';
 import { revealSection } from '../lib/reveal.ts';
 import { currentSection, type IndexEntry, type SectionId } from '../lib/sections.ts';
 
-/** Narrower than this, the index is a row of chips over the sections (app.css), else a column beside them */
+/** Narrower than this, the index is a row of chips over the sections (manage.css), else a column beside them */
 const ROW = '(max-width: 999px)';
 
 /**
@@ -21,7 +21,7 @@ export function SectionIndex(props: { entries: IndexEntry[]; label: string }) {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      // What is pinned above the sections: the header, and the index too where it is a row over them (app.css)
+      // What is pinned above the sections: the header, and the index too where it is a row over them (manage.css)
       const box = nav.current?.getBoundingClientRect();
       const line = (box ? (window.matchMedia(ROW).matches ? box.bottom : box.top) : 0) + 24;
       const tops = entries.flatMap((e) => {

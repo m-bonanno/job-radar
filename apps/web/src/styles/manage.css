@@ -1,0 +1,179 @@
+/* «Gestione»: Impostazioni and Stato */
+
+/* The sub-tabs of «Gestione» (Impostazioni, Stato), above its pages */
+@media (min-width: 761px) {
+  .manage-tabs { margin-top: var(--s5); }
+}
+
+/* The index of a long page (Impostazioni, #164): on a wide screen a column beside the sections, past the page's
+   --content-w into the margin; otherwise a row of chips pinned under the header (its band, the strip and its line) */
+.indexed { display: grid; grid-template-columns: 720px 160px; column-gap: var(--s5); }
+/* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
+   under the header scrolls */
+:root { --pinned: calc(var(--header-h) + var(--strip-h) + 1px); }
+html[data-desktop] { --pinned: 0px; }
+.indexed > .page { grid-row: 1; grid-column: 1; }
+.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(var(--pinned) + var(--s4)); margin-top: var(--s5); }
+.section-index ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.section-index button {
+  display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); border-radius: 0; background: none;
+  color: var(--muted); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+}
+.section-index button:hover { color: var(--text); background: var(--panel-2); }
+.section-index button[aria-current='true'] { color: var(--text); border-left-color: var(--accent); font-weight: var(--fw-semibold); }
+@media (max-width: 999px) {
+  .indexed { display: block; }
+  .section-index {
+    position: sticky; top: var(--pinned); z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
+    background: var(--bg);
+  }
+  .section-index ul { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
+  .section-index button {
+    width: auto; min-height: var(--pill-h); padding: 4px 12px; white-space: nowrap; font-weight: var(--fw-medium);
+    border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--panel);
+  }
+  .section-index button[aria-current='true'] { background: var(--accent-soft); border-color: var(--accent); }
+  .indexed > .page { margin-top: var(--s2); }
+}
+
+/* ---- status ---- */
+.status { display: grid; gap: var(--s4); margin-top: var(--s5); }
+.status h3 { margin: 0; }
+.status .section { gap: var(--s2); padding: var(--s4) var(--s5); }
+.status .section p { margin: 0; }
+.status-grid { display: grid; gap: var(--s4); align-items: start; }
+.status-col { display: grid; gap: var(--s4); min-width: 0; }
+@media (min-width: 900px) {
+  .status-grid { grid-template-columns: 3fr 2fr; }
+}
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.status .link { justify-self: start; }
+.status .mid { color: var(--amber-text); }
+.status .bad { color: var(--bad); }
+
+/* «Adesso»: every line of the background work, the strip's first one on top */
+.now-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.now { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--s2); font-size: var(--fs-sm); }
+.now .dot { align-self: center; }
+.now.tone-busy .dot { background: var(--accent); }
+.now.tone-setup .dot { background: var(--amber); }
+.now.tone-quiet .dot { background: var(--good); }
+.now.tone-bad .dot { background: var(--bad); }
+.now .dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
+.now-bar { grid-column: 2; }
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s linear; }
+.meter.warn > span { background: var(--amber); }
+.meter-row { display: grid; gap: 4px; }
+.meter-row + .meter-row { margin-top: var(--s2); }
+
+/* Stato → «Distanze e posizioni»: the numbers, then the reports one under the other */
+.place-check { display: grid; gap: var(--s3); }
+.place-check h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); margin-top: var(--s2); }
+.place-list { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.place-item { display: grid; gap: var(--s1); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.place-item p { margin: 0; }
+
+/* «Oggi e ultimi 7 giorni» */
+.recap { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.recap th, .recap td { padding: 4px 0; text-align: right; border-bottom: 1px solid var(--border); }
+.recap th[scope='row'] { text-align: left; font-weight: 400; color: var(--muted); padding-right: var(--s3); }
+.recap thead th { font-size: var(--fs-xs); color: var(--muted); font-weight: var(--fw-semibold); }
+.recap td { width: 4.5em; font-weight: var(--fw-semibold); }
+.recap tr.is-sub th[scope='row'] { padding-left: var(--s4); font-size: var(--fs-xs); }
+.recap tr.is-sub td { font-weight: 400; color: var(--muted); }
+.recap tr:last-child th, .recap tr:last-child td { border-bottom: 0; }
+
+/* «Fonti» */
+.sources { list-style: none; margin: 0; padding: 0; }
+.source { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--s3); padding: var(--s2) 0; }
+.source + .source { border-top: 1px solid var(--border); }
+.source-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.source-facts, .source-note { grid-column: 1; }
+.source-note { display: grid; gap: 2px; }
+.source-note details { color: var(--muted); }
+.source-note summary { cursor: pointer; font-size: var(--fs-xs); }
+.source-note code { display: block; white-space: pre-wrap; word-break: break-word; font-size: var(--fs-xs); }
+
+/* Stato: AI models */
+.model-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.model-list li {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3); padding: var(--s3);
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel);
+}
+.model-list li.in-use { border-color: var(--accent); }
+/* Nothing downloaded yet: the recommended model, the first step */
+.model-list li.first { border: 2px solid var(--accent); }
+.model-detail { margin-left: var(--s2); }
+.model-info { flex: 1 1 260px; min-width: 0; display: grid; gap: var(--s1); }
+.model-info p { margin: 0; }
+.model-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.model-tag {
+  display: inline-block; margin-left: var(--s2); font-size: var(--fs-xs); padding: 0 8px; border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--on-accent); vertical-align: middle;
+}
+.model-tag.soft { background: var(--accent-soft); color: var(--accent); }
+.model-subhead { margin: var(--s2) 0 0; font-size: 1rem; }
+.progress { position: relative; height: 22px; border-radius: var(--radius-sm); background: var(--panel-2); overflow: hidden; }
+.progress span { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); transition: width 0.5s; }
+.progress small { position: relative; padding: 0 var(--s2); line-height: 22px; font-size: var(--fs-xs); }
+
+/* Impostazioni → «Autobus»: the timetables of the area */
+.feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+/* Ollama not answering: the steps to install it */
+.install-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s2); }
+.install-command { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+.install-command code {
+  padding: var(--s1) var(--s2); border-radius: var(--radius-sm); background: var(--panel-2);
+  font-size: var(--fs-xs); overflow-wrap: anywhere;
+}
+
+/* Status: what isn't working, or that all is well */
+.problems {
+  padding: var(--s3) var(--s4); border-radius: var(--radius-lg); background: var(--bad-soft); color: var(--text);
+  border: 1px solid var(--border);
+}
+.problems h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--bad); }
+.problems ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s1); font-size: var(--fs-sm); }
+/* «Tutto funziona»: as visible as a problem would be, in green, with the last search, the AI and the alerts (#248) */
+.all-good {
+  display: grid; gap: var(--s1); padding: var(--s3) var(--s4); border-radius: var(--radius-lg);
+  background: var(--good-soft); border: 1px solid var(--border); color: var(--text);
+}
+.all-good p { margin: 0; }
+.all-good-title { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--good); }
+/* «Da completare»: steps still to take (the AI to install, a source to switch on), each with its button */
+.steps { padding: var(--s3) var(--s4); border-radius: var(--radius-lg); background: var(--amber-soft); color: var(--text); }
+.steps h3 { margin: 0 0 var(--s1); font-size: var(--fs-md); color: var(--amber-text); }
+.steps ul { margin: 0; padding-left: 20px; display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+.found-chats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.found-chats li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+
+/* A key already set (Impostazioni): one line, «Cambia» opens the field */
+.key-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); margin: 0; font-size: var(--fs-sm); }
+.key-line .key-label { font-weight: var(--fw-semibold); }
+/* Impostazioni → Fonti (#248): every source one block alike (name, what it is, «Cerca su …», its key), apart from the
+   next one */
+.source-setting + .source-setting { padding-top: var(--s3); border-top: 1px solid var(--border); }
+.source-setting .source-name { font-size: var(--fs-md); }
+.phone-state { display: flex; align-items: center; gap: var(--s2); margin: 0; }
+/* A message after a row's action, under its buttons; out of the way while empty (still a live region) */
+:is(.person-row, .model-list li) > .status-text { flex-basis: 100%; }
+:is(.person-row, .model-list li) > .status-text:empty { position: absolute; }
+/* Phones: the small links of Gestione are buttons for a finger too (#248): «Cambia · Togli» on a key's line, the way
+   from a source in Stato to Impostazioni, the copies in Stato from «App sul computer» */
+@media (max-width: 760px) {
+  :is(.key-line, .source-facts) > button.link, .settings-page .hint > button.link { min-height: 44px; }
+}
+
+/* «Persone» */
+.people-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.person-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.person-row > :first-child { min-width: 9em; }
+/* A menu is as wide as its longest choice: never wider than its row */
+.person-row select { max-width: 100%; }
+
+@media (max-width: 760px) {
+  /* No sticky header on phones: the index pins to the top, in one row that scrolls sideways */
+  .section-index { top: 0; margin: var(--s3) calc(-1 * var(--s4)) 0; padding: var(--s2) var(--s4); }
+}

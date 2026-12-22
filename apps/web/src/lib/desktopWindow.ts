@@ -17,7 +17,7 @@ export function inAppWindow(): boolean {
 }
 
 /**
- * What scrolls the page: in the app's window the box under the header (app.css, #163), so the header and its buttons
+ * What scrolls the page: in the app's window the box under the header (shell.css, #163), so the header and its buttons
  * reach the window's edge and the scroll bar starts under them; in a browser, and on «Chi sei?», the document
  */
 export function pageScroller(doc: Pick<Document, 'documentElement' | 'querySelector' | 'scrollingElement'> = document): Element {

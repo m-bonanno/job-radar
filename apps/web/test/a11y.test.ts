@@ -88,7 +88,7 @@ describe('activity strip', () => {
     const desktop = await stripName('.short');
     assert.equal(desktop.ariaLabel, undefined);
     assert.equal(desktop.name, `${line.text}, apri Stato`);
-    // Phones show the short line (app.css, under 520px)
+    // Phones show the short line (shell.css, under 520px)
     assert.equal((await stripName('.long')).name, `${line.short}, apri Stato`);
   });
 });
