@@ -3,6 +3,11 @@ import { describe, it } from 'node:test';
 import { readJobPage } from '../src/sources/page.ts';
 
 describe('readJobPage', () => {
+  // parse5 before 8.1.1 threw on it (GHSA-wp8c-jm64-5g84): package.json's overrides keep cheerio on a fixed one
+  it('reads a page with two stray low surrogates in a row', () => {
+    assert.equal(readJobPage('<h1>Commesso/a \uDC00\uDC00</h1>').title?.startsWith('Commesso/a'), true);
+  });
+
   it('reads a schema.org JobPosting from JSON-LD', () => {
     const html = `<html><head><script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org', '@graph': [{ '@type': 'WebPage' }, {
