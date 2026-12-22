@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { App } from '../App.tsx';
 import { api, whenSignInNeeded, type AuthState } from '../api.ts';
+import { fontReady } from '../lib/theme.ts';
 import { SignIn } from './SignIn.tsx';
 
 /**
@@ -11,7 +12,7 @@ import { SignIn } from './SignIn.tsx';
 export function Root() {
   const [state, setState] = useState<AuthState | 'unknown'>();
   const load = useCallback(() => {
-    api.auth().then(setState, () => setState('unknown'));
+    void Promise.all([api.auth().catch(() => 'unknown' as const), fontReady()]).then(([auth]) => setState(auth));
   }, []);
   useEffect(() => {
     load();
@@ -19,7 +20,7 @@ export function Root() {
     return () => whenSignInNeeded(undefined);
   }, [load]);
 
-  // A moment, the time to ask the server: the logo rather than a blank page
+  // A moment, the time to ask the server and to get the font: the logo rather than a blank page
   if (state === undefined) return <main className="sign-in loading" aria-busy="true"><img className="logo" src="/icon.svg" alt="Job Radar" /></main>;
   if (state !== 'unknown' && state.mode === 'household' && !state.user) return <SignIn state={state} onSignedIn={setState} />;
   const user = state === 'unknown' ? null : state.user;

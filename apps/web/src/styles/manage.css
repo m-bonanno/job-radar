@@ -1,43 +1,28 @@
-/* «Gestione»: Impostazioni and Stato */
+/* Impostazioni: its subjects at the left, each with how it is going, the chosen one (or Stato) at the right; on a phone one
+   at a time (settings/ManageView.tsx) */
 
-/* The sub-tabs of «Gestione» (Impostazioni, Stato), above its pages */
-@media (min-width: 761px) {
-  .manage-tabs { margin-top: var(--s5); }
-}
-
-/* The index of a long page (Impostazioni, #164): on a wide screen a column beside the sections, past the page's
-   --content-w into the margin; otherwise a row of chips pinned under the header (its band, the strip and its line) */
-.indexed { display: grid; grid-template-columns: 720px 160px; column-gap: var(--s5); }
 /* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
    under the header scrolls */
 :root { --pinned: calc(var(--header-h) + var(--strip-h) + 1px); }
 html[data-desktop] { --pinned: 0px; }
-.indexed > .page { grid-row: 1; grid-column: 1; }
-.section-index { grid-row: 1; grid-column: 2; align-self: start; position: sticky; top: calc(var(--pinned) + var(--s4)); margin-top: var(--s5); }
-.section-index ul { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.section-index button {
-  display: block; width: 100%; padding: 6px var(--s3); border: 0; border-left: 2px solid var(--border); border-radius: 0; background: none;
-  color: var(--muted); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+.manage { display: grid; grid-template-columns: 280px minmax(0, 760px); gap: var(--s6); align-items: start; margin-top: var(--s6); }
+/* All of it within reach on a low screen: what doesn't fit scrolls inside it. 12rem: the header (two rows in the app's
+   window), the strip and the margins; 4px: room for a focus ring */
+.manage-index {
+  position: sticky; top: calc(var(--pinned) + var(--s4)); display: grid; gap: var(--s4);
+  max-height: calc(100vh - 12rem); overflow-y: auto; margin: -4px; padding: 4px;
 }
-.section-index button:hover { color: var(--text); background: var(--panel-2); }
-.section-index button[aria-current='true'] { color: var(--text); border-left-color: var(--accent); font-weight: var(--fw-semibold); }
-@media (max-width: 999px) {
-  .indexed { display: block; }
-  .section-index {
-    position: sticky; top: var(--pinned); z-index: 4; margin: var(--s3) calc(-1 * var(--s2)) 0; padding: var(--s2);
-    background: var(--bg);
-  }
-  .section-index ul { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
-  .section-index button {
-    width: auto; min-height: var(--pill-h); padding: 4px 12px; white-space: nowrap; font-weight: var(--fw-medium);
-    border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--panel);
-  }
-  .section-index button[aria-current='true'] { background: var(--accent-soft); border-color: var(--accent); }
-  .indexed > .page { margin-top: var(--s2); }
+.manage-index ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.manage-page { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.settings-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* Narrower than ViraUI's «medium» (useBreakpoints), which grows with the browser's text size */
+@media not all and (min-width: 60em) {
+  .manage { display: block; margin-top: var(--s4); }
+  .manage-index { position: static; max-height: none; }
 }
 
 /* ---- status ---- */
-.status { display: grid; gap: var(--s4); margin-top: var(--s5); }
+.status { display: grid; gap: var(--s4); }
 .status h3 { margin: 0; }
 .status .section { gap: var(--s2); padding: var(--s4) var(--s5); }
 .status .section p { margin: 0; }
@@ -160,7 +145,7 @@ html[data-desktop] { --pinned: 0px; }
 /* A message after a row's action, under its buttons; out of the way while empty (still a live region) */
 :is(.person-row, .model-list li) > .status-text { flex-basis: 100%; }
 :is(.person-row, .model-list li) > .status-text:empty { position: absolute; }
-/* Phones: the small links of Gestione are buttons for a finger too (#248): «Cambia · Togli» on a key's line, the way
+/* Phones: the small links of these pages are buttons for a finger too (#248): «Cambia · Togli» on a key's line, the way
    from a source in Stato to Impostazioni, the copies in Stato from «App sul computer» */
 @media (max-width: 760px) {
   :is(.key-line, .source-facts) > button.link, .settings-page .hint > button.link { min-height: 44px; }
@@ -172,8 +157,3 @@ html[data-desktop] { --pinned: 0px; }
 .person-row > :first-child { min-width: 9em; }
 /* A menu is as wide as its longest choice: never wider than its row */
 .person-row select { max-width: 100%; }
-
-@media (max-width: 760px) {
-  /* No sticky header on phones: the index pins to the top, in one row that scrolls sideways */
-  .section-index { top: 0; margin: var(--s3) calc(-1 * var(--s4)) 0; padding: var(--s2) var(--s4); }
-}

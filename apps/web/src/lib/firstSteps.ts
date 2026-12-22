@@ -50,7 +50,7 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'> & { short: string }> = {
   done: {
     short: '',
     title: 'Tutto pronto',
-    intro: "Job Radar cerca gli annunci da solo, più volte al giorno, e li trovi in Annunci, valutati dall'AI appena è "
+    intro: "Job Radar cerca gli annunci da solo, più volte al giorno, e li trovi in «Da vedere», valutati dall'AI appena è "
       + 'pronta. Tutto il resto (zone, orari, parole da escludere) si cambia quando vuoi nella scheda Profilo.',
   },
 };

@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { backIn } from '../lib/auth.ts';
+import { useDirty } from '../lib/dirty.ts';
 import type { Go } from '../lib/sections.ts';
 import { CLOSE_PHONE } from '../lib/settingsPage.ts';
 
@@ -105,6 +106,7 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
   const [closing, setClosing] = useState(false);
   const change = useAction();
   const fieldId = useId();
+  useDirty(fieldId, password !== '');
   const send = (on: boolean, chosen?: string) => void change.run(async () => {
     await api.desktopPhone(on, chosen);
     setPassword('');

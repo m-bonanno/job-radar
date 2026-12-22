@@ -6,6 +6,7 @@ import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
 import { payRank, underMinNet } from '../../../../shared/pay.ts';
 import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
+import { DEFAULT_MIN_SCORE } from './constants.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
 import { clipWords, clock, plural, timeAgo } from './format.ts';
 
@@ -252,6 +253,11 @@ export const placeOf = (m: Match): string => placeName(m.location);
 
 export type Sort = ListSort;
 
+/** The filters a list starts with: the low scores and the doubtful postings hidden, nothing else */
+export const DEFAULT_FILTERS = {
+  sort: 'score' as Sort, track: 'all', place: 'all', minScore: DEFAULT_MIN_SCORE, hideFluff: true, maxKm: 0, ...ANY_WORK,
+};
+
 /**
  * The order a list is in. Without an AI (#225) «Punteggio» means nothing: the nearest first when the profile has a
  * home, else the newest. Any other order chosen stays
@@ -427,7 +433,14 @@ export function summarize(
   return { great, today, sent };
 }
 
-/** The plain totals on the Salvati and Candidature tabs, and the applications waiting for a follow-up */
+/**
+ * How many postings «Da vedere» lists before any filter is touched, for the header: not the ones in valutazione (but
+ * those of a profile with no AI to score them)
+ */
+export const inboxCount = (matches: Match[], noAi: boolean, now = Date.now()): number =>
+  filterMatches(matches, { bucket: 'inbox', query: '', since: null, ...DEFAULT_FILTERS, now, noAi }).list.length;
+
+/** The plain totals of Salvati and Candidature in the header, and the applications waiting for a follow-up */
 export function tabCounts(matches: Match[], followUpDays: number, now = Date.now()): { saved: number; applied: number; due: number } {
   let saved = 0;
   let applied = 0;

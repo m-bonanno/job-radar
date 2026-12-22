@@ -1,4 +1,4 @@
-import { Switch } from '@viraui/react';
+import { IconButton, Switch } from '@viraui/react';
 import type { NotificationList, Profile } from '../api.ts';
 import type { SystemNotifications } from '../hooks/useSystemNotifications.ts';
 import { bellBadge, bellLabel, emptyText, notificationGo, rowNote, type NotificationGo } from '../lib/notifications.ts';
@@ -6,7 +6,7 @@ import { Icon, ICON } from './Icon.tsx';
 import { Popover } from './Popover.tsx';
 
 /**
- * The bell next to the logo (#262): the number of unread rows on it; a click opens the list, newest first. A row
+ * The bell in the header (#262): the number of unread rows on it; a click opens the list, newest first. A row
  * leads to its page and is read from then on; «Segna tutto come letto» reads them all. Each person sees their own
  * profiles' rows, and whoever manages Job Radar the new versions and the problems too. At the bottom, «Notifiche sul
  * computer»: the same rows as the system's notifications, on this device. Nothing leaves the computer
@@ -23,18 +23,14 @@ export function NotificationsBell(props: {
   const badge = bellBadge(list);
   const read = (ids?: number[]) => void onRead(ids).catch(() => undefined);
   return (
-    <Popover className="bell" buttonLabel={bellLabel(list.unread)} buttonTitle="Notifiche" button={(
-      <>
-        <Icon d={ICON.bell} />
-        {badge && <span className="bell-count" aria-hidden="true">{badge}</span>}
-      </>
+    <Popover className="bell" title="Notifiche" trigger={(
+      <IconButton variant="flat" className="bell-button" aria-label={bellLabel(list.unread)} title="Notifiche" icon={(
+        <span className="bell-icon"><Icon d={ICON.bell} />{badge && <span className="bell-count" aria-hidden="true">{badge}</span>}</span>
+      )} />
     )}>
       {(close) => (
         <div className="bell-panel">
-          <div className="bell-head">
-            <h3>Notifiche</h3>
-            {list.unread > 0 && <button type="button" className="link" onClick={() => read()}>Segna tutto come letto</button>}
-          </div>
+          {list.unread > 0 && <button type="button" className="link" onClick={() => read()}>Segna tutto come letto</button>}
           {list.items.length === 0 ? <p className="muted small">{emptyText(manage)}</p> : (
             <ul className="bell-list">
               {list.items.map((n) => (

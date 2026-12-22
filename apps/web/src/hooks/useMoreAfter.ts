@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * A row of tabs that scrolls sideways on a narrow phone (the lists of Annunci, Profilo's tabs): `more` while part of
- * the row is hidden at its end, so the row's end fades there (.tabs.more). Measured on scroll, on resize and after
- * every render (counts change the tabs' width)
+ * A row of tabs that scrolls sideways on a narrow phone (Profilo's): `more` while part of the row is hidden at its end,
+ * so the row's end fades there (.tabs.more). Measured on scroll, on resize and after every render (a tab's dot changes
+ * its width)
  */
 export function useMoreAfter<T extends HTMLElement>() {
   const row = useRef<T>(null);

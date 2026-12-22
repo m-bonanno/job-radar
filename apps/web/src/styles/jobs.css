@@ -23,7 +23,7 @@
 .quick-filter[aria-pressed='true']::before { content: '✓'; content: '✓' / ''; color: var(--accent); font-weight: var(--fw-bold); }
 .quick-filter[aria-pressed='true'] .count { background: var(--panel); color: var(--text); border-color: transparent; }
 
-/* Something to do in a list («2 da sollecitare», #248): an amber dot after its count, which stays the total */
+/* Something to do in a list («2 da sollecitare», #248): an amber dot, in the header after its count */
 .due-text { display: inline-flex; align-items: center; gap: 4px; color: var(--amber-text); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
 .summary .due-text { font-size: inherit; }
 .due-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
@@ -41,7 +41,7 @@
 /* On two lines, or the search beside it is too narrow for its own hint */
 .sort-fixed { max-width: 13em; }
 /* The order inside Filtri, on a phone only */
-.popover-panel .sort-field { display: none; }
+.popover-body .sort-field { display: none; }
 .below { text-align: center; color: var(--muted); font-size: var(--fs-sm); margin: var(--s4) 0 0; }
 
 /* ---- job cards: score column, then the body ---- */
@@ -418,8 +418,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .card-footer > .card-actions { display: contents; }
   .commute-panel { padding: var(--s3) var(--s3) var(--s4); }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
-  .toolbar-row { position: relative; }
-  .toolbar-row .popover { position: static; }
   .toolbar-row .sort { display: none; }
   .toolbar { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
   .search { min-width: 0; }
@@ -429,7 +427,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
     flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
     margin: -8px calc(-1 * var(--s4)) -4px; padding: 4px var(--s4); scroll-padding-inline: var(--s4);
   }
-  .popover-panel .sort-field { display: grid; }
+  .popover-body .sort-field { display: grid; }
   .add-job-more { display: none; }
 }
 

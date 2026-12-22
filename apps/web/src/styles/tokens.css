@@ -67,12 +67,14 @@
   --radius-lg: var(--radius-l);
   --radius-pill: var(--radius-full);
 
-  /* The layout's fixed sizes (#167): the header's band, the activity strip under it, the content's column; the
-     height of every pill (on/off choices, chips) and of a row of tabs (the lists', Profilo's, Gestione's: a finger's
-     44px at every width); the tabs' bar at the bottom of a phone's screen (shell.css), 0 elsewhere */
+  /* The layout's fixed sizes (#167): the header's band, the activity strip under it; how wide the header is, with a
+     page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips) and
+     of a row of tabs (Profilo's: a finger's 44px at every width); the pages' bar at the bottom of a phone's screen
+     (shell.css), 0 elsewhere */
   --header-h: 60px;
   --strip-h: 36px;
-  --content-w: 880px;
+  --content-w: 1240px;
+  --column-w: 880px;
   --pill-h: 36px;
   --tab-h: 44px;
   --bottom-bar: 0px;
@@ -103,10 +105,12 @@
 
   --control-h: 40px;
 
-  --font-sans: var(--font-family-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* ViraUI's own names, with what stands in while Geist loads (alone, its texts would show in the browser's serif) */
+  --font-family-body: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family-heading: var(--font-family-body);
   --font-mono: ui-monospace, var(--font-family-mono);
 
-  font-family: var(--font-sans);
+  font-family: var(--font-family-body);
   /* The size chosen in the browser or the system (16px unless changed): the --fs-* sizes are in rem, so they follow */
   font-size: 100%;
   line-height: 1.5;

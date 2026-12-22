@@ -3,7 +3,7 @@ import { timeAgo } from './format.ts';
 
 // «Aggiornamenti» (#58): whether this is the newest Job Radar, as the server learnt it from GitHub once a day or
 // when asked («Controlla adesso», #261), and how to update this copy: the desktop app with one click, «Aggiorna
-// ora» (#113). In Stato, and in the panel of the button next to the logo (#261), for whoever manages Job Radar.
+// ora» (#113). In Stato, and in the panel of «Nuova versione» in the header (#261), for whoever manages Job Radar.
 
 /** Updates a copy of the repository run with Docker: the newest release, then the usual start */
 export const UPDATE_COMMAND = './scripts/update.sh';
@@ -94,22 +94,11 @@ export function updateView(u: UpdateStatus, version: string, now = Date.now()): 
 }
 
 /**
- * The newer version to install, if any (the same rule as the section's amber line): the gear's amber dot and the
- * step at the top of Stato (#160). Never for a development build, nor with the check off.
+ * The newer version to install, if any (the same rule as the section's amber line): «Nuova versione» in the header and
+ * the step at the top of Stato (#160). Never for a development build, nor with the check off.
  */
 export function newerVersion(u: UpdateStatus): string | null {
   return u.enabled && u.latest && !u.devBuild && u.newer ? u.latest.version : null;
-}
-
-/** The button next to the logo (#261): its name for a screen reader and the tooltip, and its amber mark */
-export interface UpdatesButton {
-  label: string;
-  /** A newer version is out (the same rule as the section's amber line) */
-  mark: boolean;
-}
-export function updatesButton(u: UpdateStatus): UpdatesButton {
-  const newer = newerVersion(u);
-  return newer ? { label: `Aggiornamenti: c'è la versione ${newer}`, mark: true } : { label: 'Aggiornamenti', mark: false };
 }
 
 /** What «Controlla adesso» says once GitHub answered (or the last answer, from under a minute ago, stands) */

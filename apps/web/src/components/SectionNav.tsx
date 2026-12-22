@@ -1,76 +1,61 @@
-import { Button } from '@viraui/react';
+import type { MouseEvent } from 'react';
+import { Badge, ButtonLink, IconButtonLink } from '@viraui/react';
 import { Icon, ICON } from './Icon.tsx';
-import {
-  isManage, MANAGE_LABEL, MANAGE_TABS, SEEKER_TABS, TAB_LABEL, TROUBLE_TEXT, TROUBLE_WORD, troublePage,
-  type Callout, type ManageTab, type Tab, type Trouble,
-} from '../lib/nav.ts';
+import { hashOf, LISTS, TAB_LABEL, TROUBLE_TEXT, type JobList, type Trouble } from '../lib/nav.ts';
+
+export type NavPage = JobList | 'profile';
+/** How many postings the lists hold; `due`: the applications to follow up */
+export type NavCounts = Record<'inbox' | 'saved' | 'applied' | 'due', number>;
+
+const PAGES: readonly { id: NavPage; label: string; hash: string }[] = [...LISTS, { id: 'profile', label: TAB_LABEL.profile, hash: hashOf('profile') }];
+const PAGE_ICON: Record<NavPage, string> = { inbox: ICON.inbox, saved: ICON.bookmark, applied: ICON.send, archive: ICON.archive, profile: ICON.user };
+
+/** A click that stays in this page: with these keys the browser opens a tab or a window of its own */
+export const inPage = (e: MouseEvent): boolean => !e.metaKey && !e.ctrlKey && !e.shiftKey;
 
 /**
- * The mark of a step still to take (an amber dot; problems are the bell's, #262). Screen readers hear it as part of
- * the tab's name ("Gestione: AI da installare"); `word`: on a wide screen «da fare» beside it, for the eyes only (the
- * name says it in full)
+ * The pages of the person looking for work, the four lists and Profilo, as links with an address each: in the header on
+ * a wide screen, a bar at the bottom on a phone (shell.css). Impostazioni and Stato are behind the gear beside it
  */
-function TroubleMark({ trouble, title, word }: { trouble: Trouble; title?: string; word?: boolean }) {
-  const text = TROUBLE_TEXT[trouble];
-  return (
-    <span className="trouble mid" title={title ?? text}>
-      <span className="dot mid" />
-      {word && <span className="trouble-word" aria-hidden="true">· {TROUBLE_WORD}</span>}
-      <span className="sr-only">: {text}</span>
-    </span>
-  );
-}
-
-/**
- * The header's tabs: Annunci, Profilo and «Gestione» (a gear; its word folds into it in the desktop app's narrow
- * window), marked current on both its pages (aria-current="true": the page itself is a sub-tab). On a phone they are
- * a bar at the bottom of the screen (shell.css), always in reach.
- */
-export function MainNav(props: { tab: Tab; trouble: Trouble | null; onOpen: (tab: Tab) => void; onManage?: () => void }) {
-  const { tab, trouble, onOpen, onManage } = props;
+export function MainNav({ current, counts, onOpen }: { current: NavPage | null; counts: NavCounts | undefined; onOpen: (page: NavPage) => void }) {
   return (
     <nav className="nav" aria-label="Sezioni">
-      {SEEKER_TABS.map((t) => (
-        <button key={t} type="button" className="nav-item" aria-current={tab === t ? 'page' : undefined} onClick={() => onOpen(t)}>
-          {TAB_LABEL[t]}
-        </button>
-      ))}
-      {/* Not for a member of the household (AUTH_MODE=household) */}
-      {onManage && (
-        <button type="button" className="nav-item manage" aria-current={isManage(tab) ? 'true' : undefined}
-          title={`${TAB_LABEL.settings} e ${TAB_LABEL.status}`} onClick={onManage}>
-          <Icon d={ICON.gear} />
-          <span className="label-wide">{MANAGE_LABEL}</span>
-          {trouble && <TroubleMark trouble={trouble} word title={`${TROUBLE_TEXT[trouble]}: vedi ${TAB_LABEL[troublePage(trouble)]}`} />}
-        </button>
-      )}
+      {PAGES.map(({ id, label, hash }) => {
+        // Its room is there before it is known (shell.css), so nothing moves when it arrives
+        const count = id === 'archive' || id === 'profile' ? null : counts?.[id];
+        const due = id === 'applied' ? counts?.due : 0;
+        return (
+          <ButtonLink key={id} size="s" variant={current === id ? 'secondary' : 'flat'} href={hash} className="nav-item"
+            aria-current={current === id ? 'page' : undefined}
+            onClick={(e) => {
+              if (!inPage(e)) return;
+              e.preventDefault();
+              onOpen(id);
+            }}>
+            <span className="nav-in">
+              <Icon d={PAGE_ICON[id]} />
+              <span>{label}</span>{' '}
+              {count !== null && <span className={`nav-count${count === 0 ? ' zero' : ''}${due ? ' due' : ''}`}>{count}{due ? <span className="due-dot" /> : null}</span>}
+              {due ? <span className="sr-only">, {due} da sollecitare</span> : null}
+            </span>
+          </ButtonLink>
+        );
+      })}
     </nav>
   );
 }
 
-/** The sub-tabs of «Gestione», at the top of its two pages */
-export function ManageNav(props: { tab: ManageTab; trouble: Trouble | null; onOpen: (tab: ManageTab) => void }) {
-  const { tab, trouble, onOpen } = props;
+/** The gear: Impostazioni, with the amber dot of a step still to take, said in its name */
+export function ManageLink({ current, trouble, onOpen }: { current: boolean; trouble: Trouble | null; onOpen: () => void }) {
+  const name = trouble ? `${TAB_LABEL.settings}: ${TROUBLE_TEXT[trouble]}` : TAB_LABEL.settings;
   return (
-    <nav className="tabs manage-tabs" aria-label={MANAGE_LABEL}>
-      {MANAGE_TABS.map((t) => (
-        <button key={t} type="button" className="tab" aria-current={tab === t ? 'page' : undefined} onClick={() => onOpen(t)}>
-          {TAB_LABEL[t]}
-          {/* On the page where it is dealt with: Impostazioni for the AI to install and the sources, Stato otherwise */}
-          {trouble && t === troublePage(trouble) && <TroubleMark trouble={trouble} />}
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-/** What the mark on «Gestione» is about, in one line at the top of Impostazioni, with its button (lib/nav.ts) */
-export function ManageCallout({ callout, onAction }: { callout: Callout; onAction: () => void }) {
-  return (
-    <p className="page-note mid">
-      <span className="dot mid" aria-hidden="true" />
-      <span>{callout.text}</span>
-      <Button variant="secondary" onClick={onAction}>{callout.action}</Button>
-    </p>
+    <Badge show={trouble !== null} color="yellow">
+      <IconButtonLink variant={current ? 'secondary' : 'flat'} icon={<Icon d={ICON.gear} />} aria-label={name} title={name}
+        href={hashOf('settings')} aria-current={current ? 'true' : undefined} onClick={(e) => {
+          if (!inPage(e)) return;
+          e.preventDefault();
+          onOpen();
+        }} />
+    </Badge>
   );
 }

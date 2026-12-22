@@ -1,8 +1,9 @@
-import type { AiState } from '../../../../shared/activity.ts';
+import { aiState, type AiState } from '../../../../shared/activity.ts';
 import { isPrivateChat, UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
-import type { AiSetup, Profile, Status } from '../api.ts';
+import type { Activity, AiSetup, Profile, Status } from '../api.ts';
 import { timeAgo } from './format.ts';
 import type { SectionId, SectionTab } from './sections.ts';
+import { newerVersion } from './updates.ts';
 
 // «Stato»'s lines that need more than a label: the AI (still to install is a step, not a breakdown) and Telegram
 // (a profile with a chat of its own gets its alerts without the channel of Impostazioni). No DOM: tested in Node.
@@ -91,6 +92,19 @@ export function updateStep(version: string | null): StatusLine | null {
     tone: 'mid', text: `È uscita la versione ${version} di Job Radar.`,
     action: { label: 'Come aggiornare', tab: 'status', section: 'aggiornamenti' },
   };
+}
+
+/**
+ * All that «Da completare» lists, counted by the index of Impostazioni too: `blocking`, what Job Radar can't work without
+ * (steps), and then a newer version, with which nothing is broken
+ */
+export function stepsLeft(
+  s: Status, activity: Activity | undefined, desktop: 'window' | 'elsewhere' | null,
+): { blocking: StatusLine[]; todo: StatusLine[] } {
+  const ai = aiState((activity ?? s.activity).queue.phase, s.llm.healthy, s.llm.setup);
+  const blocking = steps(ai, s.llm.setup, s.sources.some((x) => x.enabled), s.weakPassword, desktop);
+  const update = updateStep(newerVersion(s.update));
+  return { blocking, todo: update ? [...blocking, update] : blocking };
 }
 
 /** Over this, the AI is slow enough to suggest a lighter model (the advice in Modello AI says «più di un minuto») */

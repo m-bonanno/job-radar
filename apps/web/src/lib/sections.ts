@@ -1,6 +1,6 @@
-// Parts of Profilo and Impostazioni that other places link to: each is the id of its section, so
-// go(tab, section) opens the tab and scrolls to it (see revealSection in reveal.ts). Profilo's sections are in its
-// own tabs (lib/profileTabs.ts): go() opens the one holding the section first.
+// Parts of Profilo, Impostazioni and Stato that other places link to: each is the id of its section, so
+// go(tab, section) opens the page and scrolls to it (see revealSection in reveal.ts). Profilo's sections are in its
+// own tabs (lib/profileTabs.ts): go() opens the one holding the section first. Impostazioni's are a page each.
 
 export type SectionTab = 'profile' | 'settings' | 'status';
 
@@ -19,7 +19,7 @@ export type SectionId =
   // Stato
   | 'ai' | 'aggiornamenti' | 'copie';
 
-/** Open a tab and, when given, scroll to one of its sections */
+/** Open a page and, when given, one of its sections */
 export type Go = (tab: SectionTab, section?: SectionId) => void;
 
 export interface IndexEntry {
@@ -28,8 +28,8 @@ export interface IndexEntry {
 }
 
 /**
- * Impostazioni's index (#164), pinned under the header: every section in the page's order, the basics first. «Persone»
- * only with sign-in at home or in the desktop app's window (where it is turned on), «App sul computer» only there
+ * The subjects of Impostazioni (#164), the basics first. «Persone» only with sign-in at home or in the desktop app's
+ * window (where it is turned on), «App sul computer» only there
  */
 export function settingsIndex(household: boolean, desktopApp = false): IndexEntry[] {
   const all: IndexEntry[] = [
@@ -46,22 +46,3 @@ export function settingsIndex(household: boolean, desktopApp = false): IndexEntr
   ];
   return all.filter((e) => (e.id !== 'persone' || household || desktopApp) && (e.id !== 'app' || desktopApp));
 }
-
-/**
- * The section being read, for the index: the last one whose top has passed `line` (the bottom of what is pinned
- * above), the first before any did. At the end of the page the short last sections can't reach the line: the one
- * just picked in the index when it is on screen (above `bottom`), else the last one
- */
-export function currentSection<T extends string>(
-  tops: readonly { id: T; top: number }[], line: number, end?: { bottom: number; picked?: T },
-): T | undefined {
-  if (!tops.length) return undefined;
-  if (end) {
-    const picked = tops.find((t) => t.id === end.picked);
-    return picked && picked.top >= 0 && picked.top < end.bottom ? picked.id : tops.at(-1)!.id;
-  }
-  let current = tops[0]!.id;
-  for (const t of tops) if (t.top <= line) current = t.id;
-  return current;
-}
-

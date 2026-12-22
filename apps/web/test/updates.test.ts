@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { checkedText, installView, newerVersion, updatesButton, updateView } from '../src/lib/updates.ts';
+import { checkedText, installView, newerVersion, updateView } from '../src/lib/updates.ts';
 import type { UpdateInstall, UpdateStatus } from '../src/api.ts';
 
 // «Aggiornamenti» in Stato (#58): the newest version, its notes and how to update this copy (lib/updates.ts), and the
@@ -160,27 +160,18 @@ describe('«Aggiornamenti»', () => {
   });
 });
 
-describe('the button next to the logo (#261)', () => {
-  it('carries an amber mark and says the version while a newer one is out, else just its name', () => {
-    assert.deepEqual(updatesButton(update()), { label: 'Aggiornamenti: c\'è la versione 1.3.0', mark: true });
-    assert.deepEqual(updatesButton(update({ newer: false })), { label: 'Aggiornamenti', mark: false });
-    assert.deepEqual(updatesButton(update({ devBuild: true })), { label: 'Aggiornamenti', mark: false });
-    assert.deepEqual(updatesButton(update({ enabled: false })), { label: 'Aggiornamenti', mark: false });
-  });
-
-  it('renders as an icon with its name and tooltip, the panel closed until clicked', async () => {
+describe('«Nuova versione» in the header (#261)', () => {
+  it('is there only while a newer version is out, which it names in its tooltip, its panel closed until clicked', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { UpdatesButton } = await import('../src/status/UpdatesButton.tsx');
-    const $ = load(renderToStaticMarkup(createElement(UpdatesButton, { update: update(), version: '1.2.3' })));
-    const button = $('.updates > button');
-    assert.equal(button.attr('aria-label'), 'Aggiornamenti: c\'è la versione 1.3.0');
-    assert.equal(button.attr('title'), 'Aggiornamenti: c\'è la versione 1.3.0');
-    assert.equal(button.attr('aria-expanded'), 'false');
-    assert.equal($('.updates-mark').length, 1);
-    assert.equal($('.popover-panel').length, 0);
-    const quiet = load(renderToStaticMarkup(createElement(UpdatesButton, { update: update({ newer: false }), version: '1.3.0' })));
-    assert.equal(quiet('.updates-mark').length, 0);
+    const html = (u: Partial<UpdateStatus>) => renderToStaticMarkup(createElement(UpdatesButton, { update: update(u), version: '1.2.3' }));
+    const $ = load(html({}));
+    assert.equal($('button').attr('aria-label'), 'Nuova versione');
+    assert.equal($('button').attr('title'), 'C\'è la versione 1.3.0');
+    assert.equal($('button').attr('aria-expanded'), 'false');
+    assert.equal($('.updates-panel').length, 0);
+    for (const none of [{ newer: false }, { devBuild: true }, { enabled: false }]) assert.equal(html(none), '');
   });
 
   it('opens «Aggiornamenti» as in Stato, with «Controlla adesso», and no second address of the section', async () => {
@@ -189,7 +180,8 @@ describe('the button next to the logo (#261)', () => {
     const { Updates } = await import('../src/status/StatusView.tsx');
     const $ = load(renderToStaticMarkup(createElement(Updates, { update: update(), version: '1.2.3', inPanel: true })));
     assert.equal($('#aggiornamenti').length, 0);
-    assert.equal($('.updates-panel h3').text(), 'Aggiornamenti');
+    // The panel's own title says it
+    assert.equal($('.updates-panel h3').length, 0);
     assert.equal($('button').filter((_, b) => $(b).text().includes('Controlla adesso')).length, 1);
     const page = await section(update());
     assert.equal(page('#aggiornamenti button').filter((_, b) => page(b).text().includes('Controlla adesso')).length, 1);

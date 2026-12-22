@@ -3,7 +3,7 @@ import { Field } from '@base-ui/react/field';
 import { Button, Radio, RadioGroup, Switch, Textfield } from '@viraui/react';
 import { SILENCE_HINT } from '../../../../shared/rules.ts';
 import {
-  api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type DesktopApp, type Person, type SettingSource, type SettingsUpdate,
+  api, type AppSettings, type CompanyRefreshPlan, type CompanyRefreshScope, type Person, type SettingSource, type SettingsUpdate, type Status,
   type TelegramChat,
 } from '../api.ts';
 import {
@@ -17,12 +17,12 @@ import { People } from './People.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { useDirty } from '../lib/dirty.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
-import { SectionIndex } from '../components/SectionIndex.tsx';
 import { PHONE_GUIDE_URL } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
-import { settingsIndex, type Go } from '../lib/sections.ts';
+import type { Go, SectionId } from '../lib/sections.ts';
 
 interface SecretInput {
   /** Its name: read by screen readers, shown when there are two, and in «Manca: …» */
@@ -73,6 +73,7 @@ export function SecretField(props: {
   const ask = removeAsk(remove, inputs.map((i) => i.source));
   // Saved or cancelled, the inputs give way to one line: the focus goes to its «Cambia»
   const change = useReturnFocus(!(set && !open));
+  useDirty(hintId, values.some((v) => v.trim() !== ''));
   const togli = useReturnFocus(asking);
 
   const submit = (next: (string | undefined)[], done: string) => void save.run(async () => {
@@ -243,13 +244,20 @@ function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; e
   const save = useAction(4000);
   const id = useId();
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // Saved once the slider stops moving, or at once when the page is left before that
+  const unsaved = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    unsaved.current?.().catch(() => undefined);
+  }, []);
   const change = (h: number) => {
     setHours(h);
-    // Saved once the slider stops moving
+    unsaved.current = () => onSave(h <= min ? null : h);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void save.run(async () => {
-      await onSave(h <= min ? null : h);
+      const store = unsaved.current;
+      unsaved.current = null;
+      await store?.();
       return 'Salvato.';
     }), 700);
   };
@@ -352,20 +360,22 @@ function useTelegramChats(enabled: boolean) {
 }
 
 /**
- * Keys and switches: the AI model, job sources, Telegram, companies. `me`: who is signed in (AUTH_MODE=household; then
- * «Persone» is here too), null without sign-in; in the desktop app's window «Persone» is there anyway, to turn sign-in on
+ * One subject of Impostazioni (`section`): the AI model, the job sources, Telegram, companies… `me`: who is signed in
+ * (AUTH_MODE=household; then «Persone» is here too), null without sign-in; in the desktop app's window «Persone» is
+ * there anyway, to turn sign-in on
  */
 export function SettingsView(props: {
-  lanUrls: string[]; onChanged: () => void; go: Go; me?: Person | null; desktop?: DesktopApp | null;
+  section: SectionId; status: Status | undefined; onChanged: () => void; go: Go; me?: Person | null;
 }) {
-  const { lanUrls, onChanged, go } = props;
+  const { section, status, onChanged, go } = props;
+  const lanUrls = status?.lanUrls ?? [];
   // Only in the app's own window: from a phone the app can't be started again
-  const desktop = inAppWindow() ? (props.desktop ?? null) : null;
+  const desktop = inAppWindow() ? (status?.desktop ?? null) : null;
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
   const braveMonths = useAction(6000);
   const braveId = useId();
-  const { chats, reload: reloadChats } = useTelegramChats(Boolean(settings?.telegram.token));
+  const { chats, reload: reloadChats } = useTelegramChats(section === 'telegram' && Boolean(settings?.telegram.token));
 
   useEffect(() => {
     api.settings().then(setSettings).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
@@ -379,22 +389,22 @@ export function SettingsView(props: {
   };
 
   if (error) return <p className="status-text bad">{error}</p>;
-  if (!settings) return <p className="empty">Caricamento…</p>;
+  // The phone, the app's window and turning sign-in on there are about how Job Radar runs, which only the status tells
+  const needsStatus = section === 'telefono' || section === 'app' || (section === 'persone' && !props.me);
+  if (!settings || (needsStatus && !status)) return <p className="empty">Caricamento…</p>;
   const { jooble, adzuna, telegram } = settings;
   const adzunaSet = Boolean(adzuna.appId && adzuna.appKey);
   const phoneOpen = desktop ? desktop.phone : lanUrls.length > 0;
   const phoneLine = phoneAccessLine(phoneOpen);
 
   return (
-    <div className="indexed">
-    <SectionIndex entries={settingsIndex(Boolean(props.me), Boolean(desktop))} label="Sezioni di Impostazioni" />
-    <section className="page settings-page" aria-label="Impostazioni">
-      <div className="section" id="modello">
+    <div className="settings-page">
+      {section === 'modello' && <div className="section" id="modello">
         <h2>Modello AI</h2>
         <ModelSettings />
-      </div>
+      </div>}
 
-      <div className="section" id="fonti">
+      {section === 'fonti' && <div className="section" id="fonti">
         <h2>Fonti degli annunci</h2>
         {/* The one that needs no key first: the others are optional */}
         <SourceSetting name="freehire" switchLabel="Cerca su freehire" on={settings.freehire.enabled}
@@ -464,9 +474,9 @@ export function SettingsView(props: {
           hint={<>Legge le pagine pubbliche degli annunci di LinkedIn, piano e poche volte all&apos;ora. I termini di LinkedIn
             non permettono la lettura automatica: attivalo solo se accetti questo rischio, per uso personale.</>}
           onSwitch={(on) => update({ linkedinEnabled: on })} />
-      </div>
+      </div>}
 
-      <div className="section" id="telegram">
+      {section === 'telegram' && <div className="section" id="telegram">
         <h2>Telegram</h2>
         {telegram.token ? (
           <div className="stack">
@@ -540,15 +550,14 @@ export function SettingsView(props: {
                 : undefined} />
           </div>
         </details>
-      </div>
+      </div>}
 
-      {/* The basics come first (model, sources, Telegram), then what is optional or costs money */}
-      <div className="section" id="ai-internet">
+      {section === 'ai-internet' && <div className="section" id="ai-internet">
         <h2>AI su internet</h2>
         <HouseholdAiSettings />
-      </div>
+      </div>}
 
-      <div className="section" id="aziende">
+      {section === 'aziende' && <div className="section" id="aziende">
         <h2>Aziende</h2>
         <p className="hint">
           Per ogni azienda Job Radar cerca il suo sito (dall&apos;email o dai link dell&apos;annuncio) e la pagina di
@@ -596,14 +605,14 @@ export function SettingsView(props: {
             </div>
           </details>
         )}
-      </div>
+      </div>}
 
-      <div className="section" id="autobus">
+      {section === 'autobus' && <div className="section" id="autobus">
         <h2>Autobus</h2>
         <BusSettings go={go} />
-      </div>
+      </div>}
 
-      <div className="section" id="telefono">
+      {section === 'telefono' && <div className="section" id="telefono">
         <h2>Dal telefono</h2>
         <p className="small phone-state"><span className={`dot ${phoneLine.tone}`} aria-hidden="true" /> {phoneLine.text}</p>
         {lanUrls.length ? (
@@ -644,19 +653,18 @@ export function SettingsView(props: {
           </div>
         </details>
         {desktop && <PhoneAccess desktop={desktop} />}
-      </div>
+      </div>}
 
-      {props.me ? <People me={props.me} desktop={Boolean(desktop)} /> : desktop && (
+      {section === 'persone' && (props.me ? <People me={props.me} desktop={Boolean(desktop)} /> : desktop && (
         <div className="section" id="persone">
           <h2>Persone</h2>
           <HouseholdSwitch on={false} />
         </div>
-      )}
+      ))}
 
-      {desktop && <DesktopAppSettings desktop={desktop} go={go} />}
+      {section === 'app' && desktop && <DesktopAppSettings desktop={desktop} go={go} />}
 
-      <ThemeChoice />
-    </section>
+      {section === 'aspetto' && <ThemeChoice />}
     </div>
   );
 }

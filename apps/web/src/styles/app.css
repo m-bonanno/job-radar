@@ -7,8 +7,8 @@
 .empty p { margin: 0; }
 .empty img { width: 56px; height: 56px; border-radius: 14px; opacity: 0.85; margin-bottom: var(--s2); }
 
-/* The tab rows scroll sideways on a phone, which would cut a ring drawn outside the tab: inside instead */
-.tabs .tab:focus-visible, .nav .nav-item:focus-visible { outline-offset: -4px; }
+/* The row scrolls sideways on a phone, which would cut a ring drawn outside the tab: inside instead */
+.tabs .tab:focus-visible { outline-offset: -4px; }
 .tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .tab {
   display: inline-flex; align-items: center; gap: var(--s1-5); white-space: nowrap;
@@ -16,34 +16,18 @@
   padding: 0 14px; min-height: var(--tab-h); color: var(--muted); font-weight: var(--fw-medium);
 }
 .tab:hover { color: var(--text); }
-.tab[aria-pressed='true'], .tab[aria-current='page'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
-.tab[aria-pressed='true'] .count:not(.due) { color: var(--text); }
-/* One line at the top of a page, with its button: what the mark on «Gestione» is about (Impostazioni), and the way
-   back to «Primi passi» while the guide is open */
+.tab[aria-pressed='true'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
+/* One line at the top of a page, with its button: the way back to «Primi passi» while the guide is open */
 .page-note {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0 0;
   padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--radius-md); font-size: var(--fs-sm);
   background: var(--accent-soft); color: var(--text);
 }
 .page-note > span { flex: 1 1 200px; }
-.page-note.mid { background: var(--amber-soft); }
-.page-note.bad { background: var(--bad-soft); }
-.page-note.bad > .icon { color: var(--bad); }
 main > .page-note:first-child { margin-top: var(--s5); }
 
-.popover { position: relative; }
-.popover-panel {
-  position: absolute; right: 0; top: calc(100% + var(--s1-5)); z-index: 4; width: min(320px, calc(100vw - 32px));
-  /* One column that may shrink to the panel: an implicit `auto` column is as wide as the widest select or hint
-     (the longest option, the hint's longest line), which pushed the fields out of the box */
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s4);
-  background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-pop);
-}
-.popover-panel .link { justify-self: start; }
-.popover-panel select, .popover-panel input[type='range'] { width: 100%; min-width: 0; }
-/* A count (#167), one shape everywhere: the lists' tabs, the quick filters, «Filtri», the words' chips. Neutral;
-   .on what you chose (the accent) */
+/* A count (#167), one shape everywhere: the quick filters, «Filtri», the words' chips. Neutral; .on what you chose
+   (the accent) */
 .count {
   display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.25rem; min-width: calc(1.25rem + 2px);
   text-align: center; white-space: nowrap; border-radius: var(--radius-pill); padding: 0 6px;
@@ -237,7 +221,6 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
     min-height: 44px;
   }
   .tabs { margin: 0 calc(-1 * var(--s1)); }
-  /* Four tabs, three with a count, on a 390px screen */
   .tab { padding: 6px; gap: 4px; font-size: var(--fs-sm); }
   .section { padding: var(--s4); }
   /* Fingers: segmented controls */
@@ -252,12 +235,10 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 }
 
 @media (max-width: 520px) {
-  /* The lists' tabs: tighter, the counts without their box, so «Archivio» fits more often; when it doesn't, the
-     row's end fades (.more, while part of the row is hidden there) */
+  /* Tighter tabs; when they still don't fit, the row's end fades (.more, while part of the row is hidden there) */
   .tabs .tab { padding: 0 7px; gap: 3px; font-size: var(--fs-sm); }
-  /* The lists' row (and Profilo's tabs) from the screen's edge to the other, its first word still in line with the page */
-  .toolbar > .tabs, .page > .profile-tabs { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); scroll-padding-inline: var(--s2); }
-  .tabs .tab .count { border-color: transparent; padding: 0 3px; min-width: 0; }
+  /* Profilo's row from the screen's edge to the other, its first word still in line with the page */
+  .page > .profile-tabs { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); scroll-padding-inline: var(--s2); }
   .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 }
 
@@ -269,7 +250,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 }
 
 /* A pill stays round */
-:is(.quick-filter, .place, .suggestion, .reason-chip, .section-index button) { corner-shape: round; }
+:is(.quick-filter, .place, .suggestion, .reason-chip) { corner-shape: round; }
 /* ViraUI's corner on the app's own boxes (a rounder curve where the browser knows it) */
-:is(.card, .section, .detail-box, .popover-panel, .segmented, .segmented button, .banner, .page-note, .notice, .add-job,
+:is(.card, .section, .detail-box, .segmented, .segmented button, .banner, .page-note, .add-job,
   .sign-in-card, .confirm-dialog, .toast, .savebar, .problems, .steps, .all-good, .tip-bubble) { corner-shape: var(--corner-shape); }

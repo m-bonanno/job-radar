@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, isGreat, listedWhole, order,
-  placeOf, scoreErrorText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending, unnarrowed,
+  arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenWords, inboxCount, isGreat,
+  listedWhole, order, placeOf, scoreErrorText, statusTag, summarize, tabCounts, travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -283,6 +283,21 @@ describe('tabCounts', () => {
     assert.deepEqual(tabCounts(list, 7, t), { saved: 2, applied: 3, due: 1 });
     // Follow-ups switched off in the profile
     assert.equal(tabCounts(list, 0, t).due, 0);
+  });
+
+  it('counts for «Da vedere» what the list shows as it opens, whatever is searched or filtered in it (#305)', () => {
+    const at = new Date(t).toISOString();
+    const list = [
+      match({ jobId: 'good', score: 80, firstSeenAt: at }),
+      match({ jobId: 'low', score: 20, firstSeenAt: at }),
+      match({ jobId: 'unfit', status: 'filtered', score: null, firstSeenAt: at }),
+      match({ jobId: 'waiting', status: 'pending', score: null, firstSeenAt: at }),
+      match({ jobId: 'kept', userState: 'saved', score: 90, firstSeenAt: at }),
+    ];
+    assert.equal(inboxCount(list, false, t), filterMatches(list, filters({ now: t })).list.length);
+    assert.equal(inboxCount(list, false, t), 1);
+    // A profile with no AI: its postings wait for no score
+    assert.equal(inboxCount(list, true, t), 2);
   });
 });
 

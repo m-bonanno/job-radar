@@ -1,6 +1,12 @@
 /* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, the strip, what
-   opens from the header (updates, the bell, the account) */
-.app { max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
+   opens from the header (updates, the profiles, the bell, the account) */
+.app { max-width: var(--column-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
+/* A page with an index beside it (Impostazioni) is as wide as the header */
+.app.wide { max-width: var(--content-w); }
+/* The first margin of a page stays inside: nothing moves when the page takes the place of «Caricamento…» */
+.app > main { display: flow-root; }
+/* ViraUI's menus and panels are drawn after the page: over all of it, whatever its own z-index */
+#root { isolation: isolate; }
 
 /* ---- header: a full-width band ---- */
 .topbar {
@@ -10,37 +16,31 @@
 }
 .topbar-inner {
   max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5); min-height: var(--header-h);
-  display: flex; align-items: center; gap: var(--s4);
+  display: flex; align-items: center; gap: var(--s5);
 }
-.brand { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.brand { display: flex; align-items: center; gap: var(--s2); }
 .brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
 .brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
-.brand .who { color: var(--header-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand select { min-height: var(--control-h); min-width: 0; text-overflow: ellipsis; }
-/* At 320px (or a computer's page at 400%) the logo stands for the name, still read out: the profile's needs the room */
-@media (max-width: 360px) {
+/* Where the pages need the room (or at 320px, a computer's page at 400%) the logo stands for the name, still read out */
+@media (max-width: 360px), (min-width: 761px) and (max-width: 959px) {
   .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
-.nav { display: flex; align-self: stretch; margin-left: auto; }
-.nav-item {
-  display: inline-flex; align-items: center; gap: var(--s1-5);
-  border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none;
-  padding: 3px 14px 0; color: var(--header-muted); font-weight: var(--fw-medium);
+/* The pages: ViraUI's link buttons (viraui-theme.css), in each the words and how many; on a phone the icon over them */
+.nav { display: flex; align-items: center; gap: 2px; }
+.nav-in { display: inline-flex; align-items: center; gap: var(--s1-5); }
+.nav-in > .icon { display: none; }
+/* Wide enough before it is known for three digits, or two and the dot, so nothing moves when it arrives; the room a
+   short one leaves goes past the words into the button's own padding */
+.nav-count {
+  display: inline-flex; align-items: center; gap: var(--s1); min-width: 28px; margin-right: calc(-1 * var(--s1-5));
+  font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--header-muted);
 }
-.nav-item:hover { color: var(--header-text); background: var(--panel-2); }
-/* 'page' on Annunci and Profilo, 'true' on «Gestione» while one of its pages is open */
-.nav-item[aria-current] { color: var(--header-text); font-weight: var(--fw-semibold); border-bottom-color: var(--header-text); }
-.nav-item .icon { width: 18px; height: 18px; }
-/* The mark on «Gestione» and on its sub-tab: a warning sign for a problem,
-   an amber dot for a step still to take; on a wide screen the word beside it, «problema» or «da fare» */
-.trouble { display: inline-flex; align-items: center; gap: var(--s1); }
-.trouble .icon { width: 16px; height: 16px; }
-.trouble.bad .icon { color: var(--bad); }
-.topbar .trouble.bad .icon { color: var(--header-bad); }
-.topbar .dot.bad { background: var(--header-bad); }
-.topbar .dot.mid { background: var(--amber); }
-.trouble-word { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-.topbar .trouble.bad .trouble-word { color: var(--header-bad); }
+/* What the header holds besides: the bell, the gear, whose postings, who is signed in. The names give way first */
+.tools { display: flex; align-items: center; gap: var(--s1); min-width: 0; margin-left: auto; }
+.who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1099px) { .updates-word { display: none; } }
+/* ViraUI's Avatar writes its letter at 30% of the circle: 7px here */
+.who-initial { font-size: var(--fs-xs); line-height: 1; }
 
 /* ---- the desktop app's window (#113): the header is its title bar ----
    Only where the app marked the page, <html data-desktop> (lib/desktopWindow.ts): in a browser none of this applies.
@@ -61,9 +61,6 @@ html[data-desktop] .scroller {
   position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; scroll-padding-top: var(--s3);
 }
 html[data-desktop] .scroller:has(.savebar) { scroll-padding-bottom: 80px; }
-@media (max-width: 999px) {
-  html[data-desktop] .scroller:has(.section-index) { scroll-padding-top: 64px; }
-}
 /* The column (--content-w, centred) keeps clear of the buttons when the window is too narrow for both */
 html[data-desktop] .topbar-inner {
   padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - var(--content-w)) / 2)));
@@ -88,17 +85,17 @@ html[data-desktop] .sign-in { padding-top: calc(var(--header-h) + var(--s5)); }
 html[data-desktop='linux']:not([data-maximized])::after {
   content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
 }
-@media (max-width: 760px) {
-  /* Two rows: the buttons beside the first, the tabs below across the whole width */
-  html[data-desktop] .topbar-inner { padding-left: var(--s4); padding-right: var(--window-buttons, var(--s4)); }
+@media (max-width: 1099px) {
+  /* Two rows: the window's buttons beside the first, the pages below across the whole width */
+  html[data-desktop] .topbar-inner { --edge: var(--s5); flex-wrap: wrap; row-gap: var(--s1); padding: var(--s1) var(--window-buttons, var(--edge)) 0 var(--edge); }
   html[data-desktop] .nav {
-    width: calc(100% + var(--s4) + var(--window-buttons, var(--s4))); margin-right: calc(-1 * var(--window-buttons, var(--s4)));
+    order: 3; width: calc(100% + var(--s2) + var(--window-buttons, var(--edge))); margin: 0 calc(-1 * var(--window-buttons, var(--edge))) var(--s1) calc(-1 * var(--s2));
   }
-  /* The brand takes what the first row leaves, the profile's menu narrower if needed */
-  html[data-desktop] .brand { flex: 1 1 0; }
-  html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--s4)); }
+  html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--edge)); }
+  html[data-desktop] .brand h1 { position: static; width: auto; height: auto; clip: auto; }
   .window-controls { height: 48px; }
 }
+@media (max-width: 760px) { html[data-desktop] .topbar-inner { --edge: var(--s4); row-gap: var(--s2); } }
 
 /* Activity strip under the header: one line, always the same height */
 .activity { border-top: 1px solid var(--border); min-height: var(--strip-h); }
@@ -139,18 +136,24 @@ html[data-desktop] button.activity-inner:hover { background: var(--panel-2); }
 
 .app-footer { margin-top: var(--s6); text-align: center; color: var(--muted); font-size: var(--fs-xs); }
 
-/* The bell (#262): the unread count on its corner, the list under it towards the page */
+/* What a panel holds (components/Popover): ViraUI's sheet is as wide as its content and goes on past the end of the
+   screen, so the width is set here and a long one (the filters) scrolls inside it. 64px: the sheet's title and padding;
+   4px: room for a focus ring */
+.popover-body {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); width: min(300px, calc(100vw - 72px)); font-size: var(--fs-md);
+  max-height: calc(var(--available-height) - 64px); overflow-y: auto; margin: -4px; padding: 4px;
+}
+.popover-body .link { justify-self: start; }
+.popover-body select, .popover-body input[type='range'] { width: 100%; min-width: 0; }
+
+/* The bell (#262): the unread count on its icon's corner */
+.bell-icon { position: relative; display: inline-flex; }
 .bell-count {
   position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--bad); color: var(--on-bad); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   box-shadow: 0 0 0 2px var(--header-bg);
 }
-.brand .bell .popover-panel {
-  left: 0; right: auto; width: min(380px, calc(100vw - 32px)); max-height: min(70vh, 520px); overflow-y: auto;
-  font-size: var(--fs-md); gap: var(--s2);
-}
-.bell-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
-.bell-head h3 { margin: 0; }
+.popover-body.bell { width: min(360px, calc(100vw - 72px)); gap: var(--s2); }
 .bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .bell-list button {
   display: grid; gap: 2px; width: 100%; padding: var(--s2) var(--s3); text-align: left; cursor: pointer;
@@ -164,52 +167,49 @@ html[data-desktop] button.activity-inner:hover { background: var(--panel-2); }
 .bell-note { font-size: var(--fs-sm); color: var(--muted); }
 .bell-foot { border-top: 1px solid var(--border); margin-top: var(--s2); padding-top: var(--s3); display: grid; gap: var(--s2); }
 .bell-foot p { margin: 0; }
-.updates-mark {
-  position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--amber); box-shadow: 0 0 0 2px var(--header-bg);
-}
-.brand .updates .popover-panel { left: 0; right: auto; width: min(360px, calc(100vw - 32px)); font-size: var(--fs-md); }
+.popover-body.updates { width: min(340px, calc(100vw - 72px)); }
 .updates-panel { display: grid; gap: var(--s2); }
-.updates-panel h3, .updates-panel > p { margin: 0; }
+.updates-panel > p { margin: 0; }
 /* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
 .updates-panel > .status-text:empty { position: absolute; }
 
 /* The account menu (AUTH_MODE=household) */
-.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.topbar .popover-panel { color: var(--text); }
 .account-pin > summary { min-height: var(--control-h); align-content: center; }
 /* The theme apart from the PIN above it */
-.account .popover-panel > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
+.popover-body.account > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
 
 /* ---- small screens ---- */
 @media (max-width: 760px) {
   .app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }
   .topbar { position: static; }
-  .topbar-inner { flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s4) 0; }
+  .topbar-inner { gap: var(--s2); padding: 0 var(--s4); }
   .activity-inner { padding: 0 var(--s4); }
   .brand .logo { width: 28px; height: 28px; }
-  .nav { order: 3; width: calc(100% + 2 * var(--s4)); margin: 0 calc(-1 * var(--s4)); overflow-x: auto; scrollbar-width: none; }
-  .nav-item { flex: 1; justify-content: center; min-height: 44px; padding: 3px 8px 0; font-size: var(--fs-sm); }
-  .topbar-inner > .account { margin-left: auto; }
-  /* The mark on «Gestione» without its word */
-  .trouble-word { display: none; }
-  .brand .new-profile-text { display: none; }
-  /* These buttons sit mid-row: their panel spans the screen under the header instead of running off its edge */
-  .brand :is(.updates, .bell) .popover-panel { position: fixed; top: var(--header-h); left: var(--s3); right: var(--s3); width: auto; }
+  /* A person or a letter stands for the name, which is in the menu and read out */
+  .topbar .who-name { display: none; }
 
-  /* The tabs in a bar at the bottom of the screen (#248): always in reach of a thumb, the page on screen always
+  /* Each page by its icon, how many on its corner */
+  .nav-in { position: relative; flex-direction: column; gap: 2px; font-size: var(--fs-xs); line-height: 1.2; }
+  .nav-in > .icon { display: block; width: 22px; height: 22px; }
+  .nav-count {
+    position: absolute; top: -3px; left: calc(50% + 6px); min-width: 18px; margin: 0; padding: 0 5px; justify-content: center;
+    border-radius: var(--radius-pill); background: var(--header-bg); color: var(--header-text); box-shadow: 0 0 0 1px var(--header-track);
+    font-weight: var(--fw-semibold); line-height: 18px;
+  }
+  .nav-count:is(:empty, .zero) { display: none; }
+  /* Something to follow up: amber the number itself, there is no room for a dot */
+  .nav-count.due { background: var(--amber); color: var(--on-amber); box-shadow: none; }
+  .nav-count .due-dot { display: none; }
+
+  /* The pages in a bar at the bottom of the screen (#248): always in reach of a thumb, the page on screen always
      marked, as phones' own apps do, and the header one row shorter. Not in the desktop app's window, whose header
      never scrolls away. What sits at the bottom of the screen (the undo message, the bar of unsaved changes, a
      tooltip) stays above it */
   html:not([data-desktop]) { --bottom-bar: calc(56px + env(safe-area-inset-bottom, 0px)); }
-  html:not([data-desktop]) .topbar-inner { padding-bottom: var(--s2); }
   html:not([data-desktop]) .nav {
-    position: fixed; z-index: 20; inset: auto 0 0; width: auto; height: var(--bottom-bar); margin: 0; overflow: visible;
-    padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--header-bg);
-    box-shadow: 0 -1px 0 var(--header-edge), 0 -2px 8px rgb(0 0 0 / 0.12);
+    position: fixed; z-index: 20; inset: auto 0 0; height: var(--bottom-bar); padding: 0 var(--s1) env(safe-area-inset-bottom, 0px);
+    background: var(--header-bg); box-shadow: 0 -1px 0 var(--header-edge), 0 -2px 8px rgb(0 0 0 / 0.12);
   }
-  html:not([data-desktop]) .nav-item { border-bottom: 0; border-top: 3px solid transparent; padding: 0 var(--s2) 3px; }
-  html:not([data-desktop]) .nav-item[aria-current] { border-top-color: var(--header-text); }
   html:not([data-desktop]) .toast { bottom: calc(var(--s3) + var(--bottom-bar)); }
   html:not([data-desktop]) .savebar { bottom: calc(var(--s3) + var(--bottom-bar)); }
   html:not([data-desktop]) .tip-bubble { bottom: calc(var(--s4) + var(--bottom-bar)); }
@@ -220,10 +220,4 @@ html[data-desktop] button.activity-inner:hover { background: var(--panel-2); }
   .activity-text .long { display: none; }
   .activity-text .short { display: inline; }
   .activity-bar { flex: 1 1 56px; width: auto; }
-  /* In the desktop app's narrow window «Gestione» is its gear alone: Annunci and Profilo share the rest of the row
-     (in a browser the bar at the bottom has room for its word) */
-  html[data-desktop] .nav-item.manage { flex: none; padding: 3px var(--s5) 0; }
-  html[data-desktop] .label-wide {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
 }

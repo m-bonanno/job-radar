@@ -1,22 +1,26 @@
 # User guide
 
-What the person looking for work sees, and what whoever manages Job Radar finds behind «Gestione». The interface
-is in Italian: words in «» are the ones on the screen.
+What the person looking for work sees, and what whoever manages Job Radar finds behind the gear (Impostazioni and
+Stato). The interface is in Italian: words in «» are the ones on the screen.
 
 ## The page at a glance
 
-- **Tabs.** The person looking for work has two: **Annunci** (the postings) and **Profilo** (who they are and what
-  they look for). **Impostazioni** and **Stato**, for whoever manages Job Radar, sit behind the **«Gestione»**
-  gear. It always opens the one of the two seen last (Impostazioni the first time). It carries an amber dot for a
-  step still to take («Gestione · da fare» on a wide screen): the AI to install or every source switched off. The
-  mark sits on Impostazioni's sub-tab too, and a line at the top of Impostazioni says what it is, with its button:
-  «AI da installare» → «Installa l'AI», «Nessuna fonte accesa» → «Accendi una fonte». Problems are the bell's
+- **The pages.** The header has the four lists of postings, **Da vedere**, **Salvati**, **Candidature** and
+  **Archivio** ([below](#annunci-the-postings)), the first three with how many they hold, and **Profilo** (who the
+  person is and what they look for). Each has an address of its own (`#salvati`), so a bookmark, a new tab or the
+  browser's «Indietro» (back to the place where it was left) work with it; leaving edits not saved yet, a key just
+  typed in Impostazioni too, asks first. From the keyboard the first stop is «Salta all'elenco» (or «Salta al
+  contenuto»), past the header.
+- **Whose postings.** The profile's name opens «Annunci per», the profiles to pick from, with «Nuovo profilo» at the
+  end (on a phone, the icon of a person).
+- **The gear**, for whoever manages Job Radar, opens **Impostazioni**, with **Stato** as its first subject
+  ([below](#behind-the-gear-impostazioni-and-stato)), even before the first profile exists. It carries an amber dot
+  for a step still to take, said in its name: the AI to install or every source switched off. Problems are the bell's
   (below). While «Primi passi» above the postings shows the AI's step or the sources' step still open, the
-  gear stays quiet about that one: one alarm for one thing. Stato opens even before the first profile exists.
-- **Updates.** Next to the logo, whoever manages Job Radar has a round button with the refresh arrow
-  («Aggiornamenti»), with an amber dot when a newer version is out. It opens the same «Aggiornamenti» panel as
-  Stato's (below), with «Controlla adesso» and, in the desktop app, «Aggiorna ora». The person looking for work
-  doesn't see it.
+  gear stays quiet about that one: one alarm for one thing.
+- **Updates.** While a newer version is out, whoever manages Job Radar has «Nuova versione» in the header (just the
+  refresh arrow where there is little room). It opens the same «Aggiornamenti» as Stato's (below), with «Controlla
+  adesso» and, in the desktop app, «Aggiorna ora». The person looking for work doesn't see it.
 - **The bell** (#262), next to it, for everyone: what happened while you were away, with the number of unread
   ones on it («9+» past nine). A click opens the list, newest first, each row with when and, for someone who sees
   several profiles, whose («2 h fa · per Ana»):
@@ -39,10 +43,10 @@ is in Italian: words in «» are the ones on the screen.
     address of the home Wi-Fi (the switch then says so). A phone's browser doesn't show them: there Telegram does
     the job. A click on one in a browser opens its place, as in the bell. Nothing goes through anybody's push
     server: the page shows them itself, and nothing comes with Job Radar closed.
-- **On a phone** the three tabs are a bar at the bottom of the screen, always in reach, with the page on screen
-  marked; the header above has only the logo, the profile and the person's name. Messages at the bottom of the
-  screen (the undo after a click, unsaved changes, tooltips) sit above the bar. In the desktop app's window the tabs
-  stay in the header, which never scrolls away.
+- **On a phone** the five pages are a bar at the bottom of the screen, always in reach, each an icon with its number
+  on the corner and the page on screen marked; the header above has the logo, the profile, the bell, the gear and the
+  person's initial. Messages at the bottom of the screen (the undo after a click, unsaved changes, tooltips) sit above
+  the bar. In the desktop app's window the pages stay in the header, which never scrolls away.
 - **The strip under the header** says in one line what is running in the background (searching a source, the AI
   reading postings, with a bar while a round of postings is evaluated), or, in amber, what is still to do: «AI da
   installare: 12 annunci aspettano», «Nessuna fonte accesa: non cerco annunci». A click opens Stato, or where that is
@@ -62,8 +66,9 @@ is in Italian: words in «» are the ones on the screen.
   the guide's last screen says so too. Links to other sites open in
   the browser, and «Esporta salvati e candidature (CSV)» saves the file in the Downloads folder, with a message that
   says where. The header is the window's title bar: drag it to move the window, double-click it to make it fill the
-  screen; on Windows and Linux its right end has «Riduci a icona», «Ingrandisci» (or «Ripristina») and «Chiudi». The
-  darker line under it says what Job Radar is doing (admins open Stato from it); only the page below scrolls.
+  screen; on Windows and Linux its right end has «Riduci a icona», «Ingrandisci» (or «Ripristina») and «Chiudi».
+  Narrower than 1100 pixels it takes two rows, the pages in the second. The darker line under it says what Job Radar is
+  doing (admins open Stato from it); only the page below scrolls.
 
 ## Getting started
 
@@ -122,13 +127,14 @@ enters straight away, as before.
   manages Job Radar can remove theirs only on the computer where it runs, so on another device the menu says so
   instead of offering it. After a
   change the person's other devices sign in again. After 5 wrong PINs or passwords the screen says how many minutes
-  to wait. When the profile on screen has the person's own name, the header shows the name once, on this menu.
+  to wait. When the only profile has the person's own name, the header shows the name once, on this menu, which then
+  has «Nuovo profilo» too.
 - **Each person sees only their own profiles**: their postings, CVs, ratings, applications and letters, and the
   live updates about them. A new profile is whoever made it. A profile that is nobody's (its person was removed)
   is seen by whoever manages Job Radar.
-- **Who can do what.** «Gestisce Job Radar» also has «Gestione» (Impostazioni and Stato). «Usa Job Radar» has
-  Annunci and Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still
-  says what is running). The screens call the first one «chi gestisce Job Radar», as the «Gestione» tab.
+- **Who can do what.** «Gestisce Job Radar» also has the gear (Impostazioni and Stato). «Usa Job Radar» has the lists
+  and Profilo only: no Impostazioni, no Stato, no searching the sources now (the strip under the header still
+  says what is running). The screens call the first one «chi gestisce Job Radar».
 - **Impostazioni → Persone** (admins only): add a person with a role, change the role (not one's own: another admin
   does it; making someone manage Job Radar asks first, saying what they will see and change), «Togli il PIN» when
   someone forgot theirs (asked first; their devices sign in again; they can choose a new one with «Metti un PIN»
@@ -151,11 +157,13 @@ The lists:
 - **Da vedere**: the postings of the last 21 days still to look at, the **new ones since your last visit** on top
   (remembered per profile in this browser);
 - **Salvati**: the postings saved with «Salva»;
-- **Candidature**: the applications, with reminders to follow up (the tab always counts them all; when some are
-  due, an amber dot and «2 da sollecitare» follow the count, just the dot on a phone, and the line above the list
-  says it too);
+- **Candidature**: the applications, with reminders to follow up (the header always counts them all; when some are
+  due, an amber dot follows the number, on a phone the number itself turns amber, and the line above the list says how
+  many: «2 da sollecitare»);
 - **Archivio**: «Nascosti da te» («Non mi interessa»), «Scaduti» («Segna come scaduto», or closed by itself),
   «Più vecchi di 21 giorni», «Esclusi dal profilo» (by the profile's zones and words, with the reason).
+
+The number beside «Da vedere» in the header is how many it lists with nothing searched or filtered.
 
 **The line above «Da vedere»** counts the «molto adatti», the postings «arrivati nelle ultime 24 ore» («nuovi» is
 the word for new since your last visit) and the ones that reached Telegram (press it to see only those). What the
@@ -168,12 +176,12 @@ narrow the list («Tipo di lavoro», «Zona», «Distanza massima», «Come si l
 minimo» and the doubtful postings stay as they are.
 
 **Postings the AI hasn't scored yet** wait at the end of «Da vedere» under one line, «12 annunci in valutazione»,
-with «Mostra»; they aren't counted in the tab until they have a score. A posting opened in this visit, or just added
+with «Mostra»; the header doesn't count them until they have a score. A posting opened in this visit, or just added
 by hand, stays in view.
 
 **Without any AI** (#225): no model installed on this computer and no AI on the internet chosen for the profile. The
 postings then get no score, no reasons, no trust and no pay estimated from the national agreement, but «Da vedere»
-lists them all anyway, counted in its tab. The nearest come first when the profile has a home (the distance is
+lists them all anyway, and the header counts them. The nearest come first when the profile has a home (the distance is
 worked out after each search, and the bus time in the background, with timetables), else the newest; the
 other orders still work, without «Più adatti prima», and «Punteggio minimo» and «Nascondi annunci poco affidabili»
 are left out. A line above the list says so («Senza un'AI gli annunci non hanno un punteggio…»), with «Installa
@@ -448,11 +456,10 @@ workplace and the km, and the form says so. Reporting the same job again adds to
 ## Profilo
 
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
-here, in tabs: the same row as the lists of Annunci (on a phone it scrolls sideways), in the order they are needed
-most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Casa, Zone di lavoro, Come ti sposti), **Chi
+here, in tabs (on a phone their row scrolls sideways), in the order they are needed most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Casa, Zone di lavoro, Come ti sposti), **Chi
 sei** (Su di te, Curriculum, Cosa hai, and «Elimina il profilo» folded at the bottom), **Avvisi** (Avvisi e promemoria) and
-**AI e voti** (what the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci»). «+ Nuovo profilo» is in
-the header, next to the profile's name, while Profilo is open (on a phone only its «+»). The tabs are one form: what
+**AI e voti** (what the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci»). «Nuovo profilo» is in
+the header, in the menu of the profiles. The tabs are one form: what
 is changed in one stays while another is open, and «Salva» in the bar at the bottom saves all of it from any tab
 («Annulla le modifiche» drops them; «Salva» waits while the name or the search town is empty, and the bar says
 where); changing tab never asks about unsaved edits. After a save the bar stays a few seconds with «✓ Salvato» («Nuova
@@ -612,10 +619,13 @@ posting is listed and sent once).
   full messages add the distance, the bus times and the AI's reasons ([Privacy](privacy.md)).
 - Setting it up: [Install → Telegram](install.md#with-docker-install).
 
-## Gestione: Impostazioni and Stato
+## Behind the gear: Impostazioni and Stato
 
-**Impostazioni** has an index of its sections, beside them on a wide screen and a row of chips pinned at the top
-otherwise; it marks the section being read. The sections: Modello AI (download and choose the AI model, and «Confronto
+**Impostazioni** opens on the list of its subjects, each with how it is going in a few words: «Fonti degli annunci ·
+2 accese su 5», green for what works, amber for what is still to do («Modello AI · Da installare»), red for what fails.
+On a wide screen the list stays at the left and the chosen subject is at its right, Stato to begin with; on a phone the
+subject takes the list's place, with «Impostazioni» at the top to go back. Each subject has an address of its own
+(`#impostazioni/fonti`). After Stato (further down) they are: Modello AI (download and choose the AI model, and «Confronto
 tra annunci», the small optional model that picks the rated postings most like each new one by what they say; before
 any model is there, «Consigliato» comes first with «Scarica il consigliato · 6,6 GB» and the others wait under «Altri
 modelli»; while Ollama doesn't answer, how to open it, or install it, on this computer's system, with «Riprova», and
@@ -703,7 +713,7 @@ Telegram reads «Collegato» also when a profile's alerts go to the private chat
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
 
-**Stato → «Aggiornamenti»** (and the updates button next to the logo) says whether this is the newest Job Radar:
+**Stato → «Aggiornamenti»** (and «Nuova versione» in the header, while one is out) says whether this is the newest Job Radar:
 once a day it asks GitHub the number of the latest release ([Privacy](privacy.md)); **«Controlla adesso»** asks at
 once (at most once a minute) and says what it found: «Nessuna versione nuova: hai già l'ultima.» or «C'è la versione
 …». When a newer one is out it says when it came out, links «Cosa cambia» (the
