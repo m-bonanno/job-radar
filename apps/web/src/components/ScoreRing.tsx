@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { SCORE_LABEL, scoreLevel, TRUST_LABEL, trustLevelOf, type TrustLevel } from '../../../../shared/rules.ts';
 import type { Match } from '../api.ts';
 import { deferredUntil } from '../lib/matches.ts';
@@ -59,7 +60,7 @@ export function ScoreRing({ m, now, noAi = false }: { m: Match; now?: number; no
   const fit = `Quanto l'annuncio è adatto al profilo, secondo l'AI: ${m.score} su 100`;
   return (
     <div className={`score ${scoreLevel(m.score)}${trust === 'low' ? ' suspicious' : ''}`} aria-hidden="true"
-      title={`${fit}${taste ? ` (${taste.words})` : ''}${trust ? `. ${trustNote(m, trust)}` : ''}`}>
+      style={{ '--score': m.score } as CSSProperties} title={`${fit}${taste ? ` (${taste.words})` : ''}${trust ? `. ${trustNote(m, trust)}` : ''}`}>
       <span className="score-num">{m.score}</span>
       <span className="score-bar"><span style={{ width: `${m.score}%` }} /></span>
       <span className="score-of">{words}</span>

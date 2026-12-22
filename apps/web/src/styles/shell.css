@@ -38,7 +38,10 @@
 /* What the header holds besides: the bell, the gear, whose postings, who is signed in. The names give way first */
 .tools { display: flex; align-items: center; gap: var(--s1); min-width: 0; margin-left: auto; }
 .who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1099px) { .updates-word { display: none; } }
+/* The new version by its icon alone where two names (a profile's and who is signed in) need the room; narrower than the
+   header at its widest, always, and those two names by theirs, as on a phone */
+.tools:has(.who ~ .who) .updates-word { display: none; }
+@media (max-width: 1239px) { .updates-word, .tools:has(.who ~ .who) .who-name { display: none; } }
 /* ViraUI's Avatar writes its letter at 30% of the circle: 7px here */
 .who-initial { font-size: var(--fs-xs); line-height: 1; }
 
@@ -71,14 +74,14 @@ html[data-desktop] .topbar-inner {
   width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none;
   display: inline-flex; align-items: center; justify-content: center; color: var(--header-muted);
 }
-.window-controls button:hover { background: var(--panel-2); color: var(--header-text); }
+.window-controls button:hover { background: color-mix(in oklab, var(--header-text) 10%, transparent); color: var(--header-text); }
 .window-controls .window-close:hover { background: var(--window-close); color: #fff; }
 .window-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .window-controls .icon { stroke-width: 1.5; }
-/* «Chi sei?» has no header: a band of its colour, to move the window and hold its buttons */
+/* «Chi sei?» has no header: a band to move the window and hold its buttons, which have the page's colours here */
 .window-bar { display: none; }
 html[data-desktop] .window-bar {
-  display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: var(--header-h); background: var(--header-bg);
+  display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: var(--header-h); background: var(--panel);
 }
 html[data-desktop] .sign-in { padding-top: calc(var(--header-h) + var(--s5)); }
 /* Linux: a window without the system's frame has no shadow either; a thin line shows where it ends */
@@ -99,10 +102,10 @@ html[data-desktop='linux']:not([data-maximized])::after {
 
 /* Activity strip under the header: one line, always the same height */
 .activity { border-top: 1px solid var(--border); min-height: var(--strip-h); }
-/* In the app's window the header is the title bar: the strip, a button that opens Stato, has a darker surface of its
-   own (its sides still move the window, ActivityStrip) and lights up under the pointer, as the window's buttons do */
-html[data-desktop] .activity { background: var(--bg); }
-html[data-desktop] button.activity-inner:hover { background: var(--panel-2); }
+/* In the app's window the header is the title bar: the strip, a button that opens Stato, is a shade off it (its
+   sides still move the window, ActivityStrip) and lights up under the pointer, as the window's buttons do */
+html[data-desktop] .activity { background: color-mix(in oklab, var(--header-text) 6%, var(--header-bg)); }
+html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab, var(--header-text) 7%, transparent); }
 .activity-inner {
   display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: var(--content-w); height: var(--strip-h); margin: 0 auto;
   padding: 0 var(--s5); background: none; border: 0; border-radius: 0; color: var(--header-muted);
@@ -171,12 +174,11 @@ html[data-desktop] button.activity-inner:hover { background: var(--panel-2); }
 .updates-panel { display: grid; gap: var(--s2); }
 .updates-panel > p { margin: 0; }
 /* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
-.updates-panel > .status-text:empty { position: absolute; }
+:is(.updates-panel, .popover-body.account) > .status-text:empty { position: absolute; }
 
 /* The account menu (AUTH_MODE=household) */
-.account-pin > summary { min-height: var(--control-h); align-content: center; }
-/* The theme apart from the PIN above it */
-.popover-body.account > .field { padding-top: var(--s3); border-top: 1px solid var(--border); }
+.popover-body.account > details > summary { min-height: var(--control-h); align-content: center; }
+.popover-body.account > details > .field { margin-top: var(--s3); }
 
 /* ---- small screens ---- */
 @media (max-width: 760px) {

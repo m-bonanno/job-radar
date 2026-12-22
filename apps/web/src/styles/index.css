@@ -1,8 +1,9 @@
 /*
- * The order of every stylesheet, set once (#289): the app's CSS sits between ViraUI's page reset and its components.
+ * The order of every stylesheet, set once (#289): the app's CSS sits between ViraUI's page reset and its components, and
+ * the theme chosen on this device over all of them.
  * main.tsx imports this file first: the first @layer statement on the page decides the order.
  */
-@layer viraui.preflight, viraui.app, viraui.components, viraui.overrides;
+@layer viraui.preflight, viraui.app, viraui.components, viraui.overrides, themes;
 
 @import '@viraui/foundation/vira.css' layer(viraui.preflight);
 @import './boundary.css' layer(viraui.app);
@@ -15,3 +16,10 @@
 @import './manage.css' layer(viraui.app);
 @import './start.css' layer(viraui.app);
 @import './viraui-theme.css';
+@import './themes/cartelline.css' layer(themes);
+@import './themes/classico.css' layer(themes);
+@import './themes/espressivo.css' layer(themes);
+@import './themes/giornale.css' layer(themes);
+@import './themes/radar.css' layer(themes);
+@import './themes/stazione.css' layer(themes);
+@import './themes/tonale.css' layer(themes);

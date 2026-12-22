@@ -1,16 +1,22 @@
 /*
- * Design tokens: ViraUI's own look (#289), read from its theme (@viraui/foundation), each with one role here (#161).
- * Black on white and white on black: --accent is what is selected and the primary action. Amber is what needs you (a
- * follow-up due, a step to take, a caution, «Nuovo») and the stars you give; green is good, red only «Sospetto» and
- * errors; metadata is neutral. Text uses --text or --muted (both pass 4.5:1 on --panel and --bg); --faint is only for
- * icons and borders.
+ * Design tokens: ViraUI's tokens (#289), as its theme (@viraui/foundation) or the one chosen on this device
+ * (styles/themes/) sets them, each with one role here (#161). --accent is what is selected and the primary action. Amber
+ * is what needs you (a follow-up due, a step to take, a caution, «Nuovo») and the stars you give; green is good, red only
+ * «Sospetto» and errors; metadata is neutral. Text uses --text or --muted (both pass 4.5:1 on --panel and --bg); --faint
+ * is only for icons and borders.
  *
- * The pairs light-dark(light, dark) follow color-scheme, which is the system's unless Impostazioni → Aspetto chooses
- * one (data-theme on <html>, below).
+ * The pairs light-dark(light, dark) follow color-scheme: data-mode on <html> (lib/theme.ts), the system's or the one
+ * chosen in Impostazioni → Aspetto.
  */
-:root {
-  color-scheme: light dark;
+:root { color-scheme: light dark; }
+:root[data-mode='light'] { color-scheme: light; }
+:root[data-mode='dark'] { color-scheme: dark; }
 
+/* A colour worked out once, on the page: a theme's header can be dark on a light page, and this stays its colour there */
+@property --header-bg { syntax: '<color>'; inherits: true; initial-value: #fff; }
+
+/* The colours, worked out again where they change: in the sample of a theme, in a header with a scheme of its own */
+:root, [data-theme], .topbar {
   --bg: var(--global-background);
   --panel: var(--base-1);
   --panel-2: var(--base-2);
@@ -36,7 +42,6 @@
   --amber-text: light-dark(var(--color-yellow-70), var(--color-yellow-30));
 
   /* The header: a panel like the others, with a line under it */
-  --header-bg: var(--panel);
   --header-edge: var(--border);
   --header-text: var(--text);
   --header-muted: var(--muted);
@@ -49,13 +54,21 @@
   --good: light-dark(var(--color-green-60), var(--color-green-30));
   --good-soft: color-mix(in oklab, var(--color-green-40) 14%, var(--panel));
   --mid: var(--amber-text);
-  --bad: var(--highlight-red);
-  --bad-soft: color-mix(in oklab, var(--highlight-red) 12%, var(--panel));
+  --bad: light-dark(var(--color-red-60), var(--color-red-30));
+  --bad-soft: color-mix(in oklab, var(--bad) 12%, var(--panel));
   --on-bad: var(--base-1);
 
   --tip-bg: var(--global-primary);
   --tip-text: var(--base-1);
   --tip-title: var(--base-1);
+  /* The ring around what has the focus: ViraUI works it out on the page alone, so here again */
+  --global-outline: var(--global-foreground);
+  --outline: 2px solid var(--global-outline);
+}
+
+/* The rest of a theme: its header, shadows, corners and letters */
+:root, [data-theme] {
+  --header-bg: var(--panel);
 
   --shadow: none;
   /* light-dark() takes colours only: the pair goes inside the shadow */
@@ -66,18 +79,6 @@
   --radius-md: var(--radius-m);
   --radius-lg: var(--radius-l);
   --radius-pill: var(--radius-full);
-
-  /* The layout's fixed sizes (#167): the header's band, the activity strip under it; how wide the header is, with a
-     page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips) and
-     of a row of tabs (Profilo's: a finger's 44px at every width); the pages' bar at the bottom of a phone's screen
-     (shell.css), 0 elsewhere */
-  --header-h: 60px;
-  --strip-h: 36px;
-  --content-w: 1240px;
-  --column-w: 880px;
-  --pill-h: 36px;
-  --tab-h: 44px;
-  --bottom-bar: 0px;
 
   /* 16px root: 13px is the smallest text, a card's title 19px, the one title of a page 23px (the welcome, a step of
      «Primi passi», «Chi sei?», a dialog's question); the score's number on a card, smaller on a phone */
@@ -93,6 +94,30 @@
   --fw-semibold: 600;
   --fw-bold: 600;
 
+  /* The CV keeps this one in every theme. System-ui stands in while Geist loads (alone, ViraUI's texts would show in the
+     browser's serif) */
+  --font-paper: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* ViraUI's own names */
+  --font-family-body: var(--font-paper);
+  --font-family-heading: var(--font-family-body);
+  --font-mono: ui-monospace, var(--font-family-mono);
+
+  font-family: var(--font-family-body);
+}
+
+:root {
+  /* The layout's fixed sizes (#167): the header's band, the activity strip under it; how wide the header is, with a
+     page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips) and
+     of a row of tabs (Profilo's: a finger's 44px at every width); the pages' bar at the bottom of a phone's screen
+     (shell.css), 0 elsewhere */
+  --header-h: 60px;
+  --strip-h: 36px;
+  --content-w: 1240px;
+  --column-w: 880px;
+  --pill-h: 36px;
+  --tab-h: 44px;
+  --bottom-bar: 0px;
+
   --s1: 4px;
   /* Between a field's label, hint and input, and inside a button or a tab (icon and word) */
   --s1-5: 6px;
@@ -105,20 +130,10 @@
 
   --control-h: 40px;
 
-  /* ViraUI's own names, with what stands in while Geist loads (alone, its texts would show in the browser's serif) */
-  --font-family-body: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-family-heading: var(--font-family-body);
-  --font-mono: ui-monospace, var(--font-family-mono);
-
-  font-family: var(--font-family-body);
   /* The size chosen in the browser or the system (16px unless changed): the --fs-* sizes are in rem, so they follow */
   font-size: 100%;
   line-height: 1.5;
 }
-
-/* Chosen in Impostazioni → Aspetto: one side of every pair above, whatever the system says */
-:root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; }
 
 /* A finger, not a mouse (phones and tablets alike, whatever their width): 44px controls and pills (#248) */
 @media (pointer: coarse) {
@@ -130,7 +145,4 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23616161' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --select-chevron-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239c9c9c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-:root[data-theme='dark'] { --select-chevron: var(--select-chevron-dark); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --select-chevron: var(--select-chevron-dark); }
-}
+:root[data-mode='dark'] { --select-chevron: var(--select-chevron-dark); }

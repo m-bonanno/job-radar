@@ -139,5 +139,5 @@ If it helps you, support it on [GitHub Sponsors](https://github.com/sponsors/m-b
 
 Job Radar's own code is [MIT](LICENSE). ViraUI (`@viraui/react`, `@viraui/foundation`) is free but proprietary, not
 under MIT: it is shipped unmodified with its author's permission, and a fork must follow ViraUI's own terms. The
-Qwen3.5 and Qwen3-Embedding models are Apache-2.0, llama.cpp is MIT, the Geist font is OFL. Map data © OpenStreetMap
+Qwen3.5 and Qwen3-Embedding models are Apache-2.0, llama.cpp is MIT, the fonts are OFL. Map data © OpenStreetMap
 contributors (ODbL); Wikipedia text CC BY-SA; Brave's logo is a trademark of Brave Software.

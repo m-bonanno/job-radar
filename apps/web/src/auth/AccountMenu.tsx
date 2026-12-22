@@ -71,7 +71,7 @@ export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewP
 
   return (
     <>
-      <details className="more-options account-pin">
+      <details className="more-options">
         <summary>{person.hasPin ? 'Cambia il PIN' : 'Metti un PIN'}</summary>
         <form className="stack" onSubmit={(e) => {
           e.preventDefault();
@@ -114,7 +114,10 @@ export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewP
         <Button variant="flat" onClick={() => setRemoving(true)}>Togli il PIN</Button>
       ))}
       <StatusText msg={save.msg} />
-      <ThemeField />
+      <details className="more-options">
+        <summary>Aspetto</summary>
+        <ThemeField />
+      </details>
       {onNewProfile && <Button variant="flat" onClick={onNewProfile}>Nuovo profilo</Button>}
       <Button variant="flat" onClick={onSignOut}>Esci</Button>
     </>

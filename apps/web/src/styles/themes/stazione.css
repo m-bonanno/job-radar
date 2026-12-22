@@ -1,0 +1,59 @@
+/* STAZIONE — the way to work: the blue of the signs, narrow lettering, every posting a ticket with its stub */
+@font-face { font-family: 'Sofia Sans Condensed Variable'; font-weight: 1 1000; src: url('@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Sofia Sans Condensed Variable'; font-weight: 1 1000; src: url('@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-latin-ext-wght-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+100-2FF, U+1E00-1E9F; }
+@scope ([data-theme='stazione']) to (:scope :is([data-theme], .cv-page)) {
+  /* No glass: a panel opened over the dark header would let it through */
+  :scope { --header-bg: light-dark(oklch(42.5% 0.155 257), oklch(35% 0.125 258)); --effect-vibrancy: initial; }
+  :scope, .topbar {
+    --base-1: light-dark(oklch(100% 0 0), oklch(22% 0.009 255));
+    --base-2: light-dark(oklch(95.8% 0.006 255), oklch(26.5% 0.011 255));
+    --base-3: light-dark(oklch(90.8% 0.014 255), oklch(31.5% 0.015 255));
+    --base-4: light-dark(oklch(54% 0.02 255), oklch(60% 0.016 255));
+    --base-5: light-dark(oklch(37% 0.025 258), oklch(76% 0.012 255));
+    --base-6: light-dark(oklch(26% 0.025 260), oklch(95% 0.005 255));
+    --base-7: light-dark(oklch(18% 0.022 262), oklch(99% 0.002 255));
+    --global-foreground: light-dark(oklch(20% 0.024 262), oklch(97.5% 0.003 255));
+    --global-background: light-dark(oklch(94.2% 0.009 252), oklch(15.5% 0.008 255));
+    --global-primary: light-dark(oklch(42.5% 0.155 257), oklch(83% 0.085 245));
+    --global-muted: light-dark(oklch(46% 0.02 258), oklch(77% 0.012 255));
+    --global-interactive-text: light-dark(oklch(28% 0.03 260), oklch(95% 0.005 255));
+    --global-contrast: light-dark(oklch(30% 0.05 258 / 0.17), oklch(95% 0.01 255 / 0.15));
+    --radius-xs: 0.1875rem; --radius-s: 0.375rem; --radius-m: 0.5rem; --radius-l: 0.75rem;
+    --corner-shape: round;
+    --font-family-heading: 'Sofia Sans Condensed Variable', 'Arial Narrow', sans-serif;
+    --font-heading-weight: 700;
+    --font-heading-typescale: 1.2;
+    --fs-lg: 1.4rem; --fs-xl: 1.75rem;
+    --control-border: light-dark(oklch(58% 0.04 257), var(--base-4));
+    --header-edge: transparent;
+  }
+  .topbar { color-scheme: dark; --header-muted: oklch(89% 0.035 250); }
+  .nav-item:hover { background: oklch(100% 0 0 / 0.1); }
+  h1, h2, h3, h4, .score-num, details.section > summary { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: 0; line-height: 1.15; }
+  /* A ticket: scooped corners, the stub with the score torn along a dotted line, a notch at each end */
+  .card { border-radius: 13px; corner-shape: scoop; }
+  .score { position: relative; border-right: 2px dashed var(--control-border); }
+  .score::before, .score::after {
+    content: ''; position: absolute; right: -8px; inline-size: 14px; block-size: 7px; box-sizing: border-box;
+    background: var(--bg); border: 1px solid var(--border);
+  }
+  .score::before { top: -1px; border-top: 0; border-radius: 0 0 7px 7px; }
+  .score::after { bottom: -1px; border-bottom: 0; border-radius: 7px 7px 0 0; }
+  @media (max-width: 760px) {
+    .score { border-right: 0; border-bottom: 2px dashed var(--control-border); }
+    .score::before, .score::after { inline-size: 7px; block-size: 14px; top: auto; bottom: -8px; }
+    .score::before { left: -1px; right: auto; border: 1px solid var(--border); border-left: 0; border-radius: 0 7px 7px 0; }
+    .score::after { right: -1px; border: 1px solid var(--border); border-right: 0; border-radius: 7px 0 0 7px; }
+  }
+  /* The score on a flap of the departures board */
+  .score:not(.muted) .score-bar { display: none; }
+  .score:not(.muted) .score-num {
+    display: grid; place-items: center; box-sizing: border-box; min-inline-size: 50px; block-size: 46px; min-block-size: 46px; padding-inline: 6px; border-radius: 5px;
+    font-size: 2rem; font-weight: 700; color: #fff;
+    background: linear-gradient(light-dark(oklch(29% 0.014 258), oklch(15% 0.008 258)) 0 calc(50% - 1px), light-dark(oklch(10% 0.01 258), oklch(34% 0.012 258)) 0 calc(50% + 1px), light-dark(oklch(22% 0.012 258), oklch(10% 0.006 258)) 0) oklch(16% 0.01 258);
+  }
+  .score:is(.low, .suspicious) .score-num { color: oklch(78% 0.01 255); }
+  /* Narrow letters look smaller: a posting's title in the list a size up */
+  .cards .card-title { font-size: 1.3rem; line-height: 1.2; }
+  .quick-filter { border-radius: 6px; }
+}

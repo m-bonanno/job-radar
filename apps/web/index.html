@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="it">
+<!-- The first theme until lib/theme.ts reads the one kept on this device -->
+<html lang="it" data-theme="cartelline">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,9 +8,9 @@
     <!-- On a phone: an app with its name and icon (installable over HTTPS, see docs/install.md) -->
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <!-- The browser bar takes the header's colour (--header-bg); lib/theme.ts sets both when a theme is chosen -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f0f" />
+    <!-- The browser bar takes the header's colour (--header-bg), like the theme's lib/theme.ts sets as the page opens -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fefdff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201d29" />
     <title>Job Radar</title>
   </head>
   <body>
