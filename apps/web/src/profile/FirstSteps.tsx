@@ -212,10 +212,10 @@ function SourceStep({ status, go }: { status: Status | undefined; go: Go }) {
         : <p className="home-status bad">Nessuna fonte accesa: Job Radar non cerca annunci.</p>}
       <div>
         <Button variant="secondary" onClick={() => go('settings', 'fonti')}>
-          {on.length ? 'Altre fonti in Impostazioni → Fonti degli annunci' : 'Accendi una fonte in Impostazioni → Fonti degli annunci'}
+          {on.length ? 'Accendi altre fonti' : 'Accendi una fonte'}
         </Button>
       </div>
-      <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui.</small>
+      <small className="hint">Si apre Impostazioni → Fonti degli annunci. Lì, «Torna ai primi passi» in alto ti riporta qui.</small>
     </>
   );
 }
@@ -242,9 +242,9 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
       <>
         <p>Prima serve il bot di Job Radar: si crea una volta sola, in pochi minuti, seguendo i passi in Impostazioni.</p>
         <div>
-          <Button variant="secondary" onClick={() => go('settings', 'telegram')}>Crea il bot in Impostazioni → Telegram</Button>
+          <Button variant="secondary" onClick={() => go('settings', 'telegram')}>Crea il bot</Button>
         </div>
-        <small className="hint">In Impostazioni, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</small>
+        <small className="hint">Si apre Impostazioni → Telegram. Lì, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</small>
       </>
     );
   }

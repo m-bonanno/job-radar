@@ -105,12 +105,13 @@ describe('«Primi passi»', () => {
     let $ = await screen('source');
     assert.equal($('h2').text(), 'Dove cercare gli annunci');
     assert.equal($('.home-status.ok').text(), 'Accesa: freehire.');
-    assert.ok(buttons($, '.section').includes('Altre fonti in Impostazioni → Fonti degli annunci'));
+    assert.ok(buttons($, '.section').includes('Accendi altre fonti'));
+    assert.match($('.section').text(), /Si apre Impostazioni → Fonti degli annunci/, 'where the button goes');
     $ = await screen('source', { sources: ['freehire', 'jooble'] });
     assert.equal($('.home-status.ok').text(), 'Accese: freehire, Jooble.');
     $ = await screen('source', { sources: [], steps: setup({ source: false }) });
     assert.match($('.home-status.bad').text(), /Nessuna fonte accesa/);
-    assert.ok(buttons($, '.section').includes('Accendi una fonte in Impostazioni → Fonti degli annunci'));
+    assert.ok(buttons($, '.section').includes('Accendi una fonte'));
     assert.deepEqual(buttons($), ['Indietro', 'Salta per ora']);
   });
 
@@ -138,11 +139,20 @@ describe('«Primi passi»', () => {
     assert.equal($('h2').text(), 'Gli annunci sul telefono');
     assert.ok(buttons($, '.section').includes('Collega Telegram'));
     $ = await screen('telegram');
-    assert.ok(buttons($, '.section').includes('Crea il bot in Impostazioni → Telegram'));
+    assert.ok(buttons($, '.section').includes('Crea il bot'));
     $ = await screen('telegram', { manage: false, token: false });
     assert.match($.text(), /lo crea chi gestisce Job Radar/, 'a member asks whoever manages Job Radar');
     $ = await screen('telegram', { p: profile({ notify: { telegram: true, chatId: '123456' } as Profile['notify'] }), token: true });
     assert.match($('.home-status.ok').text(), /^Collegato/);
+  });
+});
+
+describe('the buttons of the guide', () => {
+  it('stay short: ViraUI\'s never wrap, and a long one pushes «Chiudi» off a phone\'s screen', async () => {
+    for (const { id } of firstSteps(true)) {
+      const $ = await screen(id, { sources: [] });
+      for (const label of $('button[data-variant]').map((_, b) => $(b).text()).get()) assert.ok(label.length <= 28, `${id}: «${label}»`);
+    }
   });
 });
 

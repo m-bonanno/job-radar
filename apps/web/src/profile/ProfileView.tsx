@@ -265,7 +265,7 @@ export function ProfileView(props: {
                 </div>
               </div>
             )}
-            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="Scrivi un lavoro, es. segreteria"
+            <TermsPicker terms={t.queries} label={`Ricerche per ${t.label}`} placeholder="es. segreteria"
               suggestions={suggestionsFor(t.queries, goodTitles.filter((g) => g.track === t.id).map((g) => g.title))} taken={draft.tracks.flatMap((x, j) => (j === i ? [] : x.queries))}
               limit={LIMITS.queries} onChange={(queries) => setTrack(i, { queries })} />
           </div>
@@ -339,7 +339,7 @@ export function ProfileView(props: {
               (es. «sviluppat*», «developer», «engineer»). Vuoto: nessun filtro.
             </small>
             <TermsPicker terms={draft.exclude.titleMustHave ?? []} label="Parole che il titolo deve contenere"
-              placeholder="Aggiungi una parola…" limit={LIMITS.excludeWords}
+              placeholder="Una parola" limit={LIMITS.excludeWords}
               onChange={(titleMustHave) => set('exclude', { ...draft.exclude, titleMustHave })} />
           </div>
           <div className="field">
@@ -348,7 +348,7 @@ export function ProfileView(props: {
               Guarda solo il titolo, non il testo (es. «senior», «lead», «java*»). Vuoto: nessun filtro.
             </small>
             <TermsPicker terms={draft.exclude.titleWords ?? []} label="Parole da escludere nel titolo"
-              placeholder="Aggiungi una parola…" limit={LIMITS.excludeWords}
+              placeholder="Una parola" limit={LIMITS.excludeWords}
               onChange={(titleWords) => set('exclude', { ...draft.exclude, titleWords })} />
           </div>
         </div>

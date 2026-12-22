@@ -516,7 +516,7 @@ export function SettingsView(props: {
               amministratore, poi sceglilo qui sotto. Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
             </p>
             <SecretField label="Canale" ending="o" remove={REMOVE.channel} value={chats?.find((c) => c.current)?.title}
-              inputs={[{ label: 'ID del canale', placeholder: '-1001234567890 oppure @nomecanale', source: telegram.chatId, secret: false }]}
+              inputs={[{ label: 'ID del canale', placeholder: '@nomecanale o -100…', source: telegram.chatId, secret: false }]}
               hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
               onSave={async ([id]) => {
                 await update({ telegramChatId: id });

@@ -62,7 +62,7 @@ export function NewProfile(props: { first: boolean; manage: boolean; onCreated: 
         <div className="field" ref={jobsBox}>
           <span>Che lavori cerchi?</span>
           <small className="hint">Tocca un suggerimento o scrivi un lavoro e premi Invio. Ogni parola è una ricerca in più.</small>
-          <TermsPicker terms={queries} onChange={setQueries} limit={LIMITS.queries} label="Lavori da cercare" placeholder="Scrivi un lavoro, es. segreteria"
+          <TermsPicker terms={queries} onChange={setQueries} limit={LIMITS.queries} label="Lavori da cercare" placeholder="es. segreteria"
             suggestions={relatedGroups(queries).map(({ group, related }) => ({ heading: group.area, words: group.words, related }))} />
         </div>
         <div className="add-row">

@@ -19,6 +19,8 @@
   [class*='viraui__textfield']:not([data-invalid], [data-disabled]) { --vui-textfield-control-group-border-color: var(--control-border); }
   [role='switch'][class*='viraui__']:not([data-checked], [data-disabled]) { --vui-switch-track-background: var(--control-border); }
   [class*='viraui__']::placeholder { color: var(--placeholder); opacity: 1; }
+  /* Too long for its field on some screen, it ends in «…» rather than in half a letter */
+  input[class*='viraui__']:placeholder-shown { text-overflow: ellipsis; }
   /* A field's label in line with the text around it */
   [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
   /* Options apart enough for a finger: ViraUI trims the space over and under their text */
