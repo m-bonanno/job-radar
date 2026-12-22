@@ -433,8 +433,8 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
   };
 }
 
-/** «CCNL del settore», «contratto nazionale vigente»: words around a name that isn't there */
-const GENERIC_CCNL = /^(?:(?:c\.?c\.?n\.?l|contratto|collettivo|nazionale|di|del|della|lavoro|categoria|settore|riferimento|vigente|applicato|applicabile|previsto|in|vigore)[\s.]*)+$/i;
+/** «CCNL del settore», «contratto nazionale vigente», the AI's «non specificato»: no contract's name in them */
+const GENERIC_CCNL = /^(?:(?:c\.?c\.?n\.?l|contratto|collettivo|nazionale|di|del|della|lavoro|categoria|settore|riferimento|vigente|applicato|applicabile|previsto|in|vigore|non \w+(?:t[oe]|bile)|nessuno|sconosciuto|da definire)[\s.]*)+$/i;
 
 /**
  * «Cosa deve darti il contratto» in «Preparati al colloquio» (#268): the CCNL's minimum for the job, as lines to read
