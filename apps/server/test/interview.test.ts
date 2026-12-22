@@ -87,6 +87,12 @@ describe('preparati al colloquio', () => {
     assert.match(usual[0]!, /probabilmente Commercio, quello usato di solito per segretario\/a/);
     assert.match(usual[1]!, /4° livello, quello usato di solito/);
     assert.match(usual[2]!, /per 20 ore a settimana/);
+    // A CCNL Job Radar has no tables for: named, never swapped for the role's usual one
+    const unknown = contractLines({ salary: null, roles: ['Segretario/a'], facts: { ccnl: 'AGIDAE', level: '4' } as never });
+    assert.match(unknown[0]!, /nomina il contratto «AGIDAE», ma Job Radar non ha le sue tabelle/);
+    assert.ok(!unknown.some((l) => /Commercio|€/.test(l)));
+    const generic = contractLines({ salary: null, roles: ['Segretario/a'], facts: { ccnl: 'CCNL di categoria' } as never });
+    assert.match(generic[0]!, /probabilmente Commercio/);
     assert.match(contractLines({ salary: null, roles: [], facts: null })[0]!, /non dice il contratto nazionale/);
     assert.match(contractLines({ salary: null, roles: [], facts: { contract: 'stage' } as never })[0]!, /È uno stage/);
   });
