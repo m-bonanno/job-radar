@@ -434,6 +434,12 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
   };
 }
 
+/** Words that name no contract by themselves: «CCNL del settore», «contratto nazionale vigente», the AI's «non specificato» */
+const GENERIC_CCNL = new Set(['ccnl', 'contratto', 'collettivo', 'nazionale', 'di', 'del', 'della', 'lavoro', 'categoria', 'settore',
+  'riferimento', 'vigente', 'in', 'vigore', 'applicato', 'applicabile', 'previsto', 'non', 'specificato', 'indicato', 'precisato',
+  'dichiarato', 'menzionato', 'definito', 'presente', 'disponibile', 'nessuno', 'sconosciuto', 'da', 'definire']);
+const namesCcnl = (ccnl: string) => ccnl.toLowerCase().replace(/\./g, '').trim().split(/\s+/).some((word) => !GENERIC_CCNL.has(word));
+
 /**
  * «Cosa deve darti il contratto» in «Preparati al colloquio» (#268): the CCNL's minimum for the job, as lines to read
  * before the interview. The agreement the posting names, else the one usual for its role (said so); the level it
@@ -449,9 +455,11 @@ export function contractLines(job: PayInput): string[] {
   }
   const stated = ccnlOf(facts?.ccnl);
   const role = stated ? job.roles.find((r) => stated.roles[r]) : job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
-  const table = stated ?? (role ? CCNL.find((c) => c.default && c.roles[role]) : undefined);
+  // One without its tables here («AGIDAE») is never swapped for the role's usual one; «CCNL di categoria» names none
+  const other = !stated && facts?.ccnl && namesCcnl(facts.ccnl) ? facts.ccnl : null;
+  const table = stated ?? (role && !other ? CCNL.find((c) => c.default && c.roles[role]) : undefined);
   if (!table) {
-    const named = facts?.ccnl ? `L'annuncio nomina il contratto «${facts.ccnl}», ma Job Radar non ha le sue tabelle: ` : 'L\'annuncio non dice il contratto nazionale (CCNL): ';
+    const named = other ? `L'annuncio nomina il contratto «${other}», ma Job Radar non ha le sue tabelle: ` : 'L\'annuncio non dice il contratto nazionale (CCNL): ';
     return [`${named}chiedi quale applicano e a quale livello, e controlla la paga minima di quel livello.`, law, ask];
   }
   const step = currentStep(table);

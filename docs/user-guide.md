@@ -372,8 +372,9 @@ questions they will likely ask with a note on how to answer from the CV, and 2-3
 the profile's AI («Scrivi le domande con l'AI»: nothing the CV doesn't say; kept with the job); what the contract
 must give: the CCNL and level the posting names, else the usual ones for the role (said so), the minimum pay for the
 hours, net and how many months, the tables' date, what the law gives everyone (4 weeks of paid holidays, at most 40
-hours a week) and what to ask. Without any AI the page has everything but the questions. «Stampa» prints the sheet
-alone; «Manda su Telegram» sends it to the profile's chat (where its alerts go).
+hours a week) and what to ask. A CCNL the posting names and Job Radar has no tables for is only named: no minimum pay,
+since the usual contract's would be another job's. Without any AI the page has everything but the questions. «Stampa»
+prints the sheet alone; «Manda su Telegram» sends it to the profile's chat (where its alerts go).
 
 Leaving a section or switching profile with edits not
 saved yet (the profile, a letter) asks in a small window of the page: «Sì, esci senza salvare» or «Resta».
