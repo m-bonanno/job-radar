@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { AuthState, Household, Person, PersonDetail, Profile } from '../../../shared/types.ts';
 
@@ -14,6 +16,7 @@ globalThis.fetch = (async (url: unknown) => {
   throw new Error(`no network in tests: ${String(url)}`);
 }) as typeof fetch;
 
+const { config } = await import('../src/config.ts');
 const db = await import('../src/db.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -216,6 +219,27 @@ describe('people and what they may do', () => {
     assert.equal(moved.statusCode, 200);
     const { people } = (await call('GET', '/api/users', { cookie: adminCookie })).json<Household>();
     assert.ok(people.find((p) => p.id === admin.id)!.profileIds.includes(id));
+  });
+
+  it('keeps on a profile only the CVs it already has: another person\'s file can\'t be named in it', async () => {
+    const own = 'cv/aaa000000002/mio.txt';
+    const theirs = 'cv/aaa000000001/altrui.txt';
+    for (const file of [own, theirs]) {
+      mkdirSync(dirname(resolve(config.privateDir, file)), { recursive: true });
+      writeFileSync(resolve(config.privateDir, file), 'Ha la patente B e il diploma.');
+    }
+    const mine = profile('aaa000000002');
+    db.setOwner(mine.id, member.id);
+    const put = (cvFiles: string[]) => call('PUT', `/api/profiles/${mine.id}`, { body: { ...mine, cvFiles }, cookie: memberCookie });
+    const found = async () => (await call('GET', `/api/profiles/${mine.id}/has-from-cv`, { cookie: memberCookie })).json<{ found: string[] }>().found;
+
+    assert.deepEqual((await put([theirs])).json<Profile>().cvFiles, []);
+    assert.deepEqual(await found(), []);
+    // Its own stay, and can be taken off
+    saveProfile({ ...mine, cvFiles: [own] });
+    assert.deepEqual((await put([own, theirs])).json<Profile>().cvFiles, [own]);
+    assert.notDeepEqual(await found(), []);
+    assert.deepEqual((await put([])).json<Profile>().cvFiles, []);
   });
 
   it('puts a profile back on the AI on this computer when it changes hands, not when it stays', async () => {
