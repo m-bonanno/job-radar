@@ -55,7 +55,7 @@ mkdirSync(out, { recursive: true });
 for (const name of [FILE, PDF_WORKER, 'web', 'licenses.txt', 'LICENSE']) rmSync(join(out, name), { recursive: true, force: true });
 
 /** One source file and everything it imports, in one file of `out` */
-const bundle = (entry: string, file: string, top?: string) => build({
+const bundle = (entry: string, file: string, top?: string, external?: string[]) => build({
   configFile: false,
   root: ROOT,
   // The repository's .env holds keys: the build has no use for them
@@ -69,6 +69,7 @@ const bundle = (entry: string, file: string, top?: string) => build({
     target: 'node24',
     minify: false,
     rolldownOptions: {
+      ...(external && { external }),
       output: { format: 'es', entryFileNames: file, codeSplitting: false, ...(top && { banner: top }) },
     },
   },
@@ -77,7 +78,9 @@ const bundle = (entry: string, file: string, top?: string) => build({
 });
 const results = [
   await bundle('apps/server/src/index.ts', FILE, banner),
-  await bundle('apps/server/src/pdfWorker.ts', PDF_WORKER, `// Job Radar ${v}: the server's PDF reader (pdf.js), started by ${FILE}.`),
+  await bundle('apps/server/src/pdfWorker.ts', PDF_WORKER, `// Job Radar ${v}: the server's PDF reader (pdf.js), started by ${FILE}.`,
+    // unpdf's decoder of JPEG 2000, 1.5 MB: a CV's portrait in that format is skipped (pdfWorker.ts)
+    ['#pdfjs-decoders']),
 ];
 
 // The packages that ended up in the files, from the modules they were made of: their licences beside them

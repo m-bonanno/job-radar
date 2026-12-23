@@ -4,7 +4,7 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { personName, pinInput } from '../../../../shared/rules.ts';
 import type { UserRole } from '../../../../shared/types.ts';
 import { fromThisComputer, guessLock, passwordMatches, rightGuess, tooManyGuesses, wrongGuess } from '../access.ts';
-import { authState, hashPin, pinMatches, sessionKey, signedIn, startSession, stopSession } from '../auth.ts';
+import { authState, hashPin, peopleToPick, pinMatches, sessionKey, signedIn, startSession, stopSession } from '../auth.ts';
 import { config } from '../config.ts';
 import {
   addPerson, adoptOrphanProfiles, clearProfileAi, endSessionsOf, nameTaken, ownerOf, people, peopleCount, peopleWithProfiles, person,
@@ -38,7 +38,7 @@ export function authRoutes(app: FastifyInstance): void {
   app.post<ServerRoute<'POST /api/auth/people'>>('/api/auth/people', async (req, reply) => {
     const off = offUnlessHousehold(reply);
     if (off) return off;
-    if (fromThisComputer(req)) return people();
+    if (fromThisComputer(req)) return peopleToPick();
     const locked = guessLock(req);
     if (locked) return tooManyGuesses(reply, locked);
     if (typeof req.body?.password !== 'string' || !passwordMatches(req.body.password)) {
@@ -68,7 +68,7 @@ export function authRoutes(app: FastifyInstance): void {
     // The household's password alone would open Impostazioni to everyone who knows it
     if (!here && who.role === 'admin' && hash === null) {
       return reply.code(403).send({
-        error: 'Chi gestisce Job Radar entra da un altro dispositivo solo con un PIN: mettilo prima da questo computer (il tuo nome in alto → «Metti un PIN»).',
+        error: 'Chi gestisce Job Radar entra da un altro dispositivo solo con un PIN: mettilo prima da questo computer (il tuo nome in alto → «PIN»).',
       });
     }
     if (hash !== null && (typeof req.body?.pin !== 'string' || !(await pinMatches(req.body.pin, hash)))) {

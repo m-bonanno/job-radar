@@ -92,6 +92,7 @@ export function forgetProfileRows(target: DatabaseSync, profileId: string): void
   if (has('profiles')) target.prepare('DELETE FROM profiles WHERE id = ?').run(profileId);
   if (has('cv_files')) target.prepare('DELETE FROM cv_files WHERE profile_id = ?').run(profileId);
   if (has('cv_docs')) target.prepare('DELETE FROM cv_docs WHERE profile_id = ?').run(profileId);
+  if (has('profile_photos')) target.prepare('DELETE FROM profile_photos WHERE profile_id = ?').run(profileId);
   // The sealed key of the AI on the internet, the calls counted for the profile, and its leave to use the household's key
   if (has('profile_ai')) target.prepare('DELETE FROM profile_ai WHERE profile_id = ?').run(profileId);
   if (has('ai_usage')) target.prepare('DELETE FROM ai_usage WHERE profile_id = ?').run(profileId);

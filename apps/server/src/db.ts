@@ -2,8 +2,8 @@
 // copies (connection.ts, backups.ts), the schema's numbered steps (migrations.ts), postings (jobs.ts), whether
 // they are still open (expiry.ts), a job for a profile (matches.ts) and as the UI shows it (matchView.ts),
 // employers (companies.ts), places (places.ts), workplaces (workplace.ts), source runs (sources.ts), counts
-// (stats.ts), settings (settings.ts), the profiles and their CVs' text (profiles.ts), ratings and what the AI
-// learned from them (ratings.ts), the bell's rows (notifications.ts), the «Posizione sbagliata?» reports (placeReports.ts) and the daily clean-up
+// (stats.ts), settings (settings.ts), the profiles and their CVs' text (profiles.ts), their photos
+// (photos.ts), ratings and what the AI learned from them (ratings.ts), the bell's rows (notifications.ts), the «Posizione sbagliata?» reports (placeReports.ts) and the daily clean-up
 // (prune.ts). Everything is imported from here.
 
 export { normalize } from './text.ts';
@@ -17,6 +17,7 @@ export * from './db/jobs.ts';
 export * from './db/matches.ts';
 export * from './db/matchView.ts';
 export * from './db/notifications.ts';
+export * from './db/photos.ts';
 export * from './db/placeReports.ts';
 export * from './db/places.ts';
 export * from './db/profiles.ts';

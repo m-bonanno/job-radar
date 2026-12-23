@@ -710,6 +710,21 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 30,
+    name: 'a photo for a profile',
+    up: (db) => {
+      // #337: one per profile, a square JPEG of at most 512 points without the file's hidden data (photo.ts); deleted
+      // with the profile (forgetProfileRows)
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS profile_photos (
+          profile_id TEXT PRIMARY KEY,
+          jpeg       BLOB NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

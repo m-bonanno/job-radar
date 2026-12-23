@@ -1,10 +1,10 @@
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_DAYS } from '../../../shared/rules.ts';
-import type { AuthState, Person } from '../../../shared/types.ts';
+import type { AuthState, Me, Person, PersonToPick } from '../../../shared/types.ts';
 import { fromThisComputer } from './access.ts';
 import { config } from './config.ts';
-import { addSession, endSession, people, peopleCount, renewSession, sessionOf } from './db.ts';
+import { addSession, endSession, firstProfileOf, people, peopleCount, photoOf, renewSession, sessionOf } from './db.ts';
 
 // Signing in, with AUTH_MODE=household: each person of the home taps their name («Chi sei?») and, if they set one,
 // types a PIN. A device then stays signed in by a session cookie (SESSION_DAYS since last used). From another device
@@ -129,6 +129,18 @@ export function sessionKey(req: FastifyRequest): string | undefined {
 
 // ---- what the sign-in screen needs --------------------------------------------------------------------
 
+/** The person with their first profile and its photo */
+function meOf(who: Person): Me {
+  const profileId = firstProfileOf(who.id);
+  return { ...who, profileId, photo: profileId && photoOf(profileId) };
+}
+
+/** «Chi sei?» with the photos (#337): for this computer only, as that page is seen before any PIN */
+export const peopleToPick = (): PersonToPick[] => people().map((who) => {
+  const { photo } = meOf(who);
+  return photo ? { ...who, photo } : who;
+});
+
 /** The sign-in screen's state for this request, `user` being who is signed in on it (undefined: nobody) */
 export function authState(req: FastifyRequest, user: Person | undefined): AuthState {
   const thisComputer = fromThisComputer(req);
@@ -138,10 +150,10 @@ export function authState(req: FastifyRequest, user: Person | undefined): AuthSt
   const nobody = peopleCount() === 0;
   return {
     mode: 'household',
-    user: user ?? null,
+    user: user ? meOf(user) : null,
     door: !thisComputer && !user,
     firstRun: nobody,
     thisComputer,
-    people: thisComputer && !user && !nobody ? people() : null,
+    people: thisComputer && !user && !nobody ? peopleToPick() : null,
   };
 }

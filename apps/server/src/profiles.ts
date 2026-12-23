@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { config } from './config.ts';
 import { cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
 import { REQUIREMENT_IDS, type Requirement } from '../../../shared/requirements.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, POSTING_LANGUAGES, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
-import type { Commute, HomePrecision, PostingLanguage, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
+import type { Commute, CvPicture, HomePrecision, PostingLanguage, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
-import { PDF_UNREADABLE, pdfText } from './pdf.ts';
+import { PDF_UNREADABLE, pdfPictures, pdfText } from './pdf.ts';
 import { escapeRegex, normalize } from './text.ts';
 
 // Profiles already reported as broken (by id and last change): logged once, not on every read
@@ -92,14 +92,22 @@ export function createProfile(body: unknown): Profile | string {
   return profile;
 }
 
+const MAX_CV_PICTURES = 3;
+
 /** CVs uploaded from the UI go to private/cv/<profile id>/ */
 const cvDir = (profileId: string) => resolve(config.privateDir, 'cv', profileId);
 
-/** A CV's text, read from its file (pdf.ts for a PDF); nothing for a missing file or a path outside private/ */
-export async function cvTextFromFile(file: string): Promise<string | undefined> {
+/** Where a CV is; nothing for a missing file or a path outside private/ */
+function cvPath(file: string): string | undefined {
   const path = resolve(config.privateDir, file);
   const rel = relative(config.privateDir, path);
-  if (!rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(path)) return undefined;
+  return !rel || rel.startsWith('..') || isAbsolute(rel) || !existsSync(path) ? undefined : path;
+}
+
+/** A CV's text, read from its file (pdf.ts for a PDF); nothing for a missing file or a path outside private/ */
+export async function cvTextFromFile(file: string): Promise<string | undefined> {
+  const path = cvPath(file);
+  if (!path) return undefined;
   return path.endsWith('.pdf') ? pdfText(readFileSync(path)) : readFileSync(path, 'utf8');
 }
 
@@ -125,6 +133,31 @@ async function readCvFile(profileId: string, file: string): Promise<string | und
 export async function cvChars(profileId: string, file: string): Promise<number> {
   const text = await readCvFile(profileId, file);
   return text?.replace(/\s+/g, ' ').trim().length ?? 0;
+}
+
+/**
+ * The pictures of the profile's CVs that could be the person's photo (#337), at most three, one found in two files
+ * once. Only offered: nothing is kept. A CV that can't be read gives none, nor does one in another profile's folder (a
+ * list saved before the upload was the only way in could name it).
+ */
+export async function cvPictures(profile: Profile): Promise<CvPicture[]> {
+  const found = new Map<string, CvPicture>();
+  for (const file of profile.cvFiles) {
+    if (found.size >= MAX_CV_PICTURES) break;
+    const path = cvPath(file);
+    if (!path?.endsWith('.pdf')) continue;
+    const [area, folder, inside] = relative(config.privateDir, path).split(sep);
+    if (area === 'cv' && inside !== undefined && folder !== profile.id) continue;
+    try {
+      for (const { width, height, rgba } of await pdfPictures(readFileSync(path))) {
+        const picture = { width, height, rgba: Buffer.from(rgba).toString('base64') };
+        found.set(picture.rgba, picture);
+      }
+    } catch (err) {
+      logError(`[profiles] a CV's pictures couldn't be read: ${(err as Error).message}`);
+    }
+  }
+  return [...found.values()].slice(0, MAX_CV_PICTURES);
 }
 
 /** Store an uploaded PDF CV and add it to the profile. Returns the profile or an Italian error message. */

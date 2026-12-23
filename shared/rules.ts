@@ -841,6 +841,8 @@ export const PROFILE_LIMITS = {
 export const maxBirthYear = (now = new Date()) => now.getFullYear() - PROFILE_LIMITS.birthYear.minAge;
 /** An uploaded CV's size limit, bytes */
 export const CV_MAX_BYTES = PROFILE_LIMITS.cvMb * 1024 * 1024;
+/** A profile's photo (#337): the square JPEG the page draws and the server keeps, its side in points, and the file chosen, MB */
+export const PHOTO = { minSide: 64, maxSide: 512, maxBytes: 200 * 1024, fileMb: 15 } as const;
 /** Search radius around the profile's town, km (PROFILE_LIMITS.radiusKm, under its earlier names) */
 export const RADIUS_MIN = PROFILE_LIMITS.radiusKm.min;
 export const RADIUS_MAX = PROFILE_LIMITS.radiusKm.max;

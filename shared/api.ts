@@ -1,6 +1,6 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, CompanyRefreshPlan, CompanyRefreshScope,
-  CoverLetter, CvDoc, CvForJob, DesktopFolder, InterviewPrep, Household, NotificationList, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PlaceCheck, PlaceReportInput,
+  CoverLetter, CvDoc, CvForJob, CvPicture, DesktopFolder, InterviewPrep, Household, NotificationList, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PersonToPick, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
@@ -60,6 +60,11 @@ export interface ApiRoutes {
   'PUT /api/profiles/:id/cv-doc': { body: CvDoc; reply: { doc: CvDoc } };
   /** «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) */
   'POST /api/profiles/:id/cv-doc/from-cv': { reply: { doc: CvDoc } };
+  /** The profile's photo (a data: address); fromCv: with cv=1 and no photo, the pictures of its CVs that could be one */
+  'GET /api/profiles/:id/photo': { query: { cv?: '1' }; reply: { photo: string | null; fromCv: CvPicture[] } };
+  /** jpeg: base64 of a square JPEG (PHOTO in shared/rules.ts); it is kept without its hidden data */
+  'PUT /api/profiles/:id/photo': { body: { jpeg: string }; reply: { photo: string } };
+  'DELETE /api/profiles/:id/photo': { reply: { photo: null } };
   /** «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) */
   'GET /api/profiles/:id/ai': { reply: ProfileAi };
   /**
@@ -215,7 +220,7 @@ export interface ApiRoutes {
   /** Who is signed in, and what the sign-in screen asks */
   'GET /api/auth': { reply: AuthState };
   /** Another device: the household's password (UI_PASSWORD) gives the names to choose from */
-  'POST /api/auth/people': { body: { password: string }; reply: Person[] };
+  'POST /api/auth/people': { body: { password: string }; reply: PersonToPick[] };
   /** password: the household's, from another device; pin: the person's, if they have one. Sets the session cookie */
   'POST /api/auth/sign-in': { body: { userId: string; pin?: string; password?: string }; reply: AuthState };
   /** The first person, an admin, from this computer only: the profiles that exist become theirs */
