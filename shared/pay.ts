@@ -122,6 +122,14 @@ const CCNL: CcnlTable[] = [
 
 export const ccnlOf = (name: string | null | undefined) => (name ? CCNL.find((c) => c.match.test(name)) : undefined);
 
+/** Words that name no contract by themselves: «CCNL del settore», «contratto nazionale vigente», the AI's «non specificato» */
+const GENERIC_CCNL = new Set(['ccnl', 'contratto', 'collettivo', 'nazionale', 'di', 'del', 'della', 'lavoro', 'categoria', 'settore',
+  'riferimento', 'vigente', 'in', 'vigore', 'applicato', 'applicabile', 'previsto', 'non', 'specificato', 'indicato', 'precisato',
+  'dichiarato', 'menzionato', 'definito', 'presente', 'disponibile', 'nessuno', 'sconosciuto', 'da', 'definire']);
+const namesCcnl = (ccnl: string) => ccnl.toLowerCase().replace(/\./g, '').trim().split(/\s+/).some((word) => !GENERIC_CCNL.has(word));
+/** A contract the posting names that has no tables here («AGIDAE»): it is never swapped for the role's usual one */
+const withoutTables = (ccnl: string | null | undefined) => (ccnl && !ccnlOf(ccnl) && namesCcnl(ccnl) ? ccnl : null);
+
 /** "4° livello" -> "4", "3 super" -> "3S", "quadro" -> "Q", "D1" -> "D1"; also old numeric values */
 export function normalizeLevel(level: string | number | null | undefined): string | null {
   if (level === null || level === undefined) return null;
@@ -289,7 +297,7 @@ export function belowMinimum(job: PayInput): string | undefined {
   if (partTime && !hours && pay.period !== 'hour') return undefined;
 
   const stated = ccnlOf(facts?.ccnl);
-  if (!stated && facts?.ccnl) return undefined; // a contract we have no table for
+  if (withoutTables(facts?.ccnl)) return undefined;
   const role = stated ? undefined : job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
   const table = stated ?? (role ? CCNL.find((c) => c.default && c.roles[role]) : undefined);
   if (!table) return undefined;
@@ -375,8 +383,8 @@ export function payView(job: PayInput): PayView | null {
     level = statedLevel && stated.steps[0]!.levels[statedLevel] !== undefined
       ? statedLevel : job.roles.map((r) => stated.roles[r]).find(Boolean);
     why = level === statedLevel ? "indicato nell'annuncio" : `tipico per ${job.roles.find((r) => stated.roles[r] === level)?.toLowerCase()}`;
-  } else if (facts?.ccnl) {
-    return null; // a contract we have no table for
+  } else if (withoutTables(facts?.ccnl)) {
+    return null;
   } else {
     const role = job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
     table = role ? CCNL.find((c) => c.default && c.roles[role]) : undefined;
@@ -434,12 +442,6 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
   };
 }
 
-/** Words that name no contract by themselves: «CCNL del settore», «contratto nazionale vigente», the AI's «non specificato» */
-const GENERIC_CCNL = new Set(['ccnl', 'contratto', 'collettivo', 'nazionale', 'di', 'del', 'della', 'lavoro', 'categoria', 'settore',
-  'riferimento', 'vigente', 'in', 'vigore', 'applicato', 'applicabile', 'previsto', 'non', 'specificato', 'indicato', 'precisato',
-  'dichiarato', 'menzionato', 'definito', 'presente', 'disponibile', 'nessuno', 'sconosciuto', 'da', 'definire']);
-const namesCcnl = (ccnl: string) => ccnl.toLowerCase().replace(/\./g, '').trim().split(/\s+/).some((word) => !GENERIC_CCNL.has(word));
-
 /**
  * «Cosa deve darti il contratto» in «Preparati al colloquio» (#268): the CCNL's minimum for the job, as lines to read
  * before the interview. The agreement the posting names, else the one usual for its role (said so); the level it
@@ -455,8 +457,7 @@ export function contractLines(job: PayInput): string[] {
   }
   const stated = ccnlOf(facts?.ccnl);
   const role = stated ? job.roles.find((r) => stated.roles[r]) : job.roles.find((r) => CCNL.some((c) => c.default && c.roles[r]));
-  // One without its tables here («AGIDAE») is never swapped for the role's usual one; «CCNL di categoria» names none
-  const other = !stated && facts?.ccnl && namesCcnl(facts.ccnl) ? facts.ccnl : null;
+  const other = withoutTables(facts?.ccnl);
   const table = stated ?? (role && !other ? CCNL.find((c) => c.default && c.roles[role]) : undefined);
   if (!table) {
     const named = other ? `L'annuncio nomina il contratto «${other}», ma Job Radar non ha le sue tabelle: ` : 'L\'annuncio non dice il contratto nazionale (CCNL): ';

@@ -351,8 +351,8 @@ stars.
 - **Pay below the minimum** (#266): a written pay lower than the national agreement allows gets a red «sotto il
   minimo» on the card, and «Dettagli» writes out why: what the posting offers, the CCNL, its level and its minimum
   (scaled to the weekly hours), the tables' date, and a sentence on what a CCNL is. The CCNL and level are the
-  posting's; without a level, the lowest of that CCNL; without a CCNL, the one usual for the role, and then it says
-  «Probabilmente». So a doubt never flags: a figure not said to be gross is compared with the minimum's take-home,
+  posting's; without a level, the lowest of that CCNL; without a CCNL, or with words that name none such as «CCNL di
+  categoria», the one usual for the role, and then it says «Probabilmente». So a doubt never flags: a figure not said to be gross is compared with the minimum's take-home,
   a 3% margin covers rounding, and traineeships, apprenticeships, self-employment and a part-time without its hours
   are left out. A written pay below the profile's «Netto minimo» gets an amber «sotto il tuo minimo», with both
   figures in «Dettagli», and goes after the others in «Più adatti prima» (never hidden; the postings without a
