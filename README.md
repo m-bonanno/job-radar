@@ -42,6 +42,15 @@ postings reach you on Telegram, and the whole app opens [on your phone](docs/ins
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-dark.png"><img src="docs/screenshots/mobile.png" width="400" align="top" alt="The list of postings on a phone">
 </picture></a></p>
 
+## Then it shows how your pay grew
+
+Write what each job paid: «La mia carriera» draws it over time, beside prices and the Italian average. From then on, an
+open posting says how much more, or less, it would bring you in a month. What you write stays on your computer.
+
+<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/career.png"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/career-dark.png"><img src="docs/screenshots/career.png" width="100%" alt="La mia carriera: years of work, how much the pay grew and how much beyond prices, the pay over time as a chart, and the list of what each job paid">
+</picture></a></p>
+
 ## Designed with ViraUI
 
 Job Radar's interface is built on **[ViraUI](https://viraui.dev)**, the free design system by

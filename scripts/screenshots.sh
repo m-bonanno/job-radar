@@ -52,6 +52,8 @@ shots() {
   # Two of the parts that open under it, in a window tall enough for all of them
   shot "pay$s.png" "$APP&theme=$1#annunci/$OPEN" 960,2400 '.posting-body :has(> [role="heading"])' clip '' 'Tutti i dati'
   shot "letter$s.png" "$APP&theme=$1#annunci/$LETTER" 960,2400 '.posting-body :has(> [role="heading"]):has([aria-label^="Contatti"])' clip '' 'Candidatura: contatti'
+  # «La mia carriera», down to the end of its first chart
+  shot "career$s.png" "$APP&theme=$1#carriera" 1000,900 'main svg[role="img"]'
   shot "telegram$s.png" "file://$WORK/telegram.html?theme=$1" 390,860 '.post'
   shot "mobile$s.png" "$APP&theme=$1#annunci" 390,860 '.cards > li'
   # ViraUI's components, numbered as in the README («Designed with ViraUI»), in another theme and as far down as the
