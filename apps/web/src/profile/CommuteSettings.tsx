@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Fieldset, Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import type { Commute, Shift, Shifts, WeekdayPeriod } from '../api.ts';
 import { Choice } from '../components/Choice.tsx';
+import { Group, Row } from '../components/Section.tsx';
+import { Bullets } from '../components/Steps.tsx';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { commuteSummary, PERIOD_LABEL } from '../lib/profileForm.ts';
 import { Columns } from './Columns.tsx';
@@ -22,35 +24,26 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
   // Profiles saved before the weekend hours existed: same as on weekdays
   const weekend = commute.weekend ?? { fullTime: commute.fullTime, partTime: commute.partTime };
   return (
-    <div className="field commute-hours">
-      <span>Orari di lavoro per autobus e treni</span>
-      <small className="hint">
-        Servono a calcolare autobus e treni di ogni annuncio: aprendone uno, in «Come arrivare» li puoi anche
-        cambiare solo per quello.
-      </small>
+    <Group label="Orari di lavoro per autobus e treni"
+      description={'Servono a calcolare autobus e treni di ogni annuncio: aprendone uno, in «Come arrivare» li puoi anche cambiare solo per '
+        + 'quello.'}>
       {!open ? (
         <>
-          <ul className="commute-summary">{commuteSummary(commute).map((line) => <li key={line}>{line}</li>)}</ul>
-          <div><Button variant="secondary" ref={toggle} onClick={() => setOpen(true)}>Cambia</Button></div>
+          <Bullets items={commuteSummary(commute)} />
+          <Row><Button variant="secondary" ref={toggle} onClick={() => setOpen(true)}>Cambia</Button></Row>
         </>
       ) : (
-        <div className="stack">
+        <>
           <Choice ref={first} label="Orari degli autobus" value={commute.day} onChange={(day) => onChange({ ...commute, day })}
             options={(Object.keys(PERIOD_LABEL) as WeekdayPeriod[]).map((d) => [d, PERIOD_LABEL[d]])} />
           <Columns>
-            <div className="stack">
-              <h3>Lunedì–venerdì</h3>
-              <ShiftFields shifts={commute} onChange={(s) => onChange({ ...commute, ...s })} />
-            </div>
-            <div className="stack">
-              <h3>Sabato e domenica</h3>
-              <ShiftFields shifts={weekend} onChange={(s) => onChange({ ...commute, weekend: s })} />
-            </div>
+            <Group label="Lunedì–venerdì"><ShiftFields shifts={commute} onChange={(s) => onChange({ ...commute, ...s })} /></Group>
+            <Group label="Sabato e domenica"><ShiftFields shifts={weekend} onChange={(s) => onChange({ ...commute, weekend: s })} /></Group>
           </Columns>
-          <div><Button variant="flat" onClick={() => setOpen(false)}>Chiudi gli orari</Button></div>
-        </div>
+          <Row><Button variant="flat" onClick={() => setOpen(false)}>Chiudi gli orari</Button></Row>
+        </>
       )}
-    </div>
+    </Group>
   );
 }
 
@@ -61,12 +54,12 @@ function ShiftFields(props: { shifts: Shifts; onChange: (s: Shifts) => void }) {
     const set = (patch: Partial<Shift>) => onChange({ fullTime: shifts.fullTime, partTime: shifts.partTime, [key]: { ...s, ...patch } });
     // One group per kind of job: «Entrata» and «Uscita» are said with it (#166)
     return (
-      <Fieldset label={label}>
-        <div className="add-row">
-          <label className="time-field">Entrata <Textfield type="time" value={s.start} required onValueChange={(start) => set({ start })} /></label>
-          <label className="time-field">Uscita <Textfield type="time" value={s.end} required onValueChange={(end) => set({ end })} /></label>
-        </div>
-      </Fieldset>
+      <Group label={label}>
+        <Row columnGap="m">
+          <Textfield type="time" label="Entrata" value={s.start} required onValueChange={(start) => set({ start })} />
+          <Textfield type="time" label="Uscita" value={s.end} required onValueChange={(end) => set({ end })} />
+        </Row>
+      </Group>
     );
   };
   return (

@@ -79,7 +79,6 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .home-status { font-size: var(--fs-sm); color: var(--muted); }
 .home-status.ok::before { content: '✓ '; color: var(--good); }
 .home-status.bad { color: var(--bad); }
-.home-status.warn { display: block; color: var(--amber-text); }
 
 .stack { display: grid; gap: var(--s3); }
 
@@ -171,8 +170,6 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
   .dot { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
 
-/* A pill stays round */
-:is(.place, .suggestion, .reason-chip) { corner-shape: round; }
 /* ViraUI's corner on the app's own boxes (a rounder curve where the browser knows it) */
 :is(.card, .section, .detail-box, .banner, .page-note, .add-job,
-  .sign-in-card, .toast, .savebar) { corner-shape: var(--corner-shape); }
+  .sign-in-card, .toast) { corner-shape: var(--corner-shape); }

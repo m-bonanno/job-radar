@@ -46,8 +46,8 @@
     .nav-item .icon { box-sizing: content-box; padding: 3px 12px; margin-block: -1px; border-radius: 999px; }
     .nav-item[aria-current] .icon { background: var(--base-3); color: var(--base-7); }
   }
-  .quick-filter, .suggestion, .reason-chip { border-radius: 8px; }
-  .card, .section:not(.danger-zone) { border-color: transparent; }
+  .quick-filter, .reason-chip { border-radius: 8px; }
+  .card, .section { border-color: transparent; }
   /* The score in a tonal field, its bar the way Material draws progress now: a gap, then what is missing */
   .card > .score { margin: 8px 0 8px 8px; border: 0; border-radius: 16px; background: var(--field); }
   .card { grid-template-columns: 88px minmax(0, 1fr); --field: var(--field-low); --on-field: var(--on-low); }

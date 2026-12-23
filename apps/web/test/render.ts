@@ -34,6 +34,22 @@ export const folded = ($: CheerioAPI, title: string, within = 'body') => {
   return { button, panel: button.next('[hidden]') };
 };
 
+/** A field of the page (ViraUI's Textfield and Textarea) by its label: where one types, and what it explains */
+export const field = ($: CheerioAPI, label: string, within = 'body') => {
+  const name = $(within).find('label').filter((_, l) => $(l).text() === label);
+  return { input: $(`[id="${name.attr('for')}"]`), hint: name.nextAll('span').text() };
+};
+
+/** Controls under one name (components/Section.tsx, Group) */
+export const group = ($: CheerioAPI, label: string, within = 'body') =>
+  $(within).find('fieldset').filter((_, f) => $(f).children().first().children().first().text() === label);
+
+/** A box to tick (components/Check.tsx) by its name: the box, and all it says */
+export const tick = ($: CheerioAPI, name: string, within = 'body') => {
+  const box = $(within).find('[role=checkbox]').filter((_, b) => $(`[id="${$(b).attr('aria-labelledby')}"]`).text() === name);
+  return { box, on: box.attr('aria-checked') === 'true', text: box.closest('label').text() };
+};
+
 /** A menu of the page (ViraUI's Select, components/Choice.tsx) by its label or name: the button that opens it, and what it says */
 export const menu = ($: CheerioAPI, name: string) => {
   const button = $('[role=combobox]').filter((_, b) => $(b).attr('aria-label') === name || $(b).prev('label').text() === name);

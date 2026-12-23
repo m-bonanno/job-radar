@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from 'react';
-import { Button, Separator, Stack, Textfield } from '@viraui/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Separator, Slider, Stack, Textfield } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, DIGEST_NO_AI_MAX, isPrivateChat, QUIET_DAY_HOUR, RESEND_MAX, RESEND_SPACING_S, SILENCE_HINT } from '../../../../shared/rules.ts';
 import { api, type Profile, type TelegramChat } from '../api.ts';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { Group, Hint, Item, Row, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { channelInUse, SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
 import { Columns } from './Columns.tsx';
 import { Folded } from '../components/Folded.tsx';
@@ -67,14 +68,13 @@ export function TelegramSettings(props: {
   useEffect(() => {
     if (privateChat) setLink(undefined);
   }, [privateChat]);
-  // «Scollega» asks first, under it; once answered the focus goes back to it or, unlinked, to «Collega Telegram» that
-  // took its place (the same ref is on both: one of the two is on the page). A chat unlinked meanwhile (/stop) ends
-  // the question too
-  const [confirmUnlink, setConfirmUnlink] = useState(false);
-  const unlinkButton = useReturnFocus(confirmUnlink);
+  // «Scollega» asks first; unlinked, «Collega Telegram» takes its place, and the focus. A chat unlinked meanwhile (/stop)
+  // ends the question too
+  const [asking, setAsking] = useState(false);
+  const linkButton = useRef<HTMLButtonElement>(null);
   const unlinking = useAction(8000);
   useEffect(() => {
-    if (!privateChat) setConfirmUnlink(false);
+    if (!privateChat) setAsking(false);
   }, [privateChat]);
   // Which postings go: only «Molto adatto», «Adatto» too, or a score picked on the slider
   const [picking, setPicking] = useState(scoreChoiceOf(notify.minScore) === 'custom');
@@ -87,48 +87,38 @@ export function TelegramSettings(props: {
   return (
     <>
       {!hasToken && (manage ? (
-        <p className="muted">
+        <Hint>
           Telegram non è collegato: il bot si imposta in{' '}
           <PageLink tab="settings" section="telegram" go={go}>Impostazioni → Telegram</PageLink>.
-        </p>
+        </Hint>
       ) : (
-        <p className="muted">Telegram non è collegato: il bot di Job Radar lo imposta chi lo gestisce. Quando c&apos;è, la chat si collega qui.</p>
+        <Hint>Telegram non è collegato: il bot di Job Radar lo imposta chi lo gestisce. Quando c&apos;è, la chat si collega qui.</Hint>
       ))}
       {hasToken && (
-        <div className="field">
-          <span>Chat privata con il bot</span>
+        <Group label="Chat privata con il bot" description={privateChat ? 'Vale subito, senza «Salva». Si può anche scrivere /stop nella chat.'
+          : link ? undefined : 'Il modo più semplice: gli annunci arrivano in una chat con il bot, senza creare un canale.'}>
           {privateChat ? (
-            <>
-              <p>Gli avvisi arrivano nella chat privata con il bot di Job Radar, sul telefono.</p>
-              {confirmUnlink ? (
-                <div className="add-row confirm">
-                  <span>Scollegare la chat? Gli avvisi smettono subito di arrivare; per riaverli la colleghi di nuovo.</span>
-                  <Button variant="destructive" disabled={unlinking.busy} onClick={() => unlinking.run(async () => {
-                    await onUnlink();
-                    setConfirmUnlink(false);
-                    return 'Chat scollegata: gli avvisi non arrivano più.';
-                  })}>Sì, scollega</Button>
-                  <Button variant="flat" autoFocus onClick={() => setConfirmUnlink(false)}>Annulla</Button>
-                </div>
-              ) : (
-                <div><Button variant="secondary" ref={unlinkButton} onClick={() => setConfirmUnlink(true)}>Scollega</Button></div>
-              )}
-              <small className="hint">Vale subito, senza «Salva». Si può anche scrivere /stop nella chat.</small>
-            </>
+            <Item actions={<Button variant="secondary" onClick={() => setAsking(true)}>Scollega</Button>}>
+              <Words>Gli avvisi arrivano nella chat privata con il bot di Job Radar, sul telefono.</Words>
+            </Item>
           ) : (
             <>
-              <div>
-                <Button variant="secondary" ref={unlinkButton} disabled={linking.busy} onClick={() => linking.run(async () => {
+              <Row>
+                <Button variant="secondary" ref={linkButton} disabled={linking.busy} onClick={() => linking.run(async () => {
                   setLink(await api.telegramLink(profileId));
                 })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</Button>
-              </div>
-              {link
-                ? <TelegramLink url={link.url} after="questa pagina si aggiorna da sola." />
-                : <small className="hint">Il modo più semplice: gli annunci arrivano in una chat con il bot, senza creare un canale.</small>}
+              </Row>
+              {link && <TelegramLink url={link.url} after="questa pagina si aggiorna da sola." />}
             </>
           )}
           <StatusText msg={linking.msg ?? unlinking.msg} />
-        </div>
+          <ConfirmDialog open={asking} title="Scollegare la chat?" text="Gli avvisi smettono subito di arrivare; per riaverli la colleghi di nuovo."
+            confirm="Sì, scollega" cancel="Annulla" back={linkButton} onCancel={() => setAsking(false)}
+            onConfirm={() => void unlinking.run(async () => {
+              await onUnlink();
+              return 'Chat scollegata: gli avvisi non arrivano più.';
+            }).then(() => setAsking(false))} />
+        </Group>
       )}
       {hasToken && !privateChat && (
         // Rarer than the private chat
@@ -147,7 +137,7 @@ export function TelegramSettings(props: {
                 ['other', "Un altro canale (scrivi l'ID)"],
               ]} />
             {(typing || (notify.chatId && !known)) && (
-              <Textfield type="text" value={notify.chatId ?? ''} placeholder="@nomecanale o -100…" aria-label="ID del canale" fullWidth
+              <Textfield type="text" value={notify.chatId ?? ''} placeholder="@nomecanale o -100…" label="ID del canale" fullWidth
                 onValueChange={(v) => onChange({ ...notify, chatId: v.trim() || undefined })} />
             )}
           </Stack>
@@ -168,12 +158,9 @@ export function TelegramSettings(props: {
                     if (picked?.min !== undefined) onChange({ ...notify, minScore: picked.min });
                   }} />
                 {choice === 'custom' && (
-                  <label className="score-pick">
-                    <span>Punteggio <b>{scoreWords(notify.minScore)}</b></span>
-                    {/* Narrower than PROFILE_LIMITS.minScore on purpose: below 40 nearly every posting goes, above 95 nearly none */}
-                    <input type="range" min={40} max={95} step={5} value={notify.minScore}
-                      onChange={(e) => onChange({ ...notify, minScore: Number(e.target.value) })} />
-                  </label>
+                  // Narrower than PROFILE_LIMITS.minScore on purpose: below 40 nearly every posting goes, above 95 nearly none
+                  <Slider label="Punteggio" min={40} max={95} step={5} value={notify.minScore} renderValue={() => scoreWords(notify.minScore)}
+                    onValueChange={(score) => onChange({ ...notify, minScore: score as number })} />
                 )}
               </Stack>
             )}
@@ -186,57 +173,54 @@ export function TelegramSettings(props: {
                   ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
                   : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`} ${SILENCE_HINT}`} />
           </Columns>
-          <div className="field">
-            <Check checked={notify.brief ?? false} onCheckedChange={(on) => onChange({ ...notify, brief: on || undefined })}
-              label={noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"} />
-            {/* What goes through Telegram's servers, said under the choice that decides it */}
-            <small className="hint">
-              {noAi
-                ? notify.brief
-                  ? 'Su Telegram arrivano solo titolo, azienda, luogo, stipendio e link.'
-                  : 'I messaggi dicono anche quanto dista ogni annuncio da casa: passa dai server di Telegram.'
-                : notify.brief
-                  ? "Su Telegram arrivano solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
-                  : "I messaggi contengono anche i motivi dell'AI, che citano il nome e le esperienze del CV: passano dai server di Telegram."}
-            </small>
-          </div>
+          {/* What goes through Telegram's servers, said under the choice that decides it */}
+          <Check checked={notify.brief ?? false} onCheckedChange={(on) => onChange({ ...notify, brief: on || undefined })}
+            label={noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"}
+            description={noAi
+              ? notify.brief
+                ? 'Su Telegram arrivano solo titolo, azienda, luogo, stipendio e link.'
+                : 'I messaggi dicono anche quanto dista ogni annuncio da casa: passa dai server di Telegram.'
+              : notify.brief
+                ? "Su Telegram arrivano solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
+                : "I messaggi contengono anche i motivi dell'AI, che citano il nome e le esperienze del CV: passano dai server di Telegram."} />
           {notify.digestHour === undefined && !noAi && (
-            <p className="hint">
+            <Hint>
               Sotto ogni annuncio ci sono i pulsanti «Salva», «Non mi interessa» e «Ho inviato la candidatura»: Job Radar
               si aggiorna da solo (quando è acceso). Ti piace? Tocca le stelle: l&apos;AI impara dai tuoi voti.
-            </p>
+            </Hint>
           )}
-          {props.note && <p className="hint bad">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</p>}
+          {props.note && <Words color="var(--bad)">I pulsanti sotto i messaggi ora non funzionano: {props.note}.</Words>}
         </>
       )}
       {ready && (
         <Folded title="Prova e rinvia">
-          <div className="stack">
-            <div>
-              <Button variant="secondary" disabled={busy} onClick={() => run(async () => {
-                await api.testTelegram(profileId);
-                return 'Messaggio di prova inviato.';
-              })}>Invia messaggio di prova</Button>
-            </div>
-            {!noAi && <div className="add-row">
-              <span>Rinvia i migliori degli ultimi</span>
-              <Choice aria-label="Periodo" value={days} onChange={setDays} options={[[1, '1 giorno'], [3, '3 giorni'], [7, '7 giorni']]} minWidth="8rem" />
-              <Button variant="secondary" disabled={busy || dirty} aria-describedby={dirty ? resendWhy : undefined}
-                onClick={() => run(async () => {
-                  const { count, alreadyThere } = await api.resend(profileId, { days, limit: RESEND_MAX });
-                  const there = alreadyThere ? ` ${alreadyThere} già su Telegram, saltati.` : '';
-                  return count
-                    ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
-                    : `Niente da inviare negli ultimi ${days === 1 ? 'giorno' : `${days} giorni`}.${there}`;
-                })}>Rinvia</Button>
+          <Row>
+            <Button variant="secondary" disabled={busy} onClick={() => run(async () => {
+              await api.testTelegram(profileId);
+              return 'Messaggio di prova inviato.';
+            })}>Invia messaggio di prova</Button>
+          </Row>
+          {!noAi && (
+            <Stack rowGap="s">
+              <Row vAlign="safe end">
+                <Choice label="Rinvia i migliori degli ultimi" value={days} onChange={setDays} options={[[1, '1 giorno'], [3, '3 giorni'], [7, '7 giorni']]} minWidth="12rem" />
+                <Button variant="secondary" disabled={busy || dirty} aria-describedby={dirty ? resendWhy : undefined}
+                  onClick={() => run(async () => {
+                    const { count, alreadyThere } = await api.resend(profileId, { days, limit: RESEND_MAX });
+                    const there = alreadyThere ? ` ${alreadyThere} già su Telegram, saltati.` : '';
+                    return count
+                      ? `Invio di ${count} annunci in corso (uno ogni ${RESEND_SPACING_S} secondi).${there}`
+                      : `Niente da inviare negli ultimi ${days === 1 ? 'giorno' : `${days} giorni`}.${there}`;
+                  })}>Rinvia</Button>
+              </Row>
               {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
-              {dirty && <small className="hint" id={resendWhy}>Prima salva le modifiche del profilo.</small>}
-            </div>}
-            {!noAi && <p className="hint">
-              Annunci con punteggio da {notify.minScore} in su e non sospetti, che non sono già su Telegram (max {RESEND_MAX}).
-            </p>}
-            <StatusText msg={msg} />
-          </div>
+              {dirty && <Hint id={resendWhy}>Prima salva le modifiche del profilo.</Hint>}
+              <Hint>
+                Annunci con punteggio da {notify.minScore} in su e non sospetti, che non sono già su Telegram (max {RESEND_MAX}).
+              </Hint>
+            </Stack>
+          )}
+          <StatusText msg={msg} />
         </Folded>
       )}
 

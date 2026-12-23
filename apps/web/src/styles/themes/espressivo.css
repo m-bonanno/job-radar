@@ -42,7 +42,7 @@
   }
   /* One list: big corners at its ends, small ones between a posting and the next */
   .cards { gap: 4px; }
-  .card, .section:not(.danger-zone) { border-color: transparent; }
+  .card, .section { border-color: transparent; }
   .card { border-radius: 8px; grid-template-columns: 96px minmax(0, 1fr); }
   .cards > .card:first-child, .cards > :not(.card) + .card { border-start-start-radius: 28px; border-start-end-radius: 28px; }
   .cards > .card:last-child, .cards > .card:has(+ :not(.card)) { border-end-start-radius: 28px; border-end-end-radius: 28px; }

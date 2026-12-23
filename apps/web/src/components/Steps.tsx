@@ -1,16 +1,17 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Stack, Text } from '@viraui/react';
 import { CopyButton } from './CopyButton.tsx';
 import { Row } from './Section.tsx';
 
+const list = (tag: ReactElement, items: readonly ReactNode[]) => (
+  <Stack rowGap="s" render={<Text size="s" maxWidth="70ch" render={tag} />}>{items.map((item, i) => <li key={i}>{item}</li>)}</Stack>
+);
+
 /** What to do, one step after the other */
-export function Steps({ steps }: { steps: readonly ReactNode[] }) {
-  return (
-    <Stack rowGap="s" render={<Text size="s" maxWidth="70ch" render={<ol />} />}>
-      {steps.map((step, i) => <li key={i}>{step}</li>)}
-    </Stack>
-  );
-}
+export const Steps = ({ steps }: { steps: readonly ReactNode[] }) => list(<ol />, steps);
+
+/** Short things one under the other, each with its dot */
+export const Bullets = ({ items }: { items: readonly ReactNode[] }) => list(<ul />, items);
 
 /** Something to type as it is */
 export function Code({ children }: { children: string }) {

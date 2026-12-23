@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@viraui/react';
+import { Button, Stack, Text, ToggleTextButton } from '@viraui/react';
 import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
-import { Icon, ICON } from '../components/Icon.tsx';
-import { Columns } from './Columns.tsx';
 import { Folded } from '../components/Folded.tsx';
-import { TermsPicker } from './TermsPicker.tsx';
+import { Icon, ICON } from '../components/Icon.tsx';
+import { Group, Hint, Row } from '../components/Section.tsx';
+import { focusTarget, nextInList } from '../lib/a11y.ts';
+import { Columns } from './Columns.tsx';
+import { Suggestion, TermsPicker } from './TermsPicker.tsx';
 
 type Loc = Profile['location'];
 
@@ -38,7 +40,7 @@ export function AreaPicker(props: {
   const [showAll, setShowAll] = useState(false);
   // «Escludi una zona» opens the list (its field takes the focus); once shown it stays, even emptied
   const [excluding, setExcluding] = useState(blocked.length > 0);
-  const excludedBox = useRef<HTMLDivElement>(null);
+  const excludedBox = useRef<HTMLElement>(null);
   const openExcluded = () => {
     setExcluding(true);
     requestAnimationFrame(() => excludedBox.current?.querySelector<HTMLInputElement>('input')?.focus());
@@ -67,6 +69,13 @@ export function AreaPicker(props: {
     if (has(allowed, p)) onChange({ ...location, allowedPlaces: without(allowed, p) });
     else if (canAdd(p)) onChange({ ...location, allowedPlaces: [...allowed, p], blockedPlaces: without(blocked, p) });
   };
+  // A place accepted leaves the row, with its button: the focus goes to the next one
+  const seenBox = useRef<HTMLElement>(null);
+  const accept = (p: string) => {
+    const next = nextInList(seen, seen.filter((x) => x !== p), p);
+    toggle(p);
+    requestAnimationFrame(() => focusTarget(seenBox.current, 'suggestion', next)?.focus());
+  };
   const setOthers = (list: string[]) => {
     const kept = allowed.filter((p) => has(osmNames, p));
     const added = list.filter((p) => !has(kept, p));
@@ -84,62 +93,59 @@ export function AreaPicker(props: {
 
   const from = areas?.from === 'home' ? 'da casa' : `dal centro di ${areas?.town ?? ''}`;
   const group = (title: string, places: NearPlace[]) => visible(places).length > 0 && (
-    <div className="zone-group">
-      <h3>{title}</h3>
-      <div className="chips">
+    <Group label={title}>
+      <Row>
         {/* Excluded places are listed only under "Zone da escludere" */}
         {visible(places).map((p) => (
-          <button key={p.name} type="button" className="place" aria-pressed={has(allowed, p.name)}
-            disabled={!has(allowed, p.name) && !canAdd(p.name)} aria-label={`${p.name}, ${km(p.km)} ${from}`} onClick={() => toggle(p.name)}>
-            {p.name} <span className="place-km" aria-hidden="true">{km(p.km)}</span>
-          </button>
+          <ToggleTextButton key={p.name} size="s" radius="pill" variant="secondary" pressedVariant="primary" pressed={has(allowed, p.name)}
+            disabled={!has(allowed, p.name) && !canAdd(p.name)} aria-label={`${p.name}, ${km(p.km)} ${from}`} onPressedChange={() => toggle(p.name)}>
+            {p.name} <Text size="xs" aria-hidden="true">{km(p.km)}</Text>
+          </ToggleTextButton>
         ))}
-      </div>
-    </div>
+      </Row>
+    </Group>
   );
 
   return (
-    <div className="area">
-      <p className="hint">
+    <>
+      <Hint>
         Tocca le zone in cui va bene lavorare. Gli annunci fuori da queste zone vengono scartati.
         {areas && (areas.districts.length > 0 || areas.towns.length > 0) && ` I km sono in linea d'aria ${from}.`}
-      </p>
-      {areas === undefined && <p className="muted small">Cerco quartieri e paesi vicini a {town}…</p>}
-      {areas?.note && <p className="muted small">{areas.note}</p>}
+      </Hint>
+      {areas === undefined && <Hint>Cerco quartieri e paesi vicini a {town}…</Hint>}
+      {areas?.note && <Hint>{areas.note}</Hint>}
       {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
       {areas && group(`Paesi e frazioni vicini (entro ${radiusKm} km)`, areas.towns)}
       {(hidden > 0 || showAll) && (
-        <Button size="s" variant="secondary" onClick={() => setShowAll((s) => !s)}>
-          {showAll ? 'Mostra solo le zone principali' : `Mostra altre ${hidden} zone più piccole`}
-        </Button>
+        <Row>
+          <Button size="s" variant="secondary" onClick={() => setShowAll((s) => !s)}>
+            {showAll ? 'Mostra solo le zone principali' : `Mostra altre ${hidden} zone più piccole`}
+          </Button>
+        </Row>
       )}
       {seen.length > 0 && (
         <Folded title={`Mostra le zone trovate negli annunci (${seen.length})`}>
-          <div className="chips">
-            {seen.map((p) => (
-              <button key={p} type="button" className="place" aria-label={`Accetta ${p}`} disabled={!canAdd(p)}
-                onClick={() => toggle(p)}>+ {p}</button>
-            ))}
-          </div>
+          <Row ref={seenBox}>
+            {seen.map((p) => <Suggestion key={p} label={p} name={`Accetta ${p}`} disabled={!canAdd(p)} onAdd={() => accept(p)} />)}
+          </Row>
         </Folded>
       )}
       <Columns>
-        <div className="zone-group">
-          <h3>Altre zone accettate</h3>
+        <Group label="Altre zone accettate">
           <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Paese o quartiere"
             options={knownPlaces} limit={PLACES} elsewhere={allowed.length - others.length} />
-        </div>
+        </Group>
         {blocked.length > 0 || excluding ? (
-          <div className="zone-group" ref={excludedBox}>
-            <h3>Zone da escludere</h3>
-            <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
-              placeholder="Paese o quartiere" options={knownPlaces} limit={PLACES} />
-            <p className="hint">Scartate anche quando l&apos;annuncio dice solo «{town}» ma la descrizione le nomina.</p>
-          </div>
+          <Stack ref={excludedBox}>
+            <Group label="Zone da escludere" description={`Scartate anche quando l'annuncio dice solo «${town}» ma la descrizione le nomina.`}>
+              <TermsPicker excluded terms={blocked} onChange={setBlocked} label="Zone da escludere"
+                placeholder="Paese o quartiere" options={knownPlaces} limit={PLACES} />
+            </Group>
+          </Stack>
         ) : (
-          <div className="zone-add"><Button size="s" variant="secondary" addon={<Icon d={ICON.plus} />} onClick={openExcluded}>Escludi una zona</Button></div>
+          <Row><Button size="s" variant="secondary" addon={<Icon d={ICON.plus} />} onClick={openExcluded}>Escludi una zona</Button></Row>
         )}
       </Columns>
-    </div>
+    </>
   );
 }

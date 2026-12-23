@@ -12,12 +12,12 @@
 /* What the theme has no token for, on ViraUI's own variables */
 @layer viraui.overrides {
   /* 16px: under it, an iPhone zooms the page when a field is tapped */
-  input[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
-  /* The name of a type of work heads its card, in the body's letters whatever the theme's titles are */
-  .track-label input[class*='viraui__'] { font-weight: var(--fw-semibold); --vui-basic-input-font-size: 1.15rem; }
+  :is(input, textarea)[class*='viraui__'] { --vui-basic-input-font-size: 1rem; }
   /* The edge of a field and a switch that is off: 3:1 on the panel; and a readable placeholder */
   [class*='viraui__textfield']:not([data-invalid], [data-disabled]) { --vui-textfield-control-group-border-color: var(--control-border); }
   [class*='viraui__select-module__Select_']:not([data-invalid], [data-disabled]) { --vui-select-control-group-border-color: var(--control-border); }
+  [class*='viraui__autocomplete-module__Autocomplete_']:not([data-invalid], [data-disabled]) { --vui-autocomplete-control-group-border-color: var(--control-border); }
+  textarea[class*='viraui__']:not([data-invalid], [data-disabled]) { border-color: var(--control-border); }
   [role='switch'][class*='viraui__']:not([data-checked], [data-disabled]) { --vui-switch-track-background: var(--control-border); }
   [class*='viraui__']::placeholder { color: var(--placeholder); opacity: 1; }
   /* Too long for its field on some screen, it ends in «…» rather than in half a letter */
@@ -27,20 +27,18 @@
   @media (max-width: 19em) { [class*='viraui__button']:not(.nav-item) { white-space: normal; block-size: auto; max-block-size: none; } }
   /* A field's label in line with the text around it. A menu moves its label and its explanation in by half the corner of
      its box: the corner is given to the box alone */
-  [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
+  :is([class*='viraui__textfield'], [class*='viraui__textarea-module__Textarea_']) { --vui-field-label-padding-inline: 0px; }
   [class*='viraui__textfield-module__Description'] { --vui-textfield-control-group-border-radius: 0px; }
   [class*='viraui__select-module__Select_'] { --vui-select-control-group-border-radius: 0px; }
   [role='combobox'][class*='viraui__select'] { --vui-select-control-group-border-radius: var(--radius-m); }
   /* ViraUI's sheets are on layer 4 and what opens inside one (a menu's list, an explanation) on none, so behind it: on the
      same layer the last to open is on top */
   [data-side][role='presentation'] { z-index: 4; }
-  /* Options apart enough for a finger: ViraUI trims the space over and under their text */
-  [role='radiogroup'][class*='viraui__'] { row-gap: var(--space-m); }
   /* A finger again: a row of an open menu, the title of a folded part, and in Profilo the whole row of a choice */
   @media (pointer: coarse) {
     [role='option'][class*='viraui__select'] { display: grid; align-content: center; min-block-size: 44px; }
     [class*='viraui__disclosure-module__Trigger'] { min-block-size: 44px; }
-    .profile [class*='viraui__checkbox-module__Label'] { display: grid; align-content: center; min-block-size: 44px; }
+    .profile :is([class*='viraui__checkbox-module__Label'], [class*='viraui__radio-module__Radio_'] > label) { display: grid; align-content: center; min-block-size: 44px; }
   }
   /* Off is an empty box, not a grey one that reads as disabled */
   [role='checkbox'][class*='viraui__']:not([data-checked], [data-disabled]) {
@@ -149,7 +147,7 @@
   /* The reasons given stand for «Perché?», and end in dots where they don't fit */
   .rate-why { min-inline-size: 0; max-inline-size: 100%; }
   /* Under what it changes, as wide as its words */
-  :is(.area, .suggestions, .posting-part, .place-report, .workplace, .application, .home-point, .stack, .popover-body) > button { justify-self: start; }
+  :is(.posting-part, .place-report, .workplace, .application, .home-point, .stack, .popover-body) > button { justify-self: start; }
   /* A card's buttons, over the press on the card that opens the posting (jobs.css) */
   .cards .card-footer :is(a, button) { position: relative; z-index: 1; }
   /* What the keyboard reaches in the open posting stops clear of its buttons: on top of it beside the list, at the bottom of its sheet.
@@ -168,7 +166,6 @@
   .fs-head > [class*='viraui__linear-progress'] { flex: 1; }
   .fs-head output { font-family: inherit; }
   .gs-title { inline-size: auto; margin-inline-start: calc(-1 * var(--space-s)); }
-  .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
   /* A switch keeps its size, with a finger's room around it */
   [role='switch'][class*='viraui__'] { overflow: visible; }
   [role='switch'][class*='viraui__']::before { content: ''; position: absolute; inset: -10px 0; }
@@ -179,6 +176,12 @@
      header (base.css) */
   .section[id] { scroll-margin-block-start: var(--s1); }
   @media (max-width: 47.5em) { .section[id] { scroll-margin-block-start: var(--s4); } }
+  /* Profilo's bar at the bottom, over its index and every part (#248). With two questions on a phone held sideways it never
+     goes past the edges: what doesn't fit scrolls */
+  .savebar {
+    position: sticky; z-index: 3; bottom: calc(var(--s3) + var(--bottom-bar)); grid-column: -2;
+    max-block-size: calc(100dvh - var(--pinned) - var(--bottom-bar) - var(--s6) - var(--s3));
+  }
   /* A theme (components/ThemeField): all of its sample to click, and the chosen one framed */
   .theme-option { position: relative; }
   .theme-option:has([data-checked]) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -199,8 +202,6 @@
     }
     /* «Filtri» and «Aggiungi», half the row each */
     .toolbar-row > :not(.sort) { flex: 1; }
-    /* «Annulla le modifiche» and «Salva» in one row at 320px too: the bar covers less of the page */
-    .savebar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s3); }
   }
   /* The box over the list once only optional steps are left: the step's button under the title and «Nascondi» (start.css) */
   @media (max-width: 32.5em) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }

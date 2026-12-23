@@ -1,6 +1,7 @@
-import { ButtonLink } from '@viraui/react';
+import { ButtonLink, Stack, useBreakpoints } from '@viraui/react';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { QrCode } from '../components/QrCode.tsx';
+import { Hint, Row, Strong, Words } from '../components/Section.tsx';
 
 /**
  * The one-time link to the private chat with the bot (#159), in Profilo and in «Primi passi»: a QR code to scan
@@ -10,21 +11,22 @@ import { QrCode } from '../components/QrCode.tsx';
  */
 export function TelegramLink(props: { url: string; after: string; light?: boolean }) {
   const { url, after, light } = props;
+  const wide = useBreakpoints('small');
   return (
-    <div className="tg-link">
+    <Stack direction={wide ? 'row' : 'column'} columnGap="l" rowGap="m">
       <QrCode text={url} label="Codice QR del link alla chat con il bot di Job Radar" />
-      <div className="stack">
-        <p>
-          <strong>Con il telefono:</strong> inquadra il codice con la fotocamera e tocca il link che compare: si apre
+      <Stack rowGap="m" minWidth="0">
+        <Words>
+          <Strong>Con il telefono:</Strong> inquadra il codice con la fotocamera e tocca il link che compare: si apre
           Telegram, premi «Avvia».
-        </p>
-        <p><strong>Con Telegram su questo computer:</strong></p>
-        <div className="add-row">
+        </Words>
+        <Words><Strong>Con Telegram su questo computer:</Strong></Words>
+        <Row>
           <ButtonLink variant={light ? 'secondary' : 'primary'} href={url} target="_blank" rel="noreferrer">Apri Telegram e premi «Avvia»</ButtonLink>
           <CopyButton text={url} label="Copia il link" />
-        </div>
-        <small className="hint">Il link vale un&apos;ora e si usa una volta. Appena premi «Avvia», {after}</small>
-      </div>
-    </div>
+        </Row>
+        <Hint>Il link vale un&apos;ora e si usa una volta. Appena premi «Avvia», {after}</Hint>
+      </Stack>
+    </Stack>
   );
 }

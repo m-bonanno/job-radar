@@ -10,6 +10,7 @@ import {
   type ProfileTab,
 } from '../src/lib/profileTabs.ts';
 import type { Profile } from '../../../shared/types.ts';
+import { field } from './render.ts';
 
 // Profilo's index and its parts (lib/profileTabs.ts, components/PageIndex.tsx): how each part is going, every card in one
 // part, links that open the right one, and one form under all of them, rendered to HTML (tsx-loader.ts). Invented data only.
@@ -26,7 +27,7 @@ const profile = (p: Partial<Profile> = {}): Profile => ({
 /** The page as it is on a wide screen, or on a phone: the index and a part one at a time */
 async function render(tab?: ProfileTab, wide = true, saved = profile()) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { ProfileView } = await import('../src/profile/ProfileView.tsx');
   const none = () => undefined;
   return load(renderToStaticMarkup(createElement(ProfileView, {
@@ -40,23 +41,20 @@ describe('the parts of Profilo', () => {
     const parts = PROFILE_TABS.flatMap((t) => t.parts);
     assert.equal(new Set(parts).size, parts.length, 'a card in two parts');
     const $ = await render(FIRST_PROFILE_TAB);
-    const cards = $('.profile .section').toArray();
-    assert.equal(cards.length, parts.length);
-    for (const c of cards) assert.equal($(c).parents('.profile-panel').length, 1, $(c).find('h2').first().text());
-    for (const t of PROFILE_TABS) {
-      for (const part of t.parts) assert.equal($(`#${part}`).closest('.profile-panel').attr('data-tab'), t.id, part);
-    }
+    const cards = PROFILE_TABS.flatMap((t) => $(`[data-tab="${t.id}"] > div`).children().toArray());
+    assert.deepEqual(cards.map((c) => $(c).attr('id')), parts);
+    for (const c of $('.profile .section').toArray()) assert.ok(cards.includes(c), $(c).find('h2').first().text());
   });
 
   it('keep the whole form under the index: every part mounted with its fields, only the chosen one shown', async () => {
     const $ = await render('ai');
-    const panels = $('.profile-panel');
+    const panels = $('[data-tab]');
     assert.deepEqual(panels.toArray().map((p) => $(p).attr('data-tab')), PROFILE_TABS.map((t) => t.id));
     assert.deepEqual(panels.not('[hidden]').toArray().map((p) => $(p).attr('data-tab')), ['ai']);
     // What was typed in another part is still there (one draft, the fields not unmounted)
     assert.equal($('[data-tab="cerca"] textarea').text(), 'Note di prova');
-    assert.equal($('[data-tab="cerca"] .track-label input').attr('value'), 'Ufficio');
-    assert.equal($('[data-tab="chi-sei"] input[aria-label="Anno di nascita"]').length, 1);
+    assert.equal(field($, 'Tipo di lavoro', '[data-tab="cerca"]').input.attr('value'), 'Ufficio');
+    assert.equal(field($, 'Anno di nascita (facoltativo)', '[data-tab="chi-sei"]').input.length, 1);
     assert.equal($('[data-tab="chi-sei"] #persona input[autocomplete="given-name"]').attr('value'), 'Alex Prova');
     // No edits, nothing just saved: no bar at the bottom (it shows on every part when there is something to say)
     assert.equal($('.savebar').length, 0);
@@ -69,7 +67,7 @@ describe('the index of Profilo', () => {
     const links = $('nav.manage-index[aria-label="Profilo"] a').toArray();
     assert.deepEqual(links.map((l) => $(l).attr('href')), PROFILE_TABS.map((t) => `#profilo/${t.id}`));
     assert.deepEqual(links.filter((l) => $(l).attr('aria-current')).map((l) => $(l).attr('data-subject')), ['cerca']);
-    assert.equal($('.profile-panel:not([hidden])').attr('data-tab'), 'cerca');
+    assert.equal($('[data-tab]:not([hidden])').attr('data-tab'), 'cerca');
     assert.equal($('.manage-back').length, 0);
     // What is missing is told before opening anything
     assert.match($('[data-subject="chi-sei"]').text(), /^Chi sei\s*Manca il CV$/);
@@ -78,13 +76,13 @@ describe('the index of Profilo', () => {
   it('comes first on a phone, then one part at a time with the way back; what is typed stays in the hidden ones', async () => {
     const index = await render(undefined, false);
     assert.equal(index('nav.manage-index a').length, PROFILE_TABS.length);
-    assert.equal(index('.manage-index [aria-current], .manage-back, .profile-panel:not([hidden])').length, 0);
+    assert.equal(index('.manage-index [aria-current], .manage-back, [data-tab]:not([hidden])').length, 0);
     assert.equal(index('[data-tab="cerca"] textarea').text(), 'Note di prova');
     const part = await render('dove', false);
     assert.equal(part('nav.manage-index').length, 0);
     assert.equal(part('.manage-back').attr('href'), '#profilo');
     assert.equal(part('.manage-back').text(), 'Profilo');
-    assert.deepEqual(part('.profile-panel:not([hidden])').toArray().map((p) => part(p).attr('data-tab')), ['dove']);
+    assert.deepEqual(part('[data-tab]:not([hidden])').toArray().map((p) => part(p).attr('data-tab')), ['dove']);
   });
 });
 
@@ -166,7 +164,7 @@ describe('edits not saved yet', () => {
 
   it('keep «Salva» in reach over the index too, on a phone with no part open', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { PageIndex } = await import('../src/components/PageIndex.tsx');
     const $ = load(renderToStaticMarkup(createElement(PageIndex<ProfileTab>, {
       label: 'Profilo', hrefOf: profileHash, entries: PROFILE_TABS, shown: undefined, wide: false, known: true, onOpen: () => undefined,

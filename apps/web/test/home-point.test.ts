@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { canLocate, currentFix, locateError, savedText } from '../src/lib/homePoint.ts';
 import type { Profile } from '../../../shared/types.ts';
+import { folded } from './render.ts';
 
 // Placing the home's exact point: the device's position where the browser allows it, and what the page says after.
 // Invented coordinates only.
@@ -59,14 +60,14 @@ describe('the home point under the address', () => {
 
   it('warns when the lookup found only the street, and offers to correct the point, closed', async () => {
     const $ = await render({ address: 'Via Roma 1, Rho', lat: 45.53, lon: 9.04, precision: 'street' });
-    assert.match($('.home-status.warn').text(), /solo la via/);
-    assert.equal($('button').text(), 'Correggi il punto di casa');
-    assert.equal($('button').attr('aria-expanded'), 'false');
-    assert.equal($('input').length, 0);
+    assert.match($.text(), /solo la via/);
+    const correct = folded($, 'Correggi il punto di casa');
+    assert.equal(correct.button.attr('aria-expanded'), 'false');
+    assert.equal(correct.panel.find('input').length, 1);
   });
 
   it('says nothing more once the person placed the point', async () => {
     const $ = await render({ address: 'Via Roma 1, Rho', lat: 45.53, lon: 9.04, pinned: true });
-    assert.equal($('.home-status.warn').length, 0);
+    assert.doesNotMatch($.text(), /solo la via/);
   });
 });

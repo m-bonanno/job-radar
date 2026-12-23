@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Button } from '@viraui/react';
+import { Button, Stack, Surface, Text } from '@viraui/react';
 import { CV_MAX_BYTES, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { Hint, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { focusTarget, nextInList } from '../lib/a11y.ts';
@@ -25,7 +26,7 @@ function readBase64(file: File): Promise<string> {
 export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => void; first?: boolean }) {
   const { profile, onChange, first } = props;
   const input = useRef<HTMLInputElement>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const action = useAction(12000);
   // A CV removed takes its button with it: the focus goes to the next CV's, else the one before, else «Aggiungi»
@@ -56,23 +57,23 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
   });
 
   return (
-    <div className="stack" ref={box}>
+    <Stack rowGap="m" ref={box}>
       {profile.cvFiles.length === 0 ? (
-        <p className="muted">Nessun CV. Senza CV l'AI giudica solo dalle preferenze scritte nel profilo.</p>
+        <Hint>Nessun CV. Senza CV l&apos;AI giudica solo dalle preferenze scritte nel profilo.</Hint>
       ) : (
-        <ul className="cv-list">
-          {profile.cvFiles.map((f) => (
-            <li key={f}>
-              <span className="cv-name">{f.split('/').pop()}</span>
-              <Button variant="flat" addon={<Icon d={ICON.x} />} disabled={action.busy} onClick={() => remove(f)} data-cv={f}
-                aria-label={`Togli ${f.split('/').pop()}`}>
-                Togli
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label="CV caricati" />}>
+          {profile.cvFiles.map((f) => {
+            const name = f.split('/').pop();
+            return (
+              <Row key={f} wrap={false} columnGap="m" hAlign="space-between" render={<Surface border="all" radius="m" hPadding="m" vPadding="s" render={<li />} />}>
+                <Stack minWidth="0"><Text>{name}</Text></Stack>
+                <Button size="s" variant="secondary" disabled={action.busy} onClick={() => remove(f)} data-cv={f} aria-label={`Togli ${name}`}>Togli</Button>
+              </Row>
+            );
+          })}
+        </Stack>
       )}
-      <div className="add-row">
+      <Row>
         <input ref={input} type="file" accept="application/pdf,.pdf" hidden
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -83,9 +84,9 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
           disabled={action.busy || full} onClick={() => input.current?.click()} ref={addButton}>
           {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
         </Button>
-        {full && <small className="hint">Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</small>}
-      </div>
+        {full && <Hint>Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</Hint>}
+      </Row>
       <StatusText msg={action.msg} />
-    </div>
+    </Stack>
   );
 }
