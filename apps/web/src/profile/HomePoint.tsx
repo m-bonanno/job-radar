@@ -56,9 +56,7 @@ export function HomePoint({ profile, onSaved }: { profile: Profile; onSaved: (p:
   return (
     <div className="home-point">
       {note && <small className="home-status warn">{note}</small>}
-      <button type="button" className="link" ref={toggle} aria-expanded={open} onClick={() => setOpen(!open)}>
-        Correggi il punto di casa
-      </button>
+      <Button size="s" variant="secondary" ref={toggle} aria-expanded={open} onClick={() => setOpen(!open)}>Correggi il punto di casa</Button>
       {open && (
         <div className="stack home-point-panel">
           {canLocate() && (

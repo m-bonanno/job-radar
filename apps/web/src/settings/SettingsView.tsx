@@ -93,7 +93,7 @@ export function SecretField(props: {
     </div>
   );
   const askRemove = inApp && !asking && (
-    <button type="button" className="link" ref={togli} aria-label={`Togli: ${label}`} onClick={() => setAsking(true)}>Togli</button>
+    <Button size="s" variant="secondary" ref={togli} aria-label={`Togli: ${label}`} onClick={() => setAsking(true)}>Togli</Button>
   );
 
   if (set && !open) {
@@ -105,8 +105,8 @@ export function SecretField(props: {
           <span className="home-status ok">{whereText(inputs.map((i) => i.source), ending)}</span>
           {/* On a line of their own, together, where there is no room */}
           <span className="key-actions">
-            <button type="button" className="link" ref={change} aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</button>
-            {askRemove && <><span aria-hidden="true">·</span>{askRemove}</>}
+            <Button size="s" variant="secondary" ref={change} aria-label={`Cambia: ${label}`} onClick={() => setOpen(true)}>Cambia</Button>
+            {askRemove}
           </span>
         </p>
         {note && <small className={`status-text ${note.tone}`}>{note.text}</small>}

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { Button } from '@viraui/react';
+import { PageLink } from './PageLink.tsx';
 import { SEE_STATO } from '../../../../shared/activity.ts';
 import type { ActionMessage } from '../hooks/useAction.ts';
 import { TAB_LABEL } from '../lib/nav.ts';
@@ -13,7 +14,7 @@ function SeeStato({ text }: { text: string }) {
   return (
     <>
       {text.slice(0, -TAB_LABEL.status.length)}
-      <button type="button" className="link" onClick={open}>{TAB_LABEL.status}</button>
+      <PageLink tab="status" section="ai" go={open}>{TAB_LABEL.status}</PageLink>
     </>
   );
 }

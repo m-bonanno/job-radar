@@ -7,7 +7,8 @@ import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
 import type { ArchiveBucket } from '../../../../shared/types.ts';
 import { INBOX_DAYS } from './constants.ts';
 import { SETUP_TITLE, type StepId } from './onboarding.ts';
-import { profileHash, profileTabFromHash } from './profileTabs.ts';
+import { profileHash, profileTabFromHash, profileTabOf } from './profileTabs.ts';
+import type { SectionId } from './sections.ts';
 
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 /** The pages behind the gear */
@@ -74,6 +75,10 @@ export const subjectFromHash = (hash: string): string | undefined => {
   const [page, subject] = hash.split('/');
   return page === hashOf('settings') ? subject : undefined;
 };
+
+/** The address of a page, or of the part of it that holds a section */
+export const sectionHash = (tab: Tab, section?: SectionId): string =>
+  (tab === 'settings' ? subjectHash(section) : tab === 'profile' ? profileHash(section && profileTabOf(section)) : hashOf(tab));
 
 /** The page in an address, a step of its own for the browser's «Indietro»: each list (with the posting open in it), each part of
  * Impostazioni and Profilo */

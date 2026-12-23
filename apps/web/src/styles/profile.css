@@ -77,7 +77,6 @@ details.danger-zone[open] > summary { color: var(--text); }
 .terms { display: grid; gap: var(--s3); }
 
 .area { display: grid; gap: var(--s6); }
-.area > .link { justify-self: start; }
 .zone-group { display: grid; gap: var(--s3); }
 .place {
   font-size: var(--fs-sm); font-weight: var(--fw-medium); padding: 4px 12px; min-height: var(--pill-h);
@@ -90,7 +89,6 @@ details.danger-zone[open] > summary { color: var(--text); }
 
 /* Suggestions under a chip input, counts on chips, exclusion presets */
 .suggestions { display: grid; gap: var(--s2); }
-.suggestions > .link { justify-self: start; }
 .suggestion-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .suggestion-head { flex-basis: 100%; font-weight: var(--fw-semibold); margin-top: var(--s1); }
 /* Tapped one after another when a profile is made: 36px like the other choices, 44px on phones */
@@ -159,5 +157,5 @@ details.danger-zone[open] > summary { color: var(--text); }
 @media (max-width: 47.5em), (pointer: coarse) {
   .chip { padding-block: 0; }
   .chip-x { width: 44px; height: 44px; }
-  .profile :is(.suggestions, .home-point, .area, .zone-add) > button.link, .danger-zone > summary { min-height: 44px; }
+  .danger-zone > summary { min-height: 44px; }
 }

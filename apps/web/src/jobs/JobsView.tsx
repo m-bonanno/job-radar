@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
+import { Button, Dialog, IconButton, Stack, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
 import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
@@ -16,6 +16,7 @@ import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
 import { HideWhy } from './RateRow.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { PageLink } from '../components/PageLink.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
 import { Posting } from './Posting.tsx';
@@ -521,44 +522,45 @@ export function JobsView(props: {
   // The line under the title: who the postings are for, what is new and what is hidden (at the top rather than after the
   // whole list, #248); the applications by stage
   const line: ReactNode[] = [];
+  let more: ReactNode;
   if (view === 'inbox' && props.loaded && all.list.length + all.pending.length > 0) {
     // On a narrow screen the header is enough: it names the profile when there is more than one
     if (wide && all.list.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
     if (summary.today > 0) line.push(arrivedText(summary.today));
     if (hiddenOf(all) > 0) {
       const { hiddenByScore, hiddenFluff, hiddenBoth } = all;
-      const fluff = plural(hiddenFluff, 'poco affidabile', 'poco affidabili');
-      const show = wide ? 'mostra anche' : 'mostra';
-      line.push(
-        <>
+      more = (
+        <Stack direction="row" wrap columnGap="s" rowGap="s">
           {hiddenByScore > 0 && (
-            <button type="button" className="link" title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`} onClick={showLow}>
-              {show} {plural(hiddenByScore, 'meno adatto', 'meno adatti')}
-            </button>
+            <Button size="s" variant="secondary" title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`} onClick={showLow}>
+              {`Mostra ${plural(hiddenByScore, 'meno adatto', 'meno adatti')}`}
+            </Button>
           )}
-          {hiddenByScore > 0 && hiddenFluff > 0 && ' e\u00a0'}
           {hiddenFluff > 0 && (
-            <button type="button" className="link" aria-label={`${show} ${fluff}`} title={`Affidabilità sotto ${TRUST_MIN} su 100`} onClick={showFluff}>
-              {hiddenByScore > 0 ? fluff : `${show} ${fluff}`}
-            </button>
+            <Button size="s" variant="secondary" title={`Affidabilità sotto ${TRUST_MIN} su 100`} onClick={showFluff}>
+              {`Mostra ${plural(hiddenFluff, 'poco affidabile', 'poco affidabili')}`}
+            </Button>
           )}
           {/* Under both filters: taking off one alone would add nothing */}
           {hiddenByScore + hiddenFluff === 0 && (
-            <button type="button" className="link" onClick={() => showHidden(all)}>{show} {plural(hiddenBoth, 'nascosto', 'nascosti')}</button>
+            <Button size="s" variant="secondary" onClick={() => showHidden(all)}>{`Mostra ${plural(hiddenBoth, 'nascosto', 'nascosti')}`}</Button>
           )}
-        </>,
+        </Stack>
       );
     }
   }
   if (view === 'applied') line.push(...stagesText(matches));
   if ((view === 'saved' && counts.saved > 0) || (view === 'applied' && counts.applied > 0)) {
     line.push(
-      <a className="link" download href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' } satisfies ExportQuery)}`}
+      <a download href={`/api/export.csv?${new URLSearchParams({ profile: profile.id, states: 'saved,applied' } satisfies ExportQuery)}`}
         title="Annunci salvati e candidature in un file da aprire con Excel o LibreOffice">
         Esporta salvati e candidature (CSV)
       </a>,
     );
   }
+
+  const nothing = found === 0 && pending.length === 0;
+  const canClear = narrowed && !loading && !failed;
 
   return (
     <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur} onKeyDown={toCard}>
@@ -568,7 +570,12 @@ export function JobsView(props: {
           <Title size={wide ? '4' : '5'} lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
             {props.loaded ? listHeadline(view, { shown: toSee, great: summary.great, ...counts }, !wide) : listLabel(view)}
           </Title>
-          {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
+          {(line.length > 0 || more) && (
+            <Stack direction="row" wrap vAlign="center" columnGap="m" rowGap="s">
+              {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
+              {more}
+            </Stack>
+          )}
         </div>
         <JobsToolbar
           view={view}
@@ -599,20 +606,23 @@ export function JobsView(props: {
 
       {/* The title counts the whole list: this, what the filters chosen here leave. Always in the page, so screen readers
           read what is put in it */}
-      <p className={`dots found ${found === 0 && pending.length === 0 ? 'empty' : 'muted small'}`}>
-        <span role="status">
+      <Stack direction={nothing ? 'column' : 'row'} wrap={!nothing} vAlign="center" hAlign={nothing ? 'safe center' : undefined} columnGap="m" rowGap="m"
+        vPadding={nothing ? '3xl' : found !== null || gone ? [0, 'm'] : undefined}>
+        <Text size={nothing ? 'm' : 's'} tone="muted" align={nothing ? 'center' : undefined} role="status">
           {gone && 'Non trovo più l\'annuncio di questo link. '}
           {found !== null && `${found > 0 ? plural(found, 'annuncio', 'annunci') : `Nessun annuncio${pending.length > 0 ? ' già valutato' : ''}`} con questi filtri`}
-        </span>
-        {missed > 0 && <span><button type="button" className="link" onClick={() => showHidden(own!)}>mostra anche {plural(missed, 'nascosto', 'nascosti')}</button></span>}
-        {narrowed && !loading && !failed && <span><button type="button" className="link" onClick={clearFilters}>Togli i filtri</button></span>}
-      </p>
+        </Text>
+        {(missed > 0 || canClear) && (
+          <Stack direction="row" wrap hAlign={nothing ? 'safe center' : undefined} columnGap="s" rowGap="s">
+            {missed > 0 && <Button size="s" variant="secondary" onClick={() => showHidden(own!)}>{`Mostra anche ${plural(missed, 'nascosto', 'nascosti')}`}</Button>}
+            {canClear && <Button size="s" variant="secondary" onClick={clearFilters}>Togli i filtri</Button>}
+          </Stack>
+        )}
+      </Stack>
       {failed && (
         <div className="empty" role="alert">
-          <p>
-            Archivio non raggiungibile ·{' '}
-            <button type="button" className="link" onClick={archived.retry}>Riprova</button>
-          </p>
+          <p>Archivio non raggiungibile</p>
+          <Button size="s" variant="secondary" onClick={archived.retry}>Riprova</Button>
         </div>
       )}
       {loading ? (
@@ -745,14 +755,14 @@ function NoAiNote({ sort, manage, go }: { sort: Sort; manage: boolean; go?: Go }
       {noAiText(sort)}{' '}
       {go && manage && (
         <>
-          <button type="button" className="link" onClick={() => go('settings', 'modello')}>Installa l&apos;AI</button>
+          <PageLink tab="settings" section="modello" go={go}>Installa l'AI</PageLink>
           {' o '}
-          <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>usane una su internet</button>.
+          <PageLink tab="profile" section="avanzate" go={go}>usane una su internet</PageLink>.
         </>
       )}
       {go && !manage && (
         <>
-          <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>Usa un&apos;AI su internet</button>, o chiedi a chi
+          <PageLink tab="profile" section="avanzate" go={go}>Usa un'AI su internet</PageLink>, o chiedi a chi
           gestisce Job Radar di installarla.
         </>
       )}

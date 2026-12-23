@@ -162,9 +162,9 @@ export function TermsPicker(props: {
             ))
           )}
           {more && (
-            <button type="button" className="link small" onClick={() => setAll((a) => !a)}>
+            <Button size="s" variant="secondary" onClick={() => setAll((a) => !a)}>
               {all ? 'Meno suggerimenti' : first.length ? 'Altri suggerimenti' : 'Suggerimenti di altre aree'}
-            </button>
+            </Button>
           )}
         </div>
       )}

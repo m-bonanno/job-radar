@@ -3,6 +3,7 @@ import { Button } from '@viraui/react';
 import { api, type TransitFeed, type TransitFeedsState } from '../api.ts';
 import { Check } from '../components/Check.tsx';
 import { DownloadBar } from '../components/DownloadBar.tsx';
+import { PageLink } from '../components/PageLink.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import type { Go } from '../lib/sections.ts';
@@ -119,7 +120,7 @@ export function BusSettings({ go }: { go: Go }) {
       {state.homes === 0 ? (
         <p className="hint">
           Prima serve l'indirizzo di casa in un profilo: gli orari si cercano intorno a casa.{' '}
-          <button type="button" className="link" onClick={() => go('profile', 'dove')}>Profilo → Dove</button>
+          <PageLink tab="profile" section="dove" go={go}>Profilo → Dove</PageLink>
         </p>
       ) : (
         <div>

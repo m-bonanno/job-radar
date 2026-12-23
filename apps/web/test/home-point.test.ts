@@ -60,8 +60,8 @@ describe('the home point under the address', () => {
   it('warns when the lookup found only the street, and offers to correct the point, closed', async () => {
     const $ = await render({ address: 'Via Roma 1, Rho', lat: 45.53, lon: 9.04, precision: 'street' });
     assert.match($('.home-status.warn').text(), /solo la via/);
-    assert.equal($('button.link').text(), 'Correggi il punto di casa');
-    assert.equal($('button.link').attr('aria-expanded'), 'false');
+    assert.equal($('button').text(), 'Correggi il punto di casa');
+    assert.equal($('button').attr('aria-expanded'), 'false');
     assert.equal($('input').length, 0);
   });
 

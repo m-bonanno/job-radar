@@ -106,11 +106,11 @@ function HouseholdKey({ provider, view, onView }: {
           <p className="key-line">
             <span className="key-label">Chiave di casa per {company.ai}</span>
             <b>{set.keyHint}</b>
-            <span aria-hidden="true">·</span>
-            <button type="button" className="link" aria-label={`Cambia: chiave di casa per ${company.ai}`} onClick={() => setOpen(true)}>Cambia</button>
-            <span aria-hidden="true">·</span>
-            <button type="button" className="link" aria-label={`Togli: chiave di casa per ${company.ai}`}
-              onClick={() => setConfirmRemove(true)}>Togli</button>
+            <span className="key-actions">
+              <Button size="s" variant="secondary" aria-label={`Cambia: chiave di casa per ${company.ai}`} onClick={() => setOpen(true)}>Cambia</Button>
+              <Button size="s" variant="secondary" aria-label={`Togli: chiave di casa per ${company.ai}`}
+                onClick={() => setConfirmRemove(true)}>Togli</Button>
+            </span>
           </p>
           {set.problem && <p className="hint bad" role="alert">{set.problem}</p>}
           {set.balance && <small className={set.balance.low ? 'hint bad' : 'hint'}>{balanceLine(set.balance)}</small>}

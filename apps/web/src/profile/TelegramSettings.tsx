@@ -11,6 +11,7 @@ import { Folded } from './Folded.tsx';
 import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
 import { Check } from '../components/Check.tsx';
+import { PageLink } from '../components/PageLink.tsx';
 
 type Notify = Profile['notify'];
 
@@ -87,7 +88,7 @@ export function TelegramSettings(props: {
       {!hasToken && (manage ? (
         <p className="muted">
           Telegram non è collegato: il bot si imposta in{' '}
-          <button type="button" className="link" onClick={() => go('settings', 'telegram')}>Impostazioni → Telegram</button>.
+          <PageLink tab="settings" section="telegram" go={go}>Impostazioni → Telegram</PageLink>.
         </p>
       ) : (
         <p className="muted">Telegram non è collegato: il bot di Job Radar lo imposta chi lo gestisce. Quando c&apos;è, la chat si collega qui.</p>

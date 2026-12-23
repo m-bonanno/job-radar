@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Button, Disclosure } from '@viraui/react';
+import { PageLink } from '../components/PageLink.tsx';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import type { FirstStepId } from '../lib/firstSteps.ts';
 import { onboardingView, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
@@ -35,7 +36,7 @@ export function GettingStarted(props: {
     return (
       <p className="gs-hidden muted small" ref={line} tabIndex={-1}>
         Primi passi nascosti: «Mostra di nuovo i primi passi», in fondo alla pagina, li riporta qui.{' '}
-        <button type="button" className="link" onClick={() => onHide(false)}>Annulla</button>
+        <Button size="s" variant="secondary" onClick={() => onHide(false)}>Annulla</Button>
       </p>
     );
   }
@@ -57,7 +58,7 @@ export function GettingStarted(props: {
             <span className="gs-mark" aria-hidden="true">{s.done ? '✓' : ''}</span>
             <div>
               {s.done ? <span><span className="sr-only">Fatto: </span>{s.text}</span> : inGuide && s === next ? action : (
-                <button type="button" className="link" onClick={() => open(s)}>{s.text}</button>
+                <PageLink tab={s.tab} section={s.section} go={() => open(s)}>{s.text}</PageLink>
               )}
               {required && s.optional && <span className="muted small"> (facoltativo)</span>}
               {!s.done && <p className="muted small">{s.hint}</p>}
@@ -81,10 +82,10 @@ export function GettingStarted(props: {
           {action}
           <p className="gs-why muted small">{next.hint}</p>
           {view.canHide && onHide && (
-            <button type="button" className="link small" onClick={() => {
+            <Button size="s" variant="secondary" onClick={() => {
               setJustHid(true);
               onHide(true);
-            }}>Nascondi</button>
+            }}>Nascondi</Button>
           )}
         </div>
         <Disclosure.Panel><div className="gs-steps">{list}</div></Disclosure.Panel>

@@ -88,7 +88,7 @@ export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: bo
           </div>
         </form>
       ) : (
-        <button type="button" className="link" ref={opener} onClick={() => setOpen(true)}>Posizione sbagliata?</button>
+        <Button size="s" variant="secondary" ref={opener} onClick={() => setOpen(true)}>Posizione sbagliata?</Button>
       )}
       <StatusText msg={send.msg} />
     </div>

@@ -156,9 +156,7 @@ export function JobsToolbar(props: {
                 checked={f.hideFluff} onCheckedChange={(hideFluff) => set({ hideFluff })} />
             </>
           )}
-          <button type="button" className="link" disabled={changed === 0} onClick={() => onFilters({ ...d, sort: f.sort })}>
-            Ripristina filtri
-          </button>
+          <Button size="s" variant="secondary" disabled={changed === 0} onClick={() => onFilters({ ...d, sort: f.sort })}>Ripristina filtri</Button>
         </Popover>
         {props.children}
       </Stack>

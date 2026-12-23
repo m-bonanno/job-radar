@@ -57,9 +57,9 @@ describe('the report form', () => {
     return load(renderToStaticMarkup(createElement(Form, { m, busShown, startOpen, onChange: () => undefined })));
   }
 
-  it('is a link until opened, then named checkboxes, the address and a note, «Segnala» off until something is ticked', async () => {
+  it('is a button until opened, then named checkboxes, the address and a note, «Segnala» off until something is ticked', async () => {
     const closed = await render(match({ busMinutes: 14 }), false);
-    assert.equal(closed('button.link').text(), 'Posizione sbagliata?');
+    assert.equal(closed('button').text(), 'Posizione sbagliata?');
     assert.equal(closed('form').length, 0);
     const $ = await render(match({ busMinutes: 14 }), true);
     assert.equal($('legend').text(), 'Cosa non torna?');

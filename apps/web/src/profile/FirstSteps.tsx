@@ -3,6 +3,7 @@ import { Button, LinearProgress, Textfield } from '@viraui/react';
 import { isPrivateChat, parseCoords, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { SOURCES } from '../../../../shared/sources.ts';
 import { api, type Profile, type Status } from '../api.ts';
+import { PageLink } from '../components/PageLink.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
@@ -85,7 +86,7 @@ export function FirstSteps(props: {
             <LinearProgress label={SETUP_TITLE} value={setup.filter((s) => s.done).length} max={setup.length}
               renderValue={() => progressText(setup)} getAriaValueText={() => progressText(setup)} />
           ) : <p className="muted small">{SETUP_TITLE}</p>}
-          <button type="button" className="link small" onClick={onClose}>Chiudi</button>
+          <Button size="s" variant="secondary" onClick={onClose}>Chiudi</Button>
         </div>
         <div>
           <p className="fs-step">{stepLabel(index, steps)}</p>
@@ -99,7 +100,7 @@ export function FirstSteps(props: {
             <p className="hint">
               Senza una scheda video l&apos;AI su questo computer è lenta: scegli «Leggero» tra gli altri modelli, oppure
               usa un&apos;AI su internet per questo profilo, Claude o DeepSeek (a pagamento, con una chiave).{' '}
-              <button type="button" className="link" onClick={() => go('profile', 'avanzate')}>Usa un&apos;AI su internet</button>
+              <PageLink tab="profile" section="avanzate" go={go}>Usa un'AI su internet</PageLink>
             </p>
           </>
         )}
@@ -186,13 +187,13 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
         {found && <small className={`home-status ${found.ok ? 'ok' : 'bad'}`}>{found.text}</small>}
       </label>
       <div className="home-point">
-        <button type="button" className="link" aria-expanded={coords !== undefined}
+        <Button size="s" variant="secondary" aria-expanded={coords !== undefined}
           onClick={() => {
             save.clear();
             setCoords(coords === undefined ? '' : undefined);
           }}>
-          {coords === undefined ? 'Hai le coordinate? Incollale qui' : "Usa solo l'indirizzo"}
-        </button>
+          {coords === undefined ? 'Incolla le coordinate' : "Usa solo l'indirizzo"}
+        </Button>
         {coords !== undefined && (
           <div className="stack home-point-panel">
             <CoordsField label="Coordinate di casa" value={coords} onChange={setCoords} />

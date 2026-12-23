@@ -29,8 +29,9 @@ for all their projects, so that nothing of them ends in this repository:
 npx skills add vira-soft/viraui-skills --global
 ```
 
-`viraui-design` comes before any change to a page: ViraUI's components and their props first, our own CSS only for
-what they don't cover. `viraui-a11y` and `viraui-motion` are for accessibility and movement.
+Nothing in the interface is made by hand. `viraui-design` comes before any change to a page, with its plan before the
+code and its final check after: every control, link, menu, window and layout is a ViraUI component with its own props.
+Our own CSS is only for what ViraUI has nothing for, and the pull request says which and why. `viraui-a11y` and `viraui-motion` are for accessibility and movement.
 
 ## Tests
 

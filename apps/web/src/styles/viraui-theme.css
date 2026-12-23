@@ -135,6 +135,10 @@
   .work-chip[data-variant='yellow'] { --vui-chip-color: var(--amber-text); }
   .work-chip * { min-inline-size: 0; text-wrap: nowrap; }
   .tip.work-tag > .work-chip { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+  /* The reasons given stand for «Perché?», and end in dots where they don't fit */
+  .rate-why { min-inline-size: 0; max-inline-size: 100%; }
+  /* Under what it changes, as wide as its words */
+  :is(.area, .suggestions, .posting-part, .place-report, .workplace, .application, .home-point, .stack, .popover-body) > button { justify-self: start; }
   /* A card's buttons, over the press on the card that opens the posting (jobs.css) */
   .cards .card-footer :is(a, button) { position: relative; z-index: 1; }
   /* What the keyboard reaches in the open posting stops clear of its buttons: on top of it beside the list, at the bottom of its sheet.

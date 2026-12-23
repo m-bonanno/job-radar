@@ -116,17 +116,17 @@ describe('«Dove» (#248)', () => {
     // Town, radius, zones: in this order
     const order = zone.children().toArray().map((c) => $(c).attr('class') ?? '');
     assert.ok(order.indexOf('area') > order.findIndex((c) => c.includes('field')));
-    // The zones' groups are headings of the card, not labels; no excluded zone yet: a link instead of a field
+    // The zones' groups are headings of the card, not labels; no excluded zone yet: a button instead of a field
     assert.equal(zone.find('h4').length, 0);
     assert.ok(zone.find('h3').toArray().some((h) => $(h).text() === 'Altre zone accettate'));
-    assert.ok(zone.find('button.link').toArray().some((b) => $(b).text() === '+ Escludi una zona'));
+    assert.ok(zone.find('button').toArray().some((b) => $(b).text() === 'Escludi una zona'));
     assert.equal(zone.find('.excluded').length, 0);
   });
 
   it('keeps the excluded zones in view once there are some', async () => {
     const $ = await renderView('dove', { location: { ...profile().location, blockedPlaces: ['Borgo'] } });
     assert.ok($('#zone h3').toArray().some((h) => $(h).text() === 'Zone da escludere'));
-    assert.equal($('#zone button.link').toArray().some((b) => $(b).text() === '+ Escludi una zona'), false);
+    assert.equal($('#zone button').toArray().some((b) => $(b).text() === 'Escludi una zona'), false);
   });
 
   it('sums up the hours for the bus instead of eight time fields, until «Cambia»', async () => {

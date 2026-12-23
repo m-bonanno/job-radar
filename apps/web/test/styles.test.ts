@@ -105,9 +105,9 @@ describe('the small parts every page repeats (#167)', () => {
 });
 
 describe('a card in the list, all of it a way to open the posting (#313)', () => {
-  it('leaves its own buttons, stars and links over that press: ViraUI\'s only from the layer of its overrides', () => {
+  it('leaves its own buttons and stars over that press: ViraUI\'s only from the layer of its overrides', () => {
     assert.match(rule('.card-title-btn::after'), /position: absolute; z-index: 1; inset: 0/);
-    assert.match(css, /\n\.cards :is\([^{]*\.link, \.star[^{]*\{ position: relative; z-index: 1; \}/);
+    assert.match(css, /\n\.cards :is\([^{]*\.star[^{]*\{ position: relative; z-index: 1; \}/);
     const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
     assert.match(theme.slice(theme.indexOf('@layer viraui.overrides')), /\n  \.cards \.card-footer :is\(a, button\) \{ position: relative; z-index: 1; \}/);
   });
@@ -137,12 +137,6 @@ describe('a finger on a touch screen (#248)', () => {
     assert.match(rule('.popover-body'), /width: min\(300px, calc\(100vw - 72px\)\)/);
     assert.match(rule('.popover-body'), /max-height: calc\(var\(--available-height\) - 64px\); overflow-y: auto/);
     assert.match(rule('.who-name'), /overflow: hidden; text-overflow: ellipsis/);
-  });
-
-  it('gives the small text links a finger\'s height on a phone', () => {
-    const links = css.match(/:is\(([^)]*)\) > button\.link \{\s*min-height: 44px;/);
-    assert.ok(links, 'no rule for the links');
-    for (const where of ['.home-point', '.area', '.key-line', '.fs-head', '.stack']) assert.ok(links[1]!.includes(where), where);
   });
 
   it('keeps the pages in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {

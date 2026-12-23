@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
+import { Icon, ICON } from '../components/Icon.tsx';
 import { Columns } from './Columns.tsx';
 import { Folded } from './Folded.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
@@ -16,7 +18,7 @@ const km = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 
 /**
  * Accepted zones, in «Zone di lavoro»: one-tap chips for the districts and nearby towns of the profile's town
  * (OpenStreetMap), the places of the postings found so far (folded: up to 24 chips), plus free text. Excluded zones
- * are a separate list, behind «+ Escludi una zona» while there are none; a zone is never both.
+ * are a separate list, behind «Escludi una zona» while there are none; a zone is never both.
  */
 export function AreaPicker(props: {
   profileId: string;
@@ -34,7 +36,7 @@ export function AreaPicker(props: {
   const blocked = location.blockedPlaces ?? [];
   const [areas, setAreas] = useState<AreaPlaces | null | undefined>();
   const [showAll, setShowAll] = useState(false);
-  // «+ Escludi una zona» opens the list (its field takes the focus); once shown it stays, even emptied
+  // «Escludi una zona» opens the list (its field takes the focus); once shown it stays, even emptied
   const [excluding, setExcluding] = useState(blocked.length > 0);
   const excludedBox = useRef<HTMLDivElement>(null);
   const openExcluded = () => {
@@ -107,9 +109,9 @@ export function AreaPicker(props: {
       {areas && group(`Quartieri di ${areas.town}`, areas.districts)}
       {areas && group(`Paesi e frazioni vicini (entro ${radiusKm} km)`, areas.towns)}
       {(hidden > 0 || showAll) && (
-        <button type="button" className="link" onClick={() => setShowAll((s) => !s)}>
+        <Button size="s" variant="secondary" onClick={() => setShowAll((s) => !s)}>
           {showAll ? 'Mostra solo le zone principali' : `Mostra altre ${hidden} zone più piccole`}
-        </button>
+        </Button>
       )}
       {seen.length > 0 && (
         <Folded title={`Mostra le zone trovate negli annunci (${seen.length})`}>
@@ -135,7 +137,7 @@ export function AreaPicker(props: {
             <p className="hint">Scartate anche quando l&apos;annuncio dice solo «{town}» ma la descrizione le nomina.</p>
           </div>
         ) : (
-          <div className="zone-add"><button type="button" className="link" onClick={openExcluded}>+ Escludi una zona</button></div>
+          <div className="zone-add"><Button size="s" variant="secondary" addon={<Icon d={ICON.plus} />} onClick={openExcluded}>Escludi una zona</Button></div>
         )}
       </Columns>
     </div>

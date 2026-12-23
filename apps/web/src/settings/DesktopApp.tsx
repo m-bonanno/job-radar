@@ -3,6 +3,7 @@ import { Button, Switch, Textfield } from '@viraui/react';
 import { UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { PageLink } from '../components/PageLink.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { backIn } from '../lib/auth.ts';
@@ -62,7 +63,7 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
         <small className="hint">
           Le copie di sicurezza sono in Stato
           {props.go ? (
-            <>: <button type="button" className="link" onClick={() => props.go!('status', 'copie')}>Apri le copie di sicurezza</button>.</>
+            <>: <PageLink tab="status" section="copie" go={props.go}>Apri le copie di sicurezza</PageLink>.</>
           ) : '.'}
         </small>
       </div>
