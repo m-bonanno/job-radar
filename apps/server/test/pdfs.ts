@@ -111,3 +111,27 @@ export function makeInflatePdf(mb: number): Uint8Array {
     stream(font, '/Subtype /Type1C /Filter /FlateDecode '),
   ]);
 }
+
+/** A one-page PDF with pictures, each painted by `paint(x, y)` (red, green, blue) and drawn once per `times` */
+export function makePicturePdf(pictures: { width: number; height: number; paint: (x: number, y: number) => [number, number, number]; times?: number }[]): Uint8Array {
+  const objs = [
+    '',
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << ${pictures.map((_, i) => `/I${i} ${5 + i} 0 R`).join(' ')} >> >> /Contents 4 0 R >>`,
+    stream(pictures.flatMap((p, i) => Array(p.times ?? 1).fill(`q 100 0 0 100 72 600 cm /I${i} Do Q`)).join('\n')),
+  ];
+  for (const { width, height, paint } of pictures) {
+    const points = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) points.set(paint(x, y), (y * width + x) * 3);
+    objs.push(stream(deflateSync(points).toString('latin1'),
+      `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode `));
+  }
+  return file(objs);
+}
+
+/** Paint for makePicturePdf as varied as a photo: a gradient with noise (the same at every run) */
+export const likeAPhoto = (x: number, y: number): [number, number, number] => {
+  const noise = (x * 7919 + y * 104729) % 61;
+  return [(x + noise) % 256, (y + noise) % 256, (x + y + noise) % 256];
+};

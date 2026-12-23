@@ -6,10 +6,10 @@ import { describe, it } from 'node:test';
 // A CV's PDF read with pdf.js through unpdf (pdf.ts, in a thread of its own: pdfWorker.ts), with no program to install
 // (#113). The PDFs are made by pdfs.ts: invented text, written in the PDF format by hand.
 
-const { pdfText } = await import('../src/pdf.ts');
+const { pdfPictures, pdfText } = await import('../src/pdf.ts');
 const { cvTextFromFile } = await import('../src/profiles.ts');
 const { config } = await import('../src/config.ts');
-const { makeBusyPdf, makeInflatePdf, makePdf, makeUnicodePdf } = await import('./pdfs.ts');
+const { likeAPhoto, makeBusyPdf, makeInflatePdf, makePdf, makePicturePdf, makeUnicodePdf } = await import('./pdfs.ts');
 const { PDF_UNREADABLE } = await import('../src/pdf.ts');
 const { cvChars } = await import('../src/profiles.ts');
 const { cvTextOf } = await import('../src/db.ts');
@@ -90,6 +90,35 @@ describe('reading a PDF', () => {
     const copy = new Uint8Array(CV);
     await pdfText(CV);
     assert.deepEqual(CV, copy);
+  });
+});
+
+describe('the pictures of a CV\'s first page', () => {
+  it('gives back one that could be a portrait, once however many times it is painted', async () => {
+    const pictures = await pdfPictures(makePicturePdf([{ width: 134, height: 142, paint: likeAPhoto, times: 2 }]));
+    assert.deepEqual(pictures.map((p) => [p.width, p.height, p.rgba.length]), [[134, 142, 134 * 142 * 4]]);
+    assert.deepEqual([...pictures[0]!.rgba.subarray(0, 4)], [...likeAPhoto(0, 0), 255]);
+  });
+
+  it('shrinks a large one', async () => {
+    const [picture] = await pdfPictures(makePicturePdf([{ width: 1200, height: 1500, paint: likeAPhoto }]));
+    assert.deepEqual([picture!.width, picture!.height], [400, 500]);
+  });
+
+  it('gives none for a CV without pictures, a logo, a wide band or a picture too big to decode', async () => {
+    assert.deepEqual(await pdfPictures(CV), []);
+    assert.deepEqual(await pdfPictures(makePicturePdf([
+      { width: 200, height: 200, paint: (x) => (x < 100 ? [10, 80, 160] : [255, 255, 255]) },
+      { width: 600, height: 80, paint: likeAPhoto },
+    ])), []);
+    assert.deepEqual(await pdfPictures(makePicturePdf([{ width: 6000, height: 6000, paint: () => [90, 90, 90] }])), []);
+  });
+
+  it('stops within its limits, as for the text', async () => {
+    const started = Date.now();
+    await assert.rejects(pdfPictures(makeBusyPdf(7), { ms: 600 }), /not read within 0\.6 s/);
+    assert.ok(Date.now() - started < 3000);
+    await assert.rejects(pdfPictures(new Uint8Array(Buffer.from('%PDF-1.4 non è un vero PDF'))), (err: NodeJS.ErrnoException) => err.code === PDF_UNREADABLE);
   });
 });
 

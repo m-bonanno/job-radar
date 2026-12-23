@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
+import type { PdfAnswer, PdfPicture } from './pdfWorker.ts';
 
-// A PDF's text with pdf.js, through unpdf (which carries a build of it for servers): no program to install, so a CV
+// A PDF's text, and the pictures of its first page that could be a portrait (#337), with pdf.js, through unpdf (which carries a build of it for servers): no program to install, so a CV
 // is read the same way on Windows, Mac and Linux (#113). Read here, on this computer, as before; nothing is sent.
 // pdf.js reads in a thread of its own (pdfWorker.ts), stopped after a time and a memory limit: a PDF made to keep it
 // busy or to fill the memory (its cost grows with how the file is built, not with its size) can't freeze or crash
@@ -31,18 +32,24 @@ function readerFile(): URL {
   throw new Error('PDF reader not found beside the server');
 }
 
+interface Limits { ms?: number; mb?: number }
+
 /**
  * A PDF's text, its pages one after another (at most its first 20; empty for a scanned PDF without text). Rejects
  * with code PDF_UNREADABLE a file that isn't a readable PDF, or takes longer than `ms` or more memory than `mb`; with
  * another error when the reader itself couldn't run.
  */
-export function pdfText(data: Uint8Array, limits: { ms?: number; mb?: number } = {}): Promise<string> {
-  const { ms = READ_MS, mb = READ_MB } = limits;
+export const pdfText = async (data: Uint8Array, limits?: Limits): Promise<string> => (await read('text', data, limits)).text!;
+
+/** The pictures of a PDF's first page that could be a portrait, at most three; rejects as pdfText does */
+export const pdfPictures = async (data: Uint8Array, limits?: Limits): Promise<PdfPicture[]> => (await read('pictures', data, limits)).pictures!;
+
+function read(want: 'text' | 'pictures', data: Uint8Array, { ms = READ_MS, mb = READ_MB }: Limits = {}): Promise<PdfAnswer> {
   return new Promise((done, fail) => {
     // A copy, handed over to the reader: the caller's bytes stay as they were
     const copy = new Uint8Array(data);
     const reader = new Worker(readerFile(), {
-      workerData: copy,
+      workerData: { want, data: copy },
       transferList: [copy.buffer],
       // Not this process's flags (a test's --import, say): the reader needs none
       execArgv: ['--disable-warning=ExperimentalWarning'],
@@ -71,8 +78,8 @@ export function pdfText(data: Uint8Array, limits: { ms?: number; mb?: number } =
         end(() => fail(unreadable(`PDF needs more than ${mb} MB to read`)));
       }, () => undefined);
     }, WATCH_MS);
-    reader.once('message', (answer: { text?: string; error?: string }) =>
-      end(() => (typeof answer.text === 'string' ? done(answer.text) : fail(unreadable(answer.error ?? 'PDF not read')))));
+    reader.once('message', (answer: PdfAnswer) =>
+      end(() => (answer[want] === undefined ? fail(unreadable(answer.error ?? 'PDF not read')) : done(answer))));
     reader.once('error', (err: NodeJS.ErrnoException) =>
       end(() => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? unreadable(`PDF needs more than ${mb} MB to read`) : err)));
     reader.once('exit', (code) => end(() => fail(new Error(`PDF reader stopped (${code})`))));

@@ -12,11 +12,12 @@ afterEach(() => {
   delete page.window;
 });
 
-it('prints a copy put straight in the page, which goes once printed', () => {
+/** A page where a copy with these pictures is printed: what happens, in order */
+function printing(images: { decode: () => Promise<unknown> }[] = []) {
   const body = new Set<object>();
   const steps: string[] = [];
   let after = () => {};
-  const copy = { classList: { add: (name: string) => steps.push(name) }, remove: () => body.delete(copy) };
+  const copy = { classList: { add: (name: string) => steps.push(name) }, remove: () => body.delete(copy), querySelectorAll: () => images };
   page.document = { body: { append: (el: object) => body.add(el) } };
   page.window = {
     addEventListener: (event: string, run: () => void) => {
@@ -26,9 +27,23 @@ it('prints a copy put straight in the page, which goes once printed', () => {
     print: () => steps.push(body.has(copy) ? 'printed' : 'printed without it'),
   };
   printOnly({ cloneNode: (deep: boolean) => (deep ? copy : null) } as unknown as HTMLElement);
+  return { body, steps, after: () => after() };
+}
+
+it('prints a copy put straight in the page, which goes once printed', () => {
+  const { body, steps, after } = printing();
   assert.deepEqual(steps, ['print-this', 'afterprint', 'printed']);
   after();
   assert.equal(body.size, 0);
+});
+
+it('waits for the CV\'s photo, and prints without one that doesn\'t load (#337)', async () => {
+  for (const decode of [() => Promise.resolve(), () => Promise.reject(new Error('broken'))]) {
+    const { steps } = printing([{ decode }]);
+    assert.deepEqual(steps, ['print-this', 'afterprint']);
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(steps, ['print-this', 'afterprint', 'printed']);
+  }
 });
 
 it('leaves everything else of the page off the paper, and the copy off the screen', () => {

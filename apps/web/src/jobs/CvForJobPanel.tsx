@@ -16,17 +16,22 @@ import { madeFor } from '../lib/cvForm.ts';
  */
 export function CvForJobPanel({ m }: { m: Match }) {
   const [result, setResult] = useState<CvForJob>();
+  const [photo, setPhoto] = useState<string | null>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const make = useAction();
   const key = `${m.profileId}|${m.jobId}`;
   // One that fails leaves the one made before it
-  const show = (cv: Promise<CvForJob>, before?: Promise<CvForJob>) => make.run(async () => setResult(await cv.catch((err) => {
-    if (madeFor.get(key) === cv) {
-      if (before) madeFor.set(key, before);
-      else madeFor.delete(key);
-    }
-    throw err;
-  })));
+  const show = (cv: Promise<CvForJob>, before?: Promise<CvForJob>) => make.run(async () => {
+    const made = await cv.catch((err) => {
+      if (madeFor.get(key) === cv) {
+        if (before) madeFor.set(key, before);
+        else madeFor.delete(key);
+      }
+      throw err;
+    });
+    setPhoto(made.doc.photo ? await api.photo(m.profileId).then((r) => r.photo, () => null) : null);
+    setResult(made);
+  });
   useEffect(() => {
     const cv = madeFor.get(key);
     if (cv) void show(cv);
@@ -58,7 +63,7 @@ export function CvForJobPanel({ m }: { m: Match }) {
             <>
               <h5>Cosa è cambiato</h5>
               <ul>{result.changes.map((c) => <li key={c}>{c}</li>)}</ul>
-              <div ref={sheet} className="cv-print"><CvPreview doc={result.doc} /></div>
+              <div ref={sheet} className="cv-print"><CvPreview doc={result.doc} photo={photo} /></div>
             </>
           )}
     </div>

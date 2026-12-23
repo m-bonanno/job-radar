@@ -1,138 +1,105 @@
-import { useState } from 'react';
-import { Button, ButtonLink, Textfield } from '@viraui/react';
-import { api, type Person } from '../api.ts';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { Button, Menu, Stack, Text } from '@viraui/react';
+import type { Me, Person } from '../../../../shared/types.ts';
+import { ICON, Icon } from '../components/Icon.tsx';
 import { Initial } from '../components/Initial.tsx';
-import { Popover } from '../components/Popover.tsx';
-import { StatusText } from '../components/Status.tsx';
-import { ThemeField } from '../components/ThemeField.tsx';
-import { useAction } from '../hooks/useAction.ts';
-import { PIN_FIELD, typedPin } from '../lib/auth.ts';
 import { inPage } from '../components/SectionNav.tsx';
+import { accountEntries, type AccountEntry } from '../lib/account.ts';
+import { ROLE_LABEL } from '../lib/auth.ts';
 import { hashOf, TAB_LABEL } from '../lib/nav.ts';
+import { lookNow, MODES, onLook, saveLook, THEMES, type Mode, type Theme } from '../lib/theme.ts';
+import { PinWindow } from './PinWindow.tsx';
 
-interface Props {
-  person: Person;
-  /** On the computer where Job Radar runs (AuthState.thisComputer): only there can whoever manages it remove their PIN */
+/** The theme, and light or dark, as in Impostazioni → «Aspetto» (ThemeField), where a member can't go */
+function LookMenu() {
+  const look = useSyncExternalStore(onLook, lookNow, lookNow);
+  return (
+    <Menu.Submenu>
+      <Menu.SubmenuTrigger addon={<Icon d={ICON.palette} />}>Aspetto</Menu.SubmenuTrigger>
+      <Menu.Popup positionMethod="fixed">
+        <Menu.Group label="Solo su questo dispositivo">
+          <Menu.RadioGroup label="Tema" value={look.theme} onValueChange={(theme: Theme) => saveLook({ theme })}>
+            {(Object.keys(THEMES) as Theme[]).map((theme) => (
+              <Menu.RadioItem key={theme} value={theme} addon={<span className="theme-dot" data-theme={theme} />}>{THEMES[theme]}</Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+          <Menu.Separator />
+          <Menu.RadioGroup label="Chiaro o scuro" value={look.mode} onValueChange={(mode: Mode) => saveLook({ mode })}>
+            {(Object.keys(MODES) as Mode[]).map((mode) => <Menu.RadioItem key={mode} value={mode}>{MODES[mode]}</Menu.RadioItem>)}
+          </Menu.RadioGroup>
+        </Menu.Group>
+      </Menu.Popup>
+    </Menu.Submenu>
+  );
+}
+
+/**
+ * In the header (AUTH_MODE=household): who is signed in, by photo or initial (a phone has no room for the name, and the
+ * person beside it is whose postings these are: ProfileMenu), and the menu under it
+ */
+export function AccountMenu({ person, thisComputer, onPerson, onSignOut, onManage, onProfile, onNewProfile }: {
+  person: Me;
+  /** On the computer where Job Radar runs (AuthState.thisComputer) */
   thisComputer: boolean;
   onPerson: (p: Person) => void;
   onSignOut: () => void;
+  /** Impostazioni, for whoever manages Job Radar: here where the header has no room for the gear (viraui-theme.css) */
+  onManage: () => void;
+  /** Their own profile (person.profileId) */
+  onProfile: () => void;
   /** «Nuovo profilo» (for someone else), where the header has no menu of the profiles (ProfileMenu) */
   onNewProfile?: () => void;
-  /** Impostazioni, for whoever manages Job Radar: here where the header has no room for the gear (viraui-theme.css) */
-  onManage?: () => void;
-}
-
-/**
- * In the header (AUTH_MODE=household): who is signed in, by initial (a phone has no room for the name, and the person
- * beside it is whose postings these are: ProfileMenu), with the PIN, the theme and «Esci» behind it (AccountPanel)
- */
-export function AccountMenu(props: Props) {
-  const { name } = props.person;
-  return (
-    <Popover className="account" title={name} trigger={(
-      <Button variant="flat" className="who" aria-label={`${name}: PIN, tema ed esci`} addon={<Initial name={name} />}>
-        <span className="who-name">{name}</span>
-      </Button>
-    )}>
-      {(close) => (
-        <AccountPanel {...props} onNewProfile={props.onNewProfile && (() => {
-          close();
-          props.onNewProfile!();
-        })} onManage={props.onManage && (() => {
-          close();
-          props.onManage!();
-        })} />
-      )}
-    </Popover>
-  );
-}
-
-/**
- * The menu's panel. The PIN (#248): «Cambia il PIN» (or «Metti un PIN») folded, where an empty field never removes
- * it, and «Togli il PIN» on its own, asked first with what it changes. Whoever manages Job Radar needs the PIN on
- * any other device (the server refuses to remove it from there): there, a line says where it can be removed instead
- */
-export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewProfile, onManage }: Props) {
-  const [current, setCurrent] = useState('');
-  const [pin, setPin] = useState('');
-  const [removing, setRemoving] = useState(false);
-  const save = useAction();
-  const admin = person.role === 'admin';
-  const canRemove = person.hasPin && (!admin || thisComputer);
-  // Sent with the PIN in use; the server answers whether it was right
-  const setTo = (next: string | null) => save.run(async () => {
-    const updated = await api.setPin({ current: person.hasPin ? current : undefined, pin: next });
-    onPerson(updated);
-    setCurrent('');
-    setPin('');
-    setRemoving(false);
-    return next ? 'PIN salvato: sugli altri dispositivi serve entrare di nuovo.' : 'PIN tolto.';
-  });
-  const currentField = person.hasPin && (
-    <label className="field">
-      <span>PIN attuale</span>
-      <Textfield {...PIN_FIELD} value={current} onValueChange={setCurrent} required />
-    </label>
-  );
-
-  return (
-    <>
-      {onManage && (
-        <ButtonLink variant="flat" className="when-narrow" href={hashOf('settings')} onClick={(e) => {
+}) {
+  const { name, photo } = person;
+  const [pin, setPin] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const entry = (id: AccountEntry) => {
+    switch (id) {
+      case 'settings': return (
+        <Menu.LinkItem key={id} closeOnClick className="when-narrow" addon={<Icon d={ICON.gear} />} href={hashOf('settings')} onClick={(e) => {
           if (!inPage(e)) return;
           e.preventDefault();
           onManage();
-        }}>{TAB_LABEL.settings}</ButtonLink>
-      )}
-      <details className="more-options">
-        <summary>{person.hasPin ? 'Cambia il PIN' : 'Metti un PIN'}</summary>
-        <form className="stack" onSubmit={(e) => {
-          e.preventDefault();
-          const next = typedPin(pin);
-          // The field is required: an empty one is a PIN not typed yet, never a PIN removed
-          if (next === null) void save.run(async () => { throw new Error('Scrivi il nuovo PIN: da 4 a 8 cifre.'); });
-          else if (typeof next !== 'string') void save.run(async () => { throw new Error(next.error); });
-          else void setTo(next);
-        }}>
-          {currentField}
-          <label className="field">
-            <span>Nuovo PIN</span>
-            <Textfield {...PIN_FIELD} value={pin} onValueChange={setPin} required />
-            <small className="hint">Da 4 a 8 cifre.{admin ? ' Chi gestisce Job Radar ne ha bisogno per entrare dal telefono.' : ''}</small>
-          </label>
-          <Button type="submit" variant="secondary" disabled={save.busy}>Salva il PIN</Button>
-        </form>
-      </details>
-      {person.hasPin && !canRemove && (
-        <p className="hint">Il PIN si toglie solo dal computer dove gira Job Radar.</p>
-      )}
-      {canRemove && (removing ? (
-        <form className="stack" onSubmit={(e) => {
-          e.preventDefault();
-          void setTo(null);
-        }}>
-          <strong>Togliere il PIN?</strong>
-          <p className="hint">
-            {admin
-              ? 'Senza PIN entri solo dal computer dove gira Job Radar, e chiunque lo usi può entrare come te.'
-              : 'Senza PIN chiunque apra Job Radar può entrare come te.'}
-          </p>
-          {currentField}
-          <div className="add-row">
-            <Button type="submit" variant="destructive" disabled={save.busy}>Sì, togli il PIN</Button>
-            <Button variant="flat" onClick={() => setRemoving(false)}>Annulla</Button>
-          </div>
-        </form>
-      ) : (
-        <Button variant="flat" onClick={() => setRemoving(true)}>Togli il PIN</Button>
-      ))}
-      <StatusText msg={save.msg} />
-      <details className="more-options">
-        <summary>Aspetto</summary>
-        <ThemeField />
-      </details>
-      {onNewProfile && <Button variant="flat" onClick={onNewProfile}>Nuovo profilo</Button>}
-      <Button variant="flat" onClick={onSignOut}>Esci</Button>
+        }}>{TAB_LABEL.settings}</Menu.LinkItem>
+      );
+      case 'profile': return <Menu.Item key={id} addon={<Icon d={ICON.user} />} onClick={onProfile}>Il mio profilo</Menu.Item>;
+      case 'look': return <LookMenu key={id} />;
+      case 'pin': return <Menu.Item key={id} addon={<Icon d={ICON.lock} />} onClick={() => setPin(true)}>PIN</Menu.Item>;
+      case 'new-profile': return <Menu.Item key={id} addon={<Icon d={ICON.plus} />} onClick={onNewProfile}>Nuovo profilo</Menu.Item>;
+      case 'sign-out': return [
+        <Menu.Separator key="line" />,
+        <Menu.Item key={id} addon={<Icon d={ICON.exit} />} onClick={onSignOut}>Esci</Menu.Item>,
+      ];
+    }
+  };
+  return (
+    <>
+      {/* A theme with other letters moves the button, which would close the menu while themes are being tried */}
+      <Menu onOpenChange={(open, d) => {
+        if (!open && d.reason === 'imperative-action') d.cancel();
+      }}>
+        <Menu.Trigger render={(
+          <Button ref={button} variant="flat" className="who" aria-label={`${name}: il tuo menu`} addon={<Initial name={name} photo={photo} />}>
+            <span className="who-name">{name}</span>
+          </Button>
+        )} />
+        <Menu.Popup align="end" positionMethod="fixed">
+          <Menu.Group label={(
+            <Stack direction="row" vAlign="center" columnGap="s">
+              <Initial name={name} photo={photo} size="m" />
+              <Stack rowGap="s">
+                <Text size="m" weight="semibold" tone="default">{name}</Text>
+                <Text size="s" weight="regular" tone="muted">{ROLE_LABEL[person.role]}</Text>
+              </Stack>
+            </Stack>
+          )}>
+            {accountEntries({ person, canNew: onNewProfile !== undefined }).map(entry)}
+          </Menu.Group>
+        </Menu.Popup>
+      </Menu>
+      {/* What it was opened from is gone with the menu: the focus goes back to the menu's button */}
+      <PinWindow person={person} thisComputer={thisComputer} onPerson={onPerson} open={pin} onClose={() => setPin(false)}
+        onClosed={() => button.current?.focus()} />
     </>
   );
 }

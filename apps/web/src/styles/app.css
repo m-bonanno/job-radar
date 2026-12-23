@@ -203,6 +203,10 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 }
 .cv-page p { margin: 0; }
 .cv-page ul { margin: 0.3em 0 0; padding-left: 1.2em; }
+.cv-photo { display: block; width: 7.4em; height: 7.4em; object-fit: cover; border-radius: 0.3em; }
+.cv-head { display: flow-root; }
+.cv-head .cv-photo { float: right; margin-left: 1.4em; }
+.cv-side .cv-photo { margin-bottom: 1.4em; }
 .cv-headline { font-size: 1.15em; color: var(--cv-soft); margin-top: 0.15em !important; }
 .cv-contacts { margin-top: 0.45em !important; color: var(--cv-soft); }
 .cv-entry { margin-top: 0.6em; break-inside: avoid; }
@@ -213,7 +217,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .cv-consent { margin-top: 1.8em !important; font-size: 0.77em; color: var(--cv-soft); }
 .cv-page.is-sidebar { display: grid; grid-template-columns: 34% 1fr; padding: 0; }
 .cv-side { background: color-mix(in srgb, var(--cv-accent) 10%, #fff); padding: 2.15em 1.4em; overflow-wrap: anywhere; }
-.cv-print .cv-side section:first-child h2 { margin-top: 0; }
+.cv-print .cv-side section:first-of-type h2 { margin-top: 0; }
 .cv-print .cv-side h2 { font-size: 0.95em; }
 .cv-main { padding: 2.15em 2.15em 2.15em 1.85em; }
 @media print {

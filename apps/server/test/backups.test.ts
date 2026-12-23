@@ -54,6 +54,7 @@ describe('deleting a profile', () => {
     db.createMatch(job.id, id, 'segretario/a', null);
     db.db.prepare('UPDATE matches SET app_notes = ? WHERE job_id = ? AND profile_id = ?').run(`Nota riservata di ${id}`, job.id, id);
     db.setSetting(`notifyEnabledAt:${id}`, '2026-12-01T00:00:00Z');
+    db.savePhoto(id, Buffer.from(`Foto di ${id}`));
   }
   const copyPath = db.backupDb('job-radar-2026-12-09.db');
   const copyTime = statSync(copyPath).mtimeMs;
@@ -75,20 +76,22 @@ describe('deleting a profile', () => {
     assert.equal(db.getMatch(job.id, 'anna'), undefined);
     assert.ok(db.getMatch(job.id, 'bruno'));
     assert.equal(db.getSetting('notifyEnabledAt:anna'), undefined);
+    assert.equal(db.photoOf('anna'), null);
+    assert.ok(db.photoOf('bruno'));
     for (const f of ['job-radar.db', 'job-radar.db-wal']) {
       const path = resolve(dataDir, f);
-      if (existsSync(path)) assert.equal(has(path, 'Nota riservata di anna'), false, f);
+      if (existsSync(path)) for (const text of ['Nota riservata di anna', 'Foto di anna']) assert.equal(has(path, text), false, `${f}: ${text}`);
     }
   });
 
   it('removes it from every copy in data/backups, keeping the others and the copies\' dates', () => {
-    assert.ok(has(copyPath, 'Nota riservata di anna'));
+    for (const text of ['Nota riservata di anna', 'Foto di anna']) assert.ok(has(copyPath, text), text);
     // A profile copy the app was writing when it stopped, and one from before the profiles moved to the database
     mkdirSync(resolve(backups, 'profiles.tmp', 'profiles'), { recursive: true });
     mkdirSync(resolve(backups, 'profiles-2026-12-03', 'profiles'), { recursive: true });
     for (const id of ['anna', 'bruno']) writeFileSync(resolve(backups, 'profiles-2026-12-03', 'profiles', `${id}.json`), '{}');
     assert.deepEqual(forgetInBackups('anna'), { cleaned: 1, removed: 0 });
-    assert.equal(has(copyPath, 'Nota riservata di anna'), false);
+    for (const text of ['Nota riservata di anna', 'Foto di anna']) assert.equal(has(copyPath, text), false, text);
     assert.equal(existsSync(resolve(backups, 'profiles.tmp')), false);
     const copy = new DatabaseSync(copyPath, { readOnly: true });
     const rows = copy.prepare('SELECT profile_id FROM matches').all() as { profile_id: string }[];

@@ -58,7 +58,7 @@ const FILL_SCHEMA = {
 
 /**
  * The CV's fields from its text, by the profile's AI («Compila dal CV» and «Riprendi i testi dal CV originale»): not
- * saved, the person reads and corrects them first. The look (template, colour, language) stays as it was
+ * saved, the person reads and corrects them first. The look (template, colour, photo, language) stays as it was
  */
 export async function cvDocFromCv(profile: Profile, current: CvDoc | null): Promise<CvDoc> {
   const text = await cvText(profile);
@@ -66,7 +66,7 @@ export async function cvDocFromCv(profile: Profile, current: CvDoc | null): Prom
   const out = await askJson<Record<string, unknown>>(FILL_SYSTEM, `CV:\n${clip(text, 9000)}`, 'cv_fields', FILL_SCHEMA, 3500, 0);
   const look = current ?? emptyCv();
   return cleanCv({
-    ...out, name: current?.name || profile.name, consent: look.consent, template: look.template, accent: look.accent, lang: look.lang,
+    ...out, name: current?.name || profile.name, consent: look.consent, template: look.template, accent: look.accent, photo: look.photo, lang: look.lang,
   });
 }
 

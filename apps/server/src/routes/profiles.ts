@@ -3,20 +3,23 @@ import type { ServerRoute } from '../../../../shared/api.ts';
 import { cleanCv } from '../../../../shared/cv.ts';
 import { requirementInfo, requirementsOf } from '../../../../shared/requirements.ts';
 import { cvDocFromCv } from '../cvDoc.ts';
-import { checkCoords, CV_MAX_BYTES, PROFILE_LIMITS } from '../../../../shared/rules.ts';
+import { checkCoords, CV_MAX_BYTES, PHOTO, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
-import { cvDocOf, deleteProfileData, getSetting, saveCvDoc, resetMatches, setOwner, setSetting } from '../db.ts';
+import {
+  cvDocOf, deleteProfileData, dropPhoto, getSetting, photoOf, saveCvDoc, savePhoto, resetMatches, setOwner, setSetting,
+} from '../db.ts';
 import { broadcast } from '../events.ts';
 import { homeCoords, locateHome, pinHome } from '../geo.ts';
 import { recomputeDistances } from '../workplace.ts';
 import { log } from '../log.ts';
 import { aiSetup } from '../models.ts';
 import { addManualJob } from '../manual.ts';
+import { cleanJpeg } from '../photo.ts';
 import { failure } from '../plainError.ts';
 import { notifyKey, pollForNewProfile, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import {
-  addCv, createProfile, cvChars, cvText, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, validateProfile,
+  addCv, createProfile, cvChars, cvPictures, cvText, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, validateProfile,
 } from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withoutAi, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
@@ -71,6 +74,30 @@ export function profileRoutes(app: FastifyInstance): void {
     const updated = removeCv(profile, req.body?.file);
     if (typeof updated === 'string') return reply.code(400).send({ error: updated });
     return updated;
+  });
+
+  // The profile's photo (#337): set by its person from a file or a picture of their CV; no AI and no Telegram gets it
+  app.get<ServerRoute<'GET /api/profiles/:id/photo'>>('/api/profiles/:id/photo', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    const photo = photoOf(profile.id);
+    return { photo, fromCv: !photo && req.query.cv === '1' ? await cvPictures(profile) : [] };
+  });
+
+  app.put<ServerRoute<'PUT /api/profiles/:id/photo'>>('/api/profiles/:id/photo', { bodyLimit: 2 * PHOTO.maxBytes }, async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    const jpeg = cleanJpeg(Buffer.from(typeof req.body?.jpeg === 'string' ? req.body.jpeg : '', 'base64'));
+    if (typeof jpeg === 'string') return reply.code(400).send({ error: jpeg });
+    savePhoto(profile.id, jpeg);
+    return { photo: photoOf(profile.id)! };
+  });
+
+  app.delete<ServerRoute<'DELETE /api/profiles/:id/photo'>>('/api/profiles/:id/photo', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    dropPhoto(profile.id);
+    return { photo: null };
   });
 
   // Districts and nearby towns of the profile's town (OpenStreetMap, cached): zone suggestions

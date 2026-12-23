@@ -30,7 +30,7 @@ export const PROFILE_TABS: readonly ProfileTabEntry[] = [
   { id: 'cerca', label: 'Cosa cerchi', parts: ['cerca'] },
   { id: 'escludi', label: 'Parole da escludere', parts: ['escludi'] },
   { id: 'dove', label: 'Dove', parts: ['dove', 'zone', 'spostamenti'] },
-  { id: 'chi-sei', label: 'Chi sei', parts: ['curriculum', 'persona', 'cosa-hai', 'il-tuo-cv', 'elimina'] },
+  { id: 'chi-sei', label: 'Chi sei', parts: ['curriculum', 'foto', 'persona', 'cosa-hai', 'il-tuo-cv', 'elimina'] },
   { id: 'avvisi', label: 'Avvisi', parts: ['avvisi'] },
   { id: 'ai', label: 'AI e voti', parts: ['gusti', 'avanzate'] },
 ];

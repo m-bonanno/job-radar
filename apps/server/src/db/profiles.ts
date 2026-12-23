@@ -63,7 +63,8 @@ export function cvTextOf(profileId: string, file: string): string | undefined {
 /** «Il tuo CV» (#264): the CV as fields, none until saved once */
 export function cvDocOf(profileId: string): CvDoc | null {
   const row = db.prepare('SELECT doc FROM cv_docs WHERE profile_id = ?').get(profileId) as { doc: string } | undefined;
-  return row ? (JSON.parse(row.doc) as CvDoc) : null;
+  // One saved before there were photos has no `photo`
+  return row ? { photo: false, ...(JSON.parse(row.doc) as Omit<CvDoc, 'photo'> & Partial<CvDoc>) } : null;
 }
 
 export function saveCvDoc(profileId: string, doc: CvDoc): void {
@@ -92,6 +93,7 @@ export function forgetProfileRows(target: DatabaseSync, profileId: string): void
   if (has('profiles')) target.prepare('DELETE FROM profiles WHERE id = ?').run(profileId);
   if (has('cv_files')) target.prepare('DELETE FROM cv_files WHERE profile_id = ?').run(profileId);
   if (has('cv_docs')) target.prepare('DELETE FROM cv_docs WHERE profile_id = ?').run(profileId);
+  if (has('profile_photos')) target.prepare('DELETE FROM profile_photos WHERE profile_id = ?').run(profileId);
   // The sealed key of the AI on the internet, the calls counted for the profile, and its leave to use the household's key
   if (has('profile_ai')) target.prepare('DELETE FROM profile_ai WHERE profile_id = ?').run(profileId);
   if (has('ai_usage')) target.prepare('DELETE FROM ai_usage WHERE profile_id = ?').run(profileId);

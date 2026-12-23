@@ -1,14 +1,10 @@
 import { useId, useSyncExternalStore, type CSSProperties } from 'react';
 import { Field } from '@base-ui/react/field';
 import { Radio, RadioGroup } from '@viraui/react';
-import { lookNow, onLook, saveLook, THEMES, type Mode, type Theme } from '../lib/theme.ts';
+import { lookNow, MODES, onLook, saveLook, THEMES, type Mode, type Theme } from '../lib/theme.ts';
 import { Segmented, type SegmentedOption } from './Segmented.tsx';
 
-const MODES: SegmentedOption<Mode>[] = [
-  { id: 'auto', label: 'Automatico' },
-  { id: 'light', label: 'Chiaro' },
-  { id: 'dark', label: 'Scuro' },
-];
+const MODE_OPTIONS: SegmentedOption<Mode>[] = (Object.keys(MODES) as Mode[]).map((id) => ({ id, label: MODES[id] }));
 
 /** A theme as it looks: its header and a posting, drawn small by the page's own rules in that theme's colours and letters */
 function ThemeSample({ theme }: { theme: Theme }) {
@@ -25,7 +21,7 @@ function ThemeSample({ theme }: { theme: Theme }) {
 
 /**
  * The theme, and light or dark, for this device (kept in the browser); automatic follows the phone or computer.
- * In Impostazioni → «Aspetto», and in the account menu, so a member (who has no Impostazioni) can choose them too.
+ * In Impostazioni → «Aspetto»; the account menu has the same choices, for a member too, who has no Impostazioni.
  */
 export function ThemeField() {
   const look = useSyncExternalStore(onLook, lookNow, lookNow);
@@ -49,7 +45,7 @@ export function ThemeField() {
       </div>
       <div className="field">
         <span>Chiaro o scuro</span>
-        <Segmented label="Chiaro o scuro" options={MODES} value={look.mode} onChange={(mode) => saveLook({ mode })} />
+        <Segmented label="Chiaro o scuro" options={MODE_OPTIONS} value={look.mode} onChange={(mode) => saveLook({ mode })} />
         <small className="hint">Tema e colori valgono solo per questo dispositivo. «Automatico» segue il telefono o il computer.</small>
       </div>
     </>

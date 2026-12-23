@@ -227,6 +227,13 @@ export interface CvLanguage {
 export type CvTemplate = 'single' | 'sidebar';
 export type CvAccent = 'petrol' | 'blue' | 'green' | 'plum' | 'grey';
 
+/** A picture found in a CV, for the browser to draw: rgba, its points as base64 (four bytes each) */
+export interface CvPicture {
+  width: number;
+  height: number;
+  rgba: string;
+}
+
 /** The CV as fields, kept for the profile (cv_docs), made into a PDF on this computer */
 export interface CvDoc {
   name: string;
@@ -249,6 +256,8 @@ export interface CvDoc {
   consent: boolean;
   template: CvTemplate;
   accent: CvAccent;
+  /** «Metti la foto»: the profile's (profile_photos), never kept here */
+  photo: boolean;
   /** The headings' language */
   lang: 'it' | 'en';
   updatedAt: string;
@@ -517,6 +526,17 @@ export interface Person {
   hasPin: boolean;
 }
 
+/** A person to pick in «Chi sei?»: with their photo (a data: address), only on the computer where Job Radar runs */
+export interface PersonToPick extends Person {
+  photo?: string;
+}
+
+/** Who is signed in: their first profile, and its photo (a data: address), which is theirs too */
+export interface Me extends Person {
+  profileId: string | null;
+  photo: string | null;
+}
+
 /** «Persone» in Impostazioni: a person and the profiles that are theirs */
 export interface PersonDetail extends Person {
   profileIds: string[];
@@ -536,7 +556,7 @@ export interface Household {
 export interface AuthState {
   mode: AuthMode;
   /** Who is signed in (always null with mode 'none') */
-  user: Person | null;
+  user: Me | null;
   /** The household's password (UI_PASSWORD) comes first: another device, nobody signed in */
   door: boolean;
   /** Nobody can sign in yet: the first person (an admin) is created from this computer */
@@ -544,7 +564,7 @@ export interface AuthState {
   /** This computer's own browser (only it creates the first person) */
   thisComputer: boolean;
   /** Who can sign in, when no password is asked first; else POST /api/auth/people gives them */
-  people: Person[] | null;
+  people: PersonToPick[] | null;
 }
 
 // ---- Job lists ----------------------------------------------------------------------------------

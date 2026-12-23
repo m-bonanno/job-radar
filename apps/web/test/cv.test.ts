@@ -19,11 +19,11 @@ const doc = (over: Partial<CvDoc> = {}): CvDoc => cleanCv({
   languages: [{ name: 'Inglese', level: 'B1' }], certificates: ['Patente B'], ...over,
 });
 
-async function render(d: CvDoc) {
+async function render(d: CvDoc, photo?: string | null) {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { CvPreview } = await import('../src/components/CvPreview.tsx') as typeof import('../src/components/CvPreview.tsx');
-  return load(renderToStaticMarkup(createElement(CvPreview, { doc: d })));
+  return load(renderToStaticMarkup(createElement(CvPreview, { doc: d, photo })));
 }
 
 describe('il tuo CV', () => {
@@ -57,5 +57,19 @@ describe('il tuo CV', () => {
     assert.equal($('.cv-main h2').text(), 'Work experience');
     assert.match($('.cv-page').attr('style') ?? '', /--cv-accent:#6b2f5e/);
     assert.equal($('.cv-consent').length, 0);
+  });
+
+  it('has the photo only when asked for and there is one: beside the name, or on top of the side column (#337)', async () => {
+    const photo = 'data:image/jpeg;base64,AAAA';
+    for (const lang of ['it', 'en'] as const) {
+      for (const [template, place] of [['single', '.cv-head'], ['sidebar', '.cv-side']] as const) {
+        const $ = await render(doc({ template, lang, photo: true }), photo);
+        assert.equal($(`${place} > img.cv-photo`).attr('src'), photo, `${template} ${lang}`);
+        assert.equal($('img').length, 1);
+        assert.equal($('img').attr('alt'), '', 'the name is beside it');
+        assert.equal((await render(doc({ template, lang, photo: true }), null))('img').length, 0);
+        assert.equal((await render(doc({ template, lang }), photo))('img').length, 0);
+      }
+    }
   });
 });

@@ -52,6 +52,10 @@ export const ICON = {
   back: 'M19 12H5M12 19l-7-7 7-7',
   // Whose postings these are, and Profilo
   user: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  // The account menu
+  palette: 'M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3.5-4 3.5h-2.3a2.2 2.2 0 0 0-1.6 3.7A1.7 1.7 0 0 1 12 22zM7 12.5h.01M9 8h.01M14 6.5h.01M17.5 10h.01',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  exit: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 };
 
 export function Icon({ d, label }: { d: string; label?: string }) {

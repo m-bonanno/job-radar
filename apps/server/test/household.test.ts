@@ -20,6 +20,8 @@ const { config } = await import('../src/config.ts');
 const db = await import('../src/db.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
 const { buildApp } = await import('../src/app.ts');
+const { JPEG } = await import('./jpeg.ts');
+const { likeAPhoto, makePicturePdf } = await import('./pdfs.ts');
 const app = await buildApp();
 await app.ready();
 after(async () => {
@@ -79,7 +81,7 @@ describe('before anyone is created', () => {
     assert.equal(r.statusCode, 200);
     const state = r.json<AuthState>();
     admin = state.user!;
-    assert.deepEqual({ ...admin, id: '' }, { id: '', name: 'Alex Prova', role: 'admin', hasPin: true });
+    assert.deepEqual({ ...admin, id: '' }, { id: '', name: 'Alex Prova', role: 'admin', hasPin: true, profileId: old.id, photo: null });
     assert.equal(db.ownerOf(old.id), admin.id);
     // Plain HTTP on this computer: no __Host- prefix and no Secure (the browser would refuse it)
     const set = String(r.headers['set-cookie']);
@@ -240,6 +242,53 @@ describe('people and what they may do', () => {
     assert.deepEqual((await put([own, theirs])).json<Profile>().cvFiles, [own]);
     assert.notDeepEqual(await found(), []);
     assert.deepEqual((await put([])).json<Profile>().cvFiles, []);
+  });
+
+  it('takes no picture from another profile\'s folder, not even for a list saved with one (#337)', async () => {
+    const pdf = makePicturePdf([{ width: 134, height: 142, paint: likeAPhoto }]);
+    for (const id of ['aaa000000001', 'aaa000000002']) writeFileSync(resolve(config.privateDir, 'cv', id, 'cv.pdf'), pdf);
+    const fromCv = async (file: string) => {
+      saveProfile({ ...profile('aaa000000002'), cvFiles: [file] });
+      return (await call('GET', '/api/profiles/aaa000000002/photo?cv=1', { cookie: memberCookie })).json<{ fromCv: unknown[] }>().fromCv.length;
+    };
+    assert.equal(await fromCv('cv/aaa000000002/cv.pdf'), 1);
+    assert.equal(await fromCv('cv/aaa000000001/cv.pdf'), 0);
+    profile('aaa000000002');
+  });
+
+  it('shows the photos before anyone signs in only on this computer, and to a person only their first profile\'s (#337)', async () => {
+    const [first, second] = ['aaa000000002', 'aaa000000003'];
+    profile(second);
+    db.setOwner(second, member.id);
+    const before = async (from?: string) => (await call('GET', '/api/auth', { from })).json<AuthState>().people;
+    const mine = async () => (await call('GET', '/api/auth', { cookie: memberCookie })).json<AuthState>().user!;
+    const names = (list: Person[] | null) => list?.filter((p) => 'photo' in p).map((p) => p.name);
+
+    // A second profile can be a relative's: its photo is not theirs
+    db.savePhoto(second, JPEG);
+    assert.deepEqual(names(await before()), []);
+    assert.deepEqual([(await mine()).profileId, (await mine()).photo], [first, null]);
+
+    db.savePhoto(first, JPEG);
+    const photo = db.photoOf(first)!;
+    assert.deepEqual(names(await before()), [member.name]);
+    assert.equal((await mine()).photo, photo);
+    // An admin's is their own, never the member's
+    const boss = (await call('GET', '/api/auth', { cookie: adminCookie })).json<AuthState>().user!;
+    assert.deepEqual([boss.profileId, boss.photo], ['aaa000000001', null]);
+
+    // Another device: nothing, then names alone after the household's password
+    const lan = newDevice();
+    assert.equal(await before(lan), null);
+    const people = (await call('POST', '/api/auth/people', { body: { password: 'casa-di-prova' }, from: lan })).json<Person[]>();
+    assert.deepEqual(people.map((p) => Object.keys(p).sort()), people.map(() => ['hasPin', 'id', 'name', 'role']));
+    assert.deepEqual(names((await call('POST', '/api/auth/people', { body: { password: '' } })).json<Person[]>()), [member.name]);
+    assert.equal((await call('GET', '/api/users', { cookie: adminCookie })).body.includes('data:image'), false);
+
+    db.dropPhoto(first);
+    db.deleteProfileData(second);
+    db.forgetProfileRows(db.db, second);
+    assert.equal(db.photoOf(second), null);
   });
 
   it('puts a profile back on the AI on this computer when it changes hands, not when it stays', async () => {

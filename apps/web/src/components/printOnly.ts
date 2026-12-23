@@ -9,5 +9,8 @@ export function printOnly(el: HTMLElement | null): void {
   copy.classList.add('print-this');
   document.body.append(copy);
   window.addEventListener('afterprint', () => copy.remove(), { once: true });
-  window.print();
+  // The CV's photo is drawn before the sheet is printed
+  const images = [...copy.querySelectorAll('img')];
+  if (images.length) void Promise.allSettled(images.map((img) => img.decode())).then(() => window.print());
+  else window.print();
 }

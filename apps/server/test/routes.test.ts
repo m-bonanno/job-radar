@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import type { ArchivePage, Match, MatchList, Profile, Status } from '../../../shared/types.ts';
+import type { ArchivePage, CvPicture, Match, MatchList, Profile, Status } from '../../../shared/types.ts';
 
 // The API through the real app (hooks and routes) on the scratch folders of test/setup.ts, without listening
 // and without the background work. No request leaves: fetch fails, so the AI reads as down.
@@ -11,8 +11,10 @@ globalThis.fetch = (async (url: unknown) => {
 }) as typeof fetch;
 
 const { buildApp } = await import('../src/app.ts');
-const { createMatch, getMatch, getSetting, upsertJob } = await import('../src/db.ts');
+const { createMatch, getMatch, getSetting, photoOf, upsertJob } = await import('../src/db.ts');
 const { notifyKey } = await import('../src/bot.ts');
+const { JPEG } = await import('./jpeg.ts');
+const { likeAPhoto, makePicturePdf } = await import('./pdfs.ts');
 
 const app = await buildApp();
 await app.ready();
@@ -101,6 +103,34 @@ describe('the API', () => {
     assert.equal((await call('PATCH', `/api/matches/${profile.id}/freehire:zzz`, { userState: 'saved' })).statusCode, 404);
     const one = await call('GET', `/api/matches/${profile.id}/freehire:a`);
     assert.equal(one.json<Match>().description, null);
+  });
+
+  it('keeps a photo without its hidden data, refuses what isn\'t one, and offers the CV\'s only until there is one (#337)', async () => {
+    const url = `/api/profiles/${profile.id}/photo`;
+    const get = async (query = '') => (await call('GET', url + query)).json<{ photo: string | null; fromCv: CvPicture[] }>();
+    assert.deepEqual(await get('?cv=1'), { photo: null, fromCv: [] });
+
+    // The same portrait in two CVs is offered once
+    const cv = (paint: typeof likeAPhoto) => ({ fileName: 'cv.pdf', data: Buffer.from(makePicturePdf([{ width: 134, height: 142, paint }])).toString('base64') });
+    for (let i = 0; i < 2; i++) assert.equal((await call('POST', `/api/profiles/${profile.id}/cv`, cv(likeAPhoto))).statusCode, 200);
+    const { fromCv } = await get('?cv=1');
+    assert.deepEqual(fromCv.map((p) => [p.width, p.height, Buffer.from(p.rgba, 'base64').length]), [[134, 142, 134 * 142 * 4]]);
+    assert.deepEqual(await get(), { photo: null, fromCv: [] });
+
+    for (const body of [{}, { jpeg: 5 }, { jpeg: Buffer.from('non è una foto').toString('base64') }]) {
+      const r = await call('PUT', url, body);
+      assert.equal(r.statusCode, 400);
+      assert.match(r.json<{ error: string }>().error, /^Non è un'immagine che posso usare/);
+    }
+    assert.equal((await call('PUT', url, { jpeg: JPEG.toString('base64') })).statusCode, 200);
+    const { photo, fromCv: none } = await get('?cv=1');
+    assert.deepEqual(none, []);
+    assert.match(photo!, /^data:image\/jpeg;base64,/);
+    assert.equal(Buffer.from(photo!.split(',')[1]!, 'base64').includes('JFIF'), false);
+    assert.equal(photoOf(profile.id), photo);
+
+    assert.deepEqual((await call('DELETE', url)).json(), { photo: null });
+    assert.equal((await get()).photo, null);
   });
 
   it('remembers when alerts were switched on, so older jobs are never sent', async () => {

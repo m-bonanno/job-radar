@@ -1,5 +1,5 @@
 import { PIN_PATTERN, pinInput } from '../../../../shared/rules.ts';
-import type { AuthMode, AuthState, Person, PersonDetail, Profile, UserRole } from '../api.ts';
+import type { AuthMode, AuthState, Person, PersonDetail, PersonToPick, Profile, UserRole } from '../api.ts';
 
 // Signing in at home (AUTH_MODE=household): the steps of «Chi sei?», who may open Impostazioni, and «Persone». No
 // DOM here: tested in Node (apps/web/test).
@@ -12,8 +12,8 @@ export type SignInStep =
   | { kind: 'wait-first' }
   /** Another device: the household's password first */
   | { kind: 'door' }
-  | { kind: 'people'; people: Person[] }
-  | { kind: 'pin'; person: Person; people: Person[] };
+  | { kind: 'people'; people: PersonToPick[] }
+  | { kind: 'pin'; person: Person; people: PersonToPick[] };
 
 export function firstStep(state: AuthState): SignInStep {
   if (state.firstRun) return state.thisComputer ? { kind: 'first' } : { kind: 'wait-first' };
@@ -22,7 +22,7 @@ export function firstStep(state: AuthState): SignInStep {
 }
 
 /** A name tapped: its PIN next, or straight in */
-export const afterPick = (person: Person, people: Person[]): SignInStep | 'sign-in' =>
+export const afterPick = (person: Person, people: PersonToPick[]): SignInStep | 'sign-in' =>
   (person.hasPin ? { kind: 'pin', person, people } : 'sign-in');
 
 /**

@@ -3,8 +3,8 @@
 Job Radar runs on your own computer. There is no telemetry, and nothing reaches the people who wrote it. This page
 lists **every** request that leaves the computer; a change that adds one updates it in the same pull request.
 
-**What stays here**: the CV, the home's coordinates, your ratings, notes and letters. Distances and trips are
-worked out on this computer. Only two things, both off until you turn them on, change this: [an AI on the
+**What stays here**: the CV, the photo, the home's coordinates, your ratings, notes and letters. Distances and trips
+are worked out on this computer. Only two things, both off until you turn them on, change this: [an AI on the
 internet](#an-ai-on-the-internet) and [Telegram](#telegram).
 
 ## What leaves your computer
@@ -78,9 +78,14 @@ Telegram's servers can read the messages: they are not encrypted end to end.
 - **Telegram messages** stay in the chat until you delete them.
 
 **Deleting a profile** (Profilo → Chi sei → Elimina il profilo) removes at once its scores, ratings, what the AI
-learned, applications, notes, letters and the CV made here, from the database and from every copy in
+learned, applications, notes, letters, the photo and the CV made here, from the database and from every copy in
 `data/backups/`. Its settings and the uploaded CVs wait 30 days in `private/.deleted/`, in case it was a mistake:
 delete that folder to remove them now. Copies you made elsewhere are yours to delete.
+
+**The photo** is a small square in the database, without the hidden data of the file it came from. Only who can open
+the profile sees it, and, on the computer where Job Radar runs, whoever opens «Chi sei?». No AI, site or Telegram
+gets it. One you change or remove stays in the copies of the database until newer ones take their place (the last 7
+days, the last 3 updates).
 
 Every term, table by table: [Data model → Retention](data-model.md#retention).
 

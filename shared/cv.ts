@@ -44,7 +44,7 @@ export const CV_HEADINGS = {
 export function emptyCv(name = ''): CvDoc {
   return {
     name, headline: '', email: '', phone: '', town: '', summary: '', experiences: [], education: [], languages: [],
-    certificates: [], availability: '', consent: true, template: 'single', accent: 'petrol', lang: 'it', updatedAt: '',
+    certificates: [], availability: '', consent: true, template: 'single', accent: 'petrol', photo: false, lang: 'it', updatedAt: '',
   };
 }
 
@@ -99,6 +99,7 @@ export function cleanCv(body: unknown): CvDoc {
     consent: b.consent !== false,
     template: CV_TEMPLATES.includes(b.template as CvTemplate) ? (b.template as CvTemplate) : fallback.template,
     accent: Object.hasOwn(CV_ACCENTS, b.accent as string) ? (b.accent as CvAccent) : fallback.accent,
+    photo: b.photo === true,
     lang: b.lang === 'en' ? 'en' : 'it',
     updatedAt: typeof b.updatedAt === 'string' ? b.updatedAt.slice(0, 40) : '',
   };
