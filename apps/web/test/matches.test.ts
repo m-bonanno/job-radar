@@ -16,14 +16,13 @@ import { filters, match } from './fixtures.ts';
 const now = new Date().toISOString();
 
 describe('filterMatches', () => {
-  it('filters a job sent to Telegram like any other, but finds it with the search or «Su Telegram»', () => {
+  it('filters a job sent to Telegram like any other, but finds it with «Su Telegram»', () => {
     const sent = match({ jobId: 'sent', title: 'Segretario/a di studio', score: 40, trust: 30, notifiedAt: now });
     const low = match({ jobId: 'low', score: 40 });
     const r = filterMatches([sent, low], filters());
     assert.deepEqual(r.list, []);
     assert.equal(hiddenOf(r), 2);
     assert.deepEqual(filterMatches([sent, low], filters({ sentOnly: true })).list.map((m) => m.jobId), ['sent']);
-    assert.deepEqual(filterMatches([sent, low], filters({ query: 'studio' })).list.map((m) => m.jobId), ['sent']);
   });
 
   it('lists only the jobs sent to Telegram on request', () => {
@@ -72,8 +71,7 @@ describe('filterMatches', () => {
     const r = filterMatches([opened, other], filters({ keep: new Set(['opened']) }));
     assert.deepEqual(r.list.map((m) => m.jobId), ['opened']);
     assert.equal(r.hiddenByScore, 1);
-    // Only the score and trust filters: another tab or the search still leave it out
-    assert.equal(filterMatches([opened], filters({ keep: new Set(['opened']), query: 'magazziniere' })).list.length, 0);
+    // Only the score and trust filters: another tab still leaves it out
     assert.equal(filterMatches([match({ jobId: 'opened', userState: 'hidden' })], filters({ keep: new Set(['opened']) })).list.length, 0);
   });
 

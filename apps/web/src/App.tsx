@@ -18,6 +18,7 @@ import { UpdatesButton } from './status/UpdatesButton.tsx';
 import { NotificationsBell } from './components/NotificationsBell.tsx';
 import { useSystemNotifications } from './hooks/useSystemNotifications.ts';
 import type { NotificationGo } from './lib/notifications.ts';
+import { SearchBox } from './components/SearchBox.tsx';
 import { ActivityStrip } from './components/ActivityStrip.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
@@ -284,6 +285,28 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     }, ask);
     else openList(to.view);
   };
+  // A posting found by the header's search. The address does it all (onHash, and JobsView for one its list doesn't show),
+  // unsaved edits asked about included
+  const openFound = (hash: string) => {
+    const show = () => {
+      const here = window.location.hash;
+      if (hash === here) {
+        // Open already; one that opened by itself beside the list may not be, in a window made narrower since
+        if (!(window.history.state as { auto?: boolean } | null)?.auto) return;
+        window.history.replaceState(null, '', listHash(listFromHash(here), null, archiveFromHash(here)));
+      }
+      // Where this page was left, for «Indietro»; the new one from its top
+      window.history.replaceState({ ...window.history.state, top: pageScroller().scrollTop }, '');
+      window.location.hash = hash;
+      window.history.replaceState({ top: 0 }, '');
+    };
+    // The guide is in that list's place
+    if (guide && listFromHash(hash) === 'inbox') whenSaved(() => {
+      setGuide(undefined);
+      show();
+    }, ask);
+    else show();
+  };
   // «Mostra di nuovo i primi passi», at the bottom of every page while the box's optional steps are hidden
   const showSteps = () => {
     setStepsHidden(false);
@@ -338,6 +361,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         <div className="tools">
           {/* A newer Job Radar is out, for whoever manages it, with or without a profile (#261) */}
           {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
+          {profile && !SHOT.static && <SearchBox profileId={profile.id} matches={matches} ready={matchesFor === profile.id} now={now} onOpen={openFound} />}
           {namesProfile && <ProfileMenu profiles={profiles!} profileId={profileId} onPick={setProfileId} onNew={newProfile} />}
           {/* What happened while away (#262): each person's own, the problems for whoever manages Job Radar */}
           {!SHOT.static && (

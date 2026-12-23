@@ -5,6 +5,7 @@
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
 import type { ArchiveBucket } from '../../../../shared/types.ts';
+import { INBOX_DAYS } from './constants.ts';
 import { SETUP_TITLE, type StepId } from './onboarding.ts';
 import { profileHash, profileTabFromHash } from './profileTabs.ts';
 
@@ -40,6 +41,9 @@ const listOf = (list: JobList) => LISTS.find((l) => l.id === list)!;
 export const listLabel = (list: JobList): string => listOf(list).label;
 /** The archive's own lists, in its address */
 const ARCHIVE_PART: Record<ArchiveBucket, string> = { hidden: 'nascosti', expired: 'scaduti', old: 'vecchi', filtered: 'esclusi' };
+export const ARCHIVE_LABEL: Record<ArchiveBucket, string> = {
+  hidden: 'Nascosti da te', expired: 'Scaduti', old: `Più vecchi di ${INBOX_DAYS} giorni`, filtered: 'Esclusi dal profilo',
+};
 /** The address of a list (with which of the archive's), and of a posting open in it ("#annunci/freehire%3Aabc", "#archivio/scaduti/…") */
 export const listHash = (list: JobList, jobId?: string | null, archive?: ArchiveBucket): string =>
   [listOf(list).hash, list === 'archive' && archive && ARCHIVE_PART[archive], jobId && encodeURIComponent(jobId)].filter(Boolean).join('/');

@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, Stack } from '@viraui/react';
 import {
   COUNTRY_FILTER_LABEL, COUNTRY_FILTERS, LANGUAGE_FILTERS, languageFilterLabel, MODE_FILTER_LABEL, MODE_FILTERS, SORT_LABEL, SORTS, TRUST_MIN,
   type CountryFilter, type LanguageFilter, type ModeFilter, type WorkFilters,
@@ -25,14 +25,10 @@ export interface ToolbarFilters extends WorkFilters {
 const MAX_KM = [5, 10, 15, 20, 30];
 /** «Candidature» has one order: the ones to follow up, then the newest application (byOrder in lib/matches.ts) */
 const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
-/** The phones where the search has room for one word */
-const NARROW = '(max-width: 32.5em)';
 
-/** What finds, orders and narrows a list, by its title (.masthead): the search, «Aggiungi», the order, «Filtri», then the quick filters */
+/** What orders and narrows a list, by its title (.masthead): the order, «Filtri», «Aggiungi», then the quick filters. The search over every list is in the header (#336) */
 export function JobsToolbar(props: {
   view: JobList;
-  query: string;
-  onQuery: (q: string) => void;
   filters: ToolbarFilters;
   defaults: ToolbarFilters;
   onFilters: (f: ToolbarFilters) => void;
@@ -49,7 +45,7 @@ export function JobsToolbar(props: {
   quickShown?: boolean;
   onQuick: (on: QuickFilter[]) => void;
   sent: Parameters<typeof QuickFilters>[0]['sent'];
-  /** After the search («Aggiungi») */
+  /** After «Filtri» («Aggiungi») */
   children?: ReactNode;
 }) {
   const { filters: f, defaults: d, onFilters } = props;
@@ -75,16 +71,9 @@ export function JobsToolbar(props: {
 
   return (
     <>
-      <div className="toolbar-row">
-        <div className="search">
-          <Textfield type="search" startAddon={<Icon d={ICON.search} />} aria-label="Cerca negli annunci"
-            placeholder={globalThis.matchMedia?.(NARROW).matches ? 'Cerca…' : 'Titolo, azienda, luogo…'}
-            value={props.query} onValueChange={props.onQuery} fullWidth />
-        </div>
-        {props.children}
-
-        {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row. Applications are in
-            the order they were sent, whatever is chosen: said instead of a menu that would do nothing */}
+      <Stack direction="row" vAlign="center" columnGap="s" className="toolbar-row">
+        {/* Where there is little room the order moves into Filtri (jobs.css). Applications are in the order they were
+            sent, whatever is chosen: said instead of a menu that would do nothing */}
         {byDate ? (
           <span className="sort muted small">{BY_DATE}</span>
         ) : (
@@ -171,7 +160,8 @@ export function JobsToolbar(props: {
             Ripristina filtri
           </button>
         </Popover>
-      </div>
+        {props.children}
+      </Stack>
 
       {/* Not inside Filtri: always in view */}
       {props.quickShown !== false && <QuickFilters on={props.quick} counts={props.quickCounts} onChange={props.onQuick} sent={props.sent} />}
