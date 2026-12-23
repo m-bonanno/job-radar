@@ -25,9 +25,14 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
     download page (opened by the person, never fetched by the app) or, on Linux, its install command to copy; then
     «Riprova», and «Annulla il download» for a download that was running. «Scarica», «Usa questo» and «Togli»
     answer 503.
-- **Models** (Impostazioni → Modello AI, `models.ts`): Qwen3.5 only, as the prompt relies on its chat template with
-  thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5) and «Preciso» (9B Q8), downloaded from Hugging Face,
-  pinned to a revision and checked by size and sha256. With Ollama, the same models from Ollama's library
+- **Models** (Impostazioni → Modello AI, `models.ts`): Qwen3.5 and Qwen 4 only, as the prompt relies on their chat
+  template with thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5), «Preciso» (9B Q8), «Grande» (27B) and
+  «Molto grande» (Qwen 4 35B), downloaded from Hugging Face, pinned to a revision and checked by size and sha256.
+  - **Qwen 4 35B** (#339) comes in three files, kept in a folder with its name. It wants a 16 GB card and 32 GB of
+    memory: `deploy/llm-presets.ini` leaves part of it in the computer's memory. In `npm run eval` it does worse than
+    «Consigliato»: 58 to 60 scores right out of 60 (they change with how much of it is on the card), 4.6 seconds a
+    posting against 2.5, more warnings about things the posting doesn't ask for. So it is offered, never recommended.
+- **With Ollama,** the Qwen3.5 models from Ollama's library
   (`qwen3.5:4b-q4_K_M`, `qwen3.5:9b-q4_K_M`, `qwen3.5:9b-q8_0`, `qwen3.5:27b-q4_K_M`), which Ollama checks itself.
   Its library has no Q5, so «Consigliato» is Q4 there; the eval's numbers are for llama-server's files.
 - **The comparing model** (`COMPARER` in `models.ts`, optional, #104): Qwen3-Embedding 0.6B (Q8_0, 0.6 GB, Apache-2.0),

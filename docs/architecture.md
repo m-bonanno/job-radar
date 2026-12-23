@@ -169,7 +169,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `applications.ts` | Applications and their follow-up reminders |
 | `telegram.ts`, `messages.ts`, `bot.ts`, `refs.ts` | Sending; message text and buttons (the stars included); buttons and /start, /stop via `getUpdates`, daily summary, follow-ups, resending; button data |
 | `telegramLink.ts` | A profile's private chat with the bot: the one-time link, /start and /stop |
-| `models.ts` | AI models downloaded from the app: llama-server's files in `models/`, or Ollama's, and the optional comparing model (never the AI); while Ollama doesn't answer, the system it is to be installed on |
+| `models.ts` | AI models downloaded from the app: llama-server's files in `models/` (a folder for a model in several parts), or Ollama's, and the optional comparing model (never the AI); while Ollama doesn't answer, the system it is to be installed on |
 | `embeddings.ts`, `vectors.ts` | The comparing model: rated postings turned into numbers in the background, the posting being scored as a question, so the taste question's examples are the rated postings that say the same (#104); the numbers kept as BLOBs and compared by their angle |
 | `settings.ts` | Keys and switches set in the UI (stored in the database; they win over `.env`) |
 | `profiles.ts` | Profiles: validation, reading and writing them in the database, random ids, the CVs' text, deletion |

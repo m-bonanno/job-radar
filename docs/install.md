@@ -65,7 +65,8 @@ run build:desktop` writes the installers in `apps/desktop/src-tauri/target/relea
 - For the AI, a **graphics card with 8 GB**: NVIDIA (driver 570 or later, and the [NVIDIA Container
   Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)), or AMD
   and Intel with Vulkan.
-- About **15 GB of disk**, half for the programs and half for the AI model.
+- About **15 GB of disk**, half for the programs and half for the AI model. The largest model, Qwen 4 35B, wants 33 GB
+  more, a card with 16 GB and 32 GB of memory.
 - Optional: a free [Jooble key](https://it.jooble.org/api/about) for more postings, and Telegram.
 
 It costs only the electricity. When there is nothing to do, the AI frees the graphics card.

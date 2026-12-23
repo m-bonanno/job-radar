@@ -95,7 +95,7 @@ services:
     <<: *llm
     profiles: [llm]
     # A fixed llama.cpp build, the one Job Radar is tested with (same build for the three variants)
-    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b12888}
+    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda-b13642}
     # An ordinary user (the models only need reading); the NVIDIA devices are open to it
     user: ${UID:-1000}:${GID:-1000}
     deploy:
@@ -109,7 +109,7 @@ services:
   llm-vulkan:
     <<: *llm
     profiles: [llm-vulkan]
-    image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan-b12888}
+    image: ${LLAMA_IMAGE_VULKAN:-ghcr.io/ggml-org/llama.cpp:server-vulkan-b13642}
     # An ordinary user, in the groups that may open the graphics card: scripts/start.sh writes their numbers on
     # this computer in .env. Without them: 44, "video" on Debian and Ubuntu, and the image's own "video" group
     # (Compose wants the two entries to differ)
@@ -123,7 +123,7 @@ services:
   llm-cpu:
     <<: *llm
     profiles: [llm-cpu]
-    image: ${LLAMA_IMAGE_CPU:-ghcr.io/ggml-org/llama.cpp:server-b12888}
+    image: ${LLAMA_IMAGE_CPU:-ghcr.io/ggml-org/llama.cpp:server-b13642}
     user: ${UID:-1000}:${GID:-1000}
     command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -c, "8192", -np, "1", --jinja,
               --sleep-idle-seconds, "300", --no-webui, --no-slots, --cors-origins, "http://127.0.0.1:${PORT:-4317}", --no-cors-credentials]
