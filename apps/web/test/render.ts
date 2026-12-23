@@ -27,3 +27,9 @@ export function seen($: CheerioAPI, selector: string): string {
   part.filter('.dots').add(part.find('.dots')).children(':not(:first-child)').prepend(' · ');
   return part.text();
 }
+
+/** A menu of the page (ViraUI's Select, components/Choice.tsx) by its label or name: the button that opens it, and what it says */
+export const menu = ($: CheerioAPI, name: string) => {
+  const button = $('[role=combobox]').filter((_, b) => $(b).attr('aria-label') === name || $(b).prev('label').text() === name);
+  return { button, chosen: button.children().first().text(), hint: button.nextAll('span').text() };
+};

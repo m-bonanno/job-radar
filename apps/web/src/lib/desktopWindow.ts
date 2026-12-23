@@ -27,8 +27,8 @@ export function pageScroller(doc: Pick<Document, 'documentElement' | 'querySelec
 /** A line of the arrows, as browsers scroll it; a page is the box's height less one */
 const LINE_PX = 40;
 
-/** Where the keys are the field's own (the profile's menu in the header) */
-const FIELDS = 'input, select, textarea, [contenteditable]';
+/** Where the keys are the field's own */
+const FIELDS = 'input, textarea, [contenteditable]';
 
 /** Where a key pressed outside the box that scrolls lands: on nothing (the page's body), or on the header */
 export type KeyPlace = 'nothing' | 'header';

@@ -14,6 +14,7 @@ import { DesktopAppSettings, HouseholdSwitch, PhoneAccess } from './DesktopApp.t
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { SourcesSettings } from './SourcesSettings.tsx';
+import { Choice } from '../components/Choice.tsx';
 import { Loading, StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -268,7 +269,6 @@ export function SettingsView(props: {
   const [settings, setSettings] = useState<AppSettings>();
   const [error, setError] = useState<string>();
   const braveMonths = useAction(6000);
-  const braveId = useId();
   const { chats, reload: reloadChats } = useTelegramChats(section === 'telegram' && Boolean(settings?.telegram.token));
 
   // Only the latest answer is kept, and none asked for before a save
@@ -423,26 +423,14 @@ export function SettingsView(props: {
             <summary>Altre opzioni di Brave Search</summary>
             <div className="stack">
               <div className="field">
-                <label htmlFor={braveId}>Cerca di nuovo un&apos;azienda su Brave dopo</label>
-                <select id={braveId} className="fit" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
-                  aria-describedby={`${braveId}-hint`}
-                  onChange={(e) => {
-                    const months = Number(e.target.value);
-                    void braveMonths.run(async () => {
-                      await update({ braveRefreshMonths: months });
-                      return 'Salvato.';
-                    });
-                  }}>
-                  <option value={1}>1 mese</option>
-                  <option value={3}>3 mesi (consigliato)</option>
-                  <option value={6}>6 mesi</option>
-                  <option value={12}>1 anno</option>
-                  <option value={0}>Mai</option>
-                </select>
-                <small className="hint" id={`${braveId}-hint`}>
-                  Ogni 30 giorni il «chi è» si aggiorna dal sito dell&apos;azienda e da Wikipedia, gratis; Brave solo dopo
-                  questo tempo. Intanto quello che ha trovato resta nel riassunto.
-                </small>
+                <Choice label="Cerca di nuovo un'azienda su Brave dopo" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
+                  onChange={(months) => void braveMonths.run(async () => {
+                    await update({ braveRefreshMonths: months });
+                    return 'Salvato.';
+                  })}
+                  options={[[1, '1 mese'], [3, '3 mesi (consigliato)'], [6, '6 mesi'], [12, '1 anno'], [0, 'Mai']]}
+                  description={"Ogni 30 giorni il «chi è» si aggiorna dal sito dell'azienda e da Wikipedia, gratis; Brave solo dopo questo tempo. "
+                    + 'Intanto quello che ha trovato resta nel riassunto.'} />
                 <StatusText msg={braveMonths.msg} />
               </div>
               <CompanyRefresh monthly={settings.brave.monthly} />

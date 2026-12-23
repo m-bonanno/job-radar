@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button, Stack } from '@viraui/react';
 import {
   COUNTRY_FILTER_LABEL, COUNTRY_FILTERS, LANGUAGE_FILTERS, languageFilterLabel, MODE_FILTER_LABEL, MODE_FILTERS, SORT_LABEL, SORTS, TRUST_MIN,
@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/rules.ts';
 import type { Profile, QuickFilter } from '../api.ts';
 import { Check } from '../components/Check.tsx';
+import { Choice } from '../components/Choice.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
 import type { Sort } from '../lib/matches.ts';
@@ -50,7 +51,6 @@ export function JobsToolbar(props: {
 }) {
   const { filters: f, defaults: d, onFilters } = props;
   const set = (patch: Partial<ToolbarFilters>) => onFilters({ ...f, ...patch });
-  const id = useId();
   const scores = props.inbox && !props.noAi;
   const changed = [
     f.track !== d.track,
@@ -63,11 +63,7 @@ export function JobsToolbar(props: {
     scores && f.hideFluff !== d.hideFluff,
   ].filter(Boolean).length;
   const byDate = props.view === 'applied';
-  const sortSelect = (
-    <select value={f.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
-      {SORTS.filter((s) => !(props.noAi && s === 'score')).map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
-    </select>
-  );
+  const sorts = SORTS.filter((s) => !(props.noAi && s === 'score')).map((s) => [s, SORT_LABEL[s]] as const);
 
   return (
     <>
@@ -77,10 +73,7 @@ export function JobsToolbar(props: {
         {byDate ? (
           <span className="sort muted small">{BY_DATE}</span>
         ) : (
-          <label className="sort">
-            <span className="sr-only">Ordina</span>
-            {sortSelect}
-          </label>
+          <div className="sort"><Choice aria-label="Ordina" options={sorts} value={f.sort} onChange={(sort) => set({ sort })} /></div>
         )}
 
         <Popover className="filters" title="Filtri" trigger={(
@@ -91,59 +84,25 @@ export function JobsToolbar(props: {
           {byDate ? (
             <p className="field sort-field muted small">{BY_DATE}</p>
           ) : (
-            <label className="field sort-field">
-              <span>Ordina</span>
-              {sortSelect}
-            </label>
+            <div className="sort-field"><Choice label="Ordina" options={sorts} value={f.sort} onChange={(sort) => set({ sort })} /></div>
           )}
-          <label className="field">
-            <span>Tipo di lavoro</span>
-            <select value={f.track} onChange={(e) => set({ track: e.target.value })}>
-              <option value="all">Tutti i tipi</option>
-              {props.profile.tracks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              <option value="other">Altro</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Zona</span>
-            <select value={f.place} onChange={(e) => set({ place: e.target.value })}>
-              <option value="all">Tutte le zone</option>
-              {props.places.map(([p, n]) => <option key={p} value={p}>{p} ({n})</option>)}
-            </select>
-          </label>
-          <div className="field">
-            <label htmlFor={`${id}-km`}>Distanza massima</label>
-            <select id={`${id}-km`} value={f.maxKm} aria-describedby={`${id}-km-hint`} onChange={(e) => set({ maxKm: Number(e.target.value) })}>
-              <option value={0}>Tutte</option>
-              {MAX_KM.map((km) => <option key={km} value={km}>Entro {km} km</option>)}
-            </select>
-            <small className="hint" id={`${id}-km-hint`}>In linea d'aria da casa. Gli annunci senza distanza restano visibili.</small>
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-mode`}>Come si lavora</label>
-            <select id={`${id}-mode`} value={f.mode} aria-describedby={`${id}-mode-hint`} onChange={(e) => set({ mode: e.target.value as ModeFilter })}>
-              {MODE_FILTERS.map((k) => <option key={k} value={k}>{MODE_FILTER_LABEL[k]}</option>)}
-            </select>
-            <small className="hint" id={`${id}-mode-hint`}>Come dice l'annuncio o la fonte: se non lo dice, conta come in sede.</small>
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-country`}>Paese</label>
-            <select id={`${id}-country`} value={f.country} aria-describedby={`${id}-country-hint`}
-              onChange={(e) => set({ country: e.target.value as CountryFilter })}>
-              {COUNTRY_FILTERS.map((k) => <option key={k} value={k}>{COUNTRY_FILTER_LABEL[k]}</option>)}
-            </select>
-            <small className="hint" id={`${id}-country-hint`}>All'estero comprende i lavori da remoto aperti a tutta Europa o a tutto il mondo.</small>
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-lang`}>Lingue</label>
-            <select id={`${id}-lang`} value={f.lang} aria-describedby={`${id}-lang-hint`} onChange={(e) => set({ lang: e.target.value as LanguageFilter })}>
-              {LANGUAGE_FILTERS.map((k) => <option key={k} value={k}>{languageFilterLabel(k)}</option>)}
-            </select>
-            <small className="hint" id={`${id}-lang-hint`}>
-              Solo italiano: annunci in italiano che non chiedono altre lingue (una «gradita» va bene). Una lingua: annunci scritti in
-              quella lingua o che la chiedono.
-            </small>
-          </div>
+          <Choice label="Tipo di lavoro" value={f.track} onChange={(track) => set({ track })}
+            options={[['all', 'Tutti i tipi'], ...props.profile.tracks.map((t) => [t.id, t.label] as const), ['other', 'Altro']]} />
+          <Choice label="Zona" value={f.place} onChange={(place) => set({ place })}
+            options={[['all', 'Tutte le zone'], ...props.places.map(([p, n]) => [p, `${p} (${n})`] as const)]} />
+          <Choice label="Distanza massima" value={f.maxKm} onChange={(maxKm) => set({ maxKm })}
+            description="In linea d'aria da casa. Gli annunci senza distanza restano visibili."
+            options={[[0, 'Tutte'], ...MAX_KM.map((km) => [km, `Entro ${km} km`] as const)]} />
+          <Choice label="Come si lavora" value={f.mode} onChange={(mode) => set({ mode })}
+            description="Come dice l'annuncio o la fonte: se non lo dice, conta come in sede."
+            options={MODE_FILTERS.map((k) => [k, MODE_FILTER_LABEL[k]])} />
+          <Choice label="Paese" value={f.country} onChange={(country) => set({ country })}
+            description="All'estero comprende i lavori da remoto aperti a tutta Europa o a tutto il mondo."
+            options={COUNTRY_FILTERS.map((k) => [k, COUNTRY_FILTER_LABEL[k]])} />
+          <Choice label="Lingue" value={f.lang} onChange={(lang) => set({ lang })}
+            description={'Solo italiano: annunci in italiano che non chiedono altre lingue (una «gradita» va bene). Una lingua: annunci scritti '
+              + 'in quella lingua o che la chiedono.'}
+            options={LANGUAGE_FILTERS.map((k) => [k, languageFilterLabel(k)])} />
           {scores && (
             <>
               <label className="field">

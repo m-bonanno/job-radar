@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@viraui/react';
 import { RELEARN_EVERY, TASTE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Taste, type TasteSummary } from '../api.ts';
+import { Choice } from '../components/Choice.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
@@ -169,23 +170,14 @@ export function TasteSection({ profileId, every, onEvery, version, onDirty }: {
       {taste && taste.agreement.rated > 0 && <AgreementBox view={agreementView(taste.agreement)} />}
       {taste && taste.ratings > 0 && every !== 0 && <p className="hint">{examplesText(taste.examplesBy)}</p>}
 
-      <label className="field">
-        <span>Impara dai tuoi voti</span>
-        <select className="fit" value={n} disabled={relearn.busy} onChange={(e) => {
-          const next = Number(e.target.value);
-          void relearn.run(async () => {
-            await onEvery(next === RELEARN_EVERY ? undefined : next);
-            return 'Salvato.';
-          });
-        }}>
-          {relearnOptions(n).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <small className="hint">
-          {n === 0
-            ? 'Spento: i voti non cambiano i punteggi.'
-            : `${n === 1 ? 'A ogni voto nuovo' : `Ogni ${n} voti nuovi`} l'AI aggiorna il riassunto, e i punteggi degli annunci da vedere e salvati lo seguono.`}
-        </small>
-      </label>
+      <Choice label="Impara dai tuoi voti" value={n} disabled={relearn.busy} options={relearnOptions(n).map((o) => [o.value, o.label])}
+        onChange={(next) => void relearn.run(async () => {
+          await onEvery(next === RELEARN_EVERY ? undefined : next);
+          return 'Salvato.';
+        })}
+        description={n === 0
+          ? 'Spento: i voti non cambiano i punteggi.'
+          : `${n === 1 ? 'A ogni voto nuovo' : `Ogni ${n} voti nuovi`} l'AI aggiorna il riassunto, e i punteggi degli annunci da vedere e salvati lo seguono.`} />
       <StatusText msg={relearn.msg} />
     </div>
   );

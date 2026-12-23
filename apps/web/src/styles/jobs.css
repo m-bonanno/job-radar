@@ -9,7 +9,6 @@
 /* Taller to the touch than its line */
 :is(.masthead-text, .no-ai-note) a, .interview-sheet p > a { position: relative; }
 :is(.masthead-text, .no-ai-note) a::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
-.sort select { width: 100%; }
 /* As big as the menu, the sentence that stands for it in «Candidature» too */
 .sort { inline-size: 13.5em; block-size: var(--control-h); align-content: center; line-height: 1.25; }
 /* Room for the title and the lines under it, whatever they say: the controls stand at the same place in the four lists */
