@@ -160,7 +160,7 @@ describe('the header\'s links, for the keyboard and screen readers', () => {
     assert.equal((await main(null))('[aria-current]').length, 0);
   });
 
-  it('keep the room of a number still on its way, and say the applications to follow up in words', async () => {
+  it('show nothing for a number still on its way, and say the applications to follow up in words', async () => {
     const waiting = await main('inbox');
     assert.deepEqual(waiting('.nav-count').map((_, n) => waiting(n).text()).get(), ['', '', '']);
     const $ = await main('inbox', { inbox: 0, saved: 0, applied: 5, due: 2 });

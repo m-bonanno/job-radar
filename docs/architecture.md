@@ -206,7 +206,7 @@ what one draws, with stand-ins for React's hooks).
 
 The whole app stands on [ViraUI](https://docs.viraui.dev) (#289): its tokens (`@viraui/foundation`: black on white, white
 on black, Geist, until a theme sets them) and its buttons, toggles, titles, texts, links, menus, popovers, tooltips,
-accordions, sheets, badges, switches, checkboxes, radios, text fields, groups of fields and folded parts
+accordions, sheets, badges, chips, switches, checkboxes, radios, text fields, groups of fields and folded parts
 (`@viraui/react`, on Base UI). Both are npm
 dependencies only, at an exact version: they are proprietary, not MIT, so nothing of their source or specs is copied here.
 

@@ -565,13 +565,12 @@ export function JobsView(props: {
   return (
     <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur} onKeyDown={toCard}>
       <div className={`masthead${inArchive ? ' in-archive' : ''}`}>
-        {/* «Archivio» has no numbers of its own: on a narrow screen, where the header says its name, no room taken */}
-        <div className={inArchive && !wide ? 'sr-only' : 'masthead-text'}>
+        {/* «Archivio» has no numbers of its own: on a phone, where the bar at the bottom says its name, only read out (jobs.css) */}
+        <div className="masthead-text">
           <Title size={wide ? '4' : '5'} lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
             {props.loaded ? listHeadline(view, { shown: toSee, great: summary.great, ...counts }, !wide) : listLabel(view)}
           </Title>
           {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
-          {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
         </div>
         <JobsToolbar
           view={view} query={query} onQuery={setQuery}
@@ -585,6 +584,11 @@ export function JobsView(props: {
           <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
         </JobsToolbar>
       </div>
+
+      {/* Under the controls: they stand at the same place in every list */}
+      {view === 'inbox' && noAi && props.loaded && (
+        <div className="no-ai-note"><NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} /></div>
+      )}
 
       {adding && <div className="add-job-row"><AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} /></div>}
 

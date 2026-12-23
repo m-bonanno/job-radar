@@ -279,7 +279,7 @@ export const DEFAULT_FILTERS = {
 export const sortFor = (sort: Sort, noAi: boolean, home: boolean): Sort => (noAi && sort === 'score' ? (home ? 'near' : 'recent') : sort);
 
 /**
- * The line under the title of «Da vedere» for a profile with no AI at all (#225): there is no score, and in what order
+ * The line under the controls of «Da vedere» for a profile with no AI at all (#225): there is no score, and in what order
  * the postings are (said only for the two a list without AI starts with)
  */
 export function noAiText(sort: Sort): string {

@@ -33,12 +33,13 @@ html[data-desktop] { --pinned: 0px; }
 .nav { display: flex; align-items: center; gap: 2px; }
 .nav-in { display: inline-flex; align-items: center; gap: var(--s1-5); }
 .nav-in > .icon { display: none; }
-/* Wide enough before it is known for three digits, or two and the dot, so nothing moves when it arrives; the room a
-   short one leaves goes past the words into the button's own padding */
+/* As wide as its digits, for even room on both sides: when it arrives, or grows by a digit, the pages at its right move
+   by a few pixels */
 .nav-count {
-  display: inline-flex; align-items: center; gap: var(--s1); min-width: 28px; margin-right: calc(-1 * var(--s1-5));
+  display: inline-flex; align-items: center; gap: var(--s1);
   font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--header-muted);
 }
+.nav-count:empty { display: none; }
 /* What the header holds besides: the bell, the gear, whose postings, who is signed in. The names give way first */
 .tools { display: flex; align-items: center; gap: var(--s1); min-width: 0; margin-left: auto; }
 .who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

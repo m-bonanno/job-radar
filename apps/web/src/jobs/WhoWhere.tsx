@@ -1,3 +1,4 @@
+import { Chip, Stack } from '@viraui/react';
 import { agencyHint, ASK_EMPLOYER, isAgencyPublisher, jobMapsUrl, trustLevelOf } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
@@ -31,24 +32,41 @@ export function wayThere(m: Match, profile: Profile): { key: string; text: strin
   ];
 }
 
+/**
+ * How the job is done (#212) and a must that «Cosa hai» lacks (#265), as chips on a row of their own: the same in the list
+ * and in the open posting, where `tips` explains each. The tooltip goes around the chip, which cuts what is inside it
+ */
+export function TagRow({ m, profile, tips = false }: { m: Match; profile: Profile; tips?: boolean }) {
+  const missing = missingOnCard(m.asked, profile);
+  const tags = [...workTags(m), ...(missing ? [{ key: 'missing', text: missing.short, tip: missing.tip }] : [])];
+  if (!tags.length) return null;
+  return (
+    <Stack direction="row" wrap columnGap="s" rowGap="s" hPadding={[0, 0]} minWidth="0" render={<ul />} className="work-chips">
+      {tags.map((t) => {
+        const chip = (
+          <Chip variant={t.key === 'missing' ? 'yellow' : 'outline'} render={<span />} className="work-chip">{t.text}</Chip>
+        );
+        return <li key={t.key}>{tips ? <Tip text={t.tip} className="work-tag">{chip}</Tip> : chip}</li>;
+      })}
+    </Stack>
+  );
+}
+
 /** Who hires and where, in the list: words only, as the whole card opens the posting */
 export function WhoWhereLine({ m, profile }: { m: Match; profile: Profile }) {
   const { who, via } = cardCompany(m);
-  const tags = workTags(m);
-  const missing = missingOnCard(m.asked, profile);
-  const parts = [who, via, placeText(m.location, tags), ...wayThere(m, profile).map((w) => w.text), ...tags.map((t) => t.text)].filter(Boolean);
-  if (!parts.length && !missing) return null;
+  const parts = [who, via, placeText(m.location, workTags(m)), ...wayThere(m, profile).map((w) => w.text)].filter(Boolean);
   return (
-    <p className="card-facts dots">
-      {parts.map((p, i) => <span key={i}>{p}</span>)}
-      {missing && <span className="work-tag is-missing">{missing.short}</span>}
-    </p>
+    <>
+      {parts.length > 0 && <p className="card-facts dots">{parts.map((p, i) => <span key={i}>{p}</span>)}</p>}
+      <TagRow m={m} profile={profile} />
+    </>
   );
 }
 
 /**
  * Who hires and where, in the open posting: the employer with who it is, who publishes for it (#232), the place on the
- * map, how the job is done (#212), a must that «Cosa hai» lacks (#265)
+ * map
  */
 export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
   const { who, via, about: said } = cardCompany(m);
@@ -58,9 +76,7 @@ export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
   const ask = unnamed && !m.employer ? `${ASK_EMPLOYER.charAt(0).toUpperCase()}${ASK_EMPLOYER.slice(1)}.` : null;
   const whoTip = about ?? ([said && `L'annuncio dice: «${said}».`, ask].filter(Boolean).join(' ') || null);
   const whoText = <>{who}{ask && <span className="sr-only">: {ASK_EMPLOYER}</span>}</>;
-  const tags = workTags(m);
-  const missing = missingOnCard(m.asked, profile);
-  const place = placeText(m.location, tags);
+  const place = placeText(m.location, workTags(m));
   const maps = jobMapsUrl(m);
   const parts = [
     who && (whoTip ? <Tip className="underlined" text={whoTip}>{whoText}</Tip> : whoText),
@@ -75,12 +91,10 @@ export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
     ),
     place && (maps ? <a href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{place}</a> : place),
   ].filter(Boolean);
-  if (!parts.length && !tags.length && !missing) return null;
+  if (!parts.length) return null;
   return (
     <p className="card-facts">
       {parts.map((p, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{p}</span>)}
-      {tags.map((t) => <Tip key={t.key} text={t.tip} className="work-tag">{t.text}</Tip>)}
-      {missing && <Tip text={missing.tip} className="work-tag is-missing">{missing.short}</Tip>}
     </p>
   );
 }
