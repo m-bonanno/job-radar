@@ -39,6 +39,8 @@ APP=http://127.0.0.1:4320/?static=1
 OPEN=freehire%3Afit-dental
 # One whose letter is still to write: the README's picture is the choice of tone and length
 LETTER=freehire%3Afit-backoffice
+# As in apps/web/src/lib/theme.ts
+THEMES='Corallo Cartelline Stazione Giornale Radar Tonale Espressivo Classico'
 # The windows are as narrow as their layout allows: the README shows them at most 840 pixels wide, a phone 330
 shots() {
   s=$([ "$1" = dark ] && echo -dark || true)
@@ -52,6 +54,28 @@ shots() {
   shot "letter$s.png" "$APP&theme=$1#annunci/$LETTER" 960,2400 '.posting-parts > :has(.apply)' clip '' 'Candidatura: contatti'
   shot "telegram$s.png" "file://$WORK/telegram.html?theme=$1" 390,860 '.post'
   shot "mobile$s.png" "$APP&theme=$1#annunci" 390,860 '.cards > li'
+  # ViraUI's components, numbered as in the README («Designed with ViraUI»), in another theme and as far down as the
+  # parts under the posting
+  export LOOK=cartelline
+  shot "viraui$s.png" "$APP&theme=$1#annunci/$OPEN" 1000,1080 'body' '' \
+    '.nav;.who;.search;.quick-filters;.posting-title;.key-facts;.posting .card-actions > :first-child;.posting-parts'
+  unset LOOK
+  # The eight themes: the same phone page in each, side by side on GitHub's own background
+  pids=
+  for theme in $THEMES; do
+    LOOK=$(echo "$theme" | tr A-Z a-z) CHROME="$CHROME" node --disable-warning=ExperimentalWarning apps/server/demo/shot.ts \
+      "$APP&theme=$1#annunci" "$WORK/$theme$s.png" 390,640 '.cards > li' plain &
+    pids="$pids $!"
+  done
+  wait $pids
+  {
+    echo '<!doctype html><meta charset="utf-8"><style>body { margin: 0; display: grid; grid-template-columns: repeat(4, 390px);'
+    echo 'gap: 28px 24px; text-align: center; font: 600 26px system-ui, sans-serif; }'
+    echo 'img { display: block; margin-bottom: 12px; border-radius: 24px; box-shadow: inset 0 0 0 1px gray; }</style>'
+    [ "$1" = dark ] && echo '<style>body { background: #0d1117; color: #f0f6fc; }</style>'
+    for theme in $THEMES; do echo "<div><img src=\"$theme$s.png\">$theme</div>"; done
+  } > "$WORK/themes$s.html"
+  shot "themes$s.png" "file://$WORK/themes$s.html" 1632,1420 'img' plain
 }
 shots light &
 LIGHT=$!

@@ -5,6 +5,7 @@
 // --screenshot comes out blank once the page has scrolled); "plain" is the window at its own size, nothing added.
 // [marks]: selectors inside the element, separated by ";", that get the numbers 1, 2, 3… of the README's legend.
 // [open]: the words of a button pressed first, for a part of the page that is closed.
+// LOOK: the theme to open the app in (apps/web/src/lib/theme.ts); without it, the first one.
 // A new browser profile each time, next to <out.png> (a sandboxed Chrome may only write in some folders), deleted
 // after.
 
@@ -78,6 +79,10 @@ try {
 
   // Twice the pixels: sharp once enlarged
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: clip === 'plain' ? 1 : 2, mobile: false });
+  if (process.env.LOOK) {
+    await send('Page.enable');
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('job-radar:look', '${process.env.LOOK}')` });
+  }
   await send('Page.navigate', { url });
   const sel = JSON.stringify(selector);
   let found = false;
@@ -108,7 +113,7 @@ try {
     mark.textContent = i + 1;
     mark.style.cssText = 'position: absolute; z-index: 99; width: 20px; height: 20px; border-radius: 50%; background: #0969da; '
       + 'color: #fff; font: 700 12px/20px sans-serif; text-align: center; '
-      + 'left: ' + (b.left + scrollX - 23) + 'px; top: ' + (b.top + scrollY + Math.min(b.height, 26) / 2 - 10) + 'px';
+      + 'left: ' + Math.max(b.left + scrollX - 23, 2) + 'px; top: ' + (b.top + scrollY + Math.min(b.height, 26) / 2 - 10) + 'px';
   })`);
 
   const area = clip === 'clip'

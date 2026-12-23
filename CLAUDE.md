@@ -28,14 +28,14 @@ The docs are in `docs/` (index: `docs/README.md`): read the page for the area yo
 - `apps/web`: React + Vite, plain CSS with tokens, on ViraUI's theme and controls (#289: `docs/architecture.md`, «ViraUI»); logic in `lib/`, out of the components, so it can be tested. Its tests are in `apps/web/test` (`node --test` like the server's, no browser and no new test libraries: a test stubs the browser global it needs, `tsx-loader.ts` renders a component to HTML); `apps/server/test` keeps the server's and `shared/`'s.
 - `shared/` is imported by both apps by relative path. Keep server and web in sync through it; don't duplicate thresholds or labels. A new or changed route gets its entry in `ApiRoutes` (`shared/api.ts`), a new live event in `ServerEvents`.
 - Database: a schema change (or a one-time update of stored rows) is a new numbered step at the end of `MIGRATIONS` in `db/migrations.ts`, never an edit to a released one; `test/upgrade.test.ts` proves old databases still upgrade to the same schema as a new one.
-- **Docs follow the code** in the same commit or pull request: a change updates its page (the table in `docs/contributing.md`, «Keeping the docs current»). After changing a route, a live event or a migration, run `npm run docs` (it regenerates the reference parts of `docs/api.md` and `docs/data-model.md`) and write the meaning of each new column; `npm test` fails on stale generated docs, a column without a meaning, or a broken link between pages. Keep the README short (about 120 lines): details go in `docs/`.
+- **Docs follow the code** in the same commit or pull request: a change updates its page (the table in `docs/contributing.md`, «Keeping the docs current»). After changing a route, a live event or a migration, run `npm run docs` (it regenerates the reference parts of `docs/api.md` and `docs/data-model.md`) and write the meaning of each new column; `npm test` fails on stale generated docs, a column without a meaning, or a broken link between pages. Keep every page short, the README first (about 120 lines, mostly pictures): say once what neither the screen nor the code already says.
 
 ## Private data (never commit, never send to third parties)
 
 - `private/` (CVs, `profiles/*.json` incl. the home address and coordinates) and `data/` (SQLite DB, timetable PDFs and derived data) are git-ignored.
 - `.env` holds secrets (Telegram token, Jooble key, UI password): never print their values.
 - The CV text goes only to the local LLM, or to an AI on the internet that a profile chose (Anthropic or DeepSeek, opt-in per profile: `cloudAi.ts`). The home address is looked up once on OpenStreetMap; its address and coordinates never leave the computer, and routing is computed here.
-- Every outbound request is listed in `docs/privacy.md`, and the README's «Privacy in short» follows it. A new outbound request goes into both in the same pull request.
+- Every outbound request is listed in `docs/privacy.md`, and the README's «Privacy» names the main ones. A new outbound request goes into the page in the same pull request, and into the README when it is of a new kind.
 
 ## Running
 

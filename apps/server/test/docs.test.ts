@@ -86,11 +86,11 @@ describe('docs links', () => {
     });
   }
 
-  it('the README and docs/README.md link every page of docs/', () => {
+  it('the README leads to docs/README.md, which links every page of docs/', () => {
     const docs = readdirSync(resolve(ROOT, 'docs')).filter((f) => f.endsWith('.md') && f !== 'README.md');
     const readme = links(readFileSync(resolve(ROOT, 'README.md'), 'utf8')).map((l) => l.split('#')[0]);
     const index = links(readFileSync(resolve(ROOT, 'docs/README.md'), 'utf8')).map((l) => l.split('#')[0]);
-    assert.deepEqual(docs.filter((f) => !readme.includes(`docs/${f}`)), [], 'missing from the README');
+    assert.ok(readme.includes('docs/README.md'));
     assert.deepEqual(docs.filter((f) => !index.includes(f)), [], 'missing from docs/README.md');
   });
 });
