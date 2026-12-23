@@ -71,12 +71,7 @@ describe('the small parts every page repeats (#167)', () => {
 
   it('show a lost connection as information, not in an error\'s red, in the status panel\'s words', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-    assert.match(app, /<div className="banner info" role="status">\s*<span>\{OFFLINE_TEXT\}\. Se dura/);
-  });
-
-  it('give the page titles one size: «Primi passi», a new profile, «Chi sei?»', () => {
-    assert.match(rule('.section .page-title'), /font-size: var\(--fs-xl\)/);
-    assert.match(rule('.sign-in-card h2'), /font-size: var\(--fs-xl\)/);
+    assert.match(app, /<TopNotice tone="news" role="status">\{OFFLINE_TEXT\}\. Se dura/);
   });
 });
 
@@ -106,7 +101,7 @@ describe('a finger on a touch screen (#248)', () => {
   });
 
   it('sees a panel whole on the narrowest screen, and scrolls inside a long one (#305)', () => {
-    assert.match(rule('.popover-body'), /width: min\(300px, calc\(100vw - 72px\)\)/);
+    assert.match(rule('.popover-body'), /width: min\(340px, calc\(100vw - 72px\)\)/);
     assert.match(rule('.popover-body'), /max-height: calc\(var\(--available-height\) - 64px\); overflow-y: auto/);
     assert.match(rule('.who-name'), /overflow: hidden; text-overflow: ellipsis/);
   });

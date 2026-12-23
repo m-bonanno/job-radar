@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Stack } from '@viraui/react';
 import { App } from '../App.tsx';
 import { api, whenSignInNeeded, type AuthState } from '../api.ts';
 import { fontReady } from '../lib/theme.ts';
@@ -24,7 +25,13 @@ export function Root() {
   const refresh = useCallback(() => void api.auth().then(setState, () => undefined), []);
 
   // A moment, the time to ask the server and to get the font: the logo rather than a blank page
-  if (state === undefined) return <main className="sign-in loading" aria-busy="true"><img className="logo" src="/icon.svg" alt="Job Radar" /></main>;
+  if (state === undefined) {
+    return (
+      <Stack hAlign="safe center" vAlign="safe center" className="sign-in loading" render={<main aria-busy="true" />}>
+        <img className="logo" src="/icon.svg" alt="Job Radar" />
+      </Stack>
+    );
+  }
   if (state !== 'unknown' && state.mode === 'household' && !state.user) return <SignIn state={state} onSignedIn={setState} />;
   const user = state === 'unknown' ? null : state.user;
   return (

@@ -39,7 +39,6 @@
     /* Down to the end of the page, beside the footer: there too its buttons stay under the header, not behind it */
     margin-block-end: calc(var(--s4) - var(--edge) - var(--s6) - var(--page-end));
   }
-  .app:has(.reader) > .app-footer { block-size: 0; margin-inline-end: calc(60% + .4 * var(--space-l)); }
 }
 
 /* The way there: each step's icon in a circle, joined to the next by a line, whole on board (jobs/Commute) */

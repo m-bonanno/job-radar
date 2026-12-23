@@ -2,7 +2,7 @@ import { createContext, useContext, type ComponentProps } from 'react';
 import { Button, Text } from '@viraui/react';
 import { Folded } from './Folded.tsx';
 import { PageLink } from './PageLink.tsx';
-import { Blank, Item, Notice } from './Section.tsx';
+import { Blank, NoticeLine } from './Section.tsx';
 import { SEE_STATO } from '../../../../shared/activity.ts';
 import type { ActionMessage } from '../hooks/useAction.ts';
 import { TAB_LABEL } from '../lib/nav.ts';
@@ -55,9 +55,7 @@ export function Waiting({ text = 'Caricamento…', ...stack }: { text?: string }
 export function Loading({ error, onRetry }: { error?: string; onRetry: () => void }) {
   if (!error) return <Waiting />;
   return (
-    <Notice tone="bad" role="alert">
-      <Item actions={<Button variant="secondary" onClick={onRetry}>Riprova</Button>}><Text>{error}</Text></Item>
-    </Notice>
+    <NoticeLine tone="bad" role="alert" actions={<Button variant="secondary" onClick={onRetry}>Riprova</Button>}>{error}</NoticeLine>
   );
 }
 

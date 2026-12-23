@@ -70,7 +70,7 @@ export function JobsToolbar(props: {
   return (
     <Stack direction="row" vAlign="safe center" columnGap="s" fullWidth={!beside} expandChildren={!beside} className="toolbar-row">
       {roomy && (byDate ? <Stack minWidth={ORDER_WIDTH} maxWidth={ORDER_WIDTH}>{order}</Stack> : order)}
-      <Popover className="filters" title="Filtri" trigger={(
+      <Popover title="Filtri" trigger={(
         <Button variant="secondary" addon={<Icon d={ICON.filter} />} aria-label={changed ? `Filtri, ${changed} attivi` : undefined}>
           Filtri {changed > 0 && <Chip render={<span />}>{changed}</Chip>}
         </Button>

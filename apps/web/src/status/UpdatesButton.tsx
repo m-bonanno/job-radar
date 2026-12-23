@@ -14,7 +14,7 @@ export function UpdatesButton({ update, version }: { update: UpdateStatus; versi
   const newer = newerVersion(update);
   if (!newer) return null;
   return (
-    <Popover className="updates" title="Aggiornamenti" trigger={(
+    <Popover title="Aggiornamenti" trigger={(
       <Button size="s" variant="secondary" className="updates-button" addon={<Icon d={ICON.download} />} aria-label="Nuova versione" title={`C'è la versione ${newer}`}>
         <span className="updates-word">Nuova versione</span>
       </Button>

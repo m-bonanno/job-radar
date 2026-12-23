@@ -12,37 +12,12 @@ body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smooth
 h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 code { font-family: var(--font-mono); font-size: 0.9em; }
 
-button, input, textarea {
-  font: inherit;
-  color: inherit;
-  background: var(--panel);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-md);
-  corner-shape: var(--corner-shape);
-  padding: 6px 12px;
-}
-input:not([type='checkbox'], [type='range']) { min-height: var(--control-h); }
-::placeholder { color: var(--placeholder); opacity: 1; }
-input[type='checkbox'], input[type='range'] { accent-color: var(--accent); padding: 0; }
-@media (pointer: coarse) { input[type='range'] { min-height: var(--control-h); } }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* What takes the focus only from the page itself («Salta al contenuto»), not a control: no ring around the whole of it */
 :is(main, .cards):focus { outline: none; }
-input:focus-visible, textarea:focus-visible { outline-offset: 0; }
-button { cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: default; }
-textarea { resize: vertical; width: 100%; }
 
-.sr-only {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-}
 .icon { width: 16px; height: 16px; flex: none; }
-.muted { color: var(--muted); }
-.small { font-size: var(--fs-sm); }
-.bad { color: var(--bad); }
-.hint { color: var(--muted); font-size: var(--fs-sm); margin: 0; }
-.hint.bad { color: var(--bad); }
+.icon.muted { color: var(--muted); }
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .dot.good { background: var(--good); }

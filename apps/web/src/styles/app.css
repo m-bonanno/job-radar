@@ -1,27 +1,11 @@
 /*
- * What more than one page uses: fields, tags, tooltips, panels, sections, the printed CV, dialogs. What
- * only one page uses is in its own sheet: shell.css (header, window), jobs.css, profile.css, manage.css, start.css.
+ * What more than one page uses and ViraUI has no part for: the dots between facts, a theme's sample, the QR code, the printed
+ * CV. What only one page uses is in its own sheet: shell.css (header, window), jobs.css, profile.css, manage.css, start.css.
  */
-
-/* One line at the top of a page, with its button: the way back to «Primi passi» while the guide is open */
-.page-note {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0 0;
-  padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--radius-md); font-size: var(--fs-sm);
-  background: var(--accent-soft); color: var(--text);
-}
-.page-note > span { flex: 1 1 200px; }
-main > .page-note:first-child { margin-top: var(--s5); }
 
 /* Facts in a row (components/Dots), a dot between two of them and none left alone where the row wraps: it falls outside, cut off
    (viraui-theme.css) */
 .dots > * + *::before { content: '·'; content: '·' / ''; position: absolute; inset-inline-start: calc(var(--space-m) / -2 - 0.14em); }
-
-.field { display: grid; gap: var(--s1-5); }
-.field > span, .field > label, .field > legend { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
-/* A group of choices (radio buttons) laid out like the other fields */
-fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
-fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
-.field .narrow { width: 7.5em; }
 
 /* The themes (components/ThemeField): each option a sample over its name, all of it to click. The page's own rules draw
    the sample, at half their size */
@@ -34,41 +18,7 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .theme-sample i { height: 9px; border-radius: 5px; background: var(--border-strong); }
 .theme-sample i:last-child { width: 60%; }
 
-/* ---- pages of sections: a new profile, «Primi passi»; Profilo and Impostazioni have their index (manage.css) ---- */
-/* Aligned left, like the list, so the left edge doesn't move between pages */
-.page { max-width: 720px; margin: var(--s5) 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
-.section {
-  display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6);
-  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
-}
-/* One title for every card of a page (#161) */
-.section h2 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
-.section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
-.section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
-/* Title + its hint read as one block */
-.section > h2 + .hint { margin-top: calc(-1 * var(--s3)); }
-.section > h3:not(:first-child), .section > .field { margin-top: var(--s2); }
-.home-status { font-size: var(--fs-sm); color: var(--muted); }
-.home-status.ok::before { content: '✓ '; color: var(--good); }
-.home-status.bad { color: var(--bad); }
-
-.stack { display: grid; gap: var(--s3); }
-
-.add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-/* An inline «Sì, …» / «Annulla» with what it costs: on a line of its own, the sentence above the buttons */
-.add-row.confirm { flex-basis: 100%; }
-.add-row.confirm > span { flex-basis: 100%; }
-/* Text fields grow in their row; a checkbox keeps its own size */
-.add-row input:not([type='checkbox'], [type='radio']) { flex: 1; min-width: 0; max-width: 360px; }
 .qr { flex: none; width: 168px; height: 168px; border-radius: var(--radius-md); border: 1px solid var(--border); }
-
-/* A risk worth knowing before going on (Dal telefono: the Wi-Fi sees the traffic) */
-.caution {
-  margin: 0; font-size: var(--fs-sm); color: var(--amber-text); background: var(--amber-soft);
-  padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
-}
-.caution p { margin: 0; }
-.caution p + p { margin-top: var(--s2); }
 
 @media not print { body > .print-this { display: none; } }
 @media print {
@@ -120,16 +70,7 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
   .cv-print.print-this .cv-main { padding: 0 0 0 1.4em; }
 }
 
-/* ---- small screens ---- */
-@media (max-width: 47.5em) {
-  .section { padding: var(--s4); }
-}
-
 /* Windows' high contrast (forced colours) drops backgrounds and shadows: the status dots keep a mark of their own */
 @media (forced-colors: active) {
   .dot { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
-
-/* ViraUI's corner on the app's own boxes (a rounder curve where the browser knows it) */
-:is(.card, .section, .banner, .page-note,
-  .sign-in-card, .toast) { corner-shape: var(--corner-shape); }

@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Bleed, Text } from '@viraui/react';
+import { Bleed, SROnly, Text } from '@viraui/react';
 
 /** On more lines where there is little room, never inside a word */
 const whole = (label: string) => label.split(' ').map((word, i) => (
@@ -16,7 +16,7 @@ export function NumbersTable({ columns, rows }: {
     <Bleed amount="s"><table data-table-separators>
       <thead>
         <tr>
-          <th scope="col"><span className="sr-only">Cosa</span></th>
+          <th scope="col"><SROnly>Cosa</SROnly></th>
           {columns.map((c) => (
             <Text key={c.id} size="s" weight="semibold" align="end" whiteSpace="normal" render={<th scope="col" />}>{whole(c.label)}</Text>
           ))}
@@ -26,7 +26,7 @@ export function NumbersTable({ columns, rows }: {
         {rows.map((r) => (
           <tr key={r.label}>
             <Text size="s" tone="muted" whiteSpace="normal" render={<th scope="row" />}>
-              {r.sub && <><span aria-hidden="true">↳ </span><span className="sr-only">di cui: </span></>}{whole(r.label)}
+              {r.sub && <><span aria-hidden="true">↳ </span><SROnly>di cui: </SROnly></>}{whole(r.label)}
             </Text>
             {columns.map((c, i) => (
               <Text key={c.id} size="s" align="end" whiteSpace="nowrap" tone={r.sub ? 'muted' : undefined} weight={r.sub ? undefined : 'semibold'} render={<td />}>{r.values[i]}</Text>

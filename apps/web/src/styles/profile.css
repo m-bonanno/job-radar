@@ -5,7 +5,3 @@
 @media screen { .cv-output { position: sticky; top: calc(var(--pinned) + var(--s4)); } }
 /* The CV's colour, beside its name */
 .cv-accent { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.1em; }
-
-/* The home on the map, in «Primi passi» */
-.home-point { display: grid; gap: 8px; justify-items: start; margin-top: -4px; }
-.home-point-panel { width: 100%; max-width: 32rem; }

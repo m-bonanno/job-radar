@@ -33,7 +33,7 @@ async function screen(step: FirstStepId, opts: {
   manage?: boolean; p?: Profile; token?: boolean; sources?: string[]; steps?: ReturnType<typeof setup>;
 } = {}) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { FirstSteps } = await import('../src/profile/FirstSteps.tsx');
   const none = () => undefined;
   const manage = opts.manage ?? true;
@@ -43,12 +43,16 @@ async function screen(step: FirstStepId, opts: {
     onRefresh: async () => undefined,
   })));
 }
-const buttons = ($: ReturnType<typeof load>, where = '.fs-nav') => $(`${where} button`).map((_, b) => $(b).text()).get();
+/** The way on and back: the last row of a screen */
+const nav = ($: ReturnType<typeof load>) => $('.section').children().last();
+const buttons = ($: ReturnType<typeof load>, where?: string) => (where ? $(where) : nav($)).find('button').map((_, b) => $(b).text()).get();
+/** How a step stands: what is written after the tick */
+const ticked = ($: ReturnType<typeof load>) => $('[aria-hidden=true]').filter((_, t) => $(t).text() === '✓ ').parent().text().slice(2);
 const links = ($: ReturnType<typeof load>) => $('li a').map((_, a) => $(a).text()).get();
 /** The strong buttons of a screen: one at most */
 const strong = ($: ReturnType<typeof load>) => $('[data-variant=primary]').map((_, b) => $(b).text()).get();
 const bar = ($: ReturnType<typeof load>) => {
-  const b = $('.fs-head [role=progressbar]');
+  const b = $('[role=progressbar]');
   return [b.attr('aria-valuenow'), b.attr('aria-valuemax'), b.attr('aria-valuetext')];
 };
 
@@ -78,13 +82,13 @@ describe('«Primi passi»', () => {
     assert.equal(forwardText(undefined), 'Avanti');
     let $ = await screen('cv');
     assert.equal($('h2').text(), 'Il curriculum');
-    assert.equal($('.fs-step').text(), 'Passo 1 di 5');
+    assert.equal($('h2').prev().text(), 'Passo 1 di 5');
     assert.deepEqual(buttons($), ['Salta per ora']);
     $ = await screen('model');
     assert.equal($('h2').text(), "L'AI che valuta gli annunci");
     assert.match($.text(), /Leggero/);
     assert.deepEqual(buttons($), ['Indietro', 'Avanti'], 'the AI is installed');
-    assert.ok($('.fs-nav button[data-variant=primary]').length);
+    assert.ok(nav($).find('button[data-variant=primary]').length);
     assert.deepEqual(buttons(await screen('cv', { steps: undefined })), ['Avanti'], 'not known yet');
     // A member has no AI screen: the guide kept there goes on to the next step
     assert.equal((await screen('model', { manage: false }))('h2').text(), 'Casa');
@@ -96,7 +100,7 @@ describe('«Primi passi»', () => {
     assert.deepEqual(bar(await screen('cv', { steps: setup({ cv: true }) })), ['3', '5', '3 di 5 fatti'], 'done on the first screen');
     const $ = await screen('home', { steps: undefined });
     assert.equal($('[role=progressbar]').length, 0, 'no made-up count while it isn\'t known');
-    assert.equal($('.fs-head p').text(), 'Primi passi');
+    assert.match($('.section').text(), /^Primi passi/);
   });
 
   it('have one strong button a screen: the step\'s while it isn\'t done, then «Avanti» (#315)', async () => {
@@ -114,23 +118,23 @@ describe('«Primi passi»', () => {
       steps: setup({ telegram: { token: true, configured: true, ownChat: false, on: true } }),
     });
     assert.deepEqual(strong(channel), ['Avanti']);
-    assert.match(channel('.home-status.ok').text(), /arrivano già in un canale.*non più nel canale/);
+    assert.match(ticked(channel), /arrivano già in un canale.*non più nel canale/);
     // Linked to the private chat (an id with no minus sign): the postings arrive only with the alerts on
     const chat = (telegram: boolean) => screen('telegram', { token: true, p: profile({ notify: { telegram, chatId: '42' } as Profile['notify'] }) });
-    assert.match((await chat(true))('.home-status.ok').text(), /gli annunci arrivano nella chat privata/);
-    assert.match((await chat(false))('.first-steps').text(), /è collegata, ma gli avvisi sono spenti/);
+    assert.match(ticked(await chat(true)), /gli annunci arrivano nella chat privata/);
+    assert.match((await chat(false))('.section').text(), /è collegata, ma gli avvisi sono spenti/);
     assert.deepEqual(strong(await screen('done')), ['Carica il CV'], 'what is still needed');
     assert.deepEqual(strong(await screen('done', { steps: setup({ cv: true }) })), ['Vai agli annunci'], 'only optional ones left');
-    const skip = (await screen('cv'))('.fs-nav button').last();
+    const skip = nav(await screen('cv')).find('button').last();
     assert.equal(skip.attr('data-variant'), 'flat', 'skipping is the light one');
   });
 
   it('end with what is still missing and the box\'s list, never «Fatto» while a step is open (#248)', async () => {
     let $ = await screen('done');
     assert.equal($('h2').text(), 'Manca ancora un passo');
-    assert.equal($('.fs-step').text(), 'Riepilogo');
-    assert.match($('.hint').first().text(), /resta sopra gli annunci, in «Primi passi»/);
-    assert.equal($('.getting-started li').length, 5, 'the list open');
+    assert.equal($('h2').prev().text(), 'Riepilogo');
+    assert.match($('.section').text(), /resta sopra gli annunci, in «Primi passi»/);
+    assert.equal($('ol li').length, 5, 'the list open');
     assert.equal($('h2').length, 1, 'no second title');
     assert.deepEqual(buttons($), ['Indietro', 'Vai agli annunci']);
     $ = await screen('done', { steps: setup({ cv: true, home: true }) });
@@ -143,14 +147,15 @@ describe('«Primi passi»', () => {
   it('show which sources are on; with none, turn on the one that asks for no key (#315)', async () => {
     let $ = await screen('source');
     assert.equal($('h2').text(), 'Dove cercare gli annunci');
-    assert.equal($('.home-status.ok').text(), 'Accesa: freehire.');
+    assert.equal(ticked($), 'Accesa: freehire.');
     assert.ok(buttons($, '.section').includes('Accendi altre fonti'));
     assert.ok(!buttons($, '.section').includes('Accendi freehire'));
     assert.match($('.section').text(), /Le altre sono in Impostazioni → Fonti degli annunci/, 'where the button goes');
     $ = await screen('source', { sources: ['freehire', 'jooble'] });
-    assert.equal($('.home-status.ok').text(), 'Accese: freehire, Jooble.');
+    assert.equal(ticked($), 'Accese: freehire, Jooble.');
     $ = await screen('source', { sources: [], steps: setup({ source: false }) });
-    assert.match($('.home-status.bad').text(), /Nessuna fonte accesa/);
+    assert.match($('[role=status]').text(), /Nessuna fonte accesa/);
+    assert.equal(ticked($), '');
     assert.deepEqual(buttons($, '.section').slice(1, 3), ['Accendi freehire', 'Vedi le altre fonti']);
     assert.equal($('a[href="https://freehire.me/terms"]').length, 1, 'its terms, before it is turned on');
     assert.deepEqual(buttons($), ['Indietro', 'Salta per ora']);
@@ -165,7 +170,7 @@ describe('«Primi passi»', () => {
     assert.equal($('button[aria-expanded=false]').text(), 'Incolla le coordinate');
     assert.equal($('form input').length, 1);
     const found = await screen('home', { p: profile({ home: { address: 'Via Roma 1, Rho', lat: 45.5, lon: 9.0, found: 'Via Roma, Rho' } }) });
-    assert.equal(found('.home-status.ok').text(), 'Trovato: Via Roma, Rho');
+    assert.equal(ticked(found), 'Trovato: Via Roma, Rho');
     assert.deepEqual(homeText({ address: 'Via Inventata 99' }), { ok: false, text: 'Indirizzo non trovato: controlla via e numero civico' });
     assert.equal(homeText(undefined), null);
     assert.equal(homeText({ address: 'Via Roma 1', lat: 1, lon: 2, pinned: true })?.text, 'Punto di casa messo da te');
@@ -184,7 +189,7 @@ describe('«Primi passi»', () => {
     $ = await screen('telegram', { manage: false, token: false });
     assert.match($.text(), /lo crea chi gestisce Job Radar/, 'a member asks whoever manages Job Radar');
     $ = await screen('telegram', { p: profile({ notify: { telegram: true, chatId: '123456' } as Profile['notify'] }), token: true });
-    assert.match($('.home-status.ok').text(), /^Collegato/);
+    assert.match(ticked($), /^Collegato/);
   });
 });
 
@@ -218,7 +223,7 @@ describe('the guide and the box', () => {
 describe('the box above the jobs', () => {
   async function box(steps: ReturnType<typeof setup> | undefined, hidden = false) {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { GettingStarted } = await import('../src/jobs/GettingStarted.tsx');
     const none = () => undefined;
     return load(renderToStaticMarkup(createElement(GettingStarted, { steps, go: none, onGuide: none, hidden, onHide: none })));
@@ -232,11 +237,10 @@ describe('the box above the jobs', () => {
     assert.deepEqual(buttons($, 'body'), ['Primi passi · 2 di 5 fatti', 'Carica il CV'], 'closed, and no «Nascondi» while a required step is open');
   });
 
-  it('says how many are left and why the next one, once only optional steps are; can be hidden, and is gone then', async () => {
+  it('says how many are left, once only optional steps are; can be hidden, and is gone then', async () => {
     const left = setup({ cv: true });
     const $ = await box(left);
     assert.equal($('h2').text(), 'Primi passi · 2 facoltativi');
-    assert.equal($('.gs-why').text(), 'Per la distanza da casa di ogni annuncio. È in Profilo → Dove.');
     assert.deepEqual(buttons($, 'body').slice(1), ["Scrivi l'indirizzo di casa", 'Nascondi']);
     assert.deepEqual(strong($), [], 'nothing left that is needed');
     assert.equal((await box(left, true))('body').html(), '');
@@ -247,7 +251,7 @@ describe('the box above the jobs', () => {
   /** The box's elements as React has them: the list still closed (not in the page yet), and what a button does */
   async function parts(steps: ReturnType<typeof setup>, opened: string[] = []): Promise<Part[]> {
     const { createElement, isValidElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { GettingStarted } = await import('../src/jobs/GettingStarted.tsx');
     let box: ReactNode;
     renderToStaticMarkup(createElement(() => {
@@ -260,13 +264,15 @@ describe('the box above the jobs', () => {
   }
 
   it('opens the list of the steps, each still open with why: all of them, then only the optional ones left', async () => {
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
+    const { Disclosure } = await import('@viraui/react');
     const list = async (steps: ReturnType<typeof setup>) =>
-      load(renderToStaticMarkup((await parts(steps)).find((e) => e.props.className === 'gs-steps')!));
+      load(renderToStaticMarkup((await parts(steps))
+        .find((e) => e.type === Disclosure.Panel)!.props.children));
     let $ = await list(setup());
     assert.deepEqual(links($), ['Carica il CV', "Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
-    assert.equal($('li.done').length, 2);
-    assert.match($('li').first().text(), /L'AI lo legge per capire quanto ogni annuncio è adatto/);
+    assert.equal($('li:contains(Fatto: )').length, 2);
+    assert.match($('li').first().text(), /L'AI lo legge per capire quanto ogni annuncio è adatto/, 'why, which a phone says only here');
     $ = await list(setup({ cv: true }));
     assert.deepEqual(links($), ["Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
     assert.equal($('p').first().text(), 'Job Radar è pronto. Questi passi sono facoltativi.');

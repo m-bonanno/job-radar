@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, LinearProgress, Textfield } from '@viraui/react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Button, LinearProgress, Stack, Text, Textfield, Title } from '@viraui/react';
 import { isPrivateChat, parseCoords, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
 import { SOURCES } from '../../../../shared/sources.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { PageLink } from '../components/PageLink.tsx';
+import { Hint, Page, Row, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
@@ -79,46 +80,57 @@ export function FirstSteps(props: {
   }, [index]);
 
   return (
-    <section className="page first-steps" aria-label={SETUP_TITLE}>
-      <div className="section stack">
-        <div className="fs-head">
-          {setup ? (
-            <LinearProgress label={SETUP_TITLE} value={setup.filter((s) => s.done).length} max={setup.length}
-              renderValue={() => progressText(setup)} getAriaValueText={() => progressText(setup)} />
-          ) : <p className="muted small">{SETUP_TITLE}</p>}
-          <Button size="s" variant="secondary" onClick={onClose}>Chiudi</Button>
-        </div>
-        <div>
-          <p className="fs-step">{stepLabel(index, steps)}</p>
-          <h2 className="page-title" ref={heading} tabIndex={-1}>{title}</h2>
-        </div>
-        <p className="hint">{intro}</p>
+    <Page label={SETUP_TITLE}>
+      <Stack direction="row" vAlign="center" columnGap="m" expandChildren>
+        {setup ? (
+          <LinearProgress label={SETUP_TITLE} value={setup.filter((s) => s.done).length} max={setup.length}
+            renderValue={() => <Text size="s" family="body">{progressText(setup)}</Text>} getAriaValueText={() => progressText(setup)} />
+        ) : <Text size="s" weight="semibold">{SETUP_TITLE}</Text>}
+        <Button size="s" variant="secondary" data-grow="false" onClick={onClose}>Chiudi</Button>
+      </Stack>
+      <Stack rowGap="l">
+        <Stack rowGap="m">
+          <Stack rowGap="s">
+            <Text size="s" tone="muted">{stepLabel(index, steps)}</Text>
+            <Title size="5" lineHeight="s" trim={false} render={<h2 ref={heading} tabIndex={-1} />}>{title}</Title>
+          </Stack>
+          <Hint>{intro}</Hint>
+        </Stack>
         {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} first />}
         {current.id === 'model' && (
           <>
             <ModelSettings />
-            <p className="hint">
+            <Hint>
               Senza una scheda video l&apos;AI su questo computer è lenta: scegli «Leggero» tra gli altri modelli, oppure
               usa un&apos;AI su internet per questo profilo, Claude o DeepSeek (a pagamento, con una chiave).{' '}
               <PageLink tab="profile" section="avanzate" go={go}>Usa un'AI su internet</PageLink>
-            </p>
+            </Hint>
           </>
         )}
         {current.id === 'source' && <SourceStep status={status} go={go} onOn={onRefresh} />}
         {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} onPending={setPending} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} done={done === true} go={go} />}
         {current.id === 'done' && <GettingStarted steps={setup} go={go} inGuide onGuide={onStep} />}
-        {note && <p className="hint">{note}</p>}
-        <div className="add-row fs-nav">
-          {index > 0 && <Button variant="flat" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</Button>}
-          {last ? <Button variant={ready || !setup ? 'primary' : 'secondary'} onClick={onClose}>Vai agli annunci</Button> : (
-            <Button variant={done === false ? 'flat' : 'primary'} disabled={moving} onClick={() => void next()} ref={forward}>
-              {moving ? 'Salvo…' : forwardText(done)}
-            </Button>
-          )}
-        </div>
-      </div>
-    </section>
+        {note && <Hint>{note}</Hint>}
+      </Stack>
+      <Row hAlign="safe end">
+        {index > 0 && <Button variant="flat" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</Button>}
+        {last ? <Button variant={ready || !setup ? 'primary' : 'secondary'} onClick={onClose}>Vai agli annunci</Button> : (
+          <Button variant={done === false ? 'flat' : 'primary'} disabled={moving} onClick={() => void next()} ref={forward}>
+            {moving ? 'Salvo…' : forwardText(done)}
+          </Button>
+        )}
+      </Row>
+    </Page>
+  );
+}
+
+/** How a step stands: done, with its tick, or what is wrong */
+function Outcome({ ok, children, ...text }: { ok: boolean } & ComponentProps<typeof Text>) {
+  return (
+    <Text size="s" tone={ok ? 'muted' : undefined} color={ok ? undefined : 'var(--bad)'} {...text}>
+      {ok && <Text color="var(--good)" aria-hidden="true">✓ </Text>}{children}
+    </Text>
   );
 }
 
@@ -176,17 +188,16 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
   });
 
   return (
-    <form className="stack" onSubmit={(e) => {
-      e.preventDefault();
-      void store();
-    }}>
-      <label className="field">
-        <span>Indirizzo di casa{coords !== undefined && ' (facoltativo)'}</span>
-        <Textfield type="text" value={address} maxLength={LIMITS.homeAddress} autoComplete="street-address"
-          placeholder="Via Roma 12, 20121 Milano" onValueChange={setAddress} fullWidth />
-        {found && <small className={`home-status ${found.ok ? 'ok' : 'bad'}`}>{found.text}</small>}
-      </label>
-      <div className="home-point">
+    <Stack rowGap="m" render={(
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        void store();
+      }} />
+    )}>
+      <Textfield type="text" label={`Indirizzo di casa${coords === undefined ? '' : ' (facoltativo)'}`} value={address}
+        maxLength={LIMITS.homeAddress} autoComplete="street-address" placeholder="Via Roma 12, 20121 Milano" onValueChange={setAddress}
+        description={found && <Outcome ok={found.ok}>{found.text}</Outcome>} fullWidth />
+      <Row>
         <Button size="s" variant="secondary" aria-expanded={coords !== undefined}
           onClick={() => {
             save.clear();
@@ -194,20 +205,20 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
           }}>
           {coords === undefined ? 'Incolla le coordinate' : "Usa solo l'indirizzo"}
         </Button>
-        {coords !== undefined && (
-          <div className="stack home-point-panel">
-            <CoordsField label="Coordinate di casa" value={coords} onChange={setCoords} />
-            <small className="hint">Con le coordinate non viene cercato niente su OpenStreetMap: il punto resta su questo computer.</small>
-          </div>
-        )}
-      </div>
-      <div>
+      </Row>
+      {coords !== undefined && (
+        <>
+          <CoordsField label="Coordinate di casa" value={coords} onChange={setCoords} />
+          <Hint>Con le coordinate non viene cercato niente su OpenStreetMap: il punto resta su questo computer.</Hint>
+        </>
+      )}
+      <Row>
         <Button type="submit" variant="secondary" disabled={save.busy || !typed}>
           {save.busy ? (point ? 'Salvo…' : 'Cerco…') : point ? 'Salva il punto' : "Salva l'indirizzo"}
         </Button>
-      </div>
+      </Row>
       <StatusText msg={save.msg} />
-    </form>
+    </Stack>
   );
 }
 
@@ -221,16 +232,16 @@ function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; 
   const on = status.sources.filter((s) => s.enabled).map((s) => s.label);
   return (
     <>
-      <p className={`home-status ${on.length ? 'ok' : 'bad'}`} role="status">
+      <Outcome ok={on.length > 0} role="status">
         {on.length ? `${on.length === 1 ? 'Accesa' : 'Accese'}: ${on.join(', ')}.` : 'Nessuna fonte accesa: Job Radar non cerca annunci.'}
-      </p>
+      </Outcome>
       {!on.length && (
-        <p>
+        <Words>
           Per cominciare c&apos;è freehire: gli annunci delle pagine «lavora con noi» delle aziende e di altri siti, LinkedIn
           compreso. Non chiede nessuna chiave ed è gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>).
-        </p>
+        </Words>
       )}
-      <div className="add-row">
+      <Row>
         {!on.length && (
           <Button variant="primary" disabled={turn.busy} onClick={() => void turn.run(async () => {
             await api.saveSettings({ freehireEnabled: true });
@@ -240,9 +251,9 @@ function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; 
         <Button variant="secondary" onClick={() => go('settings', 'fonti')}>
           {on.length ? 'Accendi altre fonti' : 'Vedi le altre fonti'}
         </Button>
-      </div>
+      </Row>
       <StatusText msg={turn.msg} />
-      <small className="hint">Le altre sono in Impostazioni → Fonti degli annunci. Lì, «Torna ai primi passi» in alto ti riporta qui.</small>
+      <Hint>Le altre sono in Impostazioni → Fonti degli annunci. Lì, «Torna ai primi passi» in alto ti riporta qui.</Hint>
     </>
   );
 }
@@ -259,42 +270,36 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
 
   if (kind === 'linked') {
     return profile.notify.telegram
-      ? <p className="home-status ok">Collegato: gli annunci arrivano nella chat privata con il bot di Job Radar.</p>
-      : <p>La chat privata con il bot è collegata, ma gli avvisi sono spenti: si accendono in Profilo → Avvisi.</p>;
+      ? <Outcome ok>Collegato: gli annunci arrivano nella chat privata con il bot di Job Radar.</Outcome>
+      : <Words>La chat privata con il bot è collegata, ma gli avvisi sono spenti: si accendono in Profilo → Avvisi.</Words>;
   }
   if (kind === 'ask') {
     return (
-      <p className="muted">
-        Il bot di Telegram lo crea chi gestisce Job Radar. Quando c&apos;è, Telegram si collega da Profilo → Avvisi.
-      </p>
+      <Hint>Il bot di Telegram lo crea chi gestisce Job Radar. Quando c&apos;è, Telegram si collega da Profilo → Avvisi.</Hint>
     );
   }
   if (kind === 'bot') {
     return (
       <>
-        <p>Prima serve il bot di Job Radar: si crea una volta sola, in pochi minuti, seguendo i passi in Impostazioni.</p>
-        <div>
-          <Button variant="primary" onClick={() => go('settings', 'telegram')}>Crea il bot</Button>
-        </div>
-        <small className="hint">Si apre Impostazioni → Telegram. Lì, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</small>
+        <Words>Prima serve il bot di Job Radar: si crea una volta sola, in pochi minuti, seguendo i passi in Impostazioni.</Words>
+        <Row><Button variant="primary" onClick={() => go('settings', 'telegram')}>Crea il bot</Button></Row>
+        <Hint>Si apre Impostazioni → Telegram. Lì, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</Hint>
       </>
     );
   }
   return (
     <>
       {done && (
-        <p className="home-status ok">
-          Gli annunci arrivano già in un canale. Se colleghi la chat privata con il bot, arriveranno lì e non più nel canale.
-        </p>
+        <Outcome ok>Gli annunci arrivano già in un canale. Se colleghi la chat privata con il bot, arriveranno lì e non più nel canale.</Outcome>
       )}
-      <div>
+      <Row>
         <Button variant={done || link ? 'secondary' : 'primary'} disabled={linking.busy} onClick={() => linking.run(async () => {
           setLink(await api.telegramLink(profile.id));
         })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</Button>
-      </div>
+      </Row>
       {link
         ? <TelegramLink url={link.url} after="qui compare «Collegato»." light={done} />
-        : !done && <small className="hint">Gli annunci arrivano in una chat con il bot, senza creare un canale. Si può fare anche dopo, da Profilo.</small>}
+        : !done && <Hint>Gli annunci arrivano in una chat con il bot, senza creare un canale. Si può fare anche dopo, da Profilo.</Hint>}
       <StatusText msg={linking.msg} />
     </>
   );
