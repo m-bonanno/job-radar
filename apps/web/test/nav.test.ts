@@ -4,8 +4,8 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { FunctionComponent } from 'react';
 import {
-  archiveFromHash, hashOf, isManage, jobFromHash, listFromHash, listHash, LISTS, pageOf, postingHash, stripTarget, stripTargetName, subjectFromHash, subjectHash,
-  tabFromHash, troubleOf, type Trouble,
+  archiveFromHash, hashOf, isManage, jobFromHash, listFromHash, listHash, LISTS, pageOf, postingHash, statusTarget, statusTargetName, subjectFromHash, subjectHash,
+  tabFromHash, troubleOf,
 } from '../src/lib/nav.ts';
 import { settingsIndex } from '../src/lib/sections.ts';
 import { ARCHIVE_BUCKETS } from '../../../shared/rules.ts';
@@ -92,7 +92,7 @@ describe('pages and addresses', () => {
   });
 });
 
-describe('the mark on the gear', () => {
+describe('when the status icon is amber (#336)', () => {
   it('is no longer for problems or the AI out of reach: the bell tells them (#262)', () => {
     assert.equal(trouble('ready', true), null);
     assert.equal(trouble('working', true), null);
@@ -124,18 +124,18 @@ describe('the mark on the gear', () => {
   });
 });
 
-describe('where a click on the strip under the header goes', () => {
+describe('where a line of the status panel leads', () => {
   it('opens the guide\'s AI screen while «Primi passi» asks for the AI, Impostazioni → «Modello AI» otherwise', () => {
-    assert.deepEqual(stripTarget('setup', true), { guide: 'model' });
-    assert.deepEqual(stripTarget('setup', false), { tab: 'settings', section: 'modello' });
-    assert.equal(stripTargetName(stripTarget('setup', true)), 'Primi passi');
-    assert.equal(stripTargetName(stripTarget('setup', false)), 'Impostazioni');
+    assert.deepEqual(statusTarget('setup', true), { guide: 'model' });
+    assert.deepEqual(statusTarget('setup', false), { tab: 'settings', section: 'modello' });
+    assert.equal(statusTargetName(statusTarget('setup', true)), 'Primi passi');
+    assert.equal(statusTargetName(statusTarget('setup', false)), 'Impostazioni');
   });
 
   it('opens the sources when all are off, as the box does, and Stato for the rest', () => {
-    assert.deepEqual(stripTarget('nosource', true), { tab: 'settings', section: 'fonti' });
-    assert.deepEqual(stripTarget('queue', false), { tab: 'status' });
-    assert.equal(stripTargetName(stripTarget('queue', false)), 'Stato');
+    assert.deepEqual(statusTarget('nosource', true), { tab: 'settings', section: 'fonti' });
+    assert.deepEqual(statusTarget('queue', false), { tab: 'status' });
+    assert.equal(statusTargetName(statusTarget('queue', false)), 'Stato');
   });
 });
 
@@ -147,7 +147,7 @@ describe('the header\'s links, for the keyboard and screen readers', () => {
     return load(renderToStaticMarkup(createElement(nav[name] as FunctionComponent<object>, props)));
   }
   const main = (current: NavPage | null, counts?: NavCounts) => render('MainNav', { current, counts, onOpen: () => undefined });
-  const gear = (current: boolean, trouble: Trouble | null) => render('ManageLink', { current, trouble, onOpen: () => undefined });
+  const gear = (current: boolean) => render('ManageLink', { current, onOpen: () => undefined });
   const words = (text: string) => text.replace(/\s+/g, ' ').trim();
 
   it('are the four lists and Profilo, each a real link, the one on screen marked', async () => {
@@ -169,14 +169,11 @@ describe('the header\'s links, for the keyboard and screen readers', () => {
     assert.equal($('.nav-count.zero').length, 2);
   });
 
-  it('end with the gear, marked while Impostazioni or Stato is open, which says in its name the step to take', async () => {
-    const quiet = await gear(false, null);
+  it('end with the gear, marked while Impostazioni or Stato is open', async () => {
+    const quiet = await gear(false);
     assert.equal(quiet('a').attr('href'), '#impostazioni');
     assert.equal(quiet('a').attr('aria-label'), 'Impostazioni');
     assert.equal(quiet('a').attr('aria-current'), undefined);
-    const $ = await gear(true, 'nosource');
-    assert.equal($('a').attr('aria-label'), 'Impostazioni: Nessuna fonte accesa');
-    assert.equal($('a').attr('title'), 'Impostazioni: Nessuna fonte accesa');
-    assert.equal($('a').attr('aria-current'), 'true');
+    assert.equal((await gear(true))('a').attr('aria-current'), 'true');
   });
 });

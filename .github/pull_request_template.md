@@ -1,4 +1,4 @@
-<!-- Title: Conventional Commits, lower case, e.g. "fix: the strip shows the right count" (it becomes the
+<!-- Title: Conventional Commits, lower case, e.g. "fix: the status icon shows the right count" (it becomes the
      release note when the PR is merged). -->
 
 Closes #<!-- issue number -->

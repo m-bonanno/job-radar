@@ -1,11 +1,12 @@
-/* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, the strip, what
-   opens from the header (updates, the profiles, the bell, the account) */
+/* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, what opens
+   from the header (updates, the profiles, the status, the bell, the account). The header's rows are ViraUI's Stack: what they
+   change with the width is in viraui-theme.css */
 .app { --page-end: 96px; max-width: var(--column-w); margin: 0 auto; padding: 0 var(--s5) var(--page-end); }
 /* A page with something beside it (the open posting, the index of Impostazioni and Profilo) is as wide as the header */
 .app.wide { max-width: var(--content-w); }
-/* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
+/* What is pinned over the page: the header and its line; in the app's window nothing, as only the box
    under the header scrolls */
-:root { --pinned: calc(var(--header-h) + var(--strip-h) + 1px); }
+:root { --pinned: calc(var(--header-h) + 1px); }
 html[data-desktop] { --pinned: 0px; }
 /* The first margin of a page stays inside: nothing moves when the page takes the place of «Caricamento…» */
 .app > main { display: flow-root; }
@@ -18,19 +19,13 @@ html[data-desktop] { --pinned: 0px; }
   /* In the dark theme the header is nearly the page's colour: a line marks where it ends */
   box-shadow: 0 1px 0 var(--header-edge);
 }
-.topbar-inner {
-  max-width: var(--content-w); margin: 0 auto; padding: 0 var(--s5); min-height: var(--header-h);
-  display: flex; align-items: center; gap: var(--s5);
-}
-.brand { display: flex; align-items: center; gap: var(--s2); }
 .brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
 .brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
-/* Where the pages need the room (or at 320px, a computer's page at 400%) the logo stands for the name, still read out */
-@media (max-width: 22.5em), (min-width: 47.5625em) and (max-width: 59.9375em) {
+/* Where the pages and the tools need the room (or at 320px, a computer's page at 400%) the logo stands for the name, still read out */
+@media (max-width: 30em), (min-width: 47.5625em) and (max-width: 71.875em) {
   .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 /* The pages: ViraUI's link buttons (viraui-theme.css), in each the words and how many; on a phone the icon over them */
-.nav { display: flex; align-items: center; gap: 2px; }
 .nav-in { display: inline-flex; align-items: center; gap: var(--s1-5); }
 .nav-in > .icon { display: none; }
 /* As wide as its digits, for even room on both sides: when it arrives, or grows by a digit, the pages at its right move
@@ -40,13 +35,12 @@ html[data-desktop] { --pinned: 0px; }
   font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--header-muted);
 }
 .nav-count:empty { display: none; }
-/* What the header holds besides: the bell, the gear, whose postings, who is signed in. The names give way first */
-.tools { display: flex; align-items: center; gap: var(--s1); min-width: 0; margin-left: auto; }
+/* Whose postings, who is signed in: the names give way first */
 .who-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The new version by its icon alone where two names (a profile's and who is signed in) need the room; narrower than the
-   header at its widest, always, and those two names by theirs, as on a phone */
+   header at its widest it is on the status icon, and those two names by theirs, as on a phone */
 .tools:has(.who ~ .who) .updates-word { display: none; }
-@media (max-width: 77.4375em) { .updates-word, .tools:has(.who ~ .who) .who-name { display: none; } }
+@media (max-width: 77.4375em) { .tools:has(.who ~ .who) .who-name { display: none; } }
 /* ViraUI's Avatar writes its letter at 30% of the circle: 7px here */
 .who-initial { font-size: var(--fs-xs); line-height: 1; }
 
@@ -69,11 +63,6 @@ html[data-desktop] .scroller {
   position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; scroll-padding-top: var(--s3);
 }
 html[data-desktop] .scroller:has(.savebar) { scroll-padding-bottom: 80px; }
-/* The column (--content-w, centred) keeps clear of the buttons when the window is too narrow for both */
-html[data-desktop] .topbar-inner {
-  padding-left: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - var(--content-w)) / 2)));
-  padding-right: max(var(--s5), calc(var(--window-buttons, 0px) + var(--s3) - max(0px, (100% - var(--content-w)) / 2)));
-}
 .window-controls { position: absolute; top: 0; right: 0; height: var(--header-h); display: flex; }
 .window-controls button {
   width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none;
@@ -94,45 +83,17 @@ html[data-desktop='linux']:not([data-maximized])::after {
   content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
 }
 @media (max-width: 68.6875em) {
-  /* Two rows: the window's buttons beside the first, the pages below across the whole width */
-  html[data-desktop] .topbar-inner { --edge: var(--s5); flex-wrap: wrap; row-gap: var(--s1); padding: var(--s1) var(--window-buttons, var(--edge)) 0 var(--edge); }
-  html[data-desktop] .nav {
-    order: 3; width: calc(100% + var(--s2) + var(--window-buttons, var(--edge))); margin: 0 calc(-1 * var(--window-buttons, var(--edge))) var(--s1) calc(-1 * var(--s2));
-  }
-  html[data-desktop='mac'] .brand { margin-left: calc(var(--window-lights) - var(--edge)); }
   html[data-desktop] .brand h1 { position: static; width: auto; height: auto; clip: auto; }
   .window-controls { height: 48px; }
 }
-@media (max-width: 47.5em) { html[data-desktop] .topbar-inner { --edge: var(--s4); row-gap: var(--s2); } }
 
-/* Activity strip under the header: one line, always the same height */
-.activity { border-top: 1px solid var(--border); min-height: var(--strip-h); }
-/* In the app's window the header is the title bar: the strip, a button that opens Stato, is a shade off it (its
-   sides still move the window, ActivityStrip) and lights up under the pointer, as the window's buttons do */
-html[data-desktop] .activity { background: color-mix(in oklab, var(--header-text) 6%, var(--header-bg)); }
-html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab, var(--header-text) 7%, transparent); }
-.activity-inner {
-  display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: var(--content-w); height: var(--strip-h); margin: 0 auto;
-  padding: 0 var(--s5); background: none; border: 0; border-radius: 0; color: var(--header-muted);
-  font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
-}
-.activity-inner:hover { color: var(--header-text); }
-.activity-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.activity-text .short { display: none; }
-.activity-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--header-track); }
-/* Work in progress in the header's white (it pulses), amber for a step still to take; postings waiting on purpose keep
-   the neutral track colour */
-.tone-busy .activity-dot { background: var(--header-text); }
-.tone-setup .activity-dot { background: var(--amber); }
-.tone-quiet .activity-dot { background: var(--header-good); }
-.tone-bad .activity-dot { background: var(--header-bad); }
-.activity-dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
-@keyframes activity-pulse { 50% { opacity: 0.25; } }
-.activity-bar { flex: none; width: 160px; height: 6px; border-radius: 3px; background: var(--header-track); overflow: hidden; }
-.activity-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--header-text); transition: width 0.4s linear; }
-.tone-bad .activity-bar > span, .tone-offline .activity-bar > span { background: var(--header-muted); }
-.activity-pct { flex: none; width: 4ch; text-align: right; color: var(--header-text); font-variant-numeric: tabular-nums; }
-.activity-chevron { flex: none; margin-left: auto; font-size: var(--fs-md); line-height: 1; }
+/* What Job Radar is doing (#336): the icon, red when something doesn't work and amber for a step to take, and around it the ring
+   that fills while the AI works */
+.status-icon { position: relative; display: inline-flex; }
+.status-icon.is-todo { color: var(--amber-text); }
+.status-icon.is-bad { color: var(--header-bad); }
+.status-ring { position: absolute; inset: 50% auto auto 50%; inline-size: 28px; translate: -50% -50%; }
+@keyframes pulse { 50% { opacity: 0.25; } }
 
 .banner {
   display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap;
@@ -175,7 +136,8 @@ html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab,
 .bell-note { font-size: var(--fs-sm); color: var(--muted); }
 .bell-foot { border-top: 1px solid var(--border); margin-top: var(--s2); padding-top: var(--s3); display: grid; gap: var(--s2); }
 .bell-foot p { margin: 0; }
-.popover-body.updates { width: min(340px, calc(100vw - 72px)); }
+/* 72px: the panel's sides and the screen's */
+.popover-body:is(.updates, .doing) { width: min(340px, calc(100vw - 72px)); }
 .updates-panel { display: grid; gap: var(--s2); }
 .updates-panel > p { margin: 0; }
 /* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
@@ -189,8 +151,6 @@ html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab,
 @media (max-width: 47.5em) {
   .app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }
   .topbar { position: static; }
-  .topbar-inner { gap: var(--s2); padding: 0 var(--s4); }
-  .activity-inner { padding: 0 var(--s4); }
   .brand .logo { width: 28px; height: 28px; }
   /* A person or a letter stands for the name, which is in the menu and read out */
   .topbar .who-name { display: none; }
@@ -213,18 +173,7 @@ html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab,
      never scrolls away. What sits at the bottom of the screen (the undo message, the bar of unsaved changes, a
      tooltip) stays above it */
   html:not([data-desktop]) { --bottom-bar: calc(56px + env(safe-area-inset-bottom, 0px)); }
-  html:not([data-desktop]) .nav {
-    position: fixed; z-index: 20; inset: auto 0 0; height: var(--bottom-bar); padding: 0 var(--s1) env(safe-area-inset-bottom, 0px);
-    background: var(--header-bg); box-shadow: 0 -1px 0 var(--header-edge), 0 -2px 8px rgb(0 0 0 / 0.12);
-  }
   html:not([data-desktop]) .toast { bottom: calc(var(--s3) + var(--bottom-bar)); }
   html:not([data-desktop]) .savebar { bottom: calc(var(--s3) + var(--bottom-bar)); }
   html:not([data-desktop]) .tip-bubble { bottom: calc(var(--s4) + var(--bottom-bar)); }
-}
-
-@media (max-width: 32.5em) {
-  .activity-text { flex: 0 1 auto; }
-  .activity-text .long { display: none; }
-  .activity-text .short { display: inline; }
-  .activity-bar { flex: 1 1 56px; width: auto; }
 }

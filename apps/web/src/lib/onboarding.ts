@@ -95,7 +95,7 @@ function telegramStep(t: OnboardingState['telegram'], manage: boolean): Pick<Ste
 }
 
 /**
- * The AI step: Ollama to install or open first, or a model to download. One verb with the strip and the header's
+ * The AI step: Ollama to install or open first, or a model to download. One verb with the status icon's
  * «AI da installare»: installing the AI, whatever it takes on this computer
  */
 function modelStep(s: OnboardingState): Pick<Step, 'done' | 'text' | 'hint'> {
@@ -170,7 +170,7 @@ export function onboardingView(steps: Step[], hidden: boolean): OnboardingView |
 }
 
 /**
- * The required steps still open: the box shows them whether hidden or not, so the header doesn't say them again
+ * The required steps still open: the box shows them whether hidden or not, so the status icon isn't amber for them too
  * (troubleOf in lib/nav.ts, #248)
  */
 export const openRequired = (steps: readonly Step[] | undefined): StepId[] =>

@@ -60,6 +60,52 @@
     }
   }
 
+  /* ---- the header: rows of ViraUI's Stack (App.tsx, SectionNav.tsx); here what changes with the width, and the band ---- */
+  .topbar-inner { margin-inline: auto; padding-inline: var(--s5); min-block-size: var(--header-h); }
+  .tools { margin-inline-start: auto; }
+  @media (min-width: 47.5625em) and (max-width: 77.4375em) { .who { --vui-button-padding-inline: var(--s2); } }
+  @media (min-width: 47.5625em) and (max-width: 71.875em) { .topbar-inner { column-gap: var(--s3); } }
+  @media (min-width: 47.5625em) and (max-width: 59.9375em) {
+    .nav, .tools { column-gap: 0; }
+    .nav-item { --vui-button-padding-inline: 5px; }
+  }
+  /* The gear, or «Impostazioni» in the account menu */
+  @media (min-width: 60em) { .when-narrow { display: none; } }
+  @media not all and (min-width: 60em) { .when-wide { display: none; } }
+  /* In the app's window the column (--content-w, centred) keeps clear of its buttons when it is too narrow for both (shell.css) */
+  html[data-desktop] .topbar-inner {
+    padding-inline-start: max(var(--s5), calc(var(--window-lights, 0px) - max(0px, (100% - var(--content-w)) / 2)));
+    padding-inline-end: max(var(--s5), calc(var(--window-buttons, 0px) + var(--s3) - max(0px, (100% - var(--content-w)) / 2)));
+  }
+  @media (max-width: 68.6875em) {
+    /* Two rows: the window's buttons beside the first, the pages below across the whole width */
+    html[data-desktop] .topbar-inner {
+      --edge: var(--s5); flex-wrap: wrap; row-gap: var(--s1); padding: var(--s1) var(--window-buttons, var(--edge)) 0 var(--edge);
+    }
+    html[data-desktop] .nav {
+      order: 3; inline-size: calc(100% + var(--s2) + var(--window-buttons, var(--edge)));
+      margin: 0 calc(-1 * var(--window-buttons, var(--edge))) var(--s1) calc(-1 * var(--s2));
+    }
+    html[data-desktop='mac'] .brand { margin-inline-start: calc(var(--window-lights) - var(--edge)); }
+  }
+  @media (max-width: 47.5em) {
+    .topbar-inner { column-gap: var(--s2); padding-inline: var(--s4); }
+    html[data-desktop] .topbar-inner { --edge: var(--s4); row-gap: var(--s2); }
+    /* The pages' bar at the bottom of the screen (shell.css) */
+    html:not([data-desktop]) .nav {
+      position: fixed; z-index: 20; inset: auto 0 0; block-size: var(--bottom-bar); padding: 0 var(--s1) env(safe-area-inset-bottom, 0px);
+      background: var(--header-bg); box-shadow: 0 -1px 0 var(--header-edge), var(--shadow-bar);
+    }
+  }
+  /* A newer version is a dot on the status icon where «Nuova versione» has no room: from here up it is there, in words or
+     by its icon */
+  .status-badge { --vui-badge-color: var(--header-text); }
+  @media (max-width: 77.4375em) { .updates-button { display: none; } }
+  @media (min-width: 77.5em) {
+    .status-update { display: none; }
+    .status-badge { --vui-badge-size: 0px; }
+  }
+
   /* ---- where this app's buttons sit ---- */
   /* An icon and words together, side by side */
   [class*='viraui__button-module__Content'] { display: inline-flex; align-items: center; gap: var(--s1-5); }

@@ -48,7 +48,7 @@ function braveTrouble(error: string): string {
 
 /**
  * Starts looking up the companies of the chosen jobs (at most the searches left this month). Returns how many,
- * or why it can't start (Italian). `onProgress` is called after each company (the activity strip), `onRequeued`
+ * or why it can't start (Italian). `onProgress` is called after each company (the status icon), `onRequeued`
  * when jobs went back to the AI.
  */
 export async function startCompanyRefresh(scope: CompanyRefreshScope, hooks: { onProgress: () => void; onRequeued: () => void }): Promise<number | string> {

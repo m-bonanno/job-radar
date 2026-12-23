@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, ButtonLink, Textfield } from '@viraui/react';
 import { api, type Person } from '../api.ts';
 import { Initial } from '../components/Initial.tsx';
 import { Popover } from '../components/Popover.tsx';
@@ -7,6 +7,8 @@ import { StatusText } from '../components/Status.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { PIN_FIELD, typedPin } from '../lib/auth.ts';
+import { inPage } from '../components/SectionNav.tsx';
+import { hashOf, TAB_LABEL } from '../lib/nav.ts';
 
 interface Props {
   person: Person;
@@ -16,6 +18,8 @@ interface Props {
   onSignOut: () => void;
   /** «Nuovo profilo» (for someone else), where the header has no menu of the profiles (ProfileMenu) */
   onNewProfile?: () => void;
+  /** Impostazioni, for whoever manages Job Radar: here where the header has no room for the gear (viraui-theme.css) */
+  onManage?: () => void;
 }
 
 /**
@@ -34,6 +38,9 @@ export function AccountMenu(props: Props) {
         <AccountPanel {...props} onNewProfile={props.onNewProfile && (() => {
           close();
           props.onNewProfile!();
+        })} onManage={props.onManage && (() => {
+          close();
+          props.onManage!();
         })} />
       )}
     </Popover>
@@ -45,7 +52,7 @@ export function AccountMenu(props: Props) {
  * it, and «Togli il PIN» on its own, asked first with what it changes. Whoever manages Job Radar needs the PIN on
  * any other device (the server refuses to remove it from there): there, a line says where it can be removed instead
  */
-export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewProfile }: Props) {
+export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewProfile, onManage }: Props) {
   const [current, setCurrent] = useState('');
   const [pin, setPin] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -70,6 +77,13 @@ export function AccountPanel({ person, thisComputer, onPerson, onSignOut, onNewP
 
   return (
     <>
+      {onManage && (
+        <ButtonLink variant="flat" className="when-narrow" href={hashOf('settings')} onClick={(e) => {
+          if (!inPage(e)) return;
+          e.preventDefault();
+          onManage();
+        }}>{TAB_LABEL.settings}</ButtonLink>
+      )}
       <details className="more-options">
         <summary>{person.hasPin ? 'Cambia il PIN' : 'Metti un PIN'}</summary>
         <form className="stack" onSubmit={(e) => {

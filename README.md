@@ -52,7 +52,7 @@ its React components. Thank you, Mattia.
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/viraui-dark.png"><img src="docs/screenshots/viraui.png" width="100%" alt="The same page in another theme, eight of ViraUI's components numbered as in the list below">
 </picture></a></p>
 
-**1** `ButtonLink` · **2** `Menu` · **3** `Textfield` · **4** `ToggleGroup` · **5** `Title` · **6** `Stack`, `Text` ·
+**1** `ButtonLink` · **2** `IconButton` · **3** `Menu` · **4** `ToggleGroup` · **5** `Title` · **6** `Stack`, `Text` ·
 **7** `Button` · **8** `Accordion`. On a phone the open posting becomes a `Dialog.Sheet`.
 
 **One design system, eight looks.** Same page, same components: a theme is one CSS file that gives ViraUI's tokens

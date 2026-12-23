@@ -1,9 +1,9 @@
 import type { Activity, ActivityQueue, AiSetup, TransitImport } from './types.ts';
 
-// The one line the strip under the header shows about the background work, and every line «Stato» shows (no
-// side effects: the web app draws them, the server tests check them). Plain Italian: no "coda", "scoring" or "LLM".
+// The one line the status icon in the header is about, and every line its panel and «Stato» show of the background
+// work (no side effects: the web app draws them, the server tests check them). Plain Italian: no "coda", "scoring" or "LLM".
 
-/** The bar appears from this many postings in a round; fewer are a short line */
+/** The progress shows from this many postings in a round; fewer are a short line */
 export const BAR_FROM = 5;
 
 export interface ActivityLine {
@@ -49,7 +49,7 @@ function sitesText(ids: string[], labels: Record<string, string>): string {
 const mb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
 /**
- * The bus timetables being imported (Impostazioni → «Autobus»), for the strip, «Stato» and Impostazioni: what it is
+ * The bus timetables being imported (Impostazioni → «Autobus»), for the status icon, «Stato» and Impostazioni: what it is
  * doing, the short form, the bar while downloading. Null once it finished (Impostazioni says how it went).
  */
 export function transitImportText(t: TransitImport): { text: string; short: string; percent: number | null } | null {
@@ -73,15 +73,13 @@ const line = (id: ActivityLine['id'], tone: ActivityLine['tone'], text: string, 
 /** The one who can fix what a member of the household can't (#248) */
 const ASK = 'chi gestisce Job Radar';
 
-/**
- * Nothing in progress: when the next search is; none when every source is off (nothing will happen by itself: a
- * member, who can't switch one on, is told whom to ask)
- */
+/** Every source is off: nothing will happen by itself. A member, who can't switch one on, is told whom to ask */
+export const noSourceLine = (manage = true): ActivityLine =>
+  line('nosource', 'setup', manage ? 'Nessuna fonte accesa: non cerco annunci' : `Nessuna fonte accesa: chiedi a ${ASK}`, 'Nessuna fonte accesa');
+
+/** Nothing in progress: when the next search is, if any */
 function idleLine(a: Activity, clock: (iso: string) => string, manage = true): ActivityLine {
-  if (!a.nextSearchAt) {
-    return line('nosource', 'setup', manage ? 'Nessuna fonte accesa: non cerco annunci' : `Nessuna fonte accesa: chiedi a ${ASK}`,
-      'Nessuna fonte accesa');
-  }
+  if (!a.nextSearchAt) return noSourceLine(manage);
   const next = clock(a.nextSearchAt);
   return line('idle', 'quiet', `Tutto aggiornato · prossima ricerca alle ${next}`, 'Tutto aggiornato', null, false,
     `Niente in corso. Prossima ricerca alle ${next}.`);
@@ -90,7 +88,7 @@ function idleLine(a: Activity, clock: (iso: string) => string, manage = true): A
 /** Where the AI's errors send whoever manages Job Radar: on the page, Stato is a link (the web's StatusText) */
 export const SEE_STATO = 'controlla in Stato';
 
-/** The page lost Job Radar: the same words in the strip and in the banner over the page (App.tsx) */
+/** The page lost Job Radar: the same words behind the status icon and in the banner over the page (App.tsx) */
 export const OFFLINE_TEXT = 'Connessione persa: riprovo da solo';
 
 /**
@@ -137,7 +135,7 @@ export function activityLines(
   }
   const transit = a.transit && transitImportText(a.transit);
   if (transit) lines.push(line('transit', 'busy', transit.text, transit.short, transit.percent, transit.percent === null));
-  // While the AI works the strip already says "cerco su…"; «Stato» lists it on its own line
+  // While the AI works its own line already says "cerco su…"; «Stato» lists it on its own line
   if (searching) lines.push(line('search', 'busy', `Cerco nuovi annunci su ${searching}…`, undefined, null, true));
   if (q.phase === 'done' && q.done > 0) {
     lines.push(line('done', 'quiet', `Fatto: ${q.done === 1 ? '1 annuncio valutato' : `${q.done} annunci valutati`}`, undefined, bar ? 100 : null));
@@ -157,8 +155,8 @@ export function activityLines(
 }
 
 /**
- * The strip's line: the most important thing happening (null before the first data). Postings waiting on
- * purpose are normal, not work: «Stato» lists them, the strip says all is up to date meanwhile. `manage`: false for a
+ * The status icon's line: the most important thing happening (null before the first data). Postings waiting on
+ * purpose are normal, not work: the lists have them, the icon says all is up to date meanwhile. `manage`: false for a
  * member of the household, who reads whom to ask about what only whoever manages Job Radar can fix.
  */
 export function activityLine(

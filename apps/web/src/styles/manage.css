@@ -2,11 +2,11 @@
    one at the right; on a phone one at a time (components/PageIndex.tsx) */
 
 .manage { display: grid; grid-template-columns: 280px minmax(0, 760px); gap: var(--s6); align-items: start; margin-top: var(--s6); }
-/* All of it within reach on a low screen: what doesn't fit scrolls inside it. 12rem: the header (two rows in the app's
-   window), the strip and the margins; 4px: room for a focus ring */
+/* All of it within reach on a low screen: what doesn't fit scrolls inside it. 10rem: the header (two rows in the app's
+   window) and the margins; 4px: room for a focus ring */
 .manage-index {
   position: sticky; top: calc(var(--pinned) + var(--s4)); display: grid; gap: var(--s4);
-  max-height: calc(100vh - 12rem); overflow-y: auto; margin: -4px; padding: 4px;
+  max-height: calc(100vh - 10rem); overflow-y: auto; margin: -4px; padding: 4px;
 }
 .manage-index ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .manage-page { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
@@ -36,7 +36,7 @@
 .status .mid { color: var(--amber-text); }
 .status .bad { color: var(--bad); }
 
-/* «Adesso»: every line of the background work, the strip's first one on top */
+/* «Adesso»: every line of the background work, the status icon's first one on top */
 .now-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .now { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px var(--s2); font-size: var(--fs-sm); }
 .now .dot { align-self: center; }
@@ -44,7 +44,7 @@
 .now.tone-setup .dot { background: var(--amber); }
 .now.tone-quiet .dot { background: var(--good); }
 .now.tone-bad .dot { background: var(--bad); }
-.now .dot.pulse { animation: activity-pulse 1.6s ease-in-out infinite; }
+.now .dot.pulse { animation: pulse 1.6s ease-in-out infinite; }
 .now-bar { grid-column: 2; }
 .meter { display: block; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s linear; }

@@ -73,6 +73,8 @@
   --header-bg: var(--panel);
 
   --shadow: none;
+  /* Over the page, from the pages' bar at the bottom of a phone's screen */
+  --shadow-bar: 0 -2px 8px rgb(0 0 0 / 0.12);
   /* light-dark() takes colours only: the pair goes inside the shadow */
   --shadow-pop: 0 1px 1px rgb(0 0 0 / 0.06), 0 12px 32px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
 
@@ -108,11 +110,10 @@
 }
 
 :root {
-  /* The layout's fixed sizes (#167): the header's band, the activity strip under it; how wide the header is, with a
+  /* The layout's fixed sizes (#167): the header's band; how wide the header is, with a
      page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips); the
      pages' bar at the bottom of a phone's screen (shell.css), 0 elsewhere */
   --header-h: 60px;
-  --strip-h: 36px;
   --content-w: 1240px;
   --column-w: 880px;
   --pill-h: 36px;

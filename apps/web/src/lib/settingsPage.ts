@@ -125,6 +125,13 @@ export function asSwitched(s: SourceStatus, on: boolean, noKey: boolean): Source
   return { ...s, health: { state: 'off', label: noKey ? 'Manca la chiave' : on ? 'Accesa' : 'Spenta', note: null } };
 }
 
+/** When a source last searched and, unless `next` is false, when it does again */
+export function sourceTimes(s: Pick<SourceStatus, 'lastRunAt' | 'nextRunAt'>, now = Date.now(), next = true): string {
+  if (!s.lastRunAt) return s.nextRunAt ? `Non ha ancora cercato: parte ${when(s.nextRunAt, now)}` : 'È la sua prima ricerca';
+  const ago = timeAgo(s.lastRunAt, now);
+  return `ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}${next && s.nextRunAt ? `, prossima ${when(s.nextRunAt, now)}` : ''}`;
+}
+
 /**
  * Whether a source is worth keeping on (the postings it brought lately that fit, not how many it finds) and when it
  * searches. Switched off, only what it had brought. `note`: the words under it (sourceNote), whose next search isn't said
@@ -136,10 +143,9 @@ export function sourceFacts(
   const { state } = s.health;
   const fits = `${s.fitsWeek ? plural(s.fitsWeek, 'annuncio adatto', 'annunci adatti') : 'Nessun annuncio adatto'} negli ultimi 7 giorni`;
   if (state === 'off' || state === 'unused' || state === 'nokey') return s.fitsWeek ? fits : '';
-  if (!s.lastRunAt) return s.nextRunAt ? `Non ha ancora cercato: parte ${when(s.nextRunAt, now)}` : 'È la sua prima ricerca';
-  const ago = timeAgo(s.lastRunAt, now);
-  const next = !s.nextRunAt || state === 'paused' || note.includes(clock(s.nextRunAt)) ? '' : `, prossima ${when(s.nextRunAt, now)}`;
-  return `${fits} · ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}${next} (${every(s.pollMinutes)})`;
+  const told = state === 'paused' || (s.nextRunAt !== null && note.includes(clock(s.nextRunAt)));
+  const times = sourceTimes(s, now, !told);
+  return s.lastRunAt ? `${fits} · ${times} (${every(s.pollMinutes)})` : times;
 }
 
 export interface SourceNote {

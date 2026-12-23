@@ -47,10 +47,10 @@ interface Chosen extends TransitFeed {
 let job: TransitImport | null = null;
 let busy = false;
 let catalog: { at: number; feeds: CatalogFeed[] } | null = null;
-/** Tells the open pages how it goes (the activity strip), set when the loop starts */
+/** Tells the open pages how it goes (the status icon), set when the loop starts */
 let onProgress: () => void = () => undefined;
 
-/** The import while it runs, for the activity strip and «Stato» */
+/** The import while it runs, for the status icon and «Stato» */
 export const transitImportProgress = (): TransitImport | null => (busy ? job : null);
 
 function chosen(): Chosen[] {
@@ -273,7 +273,7 @@ function tick(): void {
   if (around.length && savedHomes() !== homesKey(around)) start(() => run(list, false));
 }
 
-/** Starts the weekly check; `progress` tells the open pages (the activity strip) */
+/** Starts the weekly check; `progress` tells the open pages (the status icon) */
 export function startTransitFeeds(progress: () => void): void {
   onProgress = progress;
   setTimeout(tick, 2 * 60_000).unref();

@@ -105,14 +105,14 @@ describe('activity line', () => {
     assert.equal(activityLine(undefined, true, labels, clock), null);
   });
 
-  it('reads as up to date in the strip while postings only wait for a source, and lists them in «Stato»', () => {
+  it('reads as up to date in the status icon while postings only wait for a source, and lists them in «Stato»', () => {
     const waiting = {
       waiting: [{ source: 'linkedin' as const, count: 8, until: '2026-12-02T13:14:00.000Z' }, { source: null, count: 1, until: '2026-12-02T13:20:00.000Z' }],
       nextSearchAt: '2026-12-02T13:40:00.000Z',
     };
-    const strip = line(waiting)!;
-    assert.equal(strip.text, 'Tutto aggiornato · prossima ricerca alle 13:40');
-    assert.equal(strip.tone, 'quiet');
+    const top = line(waiting)!;
+    assert.equal(top.text, 'Tutto aggiornato · prossima ricerca alle 13:40');
+    assert.equal(top.tone, 'quiet');
     assert.deepEqual(activityLines(activity(waiting), true, labels, clock).map((l) => [l.id, l.tone]), [['wait:linkedin', 'paused'], ['wait:ai', 'paused']]);
     // Real work still comes first, waiting or not
     assert.equal(line({ ...waiting, searching: ['jooble'] })!.text, 'Cerco nuovi annunci su Jooble…');

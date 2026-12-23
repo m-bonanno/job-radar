@@ -59,7 +59,7 @@ describe('onboarding steps', () => {
     const model = step(state({ model: false }), 'model');
     assert.deepEqual([model.done, model.text], [false, "Installa l'AI"]);
     assert.match(model.hint, /Il modello si scarica in Impostazioni → Modello AI/);
-    // The source's verb is the strip's too: «Nessuna fonte accesa»
+    // The source's verb is the status icon's too: «Nessuna fonte accesa»
     assert.equal(step(state(), 'source').text, 'Accendi una fonte');
   });
 

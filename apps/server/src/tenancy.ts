@@ -77,7 +77,7 @@ export function sessionAudience(sessionKey: string): (profileId: string | undefi
 
 /**
  * «Stato» for someone who doesn't manage Job Radar: what the page needs (the AI, the sources on, Telegram, the bus
- * timetables, the strip under the header), without the counts of everyone's postings, the free limits, the problems,
+ * timetables, the status icon in the header), without the counts of everyone's postings, the free limits, the problems,
  * the backups or the addresses for a phone.
  */
 export function memberStatus(status: Status): Status {

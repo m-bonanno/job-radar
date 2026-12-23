@@ -58,7 +58,7 @@ shots() {
   # parts under the posting
   export LOOK=cartelline
   shot "viraui$s.png" "$APP&theme=$1#annunci/$OPEN" 1000,1080 'body' '' \
-    '.nav;.who;.search;.quick-filters;.posting-title;.key-facts;.posting .card-actions > :first-child;.posting-parts'
+    '.nav;.search-button;.who;.quick-filters;.posting-title;.key-facts;.posting .card-actions > :first-child;.posting-parts'
   unset LOOK
   # The eight themes: the same phone page in each, side by side on GitHub's own background
   pids=

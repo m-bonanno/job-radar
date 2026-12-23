@@ -109,12 +109,13 @@ problems come to you.
 
 ## Updating
 
-«Nuova versione» in the header says when there is one, and how to update your install. Job Radar copies its
+«Nuova versione» in the header (on a narrow window or a phone, a dot on the status icon) says when there is one, and
+how to update your install. Job Radar copies its
 database before a new version starts.
 
 | Installed with | Update with |
 |---|---|
-| The desktop app | «Aggiorna ora», behind «Nuova versione» |
+| The desktop app | «Aggiorna ora», behind «Nuova versione» or the status icon |
 | Docker | `./scripts/update.sh`, which goes back to the version before if the new one doesn't start |
 | The ready-made image | `docker compose -f docker-compose.yml -f docker-compose.image.yml --profile llm pull`, then the same with `up -d`; `APP_VERSION` is the new version, or `latest` |
 | No Docker | `git fetch --tags`, `git checkout` the newest tag, `npm install`, `npm run build`, then start it again |

@@ -18,6 +18,8 @@ export const ICON = {
   plus: 'M12 5v14M5 12h14',
   chevron: 'm6 9 6 6 6-6',
   filter: 'M4 6h16M7 12h10M10 18h4',
+  // A newer Job Radar in the header: not the arrow in a circle, which is the status icon at work
+  download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14',
   refresh: 'M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
   gear: 'M10.1 4.4L10.3 2.2L13.7 2.2L13.9 4.4A7.8 7.8 0 0 1 16 5.3L17.7 3.8L20.2 6.3L18.7 8A7.8 7.8 0 0 1 19.6 10.1L21.8 10.3L21.8 13.7L19.6 13.9A7.8 7.8 0 0 1 18.7 16L20.2 17.7L17.7 20.2L16 18.7A7.8 7.8 0 0 1 13.9 19.6L13.7 21.8L10.3 21.8L10.1 19.6A7.8 7.8 0 0 1 8 18.7L6.3 20.2L3.8 17.7L5.3 16A7.8 7.8 0 0 1 4.4 13.9L2.2 13.7L2.2 10.3L4.4 10.1A7.8 7.8 0 0 1 5.3 8L3.8 6.3L6.3 3.8L8 5.3A7.8 7.8 0 0 1 10.1 4.4zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
@@ -40,6 +42,8 @@ export const ICON = {
   mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
   phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
   alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  // A step to take, on the status icon
+  attention: 'M12 5v9M12 19h.01',
   // The bell in the header (#262)
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0',
   // The lists, in the bar at the bottom of a phone

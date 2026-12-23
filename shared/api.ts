@@ -297,7 +297,7 @@ export interface ServerEvents {
   match: Match | null;
   /** New or changed jobs: the list is loaded again, for this profile only, or for any without an id */
   jobs: { profileId?: string };
-  /** The background work, for the strip under the header; also the first message on a new connection */
+  /** The background work, for the status icon in the header; also the first message on a new connection */
   activity: Activity;
   /** Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again */
   status: { pending?: number };
