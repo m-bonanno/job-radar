@@ -1,4 +1,5 @@
-import * as cheerio from 'cheerio';
+import type { CheerioAPI } from 'cheerio';
+import { loadPage } from '../net.ts';
 import { stripHtml } from './http.ts';
 
 // Reading one job page that the user linked (no crawling: one page they chose). Many job pages embed
@@ -22,7 +23,7 @@ type Json = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** schema.org JobPosting objects in the page's JSON-LD blocks (also inside @graph or arrays) */
-function jobPostings($: cheerio.CheerioAPI): Json[] {
+function jobPostings($: CheerioAPI): Json[] {
   const found: Json[] = [];
   const visit = (v: unknown) => {
     if (Array.isArray(v)) v.forEach(visit);
@@ -76,7 +77,7 @@ function contract(v: unknown): string | undefined {
 
 /** The job described by a page's HTML: its JobPosting data when present, else the main text */
 export function readJobPage(html: string): PageJob {
-  const $ = cheerio.load(html);
+  const $ = loadPage(html);
   const posting = jobPostings($)[0];
   if (posting) {
     return {

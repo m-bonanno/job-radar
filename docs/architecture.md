@@ -159,7 +159,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day and on «Controlla adesso» (`checkNow`, at most once a minute), the «Aggiornamenti» panel with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
 | `desktop.ts` | The desktop app's settings in Impostazioni (#163): whether it starts with the computer, as its shell says on the server's input, and the asks to change that or to quit, on the server's output; «Dal telefono» and «Più persone in casa», which write the `.env` (`envFile.ts`: only its lines change, values quoted to read back the same) and ask the shell to start the server again |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
-| `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting |
+| `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting; `loadPage`: such a page's HTML, refused when built to keep the server busy |
 | `letter.ts` | Cover letters |
 | `cvDoc.ts` | «Il tuo CV» (#264): the fields filled by the profile's AI from the uploaded CV, and the order for one posting (`cvForJob`) |
 | `interview.ts` | «Preparati al colloquio» (#268): the likely questions by the profile's AI, and the sheet as a Telegram message |
