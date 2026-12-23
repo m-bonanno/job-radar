@@ -1,7 +1,7 @@
-import { useId, useSyncExternalStore, type CSSProperties } from 'react';
-import { Field } from '@base-ui/react/field';
-import { Radio, RadioGroup } from '@viraui/react';
+import { useSyncExternalStore, type CSSProperties } from 'react';
+import { Grid, Radio, RadioGroup, Stack, Surface, Text } from '@viraui/react';
 import { lookNow, MODES, onLook, saveLook, THEMES, type Mode, type Theme } from '../lib/theme.ts';
+import { Group, Hint } from './Section.tsx';
 import { Segmented, type SegmentedOption } from './Segmented.tsx';
 
 const MODE_OPTIONS: SegmentedOption<Mode>[] = (Object.keys(MODES) as Mode[]).map((id) => ({ id, label: MODES[id] }));
@@ -25,29 +25,24 @@ function ThemeSample({ theme }: { theme: Theme }) {
  */
 export function ThemeField() {
   const look = useSyncExternalStore(onLook, lookNow, lookNow);
-  const id = useId();
   return (
     <>
-      <div className="field">
-        <span id={id}>Tema</span>
-        <Field.Root>
-          <RadioGroup<Theme> value={look.theme} onValueChange={(theme) => saveLook({ theme })} aria-labelledby={id}>
-            <div className="theme-pick">
-              {(Object.keys(THEMES) as Theme[]).map((theme) => (
-                <div key={theme} className="theme-option">
-                  <ThemeSample theme={theme} />
-                  <Radio value={theme} label={THEMES[theme]} />
-                </div>
-              ))}
-            </div>
-          </RadioGroup>
-        </Field.Root>
-      </div>
-      <div className="field">
-        <span>Chiaro o scuro</span>
+      <Group label="Tema" render={<RadioGroup<Theme> value={look.theme} onValueChange={(theme) => saveLook({ theme })} />}>
+        {/* Two in a row on the smallest phone too */}
+        <Grid filling="fill" colMinWidth="min(150px, 45%)" columnGap="m" rowGap="m">
+          {(Object.keys(THEMES) as Theme[]).map((theme) => (
+            <Stack key={theme} rowGap="s" className="theme-option" render={<Surface border="all" radius="m" hPadding="s" vPadding="s" />}>
+              <ThemeSample theme={theme} />
+              <Radio value={theme} label={THEMES[theme]} />
+            </Stack>
+          ))}
+        </Grid>
+      </Group>
+      <Stack rowGap="s">
+        <Text size="s" weight="semibold">Chiaro o scuro</Text>
         <Segmented label="Chiaro o scuro" options={MODE_OPTIONS} value={look.mode} onChange={(mode) => saveLook({ mode })} />
-        <small className="hint">Tema e colori valgono solo per questo dispositivo. «Automatico» segue il telefono o il computer.</small>
-      </div>
+        <Hint>Tema e colori valgono solo per questo dispositivo. «Automatico» segue il telefono o il computer.</Hint>
+      </Stack>
     </>
   );
 }

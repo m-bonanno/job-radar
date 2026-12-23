@@ -153,7 +153,7 @@ describe('a source\'s row, pressed', () => {
     const row = rowOf('jooble', { jooble: { ...KEY, source: null } });
     const drawn = row();
     assert.equal(find(drawn, (p) => p.onOpenChange).props.open, false);
-    find(drawn, (p) => p.className === 'source-panel').props.ref.current = { querySelector: () => ({ focus: () => (focused = true) }) };
+    find(drawn, (p) => p.ref && 'current' in p.ref).props.ref.current = { querySelector: () => ({ focus: () => (focused = true) }) };
     find(drawn, named('Metti la chiave di Jooble')).props.onClick();
     assert.equal(find(row(), (p) => p.onOpenChange).props.open, true);
     assert.ok(focused);
@@ -221,7 +221,7 @@ describe('Stato', () => {
     const opened = (section: 'fonti' | 'aggiornamenti') => {
       const went: unknown[] = [];
       const drawn = Problems({ problems: [{ text: 'Non va.', action: { label: 'Apri', section } }], go: (...to) => void went.push(...to) });
-      find(drawn, (p) => p.onClick).props.onClick();
+      find(drawn, (p) => p.asks).props.asks[0].open();
       return went;
     };
     assert.deepEqual(opened('fonti'), ['settings', 'fonti']);

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@viraui/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Chip, Stack, Text } from '@viraui/react';
 import { api, type TransitFeed, type TransitFeedsState } from '../api.ts';
 import { Check } from '../components/Check.tsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { DownloadBar } from '../components/DownloadBar.tsx';
 import { PageLink } from '../components/PageLink.tsx';
+import { Group, Hint, Notice, Row, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import type { Go } from '../lib/sections.ts';
@@ -11,7 +13,7 @@ import { currentText, feedTitle, importing, jobText, MAX_FEEDS, NO_LICENSE } fro
 
 /** A feed's company, and whether it is still updated */
 const feedName = (feed: TransitFeed) => (
-  <>{feedTitle(feed)}{feed.inactive && <span className="model-tag soft">non più aggiornato</span>}</>
+  <>{feedTitle(feed)}{feed.inactive && <> <Chip variant="outline" render={<span />}>non più aggiornato</Chip></>}</>
 );
 /** Its area and licence */
 const feedDetail = (feed: TransitFeed) => (
@@ -32,6 +34,7 @@ export function BusSettings({ go }: { go: Go }) {
   const [found, setFound] = useState<TransitFeed[]>();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirmStop, setConfirmStop] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
   const search = useAction();
   const action = useAction(8000);
 
@@ -49,8 +52,8 @@ export function BusSettings({ go }: { go: Go }) {
     return () => window.clearInterval(t);
   }, [running, load]);
 
-  if (error) return <p className="status-text bad">{error}</p>;
-  if (!state) return <p className="muted small">Caricamento…</p>;
+  if (error) return <Words color="var(--bad)">{error}</Words>;
+  if (!state) return <Hint>Caricamento…</Hint>;
   const current = currentText(state);
   const job = jobText(state.job);
 
@@ -68,96 +71,84 @@ export function BusSettings({ go }: { go: Go }) {
   };
 
   return (
-    <div className="stack">
-      <p className="hint">
+    <>
+      <Hint>
         Con gli orari degli autobus della zona, ogni annuncio mostra «Come arrivare» da casa e i minuti di viaggio. Gli
         orari vengono dal <a href="https://mobilitydatabase.org" target="_blank" rel="noreferrer">Mobility Database</a>,
         l'elenco pubblico degli orari dei trasporti: l'elenco si scarica intero e si filtra qui, quindi la posizione di
         casa non esce da questo computer. Gli orari scelti si controllano una volta alla settimana.
-      </p>
-      <p className={current.manual ? 'caution' : undefined}>
-        {current.text}
-        {current.manual && ' Gli orari scelti qui li sostituiscono.'}
-      </p>
+      </Hint>
+      {current.manual
+        ? <Notice tone="attention"><Words>{current.text} Gli orari scelti qui li sostituiscono.</Words></Notice>
+        : <Words>{current.text}</Words>}
 
       {job && (
-        <div className="stack">
-          <p className={`status-text ${job.tone === 'bad' ? 'bad' : job.tone === 'ok' ? 'ok' : ''}`} role="status">{job.text}</p>
-          {job.percent !== null && (
-            <DownloadBar label="Download degli orari" percent={job.percent} />
-          )}
-        </div>
+        <Stack rowGap="m" maxWidth="32rem">
+          <Words role="status" color={job.tone === 'bad' ? 'var(--bad)' : job.tone === 'ok' ? 'var(--good)' : undefined}>{job.text}</Words>
+          {job.percent !== null && <DownloadBar label="Download degli orari" percent={job.percent} />}
+        </Stack>
       )}
 
       {state.chosen.length > 0 && (
-        <div className="field">
-          <span>Orari scelti</span>
-          <ul className="feed-list">
-            {state.chosen.map((f) => <li key={f.id}><strong>{feedName(f)}</strong><div className="muted small">{feedDetail(f)}</div></li>)}
-          </ul>
-          <div className="add-row">
+        <Group label="Orari scelti">
+          <Stack rowGap="m" hPadding={[0, 0]} render={<ul />}>
+            {state.chosen.map((f) => (
+              <Stack key={f.id} rowGap="xs" render={<li />}><Text weight="semibold">{feedName(f)}</Text><Hint>{feedDetail(f)}</Hint></Stack>
+            ))}
+          </Stack>
+          <Row>
             <Button variant="secondary" disabled={running || action.busy} onClick={() => action.run(async () => {
               setState(await api.refreshTransitFeeds());
               return undefined;
             })}>Aggiorna gli orari</Button>
-            {confirmStop ? (
-              <>
-                <span>Togliere gli orari? Gli annunci non mostreranno più «Come arrivare».</span>
-                <Button variant="destructive" disabled={running || action.busy} onClick={() => action.run(async () => {
-                  setState(await api.stopTransitFeeds());
-                  setConfirmStop(false);
-                  return 'Orari tolti.';
-                })}>Sì, togli gli orari</Button>
-                <Button variant="secondary" autoFocus onClick={() => setConfirmStop(false)}>Annulla</Button>
-              </>
-            ) : (
-              <Button variant="flat" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</Button>
-            )}
-          </div>
-        </div>
+            <Button variant="flat" disabled={running || action.busy} onClick={() => setConfirmStop(true)}>Togli gli orari</Button>
+          </Row>
+        </Group>
       )}
+      <ConfirmDialog open={confirmStop} title="Togliere gli orari?" text="Gli annunci non mostreranno più «Come arrivare»."
+        confirm="Sì, togli gli orari" cancel="Annulla" back={findButton} onCancel={() => setConfirmStop(false)}
+        onConfirm={() => void action.run(async () => {
+          setState(await api.stopTransitFeeds());
+          return 'Orari tolti.';
+        }).then(() => setConfirmStop(false))} />
 
       {state.homes === 0 ? (
-        <p className="hint">
+        <Hint>
           Prima serve l'indirizzo di casa in un profilo: gli orari si cercano intorno a casa.{' '}
           <PageLink tab="profile" section="dove" go={go}>Profilo → Dove</PageLink>
-        </p>
+        </Hint>
       ) : (
-        <div>
-          <Button variant="secondary" disabled={search.busy || running} onClick={find}>
+        <Row>
+          <Button ref={findButton} variant="secondary" disabled={search.busy || running} onClick={find}>
             {search.busy ? 'Cerco…' : state.chosen.length ? 'Cerca altri orari della zona' : 'Cerca gli orari della zona'}
           </Button>
-        </div>
+        </Row>
       )}
       <StatusText msg={search.msg} />
 
       {found && found.length > 0 && (
-        <fieldset className="field">
-          <legend>Orari che passano vicino a casa</legend>
-          <small className="hint">
-            Scegli quelli che servono (al massimo {MAX_FEEDS}): di solito gli autobus della città, poi quelli extraurbani
-            o i treni. In cima i più vicini. Se l'azienda degli autobus della città non c'è, non ha messo i suoi orari
-            nel catalogo.
-          </small>
-          <ul className="feed-list">
+        <Group label="Orari che passano vicino a casa" description={`Scegli quelli che servono (al massimo ${MAX_FEEDS}): di solito gli autobus della `
+            + "città, poi quelli extraurbani o i treni. In cima i più vicini. Se l'azienda degli autobus della città non c'è, non ha messo i suoi "
+            + 'orari nel catalogo.'}>
+          <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
             {found.map((f) => (
-              <li key={f.id}>
+              <Stack key={f.id} render={<li />}>
                 <Check label={feedName(f)} description={feedDetail(f)} checked={picked.has(f.id)}
                   disabled={!picked.has(f.id) && picked.size >= MAX_FEEDS} onCheckedChange={(on) => toggle(f.id, on)} />
-              </li>
+              </Stack>
             ))}
-          </ul>
-          <div className="add-row">
-            <Button variant="primary" disabled={!picked.size || running || action.busy} onClick={() => action.run(async () => {
+          </Stack>
+          <Row>
+            <Button disabled={!picked.size || running || action.busy} onClick={() => action.run(async () => {
               setState(await api.chooseTransitFeeds([...picked]));
               setFound(undefined);
               return 'Scarico gli orari scelti: intanto Job Radar si usa come sempre.';
             })}>Usa gli orari scelti</Button>
             <Button variant="flat" onClick={() => setFound(undefined)}>Annulla</Button>
-          </div>
-        </fieldset>
+          </Row>
+        </Group>
       )}
       <StatusText msg={action.msg} />
-    </div>
+    </>
   );
 }

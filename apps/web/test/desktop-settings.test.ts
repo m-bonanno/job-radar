@@ -15,7 +15,7 @@ const app = (startsWithComputer: boolean | null, more: Partial<DesktopApp> = {})
 
 async function section(desktop: DesktopApp) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { DesktopAppSettings } = await import('../src/settings/DesktopApp.tsx');
   return load(renderToStaticMarkup(createElement(DesktopAppSettings, { desktop })));
 }
@@ -24,7 +24,7 @@ describe('«App sul computer» in Impostazioni', () => {
   it('says that closing the window leaves Job Radar on', async () => {
     const $ = await section(app(true));
     assert.equal($('#app h2').text(), 'App sul computer');
-    assert.match($('#app > p.hint').text(), /Chiudere la finestra non spegne Job Radar/);
+    assert.match($('#app h2').parent().next('p').text(), /Chiudere la finestra non spegne Job Radar/);
   });
 
   it('ticks «Avvia con il computer» as the app said, and waits for it before it said', async () => {
@@ -56,7 +56,7 @@ describe('«App sul computer» in Impostazioni', () => {
 
 async function phone(desktop: DesktopApp) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { PhoneAccess } = await import('../src/settings/DesktopApp.tsx');
   return load(renderToStaticMarkup(createElement(PhoneAccess, { desktop })));
 }
@@ -64,9 +64,8 @@ async function phone(desktop: DesktopApp) {
 describe('«Dal telefono» in the desktop app', () => {
   it('asks for a password of 10 characters at least, without naming a setting or a file', async () => {
     const $ = await phone(app(true));
-    const label = $('.field label:contains("Password per il telefono")');
-    // The id ViraUI's field gets from the label comes once it is on the page: here, the hint they share
-    const field = $(`input[aria-describedby="${label.attr('for')}-hint"]`);
+    const label = $('label:contains("Password per il telefono")');
+    const field = $('input');
     assert.equal(label.length, 1);
     assert.equal(field.attr('type'), 'password');
     assert.equal(field.attr('autocomplete'), 'new-password');
@@ -88,7 +87,7 @@ describe('«Dal telefono» in the desktop app', () => {
 
   it('once open, changes the password or closes it again, asked first', async () => {
     const $ = await phone(app(true, { phone: true, phonePassword: true }));
-    assert.equal($('.field label').text(), 'Nuova password per il telefono');
+    assert.equal($('label').text(), 'Nuova password per il telefono');
     assert.equal($('button:contains("Apri al telefono")').length, 0);
     assert.equal($('button:contains("Cambia la password")').attr('aria-disabled'), 'true', 'until a new one is typed');
     assert.notEqual($('button:contains("Chiudi l\'accesso dal telefono")').attr('aria-disabled'), 'true');
@@ -102,7 +101,7 @@ describe('«Dal telefono» in the desktop app', () => {
 
 async function household(on: boolean) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { HouseholdSwitch } = await import('../src/settings/DesktopApp.tsx');
   return load(renderToStaticMarkup(createElement(HouseholdSwitch, { on })));
 }
@@ -127,7 +126,7 @@ describe('«Più persone in casa» in the desktop app', () => {
 
   it('is at the end of «Persone», whose password is the one of «Dal telefono»', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { People } = await import('../src/settings/People.tsx');
     const me = { id: 'a1', name: 'Alex Prova', role: 'admin' as const, hasPin: true };
     const $ = load(renderToStaticMarkup(createElement(People, { me, desktop: true })));

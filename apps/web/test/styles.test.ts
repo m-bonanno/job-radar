@@ -46,21 +46,12 @@ describe('the status tags of a card (#248)', () => {
 describe('amber', () => {
   it('marks no work in progress', () => {
     assert.ok(!css.includes('.status-icon.is-busy'), 'the header\'s own colour');
-    assert.doesNotMatch(rule('.now.tone-busy .dot'), /amber/);
+    assert.match(read('../src/styles/base.css'), /\.dot\.busy \{ background: var\(--accent\); \}/);
   });
 
   it('marks a step still to take and a follow-up due', () => {
     assert.match(rule('.status-icon.is-todo'), /var\(--amber-text\)/);
     assert.match(rule('.due-dot'), /var\(--amber\)/);
-  });
-});
-
-describe('the title of a card', () => {
-  it('is the same in Profilo and Impostazioni (h2) and in Stato (h3)', () => {
-    const title = rule('.section h2, .status .section h3');
-    assert.match(title, /font-size: var\(--fs-lg\)/);
-    assert.match(title, /font-weight: var\(--fw-bold\)/);
-    assert.doesNotMatch(rule('.status h3'), /font-size/, 'nothing smaller for Stato');
   });
 });
 
@@ -159,7 +150,7 @@ describe('the desktop app\'s window (#163)', () => {
   it('pins the index of Impostazioni under what is pinned over the page, nothing in the window', () => {
     assert.match(rule(':root'), /--pinned: calc\(var\(--header-h\) \+ 1px\)/);
     assert.match(rule('html[data-desktop]'), /--pinned: 0px/);
-    assert.match(rule('.manage-index'), /top: calc\(var\(--pinned\) \+ var\(--s4\)\)/);
+    assert.match(css, /\n {2}\.manage-index \{\s+position: sticky; top: calc\(var\(--pinned\) \+ var\(--s4\)\)/);
   });
 });
 

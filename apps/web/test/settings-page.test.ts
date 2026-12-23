@@ -33,24 +33,26 @@ describe('where a key is set', () => {
 
 describe('removing a key', () => {
   it('says what it costs before it goes: the token stops everyone\'s alerts', () => {
-    assert.equal(REMOVE.token.question, 'Togliere il token? Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.');
-    assert.equal(REMOVE.jooble.question, 'Togliere la chiave Jooble? Job Radar smette di cercare su Jooble.');
+    assert.equal(REMOVE.token.title, 'Togliere il token?');
+    assert.equal(REMOVE.token.text, 'Telegram smette di mandare gli avvisi a tutti finché non lo rimetti.');
+    assert.equal(REMOVE.jooble.text, 'Job Radar smette di cercare su Jooble.');
     for (const ask of Object.values(REMOVE)) {
-      assert.match(ask.question, /^Togliere /);
+      assert.match(ask.title, /^Togliere .*\?$/);
       assert.match(ask.confirm, /^Sì, togli /);
-      if (ask.envToo) assert.match(ask.envToo.question, /^Togliere .*\(\.env\)/);
+      if (ask.envToo) assert.match(ask.envToo.text, /^Torna.*\(\.env\)/);
     }
   });
 
   it('says the .env file\'s comes back when it has one too, instead of a cost that won\'t happen', () => {
     const token = removeAsk(REMOVE.token, ['both']);
-    assert.match(token.question, /^Togliere il token salvato in Job Radar\? Torna quello del file delle impostazioni \(\.env\)/);
-    assert.doesNotMatch(token.question, /smette/);
+    assert.equal(token.title, 'Togliere il token salvato in Job Radar?');
+    assert.match(token.text, /^Torna quello del file delle impostazioni \(\.env\)/);
+    assert.doesNotMatch(token.text, /smette/);
     assert.equal(token.confirm, REMOVE.token.confirm);
     assert.match(token.done, /ora si usa quello del file/);
     assert.equal(removeAsk(REMOVE.token, ['app']), REMOVE.token);
     assert.equal(removeAsk(REMOVE.adzuna, ['both', 'app']), REMOVE.adzuna, 'the App Key saved only here would be lost');
-    assert.match(removeAsk(REMOVE.adzuna, ['both', 'env']).question, /Tornano quelle del file/);
+    assert.match(removeAsk(REMOVE.adzuna, ['both', 'env']).text, /Tornano quelle del file/);
   });
 });
 
@@ -138,23 +140,23 @@ describe('a person in «Persone»', () => {
 
   it('has «Togli» on the others\' rows, not on one\'s own', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { PersonRow } = await import('../src/settings/People.tsx');
     const me: Person = { id: 'a', name: 'Alex Prova', role: 'admin', hasPin: true };
     const row = (p: Person) => load(renderToStaticMarkup(createElement(PersonRow, { p, me, reload: async () => undefined })));
     const other = row({ id: 'b', name: 'Bea Prova', role: 'member', hasPin: true });
     assert.equal(other('button:contains("Togli")').length, 2, '«Togli il PIN» and «Togli»');
-    assert.equal(other('.confirm').length, 0, 'asked only once pressed');
+    assert.equal(other('[role=alertdialog], [role=dialog]').length, 0, 'asked only once pressed');
     const mine = row(me);
     assert.equal(mine('button:not([role=combobox])').length, 0);
     assert.ok(menu(mine, 'Cosa può fare Alex Prova').button.is('[disabled]'));
   });
 });
 
-async function render(el: (h: typeof import('react').createElement, m: typeof import('../src/settings/SettingsView.tsx')) => unknown) {
+async function render(el: (h: typeof import('react').createElement, m: typeof import('../src/settings/SecretField.tsx')) => unknown) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const m = await import('../src/settings/SettingsView.tsx');
+  const { renderToStaticMarkup } = await import('./markup.ts');
+  const m = await import('../src/settings/SecretField.tsx');
   return load(renderToStaticMarkup(el(createElement, m) as Parameters<typeof renderToStaticMarkup>[0]));
 }
 
@@ -165,12 +167,11 @@ describe('a key set', () => {
       note: { tone: 'ok', text: 'Collegato al bot @radar_prova_bot' },
       inputs: [{ label: 'Token del bot', placeholder: '123…', source: 'app' }], onSave: async () => undefined,
     }));
-    assert.match($('.key-line').text(), /Token del bot.*salvato in Job Radar/);
-    assert.deepEqual($('.key-line button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
-    assert.equal($('.key-line button').last().attr('aria-label'), 'Togli: Token del bot');
-    assert.equal($('.status-text.ok').text(), 'Collegato al bot @radar_prova_bot');
+    assert.match($.text(), /Token del bot.*Salvato in Job Radar.*Collegato al bot @radar_prova_bot/);
+    assert.deepEqual($('button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
+    assert.equal($('button').last().attr('aria-label'), 'Togli: Token del bot');
     assert.equal($('input').length, 0, 'never its value, nor a field while set');
-    assert.equal($('.confirm').length, 0, 'asked only once «Togli» is pressed');
+    assert.equal($('[role=alertdialog], [role=dialog]').length, 0, 'asked only once «Togli» is pressed');
   });
 
   it('saved here over the .env file\'s can be taken away, asking with the file\'s coming back', async () => {
@@ -178,8 +179,8 @@ describe('a key set', () => {
       label: 'Token del bot', hint: '', ending: 'o', remove: REMOVE.token,
       inputs: [{ label: 'Token del bot', placeholder: '', source: 'both' }], onSave: async () => undefined,
     }));
-    assert.match($('.key-line').text(), /salvato in Job Radar, al posto di quello del file/);
-    assert.deepEqual($('.key-line button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
+    assert.match($.text(), /Salvato in Job Radar, al posto di quello del file/);
+    assert.deepEqual($('button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
   });
 
   it('from the .env file can be changed but not taken away here', async () => {
@@ -187,8 +188,8 @@ describe('a key set', () => {
       label: 'Chiave Jooble', hint: '', remove: REMOVE.jooble,
       inputs: [{ label: 'Chiave Jooble', placeholder: '', source: 'env' }], onSave: async () => undefined,
     }));
-    assert.match($('.key-line').text(), /presa dal file delle impostazioni \(\.env\)/);
-    assert.deepEqual($('.key-line button').map((_, b) => $(b).text()).get(), ['Cambia']);
+    assert.match($.text(), /Presa dal file delle impostazioni \(\.env\)/);
+    assert.deepEqual($('button').map((_, b) => $(b).text()).get(), ['Cambia']);
   });
 });
 
@@ -197,7 +198,7 @@ describe('«Fonti degli annunci» (#311)', () => {
   /** freehire on, both keys set, the rest off; `states`: how the others are going */
   async function page(states: Partial<Record<SourceId, SourceHealth['state']>> = {}, more: object = {}) {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { SourcesSettings } = await import('../src/settings/SourcesSettings.tsx');
     const settings = {
       freehire: { enabled: true, companyPagesOnly: false }, cliclavoro: { enabled: false }, linkedin: { enabled: false, source: 'app' },
@@ -210,10 +211,10 @@ describe('«Fonti degli annunci» (#311)', () => {
     });
     const $ = load(renderToStaticMarkup(createElement(SourcesSettings, { settings, sources, update: async () => settings, onRefresh: () => undefined })));
     /** A source's row: whole, and as it is with its part closed */
-    const row = (name: string) => $(`.source-item:has(h3:contains("${name}"))`);
+    const row = (name: string) => $(`li:has(h3:contains("${name}"))`);
     const closed = (name: string) => {
       const r = row(name).clone();
-      r.find('.source-panel').remove();
+      r.find('[hidden]').remove();
       return r;
     };
     return { $, row, closed };
@@ -221,7 +222,7 @@ describe('«Fonti degli annunci» (#311)', () => {
 
   it('gives each source a row with its name, how it is going and one switch, all in view', async () => {
     const { $, closed } = await page({ jooble: 'ok' });
-    const names = $('.source-item h3').map((_, h) => $(h).text()).get();
+    const names = $('li h3').map((_, h) => $(h).text()).get();
     assert.deepEqual(names, ['freehire', 'ClicLavoro Veneto', 'Jooble', 'Adzuna', 'LinkedIn']);
     for (const name of names) {
       const toggle = closed(name).find('[role=switch]');
@@ -257,12 +258,12 @@ describe('«Fonti degli annunci» (#311)', () => {
   it('never says «Spenta» beside a switch that is on: the settings\' word until the status comes, else why nothing is searched', async () => {
     const on = { enabled: true, source: 'app' };
     const { closed } = await page({ cliclavoro: 'unused', jooble: 'nokey', linkedin: 'off' }, { cliclavoro: on, linkedin: on });
-    const label = (name: string) => closed(name).find('.source-name [id$="-state"]').text().trim();
+    const label = (name: string) => closed(name).find('[id$="-state"]').text().trim();
     assert.deepEqual(['LinkedIn', 'Jooble', 'ClicLavoro'].map(label), ['Accesa', 'Accesa', 'unused'], 'just switched on; its key just saved; as the server says it');
     const off = await page({ jooble: 'searching', adzuna: 'ok' }, {
       jooble: { ...KEY, enabled: false, source: 'app' }, adzuna: { ...KEY, appId: null, appKey: null, everyHours: null, minHours: 2 },
     });
-    const now = (name: string) => off.closed(name).find('.source-name [id$="-state"]').text().trim();
+    const now = (name: string) => off.closed(name).find('[id$="-state"]').text().trim();
     assert.deepEqual([now('Jooble'), now('Adzuna')], ['Spenta', 'Manca la chiave'], 'just switched off; its keys just taken away');
   });
 
@@ -273,16 +274,16 @@ describe('«Fonti degli annunci» (#311)', () => {
     for (const [name, words] of [['Jooble', 'Metti la chiave'], ['Adzuna', 'Metti le chiavi']] as const) {
       assert.equal(closed(name).find('[role=switch]').length, 0, name);
       assert.equal(closed(name).find(`button[aria-label="${words} di ${name}"]`).text(), words);
-      assert.ok(row(name).find('.source-panel input').length > 0, `${name}: the field it goes in`);
+      assert.ok(row(name).find('[hidden] input').length > 0, `${name}: the field it goes in`);
     }
   });
 
   it('has «Cambia» and «Togli» for each key in the part that opens', async () => {
     const { $, row } = await page();
     for (const [name, key] of [['Jooble', 'Chiave Jooble'], ['Adzuna', 'Chiavi Adzuna']] as const) {
-      const line = row(name).find('.source-panel .key-line');
+      const line = row(name).find('[hidden]');
       assert.ok(line.text().includes(key), key);
-      assert.deepEqual(line.find('button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
+      assert.deepEqual(line.find(`button[aria-label$="${key}"]`).map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
     }
   });
 
@@ -292,10 +293,10 @@ describe('«Fonti degli annunci» (#311)', () => {
     assert.match(closed('ClicLavoro').text(), /Regione del Veneto/);
     assert.match(closed('Adzuna').find('a').attr('href')!, /^https:\/\/www\.adzuna\.it/);
     const linkedin = closed('LinkedIn');
-    const caution = linkedin.find('.caution');
+    const caution = linkedin.find('[id$="-caution"]');
     assert.match(caution.text(), /I termini di LinkedIn non permettono la lettura automatica/);
     assert.ok(linkedin.find('[role=switch]').attr('aria-describedby')!.split(' ').includes(caution.attr('id')!));
-    assert.ok(linkedin.html()!.indexOf('class="caution"') < linkedin.html()!.indexOf('role="switch"'));
+    assert.ok(linkedin.html()!.indexOf(`id="${caution.attr('id')}"`) < linkedin.html()!.indexOf('role="switch"'));
   });
 
   it('searches one source from its row and all of them with one button, unless none can start', async () => {

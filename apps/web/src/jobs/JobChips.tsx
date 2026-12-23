@@ -2,7 +2,7 @@ import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, 
 import { Stack, Text } from '@viraui/react';
 import type { Match, Profile } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
-import { payNote } from '../lib/format.ts';
+import { capitalize, payNote } from '../lib/format.ts';
 import { leftOver, type LeftOver } from '../lib/tripCost.ts';
 import { languagesAsked } from '../lib/workTags.ts';
 import { wayThere } from './WhoWhere.tsx';
@@ -22,7 +22,6 @@ interface Fact {
 }
 
 const MAX_BENEFITS = 3;
-const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const eur = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always' });
 /** «24.000», «26.000–30.000» */
 const range = ([lo, hi]: readonly [number, number]) => (lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`);

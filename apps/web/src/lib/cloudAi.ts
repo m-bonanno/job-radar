@@ -87,11 +87,10 @@ export function namesText(names: readonly string[]): string {
  * Asked in Impostazioni before a company's household key goes: the profiles that use it go back to the AI on this
  * computer
  */
-export function householdRemoveText(using: readonly string[], provider: CloudProvider): string {
-  const ask = `Togliere la chiave di casa per ${PROVIDER[provider].ai}? Viene cancellata da questo computer`;
-  if (using.length === 0) return `${ask}.`;
-  const who = using.length === 1 ? `il profilo ${using[0]} torna` : `i profili ${namesText(using)} tornano`;
-  return `${ask}, e ${who} all'AI di questo computer.`;
+export function householdRemoveAsk(using: readonly string[], provider: CloudProvider): { title: string; text: string } {
+  const who = using.length === 1 ? `, e il profilo ${using[0]} torna all'AI di questo computer`
+    : using.length > 1 ? `, e i profili ${namesText(using)} tornano all'AI di questo computer` : '';
+  return { title: `Togliere la chiave di casa per ${PROVIDER[provider].ai}?`, text: `Viene cancellata da questo computer${who}.` };
 }
 
 /** Said in Impostazioni when a profile may use the household's keys (one or two), or no longer */

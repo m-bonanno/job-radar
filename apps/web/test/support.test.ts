@@ -12,7 +12,7 @@ register('./tsx-loader.ts', import.meta.url);
 describe('«Sostieni Job Radar»', () => {
   it('links GitHub Sponsors and Ko-fi in a new tab, without saying where it came from', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { Support } = await import('../src/status/StatusView.tsx');
     const $ = load(renderToStaticMarkup(createElement(Support)));
     assert.equal($('h3').text(), 'Sostieni Job Radar');

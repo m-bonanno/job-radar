@@ -1,4 +1,5 @@
 import { LANGUAGE_NAME, WORK_MODE_LABEL } from '../../../../shared/pay.ts';
+import { capitalize } from './format.ts';
 import type { LanguageLevel, LanguageNeed, Match } from '../../../../shared/types.ts';
 
 // The fixed tags of a card (#212): how the job is done, whether the employer is in Italy or abroad, the languages the
@@ -34,7 +35,6 @@ function countryTag(country: string): WorkTag {
 const LEVEL_TEXT: Record<LanguageLevel, string> = {
   base: 'base (A1-A2)', buono: 'buono (B1-B2)', ottimo: 'ottimo (C1-C2, fluente)', madrelingua: 'madrelingua',
 };
-const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** The languages asked shown on a card: the required ones first */
 const CARD_LANGUAGES = 2;
 

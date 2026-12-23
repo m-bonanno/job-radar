@@ -28,7 +28,7 @@ const update = (u: Partial<UpdateStatus> = {}): UpdateStatus => ({
 
 async function section(u: UpdateStatus, version = '1.2.3') {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { Updates } = await import('../src/status/Updates.tsx');
   return load(renderToStaticMarkup(createElement(Updates, { update: u, version })));
 }
@@ -111,7 +111,7 @@ describe('«Aggiornamenti»', () => {
     assert.equal($('button[data-variant=primary]').text(), 'Aggiorna ora');
     assert.equal($('p[role=status]').text(),
       'L\'aggiornamento non è riuscito (network down). Riprova più tardi, oppure scarica la nuova versione dalla pagina delle versioni.');
-    assert.ok($('p[role=status]').hasClass('bad'));
+    assert.match($('p[role=status]').first().attr('style') ?? '', /--bad/);
     assert.equal($('p[role=status] a').attr('href'), RELEASES);
   });
 
@@ -163,7 +163,7 @@ describe('«Aggiornamenti»', () => {
 describe('«Nuova versione» in the header (#261)', () => {
   it('is there only while a newer version is out, which it names in its tooltip, its panel closed until clicked', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { UpdatesButton } = await import('../src/status/UpdatesButton.tsx');
     const html = (u: Partial<UpdateStatus>) => renderToStaticMarkup(createElement(UpdatesButton, { update: update(u), version: '1.2.3' }));
     const $ = load(html({}));
@@ -176,7 +176,7 @@ describe('«Nuova versione» in the header (#261)', () => {
 
   it('opens «Aggiornamenti» as in Stato, with «Controlla adesso», and no second address of the section', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { Updates } = await import('../src/status/Updates.tsx');
     const $ = load(renderToStaticMarkup(createElement(Updates, { update: update(), version: '1.2.3', inPanel: true })));
     assert.equal($('#aggiornamenti').length, 0);

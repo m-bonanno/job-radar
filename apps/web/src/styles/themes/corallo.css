@@ -31,7 +31,7 @@
   /* The score is its figures, large and with nothing around them */
   .card > .score { border: 0; }
   /* Small boxes: with the cards' corners the first word would touch the curve */
-  .steps, .getting-started { border-radius: var(--radius-m); }
+  .getting-started { border-radius: var(--radius-m); }
   /* Its sample in «Aspetto» has no button to show the coral */
   :scope.theme-sample i:last-child { background: var(--global-primary); }
   @media (max-width: 47.5em) {

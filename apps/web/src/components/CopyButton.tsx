@@ -28,13 +28,13 @@ async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-export function CopyButton(props: { text: string; label?: string; variant?: 'secondary' | 'flat' }) {
-  const { text, label = 'Copia', variant = 'secondary' } = props;
+export function CopyButton(props: { text: string; label?: string; size?: 's'; variant?: 'secondary' | 'flat' }) {
+  const { text, label = 'Copia', size, variant = 'secondary' } = props;
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
-    <Button variant={variant} disabled={!text} addon={<Icon d={state === 'done' ? ICON.check : ICON.copy} />}
+    <Button size={size} variant={variant} disabled={!text} addon={<Icon d={state === 'done' ? ICON.check : ICON.copy} />}
       onClick={async () => {
         setState((await copyText(text)) ? 'done' : 'failed');
         window.clearTimeout(timer.current);

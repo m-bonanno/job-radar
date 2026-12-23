@@ -166,8 +166,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .card-footer .star { width: 28px; height: 28px; }
 }
 .card-actions { --gap: var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
-/* The message still to come takes no room */
-.card-actions > .status-text:empty { margin-inline-start: calc(-1 * var(--gap)); }
 
 /* ---- a posting in the list: the whole card opens it, under its own links and buttons ---- */
 .cards .card { position: relative; }
