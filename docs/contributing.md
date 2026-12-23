@@ -20,6 +20,18 @@ npm run dev:web       # the page with Vite on :5173
 - Don't send Telegram messages or search the sources just to test: the alerts reach a real channel, and LinkedIn
   blocks quickly.
 
+## The interface
+
+It is built with [ViraUI](architecture.md#viraui). Who works on it with an AI agent installs ViraUI's skills first,
+for all their projects, so that nothing of them ends in this repository:
+
+```bash
+npx skills add vira-soft/viraui-skills --global
+```
+
+`viraui-design` comes before any change to a page: ViraUI's components and their props first, our own CSS only for
+what they don't cover. `viraui-a11y` and `viraui-motion` are for accessibility and movement.
+
 ## Tests
 
 | Command | What it checks | When |
