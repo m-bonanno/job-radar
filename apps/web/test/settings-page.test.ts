@@ -9,6 +9,7 @@ import {
   botNote, chatLabel, every, phoneAccessLine, promoteText, REMOVE, removeAsk, removePersonText, sourceFacts, sourceNote, TAILSCALE_STEPS,
   tokenSaved, whereText,
 } from '../src/lib/settingsPage.ts';
+import { menu } from './render.ts';
 
 // Impostazioni (#248): a key's line in plain words, «Togli» asked first with what it costs, the bot's name, each source
 // in one row with how it is going (#311), whether the phone can come in, and what removing or promoting a person means.
@@ -145,8 +146,8 @@ describe('a person in «Persone»', () => {
     assert.equal(other('button:contains("Togli")').length, 2, '«Togli il PIN» and «Togli»');
     assert.equal(other('.confirm').length, 0, 'asked only once pressed');
     const mine = row(me);
-    assert.equal(mine('button').length, 0);
-    assert.match(mine('select').attr('title') ?? '', /un'altra persona che gestisce Job Radar/);
+    assert.equal(mine('button:not([role=combobox])').length, 0);
+    assert.ok(menu(mine, 'Cosa può fare Alex Prova').button.is('[disabled]'));
   });
 });
 

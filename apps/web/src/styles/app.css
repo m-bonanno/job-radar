@@ -38,7 +38,6 @@ main > .page-note:first-child { margin-top: var(--s5); }
 fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .field .narrow { width: 7.5em; }
-.field select.fit { justify-self: start; max-width: 100%; }
 
 /* A row of exclusive choices: a framed track as wide as its buttons, also inside a grid (.field) */
 .segmented {
@@ -146,7 +145,6 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .grow { flex-basis: 10em; }
 
 .field.compact { gap: 4px; }
-.field.compact select { max-width: 100%; justify-self: start; }
 .time-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 
 .disclosure > summary {

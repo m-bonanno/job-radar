@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, Textfield } from '@viraui/react';
 import { APP_STAGE_LABEL, APP_STAGES, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
 import { api, type AppStage, type Match } from '../api.ts';
+import { Choice } from '../components/Choice.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -36,7 +37,7 @@ export function ApplicationRow(props: {
   const save = useAction(3000);
   const followed = useAction(6000);
   // The nudge's buttons go with it: the focus goes to «A che punto è», the next thing to keep up to date (#162)
-  const stage = useRef<HTMLSelectElement>(null);
+  const stage = useRef<HTMLButtonElement>(null);
   // Saved or cancelled: the focus goes back to «modifica» / «Aggiungi una nota»
   const opener = useReturnFocus(editing);
   if (!app) return null;
@@ -69,12 +70,8 @@ export function ApplicationRow(props: {
           <Textfield type="date" value={dayValue(app.at)} max={dayValue(new Date().toISOString())} disabled={save.busy}
             onValueChange={(day) => day && update({ at: new Date(`${day}T12:00:00`).toISOString() })} />
         </label>
-        <label className="field compact">
-          <span>A che punto è</span>
-          <select ref={stage} value={app.stage} disabled={save.busy} onChange={(e) => update({ stage: e.target.value as AppStage })}>
-            {APP_STAGES.map((s) => <option key={s} value={s}>{APP_STAGE_LABEL[s]}</option>)}
-          </select>
-        </label>
+        <Choice ref={stage} label="A che punto è" value={app.stage} disabled={save.busy} onChange={(s) => update({ stage: s })}
+          options={APP_STAGES.map((s) => [s, APP_STAGE_LABEL[s]])} minWidth="12rem" />
         <span className="muted small application-age">{sentAgo(app.at)}</span>
         {onPrepare && (
           // Once they answered or called for an interview it is the next thing to do: before that, a smaller button

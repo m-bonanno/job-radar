@@ -9,6 +9,7 @@ import { AiSpendLimit } from './AiSpendLimit.tsx';
 import { cloudAiChanged } from '../hooks/useCloudAi.ts';
 import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, PROVIDER_CHOICE, usageLine } from '../lib/cloudAi.ts';
 import { Check } from '../components/Check.tsx';
+import { Choice } from '../components/Choice.tsx';
 
 /**
  * Profilo, «Quale AI usa»: the AI on this computer (the default) or one on the internet, Claude or DeepSeek (#187),
@@ -51,7 +52,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   // From one's own key to the household's: the own key is deleted, so it is asked first
   const [confirmHousehold, setConfirmHousehold] = useState(false);
   const action = useAction(8000);
-  const ids = { model: useId(), key: useId(), warning: useId(), whose: useId(), which: useId() };
+  const ids = { key: useId(), warning: useId(), whose: useId(), which: useId() };
   // The company the key is for: the one being chosen, or the one in use when only the key changes
   const keyFor: CloudProvider = form === 'key' ? view?.cloud?.provider ?? provider : provider;
   const typedError = key ? keyError(key, keyFor) : null;
@@ -116,10 +117,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
             }}>Usa un&apos;AI su internet…</Button>
           ) : (
             <>
-              <select aria-label="Modello" value={cloud.model} disabled={action.busy}
-                onChange={(e) => choose(cloud.provider, e.target.value)}>
-                {modelOptions(cloud.provider).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
+              <Choice aria-label="Modello" value={cloud.model} disabled={action.busy} onChange={(id) => choose(cloud.provider, id)}
+                options={modelOptions(cloud.provider).map((m) => [m.id, m.label])} minWidth="14rem" />
               {ownKey && view.household.includes(cloud.provider) && (
                 <Button variant="secondary" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</Button>
               )}
@@ -222,13 +221,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                   </Field.Root>
                 </div>
               )}
-              <label className="field" htmlFor={ids.model}>
-                <span>Modello</span>
-                <select id={ids.model} value={model} onChange={(e) => setModel(e.target.value)}>
-                  {modelOptions(provider).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                </select>
-                <small className="hint">{estimateNote(provider)}</small>
-              </label>
+              <Choice label="Modello" value={model} onChange={setModel} options={modelOptions(provider).map((m) => [m.id, m.label])}
+                description={estimateNote(provider)} />
             </>
           )}
           {!household && (

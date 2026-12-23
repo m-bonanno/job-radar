@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { isPrivateChat } from '../../../shared/rules.ts';
 import type { Profile } from '../../../shared/types.ts';
+import { menu } from './render.ts';
 
 // Profilo → Avvisi: alerts in a private chat with the bot (linked by a one-time link), or a channel
 register('./tsx-loader.ts', import.meta.url);
@@ -44,7 +45,7 @@ describe('the Telegram settings of a profile', () => {
     assert.ok(buttons.includes('Collega Telegram'));
     const channel = () => $('button[aria-expanded]').filter((_, b) => $(b).text() === 'Usa un canale invece della chat privata');
     assert.equal(channel().attr('aria-expanded'), 'false');
-    assert.equal($('select').first().closest('[hidden]').length, 1);
+    assert.equal(menu($, 'Canale').button.closest('[hidden]').length, 1);
     $ = await render({ chatId: '-1001234567890' });
     assert.equal(channel().attr('aria-expanded'), 'true', 'its own channel');
     $ = await render({}, { configured: true });
@@ -53,14 +54,13 @@ describe('the Telegram settings of a profile', () => {
 
   it('asks which postings to send in the cards\' words, a score only when picked by hand (#248)', async () => {
     let $ = await render({ chatId: '555001', telegram: true });
-    const which = $('select').first();
-    assert.equal(which.prev('label').text(), 'Quali annunci inviare');
-    assert.equal(which.find('option[selected]').text(), 'Solo «Molto adatto» (punteggio da 75)');
+    const which = () => menu($, 'Quali annunci inviare').chosen;
+    assert.equal(which(), 'Solo «Molto adatto» (punteggio da 75)');
     assert.equal($('input[type=range]').length, 0);
     $ = await render({ chatId: '555001', telegram: true, minScore: 50 });
-    assert.equal($('select').first().find('option[selected]').text(), 'Anche «Adatto» (punteggio da 50)');
+    assert.equal(which(), 'Anche «Adatto» (punteggio da 50)');
     $ = await render({ chatId: '555001', telegram: true, minScore: 70 });
-    assert.equal($('select').first().find('option[selected]').text(), 'Scegli il punteggio…');
+    assert.equal(which(), 'Scegli il punteggio…');
     assert.equal($('input[type=range]').length, 1);
     assert.equal($('.score-pick b').text(), 'da 70 · Adatto');
   });
@@ -68,7 +68,7 @@ describe('the Telegram settings of a profile', () => {
   it('says what «Messaggi essenziali» leaves out, and folds the tests under «Prova e rinvia» (#248)', async () => {
     let $ = await render({ chatId: '555001', telegram: true });
     assert.ok($('label:has([role=checkbox])').toArray().some((l) => $(l).text() === "Messaggi essenziali (senza i motivi dell'AI)"));
-    assert.equal($('button[aria-expanded=false]').text(), 'Prova e rinvia');
+    assert.equal($('button[aria-expanded=false]:not([role=combobox])').text(), 'Prova e rinvia');
     assert.doesNotMatch($.text(), /Strumenti/);
     // «Rinvia» can't go with edits not saved: the reason is in view, not in a tooltip
     $ = await render({ chatId: '555001', telegram: true }, { dirty: true });
@@ -83,7 +83,7 @@ describe('the Telegram settings of a profile', () => {
     let $ = await render(on, { noAi: true });
     assert.match($('label:has([role=checkbox])').first().text(), /^Invia i nuovi annunci su Telegram$/);
     assert.equal($('input[type=range]').length, 0, 'no score threshold: nothing has a score');
-    assert.equal($('select').first().closest('label').find('small.hint').text(),
+    assert.equal(menu($, 'Quando').hint,
       "Senza AI arriva solo il riepilogo del giorno: scegli l'ora qui sopra.");
     assert.doesNotMatch($.text(), /Tocca le stelle|il radar funziona|Rinvia i migliori/);
 
@@ -96,7 +96,7 @@ describe('the Telegram settings of a profile', () => {
 
     // With an AI, the threshold and the message per posting as before
     $ = await render(on);
-    assert.equal($('select').first().prev('label').text(), 'Quali annunci inviare');
+    assert.equal(menu($, 'Quali annunci inviare').button.length, 1);
     assert.match($.text(), /il radar funziona/);
     assert.doesNotMatch($.text(), /Senza AI/);
   });

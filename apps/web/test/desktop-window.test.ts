@@ -162,7 +162,7 @@ describe('the box under the header (#163)', () => {
       listener?.({ ...key(k), target, defaultPrevented: false, preventDefault: () => { prevented = true; } } as unknown as KeyboardEvent);
       return prevented;
     };
-    return { moves, stop, press, body, tab: inside(['.topbar']), menu: inside(['.topbar', 'select']), card: inside([]) };
+    return { moves, stop, press, body, tab: inside(['.topbar']), field: inside(['.topbar', 'input']), card: inside([]) };
   }
 
   it('scrolls by keys in the app\'s window, from nothing and the header, not from a field or the box itself', () => {
@@ -172,9 +172,9 @@ describe('the box under the header (#163)', () => {
     assert.equal(p.press('PageUp', p.tab), true);
     assert.deepEqual(p.moves, [['by', { top: 560, behavior: 'smooth' }], ['to', { top: 3000, behavior: 'smooth' }],
       ['by', { top: -560, behavior: 'smooth' }]]);
-    // The box scrolls by itself once the focus is in it; the menu's keys are the menu's; the header's Spazio its button's
+    // The box scrolls by itself once the focus is in it; a field's keys are the field's; the header's Spazio its button's
     assert.equal(p.press('PageDown', p.card), false);
-    assert.equal(p.press('PageDown', p.menu), false);
+    assert.equal(p.press('PageDown', p.field), false);
     assert.equal(p.press(' ', p.tab), false);
     assert.equal(p.moves.length, 3);
     p.stop();

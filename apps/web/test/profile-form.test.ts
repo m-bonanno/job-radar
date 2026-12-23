@@ -10,6 +10,7 @@ import {
   languageLabel, languagesSkipped, scoreWords, scoringChanged,
 } from '../src/lib/profileForm.ts';
 import type { ProfileTab } from '../src/lib/profileTabs.ts';
+import { menu } from './render.ts';
 
 // Profilo's form after the audit (#248, lib/profileForm.ts): the bar that says it saved and asks what a save raises,
 // one way of saving per card, the search town that can change, and plain words for the choices. Invented data only.
@@ -91,9 +92,7 @@ describe('one way of saving per card', () => {
     assert.deepEqual(relearnOptions(15).map((o) => o.value), [0, 5, 10, 15, 20], 'a number from before stays');
     assert.equal(relearnOptions(1).find((o) => o.value === 1)?.label, 'A ogni voto');
     const $ = await renderView('ai', { relearnEvery: 0 });
-    const select = $('#gusti select');
-    assert.equal(select.closest('label').find('span').first().text(), 'Impara dai tuoi voti');
-    assert.equal(select.find('option[selected]').text(), 'Mai');
+    assert.equal(menu($, 'Impara dai tuoi voti').chosen, 'Mai');
     assert.equal($('#gusti input[type=number]').length, 0);
   });
 });

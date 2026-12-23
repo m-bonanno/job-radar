@@ -27,7 +27,7 @@
   --placeholder: var(--global-muted);
   --border: var(--global-contrast);
   --border-strong: color-mix(in oklab, var(--text) 22%, transparent);
-  /* Edges of inputs, selects and toggles: 3:1 on the panel (WCAG 1.4.11), which ViraUI's own (11%) don't reach */
+  /* Edges of fields, menus and toggles: 3:1 on the panel (WCAG 1.4.11), which ViraUI's own (11%) don't reach */
   --control-border: light-dark(oklab(62% 0 0), var(--base-4));
 
   /* What is selected, and the «Adatto» score as text */
@@ -140,10 +140,3 @@
 @media (pointer: coarse) {
   :root { --control-h: 44px; --pill-h: 44px; }
 }
-
-/* The selects' own chevron, in --muted of each theme (a data: image can't read a variable) */
-:root {
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23616161' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --select-chevron-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239c9c9c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-}
-:root[data-mode='dark'] { --select-chevron: var(--select-chevron-dark); }

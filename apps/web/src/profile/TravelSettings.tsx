@@ -2,6 +2,7 @@ import { Fieldset, Textfield } from '@viraui/react';
 import { PROFILE_LIMITS as LIMITS, REMOTE_AREA_LABEL, TRAVEL_LABEL, TRIP_COST } from '../../../../shared/rules.ts';
 import type { RemoteArea, Travel, TravelMode } from '../api.ts';
 import { Check } from '../components/Check.tsx';
+import { Choice } from '../components/Choice.tsx';
 import { Columns } from './Columns.tsx';
 
 const MODES = Object.keys(TRAVEL_LABEL) as TravelMode[];
@@ -94,13 +95,9 @@ export function TravelSettings(props: {
             <Check checked={remoteOnly} label="Solo lavoro da remoto (gli annunci in sede vengono scartati)"
               onCheckedChange={(on) => onChange({ ...costs, modes, ...(on && { remoteOnly: true }) }, on || allowRemote)} />
             {(allowRemote || remoteOnly) && (
-              <label className="field">
-                <span>Annunci da remoto: cerca in</span>
-                <select className="fit" value={remoteArea ?? 'it'} onChange={(e) => onRemoteArea(e.target.value as RemoteArea)}>
-                  {(Object.keys(REMOTE_AREA_LABEL) as RemoteArea[]).map((a) => <option key={a} value={a}>{REMOTE_AREA_LABEL[a]}</option>)}
-                </select>
-                <small className="hint">Fuori dall&apos;Italia gli annunci sono spesso in inglese e con contratti esteri.</small>
-              </label>
+              <Choice label="Annunci da remoto: cerca in" value={remoteArea ?? 'it'} onChange={onRemoteArea}
+                options={(Object.keys(REMOTE_AREA_LABEL) as RemoteArea[]).map((a) => [a, REMOTE_AREA_LABEL[a]])}
+                description="Fuori dall'Italia gli annunci sono spesso in inglese e con contratti esteri." />
             )}
           </div>
         </Fieldset>

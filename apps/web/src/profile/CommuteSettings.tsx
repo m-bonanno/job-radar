@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Fieldset, Textfield } from '@viraui/react';
 import type { Commute, Shift, Shifts, WeekdayPeriod } from '../api.ts';
+import { Choice } from '../components/Choice.tsx';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { commuteSummary, PERIOD_LABEL } from '../lib/profileForm.ts';
 import { Columns } from './Columns.tsx';
@@ -14,7 +15,7 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
   const [open, setOpen] = useState(false);
   // «Cambia» gives way to the fields (the focus to the first), «Chiudi gli orari» back to it
   const toggle = useReturnFocus(open);
-  const first = useRef<HTMLSelectElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) first.current?.focus();
   }, [open]);
@@ -34,12 +35,8 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
         </>
       ) : (
         <div className="stack">
-          <label className="field">
-            <span>Orari degli autobus</span>
-            <select ref={first} value={commute.day} className="fit" onChange={(e) => onChange({ ...commute, day: e.target.value as WeekdayPeriod })}>
-              {(Object.keys(PERIOD_LABEL) as WeekdayPeriod[]).map((d) => <option key={d} value={d}>{PERIOD_LABEL[d]}</option>)}
-            </select>
-          </label>
+          <Choice ref={first} label="Orari degli autobus" value={commute.day} onChange={(day) => onChange({ ...commute, day })}
+            options={(Object.keys(PERIOD_LABEL) as WeekdayPeriod[]).map((d) => [d, PERIOD_LABEL[d]])} />
           <Columns>
             <div className="stack">
               <h3>Lunedì–venerdì</h3>

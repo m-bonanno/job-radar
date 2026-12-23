@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Textfield } from '@viraui/react';
 import { api, type Household, type Person, type PersonDetail, type UserRole } from '../api.ts';
+import { Choice } from '../components/Choice.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -25,7 +26,7 @@ export function PersonRow({ p, me, reload, onRemoved }: {
   const action = useAction(8000);
   const [ask, setAsk] = useState<'pin' | 'remove' | 'promote'>();
   const mine = p.id === me.id;
-  const roleSelect = useReturnFocus<HTMLSelectElement>(ask === 'promote');
+  const roleSelect = useReturnFocus(ask === 'promote');
   const pin = useReturnFocus(ask === 'pin');
   const togli = useReturnFocus(ask === 'remove');
   const change = (fn: () => Promise<unknown>, done: string, gone = false) => void action.run(async () => {
@@ -46,15 +47,12 @@ export function PersonRow({ p, me, reload, onRemoved }: {
     <li className="person-row">
       <strong>{p.name}{mine && ' (tu)'}</strong>
       {/* Not one's own: an admin who made themself a member would lose Impostazioni at once */}
-      <select ref={roleSelect} aria-label={`Cosa può fare ${p.name}`} value={ask === 'promote' ? 'admin' : p.role} disabled={action.busy || mine}
-        title={mine ? 'Il tuo ruolo lo può cambiare solo un\'altra persona che gestisce Job Radar' : undefined}
-        onChange={(e) => {
-          const role = e.target.value as UserRole;
+      <Choice ref={roleSelect} aria-label={`Cosa può fare ${p.name}`} value={ask === 'promote' ? 'admin' : p.role} disabled={action.busy || mine}
+        onChange={(role) => {
           if (role === 'admin') setAsk('promote');
           else change(() => api.updateUser(p.id, { role }), `Salvato: ${p.name} usa Job Radar, senza Impostazioni né Stato.`);
-        }}>
-        {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-      </select>
+        }}
+        options={ROLES.map((r) => [r, ROLE_LABEL[r]])} minWidth="14rem" />
       <span className="hint">{p.hasPin ? 'con PIN' : 'senza PIN'}</span>
       {p.hasPin && !mine && ask !== 'pin' && (
         <Button variant="flat" ref={pin} disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</Button>
@@ -91,11 +89,9 @@ function OwnerRow({ pr, people, reload }: { pr: Household['profiles'][number]; p
   return (
     <li className="person-row">
       <span>{pr.name}</span>
-      <select aria-label={`Di chi è il profilo ${pr.name}`} value={moving ?? ownerOfProfile(people, pr.id)} disabled={action.busy}
-        onChange={(e) => (pr.cloud ? setMoving(e.target.value) : give(e.target.value))}>
-        <option value="">Nessuno (lo vede chi gestisce Job Radar)</option>
-        {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
+      <Choice aria-label={`Di chi è il profilo ${pr.name}`} value={moving ?? ownerOfProfile(people, pr.id)} disabled={action.busy}
+        onChange={(to) => (pr.cloud ? setMoving(to) : give(to))} minWidth="14rem"
+        options={[['', 'Nessuno (lo vede chi gestisce Job Radar)'], ...people.map((p) => [p.id, p.name] as const)]} />
       {moving !== undefined && pr.cloud && (
         <span className="add-row confirm">
           <span>{ownerChangeWarning(pr.name, pr.cloud)}</span>
@@ -142,7 +138,8 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
       <p className="hint">
         Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN, e vede solo i
         propri profili; chi gestisce Job Radar vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la
-        password{desktop ? ' scelta in «Dal telefono»' : ' di casa (UI_PASSWORD nel file .env)'} più il PIN.
+        password{desktop ? ' scelta in «Dal telefono»' : ' di casa (UI_PASSWORD nel file .env)'} più il PIN. Il tuo ruolo lo
+        può cambiare solo un&apos;altra persona che gestisce Job Radar.
       </p>
       <StatusText msg={load.msg} />
       <StatusText msg={removed.msg} />
@@ -163,9 +160,7 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
       }}>
         <label className="sr-only" htmlFor={nameId}>Nome della persona</label>
         <div className="grow"><Textfield id={nameId} value={name} onValueChange={setName} placeholder="Nome" required /></div>
-        <select aria-label="Cosa può fare" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-        </select>
+        <Choice aria-label="Cosa può fare" value={role} onChange={setRole} options={ROLES.map((r) => [r, ROLE_LABEL[r]])} minWidth="14rem" />
         <Button type="submit" variant="secondary" disabled={add.busy}>Aggiungi</Button>
       </form>
       <StatusText msg={add.msg} />

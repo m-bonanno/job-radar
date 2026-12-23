@@ -240,9 +240,10 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   is in now. In the sheet it is a step of the browser's history, so «Indietro» closes it. What closes the sheet asks
   first when something isn't saved: `onOpenChange` cancels a change that isn't for it, such as Esc in the question over
   it.
-- **Not ViraUI's**, only drawn like it, because the app's own do more: selects (the phone's own picker), sliders («ogni 6
-  ore» read aloud), segmented choices, dialogs, long texts (the types of ViraUI's `Textarea` don't give the text typed) and
-  the CV's colours.
+- **Menus** (`components/Choice.tsx`) are ViraUI's `Select`, on a phone too: its label, its explanation and its list, 44px a
+  row for a finger. The stack around it gives the width.
+- **Not ViraUI's**, only drawn like it, because the app's own do more: sliders («ogni 6 ore» read aloud), segmented
+  choices, dialogs, long texts (the types of ViraUI's `Textarea` don't give the text typed) and the CV's colours.
 
 ### Themes
 
