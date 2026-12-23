@@ -1,4 +1,5 @@
 import { load, type CheerioAPI } from 'cheerio';
+import type { PayNow } from '../../../shared/career.ts';
 import type { Match, Profile } from '../../../shared/types.ts';
 
 /** What only screen readers hear: ViraUI's SROnly, and the app's class for the same */
@@ -9,7 +10,7 @@ export const HEARD = '[class*="sr-only"]';
  * (`phone`: in its sheet). The test registers tsx-loader.ts first. `telegram`: whether «Manda su Telegram» can answer
  */
 export async function render(m: Match, profile: Profile, { open = false, phone = false, now = Date.now(), telegram, ...props }: {
-  open?: boolean; phone?: boolean; now?: number; isNew?: boolean; noAi?: boolean; telegram?: { token: boolean; configured: boolean };
+  open?: boolean; phone?: boolean; now?: number; isNew?: boolean; noAi?: boolean; today?: PayNow | null; telegram?: { token: boolean; configured: boolean };
 } = {}) {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('./markup.ts');

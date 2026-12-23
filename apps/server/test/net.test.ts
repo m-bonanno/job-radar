@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import {
-  BlockedUrlError, checkPublicUrl, isPrivateAddress, publicLookup, readCapped, RefusedHostError, safeFetch, toResponse,
+  BlockedUrlError, checkPublicUrl, isHomeUrl, isPrivateAddress, publicLookup, readCapped, RefusedHostError, safeFetch, toResponse,
 } from '../src/net.ts';
 
 describe('addresses a posting may not make us call', () => {
@@ -90,5 +90,14 @@ describe('hosts the caller refuses', () => {
       t.mock.restoreAll();
       syncBuiltinESMExports();
     }
+  });
+});
+
+describe('an address at home', () => {
+  it('is this computer, the home network or a Docker service, however it is written; never one on the internet', () => {
+    for (const url of ['http://127.0.0.1:8080/v1', 'http://localhost:11434/v1', 'http://llm:8080/v1', 'http://host.docker.internal:1234/v1', 'http://192.168.1.20:8080',
+      'http://10.0.0.5', 'http://172.20.0.2:8080', 'http://[::1]:8080/v1', 'http://[fd12::1]', 'http://2130706433']) assert.equal(isHomeUrl(url), true, url);
+    for (const url of ['https://api.example.com/v1', 'http://10.example.com', 'http://8.8.8.8', 'http://134744072', 'http://172.32.0.1', 'http://100.100.1.1',
+      'http://[2606:4700::1111]', 'http://localhost.example.com', 'http://169.254.169.254', '', 'llm']) assert.equal(isHomeUrl(url), false, url);
   });
 });

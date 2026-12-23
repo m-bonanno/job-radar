@@ -285,6 +285,19 @@ export const payRank = (pay: Pick<PayView, 'ral'> | null): number | null => (pay
 /** The pay the posting writes (read by the AI, else the source's salary field), null when it doesn't */
 export const writtenPay = (job: Pick<PayInput, 'salary' | 'facts'>): PayAmount | null => job.facts?.pay ?? parsePay(job.salary);
 
+/** The hours a week the posting gives, when they can be a week's */
+const hoursOf = (facts: JobFacts | null): number | null =>
+  (facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : null);
+
+const isPartTime = (job: PayInput, hours: number | null): boolean => Boolean(job.partTime || (hours !== null && hours < FULL_TIME_HOURS)
+  || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`));
+
+/** How many times a year a pay comes, by what it is for */
+function timesAYear(payments: number, hours: number | null): Record<PayPeriod, number> {
+  const weekly = hours ?? FULL_TIME_HOURS;
+  return { year: 1, month: payments, day: 5 * 52 * (weekly / FULL_TIME_HOURS), hour: weekly * 52 };
+}
+
 /** Contracts the CCNL minimum doesn't apply to as it is: a traineeship's allowance, an apprentice's share, self-employment */
 const NO_MINIMUM: readonly (ContractKind | null | undefined)[] = ['stage', 'apprendistato', 'collaborazione', 'partita-iva'];
 /** Below the minimum only by more than this: a posting rounding «1.400» against 1.420 isn't flagged */
@@ -311,8 +324,8 @@ export function belowMinimum(job: PayInput): string | undefined {
   const pay = writtenPay(job);
   const facts = job.facts;
   if (!pay || NO_MINIMUM.includes(facts?.contract)) return undefined;
-  const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : null;
-  const partTime = job.partTime || (hours !== null && hours < FULL_TIME_HOURS) || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`);
+  const hours = hoursOf(facts);
+  const partTime = isPartTime(job, hours);
   if (partTime && !hours && pay.period !== 'hour') return undefined;
 
   const stated = ccnlOf(facts?.ccnl);
@@ -355,7 +368,7 @@ export function writtenNetMonthly(job: PayInput): number | null {
   if (!pay) return null;
   const facts = job.facts;
   const payments = ccnlOf(facts?.ccnl)?.payments ?? DEFAULT_PAYMENTS;
-  const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : FULL_TIME_HOURS;
+  const hours = hoursOf(facts) ?? FULL_TIME_HOURS;
   const monthly: Record<PayPeriod, number> = {
     year: pay.max / payments, month: pay.max, day: pay.max * DAYS_A_MONTH * (hours / FULL_TIME_HOURS), hour: pay.max * hours * 52 / 12,
   };
@@ -378,8 +391,8 @@ export function underMinNet(job: PayInput, minNet: number | null | undefined): n
 /** What to show about pay for a job: the posting's figure, else a CCNL estimate, else null */
 export function payView(job: PayInput): PayView | null {
   const facts = job.facts;
-  const hours = facts?.weeklyHours && facts.weeklyHours > 0 && facts.weeklyHours <= 48 ? facts.weeklyHours : null;
-  const partTime = job.partTime || (hours !== null && hours < FULL_TIME_HOURS) || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`);
+  const hours = hoursOf(facts);
+  const partTime = isPartTime(job, hours);
   const stated = ccnlOf(facts?.ccnl);
   const payments = stated?.payments ?? DEFAULT_PAYMENTS;
 
@@ -430,9 +443,38 @@ export function payView(job: PayInput): PayView | null {
   }, table.payments, apprentice, false);
 }
 
+/** What a posting leaves in hand in a year (yearlyOffer), and what it was worked out with */
+export interface YearlyOffer {
+  net: [number, number];
+  /** Its hours a week; null when it gives none: a full week then, or its part-time's */
+  hours: number | null;
+  partTime: boolean;
+  /** It says neither gross nor net: read as gross */
+  unsaid: boolean;
+  estimated: boolean;
+}
+
+/**
+ * The take-home pay of a year of the pay shown for a posting, at both ends, to compare with one's own (#338). null
+ * without a pay, or for a part-time without its hours whose pay counts a full week (an estimate, a pay by the day or
+ * the hour)
+ */
+export function yearlyOffer(job: PayInput & { pay: PayView | null }): YearlyOffer | null {
+  const pay = writtenPay(job);
+  const hours = hoursOf(job.facts);
+  const partTime = isPartTime(job, hours);
+  if (!job.pay || (partTime && !hours && (!pay || pay.period === 'day' || pay.period === 'hour'))) return null;
+  const times = timesAYear(ccnlOf(job.facts?.ccnl)?.payments ?? DEFAULT_PAYMENTS, hours);
+  const apprentice = job.facts?.contract === 'apprendistato';
+  const net = pay?.net ? [pay.min, pay.max].map((n) => n * times[pay.period]) : job.pay.ral?.map((r) => netYearly(r, apprentice));
+  if (!net) return null;
+  const unsaid = pay?.net === null && pay.period !== 'year';
+  return { net: net as [number, number], hours, partTime, unsaid, estimated: job.pay.estimated || unsaid };
+}
+
 function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit<PayView, 'netMonthly' | 'netDetail'> {
   const weekly = hours ?? FULL_TIME_HOURS;
-  const perYear: Record<PayPeriod, number> = { year: 1, month: payments, day: 5 * 52 * (weekly / FULL_TIME_HOURS), hour: weekly * 52 };
+  const perYear = timesAYear(payments, hours);
   const yearly: [number, number] = [Math.round(pay.min * perYear[pay.period]), Math.round(pay.max * perYear[pay.period])];
   const kind = pay.net === true ? ' netti' : pay.net === false && pay.period !== 'year' ? ' lordi' : '';
 

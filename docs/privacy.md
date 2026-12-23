@@ -89,7 +89,9 @@ gets it. One you change or remove stays in the copies of the database until newe
 days, the last 3 updates).
 
 **The pay** written in «La mia carriera» is in the database, for whoever can open the profile, and leaves it with the
-profile. It goes in no CV, letter or CSV, and no AI on the internet, site or Telegram gets it.
+profile. It goes in no CV, letter or CSV, and no AI on the internet, site or Telegram gets it. «Fatti raccontare la
+crescita dall'AI» asks only an AI on this computer or in your home network, even for a profile that uses one on the
+internet: it gets percentages, months and the Italian average, with no name and no pay of yours, and its answer isn't kept.
 
 Every term, table by table: [Data model → Retention](data-model.md#retention).
 

@@ -99,6 +99,7 @@ export const api = {
   saveCvDoc: (id: string, body: CvDoc) => call('PUT /api/profiles/:id/cv-doc', { params: { id }, body }),
   cvFromCv: (id: string) => call('POST /api/profiles/:id/cv-doc/from-cv', { params: { id } }),
   career: (id: string) => call('GET /api/profiles/:id/career', { params: { id } }),
+  tellCareer: (id: string) => call('POST /api/profiles/:id/career/comment', { params: { id } }),
   saveCareer: (id: string, body: Career) => call('PUT /api/profiles/:id/career', { params: { id }, body }),
   cvForJob: (m: Match) => call('POST /api/matches/:profileId/:jobId/cv', { params: job(m) }),
   writeInterview: (m: Match) => call('POST /api/matches/:profileId/:jobId/interview', { params: job(m) }),

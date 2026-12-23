@@ -105,6 +105,9 @@ each you add what it paid and from when. Three words to read the charts:
 - **Crescita oltre i prezzi**: how much more the pay buys than the first one did. At zero it only kept up.
 - **stima**: worked out by Job Radar, like the gross from a net, or the average, which Eurostat last published for 2022.
 
+With a pay written there, an open posting says how much more or less it would bring you in a month than now. It changes no
+score. With an AI on this computer, «Fatti raccontare la crescita dall'AI» puts the figures in two or three sentences.
+
 ## Telegram
 
 In Profilo → Avvisi press «Collega Telegram», scan the code with the phone and press «Avvia» in the chat. Whoever

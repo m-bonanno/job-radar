@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Grid, Stack, Text, Title } from '@viraui/react';
 import {
   groupOf, jobName, monthName, monthsText, payLines, payNow, readJobs, readMonth, rises, summary, thisMonth, type CareerSummary, type UnreadJob,
@@ -7,8 +7,8 @@ import type { ApiReply } from '../../../../shared/api.ts';
 import type { PayRow } from '../../../../shared/types.ts';
 import { api } from '../api.ts';
 import { PageLink } from '../components/PageLink.tsx';
-import { Blank, Hint, Section, Words } from '../components/Section.tsx';
-import { Loading } from '../components/Status.tsx';
+import { Blank, Hint, Row, Section, Words } from '../components/Section.tsx';
+import { Loading, StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { growthWhen, payText, percent } from '../lib/career.ts';
@@ -32,16 +32,18 @@ export function CareerPage({ profileId, go }: { profileId: string; go: Go }) {
   return (
     <Stack rowGap="l" vPadding={['l', 0]}>
       <Title size="4" render={<h2 />}>{TAB_LABEL.career}</Title>
-      {shown ? <Career shown={shown} go={go} onChange={async (career) => setShown({ ...shown, ...(await api.saveCareer(profileId, career)) })} />
+      {shown ? <Career shown={shown} go={go} tell={async () => (await api.tellCareer(profileId)).text}
+          onChange={async (career) => setShown({ ...shown, ...(await api.saveCareer(profileId, career)) })} />
         : <Loading error={load.msg?.text} onRetry={() => void ask()} />}
     </Stack>
   );
 }
 
-/** The page once its data is there. `onChange` saves the pay, the kind of work and the age as given */
-export function Career({ shown: { career, jobs: experiences }, go, onChange, now = thisMonth() }: {
+/** The page once its data is there. `tell` asks the AI at home for its words; `onChange` saves the pay, the kind of work and the age as given */
+export function Career({ shown: { career, jobs: experiences, localAi }, go, tell, onChange, now = thisMonth() }: {
   shown: Shown;
   go: Go;
+  tell: () => Promise<string>;
   onChange: (career: Shown['career']) => Promise<void>;
   now?: number;
 }) {
@@ -78,7 +80,12 @@ export function Career({ shown: { career, jobs: experiences }, go, onChange, now
       {[...lost].map((id, i) => (
         <LostPay key={i} jobs={experiences} pay={career.pay} lost={career.pay.filter((r) => r.jobId === id)} busy={busy} onSave={savePay} />
       ))}
-      {jobs.length > 0 && <Summary {...sums} />}
+      {jobs.length > 0 && (
+        <Summary {...sums}>
+          {/* Written anew after each save: what it said was of the pay before */}
+          {localAi && sums.growth && <Told key={career.updatedAt} tell={tell} />}
+        </Summary>
+      )}
       <Columns colMinWidth="26rem" columnGap="m" rowGap="m">
         <Stack rowGap="m">
           {lines.length > 1 && <PayChart lines={lines} growth={sums.growth} now={now} />}
@@ -99,7 +106,7 @@ export function Career({ shown: { career, jobs: experiences }, go, onChange, now
 }
 
 /** Up to four figures; one that can't be worked out isn't there */
-function Summary({ months, about, companies, growth }: CareerSummary) {
+function Summary({ months, about, companies, growth, children }: CareerSummary & { children?: ReactNode }) {
   const notes = growth ? [growth.scaled && 'riportata a 40 ore', growth.estimated && 'stima'].filter(Boolean) : [];
   const grew = (label: string, r: { total: number; yearly: number }) =>
     ({ label, value: percent(r.total), note: [`${percent(r.yearly)} l'anno`, ...notes].join(', ') });
@@ -121,7 +128,28 @@ function Summary({ months, about, companies, growth }: CareerSummary) {
         ))}
       </Grid>
       {growth && <Hint>La crescita va {growthWhen(growth)}.</Hint>}
+      {children}
     </Section>
+  );
+}
+
+/** «Fatti raccontare la crescita dall'AI»: its sentences stay until the page closes, saved nowhere */
+function Told({ tell }: { tell: () => Promise<string> }) {
+  const [text, setText] = useState('');
+  const ask = useAction();
+  return (
+    <>
+      <Stack rowGap="m" role="status">
+        {text && <Words>{text}</Words>}
+        {text && <Hint>Scritto dall'AI di questo computer. Può sbagliare.</Hint>}
+      </Stack>
+      <Row>
+        <Button size="s" variant="secondary" loading={ask.busy} onClick={() => void ask.run(async () => setText(await tell()))}>
+          Fatti raccontare la crescita dall'AI
+        </Button>
+        <StatusText msg={ask.msg} />
+      </Row>
+    </>
   );
 }
 

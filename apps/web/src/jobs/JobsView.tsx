@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer,
 import { createPortal } from 'react-dom';
 import { Button, Dialog, Elevator, Grid, IconButton, Separator, SROnly, Stack, Surface, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
+import { todaysPay, type PayNow } from '../../../../shared/career.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
 import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Dots } from '../components/Dots.tsx';
@@ -112,6 +113,11 @@ export function JobsView(props: {
 
   // «Aggiungi un annuncio»: the form below the toolbar; the job added stays in the list while it is scored
   const [adding, setAdding] = useState(false);
+  // Asked again at each return to the lists: it is written on another page. Without it the posting says nothing of it
+  const [today, setToday] = useState<PayNow | null>(null);
+  useEffect(() => {
+    api.career(profile.id).then(({ career, jobs }) => setToday(todaysPay(jobs, career.pay)), () => undefined);
+  }, []);
   // Closed: the focus goes back to its button
   const addButton = useReturnFocus(adding);
 
@@ -721,7 +727,7 @@ export function JobsView(props: {
         </Dialog>
       )}
       {inReader && createPortal(
-        <Posting key={inReader.jobId} m={inReader} profile={profile} now={now} noAi={noAi} isNew={isNew(inReader)} phone={!wide}
+        <Posting key={inReader.jobId} m={inReader} profile={profile} now={now} today={today} noAi={noAi} isNew={isNew(inReader)} phone={!wide}
           why={why.jobId === inReader.jobId ? why.n : 0} titleRef={title} onChange={changeOpen} onRated={rated} onFollowedUp={holdDue} />,
         host,
       )}

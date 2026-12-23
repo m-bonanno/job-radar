@@ -2,40 +2,15 @@
 // form takes, and where things are on the charts. The figures themselves are worked out in shared/career.ts.
 
 import {
-  atTodaysPrices, FULL_TIME, LAST_PRICES, monthName, monthOf, monthsText, PAY_LIMITS, pricesAt, readMonth, until, writeMonth, yearlyGross,
-  type CareerJob, type Growth, type Month, type PayLine, type Rise,
+  atTodaysPrices, FULL_TIME, LAST_PRICES, money, monthName, monthOf, monthsText, PAY_LIMITS, pricesAt, readMonth, round, writeMonth, written, yearlyGross,
+  type CareerJob, type Growth, type Month, type PayLine,
 } from '../../../../shared/career.ts';
 import { euro } from '../../../../shared/pay.ts';
 import type { PayRow } from '../../../../shared/types.ts';
 
+export { growthWhen, money, payParts, payText, percent, riseText, round } from '../../../../shared/career.ts';
+
 // ---- Words ----------------------------------------------------------------------------------------
-
-/** «22.000 €» */
-export const money = (n: number) => `${euro(n)} €`;
-/** An amount as it was written, its cents too: read again by the form, it is still the same */
-const written = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always', minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
-/** What comes out of a calculation: to the nearest ten */
-export const round = (n: number) => Math.round(n / 10) * 10;
-const signs = { signDisplay: 'exceptZero' } as const;
-/** «+7,3%» */
-export const percent = (r: number) => `${(r * 100).toLocaleString('it-IT', { ...signs, maximumFractionDigits: 1 })}%`;
-
-/** «22.000 € lordi l'anno» and «40 ore»; «1.450 € netti al mese per 13 mensilità, circa 22.370 € lordi l'anno (stima)» */
-export function payParts(row: Pick<PayRow, 'gross' | 'net' | 'hours'>): string[] {
-  const pay = row.net
-    ? `${written(row.net.monthly)} € netti al mese per ${row.net.payments} mensilità, circa ${money(yearlyGross(row))} lordi l'anno (stima)`
-    : `${written(row.gross!)} € lordi l'anno`;
-  return [pay, `${row.hours.toLocaleString('it-IT')} ${row.hours === 1 ? 'ora' : 'ore'}`];
-}
-export const payText = (row: Parameters<typeof payParts>[0]) => payParts(row).join(' · ');
-
-/** Against the pay before it: «Rispetto a prima +1.500 € (+7,3%), prezzi nello stesso periodo +0,7%.» */
-export function riseText(rise: Rise): string {
-  const euros = round(rise.euros);
-  const change = euros === 0 ? 'Come prima' : `Rispetto a prima ${euros.toLocaleString('it-IT', { ...signs, useGrouping: 'always' })} € (${percent(rise.percent)})`;
-  return `${change}${rise.scaled ? `, riportato a ${FULL_TIME} ore` : ''}, ${
-    rise.prices === null ? 'e prima del 1996 non ci sono dati sui prezzi' : `prezzi nello stesso periodo ${percent(rise.prices)}`}.`;
-}
 
 /** «Oggi varrebbero 27.800 €.»; null for a pay of these months, or with no prices for its month */
 export function todayText(line: Pick<PayLine, 'gross' | 'start'>): string | null {
@@ -45,10 +20,6 @@ export function todayText(line: Pick<PayLine, 'gross' | 'start'>): string | null
 
 export const outsideText = (line: Pick<PayLine, 'outside'>): string | null =>
   (line.outside ? `Comincia ${line.outside === 'before' ? 'prima dell\'inizio' : 'dopo la fine'} di questo lavoro: controlla le date.` : null);
-
-/** «da marzo 2015 a oggi», «da marzo 2015 a giugno 2024, fine dell'ultimo lavoro» */
-export const growthWhen = ({ first, now }: Pick<Growth, 'first' | 'now'>): string =>
-  `da ${monthName(first.start)} ${now.last ? `${until(now.line.job.to)}, fine dell'ultimo lavoro` : 'a oggi'}`;
 
 // ---- The form of a pay ----------------------------------------------------------------------------
 

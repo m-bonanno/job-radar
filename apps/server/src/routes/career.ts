@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
 import { cleanCareer, jobName } from '../../../../shared/career.ts';
+import { careerFacts, localAi, tellCareer } from '../career.ts';
 import { careerOf, cvDocOf, saveCareer } from '../db.ts';
 import { getProfile } from '../profiles.ts';
 
@@ -9,7 +10,7 @@ export function careerRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/profiles/:id/career'>>('/api/profiles/:id/career', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    return { career: careerOf(profile.id), jobs: cvDocOf(profile.id)?.experiences ?? [] };
+    return { career: careerOf(profile.id), jobs: cvDocOf(profile.id)?.experiences ?? [], localAi: await localAi() };
   });
 
   app.put<ServerRoute<'PUT /api/profiles/:id/career'>>('/api/profiles/:id/career', async (req, reply) => {
@@ -26,5 +27,20 @@ export function careerRoutes(app: FastifyInstance): void {
     const career = { ...sent, pay, updatedAt: new Date().toISOString() };
     saveCareer(profile.id, career);
     return { career };
+  });
+
+  // «Fatti raccontare la crescita dall'AI»: by the AI at home, whichever one the profile uses. What went wrong isn't said in
+  // detail nor logged: it could hold the pay
+  app.post<ServerRoute<'POST /api/profiles/:id/career/comment'>>('/api/profiles/:id/career/comment', async (req, reply) => {
+    const profile = getProfile(req.params.id);
+    if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
+    const facts = careerFacts(careerOf(profile.id), cvDocOf(profile.id)?.experiences ?? []);
+    if (!facts) return reply.code(400).send({ error: 'Servono almeno due stipendi, il primo di almeno un anno fa.' });
+    if (!(await localAi())) return reply.code(503).send({ error: "L'AI di questo computer non è pronta: riprova più tardi." });
+    try {
+      return { text: await tellCareer(facts) };
+    } catch {
+      return reply.code(502).send({ error: "L'AI non ha risposto come doveva. Riprova." });
+    }
   });
 }
