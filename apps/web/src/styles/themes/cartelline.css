@@ -29,23 +29,25 @@
   h1, h2, h3, h4, .score-num, details.section > summary { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.005em; line-height: 1.2; }
   /* The folder: its tab sticks out at the top left with the score on it */
   .cards { gap: 14px; }
-  .card { --folder: var(--card-grey); position: relative; grid-template-columns: minmax(0, 1fr); margin-top: 34px; scroll-margin-top: 34px; border: 1px solid var(--border); border-top: 5px solid var(--folder); border-top-left-radius: 0; }
+  .card { --folder: var(--card-grey); --tab: 2.125rem; position: relative; grid-template-columns: minmax(0, 1fr); margin-top: var(--tab); scroll-margin-top: var(--tab); border: 1px solid var(--border); border-top: 5px solid var(--folder); border-top-left-radius: 0; }
   /* «Stampa» places its sheet on the page, not in the card */
   @media print { .card { position: static; } }
   .card:has(> .score.mid) { --folder: var(--card-blue); }
   .card:has(> .score.high) { --folder: var(--card-green); }
   .card:has(> .score.suspicious) { --folder: var(--card-pink); }
   .card > .score {
-    position: absolute; left: -1px; bottom: 100%; isolation: isolate; block-size: 34px; min-inline-size: 54px; box-sizing: border-box; flex-direction: row; align-items: center; gap: 8px; padding: 5px 0 0 16px;
-    border: 0; border-radius: 12px 0 0 0; corner-shape: var(--corner-shape); background: var(--folder); color: var(--card-ink); white-space: nowrap;
+    position: absolute; left: -1px; bottom: 100%; isolation: isolate; block-size: var(--tab); min-inline-size: 54px; box-sizing: border-box; flex-direction: row; align-items: center; gap: 8px; padding: 5px 0 0 16px;
+    border: 0; border-radius: 12px 12px 0 0; corner-shape: var(--corner-shape); background: var(--folder); color: var(--card-ink); white-space: nowrap;
   }
   /* Its slanted end, the same in every browser */
   .card > .score::after {
     content: ''; position: absolute; z-index: -1; inset: 0 -29px 0 auto; inline-size: 60px; background: inherit;
-    border-radius: 0 10px 0 0; transform: skewX(34deg); transform-origin: 100% 100%;
+    border-radius: 0 10px 0 0; transform: skewX(atan2(23px, var(--tab))); transform-origin: 100% 100%;
   }
   .card > .score :is(.score-num, .score-of, .score-trust, .score-taste) { color: var(--card-ink); line-height: 1; }
-  .card > .score .score-num { font-size: 1.5rem; min-height: 0; }
+  /* On one line whatever the size of the letters: they stop growing where the screen ends */
+  .card > .score .score-num { font-size: min(1.5rem, 9.9vw); min-height: 0; }
+  .card > .score :is(.score-of, .score-trust, .score-taste) { font-size: min(var(--fs-xs), 5.4vw); }
   .card > .score .score-bar { display: none; }
   .card > .score :is(.score-trust, .score-taste)::before { content: '· '; color: inherit; }
   /* The open one: its ring goes around the whole folder, the tab too */

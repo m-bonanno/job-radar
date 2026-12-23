@@ -26,7 +26,7 @@ const MAX_KM = [5, 10, 15, 20, 30];
 /** «Candidature» has one order: the ones to follow up, then the newest application (byOrder in lib/matches.ts) */
 const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
 /** The phones where the search has room for one word */
-const NARROW = '(max-width: 520px)';
+const NARROW = '(max-width: 32.5em)';
 
 /** What finds, orders and narrows a list, by its title (.masthead): the search, «Aggiungi», the order, «Filtri», then the quick filters */
 export function JobsToolbar(props: {

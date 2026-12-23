@@ -149,14 +149,14 @@ details.danger-zone[open] > summary { color: var(--text); }
 /* The index and a part one at a time (manage.css) */
 @media not all and (min-width: 60em) { .savebar { margin-top: var(--s4); } }
 
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .suggestion { min-height: 44px; }
   .place, .chip { min-height: 44px; }
 }
 /* Rows 44px high for a finger (viraui-theme.css): no more room between them, unless each has its explanation */
 @media (pointer: coarse) { .presets:not(:has([aria-describedby])) { row-gap: 0; } }
 /* What is small beside a word is a button for a finger too */
-@media (max-width: 760px), (pointer: coarse) {
+@media (max-width: 47.5em), (pointer: coarse) {
   .chip { padding-block: 0; }
   .chip-x { width: 44px; height: 44px; }
   .profile :is(.suggestions, .home-point, .area, .zone-add) > button.link, .danger-zone > summary { min-height: 44px; }

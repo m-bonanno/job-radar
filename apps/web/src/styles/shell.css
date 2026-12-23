@@ -26,7 +26,7 @@ html[data-desktop] { --pinned: 0px; }
 .brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
 .brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
 /* Where the pages need the room (or at 320px, a computer's page at 400%) the logo stands for the name, still read out */
-@media (max-width: 360px), (min-width: 761px) and (max-width: 959px) {
+@media (max-width: 22.5em), (min-width: 47.5625em) and (max-width: 59.9375em) {
   .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 /* The pages: ViraUI's link buttons (viraui-theme.css), in each the words and how many; on a phone the icon over them */
@@ -45,7 +45,7 @@ html[data-desktop] { --pinned: 0px; }
 /* The new version by its icon alone where two names (a profile's and who is signed in) need the room; narrower than the
    header at its widest, always, and those two names by theirs, as on a phone */
 .tools:has(.who ~ .who) .updates-word { display: none; }
-@media (max-width: 1239px) { .updates-word, .tools:has(.who ~ .who) .who-name { display: none; } }
+@media (max-width: 77.4375em) { .updates-word, .tools:has(.who ~ .who) .who-name { display: none; } }
 /* ViraUI's Avatar writes its letter at 30% of the circle: 7px here */
 .who-initial { font-size: var(--fs-xs); line-height: 1; }
 
@@ -92,7 +92,7 @@ html[data-desktop] .sign-in { padding-top: calc(var(--header-h) + var(--s5)); }
 html[data-desktop='linux']:not([data-maximized])::after {
   content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
 }
-@media (max-width: 1099px) {
+@media (max-width: 68.6875em) {
   /* Two rows: the window's buttons beside the first, the pages below across the whole width */
   html[data-desktop] .topbar-inner { --edge: var(--s5); flex-wrap: wrap; row-gap: var(--s1); padding: var(--s1) var(--window-buttons, var(--edge)) 0 var(--edge); }
   html[data-desktop] .nav {
@@ -102,7 +102,7 @@ html[data-desktop='linux']:not([data-maximized])::after {
   html[data-desktop] .brand h1 { position: static; width: auto; height: auto; clip: auto; }
   .window-controls { height: 48px; }
 }
-@media (max-width: 760px) { html[data-desktop] .topbar-inner { --edge: var(--s4); row-gap: var(--s2); } }
+@media (max-width: 47.5em) { html[data-desktop] .topbar-inner { --edge: var(--s4); row-gap: var(--s2); } }
 
 /* Activity strip under the header: one line, always the same height */
 .activity { border-top: 1px solid var(--border); min-height: var(--strip-h); }
@@ -185,7 +185,7 @@ html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab,
 .popover-body.account > details > .field { margin-top: var(--s3); }
 
 /* ---- small screens ---- */
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }
   .topbar { position: static; }
   .topbar-inner { gap: var(--s2); padding: 0 var(--s4); }
@@ -195,12 +195,12 @@ html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab,
   .topbar .who-name { display: none; }
 
   /* Each page by its icon, how many on its corner */
-  .nav-in { position: relative; flex-direction: column; gap: 2px; font-size: var(--fs-xs); line-height: 1.2; }
+  .nav-in { position: relative; flex-direction: column; gap: 2px; font-size: min(var(--fs-xs), 4.1vw); line-height: 1.2; }
   .nav-in > .icon { display: block; width: 22px; height: 22px; }
   .nav-count {
     position: absolute; top: -3px; left: calc(50% + 6px); min-width: 18px; margin: 0; padding: 0 5px; justify-content: center;
     border-radius: var(--radius-pill); background: var(--header-bg); color: var(--header-text); box-shadow: 0 0 0 1px var(--header-track);
-    font-weight: var(--fw-semibold); line-height: 18px;
+    font-size: inherit; font-weight: var(--fw-semibold); line-height: 18px;
   }
   .nav-count:is(:empty, .zero) { display: none; }
   /* Something to follow up: amber the number itself, there is no room for a dot */
@@ -221,7 +221,7 @@ html[data-desktop] button.activity-inner:hover { background: color-mix(in oklab,
   html:not([data-desktop]) .tip-bubble { bottom: calc(var(--s4) + var(--bottom-bar)); }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 32.5em) {
   .activity-text { flex: 0 1 auto; }
   .activity-text .long { display: none; }
   .activity-text .short { display: inline; }

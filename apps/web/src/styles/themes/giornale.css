@@ -46,7 +46,7 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 9' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-linecap='round' stroke-width='2.6'%3E%3Cpath d='M2 4C15 2 40 2 58 3 42 4 24 5 12 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   }
   /* On a phone the score heads the card: room for the circle before the words */
-  @media (max-width: 760px) { .score:is(.high, .mid) .score-num { margin-inline: 14px 18px; } }
+  @media (max-width: 47.5em) { .score:is(.high, .mid) .score-num { margin-inline: 14px 18px; } }
   /* «Sospetto» is never circled: crossed out in red, whatever its score */
   .score.suspicious .score-num { color: var(--muted); }
   :is(.cards > li, .posting) .score.suspicious .score-num::after {

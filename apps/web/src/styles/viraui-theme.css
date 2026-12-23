@@ -117,7 +117,7 @@
   /* Windows' high contrast: a button that can't be pressed says so («Cerca ora» of a paused source) */
   @media (forced-colors: active) { [class*='viraui__button'][aria-disabled='true'] { color: GrayText; border-color: GrayText; } }
   :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }
-  @media (max-width: 760px) {
+  @media (max-width: 47.5em) {
     /* The pages' bar: each its share of the width, as high as the bar allows */
     .nav-item { flex: 1 1 auto; min-inline-size: 0; block-size: 48px; max-block-size: none; overflow: visible; --vui-button-padding-inline: 2px; }
     .who { --vui-button-padding-inline: var(--s3); }
@@ -136,7 +136,7 @@
     .savebar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s3); }
   }
   /* The box over the list once only optional steps are left: the step's button under the title and «Nascondi» (start.css) */
-  @media (max-width: 520px) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }
+  @media (max-width: 32.5em) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }
   /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
-  @media (max-width: 360px) { .masthead-title { font-size: 1.3rem; } }
+  @media (max-width: 22.5em) { .masthead-title { font-size: 1.3rem; } }
 }

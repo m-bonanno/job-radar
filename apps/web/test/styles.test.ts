@@ -37,7 +37,7 @@ describe('the status tags of a card (#248)', () => {
   });
 
   it('give the stars a finger\'s size on a phone', () => {
-    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    const phone = css.slice(css.indexOf('@media (max-width: 47.5em)'));
     assert.match(phone, /\n {2}\.star \{ width: 44px; height: 44px; \}/);
   });
 });
@@ -184,6 +184,13 @@ describe('ViraUI beside the app\'s CSS (#289)', () => {
     assert.match(index, /@layer viraui\.preflight, viraui\.app, viraui\.components, viraui\.overrides, themes;/);
     const sheets = readdirSync(new URL('../src/styles/', import.meta.url)).filter((file) => file.endsWith('.css') && !['index.css', 'viraui-theme.css'].includes(file));
     for (const file of sheets) assert.ok(index.includes(`@import './${file}' layer(viraui.app);`), file);
+  });
+
+  it('changes shape by the size of the letters, like ViraUI\'s own: no width or height in pixels (#322)', () => {
+    const styles = new URL('../src/styles/', import.meta.url);
+    const sheets = readdirSync(styles, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.css'));
+    assert.ok(sheets.some((file) => file.startsWith('themes')), 'the themes too');
+    for (const file of sheets) assert.doesNotMatch(readFileSync(new URL(file, styles), 'utf8'), /@media[^{]*\((?:min|max)-(?:width|height): [\d.]+px\)/, file);
   });
 
   it('gets its colours from tokens.css: none written twice', () => {

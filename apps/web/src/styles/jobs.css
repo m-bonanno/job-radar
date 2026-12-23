@@ -187,7 +187,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-footer .rate-row:has(.rate-reasons) { min-width: 200px; }
 .card-footer .rate-why { min-width: 0; }
 .card-footer .rate-reasons { max-width: 100%; }
-@media (min-width: 761px) {
+@media (min-width: 47.5625em) {
   .card-footer .star { width: 28px; height: 28px; }
 }
 .card-actions { --gap: var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
@@ -255,7 +255,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 }
 /* As tall as the screen under the header, and it scrolls on its own, then the page does. In a lower window it is as long as
    it needs and scrolls with the page. --edge: what is drawn around the card (a shadow, a ring) isn't cut */
-@media screen and (min-width: 60em) and (min-height: 560px) {
+@media screen and (min-width: 60em) and (min-height: 35em) {
   .reader {
     --edge: 6px; position: sticky; top: calc(var(--pinned) + var(--s4) - var(--edge)); display: flex; flex-direction: column;
     block-size: calc(100dvh - var(--header-h) - var(--strip-h) - 1px - 2 * (var(--s4) - var(--edge)));
@@ -450,7 +450,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .folded.pending-fold { margin-top: 0; }
 
 /* ---- small screens ---- */
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .card { grid-template-columns: 1fr; }
   .score { flex-direction: row; justify-content: flex-start; gap: var(--s2); padding: var(--s2) var(--s4); border-right: 0; border-bottom: 1px solid var(--border); }
   .score-num { font-size: var(--fs-score-sm); min-height: 0; }
@@ -470,7 +470,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .detail-box { padding: var(--s3); }
   /* The stars on a row of their own, in line with the buttons over them */
   .cards .card-footer > .card-actions { flex: 1 1 100%; }
-  .cards .card-footer .rate-row { justify-content: flex-start; margin-inline-start: -10px; }
+  .cards .card-footer .rate-row { flex-basis: 100%; justify-content: flex-start; margin-inline-start: -10px; }
+  /* «Perché?» goes under the stars where it doesn't fit beside them, in line with the words above */
+  .cards .card-footer .rate-row:not(:has(.rate-reasons)) { flex-wrap: wrap; column-gap: 0; min-width: 0; }
+  .cards .card-footer .rate-row:not(:has(.rate-reasons)) .rate-why { margin-inline-start: var(--s2); }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
   .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
   .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
@@ -489,7 +492,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
   }
 }
 /* A finger on a wide screen (a tablet held sideways): the phone's targets, so the stars take a row of their own */
-@media (pointer: coarse) and (min-width: 761px) {
+@media (pointer: coarse) and (min-width: 47.5625em) {
   .card-footer .star { width: 44px; height: 44px; }
   .cards .card-footer { flex-wrap: wrap; }
   .card-footer > .card-actions { flex: 1 1 100%; }
@@ -498,7 +501,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 /* Windows' high contrast drops shadows: a line of its own for the open one */
 @media (forced-colors: active) { .panes .card[data-open] { outline: 3px solid CanvasText; } }
 
-@media (max-width: 520px) {
+@media (max-width: 32.5em) {
   /* Tone and length of the letter: each label above its choices, which then fit the box */
   .letter-style { grid-template-columns: 1fr; gap: var(--s1); }
   .letter-style > span:not(:first-child) { margin-top: var(--s2); }

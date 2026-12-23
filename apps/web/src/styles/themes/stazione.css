@@ -39,7 +39,7 @@
   }
   .score::before { top: -1px; border-top: 0; border-radius: 0 0 7px 7px; }
   .score::after { bottom: -1px; border-bottom: 0; border-radius: 7px 7px 0 0; }
-  @media (max-width: 760px) {
+  @media (max-width: 47.5em) {
     .score { border-right: 0; border-bottom: 2px dashed var(--control-border); }
     .score::before, .score::after { inline-size: 7px; block-size: 14px; top: auto; bottom: -8px; }
     .score::before { left: -1px; right: auto; border: 1px solid var(--border); border-left: 0; border-radius: 0 7px 7px 0; }

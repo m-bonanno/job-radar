@@ -38,8 +38,8 @@
   .nav-item:hover { background: color-mix(in oklab, var(--accent) 9%, transparent); }
   .nav-item[aria-current] { background: var(--base-3); color: var(--base-7); }
   /* Roomier pages, unless a new version or two names need the room */
-  @media (min-width: 1240px) { .topbar:not(:has(.updates-word, .who ~ .who)) { .nav { gap: 4px; } .nav-item { padding: 0 20px; } } }
-  @media (max-width: 760px) {
+  @media (min-width: 77.5em) { .topbar:not(:has(.updates-word, .who ~ .who)) { .nav { gap: 4px; } .nav-item { padding: 0 20px; } } }
+  @media (max-width: 47.5em) {
     .nav { background: var(--base-2); }
     /* The current page as Material marks it on a phone: a pill around the icon, its name under it */
     .nav-item[aria-current] { background: none; color: var(--text); }
@@ -59,5 +59,5 @@
   .score-bar { display: flex; gap: 3px; inline-size: 48px; background: none; }
   .score-bar::after { content: ''; flex: 1; border-radius: 2px; background: color-mix(in oklab, currentColor 28%, transparent); }
   .score-bar span, .score.suspicious .score-bar span { flex: none; background: currentColor; }
-  @media (max-width: 760px) { .card { grid-template-columns: minmax(0, 1fr); } .card > .score { margin: 8px 8px 0; padding-block: 10px; border-radius: 16px; } }
+  @media (max-width: 47.5em) { .card { grid-template-columns: minmax(0, 1fr); } .card > .score { margin: 8px 8px 0; padding-block: 10px; border-radius: 16px; } }
 }
