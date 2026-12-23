@@ -466,7 +466,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .cards .card-footer .rate-row:not(:has(.rate-reasons)) { flex-wrap: wrap; column-gap: 0; min-width: 0; }
   .cards .card-footer .rate-row:not(:has(.rate-reasons)) .rate-why { margin-inline-start: var(--s2); }
   /* Under the title: «Filtri» (with the order inside) and «Aggiungi» */
-  .masthead { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
+  .masthead { grid-template-columns: minmax(0, 1fr); margin-top: var(--s5); }
   .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
   /* The bar at the bottom says its name: only read out */
   .masthead.in-archive > .masthead-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
