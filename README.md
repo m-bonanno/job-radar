@@ -45,7 +45,7 @@ postings reach you on Telegram, and the whole app opens [on your phone](docs/ins
 ## Designed with ViraUI
 
 Job Radar's interface is built on **[ViraUI](https://viraui.dev)**, the free design system by
-**[Mattia Astorino](https://astorinomattia.com)**: its tokens for colours, letters and corners, and almost thirty of
+**[Mattia Astorino](https://astorinomattia.com)**: its tokens for colours, letters and corners, and forty of
 its React components. Thank you, Mattia.
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/viraui.png"><picture>

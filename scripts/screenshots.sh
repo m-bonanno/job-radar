@@ -48,17 +48,17 @@ shots() {
   # The open posting, its parts numbered as in the README's legend («How to read a posting»): change them together. The
   # window's height cuts it under its text
   shot "card$s.png" "$APP&theme=$1#annunci/$LETTER" 1080,814 '.posting' clip \
-    '.score-num;.score-trust;.card-facts;.key-facts;.card-reasons;.rate-label'
+    '.score-num;.score-trust;.card-facts;.key-facts;.card-reasons;.posting-bar [id$="-label"]'
   # Two of the parts that open under it, in a window tall enough for all of them
-  shot "pay$s.png" "$APP&theme=$1#annunci/$OPEN" 960,2400 '.posting-parts > :has(.job-facts)' clip '' 'Tutti i dati'
-  shot "letter$s.png" "$APP&theme=$1#annunci/$LETTER" 960,2400 '.posting-parts > :has(.apply)' clip '' 'Candidatura: contatti'
+  shot "pay$s.png" "$APP&theme=$1#annunci/$OPEN" 960,2400 '.posting-body :has(> [role="heading"])' clip '' 'Tutti i dati'
+  shot "letter$s.png" "$APP&theme=$1#annunci/$LETTER" 960,2400 '.posting-body :has(> [role="heading"]):has([aria-label^="Contatti"])' clip '' 'Candidatura: contatti'
   shot "telegram$s.png" "file://$WORK/telegram.html?theme=$1" 390,860 '.post'
   shot "mobile$s.png" "$APP&theme=$1#annunci" 390,860 '.cards > li'
   # ViraUI's components, numbered as in the README («Designed with ViraUI»), in another theme and as far down as the
   # parts under the posting
   export LOOK=cartelline
   shot "viraui$s.png" "$APP&theme=$1#annunci/$OPEN" 1000,1080 'body' '' \
-    '.nav;.search-button;.who;.quick-filters;.posting-title;.key-facts;.posting .card-actions > :first-child;.posting-parts'
+    '.nav;.search-button;.who;.quick-filters;.posting-title;.key-facts;.posting-bar :is(a, button);.posting-body :has(> * > [role="heading"])'
   unset LOOK
   # The eight themes: the same phone page in each, side by side on GitHub's own background
   pids=
