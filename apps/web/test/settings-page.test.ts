@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import type { Person } from '../src/api.ts';
+import type { AppSettings, Person, SourceHealth, SourceId, SourceStatus } from '../src/api.ts';
+import { SOURCE_LABEL } from '../src/lib/constants.ts';
+import { clock } from '../src/lib/format.ts';
 import {
-  botNote, chatLabel, keySearchNote, phoneAccessLine, promoteText, REMOVE, removeAsk, removePersonText, TAILSCALE_STEPS, tokenSaved,
-  whereText,
+  botNote, chatLabel, every, phoneAccessLine, promoteText, REMOVE, removeAsk, removePersonText, sourceFacts, sourceNote, TAILSCALE_STEPS,
+  tokenSaved, whereText,
 } from '../src/lib/settingsPage.ts';
 
-// Impostazioni (#248): a key's line in plain words, «Togli» asked first with what it costs, how a key last worked (the
-// bot's name, a source's last search), every source switched on and off alike, whether the phone can come in, and what
-// removing or promoting a person means. The lib in Node, the fields rendered to HTML (tsx-loader.ts). Invented names.
+// Impostazioni (#248): a key's line in plain words, «Togli» asked first with what it costs, the bot's name, each source
+// in one row with how it is going (#311), whether the phone can come in, and what removing or promoting a person means.
+// The lib in Node, the fields rendered to HTML (tsx-loader.ts). Invented names.
 register('./tsx-loader.ts', import.meta.url);
 
 const NOW = Date.parse('2026-12-07T10:00:00Z');
@@ -59,16 +61,50 @@ describe('how a key last worked', () => {
     assert.equal(tokenSaved('radar_prova_bot'), 'Collegato al bot @radar_prova_bot.');
     assert.match(tokenSaved(null), /^Token salvato\. Telegram ora non risponde/);
   });
+});
 
-  it('tells a source\'s last search after its key, once there is one, and nothing while it is off', () => {
+const source = (id: SourceId, state: SourceHealth['state'], more: Partial<SourceStatus> = {}, note: string | null = null): SourceStatus => ({
+  id, label: SOURCE_LABEL[id]!, enabled: !['off', 'unused', 'nokey'].includes(state), running: state === 'searching', pollMinutes: 60, fitsWeek: 3,
+  lastRunAt: '2026-12-07T09:55:00Z', lastOkAt: null, lastError: null, pausedUntil: null, nextRunAt: '2026-12-07T11:20:00Z',
+  health: { state, label: state, note }, ...more,
+});
+
+describe('how a source is going (#311)', () => {
+  const next = clock('2026-12-07T11:20:00Z');
+
+  it('says whether it is worth keeping on, when it searches and how often; switched off, only what it had brought', () => {
+    assert.equal(sourceFacts(source('jooble', 'ok'), '', NOW), `3 annunci adatti negli ultimi 7 giorni · ultima ricerca 5 min fa, prossima alle ${next} (ogni ora)`);
+    assert.match(sourceFacts(source('jooble', 'ok', { fitsWeek: 0 }), '', NOW), /^Nessun annuncio adatto negli ultimi 7 giorni · /);
+    assert.match(sourceFacts(source('jooble', 'ok', { nextRunAt: '2026-12-08T11:20:00Z' }), '', NOW), new RegExp(`prossima domani alle ${next} `));
+    assert.equal(sourceFacts(source('jooble', 'ok', { lastRunAt: null }), '', NOW), `Non ha ancora cercato: parte alle ${next}`);
+    assert.equal(sourceFacts(source('jooble', 'searching', { lastRunAt: null, nextRunAt: null }), '', NOW), 'È la sua prima ricerca');
+    for (const state of ['off', 'unused'] as const) assert.equal(sourceFacts(source('jooble', state), '', NOW), '3 annunci adatti negli ultimi 7 giorni');
+    assert.equal(sourceFacts(source('jooble', 'nokey', { fitsWeek: 0 }), '', NOW), '');
+  });
+
+  it('doesn\'t say twice when it searches next, and always says when it last tried', () => {
+    assert.match(sourceFacts(source('jooble', 'failing'), `L'ultima ricerca non è riuscita: riprovo da solo alle ${next}.`, NOW), /· ultima ricerca 5 min fa \(ogni ora\)$/);
+    assert.match(sourceFacts(source('adzuna', 'paused'), 'Finite le ricerche gratuite di oggi: riprendo domani.', NOW), /· ultima ricerca 5 min fa \(ogni ora\)$/);
+  });
+
+  it('says how often in whole hours, never more often than it is', () => {
+    assert.deepEqual([30, 60, 198, 1440].map(every), ['ogni 30 min', 'ogni ora', 'ogni 4 ore', 'una volta al giorno']);
+  });
+
+  it('says what to do about a key right where it is changed, the error as it came folded', () => {
     const at = '2026-12-07T09:55:00Z';
-    assert.deepEqual(keySearchNote('Jooble', { at, ok: true, keyRefused: false }, true, NOW),
-      { tone: 'ok', text: 'Jooble risponde (ultima ricerca 5 min fa).' });
-    assert.deepEqual(keySearchNote('Jooble', { at, ok: false, keyRefused: true }, true, NOW),
-      { tone: 'bad', text: 'Jooble rifiuta la chiave: controlla di averla copiata intera.' });
-    assert.match(keySearchNote('Adzuna', { at, ok: false, keyRefused: false }, true, NOW)!.text, /i dettagli sono in Stato/);
-    assert.equal(keySearchNote('Jooble', null, true, NOW), null, 'no search yet: the saved message said it will be tried');
-    assert.equal(keySearchNote('Jooble', { at, ok: true, keyRefused: false }, false, NOW), null);
+    const failing = source('jooble', 'failing', { lastError: 'segreteria: HTTP 403' }, 'Riprovo da solo.');
+    assert.deepEqual(sourceNote(failing, { at, ok: false, keyRefused: true }),
+      { tone: 'bad', text: 'Jooble rifiuta la chiave: controlla di averla copiata intera.', detail: 'segreteria: HTTP 403' });
+    assert.deepEqual(sourceNote(failing, { at, ok: false, keyRefused: false }), { tone: 'bad', text: 'Riprovo da solo.', detail: 'segreteria: HTTP 403' });
+    // The key was changed after that search: not to be changed again
+    assert.deepEqual(sourceNote(failing, null),
+      { tone: 'mid', text: 'È successo prima del cambio di chiave: alla prossima ricerca provo quella nuova.' });
+  });
+
+  it('is amber for a pause, with no error to show, and silent when all is well', () => {
+    assert.deepEqual(sourceNote(source('linkedin', 'paused', { lastError: 'HTTP 429' }, 'In pausa fino alle 13:00.')), { tone: 'mid', text: 'In pausa fino alle 13:00.' });
+    assert.equal(sourceNote(source('freehire', 'ok')), null);
   });
 });
 
@@ -155,29 +191,116 @@ describe('a key set', () => {
   });
 });
 
-describe('a source of postings', () => {
-  it('is switched on and off alike, with or without a key; the switch waits for a missing key', async () => {
-    const $ = await render((h, m) => h(m.SourceSetting, {
-      name: 'Jooble', switchLabel: 'Cerca su Jooble', hint: 'Serve una chiave.', on: true, needsKey: true,
-      onSwitch: async () => undefined,
-    }));
-    const box = $('label:contains("Cerca su Jooble") [role=switch]');
-    assert.deepEqual([box.attr('aria-checked'), box.attr('aria-disabled')], ['false', 'true']);
-    assert.match($.text(), /Si accende quando c'è la chiave/);
-    const on = await render((h, m) => h(m.SourceSetting, {
-      name: 'Jooble', switchLabel: 'Cerca su Jooble', hint: '', on: false, onSwitch: async () => undefined,
-    }));
-    const free = on('[role=switch]');
-    assert.deepEqual([free.attr('aria-checked'), free.attr('aria-disabled')], ['false', undefined], 'off with its key: it can come on again');
+describe('«Fonti degli annunci» (#311)', () => {
+  const KEY = { lastSearch: null, enabled: true };
+  /** freehire on, both keys set, the rest off; `states`: how the others are going */
+  async function page(states: Partial<Record<SourceId, SourceHealth['state']>> = {}, more: object = {}) {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { SourcesSettings } = await import('../src/settings/SourcesSettings.tsx');
+    const settings = {
+      freehire: { enabled: true, companyPagesOnly: false }, cliclavoro: { enabled: false }, linkedin: { enabled: false, source: 'app' },
+      jooble: { ...KEY, source: 'app' }, adzuna: { ...KEY, appId: 'app', appKey: 'app', everyHours: null, minHours: 2 }, ...more,
+    } as AppSettings;
+    const ids: SourceId[] = ['jooble', 'freehire', 'adzuna', 'cliclavoro', 'linkedin'];
+    const sources = ids.map((id) => {
+      const state = states[id] ?? (id === 'freehire' ? 'ok' : 'off');
+      return source(id, state, {}, ['failing', 'partial', 'paused'].includes(state) ? 'Riprendo da solo.' : null);
+    });
+    const $ = load(renderToStaticMarkup(createElement(SourcesSettings, { settings, sources, update: async () => settings, onRefresh: () => undefined })));
+    /** A source's row: whole, and as it is with its part closed */
+    const row = (name: string) => $(`.source-item:has(h3:contains("${name}"))`);
+    const closed = (name: string) => {
+      const r = row(name).clone();
+      r.find('.source-panel').remove();
+      return r;
+    };
+    return { $, row, closed };
+  }
+
+  it('gives each source a row with its name, how it is going and one switch, all in view', async () => {
+    const { $, closed } = await page({ jooble: 'ok' });
+    const names = $('.source-item h3').map((_, h) => $(h).text()).get();
+    assert.deepEqual(names, ['freehire', 'ClicLavoro Veneto', 'Jooble', 'Adzuna', 'LinkedIn']);
+    for (const name of names) {
+      const toggle = closed(name).find('[role=switch]');
+      assert.equal(toggle.length, 1, name);
+      assert.equal(toggle.attr('aria-label'), `Cerca su ${name}`);
+      assert.notEqual(toggle.attr('aria-disabled'), 'true', `${name} can be switched`);
+      assert.ok($(`[id="${toggle.attr('aria-describedby')!.split(' ')[0]}"]`).text(), `${name}: the switch says how it is going`);
+    }
+    assert.equal(closed('Jooble').find('[role=switch]').attr('aria-checked'), 'true');
+    assert.equal(closed('ClicLavoro').find('[role=switch]').attr('aria-checked'), 'false');
   });
 
-  it('shows a risk to accept as a caution, not an ordinary hint (LinkedIn)', async () => {
-    const $ = await render((h, m) => h(m.SourceSetting, {
-      name: 'LinkedIn', switchLabel: 'Cerca anche su LinkedIn (a tuo rischio)', hint: 'I termini non lo permettono.', caution: true,
-      on: false, onSwitch: async () => undefined,
-    }));
-    assert.equal($('p.caution').text(), 'I termini non lo permettono.');
-    assert.equal($('[role=switch]').attr('aria-describedby'), $('p.caution').attr('id'));
-    assert.match($('label:has([role=switch])').text(), /a tuo rischio/);
+  it('says in view what is wrong with a source and what to do, with the dot in its colour', async () => {
+    const at = '2026-12-07T09:55:00Z';
+    const { closed } = await page({ jooble: 'failing', adzuna: 'failing', linkedin: 'paused' }, {
+      jooble: { ...KEY, source: 'app', lastSearch: { at, ok: false, keyRefused: true } },
+      adzuna: { ...KEY, appId: 'app', appKey: 'app', everyHours: null, minHours: 2, lastSearch: { at, ok: false, keyRefused: true } },
+      linkedin: { enabled: true, source: 'app' },
+    });
+    assert.match(closed('Jooble').text(), /Jooble rifiuta la chiave: controlla di averla copiata intera\./);
+    assert.match(closed('Adzuna').text(), /Adzuna rifiuta la chiave/);
+    assert.match(closed('LinkedIn').text(), /Riprendo da solo\./);
+    const dots = ['Jooble', 'LinkedIn', 'freehire', 'ClicLavoro'].map((name) => closed(name).find('.dot').attr('class'));
+    assert.deepEqual(dots, ['dot bad', 'dot mid', 'dot good', 'dot ']);
+  });
+
+  it('never says «Spenta» beside a switch that is on: the settings\' word until the status comes, else why nothing is searched', async () => {
+    const on = { enabled: true, source: 'app' };
+    const { closed } = await page({ cliclavoro: 'unused', jooble: 'nokey', linkedin: 'off' }, { cliclavoro: on, linkedin: on });
+    const label = (name: string) => closed(name).find('.source-name [id$="-state"]').text().trim();
+    assert.deepEqual(['LinkedIn', 'Jooble', 'ClicLavoro'].map(label), ['Accesa', 'Accesa', 'unused'], 'just switched on; its key just saved; as the server says it');
+    const off = await page({ jooble: 'searching', adzuna: 'ok' }, {
+      jooble: { ...KEY, enabled: false, source: 'app' }, adzuna: { ...KEY, appId: null, appKey: null, everyHours: null, minHours: 2 },
+    });
+    const now = (name: string) => off.closed(name).find('.source-name [id$="-state"]').text().trim();
+    assert.deepEqual([now('Jooble'), now('Adzuna')], ['Spenta', 'Manca la chiave'], 'just switched off; its keys just taken away');
+  });
+
+  it('has the button to put a missing key in, instead of a switch that can\'t be used', async () => {
+    const { closed, row } = await page({ jooble: 'nokey', adzuna: 'nokey' }, {
+      jooble: { ...KEY, source: null }, adzuna: { ...KEY, appId: 'app', appKey: null, everyHours: null, minHours: 2 },
+    });
+    for (const [name, words] of [['Jooble', 'Metti la chiave'], ['Adzuna', 'Metti le chiavi']] as const) {
+      assert.equal(closed(name).find('[role=switch]').length, 0, name);
+      assert.equal(closed(name).find(`button[aria-label="${words} di ${name}"]`).text(), words);
+      assert.ok(row(name).find('.source-panel input').length > 0, `${name}: the field it goes in`);
+    }
+  });
+
+  it('has «Cambia» and «Togli» for each key in the part that opens', async () => {
+    const { $, row } = await page();
+    for (const [name, key] of [['Jooble', 'Chiave Jooble'], ['Adzuna', 'Chiavi Adzuna']] as const) {
+      const line = row(name).find('.source-panel .key-line');
+      assert.ok(line.text().includes(key), key);
+      assert.deepEqual(line.find('button').map((_, b) => $(b).text()).get(), ['Cambia', 'Togli']);
+    }
+  });
+
+  it('keeps in view what must be shown: whose the postings are, and LinkedIn\'s warning before its switch', async () => {
+    const { closed } = await page();
+    assert.equal(closed('ClicLavoro').find('a').attr('href'), 'https://www.cliclavoroveneto.it');
+    assert.match(closed('ClicLavoro').text(), /Regione del Veneto/);
+    assert.match(closed('Adzuna').find('a').attr('href')!, /^https:\/\/www\.adzuna\.it/);
+    const linkedin = closed('LinkedIn');
+    const caution = linkedin.find('.caution');
+    assert.match(caution.text(), /I termini di LinkedIn non permettono la lettura automatica/);
+    assert.ok(linkedin.find('[role=switch]').attr('aria-describedby')!.split(' ').includes(caution.attr('id')!));
+    assert.ok(linkedin.html()!.indexOf('class="caution"') < linkedin.html()!.indexOf('role="switch"'));
+  });
+
+  it('searches one source from its row and all of them with one button, unless none can start', async () => {
+    const now = (el: ReturnType<Awaited<ReturnType<typeof page>>['row']>) => el.find('button:contains("Cerca ora")');
+    const one = await page();
+    assert.notEqual(now(one.row('freehire')).attr('aria-disabled'), 'true');
+    assert.equal(now(one.row('Jooble')).length, 0, 'switched off');
+    assert.equal(one.$('button:contains("Cerca su tutte")').length, 0, 'with one on, its own does the same');
+    const more = await page({ jooble: 'paused' });
+    assert.equal(now(more.row('Jooble')).attr('aria-disabled'), 'true');
+    assert.notEqual(more.$('button:contains("Cerca su tutte")').attr('aria-disabled'), 'true');
+    const none = await page({ freehire: 'searching', jooble: 'paused' });
+    assert.equal(none.$('button:contains("Cerca su tutte")').attr('aria-disabled'), 'true');
   });
 });

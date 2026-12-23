@@ -62,7 +62,8 @@ profile with no AI at all adds a posting from its link only, with the page's dat
 - **ClicLavoro Veneto** (`cliclavoro.ts`, `cliclavoro-map.ts`). The offers of the Veneto job centres (Centri per
   l'Impiego) from `cpi-lavoratore.cliclavoroveneto.it/cpi/ricercaOfferte`, the plain HTML page the regional portal
   embeds: no login, no bot check, and its `robots.txt` allows everything. Off by default: the switch in Impostazioni
-  (or `CLICLAVORO_ENABLED=true`) turns it on, and it counts as on only while a profile lives near Veneto. A profile
+  (or `CLICLAVORO_ENABLED=true`) turns it on, and it searches only while a profile lives near Veneto (with none, its
+  row says so). A profile
   searches the provinces with a town within its radius of home (plus 10 km; without the home's position, the
   provinces its places name): `q` the search word, `prov` the province, the first two pages of 12, newest first.
   Every 6 hours at most, 4-6 s between requests, with the project User-Agent. The listing has only the ISTAT
@@ -82,9 +83,10 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   is fetched for postings that only have a snippet; its pages are never read for a workplace address.
 - **Subito, Bakeca, Indeed** actively block automated clients (403, bot checks): never crawled.
 
-A search for the same words, place and radius is sent once per run even when two profiles share it. «Stato» shows
-each source's last run, its next search, and how many fitting postings it brought in the last 7 days; a source
-that finds nothing several runs in a row is reported (its format may have changed).
+A search for the same words, place and radius is sent once per run even when two profiles share it. Impostazioni →
+Fonti degli annunci shows each source's last run, its next search, how often it searches, and how many fitting postings
+it brought in the last 7 days; a source that finds nothing several runs in a row is reported in Stato (its format may
+have changed).
 
 ## Etiquette
 

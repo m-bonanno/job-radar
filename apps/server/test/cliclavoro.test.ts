@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { isListing, offerState, parseListing, parseOffer, provincesFor } from '../src/sources/cliclavoro-map.ts';
+import { cliclavoro } from '../src/sources/cliclavoro.ts';
+import { sourceHealth } from '../src/health.ts';
+import { createProfile } from '../src/profiles.ts';
 import { cliclavoroEnabled, updateSettings } from '../src/settings.ts';
 import { isExcerptText } from '../../../shared/rules.ts';
 import { attributionOf } from '../../../shared/sources.ts';
@@ -102,5 +105,14 @@ describe('the switch in Impostazioni', () => {
     assert.equal(cliclavoroEnabled(), true);
     assert.equal(updateSettings({ cliclavoroEnabled: false }), undefined);
     assert.equal(cliclavoroEnabled(), false);
+  });
+
+  it('on with no profile near, says why nothing is searched instead of «Spenta» (#311)', () => {
+    const health = () => sourceHealth(cliclavoro, undefined, { running: false, nextRunAt: null });
+    assert.equal(health().label, 'Spenta');
+    updateSettings({ cliclavoroEnabled: true });
+    assert.deepEqual(health(), { state: 'unused', label: 'Accesa, ma nessun profilo abita in Veneto o vicino', note: null });
+    createProfile({ name: 'Alex Prova', town: 'Treviso', queries: ['magazziniere'] });
+    assert.equal(health().state, 'ok');
   });
 });

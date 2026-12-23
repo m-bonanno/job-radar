@@ -21,7 +21,8 @@ describe('the subjects of Impostazioni', () => {
     const page = await readFile(new URL('../src/settings/SettingsView.tsx', import.meta.url), 'utf8');
     const people = await readFile(new URL('../src/settings/People.tsx', import.meta.url), 'utf8');
     const desktop = await readFile(new URL('../src/settings/DesktopApp.tsx', import.meta.url), 'utf8');
-    for (const e of settingsIndex(true, true)) assert.ok(`${page}${people}${desktop}`.includes(`id="${e.id}"`), e.id);
+    const sources = await readFile(new URL('../src/settings/SourcesSettings.tsx', import.meta.url), 'utf8');
+    for (const e of settingsIndex(true, true)) assert.ok(`${page}${people}${desktop}${sources}`.includes(`id="${e.id}"`), e.id);
   });
 });
 
@@ -63,20 +64,27 @@ describe('how each subject is going', () => {
     assert.equal(l.aspetto, null);
   });
 
-  it('never says all is well while something isn\'t: a problem, a step to take, the AI out of reach', () => {
+  it('never says all is well while something isn\'t: a problem, a step to take, the AI out of reach, a source', () => {
     assert.equal(lines(status({ problems: [{}, {}] }), { todo: 1 }).stato, 'bad: 2 problemi');
     assert.equal(lines(status(), { todo: 1 }).stato, 'mid: 1 cosa da completare');
     const down = lines(status({ llm: { healthy: false, setup: null } }));
     assert.equal(down.stato, "bad: L'AI non risponde");
     assert.equal(down.modello, 'bad: Non risponde');
+    // Failing for less than a day, it isn't among the problems yet (#311); paused, nothing is searched for now
+    assert.equal(lines(status({ sources: [source(true, 'failing'), source(true)] })).stato, 'bad: 1 fonte non funziona');
+    assert.equal(lines(status({ sources: [source(true, 'paused'), source(false)] })).stato, 'mid: 1 fonte in pausa');
+    assert.equal(lines(status({ sources: [source(true, 'paused'), source(true)] })).stato, 'good: Tutto funziona');
   });
 
   it('is amber for what is still to set up and red for what fails', () => {
     assert.equal(lines(status({ llm: { healthy: false, setup: 'no-model' } })).modello, 'mid: Da installare');
     assert.equal(lines(status({ sources: [source(false)] })).fonti, 'mid: Nessuna accesa');
-    assert.equal(lines(status({ sources: [source(true, 'failing'), source(true)] })).fonti, 'bad: 1 non risponde');
+    assert.equal(lines(status({ sources: [source(true, 'failing'), source(true)] })).fonti, 'bad: 1 non funziona');
     // A source switched off isn't one that fails
     assert.equal(lines(status({ sources: [source(false, 'failing'), source(true)] })).fonti, 'good: 1 accesa su 2');
+    assert.equal(lines(status({ sources: [source(true, 'paused'), source(true)] })).fonti, 'mid: 2 accese su 2, 1 in pausa');
+    // On with nobody to search for: neither off nor working (#311)
+    assert.equal(lines(status({ sources: [source(false, 'unused'), source(false)] })).fonti, 'mid: 1 accesa, ma non cerca');
   });
 
   it('is only told, not coloured, for what is optional', () => {

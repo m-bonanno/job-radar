@@ -77,7 +77,17 @@
   .details-toggle .icon { transition: rotate 0.15s; }
   .details-toggle[aria-expanded='true'] .icon, .details-close .icon { rotate: 180deg; }
   .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
-  .source > button { grid-row: 1 / span 3; grid-column: 2; }
+  /* Impostazioni → Fonti: the switches keep their size, with a finger's room around them */
+  .source-item [role='switch'] { overflow: visible; }
+  .source-item [role='switch']::before { content: ''; position: absolute; inset: -10px 0; }
+  :is(.section-head, .source-top) > :last-child:not(:first-child) { flex: none; }
+  /* Words with no box around them: in line with the others at that edge, and beside a title no taller than it */
+  :is(.section-head, .source-foot) > [data-variant='flat'] { margin-inline: auto calc(-1 * var(--vui-button-padding-inline)); }
+  .section-head > [data-variant='flat'] { margin-block: -8px; }
+  .source-more { inline-size: auto; margin-inline-start: calc(-1 * var(--space-s)); }
+  @media (pointer: coarse) { .source-more { min-block-size: 44px; } }
+  /* Windows' high contrast: a button that can't be pressed says so («Cerca ora» of a paused source) */
+  @media (forced-colors: active) { [class*='viraui__button'][aria-disabled='true'] { color: GrayText; border-color: GrayText; } }
   :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }
   @media (max-width: 760px) {
     /* The pages' bar: each its share of the width, as high as the bar allows */

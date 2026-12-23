@@ -844,11 +844,11 @@ export interface SourceStatus {
 }
 
 /**
- * How a source is doing, worked out once on the server. partial: its last run worked, but some searches
- * failed; failing: its last run failed entirely.
+ * How a source is doing, worked out once on the server. unused: switched on, but no profile lives where it searches
+ * (ClicLavoro Veneto); partial: its last run worked, but some searches failed; failing: its last run failed entirely.
  */
 export interface SourceHealth {
-  state: 'off' | 'nokey' | 'searching' | 'paused' | 'partial' | 'failing' | 'ok';
+  state: 'off' | 'unused' | 'nokey' | 'searching' | 'paused' | 'partial' | 'failing' | 'ok';
   /** A few words next to the dot ("Attiva", "In pausa") */
   label: string;
   /** What is going on and whether to do anything, in plain words; null when there is nothing to add */
@@ -881,8 +881,8 @@ export interface StatusProblem {
   text: string;
   /** The error as it came (a site's, Telegram's): behind «Dettagli tecnici» */
   detail?: string;
-  /** The button to where it is fixed: its words and the section of Impostazioni */
-  action?: { label: string; section: 'modello' | 'fonti' | 'telegram' };
+  /** The button to where it is fixed: its words and the section of Impostazioni, or «Aggiornamenti» of Stato itself */
+  action?: { label: string; section: 'modello' | 'fonti' | 'telegram' | 'aggiornamenti' };
 }
 
 /** GET /api/status */

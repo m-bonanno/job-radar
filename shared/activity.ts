@@ -70,12 +70,6 @@ export function transitImportText(t: TransitImport): { text: string; short: stri
 const line = (id: ActivityLine['id'], tone: ActivityLine['tone'], text: string, short = text, percent: number | null = null,
   pulse = false, detail = text): ActivityLine => ({ id, tone, text, short, percent, pulse, detail });
 
-/** What is still to install, for «Stato» (the strip says it shorter) */
-const SETUP_DETAIL: Record<AiSetup, string> = {
-  'no-ollama': "L'AI non è ancora installata: manca Ollama, il programma che la fa funzionare (o non è aperto). Si installa da Impostazioni → «Modello AI».",
-  'no-model': "L'AI non è ancora installata: manca il modello che valuta gli annunci. Si scarica da Impostazioni → «Modello AI».",
-};
-
 /** The one who can fix what a member of the household can't (#248) */
 const ASK = 'chi gestisce Job Radar';
 
@@ -86,8 +80,7 @@ const ASK = 'chi gestisce Job Radar';
 function idleLine(a: Activity, clock: (iso: string) => string, manage = true): ActivityLine {
   if (!a.nextSearchAt) {
     return line('nosource', 'setup', manage ? 'Nessuna fonte accesa: non cerco annunci' : `Nessuna fonte accesa: chiedi a ${ASK}`,
-      'Nessuna fonte accesa', null, false,
-      'Nessuna fonte di annunci è accesa: Job Radar non cerca niente. Si accendono in Impostazioni → «Fonti degli annunci».');
+      'Nessuna fonte accesa');
   }
   const next = clock(a.nextSearchAt);
   return line('idle', 'quiet', `Tutto aggiornato · prossima ricerca alle ${next}`, 'Tutto aggiornato', null, false,
@@ -123,8 +116,8 @@ export function activityLines(
   if (setup && q.phase !== 'working') {
     const waits = q.ready > 0 ? `: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}` : '';
     lines.push(manage
-      ? line('setup', 'setup', `AI da installare${waits}`, 'AI da installare', null, false, SETUP_DETAIL[setup])
-      : line('setup', 'setup', `L'AI non è ancora pronta: la installa ${ASK}`, 'AI non ancora pronta', null, false, SETUP_DETAIL[setup]));
+      ? line('setup', 'setup', `AI da installare${waits}`, 'AI da installare')
+      : line('setup', 'setup', `L'AI non è ancora pronta: la installa ${ASK}`, 'AI non ancora pronta'));
   } else if (q.phase === 'llm-down') {
     lines.push(line('queue', 'bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
       "L'AI non risponde: riprovo da solo", percent));

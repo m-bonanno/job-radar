@@ -294,8 +294,9 @@ later, «Ripristina» in the archive puts it back in «Da vedere». Under a Tele
 **Postings that came through another site.** freehire also takes postings from sites that only gather other
 sites' postings, such as WhatJobs: then «Apri annuncio» leads there, not to the employer, and the offer there may
 read differently or be gone. «Dettagli» says so («Fonte: freehire, da WhatJobs») and suggests looking for it on the
-employer's own site. To stop getting them, tick «Solo annunci dalle pagine delle aziende» under freehire in
-Impostazioni → Fonti degli annunci: fewer postings (EURES's go too), from the next searches on.
+employer's own site. To stop getting them, open «Come funziona e opzioni» under freehire in Impostazioni → Fonti degli
+annunci and switch on «Solo annunci dalle pagine delle aziende»: fewer postings (EURES's go too), from the next searches
+on.
 
 **Found by itself.** Job Radar asks freehire (and ClicLavoro Veneto, when on) once a day whether its postings still in «Da vedere» or «Salvati» are
 open, and moves to «Scaduti» the ones it says have closed; the card there reads «Chiuso il 3 dic». A posting of
@@ -633,7 +634,8 @@ posting is listed and sent once).
 ## Behind the gear: Impostazioni and Stato
 
 **Impostazioni** opens on the list of its subjects, each with how it is going in a few words: «Fonti degli annunci ·
-2 accese su 5», green for what works, amber for what is still to do («Modello AI · Da installare»), red for what fails.
+2 accese su 5», green for what works, amber for what is still to do («Modello AI · Da installare») or held up («2 accese
+su 5, 1 in pausa»), red for what fails.
 On a wide screen the list stays at the left and the chosen subject is at its right, Stato to begin with; on a phone the
 subject takes the list's place, with «Impostazioni» at the top to go back. Each subject has an address of its own
 (`#impostazioni/fonti`). After Stato (further down) they are: Modello AI (download and choose the AI model, and «Confronto
@@ -642,12 +644,8 @@ any model is there, «Consigliato» comes first with «Scarica il consigliato ·
 modelli»; while Ollama doesn't answer, how to open it, or install it, on this computer's system, with «Riprova», and
 it asks again by itself when you come back to the page; «Togli» on a model asks first, since it must be downloaded
 again; the advice says to pick «Leggero» when each posting takes more than a minute; each model's messages show in
-its row), Fonti degli annunci (every source one block alike: its name, what it is, the switch «Cerca su …» and, for
-Jooble and Adzuna, the key under it; freehire first, as it needs no key, with «Solo annunci dalle pagine delle aziende» under it while it is on; ClicLavoro Veneto for profiles living near
-Veneto; switching a source off keeps its key, one in the `.env` file too, and a source without its key waits for it;
-Adzuna's frequency under «Altre opzioni di Adzuna»; LinkedIn's risk in an amber box, its switch «Cerca anche su
-LinkedIn (a tuo rischio)»),
-Telegram (without a bot, how to make one with @BotFather in five numbered steps; with one, «Ora collega la tua chat»
+its row), Fonti degli annunci (below), Telegram (without a bot, how to make one with @BotFather in five numbered steps;
+with one, «Ora collega la tua chat»
 to the profile while a profile has nowhere for its alerts; a channel and «Avvisi tecnici» folded under «Altre
 opzioni»), then the optional ones: AI su internet (below), Aziende (the Brave key, and under «Altre opzioni di Brave
 Search» when to search a company again and searching the companies found before the key, shown only while there are
@@ -670,11 +668,25 @@ with what it costs («Togliere il token? Telegram smette di mandare gli avvisi a
 saved here while the `.env` file has one too reads «… al posto di quella del file delle impostazioni (.env)», and
 taking it away says that the file's comes back instead (it never shows either value). A bot
 token is asked of Telegram when it is saved: one Telegram turns down isn't saved, and the line says «Collegato al bot
-@nome». A source's key is tried at its next search, never by a search just to try it («Chiave salvata: la proverò
-alla prossima ricerca.»); then its line says how that search went («Jooble risponde», or «Jooble rifiuta la chiave:
-controlla di averla copiata intera.»). Ids that aren't secret (Adzuna's App ID, Telegram's chats) stay visible; the
+@nome». A source's first key starts its searches; one changed is tried at the next search, never by a search just to try
+it («Chiave salvata: la proverò alla prossima ricerca.»); then the source's row says how it went («Attiva», or «Jooble
+rifiuta la chiave: controlla di averla copiata intera.»). Ids that aren't secret (Adzuna's App ID, Telegram's chats)
+stay visible; the
 chats the bot found are named as people know them («Mario (chat privata)»). A good result's message fades after a
 while; an error stays until the next try. On a phone the small links («Cambia · Togli») are as tall as a button.
+
+**Impostazioni → «Fonti degli annunci»** has a row for each source, the ones that need no key first: its name and how it
+is going («Attiva», «Sta cercando…», «In pausa», «Funziona in parte», «Non funziona», «Spenta», «Manca la chiave»), its
+switch, what it is, how many fitting postings it brought in the last 7 days, its last and next search and how often it
+searches («ogni 4 ore»), and, when something is wrong, what happened, with the error as it came under «Dettagli
+tecnici». The rest is in a part that opens:
+how it works, its key, its options («Solo annunci dalle pagine delle aziende» for freehire, how often to search for
+Adzuna). A source without its key has a button in place of the switch, «Metti la chiave»: it opens that part at the
+field. Switching a source off keeps its key, one in the `.env` file too. ClicLavoro Veneto searches only for profiles
+living in or near Veneto: switched on with none there, it says so («Accesa, ma nessun profilo abita in Veneto o
+vicino»). LinkedIn's risk is in an amber box, before its switch. «Cerca ora» searches on one source,
+«Cerca su tutte» on every one switched on; a source searched a moment ago or paused isn't searched again, and the page
+says when it can be.
 
 **Impostazioni → «Autobus»** gives «Come arrivare» the bus timetables of the area. «Cerca gli orari della zona» lists
 the timetables that pass near a profile's home (it needs one with its address), the nearest first, each with its
@@ -700,26 +712,31 @@ under it, the list of profiles under the list. Whoever manages Job Radar is told
 profile passes 80% of its limit and when it reaches it (once a month each), and when DeepSeek's credit is low.
 
 **Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where
-it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», and the error as it came folded under «Dettagli
-tecnici»), what is still to do («Da completare»), what is happening now, today and the last 7 days, each source
-with how many fitting postings it brought in the last 7 days and its next search (a source switched off reads
-«Spenta», with or without its key; one without its key, «Manca la chiave»), the AI (with its speed: over a minute a
+it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», «Come aggiornare», and the error as it came folded
+under «Dettagli tecnici»), what is still to do («Da completare»), what is happening now, the sources in a line («2
+accese su 5», in amber with «1 in pausa» or «1 funziona in parte», or which one doesn't work; «Vedi le fonti» opens
+them), today and the last 7 days, the AI (with its speed: over a minute a
 posting it reads «Lento: circa 75 secondi per annuncio.» with «Prova un modello più leggero»), Telegram, the backups
 («Ultima copia: oggi alle 3:00 · 7 copie, nella cartella dei dati (data/backups)», how to go back to one in a few
 words, deleting `job-radar.db-wal` and `job-radar.db-shm` too, with the link to the guide, and in the desktop app
 «Apri la cartella delle copie»), the updates, the free
-limits. When nothing is wrong or still to do, a green box says «Tutto funziona», with the last search, the AI and the
-alerts in a few words («Ultima ricerca 5 min fa · AI pronta · avvisi attivi»). «Da completare» holds
+limits. Each problem is said once: what the box at the top says isn't there again further down. A source that stopped
+working is in that box after a day; until then the sources' line says it. When nothing is wrong or still to do, a green
+box says «Tutto funziona», with the last search, the AI and the
+alerts in a few words («Ultima ricerca 5 min fa · AI pronta · avvisi attivi»); not while every source switched on is
+paused. When the page can't know how things are going it says why, with «Riprova». «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
-source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
+source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»; with only
+ClicLavoro Veneto on and no profile near, the step says that, «Accendi un'altra fonte»);
 a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
 file, so that step has no button (in the desktop app's window «Cambiala» goes to Dal telefono; from another device
 the step says to change it on the computer); and a newer Job Radar («È uscita la versione…», «Come aggiornare» goes
 to «Aggiornamenti»), which is no breakdown, so «Tutto funziona» still shows with it. Elsewhere too a failed action
 says what happened in plain words, with the error as it came under «Dettagli tecnici»: a test message Telegram
 refused, a letter the AI didn't write, a posting the AI couldn't score («L'AI non è riuscita a valutare questo
-annuncio. Riprovo domani…»). In «L'AI non è pronta: controlla in Stato» the page's name opens Stato at «AI».
+annuncio. Riprovo domani…»). In «L'AI non è pronta: controlla in Stato» the page's name opens Stato at «AI», or at its
+top when that is where the AI's trouble is said.
 Telegram reads «Collegato» also when a profile's alerts go to the private chat with the bot; when something is
 missing, its button opens where it is set. Start here when something seems off; then the logs
 (`docker compose logs --tail 200 app`).
@@ -734,7 +751,7 @@ release notes) and says how to update: with Docker «Come aggiornare» and the c
 how far it is, «Scarico la nuova versione…», and loads again by itself; if it can't, it says why and links the
 download page); else the guide ([Install → Updating](install.md#updating)) or the download page. On Mondays the technical warnings chat («Avvisi tecnici») hears of it too, once; without that chat, the
 weekly summary gets one line saying the page Stato tells whoever installed Job Radar how to update it. After a month
-without updating, it becomes a problem in «Cosa non funziona».
+without updating, it becomes a problem in «Cosa non funziona», with the same button.
 
 **Stato → «Sostieni Job Radar»**, at the end of the page: Job Radar is free; its links to GitHub Sponsors and
 Ko-fi open in the browser.

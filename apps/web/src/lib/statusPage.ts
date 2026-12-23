@@ -1,12 +1,19 @@
-import { aiState, type AiState } from '../../../../shared/activity.ts';
+import { activityLines, aiState, type ActivityLine, type AiState } from '../../../../shared/activity.ts';
 import { isPrivateChat, UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
-import type { Activity, AiSetup, Profile, Status } from '../api.ts';
-import { timeAgo } from './format.ts';
+import type { Activity, AiSetup, Profile, SourceHealth, SourceStatus, Status, StatusProblem } from '../api.ts';
+import { SOURCE_LABEL } from './constants.ts';
+import { clock, plural, timeAgo } from './format.ts';
 import type { SectionId, SectionTab } from './sections.ts';
 import { newerVersion } from './updates.ts';
 
 // «Stato»'s lines that need more than a label: the AI (still to install is a step, not a breakdown) and Telegram
-// (a profile with a chat of its own gets its alerts without the channel of Impostazioni). No DOM: tested in Node.
+// (a profile with a chat of its own gets its alerts without the channel of Impostazioni). Each problem is said once
+// (#311): what «Cosa non funziona» and «Da completare» say at the top, the parts below leave out. No DOM: tested in Node.
+
+/** «Cosa non funziona» names it already (a source, a version, a profile) */
+export const named = (problems: readonly StatusProblem[], words: string) => problems.some((p) => p.text.includes(words));
+/** «Cosa non funziona» has a problem fixed in this subject of Impostazioni */
+export const broken = (problems: readonly StatusProblem[], section: SectionId) => problems.some((p) => p.action?.section === section);
 
 /** Where a line's button takes the person */
 export interface StatusAction {
@@ -22,47 +29,99 @@ export interface StatusLine {
   action?: StatusAction;
 }
 
-const SETUP_TEXT: Record<AiSetup, string> = {
-  'no-ollama': 'Da installare: manca Ollama, il programma gratuito che fa funzionare l\'AI su questo computer (o non è aperto).',
-  'no-model': 'Da completare: manca il modello che valuta gli annunci.',
-};
-
 const AI_TEXT: Record<Exclude<AiState, 'setup'>, StatusLine> = {
   down: { tone: 'bad', text: 'Non risponde: riprovo da solo' },
   working: { tone: 'mid', text: 'Sta valutando gli annunci' },
   ready: { tone: 'good', text: 'Pronta' },
 };
 
-/** The AI's line in «Stato», the same rule as the strip's (aiState) */
-export function aiLine(state: AiState, setup: AiSetup | null): StatusLine {
-  if (state === 'setup' && setup) {
-    return {
-      tone: 'mid', text: SETUP_TEXT[setup],
-      action: { label: setup === 'no-ollama' ? 'Installa l\'AI' : 'Scarica il modello', tab: 'settings', section: 'modello' },
-    };
-  }
-  return AI_TEXT[state === 'setup' ? 'down' : state];
+/**
+ * The AI's line in «Stato», the same rule as the strip's (aiState); none when it is said above: a problem, a step to
+ * take, or «Adesso» with the postings it is on or that wait for it (`now`)
+ */
+export function aiLine(state: AiState, problems: readonly StatusProblem[], now: readonly ActivityLine[]): StatusLine | null {
+  if (state === 'setup' || broken(problems, 'modello') || now.some((l) => l.id === 'queue')) return null;
+  return AI_TEXT[state];
 }
 
-const STEP_TEXT: Record<AiSetup, string> = {
-  'no-ollama': 'Manca Ollama, il programma gratuito che fa funzionare l\'AI su questo computer: senza AI gli annunci si trovano ma non si valutano.',
-  'no-model': 'Manca il modello dell\'AI: senza, gli annunci si trovano ma non si valutano.',
+/**
+ * «Adesso»: what is going on. Not what is said above it: the AI out of reach for long or still to install, no source on
+ */
+export function nowLines(a: Activity, live: boolean, state: AiState, problems: readonly StatusProblem[]): ActivityLine[] {
+  const told = state === 'setup' || (state === 'down' && broken(problems, 'modello'));
+  return activityLines(told ? { ...a, queue: { ...a.queue, phase: 'idle' } } : a, live, SOURCE_LABEL, clock).filter((l) => l.id !== 'nosource');
+}
+
+/** The sources on whose last search failed: not a problem yet for a day, but not all is well either */
+export const failingSources = (sources: readonly SourceStatus[]) => sources.filter((s) => s.enabled && s.health.state === 'failing');
+/** The sources on, when all of them are paused: nothing broke, but nothing is searched either */
+export const allPaused = (sources: readonly SourceStatus[]) => {
+  const on = sources.filter((s) => s.enabled);
+  return on.every((s) => s.health.state === 'paused') ? on : [];
+};
+
+/** Switched on, with somebody to search for or not */
+export const isOn = (s: Pick<SourceStatus, 'enabled' | 'health'>) => s.enabled || s.health.state === 'unused';
+
+/**
+ * «3 accese su 5, 1 in pausa»: how many sources are on and, in amber, what slows some down, unless `problems` name them
+ * all already; then it isn't green either. None that searches: null
+ */
+export function sourcesCount(sources: readonly SourceStatus[], problems: readonly StatusProblem[] = []): Pick<StatusLine, 'tone' | 'text'> | null {
+  if (!sources.some((s) => s.enabled)) return null;
+  const on = sources.filter(isOn);
+  const untold = (s: SourceStatus) => !named(problems, s.label);
+  const slow = (state: SourceHealth['state'], one: string, many: string) => {
+    const these = on.filter((s) => s.health.state === state);
+    return these.some(untold) ? [on.length === 1 ? one : plural(these.length, one, many)] : [];
+  };
+  const slowed = [...slow('paused', 'in pausa', 'in pausa'), ...slow('partial', 'funziona in parte', 'funzionano in parte')];
+  return {
+    tone: slowed.length ? 'mid' : on.every(untold) ? 'good' : '',
+    text: [`${plural(on.length, 'accesa', 'accese')} su ${sources.length}`, ...slowed].join(', '),
+  };
+}
+
+/** «Fonti» in «Stato»: one that doesn't work and isn't said above, else how many are on; none on is a step, said there */
+export function sourcesLine(sources: readonly SourceStatus[], problems: readonly StatusProblem[]): StatusLine | null {
+  const untold = failingSources(sources).map((s) => s.label).filter((label) => !named(problems, label));
+  if (untold.length) {
+    return { tone: 'bad', text: `${new Intl.ListFormat('it').format(untold)} non ${untold.length === 1 ? 'funziona' : 'funzionano'}.` };
+  }
+  const count = sourcesCount(sources, problems);
+  return count && { ...count, text: `${count.text}.` };
+}
+
+/** The AI to install: what is missing, and the button to where it is done */
+const STEP: Record<AiSetup, Pick<StatusLine, 'text' | 'action'>> = {
+  'no-ollama': {
+    text: 'Manca Ollama, il programma gratuito che fa funzionare l\'AI su questo computer (o non è aperto): senza AI gli annunci si '
+      + 'trovano ma non si valutano.',
+    action: { label: 'Installa l\'AI', tab: 'settings', section: 'modello' },
+  },
+  'no-model': {
+    text: 'Manca il modello dell\'AI: senza, gli annunci si trovano ma non si valutano.',
+    action: { label: 'Scarica il modello', tab: 'settings', section: 'modello' },
+  },
 };
 
 /**
  * «Da completare» at the top of «Stato»: the steps still to take before Job Radar works, each with its button. Not
  * problems (nothing broke): the AI to install, and every source switched off (nothing is searched). `desktop`: the
- * desktop app, seen in its window or from another device (a short password is changed in its «Dal telefono»)
+ * desktop app, seen in its window or from another device (a short password is changed in its «Dal telefono»). `unused`:
+ * the source on with nobody to search for, said with its row's words when no other is on
  */
 export function steps(
   state: AiState, setup: AiSetup | null, sourcesOn: boolean, weakPassword = false, desktop: 'window' | 'elsewhere' | null = null,
+  unused?: Pick<SourceStatus, 'label' | 'health'>,
 ): StatusLine[] {
   const list: StatusLine[] = [];
-  if (state === 'setup' && setup) list.push({ tone: 'mid', text: STEP_TEXT[setup], action: aiLine(state, setup).action });
+  if (state === 'setup' && setup) list.push({ tone: 'mid', ...STEP[setup] });
   if (!sourcesOn) {
+    const why = unused ? `${unused.label} è ${unused.health.label.replace(/^./, (c) => c.toLowerCase())}` : 'Nessuna fonte di annunci è accesa';
     list.push({
-      tone: 'mid', text: 'Nessuna fonte di annunci è accesa, quindi Job Radar non cerca niente.',
-      action: { label: 'Accendi una fonte', tab: 'settings', section: 'fonti' },
+      tone: 'mid', text: `${why}, quindi Job Radar non cerca niente.`,
+      action: { label: unused ? 'Accendi un\'altra fonte' : 'Accendi una fonte', tab: 'settings', section: 'fonti' },
     });
   }
   // The desktop app changes it in Impostazioni → «Dal telefono» (#163), from its own window only
@@ -96,14 +155,16 @@ export function updateStep(version: string | null): StatusLine | null {
 
 /**
  * All that «Da completare» lists, counted by the index of Impostazioni too: `blocking`, what Job Radar can't work without
- * (steps), and then a newer version, with which nothing is broken
+ * (steps), and then a newer version, with which nothing is broken (out for a month, it is a problem: said there)
  */
 export function stepsLeft(
   s: Status, activity: Activity | undefined, desktop: 'window' | 'elsewhere' | null,
 ): { blocking: StatusLine[]; todo: StatusLine[] } {
   const ai = aiState((activity ?? s.activity).queue.phase, s.llm.healthy, s.llm.setup);
-  const blocking = steps(ai, s.llm.setup, s.sources.some((x) => x.enabled), s.weakPassword, desktop);
-  const update = updateStep(newerVersion(s.update));
+  const unused = s.sources.find((x) => x.health.state === 'unused');
+  const blocking = steps(ai, s.llm.setup, s.sources.some((x) => x.enabled), s.weakPassword, desktop, unused);
+  const newer = newerVersion(s.update);
+  const update = newer && named(s.problems, newer) ? null : updateStep(newer);
   return { blocking, todo: update ? [...blocking, update] : blocking };
 }
 

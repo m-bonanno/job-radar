@@ -68,17 +68,23 @@ export function whenText(ms: number, now = Date.now()): string {
 
 type SourceRun = Pick<SourceStatusRow, 'last_run_at' | 'last_ok_at' | 'last_error'>;
 
+/** No working search for a day, or three of its runs for a source searched less often; or none ever */
+const stuck = (s: Pick<Source, 'pollMinutes'>, row: SourceRun, now: number): boolean => (row.last_ok_at === null
+  ? row.last_error !== null : now - Date.parse(row.last_ok_at) > Math.max(24 * HOUR, 3 * s.pollMinutes() * MIN));
+
 /**
- * How a source is doing, for the status page: off, without its key, searching, paused (it resumes by itself),
- * partial (its last run worked but some searches failed), failing (its last run failed entirely) or ok.
+ * How a source is doing, for the status page: off, on with nobody to search for, without its key, searching, paused (it
+ * resumes by itself), partial (its last run worked but some searches failed), failing (its last run failed entirely) or ok.
  */
 export function sourceHealth(
-  s: Pick<Source, 'id' | 'enabled' | 'hasKey' | 'pausedUntil' | 'pauseNote'>,
+  s: Pick<Source, 'id' | 'enabled' | 'hasKey' | 'unused' | 'pollMinutes' | 'pausedUntil' | 'pauseNote'>,
   row: SourceRun | undefined,
   at: { running: boolean; nextRunAt: string | null; now?: number },
 ): SourceHealth {
   const now = at.now ?? Date.now();
   if (!s.enabled()) {
+    const unused = s.unused?.();
+    if (unused) return { state: 'unused', label: unused, note: null };
     // A source with its key but switched off is off like the others (#248)
     const noKey = s.hasKey ? !s.hasKey() : SOURCES[s.id]?.needsKey;
     return noKey ? { state: 'nokey', label: 'Manca la chiave', note: null } : { state: 'off', label: 'Spenta', note: null };
@@ -87,9 +93,11 @@ export function sourceHealth(
   const lastOk = row?.last_ok_at ? ` Ultima ricerca riuscita ${ago(now - Date.parse(row.last_ok_at))} fa.` : '';
   const paused = s.pausedUntil?.() ?? 0;
   if (paused > now) {
+    // Jooble refusing for that long is a problem in Stato, with a new key to ask for (sourceProblem)
+    const wait = s.id === 'jooble' && row && stuck(s, row, now) ? '' : ' Non serve fare niente.';
     return {
       state: 'paused', label: 'In pausa',
-      note: s.pauseNote ?? `Il sito ha chiesto di rallentare: riprendo da solo ${whenText(paused, now)}. Non serve fare niente.${lastOk}`,
+      note: s.pauseNote ?? `Il sito ha chiesto di rallentare: riprendo da solo ${whenText(paused, now)}.${wait}${lastOk}`,
     };
   }
   const error = row?.last_error;
@@ -122,9 +130,8 @@ export function sourceProblem(
 ): Problem | undefined {
   if (!s.enabled() || !row?.last_run_at) return undefined;
   const lastOk = row.last_ok_at ? Date.parse(row.last_ok_at) : null;
-  const limit = Math.max(24 * HOUR, 3 * s.pollMinutes() * MIN);
   const paused = s.pausedUntil?.() ?? 0;
-  if (lastOk === null ? row.last_error !== null : now - lastOk > limit) {
+  if (stuck(s, row, now)) {
     const since = lastOk === null ? 'finora' : `da ${ago(now - lastOk)}`;
     const label = SOURCES[s.id].label;
     if (paused > now || s.backingOff?.()) {

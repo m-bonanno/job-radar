@@ -28,6 +28,8 @@ export function useLiveData() {
   /** Bumped when the profile on screen's ratings or what the AI learned from them change («Cosa l'AI ha imparato») */
   const [tasteVersion, setTasteVersion] = useState(0);
   const [status, setStatus] = useState<Status>();
+  /** Why the last status didn't come, for the pages that wait for one */
+  const [statusError, setStatusError] = useState<string>();
   /** The bell in the header (#262): the person's rows, newest first, and how many are unread */
   const [notifications, setNotifications] = useState<NotificationList>({ items: [], unread: 0 });
   // Background work: pushed by the server as it changes, also part of the status (the newest one wins)
@@ -91,10 +93,12 @@ export function useLiveData() {
         return;
       }
       setStatus(s);
+      setStatusError(undefined);
       takeActivity(s.activity);
       phase.current ??= s.activity.queue.phase;
-    } catch {
-      // The live dot already shows the server as offline
+    } catch (err) {
+      // The live dot already shows the server as offline: only a page still without a status says it
+      setStatusError(errorText(err));
     }
   }, [takeActivity]);
 
@@ -247,7 +251,7 @@ export function useLiveData() {
   return {
     profiles, profileId, setProfileId, matches, matchesFor, seenPlaces: seen.seenPlaces, exclusions: seen.exclusions,
     languageExclusions: seen.languageExclusions, listVersion, tasteVersion,
-    patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload: load,
+    patchMatch, onMatch, hold, patchProfile, status, statusError, activity, loadStatus, live, loading, error, reload: load,
     notifications, readNotifications,
   };
 }

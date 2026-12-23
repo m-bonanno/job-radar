@@ -207,8 +207,8 @@ export function updateProblem(now = Date.now()): Problem | undefined {
   if (!status.enabled || !status.newer || since?.current !== VERSION || !(now - Date.parse(since.at) >= BEHIND_MS)) return undefined;
   return {
     key: 'update',
-    text: `Job Radar non è aggiornato da più di un mese: c'è la versione ${status.latest!.version}, quella installata è la ${VERSION}. `
-      + 'Come aggiornare è nella sezione «Aggiornamenti».',
+    text: `Job Radar non è aggiornato da più di un mese: c'è la versione ${status.latest!.version}, quella installata è la ${VERSION}.`,
+    action: { label: 'Come aggiornare', section: 'aggiornamenti' },
     telegram: false,
   };
 }

@@ -11,8 +11,9 @@ Telegram messages read: a new source needs no change in the UI.
      within `profile.location.radiusKm`; `searchRemote` only if the source can search remote jobs.
    - Map the source's data in a pure, exported function (`mapXJob`), so it can be tested without the network.
    - `enabled()` is false without a key or when switched off in Impostazioni (a stored switch, on by default, that keeps
-     the key: see `joobleEnabled` in `settings.ts`); `hasKey()` tells Stato «Manca la chiave» from «Spenta». Keys come
-     from `settings.ts` (set in Impostazioni) or `.env`.
+     the key: see `joobleEnabled` in `settings.ts`); `hasKey()` tells Stato «Manca la chiave» from «Spenta», and
+     `unused()` why one switched on searches nothing (`cliclavoro.ts`: no profile lives near). Keys come from
+     `settings.ts` (set in Impostazioni) or `.env`.
    - Be polite: `throttle()` between requests, `pollMinutes()` within the free limits, and throw
      `SourcePausedError` when the source says to slow down (429) so the pause is shown and respected.
 3. **Respect the source**: official APIs first; identify with `USER_AGENT` from `config.ts`; never bypass a
