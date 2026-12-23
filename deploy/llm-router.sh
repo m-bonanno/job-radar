@@ -1,8 +1,9 @@
 #!/bin/sh
-# llama.cpp server in router mode over /models: every GGUF file there can be used by name
-# (the file name without .gguf), loaded on demand. The router only scans the folder when it
-# starts, so the app touches /models/.rescan after downloading or deleting a model, and this
-# script restarts the server. Any other exit (a crash) ends the script: Docker restarts it.
+# llama.cpp server in router mode over /models: every GGUF file there can be used by name (the
+# file name without .gguf; a model in several files is in a folder, and has the folder's name),
+# loaded on demand. The router only scans the folder when it starts, so the app touches
+# /models/.rescan after downloading or deleting a model, and this script restarts the server.
+# Any other exit (a crash) ends the script: Docker restarts it.
 # Extra arguments (port, GPU layers, context…) come from docker-compose.yml; settings for
 # single models from /llm-presets.ini (deploy/llm-presets.ini), when it is there.
 # Two models at a time: the AI and the comparing model (on the processor). A second AI model

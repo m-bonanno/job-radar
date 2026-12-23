@@ -126,13 +126,13 @@ It is a tool for people looking for work, **not for selecting candidates**.
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Also made with React, Node.js, SQLite, [Tauri](https://tauri.app), [llama.cpp](https://github.com/ggml-org/llama.cpp),
-[Ollama](https://ollama.com) and Qwen3.5. If it helps you, support it on
+[Ollama](https://ollama.com), Qwen3.5 and Qwen 4. If it helps you, support it on
 [GitHub Sponsors](https://github.com/sponsors/m-bonanno) or [Ko-fi](https://ko-fi.com/notsosnake).
 
 ## License
 
 Job Radar's own code is [MIT](LICENSE). ViraUI (`@viraui/react`, `@viraui/foundation`, `@viraui/charts`) is free but
 proprietary: it is shipped unmodified with its author's permission, and a fork must follow
-[ViraUI's own terms](https://viraui.dev/terms-conditions). The Qwen3.5 and Qwen3-Embedding models are Apache-2.0,
+[ViraUI's own terms](https://viraui.dev/terms-conditions). The Qwen3.5, Qwen 4 and Qwen3-Embedding models are Apache-2.0,
 llama.cpp is MIT, the fonts are OFL. Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; Brave's logo
 is a trademark of Brave Software.
