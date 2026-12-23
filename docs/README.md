@@ -24,6 +24,6 @@
 | Page | What it tells you |
 |---|---|
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | From an issue to a merged pull request |
-| [Contributing](contributing.md) | Running it, the tests, releases, which page a change updates |
+| [Development guide](contributing.md) | Running it, the tests, which page a change updates, releases |
 | [CLAUDE.md](../CLAUDE.md), [AGENTS.md](../AGENTS.md) | Rules for coding agents |
 | [SECURITY.md](../SECURITY.md) | Reporting a problem, how Job Radar protects itself |
