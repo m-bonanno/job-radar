@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { lookNow, modeOf, onLook, readLook, saveLook, THEMES } from '../src/lib/theme.ts';
 
-// The look chosen in Impostazioni → Aspetto (lib/theme.ts), and what each of the seven themes must have (styles/themes/)
+// The look chosen in Impostazioni → Aspetto (lib/theme.ts), and what each theme must have (styles/themes/)
 register('./tsx-loader.ts', import.meta.url);
 
 describe('the look kept on this device', () => {
@@ -23,18 +23,18 @@ describe('the look kept on this device', () => {
     assert.deepEqual(readLook(), { theme: 'giornale', mode: 'auto' });
   });
 
-  it('keeps light or dark for who chose it before there were seven themes', () => {
+  it('keeps light or dark for who chose it before there were themes', () => {
     kept({ 'job-radar:theme': 'light' });
-    assert.deepEqual(readLook(), { theme: 'cartelline', mode: 'light' });
+    assert.deepEqual(readLook(), { theme: 'corallo', mode: 'light' });
   });
 
   it('is the first theme, as the system is, when nothing usable is kept', () => {
     kept({ 'job-radar:look': 'toString', 'job-radar:theme': 'blue' });
-    assert.deepEqual(readLook(), { theme: 'cartelline', mode: 'auto' });
+    assert.deepEqual(readLook(), { theme: 'corallo', mode: 'auto' });
     stored(() => {
       throw new Error('SecurityError');
     });
-    assert.deepEqual(readLook(), { theme: 'cartelline', mode: 'auto' });
+    assert.deepEqual(readLook(), { theme: 'corallo', mode: 'auto' });
   });
 });
 
@@ -57,7 +57,7 @@ describe('a choice', () => {
       assert.deepEqual(lookNow(), { theme: 'radar', mode: 'dark' });
       assert.equal(lookNow(), lookNow(), 'the same object until it changes, or React would draw again without end');
       stop();
-      saveLook({ theme: 'cartelline', mode: 'auto' });
+      saveLook({ theme: 'corallo', mode: 'auto' });
       assert.equal(told, 2);
     } finally {
       for (const name of Object.keys(stubs)) Reflect.deleteProperty(globalThis, name);
@@ -97,14 +97,14 @@ function contrast(one: string, other: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-describe('the seven themes', () => {
+describe('the themes', () => {
   it('are offered by name, each beside its sample, the one on the page chosen', async () => {
     const { ThemeField } = await import('../src/components/ThemeField.tsx');
     const $ = load(renderToStaticMarkup(createElement(ThemeField)));
     const options = $('[role="radiogroup"] .theme-option').get().map((el) => $(el));
     assert.deepEqual(options.map((o) => o.find('label').text()), Object.values(THEMES));
     assert.deepEqual(options.map((o) => o.find('[data-theme]').attr('data-theme')), Object.keys(THEMES));
-    assert.deepEqual(options.map((o) => o.find('[role="radio"]').attr('aria-checked')), ['true', ...Array(6).fill('false')]);
+    assert.deepEqual(options.map((o) => o.find('[role="radio"]').attr('aria-checked')), ['true', ...Array(7).fill('false')]);
   });
 
   const styles = new URL('../src/styles/', import.meta.url);
@@ -141,9 +141,12 @@ describe('the seven themes', () => {
       for (const side of [0, 1] as const) {
         const mode = side ? 'dark' : 'light';
         const of = (token: string) => pair(token)[side];
-        for (const back of ['--global-background', '--base-1']) {
-          for (const front of ['--global-foreground', '--global-muted', '--global-primary']) check(of(front), of(back), 4.5, `${front} on ${back}, ${mode}`);
+        // The primary colour is for words too, unless the theme has a darker one for them: then it is a fill, with words on it
+        const words = css.includes(' --accent: ') ? '--accent' : '--global-primary';
+        for (const back of ['--global-background', '--base-1', ...(words === '--accent' ? ['--accent-soft'] : [])]) {
+          for (const front of ['--global-foreground', '--global-muted', words]) check(of(front), of(back), 4.5, `${front} on ${back}, ${mode}`);
         }
+        if (words === '--accent') check(of('--on-primary'), of('--global-primary'), 4.5, `--on-primary on --global-primary, ${mode}`);
         check(of('--control-border'), of('--base-1'), 3, `--control-border on --base-1, ${mode}`);
         // A header that is dark on a light page too: its words are always the dark side's
         if (topbar.includes('color-scheme: dark')) {

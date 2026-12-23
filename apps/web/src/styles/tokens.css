@@ -35,6 +35,8 @@
   --accent-hover: color-mix(in oklab, var(--accent) 82%, var(--panel));
   --accent-soft: var(--base-3);
   --on-accent: var(--base-1);
+  /* On ViraUI's own fills, which take --global-primary */
+  --on-primary: var(--on-accent);
   /* Highlight: amber (fills only, with dark text on it) */
   --amber: var(--color-yellow-30);
   --amber-soft: color-mix(in oklab, var(--color-yellow-30) 20%, var(--panel));

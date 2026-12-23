@@ -1,9 +1,10 @@
-// How the page looks on this device: one of seven themes (styles/themes/), light or dark, or as the system is ("auto").
+// How the page looks on this device: one of eight themes (styles/themes/), light or dark, or as the system is ("auto").
 // Chosen in Impostazioni → Aspetto or in the account menu and kept in the browser, so the phone and the computer can
 // differ; without storage it is the first theme, as the system is.
 
 /** The themes by the name of their stylesheet, in the order they are offered */
 export const THEMES = {
+  corallo: 'Corallo',
   cartelline: 'Cartelline',
   stazione: 'Stazione',
   giornale: 'Giornale',
@@ -19,7 +20,7 @@ export interface Look {
   mode: Mode;
 }
 
-// Light or dark was kept as "theme" before there were seven: who chose it finds it again
+// Light or dark was kept as "theme" before there were themes: who chose it finds it again
 const THEME_KEY = 'job-radar:look';
 const MODE_KEY = 'job-radar:theme';
 
@@ -33,7 +34,7 @@ export function readLook(): Look {
     // Nothing kept: the first theme, as the system is
   }
   return {
-    theme: theme !== null && Object.hasOwn(THEMES, theme) ? theme as Theme : 'cartelline',
+    theme: theme !== null && Object.hasOwn(THEMES, theme) ? theme as Theme : 'corallo',
     mode: mode === 'light' || mode === 'dark' ? mode : 'auto',
   };
 }

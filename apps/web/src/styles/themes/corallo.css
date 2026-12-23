@@ -1,0 +1,42 @@
+/* CORALLO — coral on plain greys, very round, in Oxanium's squared letters */
+@font-face { font-family: 'Oxanium Variable'; font-weight: 200 800; src: url('@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Oxanium Variable'; font-weight: 200 800; src: url('@fontsource-variable/oxanium/files/oxanium-latin-ext-wght-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+100-2FF, U+1E00-1E9F; }
+@scope ([data-theme='corallo']) to (:scope :is([data-theme], .cv-page)) {
+  :scope, .topbar {
+    --base-1: light-dark(#fbfbfb, #111111);
+    --base-2: light-dark(#efefef, #1c1c1c);
+    --base-3: light-dark(#e0e0e0, #242424);
+    --base-4: light-dark(#686868, #6e6e6e);
+    --base-5: light-dark(#383838, #9f9f9f);
+    --base-6: light-dark(#1f1f1f, #f6f6f6);
+    --base-7: light-dark(#0b0b0b, #f8f8f8);
+    --global-foreground: light-dark(oklch(35% 0.032 62.6), oklch(98.6% 0.008 56.3));
+    --global-background: light-dark(#f3f3f3, #070707);
+    --global-primary: #ff7f50;
+    --global-muted: light-dark(#636363, #9c9c9c);
+    --global-contrast: light-dark(rgb(63 63 63 / 0.18), rgb(137 137 137 / 0.195));
+    --radius-xs: 0.375rem; --radius-s: 0.75rem; --radius-m: 1.125rem; --radius-l: 2.25rem;
+    --corner-shape: round;
+    --font-family-heading: 'Oxanium Variable', system-ui, sans-serif; --font-family-body: 'Oxanium Variable', system-ui, sans-serif;
+    --control-border: light-dark(#858585, var(--base-4));
+    /* The coral is a fill, with dark ink on it: as words on white it takes a darker one, for a line one in between */
+    --on-primary: #111111;
+    --accent: light-dark(#ad4216, #ff7f50); --edge: light-dark(#e45920, #ff7f50);
+    --accent-soft: light-dark(#ffe6dc, #3a231a);
+    --tip-bg: var(--base-7);
+    --fs-score: 2.2rem; --fs-score-sm: 1.65rem;
+  }
+  .topbar [aria-current] { background: var(--global-primary); color: var(--on-primary); --header-muted: currentColor; }
+  .panes .card[data-open] { box-shadow: 0 0 0 2px var(--edge); }
+  .theme-option:has([data-checked]) { border-color: var(--edge); box-shadow: inset 0 0 0 1px var(--edge); }
+  /* The score is its figures, large and with nothing around them */
+  .card > .score { border: 0; }
+  /* Small boxes: with the cards' corners the first word would touch the curve */
+  .steps, .getting-started { border-radius: var(--radius-m); }
+  /* Its sample in «Aspetto» has no button to show the coral */
+  :scope.theme-sample i:last-child { background: var(--global-primary); }
+  @media (max-width: 47.5em) {
+    :scope { --radius-l: 1.5rem; }
+    .card > .score { padding-top: var(--s3); padding-bottom: 0; }
+  }
+}

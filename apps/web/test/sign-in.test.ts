@@ -205,7 +205,7 @@ describe('the PIN and the theme in the account menu (#248)', () => {
     assert.doesNotMatch(member.text(), /si toglie solo/);
   });
 
-  it('folds the seven themes under «Aspetto», for a member too, who has no Impostazioni', async () => {
+  it('folds the themes under «Aspetto», for a member too, who has no Impostazioni', async () => {
     const $ = await panel(sam);
     const look = $('details:has([role="radiogroup"])');
     assert.equal(look.find('summary').text(), 'Aspetto');
