@@ -85,6 +85,8 @@ export function profileRoutes(app: FastifyInstance): void {
     if (!before) return reply.code(404).send({ error: 'Profilo non trovato.' });
     const profile = validateProfile(req.body, before.id);
     if (typeof profile === 'string') return reply.code(400).send({ error: profile });
+    // CVs come in by upload only: a path named here could be another person's file
+    profile.cvFiles = profile.cvFiles.filter((file) => before.cvFiles.includes(file));
     // A new search town (Profilo → Dove): accepted as a zone, and the area's name follows. The search below starts
     // there, and its districts and nearby towns are looked up when Profilo asks for them (GET /api/areas)
     moveTown(before.location, profile.location);
