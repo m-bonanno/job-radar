@@ -13,11 +13,7 @@ import { TransitContext } from './lib/transit.ts';
 import { TelegramContext } from './lib/telegramReach.ts';
 import { JobsView } from './jobs/JobsView.tsx';
 import { GettingStarted } from './jobs/GettingStarted.tsx';
-import { NewProfile } from './profile/NewProfile.tsx';
-import { FirstSteps } from './profile/FirstSteps.tsx';
 import type { FirstStepId } from './lib/firstSteps.ts';
-import { ManageView } from './settings/ManageView.tsx';
-import { ProfilePage } from './profile/ProfileView.tsx';
 import { UpdatesButton } from './status/UpdatesButton.tsx';
 import { NotificationsBell } from './components/NotificationsBell.tsx';
 import { useSystemNotifications } from './hooks/useSystemNotifications.ts';
@@ -40,7 +36,7 @@ import { settingsIndex, type SectionId } from './lib/sections.ts';
 import { PROFILE_TABS, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
-import { OpenStatoContext } from './components/Status.tsx';
+import { Loading, OpenStatoContext } from './components/Status.tsx';
 import { inAppWindow, pageScroller, scrollByKeys } from './lib/desktopWindow.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
@@ -196,6 +192,14 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       window.removeEventListener('beforeunload', onUnload);
     };
   }, []);
+
+  // The other pages come in a file of their own (pages.ts): asked for with the list's data on screen, or at once when
+  // the address is one of them. null: it didn't arrive
+  const [pages, setPages] = useState<typeof import('./pages.ts') | null>();
+  const listFirst = tab === 'jobs' && loading;
+  useEffect(() => {
+    if (!listFirst && pages === undefined) import('./pages.ts').then(setPages, () => setPages(null));
+  }, [listFirst]);
 
   // The server was updated while this page was open: its code is older than the server's
   const firstVersion = useRef<string>(undefined);
@@ -387,38 +391,41 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         )}
         {!profiles ? (
           loading && <p className="empty">Caricamento…</p>
+        ) : onList && !creating ? (
+          !drawn ? <p className="empty">Caricamento…</p> : (
+            <>
+              {/* ?static=1 is the screenshot view of the demo: the list only */}
+              {!SHOT.static && (
+                <GettingStarted steps={setupSteps} go={go} hidden={stepsHidden} onHide={setStepsHidden}
+                  onGuide={openGuide} />
+              )}
+              <JobsView key={profile.id} profile={profile} view={list} matches={matches} loaded={matchesFor === profile.id}
+                listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} onLeave={(leave) => whenSaved(leave, ask)}
+                now={now} activity={activity} manage={manage} go={go} noAi={noAi} />
+            </>
+          )
+        ) : !pages ? (
+          // Not there any more after an update: the page starts again from the new one
+          <Loading error={pages === null ? 'Questa pagina non si è caricata.' : undefined} onRetry={() => window.location.reload()} />
         ) : isManage(tab) && !creating ? (
           // No profile needed: an install with none still sees what doesn't work and how to update (#261)
-          <ManageView tab={tab} subject={subject} status={status} statusError={statusError} activity={activity} live={live} profile={profile}
-            profilesCount={profiles.length} me={person} go={go} onRefresh={loadStatus} onStatus={() => open('status')} onSubject={openSubject} />
+          <pages.ManageView tab={tab} subject={subject} status={status} statusError={statusError} activity={activity} live={live}
+            profile={profile} profilesCount={profiles.length} me={person} go={go} onRefresh={loadStatus} onStatus={() => open('status')} onSubject={openSubject} />
         ) : !profile || creating ? (
-          <NewProfile first={!profile} manage={manage} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
+          <pages.NewProfile first={!profile} manage={manage} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             switchProfile(p.id);
             setGuide({ profileId: p.id, step: 'cv' });
             showList('inbox');
             void reload();
           }} />
         ) : onInbox && inGuide ? (
-          <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go} onRefresh={loadStatus}
+          <pages.FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go} onRefresh={loadStatus}
             onSaved={patchProfile} onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => {
               setGuide(undefined);
               requestAnimationFrame(focusPage);
             }} />
-        ) : tab === 'jobs' && !drawn ? (
-          <p className="empty">Caricamento…</p>
-        ) : tab === 'jobs' ? (
-          <>
-            {/* ?static=1 is the screenshot view of the demo: the list only */}
-            {!SHOT.static && (
-              <GettingStarted steps={setupSteps} go={go} hidden={stepsHidden} onHide={setStepsHidden}
-                onGuide={openGuide} />
-            )}
-            <JobsView key={profile.id} profile={profile} view={list} matches={matches} loaded={matchesFor === profile.id}
-              listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} onLeave={(leave) => whenSaved(leave, ask)}
-              now={now} activity={activity} manage={manage} go={go} noAi={noAi} />
-          </>
-        ) : tab === 'profile' ? (
-          <ProfilePage key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
+        ) : (
+          <pages.ProfilePage key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token}
             telegramNote={status?.telegram.buttonsNote} noAi={noAi} go={go} tasteVersion={tasteVersion} manage={manage}
             tab={profileTab} onTab={openProfileTab}
@@ -427,7 +434,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
               showTab('jobs');
               void reload();
             }} />
-        ) : null}
+        )}
       </main>
       {leaving && createPortal(
         <ConfirmDialog {...LEAVE} onCancel={() => setLeaving(null)} onConfirm={() => {

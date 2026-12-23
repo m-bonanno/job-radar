@@ -3,7 +3,7 @@ import type { UpdateStatus } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Popover } from '../components/Popover.tsx';
 import { newerVersion } from '../lib/updates.ts';
-import { Updates } from './StatusView.tsx';
+import { Updates } from './Updates.tsx';
 
 /**
  * «Nuova versione» in the header while one is out (#261), for whoever manages Job Radar: a click opens «Aggiornamenti»
