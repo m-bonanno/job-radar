@@ -198,7 +198,8 @@ the demo on invented data.
 | `styles/` | Plain CSS: `index.css` (the order of the layers and the files below), `boundary.css` and `viraui-theme.css` («ViraUI», below), `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--column-w`, `--pill-h`), `base.css`, `app.css` (what more than one page uses: one `.count`, one tag shape and one toggle height for all; `test/styles.test.ts` keeps them so), then a sheet for each part of the app: `shell.css` (the header, the desktop app's window, the strip), `jobs.css`, `profile.css`, `manage.css` (Impostazioni and Stato), `start.css` («Primi passi», «Chi sei?»); `themes/`, one sheet for each of the seven themes («Themes», below) |
 
 Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
-stubs the browser global it needs, and `tsx-loader.ts` renders a component to HTML.
+stubs the browser global it needs, and `tsx-loader.ts` renders a component to HTML (`manage-actions.test.ts` also presses
+what one draws, with stand-ins for React's hooks).
 
 ### ViraUI
 

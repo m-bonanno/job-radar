@@ -14,7 +14,7 @@ import { DesktopAppSettings, HouseholdSwitch, PhoneAccess } from './DesktopApp.t
 import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { SourcesSettings } from './SourcesSettings.tsx';
-import { StatusText } from '../components/Status.tsx';
+import { Loading, StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useDirty } from '../lib/dirty.ts';
@@ -259,7 +259,7 @@ function useTelegramChats(enabled: boolean) {
  * there anyway, to turn sign-in on
  */
 export function SettingsView(props: {
-  section: SectionId; status: Status | undefined; onChanged: () => void; go: Go; me?: Person | null;
+  section: SectionId; status: Status | undefined; statusError: string | undefined; onChanged: () => void; go: Go; me?: Person | null;
 }) {
   const { section, status, onChanged, go } = props;
   const lanUrls = status?.lanUrls ?? [];
@@ -271,21 +271,40 @@ export function SettingsView(props: {
   const braveId = useId();
   const { chats, reload: reloadChats } = useTelegramChats(section === 'telegram' && Boolean(settings?.telegram.token));
 
-  useEffect(() => {
-    api.settings().then(setSettings).catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  // Only the latest answer is kept, and none asked for before a save
+  const asked = useRef(0);
+  const read = useCallback(async () => {
+    const mine = ++asked.current;
+    try {
+      const next = await api.settings();
+      if (mine === asked.current) setSettings(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }, []);
+  // Again with each status: how a key's last search went, and what another device changed, are news here too
+  useEffect(() => {
+    void read();
+  }, [read, status?.sources]);
 
   const update = async (patch: SettingsUpdate) => {
     const next = await api.saveSettings(patch);
+    asked.current++;
     setSettings(next);
     onChanged();
     return next;
   };
 
-  if (error) return <p className="status-text bad">{error}</p>;
   // How each source is going, the phone, the app's window and turning sign-in on there: only the status tells them
   const needsStatus = section === 'fonti' || section === 'telefono' || section === 'app' || (section === 'persone' && !props.me);
-  if (!settings || (needsStatus && !status)) return <p className="empty">Caricamento…</p>;
+  if (!settings || (needsStatus && !status)) {
+    return (
+      <Loading error={settings ? props.statusError : error} onRetry={() => {
+        onChanged();
+        void read();
+      }} />
+    );
+  }
   const { telegram } = settings;
   const phoneOpen = desktop ? desktop.phone : lanUrls.length > 0;
   const phoneLine = phoneAccessLine(phoneOpen);

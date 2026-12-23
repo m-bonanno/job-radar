@@ -242,8 +242,8 @@ describe('a copy behind', () => {
     await found('v1.3.1', T0 + 10 * DAY);
     const problem = updateProblem(T0 + 31 * DAY);
     assert.equal(problem?.telegram, false);
-    assert.equal(problem?.text, 'Job Radar non è aggiornato da più di un mese: c\'è la versione 1.3.1, quella installata è la 1.2.3. '
-      + 'Come aggiornare è nella sezione «Aggiornamenti».');
+    assert.equal(problem?.text, 'Job Radar non è aggiornato da più di un mese: c\'è la versione 1.3.1, quella installata è la 1.2.3.');
+    assert.deepEqual(problem?.action, { label: 'Come aggiornare', section: 'aggiornamenti' });
   });
 
   it('starts counting again after an update (another version running)', async () => {

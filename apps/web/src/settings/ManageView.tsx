@@ -17,11 +17,13 @@ import { SettingsView } from './SettingsView.tsx';
  * Impostazioni, behind the gear: its subjects at the left, each with how it is going, and the chosen one at the right
  * (Stato until then). On a phone the subjects come first, then the one opened, with the way back
  */
-export function ManageView({ tab, subject, status, activity, live, profile, profilesCount, me, go, onRefresh, onStatus, onSubject }: {
+export function ManageView({ tab, subject, status, statusError, activity, live, profile, profilesCount, me, go, onRefresh, onStatus, onSubject }: {
   tab: ManageTab;
   /** The subject in the address; none, or one that isn't here: the index */
   subject: string | undefined;
   status: Status | undefined;
+  /** Why the last one didn't come */
+  statusError: string | undefined;
   activity: Activity | undefined;
   live: boolean;
   profile: Profile | undefined;
@@ -98,8 +100,9 @@ export function ManageView({ tab, subject, status, activity, live, profile, prof
             }}>{TAB_LABEL.settings}</ButtonLink>
           )}
           {shown === 'stato'
-            ? <StatusView status={status} activity={activity} live={live} profile={profile} profilesCount={profilesCount} go={go} />
-            : <SettingsView section={shown} status={status} onChanged={onRefresh} go={go} me={me} />}
+            ? <StatusView status={status} error={statusError} onRetry={onRefresh} activity={activity} live={live} profile={profile}
+              profilesCount={profilesCount} go={go} />
+            : <SettingsView section={shown} status={status} statusError={statusError} onChanged={onRefresh} go={go} me={me} />}
         </div>
       )}
     </div>

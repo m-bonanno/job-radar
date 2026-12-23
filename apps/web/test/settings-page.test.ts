@@ -6,7 +6,7 @@ import type { AppSettings, Person, SourceHealth, SourceId, SourceStatus } from '
 import { SOURCE_LABEL } from '../src/lib/constants.ts';
 import { clock } from '../src/lib/format.ts';
 import {
-  botNote, chatLabel, phoneAccessLine, promoteText, REMOVE, removeAsk, removePersonText, sourceFacts, sourceNote, TAILSCALE_STEPS,
+  botNote, chatLabel, every, phoneAccessLine, promoteText, REMOVE, removeAsk, removePersonText, sourceFacts, sourceNote, TAILSCALE_STEPS,
   tokenSaved, whereText,
 } from '../src/lib/settingsPage.ts';
 
@@ -64,7 +64,7 @@ describe('how a key last worked', () => {
 });
 
 const source = (id: SourceId, state: SourceHealth['state'], more: Partial<SourceStatus> = {}, note: string | null = null): SourceStatus => ({
-  id, label: SOURCE_LABEL[id]!, enabled: state !== 'off' && state !== 'nokey', running: state === 'searching', pollMinutes: 60, fitsWeek: 3,
+  id, label: SOURCE_LABEL[id]!, enabled: !['off', 'unused', 'nokey'].includes(state), running: state === 'searching', pollMinutes: 60, fitsWeek: 3,
   lastRunAt: '2026-12-07T09:55:00Z', lastOkAt: null, lastError: null, pausedUntil: null, nextRunAt: '2026-12-07T11:20:00Z',
   health: { state, label: state, note }, ...more,
 });
@@ -72,20 +72,23 @@ const source = (id: SourceId, state: SourceHealth['state'], more: Partial<Source
 describe('how a source is going (#311)', () => {
   const next = clock('2026-12-07T11:20:00Z');
 
-  it('says whether it is worth keeping on and when it searches; switched off, only what it had brought', () => {
-    assert.equal(sourceFacts(source('jooble', 'ok'), '', NOW), `3 annunci adatti negli ultimi 7 giorni · ultima ricerca 5 min fa, prossima alle ${next}`);
+  it('says whether it is worth keeping on, when it searches and how often; switched off, only what it had brought', () => {
+    assert.equal(sourceFacts(source('jooble', 'ok'), '', NOW), `3 annunci adatti negli ultimi 7 giorni · ultima ricerca 5 min fa, prossima alle ${next} (ogni ora)`);
     assert.match(sourceFacts(source('jooble', 'ok', { fitsWeek: 0 }), '', NOW), /^Nessun annuncio adatto negli ultimi 7 giorni · /);
-    assert.match(sourceFacts(source('jooble', 'ok', { nextRunAt: '2026-12-08T11:20:00Z' }), '', NOW), new RegExp(`prossima domani alle ${next}$`));
+    assert.match(sourceFacts(source('jooble', 'ok', { nextRunAt: '2026-12-08T11:20:00Z' }), '', NOW), new RegExp(`prossima domani alle ${next} `));
     assert.equal(sourceFacts(source('jooble', 'ok', { lastRunAt: null }), '', NOW), `Non ha ancora cercato: parte alle ${next}`);
     assert.equal(sourceFacts(source('jooble', 'searching', { lastRunAt: null, nextRunAt: null }), '', NOW), 'È la sua prima ricerca');
-    assert.equal(sourceFacts(source('jooble', 'off'), '', NOW), '3 annunci adatti negli ultimi 7 giorni');
+    for (const state of ['off', 'unused'] as const) assert.equal(sourceFacts(source('jooble', state), '', NOW), '3 annunci adatti negli ultimi 7 giorni');
     assert.equal(sourceFacts(source('jooble', 'nokey', { fitsWeek: 0 }), '', NOW), '');
   });
 
-  it('doesn\'t say twice a time that the words under it say', () => {
-    assert.match(sourceFacts(source('jooble', 'failing'), `Riprovo alle ${next}.`, NOW), /ultima ricerca 5 min fa$/);
-    assert.match(sourceFacts(source('jooble', 'failing'), 'Ultima ricerca riuscita 3 h fa.', NOW), new RegExp(`7 giorni · prossima alle ${next}$`));
-    assert.match(sourceFacts(source('adzuna', 'paused'), 'Finite le ricerche gratuite di oggi: riprendo domani.', NOW), /ultima ricerca 5 min fa$/);
+  it('doesn\'t say twice when it searches next, and always says when it last tried', () => {
+    assert.match(sourceFacts(source('jooble', 'failing'), `L'ultima ricerca non è riuscita: riprovo da solo alle ${next}.`, NOW), /· ultima ricerca 5 min fa \(ogni ora\)$/);
+    assert.match(sourceFacts(source('adzuna', 'paused'), 'Finite le ricerche gratuite di oggi: riprendo domani.', NOW), /· ultima ricerca 5 min fa \(ogni ora\)$/);
+  });
+
+  it('says how often in whole hours, never more often than it is', () => {
+    assert.deepEqual([30, 60, 198, 1440].map(every), ['ogni 30 min', 'ogni ora', 'ogni 4 ore', 'una volta al giorno']);
   });
 
   it('says what to do about a key right where it is changed, the error as it came folded', () => {
@@ -200,7 +203,10 @@ describe('«Fonti degli annunci» (#311)', () => {
       jooble: { ...KEY, source: 'app' }, adzuna: { ...KEY, appId: 'app', appKey: 'app', everyHours: null, minHours: 2 }, ...more,
     } as AppSettings;
     const ids: SourceId[] = ['jooble', 'freehire', 'adzuna', 'cliclavoro', 'linkedin'];
-    const sources = ids.map((id) => source(id, states[id] ?? (id === 'freehire' ? 'ok' : 'off')));
+    const sources = ids.map((id) => {
+      const state = states[id] ?? (id === 'freehire' ? 'ok' : 'off');
+      return source(id, state, {}, ['failing', 'partial', 'paused'].includes(state) ? 'Riprendo da solo.' : null);
+    });
     const $ = load(renderToStaticMarkup(createElement(SourcesSettings, { settings, sources, update: async () => settings, onRefresh: () => undefined })));
     /** A source's row: whole, and as it is with its part closed */
     const row = (name: string) => $(`.source-item:has(h3:contains("${name}"))`);
@@ -225,6 +231,32 @@ describe('«Fonti degli annunci» (#311)', () => {
     }
     assert.equal(closed('Jooble').find('[role=switch]').attr('aria-checked'), 'true');
     assert.equal(closed('ClicLavoro').find('[role=switch]').attr('aria-checked'), 'false');
+  });
+
+  it('says in view what is wrong with a source and what to do, with the dot in its colour', async () => {
+    const at = '2026-12-07T09:55:00Z';
+    const { closed } = await page({ jooble: 'failing', adzuna: 'failing', linkedin: 'paused' }, {
+      jooble: { ...KEY, source: 'app', lastSearch: { at, ok: false, keyRefused: true } },
+      adzuna: { ...KEY, appId: 'app', appKey: 'app', everyHours: null, minHours: 2, lastSearch: { at, ok: false, keyRefused: true } },
+      linkedin: { enabled: true, source: 'app' },
+    });
+    assert.match(closed('Jooble').text(), /Jooble rifiuta la chiave: controlla di averla copiata intera\./);
+    assert.match(closed('Adzuna').text(), /Adzuna rifiuta la chiave/);
+    assert.match(closed('LinkedIn').text(), /Riprendo da solo\./);
+    const dots = ['Jooble', 'LinkedIn', 'freehire', 'ClicLavoro'].map((name) => closed(name).find('.dot').attr('class'));
+    assert.deepEqual(dots, ['dot bad', 'dot mid', 'dot good', 'dot ']);
+  });
+
+  it('never says «Spenta» beside a switch that is on: the settings\' word until the status comes, else why nothing is searched', async () => {
+    const on = { enabled: true, source: 'app' };
+    const { closed } = await page({ cliclavoro: 'unused', jooble: 'nokey', linkedin: 'off' }, { cliclavoro: on, linkedin: on });
+    const label = (name: string) => closed(name).find('.source-name [id$="-state"]').text().trim();
+    assert.deepEqual(['LinkedIn', 'Jooble', 'ClicLavoro'].map(label), ['Accesa', 'Accesa', 'unused'], 'just switched on; its key just saved; as the server says it');
+    const off = await page({ jooble: 'searching', adzuna: 'ok' }, {
+      jooble: { ...KEY, enabled: false, source: 'app' }, adzuna: { ...KEY, appId: null, appKey: null, everyHours: null, minHours: 2 },
+    });
+    const now = (name: string) => off.closed(name).find('.source-name [id$="-state"]').text().trim();
+    assert.deepEqual([now('Jooble'), now('Adzuna')], ['Spenta', 'Manca la chiave'], 'just switched off; its keys just taken away');
   });
 
   it('has the button to put a missing key in, instead of a switch that can\'t be used', async () => {

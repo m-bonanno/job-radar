@@ -33,7 +33,9 @@ html[data-desktop] { --pinned: 0px; }
 @media (min-width: 900px) {
   .status-grid { grid-template-columns: 3fr 2fr; }
 }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+/* The button goes under the title where its longest word leaves no room (the browser's text at 200% on a phone) */
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.section-head > :first-child { flex: 1 1 min-content; }
 .status .link { justify-self: start; }
 .status .mid { color: var(--amber-text); }
 .status .bad { color: var(--bad); }

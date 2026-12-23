@@ -83,8 +83,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const {
     profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
     languageExclusions,
-    listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, activity, loadStatus, live, loading, error, reload,
-    notifications, readNotifications,
+    listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, statusError, activity, loadStatus, live, loading, error,
+    reload, notifications, readNotifications,
   } = useLiveData();
 
   // Leaving unsaved edits asks first (sections, profiles) in a dialog of the page, and goes on only on a yes;
@@ -395,8 +395,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           loading && <p className="empty">Caricamento…</p>
         ) : isManage(tab) && !creating ? (
           // No profile needed: an install with none still sees what doesn't work and how to update (#261)
-          <ManageView tab={tab} subject={subject} status={status} activity={activity} live={live} profile={profile} profilesCount={profiles.length}
-            me={person} go={go} onRefresh={loadStatus} onStatus={() => open('status')} onSubject={openSubject} />
+          <ManageView tab={tab} subject={subject} status={status} statusError={statusError} activity={activity} live={live} profile={profile}
+            profilesCount={profiles.length} me={person} go={go} onRefresh={loadStatus} onStatus={() => open('status')} onSubject={openSubject} />
         ) : !profile || creating ? (
           <NewProfile first={!profile} manage={manage} onCancel={profile ? () => setCreating(false) : undefined} onCreated={(p) => {
             switchProfile(p.id);

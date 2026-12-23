@@ -5,15 +5,15 @@ import { aiState } from '../../../../shared/activity.ts';
 import { api, type Activity, type Profile, type Recap, type Status, type StatusProblem, type UpdateStatus } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
-import { StatusText, TechDetails } from '../components/Status.tsx';
+import { Loading, StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SUPPORT_LINKS } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
 import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
 import {
-  aiLine, allGoodFacts, broken, failingSources, named, nowLines, RESTORE_GUIDE_URL, RESTORE_STEPS, sourcesLine, speedLine, type StatusLine,
-  stepsLeft, telegramLine,
+  aiLine, allGoodFacts, allPaused, broken, failingSources, named, nowLines, RESTORE_GUIDE_URL, RESTORE_STEPS, sourcesLine, speedLine,
+  type StatusLine, stepsLeft, telegramLine,
 } from '../lib/statusPage.ts';
 import { checkedText, type InstallView, updateView } from '../lib/updates.ts';
 import { OpenFolder } from '../settings/DesktopApp.tsx';
@@ -155,7 +155,8 @@ export function Problems({ problems, go }: { problems: StatusProblem[]; go: Go }
             {p.text}
             {p.action && (
               <>
-                {' '}<Button variant="secondary" onClick={() => go('settings', p.action!.section)}>{p.action.label}</Button>
+                {' '}<Button variant="secondary"
+                  onClick={() => go(p.action!.section === 'aggiornamenti' ? 'status' : 'settings', p.action!.section)}>{p.action.label}</Button>
               </>
             )}
             {p.detail && <TechDetails text={p.detail} />}
@@ -183,6 +184,9 @@ export function Support() {
 
 export function StatusView(props: {
   status?: Status;
+  /** Why the status didn't come, and asking for it again */
+  error: string | undefined;
+  onRetry: () => void;
   activity?: Activity;
   live: boolean;
   profile?: Profile;
@@ -196,7 +200,7 @@ export function StatusView(props: {
     const time = window.setInterval(() => tick((n) => n + 1), 30_000);
     return () => window.clearInterval(time);
   }, []);
-  if (!status) return <p className="empty">Caricamento…</p>;
+  if (!status) return <Loading error={props.error} onRetry={props.onRetry} />;
 
   const current = activity ?? status.activity;
   const { problems } = status;
@@ -240,10 +244,12 @@ export function StatusView(props: {
           </ul>
         </div>
       )}
-      {problems.length === 0 && blocking.length === 0 && ai !== 'down' && failingSources(status.sources).length === 0 && (
-        // The AI is a problem only after half an hour with postings waiting, a source after a day; until then their
-        // lines say it. As visible as a problem would be (#248): the answer most visits come for. Only the title is a
-        // live region: the facts line changes every 30 s («5 min fa», the AI at work) and would be read out each time
+      {problems.length === 0 && blocking.length === 0 && ai !== 'down' && failingSources(status.sources).length === 0
+        && allPaused(status.sources).length === 0 && (
+        // The AI is a problem only after half an hour with postings waiting, a source after a day, and a pause ends by
+        // itself: until then their lines say it. As visible as a problem would be (#248): the answer most visits come
+        // for. Only the title is a live region: the facts line changes every 30 s («5 min fa», the AI at work) and would
+        // be read out each time
         <div className="all-good">
           <p className="all-good-title" role="status"><span className="dot good" aria-hidden="true" /> Tutto funziona</p>
           {facts && <p className="small">{facts}</p>}
@@ -334,7 +340,8 @@ export function StatusView(props: {
         <div className="status-col">
           <div className="section">
             <h3>Telegram</h3>
-            {!broken(problems, 'telegram') && <Line line={telegram} go={go} />}
+            {/* Not «Collegato» under a problem that says it isn't; where the alerts still have to go is another matter */}
+            {!(broken(problems, 'telegram') && telegram.tone === 'good') && <Line line={telegram} go={go} />}
             {status.telegram.token && profile && notify && (notify.telegram ? (
               <>
                 <p className="small">

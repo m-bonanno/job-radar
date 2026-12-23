@@ -58,6 +58,7 @@ const someProfileNear = () => listProfiles().some((p) => provincesFor(p).length 
 export const cliclavoro: Source = {
   id: 'cliclavoro',
   enabled: () => cliclavoroEnabled() && someProfileNear(),
+  unused: () => (cliclavoroEnabled() ? 'Accesa, ma nessun profilo abita in Veneto o vicino' : undefined),
   // The job centres publish a few times a day: every 6 hours is enough
   pollMinutes: () => Math.max(config.pollMinutes, 360),
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),

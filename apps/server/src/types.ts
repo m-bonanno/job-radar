@@ -29,6 +29,8 @@ export interface Source {
   enabled(): boolean;
   /** A source that needs a key: whether it has one (switched off with its key, it is off, not «Manca la chiave») */
   hasKey?(): boolean;
+  /** Asked when it isn't `enabled`: why, for one that is switched on but has nobody to search for (Italian) */
+  unused?(): string | undefined;
   pollMinutes(): number;
   /** Send one OR-combined search per track instead of one per query (fewer requests) */
   combineQueries?: boolean;

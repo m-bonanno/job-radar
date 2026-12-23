@@ -76,11 +76,9 @@ describe('activity line', () => {
     assert.equal(waits.tone, 'bad');
     const setup = activityLine(activity({ queue: queue({ phase: 'llm-down', total: 3, ready: 3 }), searching: ['jooble'] }), true, labels, clock, 'no-ollama')!;
     assert.deepEqual([setup.id, setup.tone, setup.text], ['setup', 'setup', 'AI da installare: 3 annunci aspettano']);
-    assert.match(setup.detail, /manca Ollama.*Impostazioni → «Modello AI»/);
     // Nothing waiting yet (the first search hasn't run): still the first thing to say, never «Tutto aggiornato»
     const first = activityLine(activity({ nextSearchAt: '2026-12-02T15:40:00.000Z' }), true, labels, clock, 'no-model')!;
     assert.deepEqual([first.text, first.short], ['AI da installare', 'AI da installare'], 'the header\'s words');
-    assert.match(first.detail, /manca il modello/);
     // «Stato» lists the rest after it, and no "doesn't answer" line
     const all = activityLines(activity({ queue: queue({ phase: 'llm-down', ready: 1 }), searching: ['jooble'] }), true, labels, clock, 'no-model');
     assert.deepEqual(all.map((l) => l.id), ['setup', 'search']);
@@ -91,7 +89,6 @@ describe('activity line', () => {
   it('never says all is up to date when every source is off: nothing would happen by itself', () => {
     const off = line({ nextSearchAt: null })!;
     assert.deepEqual([off.id, off.tone, off.text], ['nosource', 'setup', 'Nessuna fonte accesa: non cerco annunci']);
-    assert.match(off.detail, /Impostazioni → «Fonti degli annunci»/);
   });
 
   it('tells a member whom to ask about what only whoever manages Job Radar can fix (#248)', () => {

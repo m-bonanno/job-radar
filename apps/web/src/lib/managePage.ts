@@ -5,7 +5,7 @@ import { aiState } from '../../../../shared/activity.ts';
 import type { Activity, Status } from '../api.ts';
 import { plural } from './format.ts';
 import { settingsIndex, type SectionId } from './sections.ts';
-import { failingSources } from './statusPage.ts';
+import { allPaused, failingSources, isOn, sourcesCount } from './statusPage.ts';
 
 export type Subject = 'stato' | SectionId;
 export interface SubjectEntry {
@@ -23,16 +23,17 @@ export function manageIndex(s: Status | undefined, activity: Activity | undefine
   const entries: SubjectEntry[] = [{ id: 'stato', label: 'Stato' }, ...settingsIndex(household, desktopApp)];
   if (!s) return entries;
   const ai = aiState((activity ?? s.activity).queue.phase, s.llm.healthy, s.llm.setup);
-  const on = s.sources.filter((x) => x.enabled);
   const failing = failingSources(s.sources).length;
+  const paused = allPaused(s.sources).length;
   const phone = desktopApp ? Boolean(s.desktop?.phone) : s.lanUrls.length > 0;
   const line: Partial<Record<Subject, SubjectEntry['line']>> = {
     stato: s.problems.length ? { tone: 'bad', text: plural(s.problems.length, 'problema', 'problemi') }
       : todo ? { tone: 'mid', text: plural(todo, 'cosa da completare', 'cose da completare') }
         : ai === 'down' ? { tone: 'bad', text: "L'AI non risponde" }
-          : failing ? { tone: 'bad', text: plural(failing, 'fonte non funziona', 'fonti non funzionano') } : { tone: 'good', text: 'Tutto funziona' },
+          : failing ? { tone: 'bad', text: plural(failing, 'fonte non funziona', 'fonti non funzionano') }
+            : paused ? { tone: 'mid', text: plural(paused, 'fonte in pausa', 'fonti in pausa') } : { tone: 'good', text: 'Tutto funziona' },
     fonti: failing ? { tone: 'bad', text: plural(failing, 'non funziona', 'non funzionano') }
-      : on.length ? { tone: 'good', text: `${plural(on.length, 'accesa', 'accese')} su ${s.sources.length}` } : { tone: 'mid', text: 'Nessuna accesa' },
+      : sourcesCount(s.sources) ?? { tone: 'mid', text: s.sources.some(isOn) ? '1 accesa, ma non cerca' : 'Nessuna accesa' },
     modello: ai === 'setup' ? { tone: 'mid', text: 'Da installare' } : ai === 'down' ? { tone: 'bad', text: 'Non risponde' } : { tone: 'good', text: 'Pronto' },
     'ai-internet': s.cloudAi.length ? { tone: 'good', text: `Per ${plural(s.cloudAi.length, 'profilo', 'profili')}` } : { tone: '', text: 'Non usata' },
     telegram: s.telegram.token ? { tone: 'good', text: 'Bot collegato' } : { tone: '', text: 'Non collegato' },

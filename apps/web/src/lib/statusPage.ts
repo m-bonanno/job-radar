@@ -1,6 +1,6 @@
 import { activityLines, aiState, type ActivityLine, type AiState } from '../../../../shared/activity.ts';
 import { isPrivateChat, UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
-import type { Activity, AiSetup, Profile, SourceStatus, Status, StatusProblem } from '../api.ts';
+import type { Activity, AiSetup, Profile, SourceHealth, SourceStatus, Status, StatusProblem } from '../api.ts';
 import { SOURCE_LABEL } from './constants.ts';
 import { clock, plural, timeAgo } from './format.ts';
 import type { SectionId, SectionTab } from './sections.ts';
@@ -54,16 +54,42 @@ export function nowLines(a: Activity, live: boolean, state: AiState, problems: r
 
 /** The sources on whose last search failed: not a problem yet for a day, but not all is well either */
 export const failingSources = (sources: readonly SourceStatus[]) => sources.filter((s) => s.enabled && s.health.state === 'failing');
+/** The sources on, when all of them are paused: nothing broke, but nothing is searched either */
+export const allPaused = (sources: readonly SourceStatus[]) => {
+  const on = sources.filter((s) => s.enabled);
+  return on.every((s) => s.health.state === 'paused') ? on : [];
+};
+
+/** Switched on, with somebody to search for or not */
+export const isOn = (s: Pick<SourceStatus, 'enabled' | 'health'>) => s.enabled || s.health.state === 'unused';
+
+/**
+ * «3 accese su 5, 1 in pausa»: how many sources are on and, in amber, what slows some down, unless `problems` name them
+ * all already; then it isn't green either. None that searches: null
+ */
+export function sourcesCount(sources: readonly SourceStatus[], problems: readonly StatusProblem[] = []): Pick<StatusLine, 'tone' | 'text'> | null {
+  if (!sources.some((s) => s.enabled)) return null;
+  const on = sources.filter(isOn);
+  const untold = (s: SourceStatus) => !named(problems, s.label);
+  const slow = (state: SourceHealth['state'], one: string, many: string) => {
+    const these = on.filter((s) => s.health.state === state);
+    return these.some(untold) ? [on.length === 1 ? one : plural(these.length, one, many)] : [];
+  };
+  const slowed = [...slow('paused', 'in pausa', 'in pausa'), ...slow('partial', 'funziona in parte', 'funzionano in parte')];
+  return {
+    tone: slowed.length ? 'mid' : on.every(untold) ? 'good' : '',
+    text: [`${plural(on.length, 'accesa', 'accese')} su ${sources.length}`, ...slowed].join(', '),
+  };
+}
 
 /** «Fonti» in «Stato»: one that doesn't work and isn't said above, else how many are on; none on is a step, said there */
 export function sourcesLine(sources: readonly SourceStatus[], problems: readonly StatusProblem[]): StatusLine | null {
-  const failing = failingSources(sources);
-  const untold = failing.map((s) => s.label).filter((label) => !named(problems, label));
+  const untold = failingSources(sources).map((s) => s.label).filter((label) => !named(problems, label));
   if (untold.length) {
     return { tone: 'bad', text: `${new Intl.ListFormat('it').format(untold)} non ${untold.length === 1 ? 'funziona' : 'funzionano'}.` };
   }
-  const on = sources.filter((s) => s.enabled).length;
-  return on ? { tone: failing.length ? '' : 'good', text: `${plural(on, 'accesa', 'accese')} su ${sources.length}.` } : null;
+  const count = sourcesCount(sources, problems);
+  return count && { ...count, text: `${count.text}.` };
 }
 
 /** The AI to install: what is missing, and the button to where it is done */
@@ -82,17 +108,20 @@ const STEP: Record<AiSetup, Pick<StatusLine, 'text' | 'action'>> = {
 /**
  * «Da completare» at the top of «Stato»: the steps still to take before Job Radar works, each with its button. Not
  * problems (nothing broke): the AI to install, and every source switched off (nothing is searched). `desktop`: the
- * desktop app, seen in its window or from another device (a short password is changed in its «Dal telefono»)
+ * desktop app, seen in its window or from another device (a short password is changed in its «Dal telefono»). `unused`:
+ * the source on with nobody to search for, said with its row's words when no other is on
  */
 export function steps(
   state: AiState, setup: AiSetup | null, sourcesOn: boolean, weakPassword = false, desktop: 'window' | 'elsewhere' | null = null,
+  unused?: Pick<SourceStatus, 'label' | 'health'>,
 ): StatusLine[] {
   const list: StatusLine[] = [];
   if (state === 'setup' && setup) list.push({ tone: 'mid', ...STEP[setup] });
   if (!sourcesOn) {
+    const why = unused ? `${unused.label} è ${unused.health.label.replace(/^./, (c) => c.toLowerCase())}` : 'Nessuna fonte di annunci è accesa';
     list.push({
-      tone: 'mid', text: 'Nessuna fonte di annunci è accesa, quindi Job Radar non cerca niente.',
-      action: { label: 'Accendi una fonte', tab: 'settings', section: 'fonti' },
+      tone: 'mid', text: `${why}, quindi Job Radar non cerca niente.`,
+      action: { label: unused ? 'Accendi un\'altra fonte' : 'Accendi una fonte', tab: 'settings', section: 'fonti' },
     });
   }
   // The desktop app changes it in Impostazioni → «Dal telefono» (#163), from its own window only
@@ -132,7 +161,8 @@ export function stepsLeft(
   s: Status, activity: Activity | undefined, desktop: 'window' | 'elsewhere' | null,
 ): { blocking: StatusLine[]; todo: StatusLine[] } {
   const ai = aiState((activity ?? s.activity).queue.phase, s.llm.healthy, s.llm.setup);
-  const blocking = steps(ai, s.llm.setup, s.sources.some((x) => x.enabled), s.weakPassword, desktop);
+  const unused = s.sources.find((x) => x.health.state === 'unused');
+  const blocking = steps(ai, s.llm.setup, s.sources.some((x) => x.enabled), s.weakPassword, desktop, unused);
   const newer = newerVersion(s.update);
   const update = newer && named(s.problems, newer) ? null : updateStep(newer);
   return { blocking, todo: update ? [...blocking, update] : blocking };

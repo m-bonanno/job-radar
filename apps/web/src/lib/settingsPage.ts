@@ -1,5 +1,6 @@
 import type { AppSettings, KeySearch, SettingSource, SourceStatus, TelegramChat } from '../api.ts';
 import { clock, plural, timeAgo } from './format.ts';
+import { isOn } from './statusPage.ts';
 
 // Impostazioni's words that need more than a label (#248): where a key is set, plain words first and the file's name
 // as an aside; what removing each key costs, asked before it goes; how each source is going (#311); the bot's name; who
@@ -109,21 +110,36 @@ function when(iso: string, now: number): string {
   return `il ${new Date(at).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })} alle ${clock(iso)}`;
 }
 
+/** "ogni 30 min", "ogni ora", "ogni 6 ore" (rounded up, as Adzuna's shortest interval is), "una volta al giorno" */
+export function every(minutes: number): string {
+  const h = Math.ceil(minutes / 60);
+  return minutes < 60 ? `ogni ${minutes} min` : h >= 24 ? 'una volta al giorno' : h === 1 ? 'ogni ora' : `ogni ${h} ore`;
+}
+
+/**
+ * A source as its row shows it: the settings (`on`, `noKey`) are known at once and the status a moment later, so until
+ * they agree it is the settings' word, never «Spenta» beside a switch just turned on
+ */
+export function asSwitched(s: SourceStatus, on: boolean, noKey: boolean): SourceStatus {
+  if (!noKey && on === isOn(s) && s.health.state !== 'nokey') return s;
+  return { ...s, health: { state: 'off', label: noKey ? 'Manca la chiave' : on ? 'Accesa' : 'Spenta', note: null } };
+}
+
 /**
  * Whether a source is worth keeping on (the postings it brought lately that fit, not how many it finds) and when it
- * searches. Switched off, only what it had brought. `note`: the words under it (sourceNote), whose times aren't said twice
- * (a pause's always say when it goes on)
+ * searches. Switched off, only what it had brought. `note`: the words under it (sourceNote), whose next search isn't said
+ * twice (a pause's always say when it goes on)
  */
-export function sourceFacts(s: Pick<SourceStatus, 'fitsWeek' | 'lastRunAt' | 'nextRunAt' | 'health'>, note = '', now = Date.now()): string {
+export function sourceFacts(
+  s: Pick<SourceStatus, 'fitsWeek' | 'lastRunAt' | 'nextRunAt' | 'pollMinutes' | 'health'>, note = '', now = Date.now(),
+): string {
+  const { state } = s.health;
   const fits = `${s.fitsWeek ? plural(s.fitsWeek, 'annuncio adatto', 'annunci adatti') : 'Nessun annuncio adatto'} negli ultimi 7 giorni`;
-  if (s.health.state === 'off' || s.health.state === 'nokey') return s.fitsWeek ? fits : '';
+  if (state === 'off' || state === 'unused' || state === 'nokey') return s.fitsWeek ? fits : '';
   if (!s.lastRunAt) return s.nextRunAt ? `Non ha ancora cercato: parte ${when(s.nextRunAt, now)}` : 'È la sua prima ricerca';
   const ago = timeAgo(s.lastRunAt, now);
-  const times = [
-    ...(/ultima ricerca/i.test(note) ? [] : [`ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}`]),
-    ...(!s.nextRunAt || s.health.state === 'paused' || note.includes(clock(s.nextRunAt)) ? [] : [`prossima ${when(s.nextRunAt, now)}`]),
-  ];
-  return [fits, times.join(', ')].filter(Boolean).join(' · ');
+  const next = !s.nextRunAt || state === 'paused' || note.includes(clock(s.nextRunAt)) ? '' : `, prossima ${when(s.nextRunAt, now)}`;
+  return `${fits} · ultima ricerca ${ago === 'ora' ? 'un momento fa' : ago}${next} (${every(s.pollMinutes)})`;
 }
 
 export interface SourceNote {

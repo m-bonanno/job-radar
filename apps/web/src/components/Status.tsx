@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { Button } from '@viraui/react';
 import { SEE_STATO } from '../../../../shared/activity.ts';
 import type { ActionMessage } from '../hooks/useAction.ts';
 import { TAB_LABEL } from '../lib/nav.ts';
@@ -29,6 +30,17 @@ export function StatusText({ msg, className }: { msg?: ActionMessage; className?
       </span>
       {msg?.detail && <TechDetails text={msg.detail} />}
     </>
+  );
+}
+
+/** In place of a page until its data comes: that it is loading, or why it didn't come and the way to ask again */
+export function Loading({ error, onRetry }: { error?: string; onRetry: () => void }) {
+  if (!error) return <p className="empty">Caricamento…</p>;
+  return (
+    <div className="banner" role="alert">
+      <span>{error}</span>
+      <Button variant="secondary" onClick={onRetry}>Riprova</Button>
+    </div>
   );
 }
 

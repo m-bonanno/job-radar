@@ -84,6 +84,22 @@ describe('source health, one result per search run', () => {
     assert.equal(alone?.telegram, true, 'no other source works: the alerts stopped');
   });
 
+  it('doesn\'t say there is nothing to do about a pause that Stato tells to fix: Jooble\'s, once it is a problem (#311)', () => {
+    db.recordSourceRun('jooble', { found: 5, fresh: 1, ok: true });
+    const note = (id: 'jooble' | 'linkedin', hours: number) => {
+      const now = Date.now() + hours * HOUR;
+      const paused = fake(id, now + 2 * HOUR);
+      return { note: sourceHealth(paused, row(id), { ...at, now }).note!, problem: sourceProblem(paused, row(id), now, true)?.text };
+    };
+    assert.match(note('jooble', 2).note, /Non serve fare niente\./);
+    const day = note('jooble', 26);
+    assert.match(day.problem!, /it\.jooble\.org\/api\/about/, 'a new key to ask for');
+    assert.match(day.note, /riprendo da solo .*\. Ultima ricerca riuscita 26 ore fa\.$/);
+    assert.doesNotMatch(day.note, /Non serve/);
+    // LinkedIn's ends by itself, however long
+    assert.match(note('linkedin', 26).note, /Non serve fare niente\./);
+  });
+
   it('uses the source\'s own words for its pause, and counts runs without postings only when they worked', () => {
     const adzuna = { ...fake('adzuna', Date.now() + HOUR), pauseNote: 'Finite le ricerche gratuite di oggi: riprendo domani.' };
     assert.equal(sourceHealth(adzuna, undefined, at).note, adzuna.pauseNote);

@@ -8,7 +8,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SOURCE_LABEL, skippedText } from '../lib/constants.ts';
-import { KEY_SAVED, KEYS_SAVED, REMOVE, sourceFacts, sourceNote } from '../lib/settingsPage.ts';
+import { asSwitched, every, KEY_SAVED, KEYS_SAVED, REMOVE, sourceFacts, sourceNote } from '../lib/settingsPage.ts';
 import { SecretField } from './SettingsView.tsx';
 
 /** Read out, not shown: the row itself says «Sta cercando…» */
@@ -27,7 +27,7 @@ async function searchNow(source?: SourceId): Promise<string | undefined> {
 const canSearch = (s: SourceStatus) => s.enabled && !s.running && s.health.state !== 'paused';
 
 const STATE_DOT: Record<SourceHealth['state'], string> = {
-  off: '', nokey: '', searching: 'busy', paused: 'mid', partial: 'mid', failing: 'bad', ok: 'good',
+  off: '', unused: '', nokey: '', searching: 'busy', paused: 'mid', partial: 'mid', failing: 'bad', ok: 'good',
 };
 
 /**
@@ -53,8 +53,9 @@ function SourceItem({ s, what, caution, more, moreLabel, on, putKey, keySearch, 
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
-  const note = sourceNote(s, keySearch);
-  const facts = sourceFacts(s, note?.text);
+  const shown = asSwitched(s, on, Boolean(putKey));
+  const note = sourceNote(shown, keySearch);
+  const facts = sourceFacts(shown, note?.text);
   const control = putKey ? (
     <Button size="s" variant="secondary" aria-label={`${putKey} di ${s.label}`} onClick={() => {
       setOpen(true);
@@ -72,7 +73,7 @@ function SourceItem({ s, what, caution, more, moreLabel, on, putKey, keySearch, 
       <div className="source-top">
         <div className="source-name">
           <h3>{s.label}</h3>
-          <Text size="s" id={`${id}-state`}><span className={`dot ${STATE_DOT[s.health.state]}`} aria-hidden="true" /> {s.health.label}</Text>
+          <Text size="s" id={`${id}-state`}><span className={`dot ${STATE_DOT[shown.health.state]}`} aria-hidden="true" /> {shown.health.label}</Text>
         </div>
         {!caution && control}
       </div>
@@ -140,9 +141,6 @@ function CompanyPagesOnly(props: { on: boolean; onSwitch: (on: boolean) => Promi
   );
 }
 
-/** "ogni ora", "ogni 6 ore", "una volta al giorno" */
-const everyText = (h: number) => (h >= 24 ? 'una volta al giorno' : h === 1 ? 'ogni ora' : `ogni ${h} ore`);
-
 /**
  * How often to search on Adzuna: from the shortest interval its free limit allows (computed from the
  * number of searches) to once a day. At the minimum nothing is stored, so it follows the searches.
@@ -170,7 +168,7 @@ function AdzunaFrequency({ minHours, everyHours, onSave }: { minHours: number; e
       return 'Salvato.';
     }), 700);
   };
-  const value = `${everyText(hours)}${hours <= min && min < 24 ? ' (il più spesso possibile)' : ''}`;
+  const value = `${every(hours * 60)}${hours <= min && min < 24 ? ' (il più spesso possibile)' : ''}`;
   // The label names the slider; the value it shows is the slider's own (aria-valuetext), so the name stays the same
   return (
     <div className="field">

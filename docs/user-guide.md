@@ -634,7 +634,8 @@ posting is listed and sent once).
 ## Behind the gear: Impostazioni and Stato
 
 **Impostazioni** opens on the list of its subjects, each with how it is going in a few words: «Fonti degli annunci ·
-2 accese su 5», green for what works, amber for what is still to do («Modello AI · Da installare»), red for what fails.
+2 accese su 5», green for what works, amber for what is still to do («Modello AI · Da installare») or held up («2 accese
+su 5, 1 in pausa»), red for what fails.
 On a wide screen the list stays at the left and the chosen subject is at its right, Stato to begin with; on a phone the
 subject takes the list's place, with «Impostazioni» at the top to go back. Each subject has an address of its own
 (`#impostazioni/fonti`). After Stato (further down) they are: Modello AI (download and choose the AI model, and «Confronto
@@ -676,12 +677,14 @@ while; an error stays until the next try. On a phone the small links («Cambia �
 
 **Impostazioni → «Fonti degli annunci»** has a row for each source, the ones that need no key first: its name and how it
 is going («Attiva», «Sta cercando…», «In pausa», «Funziona in parte», «Non funziona», «Spenta», «Manca la chiave»), its
-switch, what it is, how many fitting postings it brought in the last 7 days, its last and next search, and, when
-something is wrong, what happened, with the error as it came under «Dettagli tecnici». The rest is in a part that opens:
+switch, what it is, how many fitting postings it brought in the last 7 days, its last and next search and how often it
+searches («ogni 4 ore»), and, when something is wrong, what happened, with the error as it came under «Dettagli
+tecnici». The rest is in a part that opens:
 how it works, its key, its options («Solo annunci dalle pagine delle aziende» for freehire, how often to search for
 Adzuna). A source without its key has a button in place of the switch, «Metti la chiave»: it opens that part at the
 field. Switching a source off keeps its key, one in the `.env` file too. ClicLavoro Veneto searches only for profiles
-living in or near Veneto. LinkedIn's risk is in an amber box, before its switch. «Cerca ora» searches on one source,
+living in or near Veneto: switched on with none there, it says so («Accesa, ma nessun profilo abita in Veneto o
+vicino»). LinkedIn's risk is in an amber box, before its switch. «Cerca ora» searches on one source,
 «Cerca su tutte» on every one switched on; a source searched a moment ago or paused isn't searched again, and the page
 says when it can be.
 
@@ -709,9 +712,10 @@ under it, the list of profiles under the list. Whoever manages Job Radar is told
 profile passes 80% of its limit and when it reaches it (once a month each), and when DeepSeek's credit is low.
 
 **Stato** shows everything: what is wrong («Cosa non funziona»: each problem in plain words, with a button to where
-it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», and the error as it came folded under «Dettagli
-tecnici»), what is still to do («Da completare»), what is happening now, the sources in a line («2 accese su 5», or
-which one doesn't work; «Vedi le fonti» opens them), today and the last 7 days, the AI (with its speed: over a minute a
+it is fixed, «Apri le fonti», «Apri Modello AI», «Apri Telegram», «Come aggiornare», and the error as it came folded
+under «Dettagli tecnici»), what is still to do («Da completare»), what is happening now, the sources in a line («2
+accese su 5», in amber with «1 in pausa» or «1 funziona in parte», or which one doesn't work; «Vedi le fonti» opens
+them), today and the last 7 days, the AI (with its speed: over a minute a
 posting it reads «Lento: circa 75 secondi per annuncio.» with «Prova un modello più leggero»), Telegram, the backups
 («Ultima copia: oggi alle 3:00 · 7 copie, nella cartella dei dati (data/backups)», how to go back to one in a few
 words, deleting `job-radar.db-wal` and `job-radar.db-shm` too, with the link to the guide, and in the desktop app
@@ -719,10 +723,12 @@ words, deleting `job-radar.db-wal` and `job-radar.db-shm` too, with the link to 
 limits. Each problem is said once: what the box at the top says isn't there again further down. A source that stopped
 working is in that box after a day; until then the sources' line says it. When nothing is wrong or still to do, a green
 box says «Tutto funziona», with the last search, the AI and the
-alerts in a few words («Ultima ricerca 5 min fa · AI pronta · avvisi attivi»). «Da completare» holds
+alerts in a few words («Ultima ricerca 5 min fa · AI pronta · avvisi attivi»); not while every source switched on is
+paused. When the page can't know how things are going it says why, with «Riprova». «Da completare» holds
 the steps that are not breakdowns, each with its button: the AI still to install (Ollama never answered here, or
 there is no model to evaluate with: «Installa l'AI», «Scarica il modello»; nothing is told on Telegram) and every
-source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»);
+source switched off («Accendi una fonte»: nothing is searched meanwhile, so Stato never says «Tutto funziona»; with only
+ClicLavoro Veneto on and no profile near, the step says that, «Accendi un'altra fonte»);
 a password for the other devices (`UI_PASSWORD`) shorter than 10 characters, which is changed in the `.env`
 file, so that step has no button (in the desktop app's window «Cambiala» goes to Dal telefono; from another device
 the step says to change it on the computer); and a newer Job Radar («È uscita la versione…», «Come aggiornare» goes
@@ -745,7 +751,7 @@ release notes) and says how to update: with Docker «Come aggiornare» and the c
 how far it is, «Scarico la nuova versione…», and loads again by itself; if it can't, it says why and links the
 download page); else the guide ([Install → Updating](install.md#updating)) or the download page. On Mondays the technical warnings chat («Avvisi tecnici») hears of it too, once; without that chat, the
 weekly summary gets one line saying the page Stato tells whoever installed Job Radar how to update it. After a month
-without updating, it becomes a problem in «Cosa non funziona».
+without updating, it becomes a problem in «Cosa non funziona», with the same button.
 
 **Stato → «Sostieni Job Radar»**, at the end of the page: Job Radar is free; its links to GitHub Sponsors and
 Ko-fi open in the browser.
