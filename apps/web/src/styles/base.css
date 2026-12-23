@@ -49,10 +49,9 @@ textarea { resize: vertical; width: 100%; }
 .dot.good { background: var(--good); }
 .dot.mid { background: var(--amber); }
 .dot.bad { background: var(--bad); }
-
-.status-text { font-size: var(--fs-sm); color: var(--muted); }
-.status-text.bad { color: var(--bad); }
-.status-text.ok { color: var(--good); }
+.dot.busy { background: var(--accent); }
+.dot.pulse { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

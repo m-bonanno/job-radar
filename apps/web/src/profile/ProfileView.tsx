@@ -636,7 +636,7 @@ export function ProfileView(props: {
         </div>
       )}
       {rows.includes('edits') && problems.length > 0 && <p className="hint bad" id={ids.saveWhy}>{problems.join(' ')}</p>}
-      <StatusText msg={news} className={`savebar-news${!dirty && flash && news?.text === flash ? ' saved' : ''}`} />
+      <StatusText msg={news} size="m" saved={!dirty && Boolean(flash) && news?.text === flash} />
       {rows.includes('send-best') && (
         <div className="savebar-ask">
           <p>

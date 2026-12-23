@@ -93,7 +93,6 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .status-icon.is-todo { color: var(--amber-text); }
 .status-icon.is-bad { color: var(--header-bad); }
 .status-ring { position: absolute; inset: 50% auto auto 50%; inline-size: 28px; translate: -50% -50%; }
-@keyframes pulse { 50% { opacity: 0.25; } }
 
 .banner {
   display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap;
@@ -137,10 +136,6 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .bell-foot p { margin: 0; }
 /* 72px: the panel's sides and the screen's */
 .popover-body:is(.updates, .doing) { width: min(340px, calc(100vw - 72px)); }
-.updates-panel { display: grid; gap: var(--s2); }
-.updates-panel > p { margin: 0; }
-/* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
-.updates-panel > .status-text:empty { position: absolute; }
 
 /* A theme in the account menu: its page and its colour */
 .theme-dot {

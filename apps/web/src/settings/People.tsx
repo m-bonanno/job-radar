@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, Stack, Text, Textfield } from '@viraui/react';
 import { api, type Household, type Person, type PersonDetail, type UserRole } from '../api.ts';
 import { Choice } from '../components/Choice.tsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { Group, Hint, Item, Row, Section } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { focusLost } from '../lib/a11y.ts';
 import { ownerOfProfile, ROLE_LABEL } from '../lib/auth.ts';
 import { ownerChangeWarning, ownerSaved } from '../lib/cloudAi.ts';
@@ -15,64 +16,55 @@ import { HouseholdSwitch } from './DesktopApp.tsx';
 const ROLES: UserRole[] = ['member', 'admin'];
 
 /**
- * One person: what they may do, a forgotten PIN taken away, and «Togli». Each row has its own message, next to its
+ * One person: what they may do, a forgotten PIN taken away, and «Togli». Each row has its own message, under its
  * buttons (#248). Asked first, with what it costs: a PIN taken away, the person removed, someone made to manage
- * Job Radar; «Annulla» gives the focus back to what asked. A person removed takes the row away: the section says it
- * (`onRemoved`), before the list is reloaded
+ * Job Radar. A person removed takes the row away: the section says it (`onRemoved`), before the list is reloaded
  */
 export function PersonRow({ p, me, reload, onRemoved }: {
   p: Person; me: Person; reload: () => Promise<void>; onRemoved?: (text: string) => void;
 }) {
   const action = useAction(8000);
   const [ask, setAsk] = useState<'pin' | 'remove' | 'promote'>();
+  const row = useRef<HTMLButtonElement>(null);
   const mine = p.id === me.id;
-  const roleSelect = useReturnFocus(ask === 'promote');
-  const pin = useReturnFocus(ask === 'pin');
-  const togli = useReturnFocus(ask === 'remove');
   const change = (fn: () => Promise<unknown>, done: string, gone = false) => void action.run(async () => {
-    setAsk(undefined);
     await fn();
     if (gone) onRemoved?.(done);
     await reload();
     return gone ? undefined : done;
-  });
-  const confirm = (text: string, label: string, onYes: () => void) => (
-    <span className="add-row confirm">
-      <span>{text}</span>
-      <Button variant="destructive" disabled={action.busy} onClick={onYes}>{label}</Button>
-      <Button variant="flat" autoFocus disabled={action.busy} onClick={() => setAsk(undefined)}>Annulla</Button>
-    </span>
+  }).then(() => setAsk(undefined));
+  const question = (what: typeof ask, words: { title: string; text: string; confirm: string; tone?: 'primary' }, onConfirm: () => void) => (
+    <ConfirmDialog {...words} open={ask === what} cancel="Annulla" back={row} onCancel={() => setAsk(undefined)} onConfirm={onConfirm} />
   );
   return (
-    <li className="person-row">
-      <strong>{p.name}{mine && ' (tu)'}</strong>
-      {/* Not one's own: an admin who made themself a member would lose Impostazioni at once */}
-      <Choice ref={roleSelect} aria-label={`Cosa può fare ${p.name}`} value={ask === 'promote' ? 'admin' : p.role} disabled={action.busy || mine}
-        onChange={(role) => {
-          if (role === 'admin') setAsk('promote');
-          else change(() => api.updateUser(p.id, { role }), `Salvato: ${p.name} usa Job Radar, senza Impostazioni né Stato.`);
-        }}
-        options={ROLES.map((r) => [r, ROLE_LABEL[r]])} minWidth="14rem" />
-      <span className="hint">{p.hasPin ? 'con PIN' : 'senza PIN'}</span>
-      {p.hasPin && !mine && ask !== 'pin' && (
-        <Button variant="flat" ref={pin} disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</Button>
-      )}
-      {!mine && ask !== 'remove' && (
-        <Button variant="flat" ref={togli} disabled={action.busy} onClick={() => setAsk('remove')}>Togli</Button>
-      )}
-      {ask === 'promote' && confirm(promoteText(p.name), 'Sì, cambia', () => change(
-        () => api.updateUser(p.id, { role: 'admin' }), `Salvato: ora anche ${p.name} gestisce Job Radar.`,
-      ))}
-      {ask === 'pin' && confirm(
-        `Senza PIN chiunque usi questo computer può entrare come ${p.name}, finché non ne sceglie uno nuovo.`, 'Sì, togli il PIN',
-        () => change(() => api.updateUser(p.id, { clearPin: true }),
-          `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «PIN», sotto il suo nome in alto.`),
-      )}
-      {ask === 'remove' && confirm(removePersonText(p.name), `Sì, togli ${p.name}`, () => change(
-        () => api.removeUser(p.id), `${p.name} non può più entrare.`, true,
-      ))}
+    <Stack rowGap="s" render={<li />}>
+      <Item actions={(
+        <>
+          {p.hasPin && !mine && <Button size="s" variant="secondary" disabled={action.busy} onClick={() => setAsk('pin')}>Togli il PIN</Button>}
+          {!mine && <Button size="s" variant="secondary" disabled={action.busy} onClick={() => setAsk('remove')}>Togli</Button>}
+          {/* Not one's own: an admin who made themself a member would lose Impostazioni at once */}
+          <Choice ref={row} aria-label={`Cosa può fare ${p.name}`} value={ask === 'promote' ? 'admin' : p.role} disabled={action.busy || mine}
+            onChange={(role) => {
+              if (role === 'admin') setAsk('promote');
+              else change(() => api.updateUser(p.id, { role }), `Salvato: ${p.name} usa Job Radar, senza Impostazioni né Stato.`);
+            }}
+            options={ROLES.map((r) => [r, ROLE_LABEL[r]])} minWidth="14rem" />
+        </>
+      )}>
+        <Text weight="semibold">{p.name}{mine && ' (tu)'}</Text>
+        <Hint>{p.hasPin ? 'Con PIN' : 'Senza PIN'}</Hint>
+      </Item>
       <StatusText msg={action.msg} />
-    </li>
+      {question('promote', { title: `Far gestire Job Radar a ${p.name}?`, text: promoteText(p.name), confirm: 'Sì, cambia', tone: 'primary' },
+        () => change(() => api.updateUser(p.id, { role: 'admin' }), `Salvato: ora anche ${p.name} gestisce Job Radar.`))}
+      {question('pin', {
+        title: `Togliere il PIN di ${p.name}?`,
+        text: `Senza PIN chiunque usi questo computer può entrare come ${p.name}, finché non ne sceglie uno nuovo.`, confirm: 'Sì, togli il PIN',
+      }, () => change(() => api.updateUser(p.id, { clearPin: true }),
+        `PIN di ${p.name} tolto: entra con il solo nome e può sceglierne uno nuovo da «PIN», sotto il suo nome in alto.`))}
+      {question('remove', { title: `Togliere ${p.name}?`, text: removePersonText(p.name), confirm: `Sì, togli ${p.name}` },
+        () => change(() => api.removeUser(p.id), `${p.name} non può più entrare.`, true))}
+    </Stack>
   );
 }
 
@@ -81,26 +73,25 @@ function OwnerRow({ pr, people, reload }: { pr: Household['profiles'][number]; p
   const action = useAction(8000);
   const [moving, setMoving] = useState<string>();
   const give = (to: string) => void action.run(async () => {
-    setMoving(undefined);
     const { aiOff } = await api.setOwner(pr.id, to || null);
     await reload();
     return ownerSaved(pr.name, aiOff);
-  });
+  }).then(() => setMoving(undefined));
   return (
-    <li className="person-row">
-      <span>{pr.name}</span>
-      <Choice aria-label={`Di chi è il profilo ${pr.name}`} value={moving ?? ownerOfProfile(people, pr.id)} disabled={action.busy}
-        onChange={(to) => (pr.cloud ? setMoving(to) : give(to))} minWidth="14rem"
-        options={[['', 'Nessuno (lo vede chi gestisce Job Radar)'], ...people.map((p) => [p.id, p.name] as const)]} />
-      {moving !== undefined && pr.cloud && (
-        <span className="add-row confirm">
-          <span>{ownerChangeWarning(pr.name, pr.cloud)}</span>
-          <Button variant="destructive" disabled={action.busy} onClick={() => give(moving)}>Sì, cambia</Button>
-          <Button variant="flat" autoFocus onClick={() => setMoving(undefined)}>Annulla</Button>
-        </span>
-      )}
+    <Stack rowGap="s" render={<li />}>
+      <Item actions={(
+        <Choice aria-label={`Di chi è il profilo ${pr.name}`} value={moving ?? ownerOfProfile(people, pr.id)} disabled={action.busy}
+          onChange={(to) => (pr.cloud ? setMoving(to) : give(to))} minWidth="14rem"
+          options={[['', 'Nessuno (lo vede chi gestisce Job Radar)'], ...people.map((p) => [p.id, p.name] as const)]} />
+      )}>
+        <Text>{pr.name}</Text>
+      </Item>
       <StatusText msg={action.msg} />
-    </li>
+      {pr.cloud && (
+        <ConfirmDialog open={moving !== undefined} title={`Cambiare la persona del profilo ${pr.name}?`} text={ownerChangeWarning(pr.name, pr.cloud)}
+          confirm="Sì, cambia" cancel="Annulla" onCancel={() => setMoving(undefined)} onConfirm={() => give(moving!)} />
+      )}
+    </Stack>
   );
 }
 
@@ -133,47 +124,45 @@ export function People({ me, desktop = false }: { me: Person; desktop?: boolean 
   }, []);
 
   return (
-    <div className="section" id="persone">
-      <h2 ref={heading} tabIndex={-1}>Persone</h2>
-      <p className="hint">
-        Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN, e vede solo i
-        propri profili; chi gestisce Job Radar vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la
-        password{desktop ? ' scelta in «Dal telefono»' : ' di casa (UI_PASSWORD nel file .env)'} più il PIN. Il tuo ruolo lo
-        può cambiare solo un&apos;altra persona che gestisce Job Radar.
-      </p>
+    <Section id="persone" title="Persone" titleRef={heading} hint={<>
+      Chi può entrare in Job Radar. Ogni persona entra con il proprio nome e, se lo sceglie, un PIN, e vede solo i
+      propri profili; chi gestisce Job Radar vede anche Impostazioni e Stato. Dagli altri dispositivi si entra con la
+      password{desktop ? ' scelta in «Dal telefono»' : ' di casa (UI_PASSWORD nel file .env)'} più il PIN. Il tuo ruolo lo
+      può cambiare solo un&apos;altra persona che gestisce Job Radar.
+    </>}>
       <StatusText msg={load.msg} />
       <StatusText msg={removed.msg} />
       {people && (
-        <ul className="people-list">
+        <Stack rowGap="m" hPadding={[0, 0]} render={<ul />}>
           {people.map((p) => <PersonRow key={p.id} p={p} me={me} reload={reload} onRemoved={onRemoved} />)}
-        </ul>
+        </Stack>
       )}
 
-      <form className="add-row" onSubmit={(e) => {
-        e.preventDefault();
-        void add.run(async () => {
-          await api.addUser({ name, role });
-          setName('');
-          await reload();
-          return 'Fatto: ora può entrare scegliendo il suo nome.';
-        });
-      }}>
-        <label className="sr-only" htmlFor={nameId}>Nome della persona</label>
-        <div className="grow"><Textfield id={nameId} value={name} onValueChange={setName} placeholder="Nome" required /></div>
-        <Choice aria-label="Cosa può fare" value={role} onChange={setRole} options={ROLES.map((r) => [r, ROLE_LABEL[r]])} minWidth="14rem" />
-        <Button type="submit" variant="secondary" disabled={add.busy}>Aggiungi</Button>
-      </form>
-      <StatusText msg={add.msg} />
+      <Stack rowGap="s">
+        <Row render={<form onSubmit={(e) => {
+          e.preventDefault();
+          void add.run(async () => {
+            await api.addUser({ name, role });
+            setName('');
+            await reload();
+            return 'Fatto: ora può entrare scegliendo il suo nome.';
+          });
+        }} />}>
+          <Textfield aria-label="Nome della persona" value={name} onValueChange={setName} placeholder="Nome" required />
+          <Choice aria-label="Cosa può fare" value={role} onChange={setRole} options={ROLES.map((r) => [r, ROLE_LABEL[r]])} minWidth="14rem" />
+          <Button type="submit" variant="secondary" disabled={add.busy}>Aggiungi</Button>
+        </Row>
+        <StatusText msg={add.msg} />
+      </Stack>
 
       {people && profiles.length > 0 && (
-        <div className="field">
-          <span>Di chi è ogni profilo</span>
-          <ul className="people-list">
+        <Group label="Di chi è ogni profilo">
+          <Stack rowGap="m" hPadding={[0, 0]} render={<ul />}>
             {profiles.map((pr) => <OwnerRow key={pr.id} pr={pr} people={people} reload={reload} />)}
-          </ul>
-        </div>
+          </Stack>
+        </Group>
       )}
       {desktop && <HouseholdSwitch on />}
-    </div>
+    </Section>
   );
 }

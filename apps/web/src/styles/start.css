@@ -47,7 +47,6 @@ section.getting-started {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
 }
 .sign-in-card h2 { margin: 0; font-size: var(--fs-xl); }
-.sign-in-card .status-text { margin: 0; }
 .people-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 
 @media (max-width: 47.5em) {

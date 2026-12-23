@@ -33,6 +33,7 @@ export const restartDay = (iso: string): string =>
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
 /** "1 annuncio" / "3 annunci" */
+export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The text up to about `max` characters, cut at a word and ended with "…" when longer */

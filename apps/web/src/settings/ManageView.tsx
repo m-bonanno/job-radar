@@ -47,7 +47,7 @@ export function ManageView({ tab, subject, status, statusError, activity, live, 
 
   return (
     <PageIndex label={TAB_LABEL.settings} hrefOf={(id) => (id === 'stato' ? hashOf('status') : subjectHash(id))} entries={entries}
-      shown={shown} wide={wide} known={Boolean(status)} onOpen={(id) => (id === 'stato' ? onStatus() : onSubject(id))}>
+      shown={shown} wide={wide} known={Boolean(status)} maxWidth="760px" onOpen={(id) => (id === 'stato' ? onStatus() : onSubject(id))}>
       {shown && (shown === 'stato'
         ? <StatusView status={status} error={statusError} onRetry={onRefresh} activity={activity} live={live} profile={profile}
           profilesCount={profilesCount} go={go} />

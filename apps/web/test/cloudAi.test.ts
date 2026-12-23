@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  balanceLine, cloudWhere, dollars, estimateNote, grantSaved, householdRemoveText, keyError, keyText, limitField, limitLine, limitNote,
+  balanceLine, cloudWhere, dollars, estimateNote, grantSaved, householdRemoveAsk, keyError, keyText, limitField, limitLine, limitNote,
   modelName, modelOptions, namesText, ownerChangeWarning, ownerSaved, PROVIDER_CHOICE, typedLimit, usageLine,
 } from '../src/lib/cloudAi.ts';
 
@@ -83,10 +83,10 @@ describe('the household\'s key, as Impostazioni says it', () => {
   });
 
   it('asks before removing it, naming the profiles that go back to the AI on this computer', () => {
-    assert.equal(householdRemoveText([], 'anthropic'), 'Togliere la chiave di casa per Claude? Viene cancellata da questo computer.');
-    assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /^Togliere la chiave di casa per DeepSeek\?/);
-    assert.match(householdRemoveText(['Alex Prova'], 'deepseek'), /e il profilo Alex Prova torna all'AI di questo computer\.$/);
-    assert.match(householdRemoveText(['Alex Prova', 'Bea Prova'], 'anthropic'), /e i profili Alex Prova e Bea Prova tornano all'AI/);
+    assert.deepEqual(householdRemoveAsk([], 'anthropic'), { title: 'Togliere la chiave di casa per Claude?', text: 'Viene cancellata da questo computer.' });
+    assert.equal(householdRemoveAsk(['Alex Prova'], 'deepseek').title, 'Togliere la chiave di casa per DeepSeek?');
+    assert.match(householdRemoveAsk(['Alex Prova'], 'deepseek').text, /e il profilo Alex Prova torna all'AI di questo computer\.$/);
+    assert.match(householdRemoveAsk(['Alex Prova', 'Bea Prova'], 'anthropic').text, /e i profili Alex Prova e Bea Prova tornano all'AI/);
   });
 
   it('warns before a profile changes hands, by whose key it uses (Persone)', () => {

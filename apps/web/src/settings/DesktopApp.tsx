@@ -1,15 +1,18 @@
 import { useEffect, useId, useState } from 'react';
-import { Button, Switch, Textfield } from '@viraui/react';
+import { Button, Stack, Textfield, Title } from '@viraui/react';
 import { UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import { api, type DesktopApp, type DesktopFolder } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { PageLink } from '../components/PageLink.tsx';
+import { Hint, Row, Section } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { Toggle } from '../components/Toggle.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { backIn } from '../lib/auth.ts';
 import { useDirty } from '../lib/dirty.ts';
 import type { Go } from '../lib/sections.ts';
 import { CLOSE_PHONE } from '../lib/settingsPage.ts';
+import { FORM_WIDTH } from './SecretField.tsx';
 
 /**
  * The desktop app's own settings (#163), in its window only: whether it starts with the computer, and how to stop it.
@@ -26,14 +29,13 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
   const quit = useAction();
   const [asking, setAsking] = useState(false);
   return (
-    <div className="section" id="app">
-      <h2>App sul computer</h2>
-      <p className="hint">
-        Chiudere la finestra non spegne Job Radar: resta acceso, cerca annunci e manda gli avvisi. Per riaprire la
-        finestra, apri Job Radar come ogni programma.
-      </p>
-      <div className="field">
-        <Switch size="m" label="Avvia con il computer" checked={on === true} disabled={on === null || autostart.busy}
+    <Section id="app" title="App sul computer" hint={<>
+      Chiudere la finestra non spegne Job Radar: resta acceso, cerca annunci e manda gli avvisi. Per riaprire la
+      finestra, apri Job Radar come ogni programma.
+    </>}>
+      <Stack rowGap="s">
+        <Toggle label="Avvia con il computer" checked={on === true} disabled={on === null || autostart.busy}
+          description="Parte da solo quando accendi il computer, senza aprire la finestra: così cerca annunci anche se non lo apri."
           onCheckedChange={(want) => {
             setOn(want);
             void autostart.run(async () => {
@@ -46,36 +48,29 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
               return want ? 'Job Radar partirà con il computer.' : 'Job Radar non partirà più con il computer.';
             });
           }} />
-        <small className="hint">
-          Parte da solo quando accendi il computer, senza aprire la finestra: così cerca annunci anche se non lo apri.
-        </small>
         <StatusText msg={autostart.msg} />
-      </div>
-      <div className="field">
-        <span>Cartella dei dati</span>
-        <small className="hint">
+      </Stack>
+      <Stack rowGap="m">
+        <Title size="6" render={<h3 />}>Cartella dei dati</Title>
+        <Hint>
           Qui ci sono i CV, i profili, gli annunci con le loro copie di sicurezza e il file .env delle impostazioni
-          avanzate (un'altra porta, il controllo degli aggiornamenti): aprilo con un editor di testo come il Blocco
+          avanzate (un&apos;altra porta, il controllo degli aggiornamenti): aprilo con un editor di testo come il Blocco
           note, spiega ogni riga.
-        </small>
+        </Hint>
         <OpenFolder folder="data" />
         {/* The copies are looked after in Stato, with how to go back to one (#248) */}
-        <small className="hint">
+        <Hint>
           Le copie di sicurezza sono in Stato
           {props.go ? (
             <>: <PageLink tab="status" section="copie" go={props.go}>Apri le copie di sicurezza</PageLink>.</>
           ) : '.'}
-        </small>
-      </div>
-      <div className="field">
-        <div>
-          <Button variant="secondary" disabled={quit.busy} onClick={() => setAsking(true)}>
-            Spegni Job Radar
-          </Button>
-        </div>
-        <small className="hint">Come «Esci» nel menu della sua icona.</small>
+        </Hint>
+      </Stack>
+      <Stack rowGap="s">
+        <Row><Button variant="secondary" disabled={quit.busy} onClick={() => setAsking(true)}>Spegni Job Radar</Button></Row>
+        <Hint>Come «Esci» nel menu della sua icona.</Hint>
         <StatusText msg={quit.msg} />
-      </div>
+      </Stack>
       <ConfirmDialog
         open={asking}
         title="Spegnere Job Radar?"
@@ -89,7 +84,7 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
             return 'Job Radar si sta spegnendo…';
           });
         }} />
-    </div>
+    </Section>
   );
 }
 
@@ -105,8 +100,7 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
   // Closing it is asked first: the phone can't come in again until it is opened here (#248)
   const [closing, setClosing] = useState(false);
   const change = useAction();
-  const fieldId = useId();
-  useDirty(fieldId, password !== '');
+  useDirty(useId(), password !== '');
   const send = (on: boolean, chosen?: string) => void change.run(async () => {
     await api.desktopPhone(on, chosen);
     setPassword('');
@@ -114,31 +108,22 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
   });
   const long = password.length >= UI_PASSWORD_MIN;
   return (
-    <div className="stack">
-      <div className="field">
-        <label htmlFor={fieldId}>{phone ? 'Nuova password per il telefono' : 'Password per il telefono'}</label>
-        <div className="add-row">
-          <div className="grow">
-            <Textfield id={fieldId} type={shown ? 'text' : 'password'} value={password} maxLength={200} autoComplete="new-password"
-              spellCheck={false} aria-describedby={`${fieldId}-hint`} onValueChange={setPassword} />
-          </div>
-          <Button variant="flat" aria-pressed={shown} onClick={() => setShown((s) => !s)}>
-            {shown ? 'Nascondi' : 'Mostra'}
-          </Button>
-        </div>
-        <small className="hint" id={`${fieldId}-hint`}>
-          Almeno {UI_PASSWORD_MIN} caratteri: il telefono la chiede la prima volta (il nome utente non conta).
-          {!phone && phonePassword && ' Lasciala vuota per tenere quella scelta l\'altra volta.'}
-        </small>
-      </div>
-      <div className="add-row">
+    <Stack rowGap="m" maxWidth={FORM_WIDTH}>
+      <Textfield label={phone ? 'Nuova password per il telefono' : 'Password per il telefono'} type={shown ? 'text' : 'password'}
+        value={password} maxLength={200} autoComplete="new-password" spellCheck={false} onValueChange={setPassword} fullWidth
+        description={`Almeno ${UI_PASSWORD_MIN} caratteri: il telefono la chiede la prima volta (il nome utente non conta).${
+          !phone && phonePassword ? " Lasciala vuota per tenere quella scelta l'altra volta." : ''}`}
+        endAddon={(
+          <Button type="button" size="s" variant="flat" aria-pressed={shown} onClick={() => setShown((s) => !s)}>{shown ? 'Nascondi' : 'Mostra'}</Button>
+        )} />
+      <Row>
         {phone ? (
           <>
             <Button variant="secondary" disabled={change.busy || !long} onClick={() => send(true, password)}>
               Cambia la password
             </Button>
             <Button variant="flat" disabled={change.busy} onClick={() => setClosing(true)}>
-              Chiudi l'accesso dal telefono
+              Chiudi l&apos;accesso dal telefono
             </Button>
           </>
         ) : (
@@ -147,8 +132,8 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
             Apri al telefono
           </Button>
         )}
-      </div>
-      <small className="hint">Job Radar si riavvia per qualche secondo.</small>
+      </Row>
+      <Hint>Job Radar si riavvia per qualche secondo.</Hint>
       <StatusText msg={change.msg} />
       <ConfirmDialog {...CLOSE_PHONE} open={closing}
         onCancel={() => setClosing(false)}
@@ -156,7 +141,7 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
           setClosing(false);
           send(false);
         }} />
-    </div>
+    </Stack>
   );
 }
 
@@ -181,33 +166,27 @@ export function HouseholdSwitch(props: { on: boolean }) {
   const msg = waiting === 'stuck' ? { ok: false, text: 'Job Radar non è tornato: chiudilo e riaprilo.' } : change.msg;
   if (!props.on) {
     return (
-      <div className="stack">
-        <p className="hint">
+      <>
+        <Hint>
           Se Job Radar cerca lavoro per più persone di casa, ognuna entra con il proprio nome e, se lo sceglie, un PIN,
           e vede solo i propri profili.
-        </p>
-        <p className="hint">
+        </Hint>
+        <Hint>
           Chi lo accende entra per primo, da questo computer: gestisce Job Radar, e i profili che ci sono già diventano
           suoi. Le altre persone si aggiungono poi qui.
-        </p>
-        <div className="add-row">
-          <Button variant="secondary" disabled={busy} onClick={() => send(true)}>
-            Accendi «Più persone in casa»
-          </Button>
-        </div>
-        <small className="hint">Job Radar si riavvia per qualche secondo.</small>
-        <StatusText msg={msg} />
-      </div>
+        </Hint>
+        <Stack rowGap="s">
+          <Row><Button variant="secondary" disabled={busy} onClick={() => send(true)}>Accendi «Più persone in casa»</Button></Row>
+          <Hint>Job Radar si riavvia per qualche secondo.</Hint>
+          <StatusText msg={msg} />
+        </Stack>
+      </>
     );
   }
   return (
-    <div className="field">
-      <div>
-        <Button variant="flat" disabled={busy} onClick={() => setAsking(true)}>
-          Torna a una persona sola
-        </Button>
-      </div>
-      <small className="hint">Si entra di nuovo senza nome né PIN. Le persone restano qui, per la prossima volta.</small>
+    <Stack rowGap="s">
+      <Row><Button variant="secondary" disabled={busy} onClick={() => setAsking(true)}>Torna a una persona sola</Button></Row>
+      <Hint>Si entra di nuovo senza nome né PIN. Le persone restano qui, per la prossima volta.</Hint>
       <StatusText msg={msg} />
       <ConfirmDialog
         open={asking}
@@ -219,7 +198,7 @@ export function HouseholdSwitch(props: { on: boolean }) {
           setAsking(false);
           send(false);
         }} />
-    </div>
+    </Stack>
   );
 }
 
@@ -232,7 +211,7 @@ const FOLDER_LABEL: Record<DesktopFolder, string> = {
 export function OpenFolder(props: { folder: DesktopFolder }) {
   const open = useAction(4000);
   return (
-    <div className="add-row">
+    <Row columnGap="m">
       <Button variant="secondary" disabled={open.busy}
         onClick={() => void open.run(async () => {
           await api.openDesktopFolder(props.folder);
@@ -240,6 +219,6 @@ export function OpenFolder(props: { folder: DesktopFolder }) {
         {FOLDER_LABEL[props.folder]}
       </Button>
       <StatusText msg={open.msg} />
-    </div>
+    </Row>
   );
 }

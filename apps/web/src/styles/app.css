@@ -41,13 +41,6 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 
 /* The themes (components/ThemeField): each option a sample over its name, all of it to click. The page's own rules draw
    the sample, at half their size */
-.theme-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: var(--s3); }
-.theme-option {
-  position: relative; display: grid; grid-template-rows: 1fr auto; gap: var(--s2); padding: var(--s2);
-  border: 1px solid var(--control-border); border-radius: var(--radius-md);
-}
-.theme-option:has([data-checked]) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.theme-option label::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
 .theme-sample {
   zoom: 0.5; isolation: isolate; display: grid; align-content: start; gap: var(--s4); padding-bottom: var(--s5); overflow: hidden;
   border-radius: var(--radius-md); background: var(--bg); color: var(--text);
@@ -76,13 +69,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
   display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
 }
-/* Sections other places link to (go(tab, section)): a little room above them, on top of html's
-   scroll-padding for the sticky header (base.css) */
-.section[id] { scroll-margin-top: var(--s1); }
-/* One title for every card of a page (#161): an h2 in Profilo and Impostazioni, an h3 in Stato (under the page's h2,
-   for screen readers only). The notices above them («Da completare», «Cosa non funziona») keep a smaller coloured
-   title */
-.section h2, .status .section h3 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+/* One title for every card of a page (#161) */
+.section h2 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
 /* Title + its hint read as one block */
@@ -176,7 +164,6 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 /* ---- small screens ---- */
 @media (max-width: 47.5em) {
   .section { padding: var(--s4); }
-  .section[id] { scroll-margin-top: var(--s4); }
 }
 
 /* Windows' high contrast (forced colours) drops backgrounds and shadows: the status dots keep a mark of their own */
@@ -188,4 +175,4 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 :is(.place, .suggestion, .reason-chip) { corner-shape: round; }
 /* ViraUI's corner on the app's own boxes (a rounder curve where the browser knows it) */
 :is(.card, .section, .detail-box, .banner, .page-note, .add-job,
-  .sign-in-card, .toast, .savebar, .problems, .steps, .all-good) { corner-shape: var(--corner-shape); }
+  .sign-in-card, .toast, .savebar) { corner-shape: var(--corner-shape); }

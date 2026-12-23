@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { Button, Text } from '@viraui/react';
 import { Folded } from './Folded.tsx';
 import { PageLink } from './PageLink.tsx';
+import { Item, Notice } from './Section.tsx';
 import { SEE_STATO } from '../../../../shared/activity.ts';
 import type { ActionMessage } from '../hooks/useAction.ts';
 import { TAB_LABEL } from '../lib/nav.ts';
@@ -24,12 +25,22 @@ function SeeStato({ text }: { text: string }) {
  * Live region for the result of an action (always rendered so screen readers announce changes). A failure's error as
  * it came (Telegram's answer, the AI's) stays folded under «Dettagli tecnici», for whoever reports it.
  */
-export function StatusText({ msg, className }: { msg?: ActionMessage; className?: string }) {
+export function StatusText({ msg, heard = false, size = 's', saved = false }: {
+  msg?: ActionMessage;
+  /** Only for screen readers: what it says is on screen already */
+  heard?: boolean;
+  size?: 's' | 'm';
+  /** What a whole page was waiting for: in green, with its tick */
+  saved?: boolean;
+}) {
+  const color = msg?.ok === false ? 'var(--bad)' : saved ? 'var(--good)' : undefined;
   return (
     <>
-      <span role="status" className={`status-text ${msg?.ok === false ? 'bad' : ''} ${className ?? ''}`}>
+      <Text role="status" className={heard ? 'status-text heard' : 'status-text'} size={size} color={color} tone={color ? undefined : 'muted'}
+        weight={saved ? 'semibold' : undefined}>
+        {saved && <span aria-hidden="true">✓ </span>}
         {msg?.text.endsWith(SEE_STATO) ? <SeeStato text={msg.text} /> : msg?.text}
-      </span>
+      </Text>
       {msg?.detail && <TechDetails text={msg.detail} />}
     </>
   );
@@ -39,10 +50,9 @@ export function StatusText({ msg, className }: { msg?: ActionMessage; className?
 export function Loading({ error, onRetry }: { error?: string; onRetry: () => void }) {
   if (!error) return <p className="empty">Caricamento…</p>;
   return (
-    <div className="banner" role="alert">
-      <span>{error}</span>
-      <Button variant="secondary" onClick={onRetry}>Riprova</Button>
-    </div>
+    <Notice tone="bad" role="alert">
+      <Item actions={<Button variant="secondary" onClick={onRetry}>Riprova</Button>}><Text>{error}</Text></Item>
+    </Notice>
   );
 }
 

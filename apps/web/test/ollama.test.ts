@@ -12,7 +12,7 @@ register('./tsx-loader.ts', import.meta.url);
 
 async function guide(os: ModelsState['os'], more: Partial<Pick<ModelsState, 'answered' | 'download'>> = {}) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { OllamaGuide } = await import('../src/status/ModelSettings.tsx');
   const state = { os, answered: false, download: null, ...more };
   return load(renderToStaticMarkup(createElement(OllamaGuide, { state, retry: () => undefined, cancel: () => undefined, busy: false })));
@@ -67,13 +67,13 @@ describe('the guide on the page', () => {
     assert.equal(link.length, 1);
     assert.equal(link.attr('target'), '_blank');
     assert.equal(link.attr('rel'), 'noreferrer');
-    assert.match($('.status-text.bad').text(), /Ollama non risponde/);
+    assert.match($.text(), /Ollama non risponde/);
   });
 
   it('ends with «Riprova», and gives the Linux command to copy', async () => {
     const $ = await guide('linux');
-    assert.equal($('.install-command code').first().text(), OLLAMA_LINUX_INSTALL);
-    assert.match($('.install-command button').first().text(), /Copia/);
+    assert.equal($('ol code').first().text(), OLLAMA_LINUX_INSTALL);
+    assert.match($('ol button').first().text(), /Copia/);
     assert.match($('ol li').last().text(), /premi «Riprova», poi scarica il modello consigliato/);
     assert.equal($('button[data-variant]').last().text(), 'Riprova');
     assert.equal($('a').length, 0);
@@ -81,7 +81,7 @@ describe('the guide on the page', () => {
 
   it('leads with opening Ollama once it answered here before, the install steps folded away', async () => {
     const $ = await guide('windows', { answered: true });
-    assert.match($('p.hint').text(), /installato ma ora non risponde/);
+    assert.match($.text(), /installato ma ora non risponde/);
     assert.match($('ol').first().text(), /menu Start/);
     assert.match(folded($, 'Non è più installato?').panel.find('ol').text(), /OllamaSetup\.exe/);
   });

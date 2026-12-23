@@ -129,7 +129,7 @@ describe('the AI\'s speed in Stato (#248)', () => {
 describe('«Cosa non funziona» (#160)', () => {
   it('says each problem in plain words, with the button to where it is fixed and the error folded', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { Problems } = await import('../src/status/StatusView.tsx');
     const $ = load(renderToStaticMarkup(createElement(Problems, {
       go: () => undefined,
@@ -257,14 +257,14 @@ describe('each problem once in Stato (#311)', () => {
   for (const [name, s, said, well, notify] of states) {
     it(name, async () => {
       const { createElement } = await import('react');
-      const { renderToStaticMarkup } = await import('react-dom/server');
+      const { renderToStaticMarkup } = await import('./markup.ts');
       const { StatusView } = await import('../src/status/StatusView.tsx');
       const $ = load(renderToStaticMarkup(createElement(StatusView, {
         status: s, error: undefined, onRetry: () => undefined, activity: s.activity, live: true, profilesCount: 1, go: () => undefined,
         profile: { ...profile(), notify: { ...profile().notify, ...notify } } as unknown as Profile,
       })));
-      for (const [words, times] of said) assert.equal(($('.status').text().match(words) ?? []).length, times, String(words));
-      assert.equal($('.all-good').length, well ? 1 : 0, '«Tutto funziona»');
+      for (const [words, times] of said) assert.equal(($.text().match(words) ?? []).length, times, String(words));
+      assert.equal($('h3:contains("Tutto funziona")').length, well ? 1 : 0, '«Tutto funziona»');
       assert.ok($('button').is((_, b) => /^(Vedi le fonti|Apri le fonti|Accendi una fonte|Accendi un'altra fonte)$/.test($(b).text())), 'the way to the sources');
       assert.equal($('#ai').length, 1, '«controlla in Stato» lands on it');
     });
@@ -274,14 +274,14 @@ describe('each problem once in Stato (#311)', () => {
 describe('Stato while the server doesn\'t say how things are going (#311)', () => {
   it('says why, with the way to ask again; until then that it is loading', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { StatusView } = await import('../src/status/StatusView.tsx');
     const page = (error?: string) => load(renderToStaticMarkup(createElement(StatusView, {
       error, onRetry: () => undefined, live: true, profilesCount: 1, go: () => undefined,
     })));
     assert.equal(page()('body').text(), 'Caricamento…');
     const failed = page('Job Radar non risponde.');
-    assert.equal(failed('[role=alert] span').first().text(), 'Job Radar non risponde.');
+    assert.equal(failed('[role=alert]').text().replace('Riprova', ''), 'Job Radar non risponde.');
     assert.equal(failed('[role=alert] button').text(), 'Riprova');
   });
 });

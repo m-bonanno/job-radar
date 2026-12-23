@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@viraui/react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Chip, Stack, Surface, Text, Title } from '@viraui/react';
 import { api, type ModelChoice, type ModelsState } from '../api.ts';
-import { CopyButton } from '../components/CopyButton.tsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { DownloadBar } from '../components/DownloadBar.tsx';
 import { Folded } from '../components/Folded.tsx';
+import { Hint, Item, Row, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { Command, Steps } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { type DownloadSample, downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
 import { type InstallStep, OLLAMA_DOWNLOAD, ollamaSteps, openStep, retryMessage } from '../lib/ollama.ts';
@@ -12,27 +14,15 @@ import { type InstallStep, OLLAMA_DOWNLOAD, ollamaSteps, openStep, retryMessage 
 const gb = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GB`;
 
 /** A step's words, with the link to Ollama's download page or the command to copy */
-function StepText({ step }: { step: InstallStep }) {
-  return (
-    <>
-      {step.text}
-      {step.link && <> <a href={OLLAMA_DOWNLOAD} target="_blank" rel="noreferrer">ollama.com/download</a></>}
-      {step.command && (
-        <span className="install-command">
-          <code>{step.command}</code>
-          <CopyButton text={step.command} variant="flat" />
-        </span>
-      )}
-    </>
-  );
-}
-
-const installList = (os: ModelsState['os'], last: string) => (
-  <ol className="install-steps">
-    {ollamaSteps(os).map((step) => <li key={step.text}><StepText step={step} /></li>)}
-    <li>{last}</li>
-  </ol>
+const stepText = (step: InstallStep) => (
+  <>
+    {step.text}
+    {step.link && <> <a href={OLLAMA_DOWNLOAD} target="_blank" rel="noreferrer">ollama.com/download</a></>}
+    {step.command && <Command text={step.command} />}
+  </>
 );
+
+const installList = (os: ModelsState['os'], last: string) => <Steps steps={[...ollamaSteps(os).map(stepText), last]} />;
 
 /**
  * Ollama doesn't answer, on the computer Job Radar runs on: how to open it when it answered here before, else how to
@@ -43,36 +33,33 @@ export function OllamaGuide(props: {
 }) {
   const { os, answered, download } = props.state;
   return (
-    <div className="stack">
-      <p className="status-text bad">Ollama non risponde.</p>
+    <Stack rowGap="m">
+      <Words color="var(--bad)">Ollama non risponde.</Words>
       {answered ? (
         <>
-          <p className="hint">
+          <Hint>
             Job Radar usa Ollama per far girare l'AI su questo computer. Ollama è installato ma ora non risponde: forse è
             chiuso.
-          </p>
-          <ol className="install-steps">
-            <li><StepText step={openStep(os)} /></li>
-            <li>Torna qui e premi «Riprova».</li>
-          </ol>
+          </Hint>
+          <Steps steps={[stepText(openStep(os)), 'Torna qui e premi «Riprova».']} />
           <Folded title="Non è più installato?">{installList(os, 'Torna qui e premi «Riprova».')}</Folded>
         </>
       ) : (
         <>
-          <p className="hint">
+          <Hint>
             Job Radar usa Ollama per far girare l'AI su questo computer: è gratuito, e il CV non esce da qui. Se Ollama è
             già installato, aprilo e premi «Riprova». Altrimenti:
-          </p>
+          </Hint>
           {installList(os, 'Torna qui e premi «Riprova», poi scarica il modello consigliato.')}
         </>
       )}
-      <div className="model-actions">
+      <Row>
         <Button variant="secondary" disabled={props.busy} onClick={props.retry}>Riprova</Button>
         {download && !download.error && (
           <Button variant="flat" disabled={props.busy} onClick={props.cancel}>Annulla il download</Button>
         )}
-      </div>
-    </div>
+      </Row>
+    </Stack>
   );
 }
 
@@ -166,14 +153,14 @@ export function ModelSettings() {
     return said.text;
   });
 
-  if (error) return <p className="status-text bad">{error}</p>;
-  if (!state) return <p className="muted small">Caricamento…</p>;
+  if (error) return <Words color="var(--bad)">{error}</Words>;
+  if (!state) return <Hint>Caricamento…</Hint>;
   if (state.off) {
     return (
-      <div className="stack">
+      <>
         <OllamaGuide state={state} retry={retry} cancel={() => act(api.cancelDownload)} busy={action.busy} />
         <StatusText msg={action.msg} />
-      </div>
+      </>
     );
   }
   const dl = state.download;
@@ -187,67 +174,63 @@ export function ModelSettings() {
     const inUse = ai ? m.id === state.current : m.installed;
     const thisDl = dl?.id === m.id ? dl : null;
     const { name, detail } = modelName(m.label);
+    const running = thisDl && !thisDl.error;
+    const actions = m.installed ? (
+      <>
+        {ai && !inUse && (
+          <Button size="s" variant="secondary" disabled={action.busy}
+            onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`, m.id)}>Usa questo</Button>
+        )}
+        {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
+        {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (
+          <Button size="s" variant="secondary" disabled={action.busy} aria-label={`Togli: ${name}`} onClick={() => setRemoving(m.id)}>Togli</Button>
+        )}
+      </>
+    ) : running ? (
+      <Button size="s" variant="secondary" disabled={action.busy} onClick={() => act(api.cancelDownload, undefined, m.id)}>
+        Annulla il download
+      </Button>
+    ) : (
+      <Button size={first ? undefined : 's'} variant={first ? 'primary' : 'secondary'} disabled={action.busy || Boolean(downloading)}
+        onClick={() => act(() => api.downloadModel(m.id), undefined, m.id)}>
+        {thisDl?.error ? 'Riprova' : first ? `Scarica il consigliato · ${gb(m.sizeGb)}` : 'Scarica'}
+      </Button>
+    );
     return (
-      <li key={m.id} className={inUse ? 'in-use' : first ? 'first' : ''}>
-        <div className="model-info">
-          <div>
-            <strong>{name}</strong>
-            {detail && <span className="muted small model-detail">{detail}</span>}
-            {inUse && <span className="model-tag">in uso</span>}
-          </div>
-          <p className="muted small">{m.description} {gb(m.sizeGb)}.</p>
-          {thisDl && !thisDl.error && (
+      <Stack key={m.id} rowGap="m"
+        render={<Surface border="all" radius="m" color={inUse ? 'primary' : undefined} hPadding="m" vPadding="m" render={<li />} />}>
+        <Item actions={actions}>
+          <Row>
+            <Text weight="semibold">{name}</Text>
+            {detail && <Text size="s" tone="muted">{detail}</Text>}
+            {inUse && <Chip variant="primary">in uso</Chip>}
+          </Row>
+          <Hint>{m.description} {gb(m.sizeGb)}.</Hint>
+        </Item>
+        {running && (
+          <>
             <DownloadBar label={`Download di ${m.label}`} percent={(thisDl.received / thisDl.total) * 100}
               text={[`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`, timeLeftText(thisDl.received, thisDl.total, speed)]
                 .filter(Boolean).join(' · ')} />
-          )}
-          {thisDl && !thisDl.error && (
-            <p className="hint">Puoi andare avanti: il download continua da solo, anche chiudendo questa pagina.</p>
-          )}
-          {thisDl?.error && <p className="status-text bad">{thisDl.error}</p>}
-        </div>
-        <div className="model-actions">
-          {m.installed ? (
-            <>
-              {ai && !inUse && (
-                <Button variant="secondary" disabled={action.busy}
-                  onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`, m.id)}>Usa questo</Button>
-              )}
-              {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
-              {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (removing === m.id ? (
-                <span className="add-row confirm">
-                  <span>Togliere {name}? Il file si cancella da questo computer: per usarlo di nuovo va riscaricato, {gb(m.sizeGb)}.</span>
-                  <Button variant="destructive" disabled={action.busy} onClick={() => {
-                    setRemoving(undefined);
-                    void act(() => api.removeModel(m.id), `Modello tolto: ${gb(m.sizeGb)} liberati.`, m.id);
-                  }}>Sì, togli il modello</Button>
-                  <Button variant="flat" autoFocus onClick={() => setRemoving(undefined)}>Annulla</Button>
-                </span>
-              ) : (
-                <Button variant="flat" disabled={action.busy} onClick={() => setRemoving(m.id)}>Togli</Button>
-              ))}
-            </>
-          ) : thisDl && !thisDl.error ? (
-            <Button variant="flat" disabled={action.busy} onClick={() => act(api.cancelDownload, undefined, m.id)}>
-              Annulla il download
-            </Button>
-          ) : (
-            <Button variant={first ? 'primary' : 'secondary'} disabled={action.busy || Boolean(downloading)}
-              onClick={() => act(() => api.downloadModel(m.id), undefined, m.id)}>
-              {thisDl?.error ? 'Riprova' : first ? `Scarica il consigliato · ${gb(m.sizeGb)}` : 'Scarica'}
-            </Button>
-          )}
-        </div>
+            <Hint>Puoi andare avanti: il download continua da solo, anche chiudendo questa pagina.</Hint>
+          </>
+        )}
+        {thisDl?.error && <Words color="var(--bad)">{thisDl.error}</Words>}
         <StatusText msg={target === m.id ? action.msg : undefined} />
-      </li>
+        <ConfirmDialog open={removing === m.id} title={`Togliere ${name}?`}
+          text={`Il file si cancella da questo computer: per usarlo di nuovo va riscaricato, ${gb(m.sizeGb)}.`}
+          confirm="Sì, togli il modello" cancel="Annulla" onCancel={() => setRemoving(undefined)}
+          onConfirm={() => void act(() => api.removeModel(m.id), `Modello tolto: ${gb(m.sizeGb)} liberati.`, m.id).then(() => setRemoving(undefined))} />
+      </Stack>
     );
   };
+  const list = (rows: ReactNode) => <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>{rows}</Stack>;
 
   const comparer = state.comparer && (
-    <>
-      <h3 className="model-subhead">Per confrontare gli annunci</h3>
-      <ul className="model-list">{row(state.comparer, false)}</ul>
-    </>
+    <Stack rowGap="m">
+      <Title size="6" render={<h3 />}>Per confrontare gli annunci</Title>
+      {list(row(state.comparer, false))}
+    </Stack>
   );
   // Nothing downloaded yet: one clear first step, the rest folded (open while one of them downloads)
   const first = firstModel(state.models);
@@ -255,34 +238,34 @@ export function ModelSettings() {
   const otherDownloading = Boolean(first && dl && dl.id !== first.id);
 
   return (
-    <div className="stack">
-      <p className="hint">
+    <>
+      <Hint>
         L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}. Se ogni annuncio
         richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.
         {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
-      </p>
+      </Hint>
       {state.current === null && !first && (
-        <p className="status-text bad">Nessun modello scelto: premi «Usa questo» su uno dei tuoi.</p>
+        <Words color="var(--bad)">Nessun modello scelto: premi «Usa questo» su uno dei tuoi.</Words>
       )}
-      {finished && <p className="status-text ok" role="status">{finished}</p>}
+      {finished && <Words color="var(--good)" role="status">{finished}</Words>}
       {first ? (
         <>
-          <ul className="model-list">{row(first, true, true)}</ul>
-          <p className="hint">
+          {list(row(first, true, true))}
+          <Hint>
             Non sai quale scegliere? Scarica questo; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».
-          </p>
+          </Hint>
           <Folded title="Altri modelli" open={otherDownloading}>
-            <ul className="model-list">{others.map((m) => row(m, true))}</ul>
+            {list(others.map((m) => row(m, true)))}
             {comparer}
           </Folded>
         </>
       ) : (
         <>
-          <ul className="model-list">{state.models.map((m) => row(m, true))}</ul>
+          {list(state.models.map((m) => row(m, true)))}
           {comparer}
         </>
       )}
       <StatusText msg={target === undefined ? action.msg : undefined} />
-    </div>
+    </>
   );
 }
