@@ -39,9 +39,11 @@ x-llm: &llm
   # Nothing that needs privileges: no Linux capabilities, no privilege escalation
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
-  # -ngl 99: every layer on the GPU. --sleep-idle-seconds: frees the GPU memory after 5 idle minutes; the
+  # How much of the model goes on the graphics card is decided by llama.cpp when it loads it, from the memory that is
+  # free then (its --fit): all of it when there is room, else the rest stays in the computer's memory. --fit-target: the
+  # MiB left free on the card. --sleep-idle-seconds: frees the GPU memory after 5 idle minutes; the
   # model reloads on the next request. No built-in chat page, no slot monitor, no cross-site requests.
-  command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", -ngl, "99", -c, "8192", -np, "1", --jinja,
+  command: [--host, 127.0.0.1, --port, "${LLM_PORT:-8080}", --fit-target, "512", -c, "8192", -np, "1", --jinja,
             --sleep-idle-seconds, "300", --no-webui, --no-slots, --cors-origins, "http://127.0.0.1:${PORT:-4317}", --no-cors-credentials]
   # A quarter of the processor's priority (1024 is the default): when the AI runs on the processor, the
   # app and the rest of the computer stay responsive
@@ -89,7 +91,7 @@ services:
   # The local AI: llama.cpp in router mode over the models folder, restarted when the app adds or
   # removes a model. One of three variants, by graphics card (only one at a time: same port):
   #   --profile llm         NVIDIA (CUDA; needs the NVIDIA Container Toolkit)
-  #   --profile llm-vulkan  AMD or Intel (Vulkan)
+  #   --profile llm-vulkan  AMD or Intel (Vulkan; on the processor when it finds no card)
   #   --profile llm-cpu     no graphics card (slower: prefer the "Leggero" model)
   llm:
     <<: *llm
