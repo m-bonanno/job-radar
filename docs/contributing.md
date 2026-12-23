@@ -52,10 +52,13 @@ already says.
 ## Releases
 
 The maintainer makes them by hand (#143): Actions → Release → «Run workflow» on `main`. semantic-release reads the
-commits since the last one (`fix` → patch, `feat` → minor), creates the tag and the GitHub release, publishes the
-Docker image and attaches the desktop installers. The app shows the latest tag as its version.
+commits since the last one (`fix` → patch, `feat` → minor), creates the tag and a draft GitHub release. The same run
+publishes the Docker image, attaches the desktop installers and, once they are there, publishes the release. The app
+shows the latest tag as its version.
 
-- If one system's installer fails, run its job again: they are attached once more.
+- If one system's installer fails, the release comes out without it: run its job again to add it.
+- If the run stops before the installers are attached, the release stays a draft, which only maintainers see: run the
+  failed jobs again.
 - The installers are signed with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets;
   the public half is in `apps/desktop/src-tauri/tauri.conf.json`.
 - `main` takes only pull requests whose checks pass and that the maintainer approved (#146). The maintainer's own,

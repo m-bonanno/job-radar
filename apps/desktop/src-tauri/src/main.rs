@@ -539,8 +539,7 @@ async fn download_and_install(app: &AppHandle, server: &Server) -> Result<bool, 
     let updater = app.updater().map_err(|e| e.to_string())?;
     let update = match updater.check().await {
         Ok(Some(update)) => update,
-        // No newer version, no release file yet, or no package for this system in it: a release's packages are
-        // attached some minutes after it is out
+        // No newer version, or a release without a package for this system: one whose build failed is added later
         Ok(None) | Err(Not::ReleaseNotFound | Not::TargetNotFound(_) | Not::TargetsNotFound(_)) => return Ok(false),
         Err(e) => return Err(e.to_string()),
     };

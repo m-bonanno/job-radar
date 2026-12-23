@@ -6,6 +6,7 @@ name: Desktop app
 # - for each release (release.yml calls it with the new tag): the installers are attached to the GitHub release, named
 #   for the system they are for, with latest.json: what «Aggiorna ora» in the app downloads, each package signed with
 #   the project's key (the TAURI_SIGNING_PRIVATE_KEY secret and its password; the public key is in tauri.conf.json).
+#   Only then is the release published: until its files are there, people find the previous one.
 #   By hand with a release's tag, its installers are built and attached again.
 on:
   pull_request:
@@ -179,10 +180,13 @@ jobs:
             echo "::warning::Not signed, so «Aggiorna ora» won't install them:$unsigned (is the TAURI_SIGNING_PRIVATE_KEY secret set?)"
           fi
       # Only the repository's owner adds files to a release (#146), as only they make one
-      - name: Attach
+      - name: Attach, then publish
         if: inputs.tag && github.triggering_actor == github.repository_owner
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" out/* --clobber --repo "$REPO"
+        run: |
+          gh release upload "$TAG" out/* --clobber --repo "$REPO"
+          # semantic-release made it a draft (draftRelease in .releaserc.json); nothing changes on one already published
+          gh release edit "$TAG" --draft=false --repo "$REPO"
