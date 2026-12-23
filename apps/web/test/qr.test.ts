@@ -43,12 +43,14 @@ describe('the QR code of the Telegram link', () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { TelegramLink } = await import('../src/profile/TelegramLink.tsx');
-    const $ = load(renderToStaticMarkup(createElement(TelegramLink, { url: LINK, after: 'qui compare «Collegato».' })));
+    const render = (light?: boolean) => load(renderToStaticMarkup(createElement(TelegramLink, { url: LINK, after: 'qui compare «Collegato».', light })));
+    const $ = render();
     const svg = $('svg.qr');
     assert.equal(svg.attr('role'), 'img');
     assert.ok(svg.attr('aria-label'));
     assert.equal(svg.find('rect').attr('fill'), '#fff', 'white around it in the dark theme too');
     assert.equal($('a[data-variant=primary]').attr('href'), LINK);
+    assert.equal(render(true)('a[data-variant=secondary]').attr('href'), LINK, 'not the strong one where the step is done (#315)');
     assert.ok($('button').map((_, b) => $(b).text()).get().some((t) => t.includes('Copia il link')));
     assert.match($.text(), /fotocamera/);
     assert.match($.text(), /vale un'ora e si usa una volta\. Appena premi «Avvia», qui compare «Collegato»\./);

@@ -53,6 +53,11 @@
       forced-color-adjust: none; --panel: Canvas; --base-1: Canvas; --control-border: CanvasText;
       --global-primary: Highlight; --on-accent: HighlightText;
     }
+    /* Of a progress bar only what is drawn: its words are text like the rest */
+    [class*='viraui__linear-progress-module__Track'] {
+      forced-color-adjust: none; outline: 1px solid CanvasText;
+      --vui-linear-progress-track-background: Canvas; --vui-linear-progress-indicator-color: Highlight;
+    }
   }
 
   /* ---- where this app's buttons sit ---- */
@@ -90,7 +95,15 @@
   .posting-title { scroll-margin-block: calc(var(--pinned) + var(--s4)) var(--s8); }
   .posting-title:focus-visible { outline-offset: 4px; }
   .key-facts > * { min-inline-size: 0; }
-  .people-pick .person { inline-size: 100%; justify-content: flex-start; }
+  /* A long name goes on under itself */
+  .people-pick .person {
+    inline-size: 100%; min-inline-size: 0; block-size: auto; justify-content: flex-start; text-align: start; white-space: normal;
+  }
+  /* «Primi passi»: the bar as wide as its row, the count in the page's letters; over the list, the title that opens the
+     steps is as wide as its words */
+  .fs-head > [class*='viraui__linear-progress'] { flex: 1; }
+  .fs-head output { font-family: inherit; }
+  .gs-title { inline-size: auto; margin-inline-start: calc(-1 * var(--space-s)); }
   .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
   /* Impostazioni → Fonti: the switches keep their size, with a finger's room around them */
   .source-item [role='switch'] { overflow: visible; }
@@ -100,7 +113,7 @@
   :is(.section-head, .source-foot) > [data-variant='flat'] { margin-inline: auto calc(-1 * var(--vui-button-padding-inline)); }
   .section-head > [data-variant='flat'] { margin-block: -8px; }
   .source-more { inline-size: auto; margin-inline-start: calc(-1 * var(--space-s)); }
-  @media (pointer: coarse) { .source-more { min-block-size: 44px; } }
+  @media (pointer: coarse) { :is(.source-more, .gs-title) { min-block-size: 44px; } }
   /* Windows' high contrast: a button that can't be pressed says so («Cerca ora» of a paused source) */
   @media (forced-colors: active) { [class*='viraui__button'][aria-disabled='true'] { color: GrayText; border-color: GrayText; } }
   :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }
@@ -122,6 +135,8 @@
     /* «Annulla le modifiche» and «Salva» in one row at 320px too: the bar covers less of the page */
     .savebar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s3); }
   }
+  /* The box over the list once only optional steps are left: the step's button under the title and «Nascondi» (start.css) */
+  @media (max-width: 520px) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }
   /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
   @media (max-width: 360px) { .masthead-title { font-size: 1.3rem; } }
 }

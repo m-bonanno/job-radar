@@ -159,6 +159,7 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .disclosure[open] > summary { margin-bottom: var(--s3); }
 /* Optional parts folded inside a section («Altre opzioni», «Altri modelli») */
 .more-options > summary { cursor: pointer; font-weight: var(--fw-semibold); }
+@media (pointer: coarse) { .more-options > summary { padding-block: 10px; } }
 .more-options > .stack { margin-top: var(--s3); }
 details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 
@@ -236,8 +237,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 @media (max-width: 760px) {
   /* A link on its own (not inside a sentence) is a button for a finger too (#166, #248): «Perché?», «Chiudi», «Altri
      suggerimenti», «Togli il voto», «Correggi il punto di casa», «Mostra altre zone», «+ Escludi una zona», a key's
-     «Cambia» */
-  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line) > button.link {
+     «Cambia», «Nascondi» */
+  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line, .gs-row) > button.link {
     min-height: 44px;
   }
   .section { padding: var(--s4); }

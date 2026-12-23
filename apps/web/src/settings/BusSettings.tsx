@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@viraui/react';
 import { api, type TransitFeed, type TransitFeedsState } from '../api.ts';
 import { Check } from '../components/Check.tsx';
+import { DownloadBar } from '../components/DownloadBar.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import type { Go } from '../lib/sections.ts';
@@ -82,10 +83,7 @@ export function BusSettings({ go }: { go: Go }) {
         <div className="stack">
           <p className={`status-text ${job.tone === 'bad' ? 'bad' : job.tone === 'ok' ? 'ok' : ''}`} role="status">{job.text}</p>
           {job.percent !== null && (
-            <div className="progress" role="progressbar" aria-label="Download degli orari" aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={job.percent}>
-              <span style={{ width: `${job.percent}%` }} />
-            </div>
+            <DownloadBar label="Download degli orari" percent={job.percent} />
           )}
         </div>
       )}

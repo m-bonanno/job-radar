@@ -102,7 +102,7 @@ export const TROUBLE_TEXT: Record<Trouble, string> = { setup: 'AI da installare'
 /**
  * Where a click on the strip under the header goes (whoever manages Job Radar): the AI to install where «Primi
  * passi» asks for it too, its screen of the guide, while the box shows that step (`aiInGuide`), else Impostazioni →
- * «Modello AI»; no source on, Impostazioni → «Fonti», as the box's step does; anything else, Stato
+ * «Modello AI»; no source on, Impostazioni → «Fonti», where every source has its switch; anything else, Stato
  */
 export type StripTarget = { guide: 'model' } | { tab: ManageTab; section?: 'modello' | 'fonti' };
 export function stripTarget(line: ActivityLine['id'], aiInGuide: boolean): StripTarget {

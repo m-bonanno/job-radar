@@ -399,8 +399,11 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             void reload();
           }} />
         ) : onInbox && inGuide ? (
-          <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go}
-            onSaved={patchProfile} onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => setGuide(undefined)} />
+          <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go} onRefresh={loadStatus}
+            onSaved={patchProfile} onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => {
+              setGuide(undefined);
+              requestAnimationFrame(focusPage);
+            }} />
         ) : tab === 'jobs' && !drawn ? (
           <p className="empty">Caricamento…</p>
         ) : tab === 'jobs' ? (

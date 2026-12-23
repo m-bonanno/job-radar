@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { ServerResponse } from 'node:http';
 import { after, describe, it, mock } from 'node:test';
 
 // Ollama as the AI server (llmServer.ts): recognised by its /api/version, asked through its own /api/chat, its
@@ -86,6 +87,7 @@ const { askJson, LlmTransientError, llmHealthy } = await import('../src/scorer.t
 const { llmServer, ollamaName, ollamaPull } = await import('../src/llmServer.ts');
 const { aiSetup, comparerId, hostOs, OLLAMA_DOWN } = await import('../src/models.ts');
 const { embed } = await import('../src/embeddings.ts');
+const { addClient } = await import('../src/events.ts');
 const { db, getSetting, setSetting } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -111,6 +113,28 @@ async function downloaded(): Promise<ModelsState> {
     await new Promise((r) => setTimeout(r, 5));
   }
   throw new Error('the download never ended');
+}
+
+/** The live events an open page gets while `work` goes on */
+async function heardDuring(work: () => Promise<unknown>): Promise<string[]> {
+  const heard: string[] = [];
+  let close = () => {};
+  const page = {
+    writeHead: () => page,
+    write: (chunk: string) => {
+      const event = /^event: (\w+)\n/.exec(chunk);
+      if (event) heard.push(event[1]!);
+      return true;
+    },
+    on: (event: string, stop: () => void) => {
+      if (event === 'close') close = stop;
+      return page;
+    },
+  };
+  addClient(page as unknown as ServerResponse);
+  await work();
+  close();
+  return heard;
 }
 
 describe('Ollama as the AI server', () => {
@@ -266,6 +290,22 @@ describe('Ollama as the AI server', () => {
     assert.equal(cancelled.statusCode, 200);
     assert.equal((await downloaded()).download, null);
     assert.deepEqual(ollama.aborted, ['qwen3.5:9b-q8_0']);
+  });
+
+  it('tells the open pages when the AI may be ready: a download over, however it went, or a model chosen (#315)', async () => {
+    const download = (id: string, then?: () => Promise<unknown>) => heardDuring(async () => {
+      await call('POST', '/api/models/download', { id });
+      await then?.();
+      await downloaded();
+    });
+    ollama.pulls.set('qwen3.5:4b-q4_K_M', ['{"status":"success"}']);
+    assert.deepEqual(await download('qwen3.5:4b-q4_K_M'), ['status']);
+    ollama.pulls.set('qwen3.5:27b-q4_K_M', ['{"error":"file does not exist"}']);
+    assert.deepEqual(await download('qwen3.5:27b-q4_K_M'), ['status'], 'failed');
+    assert.deepEqual(await download('qwen3.5:9b-q8_0', () => call('POST', '/api/models/cancel')), ['status'], 'cancelled');
+    const chosen = await heardDuring(() => call('POST', '/api/models/select', { id: 'qwen3.5:9b-q4_K_M' }));
+    assert.ok(chosen.includes('status'));
+    await call('POST', '/api/models/remove', { id: 'qwen3.5:4b-q4_K_M' });
   });
 
   it('when Ollama is off (not installed yet, or not open): not ready, and Modello AI says so, for its install steps', async () => {

@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import type { AiSetup, ModelChoice, ModelsState } from '../../../shared/types.ts';
 import { config } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
+import { broadcast } from './events.ts';
 import { llmServer, ollamaAnswered, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull } from './llmServer.ts';
 import { log } from './log.ts';
 
@@ -228,6 +229,8 @@ export async function selectModel(id: unknown): Promise<string | undefined> {
   if (typeof id !== 'string' || !aiModels().includes(id)) return 'Modello non installato';
   setSetting(setting(), id);
   log(`[models] using ${id}`);
+  // The open pages ask again whether the AI is ready («Primi passi» counts it)
+  broadcast('status', {});
   return undefined;
 }
 
@@ -268,7 +271,8 @@ export async function startDownload(id: unknown): Promise<string | undefined> {
   const abort = new AbortController();
   const ollama = ollamaInUse();
   download = { id: idOf(entry), received: 0, total: Math.round((ollama ? entry.ollama.sizeGb : entry.sizeGb) * 1e9), abort };
-  void (ollama ? pull(entry, download) : run(entry, download)).catch(() => undefined);
+  // Over, one way or the other: the open pages ask again, as after a choice
+  void (ollama ? pull(entry, download) : run(entry, download)).catch(() => undefined).then(() => broadcast('status', {}));
   return undefined;
 }
 

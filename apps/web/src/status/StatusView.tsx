@@ -4,6 +4,7 @@ import { Button } from '@viraui/react';
 import { aiState } from '../../../../shared/activity.ts';
 import { api, type Activity, type Profile, type Recap, type Status, type StatusProblem, type UpdateStatus } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
+import { DownloadBar } from '../components/DownloadBar.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Loading, StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -80,11 +81,7 @@ function Install({ view, releases }: { view: InstallView; releases: string }) {
         })}>Aggiorna ora</Button>
       )}
       {view.percent !== null && (
-        <div className="progress" role="progressbar" aria-label="Download della nuova versione" aria-valuemin={0} aria-valuemax={100}
-          aria-valuenow={view.percent}>
-          <span style={{ width: `${view.percent}%` }} />
-          <small>{view.percent}%</small>
-        </div>
+        <DownloadBar label="Download della nuova versione" percent={view.percent} />
       )}
       <p className={`status-text small ${view.failed ? 'bad' : ''}`} role="status">
         {view.text}

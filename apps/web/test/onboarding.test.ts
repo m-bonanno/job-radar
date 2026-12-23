@@ -40,7 +40,7 @@ describe('onboarding steps', () => {
     assert.deepEqual([noBot.tab, noBot.section], ['settings', 'telegram']);
     const noChat = step(state({ telegram: { configured: false, on: false } }), 'telegram');
     assert.deepEqual([noChat.done, noChat.tab, noChat.section], [false, 'profile', 'avvisi']);
-    assert.match(noChat.hint, /Collega Telegram/);
+    assert.match(noChat.hint, /La chat con il bot si collega in Profilo → Avvisi/);
     const off = step(state({ telegram: { on: false } }), 'telegram');
     assert.deepEqual([off.done, off.tab, off.section], [false, 'profile', 'avvisi']);
     assert.equal(off.text, 'Ricevi gli annunci su Telegram');
@@ -52,15 +52,15 @@ describe('onboarding steps', () => {
       [install.done, install.optional, install.text, install.tab, install.section],
       [false, false, "Installa l'AI", 'settings', 'modello'],
     );
-    assert.match(install.hint, /prima Ollama.*i passi per questo computer/);
+    assert.match(install.hint, /Prima serve Ollama.*i passi sono in Impostazioni → Modello AI/);
     const open = step(state({ model: false, ollamaOff: 'open' }), 'model');
     assert.deepEqual([open.done, open.text], [false, 'Apri Ollama']);
     assert.match(open.hint, /forse è chiuso/);
     const model = step(state({ model: false }), 'model');
     assert.deepEqual([model.done, model.text], [false, "Installa l'AI"]);
-    assert.match(model.hint, /scarica il modello/);
+    assert.match(model.hint, /Il modello si scarica in Impostazioni → Modello AI/);
     // The source's verb is the strip's too: «Nessuna fonte accesa»
-    assert.equal(step(state(), 'source').text, 'Accendi almeno una fonte di annunci');
+    assert.equal(step(state(), 'source').text, 'Accendi una fonte');
   });
 
   it('have no AI step for a profile on the AI on the internet, with or without Ollama', () => {
@@ -68,6 +68,21 @@ describe('onboarding steps', () => {
       const steps = onboardingSteps(state({ model: false, cloudAi: true, ollamaOff }));
       assert.ok(!steps.some((s) => s.id === 'model'));
       assert.equal(onboardingView(steps, false), null, 'nothing left to do');
+    }
+  });
+
+  it('say why first and where last: a row too short for both cuts the place (#315)', () => {
+    const states = [
+      state({ cv: false, model: false, source: false, home: false, telegram: { token: false } }),
+      state({ model: false, ollamaOff: 'install' }), state({ model: false, ollamaOff: 'open' }),
+      state({ telegram: { configured: false } }), state({ telegram: { on: false } }),
+    ];
+    const open = states.flatMap((s) => [...onboardingSteps(s), ...onboardingSteps(s, false)]).filter((x) => !x.done);
+    const hints = new Set(open.map((x) => x.hint));
+    assert.equal(hints.size, 10, 'every one there is');
+    for (const hint of hints) {
+      assert.doesNotMatch(hint, /^(Profilo|Impostazioni) →/);
+      assert.match(hint, /(Profilo|Impostazioni) → [^.:]+\.$/);
     }
   });
 
@@ -108,20 +123,21 @@ describe('onboarding box', () => {
     assert.deepEqual(onboardingView(onboardingSteps(state({ home: false })), false)?.steps.map((s) => s.id), ['home']);
   });
 
-  it('counts the steps done and offers the first one still open, in the guide\'s order (#159)', () => {
+  it('counts the steps done, then the optional ones left, and offers the first one still open, in the guide\'s order (#159, #315)', () => {
     const view = onboardingView(onboardingSteps(state({ model: false, cv: false, home: false })), false);
     assert.equal(view?.progress, '2 di 5 fatti');
     assert.equal(view?.next.id, 'cv');
     const later = onboardingView(onboardingSteps(state({ home: false, telegram: { on: false } })), false);
-    assert.equal(later?.progress, '3 di 5 fatti');
+    assert.equal(later?.progress, '2 facoltativi');
     assert.equal(later?.next.id, 'home');
+    assert.equal(onboardingView(onboardingSteps(state({ home: false })), false)?.progress, '1 facoltativo');
   });
 
-  it('opens «Primi passi» where it has a screen, and the section for the sources and the Telegram switch', () => {
+  it('opens «Primi passi» where it has a screen, and the section for the Telegram switch', () => {
     const guided = (s: OnboardingState) => onboardingSteps(s).filter((x) => x.guide).map((x) => x.id);
-    assert.deepEqual(guided(state({ telegram: { token: false } })), ['cv', 'model', 'home', 'telegram'], 'the bot: the guide says how');
-    assert.deepEqual(guided(state({ telegram: { configured: false } })), ['cv', 'model', 'home', 'telegram'], 'the link to the chat');
-    assert.deepEqual(guided(state({ telegram: { on: false } })), ['cv', 'model', 'home'], 'linked, alerts off: Profilo');
+    assert.deepEqual(guided(state({ telegram: { token: false } })), ['cv', 'model', 'source', 'home', 'telegram'], 'the bot: the guide says how');
+    assert.deepEqual(guided(state({ telegram: { configured: false } })), ['cv', 'model', 'source', 'home', 'telegram'], 'the link to the chat');
+    assert.deepEqual(guided(state({ telegram: { on: false } })), ['cv', 'model', 'source', 'home'], 'linked, alerts off: Profilo');
   });
 
   it('goes away when everything is done', () => {
