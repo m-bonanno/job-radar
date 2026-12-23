@@ -23,7 +23,6 @@
     --on-primary: #111111;
     --accent: light-dark(#ad4216, #ff7f50); --edge: light-dark(#e45920, #ff7f50);
     --accent-soft: light-dark(#ffe6dc, #3a231a);
-    --tip-bg: var(--base-7);
     --fs-score: 2.2rem; --fs-score-sm: 1.65rem;
   }
   .topbar [aria-current] { background: var(--global-primary); color: var(--on-primary); --header-muted: currentColor; }

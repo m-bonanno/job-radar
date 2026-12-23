@@ -22,8 +22,6 @@
 /* A unit stays beside its field, on more lines when it is long */
 .columns .add-row > .muted { flex: 1 1 10em; }
 .cloud-ai-form { margin-top: var(--s3); }
-/* What a folded part shows, in line with its title */
-.folded-part { padding: var(--s2) var(--s4) var(--s1); }
 
 .cv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .cv-list li {
@@ -40,10 +38,7 @@
 /* The score for Telegram picked by hand, with its word */
 .score-pick { display: grid; gap: 4px; font-size: var(--fs-sm); }
 /* «Elimina il profilo»: folded at the bottom of «Chi sei», set apart from the cards above */
-.profile .danger-zone { gap: 0; }
 .danger-zone { margin-top: var(--s4); background: none; box-shadow: none; border-style: dashed; }
-details.danger-zone > summary { font-size: var(--fs-md); color: var(--muted); }
-details.danger-zone[open] > summary { color: var(--text); }
 
 .home-point { display: grid; gap: 8px; justify-items: start; margin-top: -4px; }
 .home-point-panel { width: 100%; max-width: 32rem; }
@@ -157,5 +152,4 @@ details.danger-zone[open] > summary { color: var(--text); }
 @media (max-width: 47.5em), (pointer: coarse) {
   .chip { padding-block: 0; }
   .chip-x { width: 44px; height: 44px; }
-  .danger-zone > summary { min-height: 44px; }
 }

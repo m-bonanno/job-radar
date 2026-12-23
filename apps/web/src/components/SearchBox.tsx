@@ -11,8 +11,8 @@ import { Icon, ICON } from './Icon.tsx';
 import { inPage } from './SectionNav.tsx';
 
 const NAME = 'Cerca negli annunci';
-/** What is over the page: another window, a panel, a question */
-const OVER = 'dialog[open], [role=dialog]';
+/** What is over the page: another window, a question; not what opens beside a word or a button, on one of its sides */
+const OVER = '[role=dialog]:not([data-side])';
 /** The count is read out once the typing and the answers have settled */
 const SAY_MS = 500;
 

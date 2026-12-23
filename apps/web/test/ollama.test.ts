@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { OLLAMA_DOWNLOAD, OLLAMA_LINUX_INSTALL, ollamaSteps, openStep, retryMessage } from '../src/lib/ollama.ts';
 import type { ModelsState } from '../src/api.ts';
+import { folded } from './render.ts';
 
 // Impostazioni → Modello AI while Ollama doesn't answer (#113): how to install and open it on the system Job Radar
 // runs on (lib/ollama.ts), and the guide rendered to HTML (tsx-loader.ts)
@@ -82,8 +83,7 @@ describe('the guide on the page', () => {
     const $ = await guide('windows', { answered: true });
     assert.match($('p.hint').text(), /installato ma ora non risponde/);
     assert.match($('ol').first().text(), /menu Start/);
-    assert.equal($('details summary').text(), 'Non è più installato?');
-    assert.match($('details ol').text(), /OllamaSetup\.exe/);
+    assert.match(folded($, 'Non è più installato?').panel.find('ol').text(), /OllamaSetup\.exe/);
   });
 
   it('can stop a download that was running', async () => {

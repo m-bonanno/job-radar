@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { register } from 'node:module';
 import { load } from 'cheerio';
 import { fadesAfter } from '../src/hooks/useAction.ts';
+import { folded } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -29,9 +30,9 @@ describe('a failed action\'s message', () => {
   it('folds the error as it came under «Dettagli tecnici»', async () => {
     const $ = await render({ ok: false, text: 'Telegram non ha accettato il messaggio.', detail: 'Telegram: Bad Request: chat not found' });
     assert.equal($('[role="status"]').text(), 'Telegram non ha accettato il messaggio.');
-    assert.equal($('details.tech-details summary').text(), 'Dettagli tecnici');
-    assert.equal($('details.tech-details code').text(), 'Telegram: Bad Request: chat not found');
-    assert.equal($('details').attr('open'), undefined);
+    const { button, panel } = folded($, 'Dettagli tecnici');
+    assert.equal(button.attr('aria-expanded'), 'false');
+    assert.equal(panel.text(), 'Telegram: Bad Request: chat not found');
   });
 
   it('has «Stato» as a link when it says to check there', async () => {
@@ -42,6 +43,6 @@ describe('a failed action\'s message', () => {
   });
 
   it('has nothing to fold without one', async () => {
-    assert.equal((await render({ ok: false, text: 'Profilo non trovato.' }))('details').length, 0);
+    assert.equal((await render({ ok: false, text: 'Profilo non trovato.' }))('button').length, 0);
   });
 });

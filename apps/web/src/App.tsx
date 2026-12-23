@@ -1,6 +1,5 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Button, Stack } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
@@ -480,14 +479,10 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
             }} />
         )}
       </main>
-      {leaving && createPortal(
-        <ConfirmDialog {...LEAVE} onCancel={() => setLeaving(null)} onConfirm={() => {
-          setLeaving(null);
-          leaving();
-        }} />,
-        // Out of the page's own box, hidden from screen readers while a posting's sheet is over it
-        document.body,
-      )}
+      <ConfirmDialog {...LEAVE} open={leaving !== null} onCancel={() => setLeaving(null)} onConfirm={() => {
+        setLeaving(null);
+        leaving?.();
+      }} />
       </OpenStatoContext.Provider>
       </TelegramContext.Provider>
       </TransitContext.Provider>

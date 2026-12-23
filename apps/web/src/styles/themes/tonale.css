@@ -30,7 +30,7 @@
     --field-low: light-dark(#e4eaf1, #2a333c); --on-low: light-dark(#3d4852, #c4d0db);
     --field-bad: light-dark(#ffdad6, #7a1410); --on-bad-field: light-dark(#8c1009, #ffdad6);
   }
-  h1, h2, h3, h4, details.section > summary { font-family: var(--font-family-heading); font-weight: 600; letter-spacing: -0.005em; }
+  h1, h2, h3, h4 { font-family: var(--font-family-heading); font-weight: 600; letter-spacing: -0.005em; }
   /* Material's tonal button */
   [data-variant='secondary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-background: var(--tonal); --vui-button-color: var(--on-tonal); }
   /* The page you are on sits in a pill */

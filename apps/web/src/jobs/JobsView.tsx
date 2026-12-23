@@ -483,10 +483,10 @@ export function JobsView(props: {
   useLayoutEffect(() => {
     host.closest('.reader')?.scrollTo(0, 0);
   }, [host, inReader?.jobId]);
-  // Esc in the open posting goes back to its card; in a field it is the field's
+  // Esc in the open posting goes back to its card; in a field it is the field's, and first it closes what is open over it
   const toCard = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
-    if (e.key !== 'Escape' || e.defaultPrevented || !el.closest('.reader')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || !el.closest('.reader') || document.querySelector('[data-side][data-open]')) return;
     if (el.matches('textarea, select, input:not([type=radio], [type=checkbox])')) return;
     (section.current?.querySelector<HTMLElement>('.card-title-btn[aria-current]') ?? heading.current)?.focus();
   };
@@ -598,7 +598,7 @@ export function JobsView(props: {
       {adding && <div className="add-job-row"><AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} /></div>}
 
       {view === 'archive' && (
-        <Segmented label="Archivio" className="sub wrap" value={archive} onChange={(list) => props.onLeave(() => {
+        <Segmented label="Archivio" value={archive} onChange={(list) => props.onLeave(() => {
           window.history.replaceState(step(), '', listHash(view, null, list));
           redraw();
         })} options={ARCHIVE_BUCKETS.map((id) => ({ id, label: `${ARCHIVE_LABEL[id]}${counted(archived.counts?.[id])}` }))} />
@@ -686,8 +686,9 @@ export function JobsView(props: {
       </div>
       {!wide && (
         <Dialog open={shown !== undefined} onOpenChange={(o, change) => {
-          // Esc and the clicks in «Uscire senza salvare?», over the sheet, aren't for it
-          if (change.event.target instanceof Element && change.event.target.closest('dialog')) change.cancel();
+          // Esc in «Uscire senza salvare?», a sheet over this one, isn't for it
+          const from = change.event.target instanceof Element ? change.event.target.closest('[role=dialog]') : null;
+          if (from && !from.contains(title.current)) change.cancel();
           else if (!o) props.onLeave(leaveAddress);
         }} onOpenChangeComplete={(o) => {
           if (o) {

@@ -33,7 +33,7 @@
       repeating-radial-gradient(var(--at), transparent 0 33px, oklch(92% 0.05 215 / 0.2) 33px 34px);
   }
   .nav-item:hover { background: oklch(100% 0 0 / 0.08); }
-  h1, h2, h3, h4, .score-num, details.section > summary { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.015em; }
+  h1, h2, h3, h4, .score-num { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.015em; }
   /* The score as the icon's dial: a sweep as long as the score, with the blip at its end */
   .score:not(.muted) .score-bar { display: none; }
   .score:not(.muted) .score-num {

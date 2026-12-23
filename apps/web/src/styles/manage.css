@@ -147,11 +147,9 @@
 /* A message after a row's action, under its buttons; out of the way while empty (still a live region) */
 :is(.person-row, .model-list li) > .status-text { flex-basis: 100%; }
 :is(.person-row, .model-list li) > .status-text:empty { position: absolute; }
-/* What is small on these pages is a finger's size too (#248): how often to search on Adzuna, an error's «Dettagli
-   tecnici» */
+/* What is small on these pages is a finger's size too (#248): how often to search on Adzuna */
 @media (max-width: 47.5em), (pointer: coarse) {
-  .source-panel input[type='range'],
-  :is(.source-item, .status) .tech-details summary { min-height: 44px; align-content: center; }
+  .source-panel input[type='range'] { min-height: 44px; }
 }
 
 /* «Persone» */

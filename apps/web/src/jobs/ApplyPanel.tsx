@@ -4,6 +4,7 @@ import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { api, type Contacts, type CoverLetter, type LetterStyle, type Match } from '../api.ts';
 import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
 import { CopyButton } from '../components/CopyButton.tsx';
+import { Folded } from '../components/Folded.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useDirty } from '../lib/dirty.ts';
@@ -45,7 +46,7 @@ function StyleChoice({ style, onChange }: { style: LetterStyle; onChange: (s: Le
       <span className="small muted">Tono</span>
       <Segmented label="Tono della lettera" options={TONES} value={style.tone} onChange={(tone) => onChange({ ...style, tone })} />
       <span className="small muted">Lunghezza</span>
-      <Segmented label="Lunghezza della lettera" className="wrap" options={LENGTHS} value={style.length} onChange={(length) => onChange({ ...style, length })} />
+      <Segmented label="Lunghezza della lettera" options={LENGTHS} value={style.length} onChange={(length) => onChange({ ...style, length })} />
     </div>
   );
 }
@@ -151,10 +152,8 @@ export function ApplyPanel(props: {
         </div>
       ) : (
         <div className="stack">
-          <div className="segmented" role="group" aria-label="Versione">
-            <button type="button" aria-pressed={kind === 'email'} onClick={() => setKind('email')}>Email</button>
-            <button type="button" aria-pressed={kind === 'message'} onClick={() => setKind('message')}>Messaggio breve</button>
-          </div>
+          <Segmented label="Versione" options={[{ id: 'email', label: 'Email' }, { id: 'message', label: 'Messaggio breve' }]}
+            value={kind} onChange={setKind} />
           {kind === 'email' && (
             <label className="field">
               <span>Oggetto</span>
@@ -180,10 +179,7 @@ export function ApplyPanel(props: {
             )}
             <span className="spacer" />
           </div>
-          <details className="rewrite">
-            <summary>Riscrivi con un altro tono o lunghezza</summary>
-            <StyleChoice style={style} onChange={chooseStyle} />
-          </details>
+          <Folded quiet title="Riscrivi con un altro tono o lunghezza"><StyleChoice style={style} onChange={chooseStyle} /></Folded>
           {askRewrite ? (
             <div className="field">
               <span>Riscrivere la lettera?</span>

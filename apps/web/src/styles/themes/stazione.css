@@ -29,7 +29,7 @@
   }
   .topbar { color-scheme: dark; --header-muted: oklch(89% 0.035 250); }
   .nav-item:hover { background: oklch(100% 0 0 / 0.1); }
-  h1, h2, h3, h4, .score-num, details.section > summary { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: 0; line-height: 1.15; }
+  h1, h2, h3, h4, .score-num { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: 0; line-height: 1.15; }
   /* A ticket: scooped corners, the stub with the score torn along a dotted line, a notch at each end */
   .card { border-radius: 13px; corner-shape: scoop; }
   .score { position: relative; border-right: 2px dashed var(--control-border); }

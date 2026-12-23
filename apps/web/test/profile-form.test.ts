@@ -10,7 +10,7 @@ import {
   languageLabel, languagesSkipped, scoreWords, scoringChanged,
 } from '../src/lib/profileForm.ts';
 import type { ProfileTab } from '../src/lib/profileTabs.ts';
-import { menu } from './render.ts';
+import { folded, menu } from './render.ts';
 
 // Profilo's form after the audit (#248, lib/profileForm.ts): the bar that says it saved and asks what a save raises,
 // one way of saving per card, the search town that can change, and plain words for the choices. Invented data only.
@@ -157,8 +157,8 @@ describe('«Chi sei» (#248)', () => {
     assert.equal(name.find('small.hint').text(), "Basta il nome: l'AI lo usa nelle spiegazioni.");
     assert.match($('#persona').text(), /Prendi la NASpI \(indennità di disoccupazione\)/);
     const del = $('[data-tab="chi-sei"]').children().last();
-    assert.equal(del.is('details#elimina'), true);
-    assert.equal(del.attr('open'), undefined);
+    assert.equal(del.attr('id'), 'elimina');
+    assert.equal(folded($, 'Elimina il profilo', '#elimina').button.attr('aria-expanded'), 'false');
     assert.doesNotMatch(del.text(), /private|\.deleted/);
     assert.match(del.text(), /chiedi a chi gestisce Job Radar/);
     // «+ Nuovo profilo» is in the header, next to the profile's name (App.tsx), not in this profile's form

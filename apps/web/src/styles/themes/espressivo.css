@@ -26,7 +26,7 @@
     --header-edge: transparent;
     --tonal: light-dark(#fbd3f3, #5b3d58); --on-tonal: light-dark(#4b1f45, #ffd6f8);
   }
-  h1, h2, h3, h4, details.section > summary { font-family: var(--font-family-heading); font-weight: 750; font-variation-settings: 'ROND' 100; letter-spacing: -0.015em; line-height: 1.15; }
+  h1, h2, h3, h4 { font-family: var(--font-family-heading); font-weight: 750; font-variation-settings: 'ROND' 100; letter-spacing: -0.015em; line-height: 1.15; }
   /* Material's tonal button */
   [data-variant='secondary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-background: var(--tonal); --vui-button-color: var(--on-tonal); }
   .nav-item { border-radius: 999px; min-height: 44px; }

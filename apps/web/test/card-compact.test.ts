@@ -46,7 +46,7 @@ describe('the pay on a card', () => {
     assert.match(seen(open, '.key-facts'), /^Stipendiocirca 1\.420 € netti al mese24\.000 € lordi l'anno stima/);
     assert.doesNotMatch(seen(open, '.key-facts'), /RAL|~/);
     assert.equal(open('.key-facts .fact-tag').length, 1, 'one «stima»');
-    const tip = open('.key-facts [role=tooltip]').first().text();
+    const tip = open('.key-facts .tip').first().attr('aria-description') ?? '';
     assert.ok(tip.includes("Lordo: circa 24.000 € lordi l'anno (stima)."), tip);
   });
 
@@ -120,7 +120,7 @@ describe('the trust of a posting', () => {
     assert.equal(seen($, '.card-facts'), 'Azienda non indicata · tramite Atlas Lavoro · Rho');
     assert.equal(seen($, '.card-body').split('Azienda non indicata').length - 1, 1);
     const open = await card(match({ company: 'Atlas Lavoro', employer: null, publisher: 'Atlas Lavoro', trust: 60, anonymous: true }), true);
-    const tip = open('.card-facts .tip').first().find('[role=tooltip]').text();
+    const tip = open('.card-facts .tip').first().attr('aria-description');
     assert.equal(tip, "Chiedi il nome dell'azienda prima di mandare il CV.");
   });
 });
@@ -137,7 +137,7 @@ describe('the place on a card', () => {
     const $ = await card(match(placed), true);
     assert.match(seen($, '.key-facts'), /Da casa~12 km/);
     assert.doesNotMatch(seen($, '.key-facts') + seen(closed, '.card-facts'), /in linea d'aria/);
-    assert.match($('.key-facts [role=tooltip]').text(), /Circa 12 km in linea d'aria da casa/);
+    assert.match($('.key-facts .tip').attr('aria-description') ?? '', /Circa 12 km in linea d'aria da casa/);
     assert.ok($('.job-facts-grid').text().includes("Distanza da casacirca 12 km in linea d'aria fino al centro di Borgo Prova"),
       $('.job-facts-grid').text());
   });
@@ -229,11 +229,7 @@ describe('the status tag of a card', () => {
 describe('how the job is done, and a must the profile lacks', () => {
   const m = match({ workMode: 'remoto', country: 'Italia', asked: [{ id: 'patente-b', plus: false }] });
   const lacks = { ...profile, has: ['diploma'] } as unknown as Profile;
-  const chips = ($: Awaited<ReturnType<typeof card>>) => $('.work-chips > li').map((_, li) => {
-    const one = $(li).clone();
-    one.find('[role=tooltip]').remove();
-    return one.text();
-  }).get();
+  const chips = ($: Awaited<ReturnType<typeof card>>) => $('.work-chips > li').map((_, li) => $(li).text()).get();
 
   it('are the same chips in the list and in the open posting, on a row apart from who hires and where (#335)', async () => {
     const list = await card(m, false, lacks);
@@ -246,7 +242,7 @@ describe('how the job is done, and a must the profile lacks', () => {
       assert.deepEqual($('.work-chip[data-variant=yellow]').map((_, c) => $(c).closest('li').index()).get(), [texts.length - 1]);
     }
     assert.equal(list('.work-chips .tip').length, 0);
-    assert.equal(open('.work-chips .tip.work-tag').length, texts.length);
+    assert.equal(open('.work-chips .work-chip.tip').length, texts.length);
   });
 
   it('take no room when there is nothing to say', async () => {
@@ -263,7 +259,7 @@ describe('the last band of a card', () => {
     assert.deepEqual(footer.children().map((_, e) => $(e).attr('class')).get(), ['card-actions', 'rate']);
   });
 
-  it('leaves the tooltips to the open posting, each with the dotted underline or as a tag', async () => {
+  it('leaves the explanations to the open posting, each opened by a button that says it', async () => {
     const m = match({
       company: 'Atlas Lavoro', employer: null, publisher: 'Atlas Lavoro', distanceKm: 8, distancePrecise: true, pay: pay(true), workMode: 'remoto',
     });
@@ -271,6 +267,6 @@ describe('the last band of a card', () => {
     const $ = await card(m, true);
     const tips = $('.posting-head .tip').toArray();
     assert.ok(tips.length >= 3);
-    for (const t of tips) assert.ok($(t).hasClass('underlined') || $(t).hasClass('work-tag'), $(t).text());
+    for (const t of tips) assert.ok($(t).is('[role=button][tabindex=0][aria-haspopup=dialog][aria-description]'), $(t).text());
   });
 });

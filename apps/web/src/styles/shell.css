@@ -171,10 +171,9 @@ html[data-desktop='linux']:not([data-maximized])::after {
 
   /* The pages in a bar at the bottom of the screen (#248): always in reach of a thumb, the page on screen always
      marked, as phones' own apps do, and the header one row shorter. Not in the desktop app's window, whose header
-     never scrolls away. What sits at the bottom of the screen (the undo message, the bar of unsaved changes, a
-     tooltip) stays above it */
+     never scrolls away. What sits at the bottom of the screen (the undo message, the bar of unsaved changes)
+     stays above it */
   html:not([data-desktop]) { --bottom-bar: calc(56px + env(safe-area-inset-bottom, 0px)); }
   html:not([data-desktop]) .toast { bottom: calc(var(--s3) + var(--bottom-bar)); }
   html:not([data-desktop]) .savebar { bottom: calc(var(--s3) + var(--bottom-bar)); }
-  html:not([data-desktop]) .tip-bubble { bottom: calc(var(--s4) + var(--bottom-bar)); }
 }

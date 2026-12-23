@@ -76,20 +76,19 @@ export function DesktopAppSettings(props: { desktop: DesktopApp; go?: Go }) {
         <small className="hint">Come «Esci» nel menu della sua icona.</small>
         <StatusText msg={quit.msg} />
       </div>
-      {asking && (
-        <ConfirmDialog
-          title="Spegnere Job Radar?"
-          text="Finché non lo riapri non cerca annunci e non manda avvisi. La finestra si chiude."
-          confirm="Spegni" cancel="Annulla"
-          onCancel={() => setAsking(false)}
-          onConfirm={() => {
-            setAsking(false);
-            void quit.run(async () => {
-              await api.quitDesktop();
-              return 'Job Radar si sta spegnendo…';
-            });
-          }} />
-      )}
+      <ConfirmDialog
+        open={asking}
+        title="Spegnere Job Radar?"
+        text="Finché non lo riapri non cerca annunci e non manda avvisi. La finestra si chiude."
+        confirm="Spegni" cancel="Annulla"
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          void quit.run(async () => {
+            await api.quitDesktop();
+            return 'Job Radar si sta spegnendo…';
+          });
+        }} />
     </div>
   );
 }
@@ -151,14 +150,12 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
       </div>
       <small className="hint">Job Radar si riavvia per qualche secondo.</small>
       <StatusText msg={change.msg} />
-      {closing && (
-        <ConfirmDialog {...CLOSE_PHONE}
-          onCancel={() => setClosing(false)}
-          onConfirm={() => {
-            setClosing(false);
-            send(false);
-          }} />
-      )}
+      <ConfirmDialog {...CLOSE_PHONE} open={closing}
+        onCancel={() => setClosing(false)}
+        onConfirm={() => {
+          setClosing(false);
+          send(false);
+        }} />
     </div>
   );
 }
@@ -212,17 +209,16 @@ export function HouseholdSwitch(props: { on: boolean }) {
       </div>
       <small className="hint">Si entra di nuovo senza nome né PIN. Le persone restano qui, per la prossima volta.</small>
       <StatusText msg={msg} />
-      {asking && (
-        <ConfirmDialog
-          title="Tornare a una persona sola?"
-          text="Chi apre Job Radar, anche dal telefono con la password, vedrà tutti i profili, gli annunci e le Impostazioni. Job Radar si riavvia per qualche secondo."
-          confirm="Torna a una persona sola" cancel="Annulla"
-          onCancel={() => setAsking(false)}
-          onConfirm={() => {
-            setAsking(false);
-            send(false);
-          }} />
-      )}
+      <ConfirmDialog
+        open={asking}
+        title="Tornare a una persona sola?"
+        text="Chi apre Job Radar, anche dal telefono con la password, vedrà tutti i profili, gli annunci e le Impostazioni. Job Radar si riavvia per qualche secondo."
+        confirm="Torna a una persona sola" cancel="Annulla"
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          send(false);
+        }} />
     </div>
   );
 }

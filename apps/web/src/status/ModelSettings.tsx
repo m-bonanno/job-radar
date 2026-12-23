@@ -3,6 +3,7 @@ import { Button } from '@viraui/react';
 import { api, type ModelChoice, type ModelsState } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { DownloadBar } from '../components/DownloadBar.tsx';
+import { Folded } from '../components/Folded.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { type DownloadSample, downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
@@ -54,10 +55,7 @@ export function OllamaGuide(props: {
             <li><StepText step={openStep(os)} /></li>
             <li>Torna qui e premi «Riprova».</li>
           </ol>
-          <details>
-            <summary>Non è più installato?</summary>
-            {installList(os, 'Torna qui e premi «Riprova».')}
-          </details>
+          <Folded title="Non è più installato?">{installList(os, 'Torna qui e premi «Riprova».')}</Folded>
         </>
       ) : (
         <>
@@ -273,13 +271,10 @@ export function ModelSettings() {
           <p className="hint">
             Non sai quale scegliere? Scarica questo; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».
           </p>
-          <details className="more-options" open={otherDownloading || undefined}>
-            <summary>Altri modelli</summary>
-            <div className="stack">
-              <ul className="model-list">{others.map((m) => row(m, true))}</ul>
-              {comparer}
-            </div>
-          </details>
+          <Folded title="Altri modelli" open={otherDownloading}>
+            <ul className="model-list">{others.map((m) => row(m, true))}</ul>
+            {comparer}
+          </Folded>
         </>
       ) : (
         <>

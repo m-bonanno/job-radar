@@ -20,13 +20,19 @@ export async function render(m: Match, profile: Profile, { open = false, phone =
   return load(renderToStaticMarkup(telegram ? createElement(TelegramContext.Provider, { value: telegram }, el) : el));
 }
 
-/** What the eyes read in a part of it: no tooltips, nothing only for screen readers, and the dots the styles draw (.dots) */
+/** What the eyes read in a part of it: nothing only for screen readers, and the dots the styles draw (.dots) */
 export function seen($: CheerioAPI, selector: string): string {
   const part = $(selector).clone();
-  part.find('[role=tooltip], .sr-only').remove();
+  part.find('.sr-only').remove();
   part.filter('.dots').add(part.find('.dots')).children(':not(:first-child)').prepend(' · ');
   return part.text();
 }
+
+/** The title of a folded part (components/Folded.tsx): the button that opens it, and what it hides */
+export const folded = ($: CheerioAPI, title: string, within = 'body') => {
+  const button = $(within).find('button[aria-expanded]').filter((_, b) => $(b).text() === title);
+  return { button, panel: button.next('[hidden]') };
+};
 
 /** A menu of the page (ViraUI's Select, components/Choice.tsx) by its label or name: the button that opens it, and what it says */
 export const menu = ($: CheerioAPI, name: string) => {

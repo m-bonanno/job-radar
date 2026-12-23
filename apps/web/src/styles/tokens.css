@@ -60,9 +60,6 @@
   --bad-soft: color-mix(in oklab, var(--bad) 12%, var(--panel));
   --on-bad: var(--base-1);
 
-  --tip-bg: var(--global-primary);
-  --tip-text: var(--base-1);
-  --tip-title: var(--base-1);
   /* The ring around what has the focus: ViraUI works it out on the page alone, so here again */
   --global-outline: var(--global-foreground);
   --outline: 2px solid var(--global-outline);

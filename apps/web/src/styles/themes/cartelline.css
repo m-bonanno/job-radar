@@ -26,7 +26,7 @@
     --card-green: oklch(87.5% 0.085 158); --card-blue: oklch(87% 0.06 238); --card-grey: oklch(88% 0.012 300); --card-pink: oklch(86% 0.075 12);
     --card-ink: oklch(27% 0.045 293);
   }
-  h1, h2, h3, h4, .score-num, details.section > summary { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.005em; line-height: 1.2; }
+  h1, h2, h3, h4, .score-num { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.005em; line-height: 1.2; }
   /* The folder: its tab sticks out at the top left with the score on it */
   .cards { gap: 14px; }
   .card { --folder: var(--card-grey); --tab: 2.125rem; position: relative; grid-template-columns: minmax(0, 1fr); margin-top: var(--tab); scroll-margin-top: var(--tab); border: 1px solid var(--border); border-top: 5px solid var(--folder); border-top-left-radius: 0; }

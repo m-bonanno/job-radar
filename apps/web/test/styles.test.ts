@@ -83,7 +83,7 @@ describe('the small parts every page repeats (#167)', () => {
   });
 
   it('give the toggles one height', () => {
-    for (const pill of ['.segmented button', '.reason-chip', '.chip', '.place', '.suggestion']) {
+    for (const pill of ['.reason-chip', '.chip', '.place', '.suggestion']) {
       assert.match(rule(pill), /min-height: var\(--pill-h\)/, pill);
     }
   });
@@ -97,10 +97,9 @@ describe('the small parts every page repeats (#167)', () => {
     assert.match(app, /<div className="banner info" role="status">\s*<span>\{OFFLINE_TEXT\}\. Se dura/);
   });
 
-  it('give the page titles one size: «Primi passi», a new profile, «Chi sei?» and the questions asked first', () => {
+  it('give the page titles one size: «Primi passi», a new profile, «Chi sei?»', () => {
     assert.match(rule('.section .page-title'), /font-size: var\(--fs-xl\)/);
     assert.match(rule('.sign-in-card h2'), /font-size: var\(--fs-xl\)/);
-    assert.match(rule('.confirm-dialog h2'), /font-size: var\(--fs-xl\)/);
   });
 });
 
@@ -142,7 +141,7 @@ describe('a finger on a touch screen (#248)', () => {
   it('keeps the pages in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {
     assert.match(css, /html:not\(\[data-desktop\]\) \{ --bottom-bar: calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
     assert.match(read('../src/styles/viraui-theme.css'), /html:not\(\[data-desktop\]\) \.nav \{\s*position: fixed;/);
-    for (const part of ['.toast', '.savebar', '.tip-bubble']) {
+    for (const part of ['.toast', '.savebar']) {
       assert.match(css, new RegExp(`html:not\\(\\[data-desktop\\]\\) \\${part} \\{ bottom: calc\\(var\\(--s\\d\\) \\+ var\\(--bottom-bar\\)\\); \\}`), part);
     }
     assert.ok(css.includes('.app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }'), 'the page ends above the bar');

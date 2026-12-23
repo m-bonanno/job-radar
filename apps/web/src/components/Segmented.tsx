@@ -1,25 +1,28 @@
 import type { ReactNode } from 'react';
+import { Stack, Surface, ToggleGroup, ToggleTextButton } from '@viraui/react';
 
 export interface SegmentedOption<T extends string> {
   id: T;
   label: ReactNode;
 }
 
-/** A row of mutually exclusive buttons (aria-pressed on the selected one) */
-export function Segmented<T extends string>(props: {
-  options: SegmentedOption<T>[];
+/** A row of choices of which one always holds, in a frame as wide as they are (aria-pressed on the chosen one) */
+export function Segmented<T extends string>({ options, value, onChange, label }: {
+  options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
   label: string;
-  className?: string;
 }) {
   return (
-    <div className={`segmented ${props.className ?? ''}`} role="group" aria-label={props.label}>
-      {props.options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={o.id === props.value} onClick={() => props.onChange(o.id)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <Stack direction="row">
+      <Surface border="all" radius="m" hPadding="2xs" vPadding="2xs">
+        {/* Pressing the chosen one again would leave none */}
+        <ToggleGroup aria-label={label} value={[value]} onValueChange={([next]) => next && onChange(next as T)} className="segmented">
+          {options.map((o) => (
+            <ToggleTextButton key={o.id} value={o.id} size="s" radius="auto" pressedVariant="primary">{o.label}</ToggleTextButton>
+          ))}
+        </ToggleGroup>
+      </Surface>
+    </Stack>
   );
 }
