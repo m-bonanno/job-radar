@@ -4,7 +4,7 @@ html { scrollbar-gutter: stable; }
    never cover what the keyboard moves to; in the desktop app's window only the box under the header scrolls, with its
    own room (shell.css) */
 html { scroll-padding-bottom: var(--bottom-bar); }
-@media (min-width: 761px) {
+@media (min-width: 47.5625em) {
   html { scroll-padding-top: 108px; }
 }
 html:has(.savebar) { scroll-padding-bottom: calc(80px + var(--bottom-bar)); }

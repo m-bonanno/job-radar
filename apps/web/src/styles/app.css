@@ -234,7 +234,7 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .confirm-dialog p { margin: 0 0 var(--s4); color: var(--muted); }
 
 /* ---- small screens ---- */
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   /* A link on its own (not inside a sentence) is a button for a finger too (#166, #248): «Perché?», «Chiudi», «Altri
      suggerimenti», «Togli il voto», «Correggi il punto di casa», «Mostra altre zone», «+ Escludi una zona», a key's
      «Cambia», «Nascondi» */
