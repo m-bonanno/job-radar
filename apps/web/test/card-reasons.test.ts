@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
 import { match } from './fixtures.ts';
-import { render } from './render.ts';
+import { HEARD, render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -46,17 +46,17 @@ describe('the reasons on a card', () => {
 describe('the score for screen readers', () => {
   it('follows the title, and the column itself is only for the eyes', async () => {
     const $ = await card(match({ score: 92, trust: 55 }), false);
-    assert.equal($('.card-head h3 + .sr-only').text(), 'Molto adatto: punteggio 92 su 100');
+    assert.equal($(`h3 + ${HEARD}`).text(), 'Molto adatto: punteggio 92 su 100');
     // With the trust slot under the score (#248)
     const trusted = await card(match({ score: 92, trust: 80 }), false);
-    assert.equal(trusted('.card-head h3 + .sr-only').text(), 'Molto adatto: punteggio 92 su 100. Affidabile: affidabilità 80 su 100');
+    assert.equal(trusted(`h3 + ${HEARD}`).text(), 'Molto adatto: punteggio 92 su 100. Affidabile: affidabilità 80 su 100');
     assert.equal($('.score').attr('aria-hidden'), 'true');
     assert.equal($('.score[role]').length, 0);
   });
 
   it('says a posting is being scored', async () => {
     const $ = await card(match({ status: 'pending', score: null }), false);
-    assert.equal($('.card-head h3 + .sr-only').text(), 'In valutazione');
+    assert.equal($(`h3 + ${HEARD}`).text(), 'In valutazione');
   });
 });
 
@@ -83,7 +83,7 @@ describe('the points from the ratings on a card (#236)', () => {
     const $ = await card(match({ score: 73, tasteShift: -3, tasteNote: 'Simile ad annunci che non ti sono piaciuti.' }), true);
     assert.equal($('.score .score-taste').text(), '−3 dai voti');
     assert.match($('.score').attr('title')!, /\(3 punti in meno dai tuoi voti\)/);
-    assert.match($('.sr-only').first().text(), /punteggio 73 su 100 \(3 punti in meno dai tuoi voti\)/);
+    assert.match($(HEARD).first().text(), /punteggio 73 su 100 \(3 punti in meno dai tuoi voti\)/);
     assert.equal($('.taste-note').text().trim(), 'Dai tuoi voti: Simile ad annunci che non ti sono piaciuti');
     assert.doesNotMatch($('.score, .taste-note').text(), /★/);
   });

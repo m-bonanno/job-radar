@@ -12,7 +12,7 @@ register('./tsx-loader.ts', import.meta.url);
 
 async function render(component: 'CardActions' | 'FollowUp', props: object) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const mod = await import('../src/jobs/CardActions.tsx');
   return load(renderToStaticMarkup(createElement(mod[component] as never, { onChange: () => undefined, onVisit: () => undefined, ...props } as never)));
 }
@@ -50,7 +50,7 @@ describe('the buttons on a card', () => {
 describe('the line over the buttons once the posting was opened', () => {
   it('asks whether the CV went, with «Ho inviato la candidatura» and «Non c\'è più: segna come scaduto»', async () => {
     const $ = await render('FollowUp', { m: match({ userState: 'new' }), visited: true, gone: false });
-    assert.equal($('.card-followup-note').text(), 'Hai mandato il CV?');
+    assert.match($('.card-followup').text(), /^Hai mandato il CV\?/);
     assert.deepEqual(await line({ m: match({ userState: 'new' }), visited: true, gone: false }),
       ['Ho inviato la candidatura', "Non c'è più: segna come scaduto"]);
     // A saved posting has «Ho inviato la candidatura» among its buttons already
@@ -68,7 +68,7 @@ describe('the line over the buttons once the posting was opened', () => {
     assert.deepEqual(followUpLine({ userState: 'saved' }, false, true), { note: GONE_NOTE, apply: false, expire: 'Segna come scaduto' });
     assert.match(GONE_NOTE, /^Forse non è più aperto: aprilo per controllare, e se non c'è più premi «Segna come scaduto»\.$/);
     const $ = await render('FollowUp', { m: match({ userState: 'new' }), visited: false, gone: true });
-    assert.ok($('.card-followup').hasClass('is-gone'));
-    assert.equal($('.card-followup-note').text(), GONE_NOTE);
+    assert.match($('.card-followup').attr('style')!, /--amber-soft/);
+    assert.ok($('.card-followup').text().startsWith(GONE_NOTE));
   });
 });

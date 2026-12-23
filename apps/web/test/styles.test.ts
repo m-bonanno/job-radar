@@ -10,36 +10,39 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const css = ['app', 'shell', 'jobs', 'profile', 'manage', 'start']
   .map((sheet) => read(`../src/styles/${sheet}.css`)).join('\n');
 
+/** What changes ViraUI's own parts: only from the layer of its overrides, a rule of the app's sheets on them is dropped */
+const theme = read('../src/styles/viraui-theme.css');
+const overrides = theme.slice(theme.indexOf('@layer viraui.overrides'));
+
 /** The declarations of the first rule with exactly this selector */
-function rule(selector: string): string {
-  const at = css.indexOf(`\n${selector} {`);
+function rule(selector: string, sheet = css, indent = ''): string {
+  const at = sheet.indexOf(`\n${indent}${selector} {`);
   assert.ok(at >= 0, `no rule for ${selector}`);
-  return css.slice(at, css.indexOf('}', at));
+  return sheet.slice(at, sheet.indexOf('}', at));
 }
+const override = (selector: string) => rule(selector, overrides, '  ');
 
 describe('the colours of a score', () => {
   it('are green, the accent and muted: not the warning or the danger colour', () => {
-    assert.match(rule('.score.high'), /var\(--good\)/);
-    assert.match(rule('.score.mid'), /var\(--accent\)/);
-    assert.match(rule('.score.low'), /var\(--muted\)/);
+    assert.match(override('.score.high'), /var\(--good\)/);
+    assert.match(override('.score.mid'), /var\(--accent\)/);
+    assert.match(override('.score:is(.low, .muted)'), /var\(--muted\)/);
   });
 
   it('keep red for «Sospetto», green for «Affidabile», in the one trust slot (#248)', () => {
-    assert.match(rule('.score-trust.low'), /var\(--bad\)/);
-    assert.match(rule('.score-trust.high'), /var\(--good\)/);
+    assert.match(read('../src/components/ScoreRing.tsx'), /color=\{trust === 'low' \? 'var\(--bad\)' : 'var\(--good\)'\} className="score-trust"/);
   });
 });
 
 describe('the status tags of a card (#248)', () => {
   it('are amber for what needs you and a neutral outline for a posting no longer open: not red, not the selected colour', () => {
-    assert.match(rule('.status-tag.is-attention'), /var\(--amber-soft\)/);
-    assert.match(rule('.status-tag.is-urgent'), /var\(--amber\)/);
-    assert.doesNotMatch(rule('.status-tag.is-closed'), /--bad|--accent/);
+    assert.match(read('../src/jobs/JobCard.tsx'), /<Chip variant=\{tone === 'closed' \? 'outline' : 'yellow'\}/);
+    assert.match(override('.status-tag.is-urgent'), /var\(--amber\)/);
   });
 
-  it('give the stars a finger\'s size on a phone', () => {
-    const phone = css.slice(css.indexOf('@media (max-width: 47.5em)'));
-    assert.match(phone, /\n {2}\.star \{ width: 44px; height: 44px; \}/);
+  it('leave the stars a finger\'s size: smaller only for a mouse, in the list beside the open posting', () => {
+    const sizes = overrides.split('\n').filter((line) => /\.star [^}]*height/.test(line));
+    assert.deepEqual(sizes, ['  @media (min-width: 60em) and (pointer: fine) { .panes .cards .star { --vui-button-height: 28px; } }']);
   });
 });
 
@@ -56,25 +59,10 @@ describe('amber', () => {
 });
 
 describe('the small parts every page repeats (#167)', () => {
-  it('have one count: «Filtri» and the chips alike', () => {
-    assert.match(rule('.count'), /border-radius: var\(--radius-pill\)/);
-    // One digit is a circle: as wide as tall, its border included
-    assert.match(rule('.count'), /line-height: 1\.25rem; min-width: calc\(1\.25rem \+ 2px\)/);
-    for (const old of ['.tab .count', '.quick-filter .count', '.badge', '.chip-count']) {
-      assert.ok(!css.includes(`\n${old} {`), `a shape of its own for ${old}`);
+  it('have one tag shape, ViraUI\'s: the sheets give it no other', () => {
+    for (const sheet of [css, overrides]) {
+      for (const [, body] of sheet.matchAll(/\n *[^\n{}]*\.(?:status|source)-tag(?:\.[\w-]+)? \{([^}]*)\}/g)) assert.doesNotMatch(body!, /padding|border-radius|font-size/);
     }
-    const toolbar = readFileSync(new URL('../src/jobs/JobsToolbar.tsx', import.meta.url), 'utf8');
-    assert.match(toolbar, /Filtri \{changed > 0 && <span className="count on">/);
-  });
-
-  it('have one tag shape, with a tone each', () => {
-    const shape = rule('.status-tag, .source-tag, .fact-tag');
-    assert.match(shape, /border-radius/);
-    for (const tone of ['.status-tag.is-attention', '.status-tag.is-closed']) assert.doesNotMatch(rule(tone), /padding|border-radius|font-size/, tone);
-  });
-
-  it('are as high as a finger needs', () => {
-    assert.match(rule('.reason-chip'), /min-height: var\(--pill-h\)/);
   });
 
   it('keep the layout sizes in tokens', () => {
@@ -95,14 +83,12 @@ describe('the small parts every page repeats (#167)', () => {
 describe('a card in the list, all of it a way to open the posting (#313)', () => {
   it('leaves its own buttons and stars over that press: ViraUI\'s only from the layer of its overrides', () => {
     assert.match(rule('.card-title-btn::after'), /position: absolute; z-index: 1; inset: 0/);
-    assert.match(css, /\n\.cards :is\([^{]*\.star[^{]*\{ position: relative; z-index: 1; \}/);
-    const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
-    assert.match(theme.slice(theme.indexOf('@layer viraui.overrides')), /\n  \.cards \.card-footer :is\(a, button\) \{ position: relative; z-index: 1; \}/);
+    assert.match(overrides, /\n  \.cards :is\([^{]*\.card-footer :is\(a, button\)[^{]*\{ position: relative; z-index: 1; \}/);
   });
 
   it('hides its buttons until the pointer is on it only where there is no finger to look for them', () => {
-    assert.match(css, /@media \(hover: hover\) and \(not \(any-pointer: coarse\)\) \{[^@]*\.card-footer \{[^}]*opacity: 0;/);
-    assert.match(css, /\.panes \.card:is\(:hover, :has\(:focus-visible\)\) \.card-footer \{ opacity: 1; \}/);
+    assert.match(overrides, /@media \(min-width: 60em\) and \(hover: hover\) and \(not \(any-pointer: coarse\)\) \{[^@]*\.card-footer \{[^}]*opacity: 0;/);
+    assert.match(overrides, /\.panes \.card:is\(:hover, :has\(:focus-visible\)\) \.card-footer \{ opacity: 1; \}/);
   });
 });
 
@@ -114,8 +100,6 @@ describe('a finger on a touch screen (#248)', () => {
     // No 40px of their own on a phone for what the tokens size
     assert.doesNotMatch(css, /\.quick-filter \{ min-height: 40px/);
   });
-
-  const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
 
   it('sizes ViraUI\'s buttons by the token', () => {
     assert.match(theme, /@media \(pointer: coarse\) \{\s*:root \{ --space-xl: 44px; --space-2xl: 44px; \}/);

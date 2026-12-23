@@ -7,7 +7,7 @@ import { distanceShort, distanceTip } from '../src/lib/matches.ts';
 import { missingOnCard } from '../src/lib/requirements.ts';
 import { workTags } from '../src/lib/workTags.ts';
 import { match } from './fixtures.ts';
-import { render, seen } from './render.ts';
+import { HEARD, render, seen } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -41,11 +41,11 @@ describe('the pay on a card', () => {
   it('is the take-home pay in plain words; the open posting adds the yearly gross; each marks an estimate once', async () => {
     const $ = await card(match({ pay: pay(true) }));
     assert.equal(seen($, '.fact-line'), 'circa 1.420 € netti al mese stima');
-    assert.ok($('.fact-line .fact.net').hasClass('is-estimate'), 'an estimate keeps its look');
+    assert.doesNotMatch($('.fact-line').html()!, /--good/, 'the green is for a pay the posting states');
     const open = await card(match({ pay: pay(true) }), true);
     assert.match(seen(open, '.key-facts'), /^Stipendiocirca 1\.420 € netti al mese24\.000 € lordi l'anno stima/);
     assert.doesNotMatch(seen(open, '.key-facts'), /RAL|~/);
-    assert.equal(open('.key-facts .fact-tag').length, 1, 'one «stima»');
+    assert.equal(open('.key-facts [data-variant=secondary]').length, 1, 'one «stima»');
     const tip = open('.key-facts .tip').first().attr('aria-description') ?? '';
     assert.ok(tip.includes("Lordo: circa 24.000 € lordi l'anno (stima)."), tip);
   });
@@ -53,7 +53,7 @@ describe('the pay on a card', () => {
   it('writes a stated pay without «stima», a range as a range', async () => {
     const $ = await card(match({ pay: { ...pay(false)!, ral: [26782, 30000] } }), true);
     assert.match(seen($, '.key-facts'), /26\.782–30\.000 € lordi l'anno/);
-    assert.equal($('.key-facts .fact-tag').length, 0);
+    assert.equal($('.key-facts [data-variant=secondary]').length, 0);
     // A net stated by the posting has no gross to show
     const net = await card(match({ pay: { ...pay(false)!, ral: null } }), true);
     assert.doesNotMatch(seen(net, '.key-facts'), /lordi/);
@@ -68,8 +68,8 @@ describe('the pay on a card', () => {
 
   it('shows the gross figure alone when there is no estimate of the net', async () => {
     const $ = await card(match({ pay: { ...pay(false)!, netMonthly: null, netDetail: null } }));
-    assert.equal($('.fact-line .fact.pay').length, 1);
-    assert.equal($('.fact-line .fact.net').length, 0);
+    assert.equal(seen($, '.fact-line'), "circa 24.000 € lordi l'anno");
+    assert.match($('.fact-line').html()!, /--good/);
   });
 
   it('leaves the experience asked to «Tutti i dati»', async () => {
@@ -88,27 +88,26 @@ describe('the title of a card', () => {
     assert.equal(title.length, 1);
     assert.equal(title.attr('aria-current'), undefined);
     assert.equal($('.card-title a').length, 0, 'no link out of the app');
-    assert.equal($('.card-actions a[aria-label="Apri sul sito"]').attr('href'), 'https://example.com/1');
+    assert.equal($('.card-footer a[aria-label="Apri sul sito"]').attr('href'), 'https://example.com/1');
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { JobCard } = await import('../src/jobs/JobCard.tsx');
     const noop = () => undefined;
     const open = load(renderToStaticMarkup(createElement(JobCard,
       { m: match({}), profile, now: Date.now(), open: true, beside: true, onChange: noop, onRated: noop, onOpen: noop })));
     assert.equal(open('.card-title-btn').attr('aria-current'), 'true');
     // Beside the open posting the same buttons are icons, each with its words
-    assert.deepEqual(open('.card-actions').find('a, button').map((_, b) => open(b).attr('aria-label')).get(), ['Apri sul sito', 'Salva', 'Non mi interessa']);
+    assert.deepEqual(open('.card-footer').find('a, button:not(.star)').map((_, b) => open(b).attr('aria-label')).get(), ['Apri sul sito', 'Salva', 'Non mi interessa']);
   });
 });
 
 describe('the trust of a posting', () => {
   it('has one slot, under the score: «Affidabile» or «Sospetto», nothing for «Da verificare»', async () => {
     const high = await card(match({ trust: 90, trustNotes: ['Email aziendale.'] }));
-    assert.equal(high('.score .score-trust.high').text(), 'Affidabile');
-    assert.match(high('.card-head .sr-only').text(), /\. Affidabile: Email aziendale\.$/);
-    assert.equal(high('.card-body .trust, .card-meta .tip').length, 0, 'not by the source any more');
+    assert.equal(high('.score .score-trust').text(), 'Affidabile');
+    assert.match(high(`h3 + ${HEARD}`).text(), /\. Affidabile: Email aziendale\.$/);
     const low = await card(match({ trust: 20, trustNotes: ['Chiede soldi.'] }));
-    assert.equal(low('.score .score-trust.low').text(), 'Sospetto');
+    assert.equal(low('.score .score-trust').text(), 'Sospetto');
     assert.ok(low('.score').hasClass('suspicious'));
     const mid = await card(match({ trust: 55 }));
     assert.equal(mid('.score-trust').length, 0);
@@ -181,11 +180,12 @@ describe('what a card leaves to the open posting', () => {
 
   it('keeps on the card the link back a source asks for (Adzuna)', async () => {
     const $ = await card(match({ source: 'adzuna' }));
-    assert.equal($('.card-meta a.source-tag').attr('href'), 'https://www.adzuna.it');
+    assert.equal($('a.source-tag').attr('href'), 'https://www.adzuna.it');
   });
 });
 
 describe('the status tag of a card', () => {
+  const underTitle = ($: Awaited<ReturnType<typeof card>>) => $('h3').parent().next().find('.status-tag');
   const now = Date.now();
   const day = (d: number) => {
     const t = new Date(now + d * 86_400_000);
@@ -194,14 +194,14 @@ describe('the status tag of a card', () => {
 
   it('is on its own line under the title, one at a time, in the colours of its role', async () => {
     const soon = await card(match({ applyBy: day(10) }));
-    assert.equal(soon('.card-head + .card-status .status-tag').length, 1);
-    assert.ok(soon('.status-tag').hasClass('is-attention'), 'amber, not the selected colour');
+    assert.equal(underTitle(soon).length, 1);
+    assert.equal(underTitle(soon).attr('data-variant'), 'yellow', 'not the selected colour');
     assert.match(soon('.status-tag').text(), /^Candidati entro/);
     const last = await card(match({ applyBy: day(0) }));
     assert.ok(last('.status-tag').hasClass('is-urgent'));
     const expired = await card(match({ userState: 'expired', applyBy: day(-3) }));
-    assert.ok(expired('.status-tag').hasClass('is-closed'), 'a neutral outline, not the errors\' red');
-    assert.equal((await card(match({}))).root().find('.card-status').length, 0);
+    assert.equal(expired('.status-tag').attr('data-variant'), 'outline', 'not the errors\' red');
+    assert.equal((await card(match({})))('.status-tag').length, 0);
   });
 
   it('gives «Nuovo» way to a stop tag, still said to screen readers', async () => {
@@ -210,7 +210,7 @@ describe('the status tag of a card', () => {
     const both = await isNew(match({ applyBy: day(10) }));
     assert.equal(both('.status-tag').length, 1);
     assert.match(both('.status-tag').text(), /^Candidati entro/);
-    assert.equal(both('.card-status .sr-only').text(), ' · Nuovo');
+    assert.equal(both(`.status-tag + ${HEARD}`).text(), ' · Nuovo');
   });
 
   it('says where an application stands, which the open posting has in full (#313)', async () => {
@@ -218,8 +218,8 @@ describe('the status tag of a card', () => {
       userState: 'applied', application: { at: new Date(now - 9 * 86_400_000).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null },
     });
     const $ = await card(waiting);
-    assert.equal($('.card-head + .card-status .status-tag').text(), 'Da sollecitare: inviata 9 giorni fa');
-    assert.ok($('.status-tag').hasClass('is-attention'));
+    assert.equal(underTitle($).text(), 'Da sollecitare: inviata 9 giorni fa');
+    assert.equal(underTitle($).attr('data-variant'), 'yellow');
     const open = await render(waiting, profile, { open: true, now });
     assert.equal(open('.status-tag').length, 0);
     assert.match(open('.application-nudge').text(), /Nessuna risposta da 9 giorni/);
@@ -254,9 +254,10 @@ describe('the last band of a card', () => {
   it('has the stars after the buttons, named «Ti piace?»', async () => {
     const $ = await card(match({}));
     const footer = $('.card-footer');
-    assert.equal(footer.find('.rate .stars input[type=radio]').length, 5);
-    assert.equal(footer.find('.rate-label').text(), 'Ti piace?');
-    assert.deepEqual(footer.children().map((_, e) => $(e).attr('class')).get(), ['card-actions', 'rate']);
+    const stars = footer.find('.stars');
+    assert.equal(stars.find('button').length, 5);
+    assert.equal(stars.prev(HEARD).text(), 'Ti piace?');
+    assert.equal(footer.find('a, button').index(stars.find('button').first()), 3);
   });
 
   it('leaves the explanations to the open posting, each opened by a button that says it', async () => {

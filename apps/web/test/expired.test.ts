@@ -123,8 +123,8 @@ describe('whether the source still lists a posting (#240)', async () => {
   it('says «Forse scaduto» under the title of a card whose source no longer finds it, and what to do over its buttons', async () => {
     const card = (m: ReturnType<typeof match>, open = false) => render(m, profile, { open, now });
     const gone = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }));
-    assert.equal(gone('.card-status .status-tag').text(), 'Forse scaduto');
-    assert.ok(gone('.status-tag').hasClass('is-closed'));
+    assert.equal(gone('.status-tag').text(), 'Forse scaduto');
+    assert.equal(gone('.status-tag').attr('data-variant'), 'outline');
     assert.match(gone('.card-followup').text(), /^Forse non è più aperto: aprilo per controllare/);
     assert.ok(gone('.card-followup button').map((_, b) => gone(b).text().trim()).get().some((t) => /Segna come scaduto/.test(t)));
     // Not a second time under the text while the line offers it
@@ -133,11 +133,11 @@ describe('whether the source still lists a posting (#240)', async () => {
     // Still listed: when, under «Tutti i dati» (no longer small print on the card)
     const kept = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }), true);
     assert.match(kept('.detail-source').text(), /Adzuna lo mostrava ancora 30 min fa/);
-    assert.equal(kept('.card-status').length, 0);
+    assert.equal(kept('.status-tag').length, 0);
     assert.equal(kept('.card-followup').length, 0);
     // «Forse scaduto» doesn't hide the last day to apply: after it on the card, and under «Tutti i dati» always (#248)
     const both = await card(match({ userState: 'saved', applyBy: '2026-12-24', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
-    assert.deepEqual(both('.card-status .status-tag').map((_, t) => both(t).text()).get(), ['Forse scaduto', 'Candidati entro il 24 dic']);
+    assert.deepEqual(both('.status-tag').map((_, t) => both(t).text()).get(), ['Forse scaduto', 'Candidati entro il 24 dic']);
     assert.match(both('.job-facts-grid').text(), /Ultimo giorno per candidarti24 dicembre/);
     const applied = await card(match({ userState: 'applied', applyBy: '2026-12-10' }), true);
     assert.match(applied('.job-facts-grid').text(), /Ultimo giorno per candidartioggi, 10 dicembre/);

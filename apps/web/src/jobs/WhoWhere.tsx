@@ -1,6 +1,7 @@
-import { Chip, Stack } from '@viraui/react';
+import { Chip, Stack, Text } from '@viraui/react';
 import { agencyHint, ASK_EMPLOYER, isAgencyPublisher, jobMapsUrl, trustLevelOf } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
+import { Dots } from '../components/Dots.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { clipWords } from '../lib/format.ts';
 import { cardCompany, distanceShort, distanceTip, travelOf } from '../lib/matches.ts';
@@ -56,7 +57,7 @@ export function WhoWhereLine({ m, profile }: { m: Match; profile: Profile }) {
   const parts = [who, via, placeText(m.location, workTags(m)), ...wayThere(m, profile).map((w) => w.text)].filter(Boolean);
   return (
     <>
-      {parts.length > 0 && <p className="card-facts dots">{parts.map((p, i) => <span key={i}>{p}</span>)}</p>}
+      {parts.length > 0 && <Dots className="card-facts">{parts.map((p, i) => <Text key={i} size="s" lineHeight="s">{p}</Text>)}</Dots>}
       <TagRow m={m} profile={profile} />
     </>
   );

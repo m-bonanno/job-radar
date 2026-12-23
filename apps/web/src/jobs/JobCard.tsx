@@ -1,9 +1,12 @@
-import { memo } from 'react';
+import { memo, type ComponentProps } from 'react';
+import { Chip, ClampText, SROnly, Stack, Text, Title } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS } from '../../../../shared/rules.ts';
 import { attributionOf } from '../../../../shared/sources.ts';
 import type { Match, Profile } from '../api.ts';
+import { CardBox } from '../components/CardBox.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing, scoreSpoken } from '../components/ScoreRing.tsx';
+import { Row } from '../components/Section.tsx';
 import { useOpened } from '../hooks/useOpened.ts';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { displayTitle, timeAgo } from '../lib/format.ts';
@@ -42,21 +45,26 @@ function sameCard(a: CardProps, b: CardProps): boolean {
   return a.now === b.now || cardClock(a.m, a.now) === cardClock(b.m, b.now);
 }
 
+/** What needs you is amber, filled on the day itself; a posting no longer open, and an application on its way, an outline */
+const StatusTag = ({ tone, ...chip }: { tone: 'attention' | 'urgent' | 'closed' } & Omit<ComponentProps<typeof Chip>, 'variant'>) => (
+  <Chip variant={tone === 'closed' ? 'outline' : 'yellow'} className={`status-tag${tone === 'urgent' ? ' is-urgent' : ''}`} {...chip} />
+);
+
 /** What stops you first, on its own line (#248): closed, maybe closed, the last day to apply, «Nuovo» */
 export function StatusLine({ m, now, isNew }: { m: Match; now: number; isNew: boolean }) {
   const status = statusTag(m, now, isNew);
   if (!status) return null;
   return (
-    <p className="card-status">
-      <span className={`status-tag is-${status.tone}`} title={status.title}>{status.text}</span>
+    <Row>
+      <StatusTag tone={status.tone} title={status.title}>{status.text}</StatusTag>
       {status.deadline && (
         <>
-          <span className="sr-only"> · </span>
-          <span className={`status-tag is-${status.deadline.tone}`} title={status.deadline.title}>{status.deadline.text}</span>
+          <SROnly> · </SROnly>
+          <StatusTag tone={status.deadline.tone} title={status.deadline.title}>{status.deadline.text}</StatusTag>
         </>
       )}
-      {status.alsoNew && <span className="sr-only"> · Nuovo</span>}
-    </p>
+      {status.alsoNew && <SROnly> · Nuovo</SROnly>}
+    </Row>
   );
 }
 
@@ -65,17 +73,15 @@ export function CardMeta({ m, now }: { m: Match; now: number }) {
   const attribution = attributionOf(m.source);
   const date = m.postedAt ?? m.firstSeenAt;
   return (
-    <span className="card-meta">
+    <Row>
       {attribution && (
-        <>
-          <a className="source-tag" href={attribution.url} target="_blank" rel="noreferrer" title={attribution.text}>
-            {SOURCE_LABEL[m.source] ?? m.source}<Icon d={ICON.external} />
-          </a>
-          <span aria-hidden="true">·</span>
-        </>
+        <Chip variant="secondary" addon={<Icon d={ICON.external} />} addonPosition="end" className="source-tag" title={attribution.text}
+          render={<a href={attribution.url} target="_blank" rel="noreferrer" />}>
+          {SOURCE_LABEL[m.source] ?? m.source}
+        </Chip>
       )}
-      <time dateTime={date}>{timeAgo(date, now)}</time>
-    </span>
+      <Text size="s" tone="muted" render={<time dateTime={date} />}>{timeAgo(date, now)}</Text>
+    </Row>
   );
 }
 
@@ -98,37 +104,42 @@ export const JobCard = memo(function JobCard({ m, profile, onChange, onRated, on
   // Its page was opened from here: «Hai mandato il CV?», unless the open posting asks it
   const [visited, visit] = useOpened(m);
   const sent = applicationTag(m, profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS, now);
+  // Left out by the filters, or not scored for an error
+  const quiet = m.status === 'filtered' || m.status === 'error';
   return (
-    <li className={`card is-${m.status}`} data-job={m.jobId} data-open={open || undefined}>
+    <CardBox quiet={quiet} render={<li data-job={m.jobId} data-open={open || undefined} />}>
       {/* First and on its own: a theme may lift it out of the card (a folder's tab), or draw its sign on it */}
       <ScoreRing m={m} now={now} noAi={noAi} />
-      <div className="card-body">
-        <div className="card-head">
-          <h3 className="card-title">
-            <button type="button" className="card-title-btn" aria-current={open || undefined} onClick={() => onOpen(m.jobId)}>
-              <span className="card-title-text">{displayTitle(m.title)}</span>
-            </button>
-          </h3>
-          {/* The score, as screen readers hear it: after the title, where a move by headings lands (#166) */}
-          <span className="sr-only">{scoreSpoken(m, now, noAi)}</span>
-          <CardMeta m={m} now={now} />
-        </div>
-        {sent && <p className="card-status"><span className={`status-tag is-${sent.tone}`}>{sent.text}</span></p>}
-        <StatusLine m={m} now={now} isNew={isNew ?? false} />
-        <WhoWhereLine m={m} profile={profile} />
-        <JobFactLine m={m} profile={profile} />
-        <div className="card-last">
-          <div className="card-why">
-            {note ? <p className="card-note">{note}</p>
-              : m.status === 'scored' && <Reasons name={profile.name} pros={m.reasons.slice(0, 1)} cons={m.redFlags.slice(0, 1)} />}
-          </div>
+      <Stack rowGap="m" hPadding="m" vPadding={['m', beside ? 'm' : 's']} minWidth="0" className="card-body">
+        <Stack rowGap="s">
+          <Row columnGap="m" vAlign="baseline">
+            <Title size="6" weight={600} lineHeight="s" trim={false} tone={quiet ? 'muted' : undefined} render={<h3 className="card-title" />}>
+              <button type="button" className="card-title-btn" aria-current={open || undefined} onClick={() => onOpen(m.jobId)}>
+                <ClampText rows={2} className="card-title-text">{displayTitle(m.title)}</ClampText>
+              </button>
+            </Title>
+            {/* The score, as screen readers hear it: after the title, where a move by headings lands (#166) */}
+            <SROnly>{scoreSpoken(m, now, noAi)}</SROnly>
+            <CardMeta m={m} now={now} />
+          </Row>
+          {sent && <Row><StatusTag tone={sent.tone}>{sent.text}</StatusTag></Row>}
+          <StatusLine m={m} now={now} isNew={isNew ?? false} />
+          <WhoWhereLine m={m} profile={profile} />
+          <JobFactLine m={m} profile={profile} />
+        </Stack>
+        <Stack rowGap="s" className="card-last">
+          {note ? <Text size="s" tone="muted" render={<p />}>{note}</Text>
+            : m.status === 'scored' && <Reasons brief name={profile.name} pros={m.reasons.slice(0, 1)} cons={m.redFlags.slice(0, 1)} />}
           <div className="card-footer">
-            <CardActions m={m} onChange={onChange} onVisit={visit} form={beside ? 'icons' : 'list'} />
-            <RateRow m={m} onChange={onRated} onState={onChange} onPicked={beside ? () => onOpen(m.jobId, true) : undefined} />
+            <RateRow m={m} at="card" onChange={onRated} onState={onChange} onPicked={beside ? () => onOpen(m.jobId, true) : undefined}>
+              <Row columnGap={beside ? '2xs' : 's'}>
+                <CardActions m={m} onChange={onChange} onVisit={visit} form={beside ? 'icons' : 'list'} />
+              </Row>
+            </RateRow>
           </div>
-        </div>
+        </Stack>
         {!(beside && open) && <FollowUp m={m} onChange={onChange} visited={visited} gone={Boolean(openCheckTag(m, now)?.gone)} />}
-      </div>
-    </li>
+      </Stack>
+    </CardBox>
   );
 }, sameCard);

@@ -14,7 +14,7 @@ const profile = { id: 'p', name: 'Alex' } as unknown as Profile;
 
 async function form(noAi: boolean) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { AddJob } = await import('../src/jobs/AddJob.tsx');
   return load(renderToStaticMarkup(createElement(AddJob, { profile, noAi, onClose: () => {}, onAdded: () => {} })));
 }
@@ -24,16 +24,16 @@ describe('«Aggiungi un annuncio» without an AI', () => {
     const $ = await form(true);
     assert.equal($('textarea').length, 0);
     assert.notEqual($('input[type="url"]').attr('required'), undefined);
-    assert.equal($('label.field span').text(), "Link dell'annuncio");
-    assert.match($('.hint').text(), /^Senza un'AI leggo solo i dati che la pagina dell'annuncio dichiara/);
-    assert.match($('.hint').text().replace(/\s+/g, ' '), /Per aggiungere un annuncio dal testo copiato serve un'AI\.$/);
+    assert.match($('label').text(), /^Link dell'annuncio/);
+    assert.match($('h3').parent().next().text(), /^Senza un'AI leggo solo i dati che la pagina dell'annuncio dichiara/);
+    assert.match($('h3').parent().next().text(), /Per aggiungere un annuncio dal testo copiato serve un'AI\.$/);
   });
 
   it('with an AI, still takes the pasted text, the link optional', async () => {
     const $ = await form(false);
     assert.equal($('textarea').length, 1);
     assert.equal($('input[type="url"]').attr('required'), undefined);
-    assert.match($('.field span').last().text(), /Link \(facoltativo\)/);
+    assert.equal($('label').last().text(), 'Link (facoltativo)');
   });
 
   it('lets «Aggiungi» go only with a link, the text alone not enough', () => {

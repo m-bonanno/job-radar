@@ -2,7 +2,7 @@
 
 /* «Primi passi» above the jobs: one row, with all the steps opened under it (#159, #315) */
 section.getting-started {
-  margin: var(--s4) 0; padding: var(--s2) var(--s4); border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--panel);
+  margin: var(--s4) 0 0; padding: var(--s2) var(--s4); border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--panel);
 }
 .getting-started p { margin: 0; }
 .gs-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }

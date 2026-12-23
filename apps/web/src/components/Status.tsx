@@ -1,8 +1,8 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ComponentProps } from 'react';
 import { Button, Text } from '@viraui/react';
 import { Folded } from './Folded.tsx';
 import { PageLink } from './PageLink.tsx';
-import { Item, Notice } from './Section.tsx';
+import { Blank, Item, Notice } from './Section.tsx';
 import { SEE_STATO } from '../../../../shared/activity.ts';
 import type { ActionMessage } from '../hooks/useAction.ts';
 import { TAB_LABEL } from '../lib/nav.ts';
@@ -46,9 +46,14 @@ export function StatusText({ msg, heard = false, size = 's', saved = false }: {
   );
 }
 
+/** What is on its way, in the middle of its place */
+export function Waiting({ text = 'Caricamento…', ...stack }: { text?: string } & ComponentProps<typeof Blank>) {
+  return <Blank className="waiting" {...stack}><Text tone="muted">{text}</Text></Blank>;
+}
+
 /** In place of a page until its data comes: that it is loading, or why it didn't come and the way to ask again */
 export function Loading({ error, onRetry }: { error?: string; onRetry: () => void }) {
-  if (!error) return <p className="empty">Caricamento…</p>;
+  if (!error) return <Waiting />;
   return (
     <Notice tone="bad" role="alert">
       <Item actions={<Button variant="secondary" onClick={onRetry}>Riprova</Button>}><Text>{error}</Text></Item>

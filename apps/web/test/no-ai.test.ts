@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { Match, Profile } from '../src/api.ts';
 import { filterMatches, hiddenOf, noAiText, sortFor, summarize } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
-import { render } from './render.ts';
+import { HEARD, render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -87,14 +87,14 @@ describe('a card without an AI', () => {
     const $ = await card(unscored({ jobId: 'x', firstSeenAt: at(1) }), true);
     assert.equal($('.score').hasClass('working'), false);
     assert.equal($('.score-of').text(), 'senza AI');
-    assert.equal($('.sr-only').first().text(), 'Senza punteggio');
+    assert.equal($(`h3 + ${HEARD}`).text(), 'Senza punteggio');
     assert.doesNotMatch($.text(), /in valutazione|in attesa/i);
   });
 
   it('with an AI, still says the score is on its way', async () => {
     const $ = await card(unscored({ jobId: 'x', firstSeenAt: at(1) }), false);
     assert.equal($('.score').hasClass('working'), true);
-    assert.match($('.card-note').text(), /^In valutazione: l'AI sta per leggerlo\.$/);
+    assert.equal($('.card-last > p').text(), "In valutazione: l'AI sta per leggerlo.");
     assert.equal($('.score-of').text(), 'in valutazione');
     const { scoreSpoken } = await import('../src/components/ScoreRing.tsx');
     assert.equal(scoreSpoken(unscored({}), t), 'In valutazione');

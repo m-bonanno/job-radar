@@ -36,7 +36,7 @@ import { settingsIndex, type SectionId } from './lib/sections.ts';
 import { PROFILE_TABS, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
-import { Loading, OpenStatoContext } from './components/Status.tsx';
+import { Loading, OpenStatoContext, Waiting } from './components/Status.tsx';
 import { inAppWindow, pageScroller, scrollByKeys } from './lib/desktopWindow.ts';
 
 const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
@@ -433,9 +433,9 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
           </p>
         )}
         {!profiles ? (
-          loading && <p className="empty">Caricamento…</p>
+          loading && <Waiting />
         ) : onList && !creating ? (
-          !drawn ? <p className="empty">Caricamento…</p> : (
+          !drawn ? <Waiting /> : (
             <>
               {/* ?static=1 is the screenshot view of the demo: the list only */}
               {!SHOT.static && (
