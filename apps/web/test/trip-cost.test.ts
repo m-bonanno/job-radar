@@ -5,7 +5,7 @@ import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
 import { leftOver } from '../src/lib/tripCost.ts';
 import { match } from './fixtures.ts';
-import { render } from './render.ts';
+import { field, group, render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -76,14 +76,14 @@ describe('what is left after the trip (#267)', () => {
 
   it('keeps the costs when the ways to get there change, and asks them only for the ways chosen', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { TravelSettings } = await import('../src/profile/TravelSettings.tsx');
     const form = (travel: Profile['travel']) => load(renderToStaticMarkup(createElement(TravelSettings, {
       travel, allowRemote: false, remoteArea: undefined, onChange: () => {}, onRemoteArea: () => {},
     })));
     const both = form({ modes: ['car', 'bus'], busPass: 30 });
-    assert.equal(both('input[aria-label^="Abbonamento"]').attr('value'), '30');
-    assert.equal(both('input[aria-label^="Costo dell\'auto"]').attr('placeholder'), '0,20');
-    assert.equal(form({ modes: ['bike'] })('fieldset:contains("Quanto ti costa")').length, 0);
+    assert.equal(field(both, 'Abbonamento del bus o del treno').input.attr('value'), '30');
+    assert.equal(field(both, 'Auto, tra carburante e usura').input.attr('placeholder'), '0,20');
+    assert.equal(group(form({ modes: ['bike'] }), 'Quanto ti costa il viaggio').length, 0);
   });
 });

@@ -1,15 +1,17 @@
-import { useEffect, useId, useState } from 'react';
-import { Field } from '@base-ui/react/field';
-import { Button, Radio, RadioGroup, Textfield } from '@viraui/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button, Radio, RadioGroup, Stack, Textfield } from '@viraui/react';
 import { CLOUD_PROVIDERS, defaultModelOf, PROVIDER, type CloudProvider } from '../../../../shared/cloudAi.ts';
 import { api, type ProfileAi } from '../api.ts';
-import { StatusText } from '../components/Status.tsx';
-import { useAction } from '../hooks/useAction.ts';
-import { AiSpendLimit } from './AiSpendLimit.tsx';
-import { cloudAiChanged } from '../hooks/useCloudAi.ts';
-import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, PROVIDER_CHOICE, usageLine } from '../lib/cloudAi.ts';
 import { Check } from '../components/Check.tsx';
 import { Choice } from '../components/Choice.tsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { Group, Hint, Notice, Row, Strong, Words } from '../components/Section.tsx';
+import { StatusText } from '../components/Status.tsx';
+import { useAction } from '../hooks/useAction.ts';
+import { cloudAiChanged } from '../hooks/useCloudAi.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { cloudWhere, estimateNote, keyError, keyText, modelName, modelOptions, PROVIDER_CHOICE, usageLine } from '../lib/cloudAi.ts';
+import { AiSpendLimit } from './AiSpendLimit.tsx';
 
 /**
  * Profilo, «Quale AI usa»: the AI on this computer (the default) or one on the internet, Claude or DeepSeek (#187),
@@ -48,11 +50,16 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   const [withHousehold, setWithHousehold] = useState(true);
   const [key, setKey] = useState('');
   const [understood, setUnderstood] = useState(false);
-  const [confirmOff, setConfirmOff] = useState(false);
-  // From one's own key to the household's: the own key is deleted, so it is asked first
-  const [confirmHousehold, setConfirmHousehold] = useState(false);
+  // Both delete one's own key, so they are asked first: back to this computer's AI, or to the household's key
+  const [asking, setAsking] = useState<null | 'off' | 'household'>(null);
   const action = useAction(8000);
-  const ids = { key: useId(), warning: useId(), whose: useId(), which: useId() };
+  const warning = useId();
+  // The form takes the buttons' place, and the focus; closed, it gives it back to the first of them
+  const start = useReturnFocus(form !== null);
+  const fields = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (form) fields.current?.querySelector<HTMLElement>('[role=radio][aria-checked=true], input[type=password]')?.focus();
+  }, [form]);
   // The company the key is for: the one being chosen, or the one in use when only the key changes
   const keyFor: CloudProvider = form === 'key' ? view?.cloud?.provider ?? provider : provider;
   const typedError = key ? keyError(key, keyFor) : null;
@@ -79,8 +86,8 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
     return `Ora valuta ${modelName(chosen)}.`;
   });
 
-  if (loadError) return <p className="hint bad">Non riesco a leggere quale AI usa: {loadError}</p>;
-  if (!view) return <p className="hint">Caricamento…</p>;
+  if (loadError) return <Words color="var(--bad)">Non riesco a leggere quale AI usa: {loadError}</Words>;
+  if (!view) return <Hint>Caricamento…</Hint>;
   const cloud = view.cloud;
   const ownKey = cloud?.keyFrom !== 'household';
   // The household's key for the company being chosen, when there is one for this profile
@@ -91,77 +98,53 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
   const other = CLOUD_PROVIDERS.find((p) => p !== cloud?.provider) ?? 'anthropic';
 
   return (
-    <div className="field cloud-ai">
-      <span>Quale AI usa</span>
-      {!cloud ? (
-        <small className="hint">
-          L&apos;AI di questo computer: il CV e gli annunci di {name} non escono da qui. È la scelta consigliata.
-        </small>
-      ) : (
+    <Group label="Quale AI usa" description={!cloud
+      ? `L'AI di questo computer: il CV e gli annunci di ${name} non escono da qui. È la scelta consigliata.`
+      : `${modelName(cloud.model)} su internet (${PROVIDER[cloud.provider].company}), ${keyText(cloud)}. Il CV e gli annunci di ${name} vanno `
+        + `${cloudWhere(cloud.provider)}. ${usageLine(view.usage.month, view.usage.total)}`}>
+      {cloud?.problem && <Words color="var(--bad)" role="alert">{cloud.problem}</Words>}
+      {cloud && <AiSpendLimit profileId={profileId} view={view} onView={setView} />}
+
+      {form === null && !cloud && (
+        <Row>
+          <Button variant="secondary" ref={start} onClick={() => {
+            pick('anthropic');
+            setForm('on');
+          }}>Usa un&apos;AI su internet…</Button>
+        </Row>
+      )}
+      {form === null && cloud && (
         <>
-          <small className="hint">
-            {modelName(cloud.model)} su internet ({PROVIDER[cloud.provider].company}), {keyText(cloud)}. Il CV e gli
-            annunci di {name} vanno {cloudWhere(cloud.provider)}. {usageLine(view.usage.month, view.usage.total)}
-          </small>
-          {cloud.problem && <p className="hint bad" role="alert">{cloud.problem}</p>}
-          <AiSpendLimit profileId={profileId} view={view} onView={setView} />
+          <Choice label="Modello" value={cloud.model} disabled={action.busy} onChange={(id) => choose(cloud.provider, id)}
+            options={modelOptions(cloud.provider).map((m) => [m.id, m.label])} />
+          <Row>
+            <Button variant="secondary" ref={start} onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</Button>
+            {ownKey && view.household.includes(cloud.provider) && (
+              <Button variant="secondary" onClick={() => setAsking('household')}>Usa la chiave di casa</Button>
+            )}
+            <Button variant="secondary" onClick={() => {
+              pick(other);
+              setForm('on');
+            }}>Passa a {PROVIDER[other].ai}…</Button>
+            <Button variant="secondary" onClick={() => setAsking('off')}>Torna all&apos;AI di questo computer</Button>
+          </Row>
         </>
       )}
 
-      {form === null && !confirmOff && !confirmHousehold && (
-        <div className="add-row">
-          {!cloud ? (
-            <Button variant="secondary" onClick={() => {
-              pick('anthropic');
-              setForm('on');
-            }}>Usa un&apos;AI su internet…</Button>
-          ) : (
-            <>
-              <Choice aria-label="Modello" value={cloud.model} disabled={action.busy} onChange={(id) => choose(cloud.provider, id)}
-                options={modelOptions(cloud.provider).map((m) => [m.id, m.label])} minWidth="14rem" />
-              {ownKey && view.household.includes(cloud.provider) && (
-                <Button variant="secondary" onClick={() => setConfirmHousehold(true)}>Usa la chiave di casa</Button>
-              )}
-              <Button variant="secondary" onClick={() => setForm('key')}>{ownKey ? 'Cambia chiave' : 'Usa una chiave tua'}</Button>
-              <Button variant="secondary" onClick={() => {
-                pick(other);
-                setForm('on');
-              }}>Passa a {PROVIDER[other].ai}…</Button>
-              <Button variant="secondary" onClick={() => setConfirmOff(true)}>Torna all&apos;AI di questo computer</Button>
-            </>
-          )}
-        </div>
-      )}
-
-      {confirmHousehold && cloud && (
-        <div className="add-row">
-          <span>Usare la chiave di casa? La tua chiave viene cancellata da questo computer.</span>
-          <Button variant="primary" disabled={action.busy} onClick={() => {
-            setConfirmHousehold(false);
-            choose(cloud.provider, cloud.model, 'household');
-          }}>Sì, usa la chiave di casa</Button>
-          <Button variant="flat" autoFocus onClick={() => setConfirmHousehold(false)}>Annulla</Button>
-        </div>
-      )}
-
-      {confirmOff && (
-        <div className="add-row">
-          <span>
-            {ownKey
-              ? "Tornare all'AI di questo computer? La chiave viene cancellata da questo computer."
-              : "Tornare all'AI di questo computer? La chiave di casa resta, e potrai sceglierla di nuovo."}
-          </span>
-          <Button variant="primary" disabled={action.busy} onClick={() => action.run(async () => {
-            setView(await api.useLocalAi(profileId));
-            setConfirmOff(false);
-            return ownKey ? "Fatto: da adesso valuta l'AI di questo computer, e la chiave è cancellata." : "Fatto: da adesso valuta l'AI di questo computer.";
-          })}>Sì, torna all&apos;AI di questo computer</Button>
-          <Button variant="flat" autoFocus onClick={() => setConfirmOff(false)}>Annulla</Button>
-        </div>
-      )}
+      {/* They close once done: by then the button that asked is gone */}
+      <ConfirmDialog open={asking === 'household'} tone="primary" title="Usare la chiave di casa?" text="La tua chiave viene cancellata da questo computer."
+        confirm="Sì, usa la chiave di casa" cancel="Annulla" back={start} onCancel={() => setAsking(null)}
+        onConfirm={() => void (cloud && choose(cloud.provider, cloud.model, 'household').then(() => setAsking(null)))} />
+      <ConfirmDialog open={asking === 'off'} tone="primary" title="Tornare all'AI di questo computer?"
+        text={ownKey ? 'La chiave viene cancellata da questo computer.' : 'La chiave di casa resta, e potrai sceglierla di nuovo.'}
+        confirm="Sì, torna all'AI di questo computer" cancel="Annulla" back={start} onCancel={() => setAsking(null)}
+        onConfirm={() => void action.run(async () => {
+          setView(await api.useLocalAi(profileId));
+          return ownKey ? "Fatto: da adesso valuta l'AI di questo computer, e la chiave è cancellata." : "Fatto: da adesso valuta l'AI di questo computer.";
+        }).then(() => setAsking(null))} />
 
       {form !== null && (
-        <form className="stack cloud-ai-form" onSubmit={(e) => {
+        <form onSubmit={(e) => {
           e.preventDefault();
           if (household) choose(provider, model, 'household');
           else if (!typedError && key) {
@@ -169,86 +152,75 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
             else if (cloud) choose(cloud.provider, cloud.model, { key });
           }
         }}>
-          {form === 'on' && (
-            <>
-              <div className="field">
-                <span id={ids.which}>Quale AI su internet</span>
-                <Field.Root>
-                  <RadioGroup<CloudProvider> value={provider} onValueChange={pick} aria-labelledby={ids.which}>
-                    {CLOUD_PROVIDERS.map((p) => <Radio key={p} size="m" value={p} label={PROVIDER_CHOICE[p]} />)}
-                  </RadioGroup>
-                </Field.Root>
-              </div>
-              <div className="caution" id={ids.warning}>
-                <p>
-                  Di solito Job Radar usa l&apos;AI di questo computer, e il CV e gli annunci restano qui. Con {company.ai},
-                  per questo profilo <strong>il CV di {name}, le note del profilo e gli annunci vengono mandati{' '}
-                  {company.toCompany}</strong>
-                  {provider === 'deepseek' ? ", un'azienda cinese, che li elabora e li conserva " : ", l'azienda che fa Claude, che li elabora "}
-                  {company.servers}.
-                </p>
-                {provider === 'deepseek' && (
-                  <p>
-                    Nel gennaio 2025 il Garante per la protezione dei dati personali ha ordinato a DeepSeek di non trattare
-                    più i dati delle persone in Italia, perché non aveva spiegato quali dati raccoglie, perché e dove li
-                    conserva; per quanto se ne sa, la questione non è chiusa. Sceglila solo se per {name} va bene così.
-                  </p>
+          <Stack rowGap="l" ref={fields}>
+            {form === 'on' && (
+              <>
+                <Group label="Quale AI su internet" render={<RadioGroup<CloudProvider> value={provider} onValueChange={pick} />}>
+                  {CLOUD_PROVIDERS.map((p) => <Radio key={p} size="m" value={p} label={PROVIDER_CHOICE[p]} />)}
+                </Group>
+                <Notice tone="attention" id={warning}>
+                  <Words>
+                    Di solito Job Radar usa l&apos;AI di questo computer, e il CV e gli annunci restano qui. Con {company.ai},
+                    per questo profilo <Strong>il CV di {name}, le note del profilo e gli annunci vengono mandati{' '}
+                    {company.toCompany}</Strong>
+                    {provider === 'deepseek' ? ", un'azienda cinese, che li elabora e li conserva " : ", l'azienda che fa Claude, che li elabora "}
+                    {company.servers}.
+                  </Words>
+                  {provider === 'deepseek' && (
+                    <Words>
+                      Nel gennaio 2025 il Garante per la protezione dei dati personali ha ordinato a DeepSeek di non trattare
+                      più i dati delle persone in Italia, perché non aveva spiegato quali dati raccoglie, perché e dove li
+                      conserva; per quanto se ne sa, la questione non è chiusa. Sceglila solo se per {name} va bene così.
+                    </Words>
+                  )}
+                  {household ? (
+                    <Words>
+                      Le richieste si pagano con la chiave di casa, messa da chi gestisce Job Radar con il suo credito, che
+                      vede anche quante richieste fa questo profilo e quanto costano. Puoi tornare all&apos;AI di questo
+                      computer quando vuoi.
+                    </Words>
+                  ) : (
+                    <Words>
+                      Le richieste si pagano con una chiave tua, creata{' '}
+                      <a href={company.keyUrl} target="_blank" rel="noreferrer">{company.inConsole}</a>{' '}
+                      con il credito che ci metti. La chiave resta su questo computer, protetta. Puoi tornare all&apos;AI di questo
+                      computer quando vuoi: la chiave viene cancellata.
+                    </Words>
+                  )}
+                </Notice>
+                {householdOffered && (
+                  <Group label="Con quale chiave" description="Chi gestisce Job Radar ha messo una chiave di casa e la concede a questo profilo."
+                    render={<RadioGroup<boolean> value={withHousehold} onValueChange={setWithHousehold} />}>
+                    <Radio size="m" value={true} label="La chiave di casa" />
+                    <Radio size="m" value={false} label="Una chiave tua" />
+                  </Group>
                 )}
-                {household ? (
-                  <p>
-                    Le richieste si pagano con la chiave di casa, messa da chi gestisce Job Radar con il suo credito, che
-                    vede anche quante richieste fa questo profilo e quanto costano. Puoi tornare all&apos;AI di questo
-                    computer quando vuoi.
-                  </p>
-                ) : (
-                  <p>
-                    Le richieste si pagano con una chiave tua, creata{' '}
-                    <a href={company.keyUrl} target="_blank" rel="noreferrer">{company.inConsole}</a>{' '}
-                    con il credito che ci metti. La chiave resta su questo computer, protetta. Puoi tornare all&apos;AI di questo
-                    computer quando vuoi: la chiave viene cancellata.
-                  </p>
-                )}
-              </div>
-              {householdOffered && (
-                <div className="field">
-                  <span id={`${ids.whose}-name`}>Con quale chiave</span>
-                  <small className="hint" id={ids.whose}>Chi gestisce Job Radar ha messo una chiave di casa e la concede a questo profilo.</small>
-                  <Field.Root>
-                    <RadioGroup<boolean> value={withHousehold} onValueChange={setWithHousehold} aria-labelledby={`${ids.whose}-name`} aria-describedby={ids.whose}>
-                      <Radio size="m" value={true} label="La chiave di casa" />
-                      <Radio size="m" value={false} label="Una chiave tua" />
-                    </RadioGroup>
-                  </Field.Root>
-                </div>
-              )}
-              <Choice label="Modello" value={model} onChange={setModel} options={modelOptions(provider).map((m) => [m.id, m.label])}
-                description={estimateNote(provider)} />
-            </>
-          )}
-          {!household && (
-            <label className="field" htmlFor={ids.key}>
-              <span>
-                {form === 'on' ? 'Chiave API di ' : ownKey ? 'Nuova chiave API di ' : 'La tua chiave API di '}{PROVIDER[keyFor].company}
-              </span>
-              <Textfield id={ids.key} type="password" autoComplete="off" spellCheck={false} placeholder={`${PROVIDER[keyFor].keyStart}…`} value={key}
-                onValueChange={setKey} invalid={typedError ? true : undefined} fullWidth />
-              {typedError && <small className="hint bad">{typedError}</small>}
-            </label>
-          )}
-          {form === 'on' && (
-            <Check checked={understood} onCheckedChange={setUnderstood} aria-describedby={ids.warning}
-              label={`Ho capito: il CV di ${name} e gli annunci vanno ${cloudWhere(provider)}`} />
-          )}
-          <div className="add-row">
-            <Button type="submit" variant="primary"
-              disabled={action.busy || (!household && (!key || typedError !== null)) || (form === 'on' && !understood)}>
-              {action.busy ? 'Controllo la chiave…' : form === 'on' ? `Usa ${company.ai}` : ownKey ? 'Cambia chiave' : 'Usa la tua chiave'}
-            </Button>
-            <Button variant="flat" disabled={action.busy} onClick={close}>Annulla</Button>
-          </div>
+                <Choice label="Modello" value={model} onChange={setModel} options={modelOptions(provider).map((m) => [m.id, m.label])}
+                  description={estimateNote(provider)} />
+              </>
+            )}
+            {!household && (
+              <Stack maxWidth="32rem">
+                <Textfield type="password" autoComplete="off" spellCheck={false} placeholder={`${PROVIDER[keyFor].keyStart}…`} value={key} fullWidth
+                  label={`${form === 'on' ? 'Chiave API di' : ownKey ? 'Nuova chiave API di' : 'La tua chiave API di'} ${PROVIDER[keyFor].company}`}
+                  onValueChange={setKey} invalid={typedError !== null} error={typedError} />
+              </Stack>
+            )}
+            {form === 'on' && (
+              <Check checked={understood} onCheckedChange={setUnderstood} aria-describedby={warning}
+                label={`Ho capito: il CV di ${name} e gli annunci vanno ${cloudWhere(provider)}`} />
+            )}
+            <Row>
+              <Button type="submit" variant="primary"
+                disabled={action.busy || (!household && (!key || typedError !== null)) || (form === 'on' && !understood)}>
+                {action.busy ? 'Controllo la chiave…' : form === 'on' ? `Usa ${company.ai}` : ownKey ? 'Cambia chiave' : 'Usa la tua chiave'}
+              </Button>
+              <Button variant="flat" disabled={action.busy} onClick={close}>Annulla</Button>
+            </Row>
+          </Stack>
         </form>
       )}
       <StatusText msg={action.msg} />
-    </div>
+    </Group>
   );
 }

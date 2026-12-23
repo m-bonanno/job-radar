@@ -2,8 +2,8 @@ import type { ComponentProps, ReactNode, Ref } from 'react';
 import { Field } from '@base-ui/react/field';
 import { Fieldset, Stack, Surface, Text, Title, useBreakpoints } from '@viraui/react';
 
-// What Impostazioni and Stato are made of, on ViraUI's own parts: a box with its title, the words in it, a row with what
-// acts on it at its end, and a coloured notice
+// What Impostazioni, Stato and Profilo are made of, on ViraUI's own parts: a box with its title, the words in it, a row with
+// what acts on it at its end, and a coloured notice
 
 /** A paragraph: small, and no wider than reads well */
 export function Words(props: Omit<ComponentProps<typeof Text>, 'size' | 'render' | 'maxWidth'>) {
@@ -20,14 +20,21 @@ export function Strong({ children }: { children: ReactNode }) {
   return <Text weight="semibold" render={<strong />}>{children}</Text>;
 }
 
-/** A part of a page in its box. `level`: its heading's, 3 in Stato, whose page has a heading of its own */
-export function Section({ id, title, titleRef, level = 2, hint, action, children }: {
+/** The unit of a number, at the end of its field */
+export function Unit({ children }: { children: ReactNode }) {
+  return <Text tone="muted" hPadding="s">{children}</Text>;
+}
+
+/** A part of a page in its box. `level`: its heading's, 3 in Stato, whose page has a heading of its own; `quiet`: rarely
+    wanted, set apart from the boxes above by its edge alone */
+export function Section({ id, title, titleRef, level = 2, quiet, hint, action, children }: {
   /** Where other places link to (go(tab, section)) */
   id?: string;
   title?: string;
   /** To give the title the focus once what had it is gone */
   titleRef?: Ref<HTMLHeadingElement>;
   level?: 2 | 3;
+  quiet?: boolean;
   hint?: ReactNode;
   /** Beside the title */
   action?: ReactNode;
@@ -37,8 +44,8 @@ export function Section({ id, title, titleRef, level = 2, hint, action, children
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
     // The class is for the themes: some of them draw a box without its edge, or with a shadow
-    <Stack rowGap={level === 2 ? 'l' : 'm'} className="section"
-      render={<Surface id={id} border="all" color={1} radius="l" hPadding={inset} vPadding={inset} />}>
+    <Stack rowGap={level === 2 ? 'l' : 'm'} className={quiet ? undefined : 'section'}
+      render={<Surface id={id} border="all" borderStyle={quiet ? 'dashed' : undefined} color={quiet ? undefined : 1} radius="l" hPadding={inset} vPadding={inset} />}>
       {title && (
         <Stack rowGap="m">
           <Row hAlign="space-between">
@@ -57,8 +64,10 @@ export function Section({ id, title, titleRef, level = 2, hint, action, children
 export function Group({ label, description, render, children }: Pick<ComponentProps<typeof Fieldset>, 'label' | 'description' | 'render' | 'children'>) {
   return (
     <Field.Root>
-      <Fieldset label={label} description={description} render={render}>
-        <Stack rowGap="m" vPadding={['s', 0]}>{children}</Stack>
+      <Fieldset label={label} render={render}
+        description={description && <Stack maxWidth="70ch" render={<span />}><Text size="s">{description}</Text></Stack>}>
+        {/* A RadioGroup has room of its own under the name */}
+        <Stack rowGap="m" vPadding={render ? undefined : ['s', 0]}>{children}</Stack>
       </Fieldset>
     </Field.Root>
   );

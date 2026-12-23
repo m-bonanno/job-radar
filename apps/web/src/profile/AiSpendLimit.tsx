@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { useState } from 'react';
+import { Button, Stack, Textfield } from '@viraui/react';
 import { api, type ProfileAi } from '../api.ts';
+import { Hint, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { balanceLine, dollars, LIMIT_HINT, limitField, limitLine, limitNote, typedLimit } from '../lib/cloudAi.ts';
@@ -14,13 +15,13 @@ export function AiSpendLimit({ profileId, view, onView }: { profileId: string; v
   const cloud = view.cloud;
   const action = useAction(8000);
   const [typed, setTyped] = useState<string>();
-  const ids = { field: useId(), hint: useId() };
   if (!cloud) return null;
   const { limit, balance } = cloud;
   const own = limit.from === 'own';
   const field = typed ?? limitField(limit.monthly);
   const value = typedLimit(field);
-  const unchanged = value === limit.monthly;
+  const wrong = value === undefined;
+  const ready = !action.busy && !wrong && value !== limit.monthly;
 
   const save = (monthly: number | null) => void action.run(async () => {
     onView(await api.setAiLimit(profileId, monthly));
@@ -29,33 +30,25 @@ export function AiSpendLimit({ profileId, view, onView }: { profileId: string; v
   });
 
   return (
-    <>
-      <small className={limit.reached ? 'hint bad' : 'hint'} role={limit.reached ? 'alert' : undefined}>
-        {limitLine(limit, view.usage.month.cost)}
-      </small>
-      {balance && <small className={balance.low ? 'hint bad' : 'hint'}>{balanceLine(balance)}</small>}
+    <Stack rowGap="m" maxWidth="24rem">
+      <Hint color={limit.reached ? 'var(--bad)' : undefined} role={limit.reached ? 'alert' : undefined}>{limitLine(limit, view.usage.month.cost)}</Hint>
+      {balance && <Hint color={balance.low ? 'var(--bad)' : undefined}>{balanceLine(balance)}</Hint>}
       {own && (
-        <form className="add-row" onSubmit={(e) => {
+        <form onSubmit={(e) => {
           e.preventDefault();
-          if (value !== undefined && !unchanged) save(value);
+          if (ready) save(value);
         }}>
-          <label htmlFor={ids.field}>Massimo al mese ($)</label>
-          <div className="grow">
-            <Textfield id={ids.field} inputMode="decimal" size={8} value={field} placeholder="nessuno" aria-describedby={ids.hint}
-              invalid={value === undefined ? true : undefined} onValueChange={setTyped} />
-          </div>
-          <Button type="submit" variant="secondary" disabled={action.busy || value === undefined || unchanged}>Salva</Button>
-          {limit.monthly !== null && (
-            <Button variant="flat" disabled={action.busy} onClick={() => save(null)}>Togli il massimo</Button>
-          )}
+          <Stack rowGap="s">
+            <Textfield label="Massimo al mese ($)" description={limitNote(cloud.provider)} invalid={wrong} error={wrong && LIMIT_HINT}
+              inputMode="decimal" value={field} placeholder="nessuno" onValueChange={setTyped} fullWidth
+              endAddon={<Button type="button" size="s" variant="secondary" disabled={!ready} onClick={() => ready && save(value)}>Salva</Button>} />
+            {limit.monthly !== null && (
+              <Row><Button size="s" variant="secondary" disabled={action.busy} onClick={() => save(null)}>Togli il massimo</Button></Row>
+            )}
+          </Stack>
         </form>
       )}
-      {own && (
-        <small className={value === undefined ? 'hint bad' : 'hint'} id={ids.hint}>
-          {value === undefined ? LIMIT_HINT : limitNote(cloud.provider)}
-        </small>
-      )}
       <StatusText msg={action.msg} />
-    </>
+    </Stack>
   );
 }

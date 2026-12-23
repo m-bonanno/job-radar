@@ -354,7 +354,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .rate-save { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
 .reason-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .reason-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: var(--pill-h); padding: 2px 12px; border-radius: var(--radius-pill);
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--pill-h); padding: 2px 12px; border-radius: var(--radius-pill); corner-shape: round;
   border: 1px solid var(--control-border); background: var(--panel); color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-medium);
 }
 .reason-chip:hover { color: var(--text); }

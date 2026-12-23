@@ -239,10 +239,9 @@ describe("«Quanto l'AI ti capisce»", () => {
     const view = agreementView({ rated: 30, agree: 21, before: { rated: 30, agree: 15 } });
     const $ = load(renderToStaticMarkup(createElement(AgreementBox, { view })));
     assert.equal($('h3').text(), "Quanto l'AI ti capisce");
-    assert.equal($('.agreement-share').text(), '7 volte su 10');
-    assert.equal($('.hint').length, 2);
+    assert.match($.text(), /^Quanto l'AI ti capisce7 volte su 10Negli ultimi 30 voti.*Nei 30 voti prima: 5 volte su 10/);
     const waiting = load(renderToStaticMarkup(createElement(AgreementBox, { view: agreementView({ rated: 3, agree: 1, before: null }) })));
-    assert.equal(waiting('.agreement-share').length, 0);
+    assert.doesNotMatch(waiting.text(), /volte? su 10/);
   });
 });
 

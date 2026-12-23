@@ -170,5 +170,4 @@ html[data-desktop='linux']:not([data-maximized])::after {
      stays above it */
   html:not([data-desktop]) { --bottom-bar: calc(56px + env(safe-area-inset-bottom, 0px)); }
   html:not([data-desktop]) .toast { bottom: calc(var(--s3) + var(--bottom-bar)); }
-  html:not([data-desktop]) .savebar { bottom: calc(var(--s3) + var(--bottom-bar)); }
 }

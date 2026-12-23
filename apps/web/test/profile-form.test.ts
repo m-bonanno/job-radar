@@ -10,7 +10,7 @@ import {
   languageLabel, languagesSkipped, scoreWords, scoringChanged,
 } from '../src/lib/profileForm.ts';
 import type { ProfileTab } from '../src/lib/profileTabs.ts';
-import { folded, menu } from './render.ts';
+import { field, folded, group, menu, tick } from './render.ts';
 
 // Profilo's form after the audit (#248, lib/profileForm.ts): the bar that says it saved and asks what a save raises,
 // one way of saving per card, the search town that can change, and plain words for the choices. Invented data only.
@@ -26,7 +26,7 @@ const profile = (p: Partial<Profile> = {}): Profile => ({
 
 async function renderView(tab: ProfileTab, p: Partial<Profile> = {}, manage = true) {
   const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderToStaticMarkup } = await import('./markup.ts');
   const { ProfileView } = await import('../src/profile/ProfileView.tsx');
   const none = () => undefined;
   return load(renderToStaticMarkup(createElement(ProfileView, {
@@ -100,31 +100,31 @@ describe('one way of saving per card', () => {
 describe('«Dove» (#248)', () => {
   it('is three cards: the home, the zones of work around the search town, how one gets there', async () => {
     const $ = await renderView('dove');
-    const cards = $('[data-tab="dove"] > .section').toArray();
-    assert.deepEqual(cards.map((c) => $(c).children('h2').text()), ['Casa', 'Zone di lavoro', 'Come ti sposti']);
+    const cards = $('[data-tab="dove"] .section').toArray();
+    assert.deepEqual(cards.map((c) => $(c).find('h2').text()), ['Casa', 'Zone di lavoro', 'Come ti sposti']);
   });
 
   it('shows the search town, to change, then the radius from it, then the zones', async () => {
     const $ = await renderView('dove');
     const zone = $('#zone');
-    const town = zone.find('input[autocomplete="address-level2"]');
-    assert.equal(town.closest('label').find('span').first().text(), 'Città o paese dove cercare lavoro');
+    const town = field($, 'Città o paese dove cercare lavoro', '#zone').input;
+    assert.equal(town.attr('autocomplete'), 'address-level2');
     assert.equal(town.attr('value'), 'Paese');
-    assert.equal(zone.find('.radius-row').text().replace(/\s+/g, ' ').trim(), 'Cerca entro km da Paese');
-    assert.equal(zone.find('.radius-row input').attr('value'), '20');
+    const radius = field($, 'Quanto lontano da Paese', '#zone').input;
+    assert.equal(radius.attr('value'), '20');
+    assert.equal(radius.next().text(), 'km');
     // Town, radius, zones: in this order
-    const order = zone.children().toArray().map((c) => $(c).attr('class') ?? '');
-    assert.ok(order.indexOf('area') > order.findIndex((c) => c.includes('field')));
-    // The zones' groups are headings of the card, not labels; no excluded zone yet: a button instead of a field
-    assert.equal(zone.find('h4').length, 0);
-    assert.ok(zone.find('h3').toArray().some((h) => $(h).text() === 'Altre zone accettate'));
+    const order = zone.find('input, fieldset').toArray();
+    assert.ok(order.indexOf(town[0]!) < order.indexOf(radius[0]!));
+    assert.ok(order.indexOf(radius[0]!) < order.indexOf(group($, 'Altre zone accettate', '#zone')[0]!));
+    // No excluded zone yet: a button instead of a field
     assert.ok(zone.find('button').toArray().some((b) => $(b).text() === 'Escludi una zona'));
-    assert.equal(zone.find('.excluded').length, 0);
+    assert.equal(group($, 'Zone da escludere').length, 0);
   });
 
   it('keeps the excluded zones in view once there are some', async () => {
     const $ = await renderView('dove', { location: { ...profile().location, blockedPlaces: ['Borgo'] } });
-    assert.ok($('#zone h3').toArray().some((h) => $(h).text() === 'Zone da escludere'));
+    assert.equal(group($, 'Zone da escludere', '#zone').find('li').text(), 'Borgo');
     assert.equal($('#zone button').toArray().some((b) => $(b).text() === 'Escludi una zona'), false);
   });
 
@@ -140,11 +140,11 @@ describe('«Dove» (#248)', () => {
       'Orari degli autobus: estate e vacanze di scuola.',
     ]);
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { CommuteSettings } = await import('../src/profile/CommuteSettings.tsx');
     const $ = load(renderToStaticMarkup(createElement(CommuteSettings, { commute: DEFAULT_COMMUTE, onChange: () => undefined })));
     assert.equal($('input[type=time]').length, 0);
-    assert.equal($('.commute-summary li').length, 3);
+    assert.equal($('li').length, 3);
     assert.equal($('button').text(), 'Cambia');
   });
 });
@@ -152,11 +152,11 @@ describe('«Dove» (#248)', () => {
 describe('«Chi sei» (#248)', () => {
   it('names the person with a hint, says «Prendi la NASpI», and folds the delete at the bottom without a path', async () => {
     const $ = await renderView('chi-sei', {}, false);
-    const name = $('#persona input[autocomplete="given-name"]').closest('label');
-    assert.equal(name.find('span').first().text(), 'Nome di chi cerca lavoro');
-    assert.equal(name.find('small.hint').text(), "Basta il nome: l'AI lo usa nelle spiegazioni.");
+    const name = field($, 'Nome di chi cerca lavoro', '#persona');
+    assert.equal(name.input.attr('autocomplete'), 'given-name');
+    assert.equal(name.hint, "Basta il nome: l'AI lo usa nelle spiegazioni.");
     assert.match($('#persona').text(), /Prendi la NASpI \(indennità di disoccupazione\)/);
-    const del = $('[data-tab="chi-sei"]').children().last();
+    const del = $('[data-tab="chi-sei"] > div').children().last();
     assert.equal(del.attr('id'), 'elimina');
     assert.equal(folded($, 'Elimina il profilo', '#elimina').button.attr('aria-expanded'), 'false');
     assert.doesNotMatch(del.text(), /private|\.deleted/);
@@ -167,18 +167,19 @@ describe('«Chi sei» (#248)', () => {
 
   it('calls removing a CV «Togli», like everywhere else', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { CvFiles } = await import('../src/profile/CvFiles.tsx');
     const $ = load(renderToStaticMarkup(createElement(CvFiles, { profile: profile({ cvFiles: ['cv/p1/cv-prova.pdf'] }), onChange: () => undefined })));
-    assert.equal($('.cv-list button').attr('aria-label'), 'Togli cv-prova.pdf');
-    assert.match($('.cv-list button').text(), /Togli/);
+    assert.equal($('li button').attr('aria-label'), 'Togli cv-prova.pdf');
+    assert.equal($('li button').text(), 'Togli');
   });
 });
 
 describe('«Cosa cerchi» (#248)', () => {
   it('says what «Preferito» does in view, and what leaving «Turni e weekend» unticked means', async () => {
     const $ = await renderView('cerca');
-    const star = $('.star-toggle').first();
+    const star = $('#cerca button[aria-pressed]').first();
+    assert.equal(star.text(), 'Preferito');
     assert.equal(star.attr('title'), undefined);
     assert.match($(`#${star.attr('aria-describedby')}`).text(), /qualche punto in più/);
     assert.match($('#cerca').text(), /Se non lo spunti, i turni non vengono scartati/);
@@ -197,18 +198,16 @@ describe('«Cosa cerchi» (#248)', () => {
     assert.equal(coveredBy(narrow, ['provvigion*', 'solo provvigioni']), undefined, 'ticked too: it can be taken away');
     assert.equal(coveredBy(narrow, []), undefined);
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { ExcludeWords } = await import('../src/profile/ExcludeWords.tsx');
     const $ = load(renderToStaticMarkup(createElement(ExcludeWords, { words: ['provvigion*'], counts: {}, onChange: () => undefined })));
-    assert.equal($('h3').length, 4);
-    const row = $('li').filter((_, li) => $(li).find('strong').text() === 'solo provvigioni');
-    assert.ok(row.find('input').is('[disabled]'));
-    assert.match(row.text(), /Già scartati da «provvigion…»/);
+    for (const g of EXCLUDE_GROUPS) assert.equal(group($, g.title).length, 1, g.title);
     // Its name is the word alone: the explanation is its description, not said twice
-    const box = row.find('[role=checkbox]');
-    assert.equal(row.find(`[id="${box.attr('aria-labelledby')}"]`).text(), 'solo provvigioni');
+    const word = tick($, 'solo provvigioni');
+    assert.equal(word.box.attr('aria-disabled'), 'true');
+    assert.match(word.text, /Già scartati da «provvigion…»/);
     // The «*» is taught where words are typed, not to everyone at the top
-    assert.match($('.field').last().find('small.hint').text(), /^Con \* alla fine vale ogni finale/);
+    assert.match(group($, 'Altre parole').text(), /^Altre paroleCon \* alla fine vale ogni finale/);
   });
 });
 
@@ -223,17 +222,17 @@ describe('«Lingua degli annunci» (#260)', () => {
 
   it('shows every language ticked at first, Italian always, and what an unticked one has discarded', async () => {
     let $ = await renderView('cerca');
-    const box = (name: string) => $('#escludi li').filter((_, li) => $(li).find('strong').text() === name).find('input');
-    assert.ok(['Italiano', 'Inglese', 'Tedesco', 'Francese', 'Spagnolo'].every((l) => box(l).is('[checked]')));
-    assert.ok(box('Italiano').is('[disabled]'));
+    assert.ok(['Italiano', 'Inglese', 'Tedesco', 'Francese', 'Spagnolo'].every((l) => tick($, l, '#escludi').on));
+    assert.equal(tick($, 'Italiano', '#escludi').box.attr('aria-disabled'), 'true');
     $ = await renderView('cerca', { exclude: { keywords: [], languages: ['de'] } });
-    assert.ok(!box('Tedesco').is('[checked]'));
-    assert.ok(box('Inglese').is('[checked]'));
+    assert.ok(!tick($, 'Tedesco', '#escludi').on);
+    assert.ok(tick($, 'Inglese', '#escludi').on);
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { PostingLanguages } = await import('../src/profile/PostingLanguages.tsx');
     const html = load(renderToStaticMarkup(createElement(PostingLanguages, { skipped: ['de'], counts: { de: 3, en: 2 }, onChange: () => undefined })));
-    assert.equal(html('.count').text(), 'ha scartato 3 annunci', 'only an unticked language counts what it left out');
+    assert.deepEqual(html.text().match(/ha scartato \d+ annunci/g), ['ha scartato 3 annunci'], 'only an unticked language counts what it left out');
+    assert.equal(tick(html, 'Tedesco · ha scartato 3 annunci').box.length, 1);
   });
 });
 

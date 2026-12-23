@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, Button, Stack, Text } from '@viraui/react';
 import { api, type Profile } from '../api.ts';
+import { Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { jpegUrl, photoOfCv, photoOfFile } from '../lib/photo.ts';
@@ -54,20 +55,20 @@ export function PhotoField({ profile, photo, onPhoto }: {
           {fromCv !== undefined && fromCv.length > 0 && (
             <>
               <Text>{fromCv.length === 1 ? "Nel CV c'è questa foto. Vuoi usarla?" : 'Nel CV ci sono queste foto. Vuoi usarne una?'}</Text>
-              <Stack direction="row" columnGap="l" rowGap="m" wrap>
+              <Row columnGap="l" rowGap="m">
                 {fromCv.map((jpeg, i) => (
-                  <Stack key={jpeg} direction="row" vAlign="center" columnGap="s">
+                  <Row key={jpeg} wrap={false}>
                     <Avatar size="l" src={jpegUrl(jpeg)} alt={`Foto ${i + 1} trovata nel CV`} fallback={null} />
                     <Button variant="secondary" disabled={action.busy} onClick={() => void use(jpeg)}
                       aria-label={fromCv.length === 1 ? undefined : `Usa questa foto (${i + 1})`}>Usa questa foto</Button>
-                  </Stack>
+                  </Row>
                 ))}
-              </Stack>
+              </Row>
             </>
           )}
         </>
       )}
-      <Stack direction="row" vAlign="center" columnGap="s" rowGap="s" wrap>
+      <Row>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
@@ -75,7 +76,7 @@ export function PhotoField({ profile, photo, onPhoto }: {
         }} />
         <Button ref={choose} variant="secondary" disabled={action.busy} onClick={() => input.current?.click()}>{photo ? 'Cambia' : 'Scegli un file'}</Button>
         {photo && <Button variant="flat" disabled={action.busy} onClick={() => void remove()}>Togli</Button>}
-      </Stack>
+      </Row>
       <StatusText msg={action.msg} />
     </Stack>
   );

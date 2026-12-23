@@ -73,10 +73,8 @@ describe('the small parts every page repeats (#167)', () => {
     for (const tone of ['.status-tag.is-attention', '.status-tag.is-closed']) assert.doesNotMatch(rule(tone), /padding|border-radius|font-size/, tone);
   });
 
-  it('give the toggles one height', () => {
-    for (const pill of ['.reason-chip', '.chip', '.place', '.suggestion']) {
-      assert.match(rule(pill), /min-height: var\(--pill-h\)/, pill);
-    }
+  it('are as high as a finger needs', () => {
+    assert.match(rule('.reason-chip'), /min-height: var\(--pill-h\)/);
   });
 
   it('keep the layout sizes in tokens', () => {
@@ -132,9 +130,8 @@ describe('a finger on a touch screen (#248)', () => {
   it('keeps the pages in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {
     assert.match(css, /html:not\(\[data-desktop\]\) \{ --bottom-bar: calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
     assert.match(read('../src/styles/viraui-theme.css'), /html:not\(\[data-desktop\]\) \.nav \{\s*position: fixed;/);
-    for (const part of ['.toast', '.savebar']) {
-      assert.match(css, new RegExp(`html:not\\(\\[data-desktop\\]\\) \\${part} \\{ bottom: calc\\(var\\(--s\\d\\) \\+ var\\(--bottom-bar\\)\\); \\}`), part);
-    }
+    assert.match(css, /html:not\(\[data-desktop\]\) \.toast \{ bottom: calc\(var\(--s3\) \+ var\(--bottom-bar\)\); \}/);
+    assert.match(read('../src/styles/viraui-theme.css'), /\.savebar \{\s*position: sticky; z-index: 3; bottom: calc\(var\(--s3\) \+ var\(--bottom-bar\)\);/);
     assert.ok(css.includes('.app { padding: 0 var(--s4) calc(80px + var(--bottom-bar)); }'), 'the page ends above the bar');
   });
 });

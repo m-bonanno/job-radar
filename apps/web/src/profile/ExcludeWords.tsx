@@ -1,14 +1,17 @@
-import { Stack } from '@viraui/react';
+import { Stack, Text } from '@viraui/react';
 import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { EXCLUDE_GROUPS, EXCLUDE_PRESETS, type ExcludeGroup } from '../../../../shared/suggestions.ts';
 import { coveredBy } from '../lib/profileForm.ts';
+import { Check } from '../components/Check.tsx';
+import { Group } from '../components/Section.tsx';
 import { Columns } from './Columns.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
-import { Check } from '../components/Check.tsx';
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const key = (w: string) => w.toLowerCase().replace(/\*$/, '');
-const discarded = (n: number) => `ha scartato ${n} ${n === 1 ? 'annuncio' : 'annunci'}`;
+/** «ha scartato 3 annunci», beside a word or a language */
+export const discarded = (n: number) => `ha scartato ${n} ${n === 1 ? 'annuncio' : 'annunci'}`;
+export const Discarded = ({ n }: { n: number }) => <Text size="xs" weight="regular" tone="muted"> · {discarded(n)}</Text>;
 const LIMIT = PROFILE_LIMITS.excludeWords;
 
 /**
@@ -27,24 +30,21 @@ export function ExcludeWords(props: { words: string[]; counts: Record<string, nu
   };
 
   const group = (g: ExcludeGroup) => (
-    <div key={g.title} className="preset-group">
-      <h3>{g.title}</h3>
-      <ul className="presets" aria-label={g.title}>
+    <Group key={g.title} label={g.title}>
+      <Stack rowGap="s">
         {g.presets.map((p) => {
           const on = words.some((w) => same(w, p.word));
           const covered = coveredBy(p, words);
           const n = counts[key(p.word)];
           return (
-            <li key={p.word}>
-              <Check checked={on || Boolean(covered)} disabled={Boolean(covered) || (!on && full)}
-                onCheckedChange={(want) => toggle(p.word, want)}
-                label={<><strong>{p.word.replace(/\*$/, '…')}</strong>{on && n ? <span className="count">{discarded(n)}</span> : null}</>}
-                description={covered ? `Già scartati da «${covered}».` : p.why} />
-            </li>
+            <Check key={p.word} checked={on || Boolean(covered)} disabled={Boolean(covered) || (!on && full)}
+              onCheckedChange={(want) => toggle(p.word, want)}
+              label={<>{p.word.replace(/\*$/, '…')}{on && n ? <Discarded n={n} /> : null}</>}
+              description={covered ? `Già scartati da «${covered}».` : p.why} />
           );
         })}
-      </ul>
-    </div>
+      </Stack>
+    </Group>
   );
 
   return (
@@ -53,15 +53,11 @@ export function ExcludeWords(props: { words: string[]; counts: Record<string, nu
         {EXCLUDE_GROUPS.slice(0, 1).map(group)}
         <Stack rowGap="l">{EXCLUDE_GROUPS.slice(1).map(group)}</Stack>
       </Columns>
-      <div className="field">
-        <span>Altre parole</span>
+      <Group label="Altre parole" description="Con * alla fine vale ogni finale: «rappresentant*» scarta sia «rappresentante» sia «rappresentanti».">
         <TermsPicker terms={others} label="Altre parole da escludere" placeholder="Parola o frase"
           counts={counts} countLabel={discarded} limit={LIMIT} elsewhere={words.length - others.length}
           onChange={(list) => onChange([...words.filter(isPreset), ...list])} />
-        <small className="hint">
-          Con * alla fine vale ogni finale: «rappresentant*» scarta sia «rappresentante» sia «rappresentanti».
-        </small>
-      </div>
+      </Group>
     </>
   );
 }

@@ -13,15 +13,15 @@ async function chips(terms: string[], words: string[]) {
   const html = renderToStaticMarkup(createElement(TermsPicker, {
     terms, onChange: () => undefined, label: 'Ricerche', placeholder: '', suggestions: [{ words, related: true }],
   }));
-  return load(html)('.suggestion').map((_, b) => load(b).text().trim()).get();
+  return load(html)('[data-suggestion]').map((_, b) => load(b).text().trim()).get();
 }
 
 describe('the suggestions under the search words', () => {
   it('offer «cassiere/a» once, not cassiera and cassiere apart', async () => {
-    assert.deepEqual(await chips([], ['cassiera', 'cassiere', 'banconista']), ['+ cassiere/a', '+ banconista']);
+    assert.deepEqual(await chips([], ['cassiera', 'cassiere', 'banconista']), ['cassiere/a', 'banconista']);
   });
 
   it('offer only the form still missing when the other is already there', async () => {
-    assert.deepEqual(await chips(['cassiera'], ['cassiera', 'cassiere', 'banconista']), ['+ cassiere', '+ banconista']);
+    assert.deepEqual(await chips(['cassiera'], ['cassiera', 'cassiere', 'banconista']), ['cassiere', 'banconista']);
   });
 });

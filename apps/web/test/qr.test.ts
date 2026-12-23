@@ -41,7 +41,7 @@ describe('the QR code of the Telegram link', () => {
 
   it('shows the code with the link\'s button, «Copia il link» and how long the link lasts', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { TelegramLink } = await import('../src/profile/TelegramLink.tsx');
     const render = (light?: boolean) => load(renderToStaticMarkup(createElement(TelegramLink, { url: LINK, after: 'qui compare «Collegato».', light })));
     const $ = render();

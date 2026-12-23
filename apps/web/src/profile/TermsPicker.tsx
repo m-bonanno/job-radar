@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { useEffect, useRef, useState } from 'react';
+import { Autocomplete, Button, IconButton, Stack, Surface, Text, Textfield } from '@viraui/react';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { Hint, Row, Words } from '../components/Section.tsx';
 import { focusTarget, nextInList } from '../lib/a11y.ts';
 import { pairForms, type SuggestionChip } from '../../../../shared/suggestions.ts';
 
@@ -27,7 +28,8 @@ export function TermsPicker(props: {
   /** Accessible name of the list, e.g. "Ricerche per Segreteria" */
   label: string;
   placeholder: string;
-  className?: string;
+  /** Words that leave a posting out: on their colour */
+  excluded?: boolean;
   suggestions?: SuggestionGroup[];
   /** Words not to suggest (e.g. already used in another list) */
   taken?: string[];
@@ -40,15 +42,14 @@ export function TermsPicker(props: {
   /** Words of the same list shown elsewhere (zones ticked on the map, common words ticked): they count too */
   elsewhere?: number;
 }) {
-  const { terms, onChange, label, suggestions, taken = [], options, counts, countLabel, limit, elsewhere = 0 } = props;
+  const { terms, onChange, label, excluded, suggestions, taken = [], options, counts, countLabel, limit, elsewhere = 0 } = props;
   const [text, setText] = useState('');
   const [all, setAll] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [problem, setProblem] = useState('');
-  const listId = useId();
   // A chip's × and a suggestion remove themselves: on the next drawing the focus goes to the next one of the same
   // kind, else the one before, else the field (#166)
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const refocus = useRef<{ kind: 'term' | 'suggestion'; key: string | undefined } | null>(null);
   useEffect(() => {
@@ -91,16 +92,12 @@ export function TermsPicker(props: {
   const relatedGroups = groups.filter((g) => g.related !== false);
   const first = relatedGroups.flatMap((g) => g.chips).slice(0, SHOWN);
   const more = groups.reduce((n, g) => n + g.chips.length, 0) > first.length;
-  const shownGroups = all ? groups : [];
-  const shownLabels = (all ? shownGroups.flatMap((g) => g.chips) : first).map((c) => c.label);
+  const shownLabels = (all ? groups.flatMap((g) => g.chips) : first).map((c) => c.label);
   const chip = (c: SuggestionChip) => (
-    <button key={c.label} type="button" className="suggestion" aria-label={`Aggiungi ${c.label}`} data-suggestion={c.label}
-      onClick={() => {
-        refocus.current = { kind: 'suggestion', key: nextInList(shownLabels, shownLabels.filter((l) => l !== c.label), c.label) };
-        addWords(c.words);
-      }}>
-      + {c.label}
-    </button>
+    <Suggestion key={c.label} label={c.label} name={`Aggiungi ${c.label}`} onAdd={() => {
+      refocus.current = { kind: 'suggestion', key: nextInList(shownLabels, shownLabels.filter((l) => l !== c.label), c.label) };
+      addWords(c.words);
+    }} />
   );
   const remove = (t: string) => {
     const rest = terms.filter((x) => x !== t);
@@ -110,65 +107,71 @@ export function TermsPicker(props: {
     setAnnounce(`Tolto: ${t}.`);
   };
 
+  const input = {
+    ref: field, value: text, onValueChange: setText, placeholder: props.placeholder, 'aria-label': `Aggiungi a: ${label}`,
+    endAddon: (
+      <Button type="button" size="s" variant="secondary" addon={<Icon d={ICON.plus} />} onClick={add} disabled={!text.trim()}>Aggiungi</Button>
+    ),
+  };
+
   return (
-    <div className={`terms ${props.className ?? ''}`} ref={box}>
+    <Stack rowGap="m" ref={box}>
       {terms.length > 0 && (
-        <ul className="chips" aria-label={label}>
+        <Row hPadding={[0, 0]} render={<ul aria-label={label} />}>
           {terms.map((t) => {
             const n = counts?.[t.toLowerCase().replace(/\*$/, '')];
             return (
-              <li key={t} className="chip">
-                {t}
-                {n ? <span className="count" title={countLabel?.(n)}>{countLabel ? countLabel(n) : n}</span> : null}
-                <button type="button" className="chip-x" aria-label={`Togli ${t}`} data-term={t} onClick={() => remove(t)}>
-                  <Icon d={ICON.x} />
-                </button>
-              </li>
+              <Row key={t} wrap={false} render={(
+                <Surface border="all" color={excluded ? 'var(--bad-soft)' : undefined} radius="full" hPadding={['m', '2xs']} render={<li />} />
+              )}>
+                <Text size="s">{t}{n ? <Text size="xs" tone="muted"> · {countLabel ? countLabel(n) : n}</Text> : null}</Text>
+                <IconButton size="s" variant="flat" radius="pill" icon={<Icon d={ICON.x} />} aria-label={`Togli ${t}`} data-term={t}
+                  onClick={() => remove(t)} />
+              </Row>
             );
           })}
-        </ul>
+        </Row>
       )}
-      <div className="add-row">
-        <div className="grow">
-          <Textfield ref={field} value={text} placeholder={props.placeholder} aria-label={`Aggiungi a: ${label}`}
-            list={options?.length ? listId : undefined}
-            onValueChange={setText}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                add();
-              }
-            }} />
-        </div>
+      {/* Enter adds what is typed; on a name of the open list it picks that one, and doesn't get here */}
+      <Stack maxWidth="24rem" onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.target !== field.current) return;
+        e.preventDefault();
+        add();
+      }}>
         {options?.length ? (
-          <datalist id={listId}>{options.filter((o) => !has(terms, o)).map((o) => <option key={o} value={o} />)}</datalist>
-        ) : null}
-        <Button variant="secondary" addon={<Icon d={ICON.plus} />} onClick={add} disabled={!text.trim()}>
-          Aggiungi
-        </Button>
-      </div>
-      {problem ? <small className="hint bad">{problem}</small>
-        : limit && full && <small className="hint">Elenco pieno: al massimo {limit.items} voci.</small>}
+          <Autocomplete {...input} items={options.filter((o) => !has(terms, o))}>
+            {(o: string) => <Autocomplete.Item key={o} value={o}>{o}</Autocomplete.Item>}
+          </Autocomplete>
+        ) : <Textfield {...input} fullWidth />}
+      </Stack>
+      {problem ? <Words color="var(--bad)">{problem}</Words>
+        : limit && full && <Hint>Elenco pieno: al massimo {limit.items} voci.</Hint>}
       {!full && groups.length > 0 && (
-        <div className="suggestions">
-          {!all ? (
-            first.length > 0 && <div className="suggestion-row"><span className="muted small">Suggeriti:</span>{first.map(chip)}</div>
-          ) : (
-            shownGroups.map((g) => (
-              <div key={g.heading ?? 'all'} className="suggestion-row">
-                {g.heading && <span className="muted small suggestion-head">{g.heading}</span>}
-                {g.chips.map(chip)}
-              </div>
-            ))
-          )}
+        <Stack rowGap="m">
+          {all ? groups.map((g) => (
+            <Stack key={g.heading ?? 'all'} rowGap="s">
+              {g.heading && <Text size="s" tone="muted">{g.heading}</Text>}
+              <Row>{g.chips.map(chip)}</Row>
+            </Stack>
+          )) : first.length > 0 && <Row><Text size="s" tone="muted">Suggeriti:</Text>{first.map(chip)}</Row>}
           {more && (
-            <Button size="s" variant="secondary" onClick={() => setAll((a) => !a)}>
-              {all ? 'Meno suggerimenti' : first.length ? 'Altri suggerimenti' : 'Suggerimenti di altre aree'}
-            </Button>
+            <Row>
+              <Button size="s" variant="secondary" onClick={() => setAll((a) => !a)}>
+                {all ? 'Meno suggerimenti' : first.length ? 'Altri suggerimenti' : 'Suggerimenti di altre aree'}
+              </Button>
+            </Row>
           )}
-        </div>
+        </Stack>
       )}
       <span className="sr-only" aria-live="polite">{announce}</span>
-    </div>
+    </Stack>
+  );
+}
+
+/** A word to add with one tap: round like the ones already there, with a + in place of their × */
+export function Suggestion({ label, name, disabled, onAdd }: { label: string; name: string; disabled?: boolean; onAdd: () => void }) {
+  return (
+    <Button size="s" variant="secondary" radius="pill" addon={<Icon d={ICON.plus} />} aria-label={name} data-suggestion={label} disabled={disabled}
+      onClick={onAdd}>{label}</Button>
   );
 }

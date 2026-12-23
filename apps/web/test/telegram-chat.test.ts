@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { isPrivateChat } from '../../../shared/rules.ts';
 import type { Profile } from '../../../shared/types.ts';
-import { menu } from './render.ts';
+import { folded, group, menu, tick } from './render.ts';
 
 // Profilo → Avvisi: alerts in a private chat with the bot (linked by a one-time link), or a channel
 register('./tsx-loader.ts', import.meta.url);
@@ -22,7 +22,7 @@ describe('the Telegram settings of a profile', () => {
   type Opts = { hasToken?: boolean; manage?: boolean; noAi?: boolean; home?: boolean; dirty?: boolean; configured?: boolean };
   const render = async (notify: Partial<Profile['notify']>, opts: Opts = {}) => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { TelegramSettings } = await import('../src/profile/TelegramSettings.tsx') as typeof import('../src/profile/TelegramSettings.tsx');
     return load(renderToStaticMarkup(createElement(TelegramSettings, {
       profileId: 'p', notify: { telegram: false, minScore: 75, ...notify }, onChange: () => undefined, onUnlink: async () => undefined,
@@ -36,7 +36,7 @@ describe('the Telegram settings of a profile', () => {
     assert.equal($('a[href="#impostazioni/telegram"]').text(), 'Impostazioni → Telegram');
     $ = await render({}, { hasToken: false, manage: false });
     assert.equal($('a').length, 0);
-    assert.match($('p.muted').first().text(), /lo imposta chi lo gestisce/);
+    assert.match($('p').first().text(), /lo imposta chi lo gestisce/);
   });
 
   it('offers «Collega Telegram» first, and a channel as the other way, folded unless one is in use (#248)', async () => {
@@ -62,13 +62,13 @@ describe('the Telegram settings of a profile', () => {
     $ = await render({ chatId: '555001', telegram: true, minScore: 70 });
     assert.equal(which(), 'Scegli il punteggio…');
     assert.equal($('input[type=range]').length, 1);
-    assert.equal($('.score-pick b').text(), 'da 70 · Adatto');
+    assert.match($.text(), /Punteggioda 70 · Adatto/);
   });
 
   it('says what «Messaggi essenziali» leaves out, and folds the tests under «Prova e rinvia» (#248)', async () => {
     let $ = await render({ chatId: '555001', telegram: true });
-    assert.ok($('label:has([role=checkbox])').toArray().some((l) => $(l).text() === "Messaggi essenziali (senza i motivi dell'AI)"));
-    assert.equal($('button[aria-expanded=false]:not([role=combobox])').text(), 'Prova e rinvia');
+    assert.equal(tick($, "Messaggi essenziali (senza i motivi dell'AI)").box.length, 1);
+    assert.equal(folded($, 'Prova e rinvia').button.attr('aria-expanded'), 'false');
     assert.doesNotMatch($.text(), /Strumenti/);
     // «Rinvia» can't go with edits not saved: the reason is in view, not in a tooltip
     $ = await render({ chatId: '555001', telegram: true }, { dirty: true });
@@ -103,9 +103,9 @@ describe('the Telegram settings of a profile', () => {
 
   it('once linked, says where the alerts go and offers «Scollega», acting at once, without the channel picker', async () => {
     const $ = await render({ chatId: '555001', telegram: true });
-    assert.match($('.field').first().text(), /chat privata con il bot/);
-    assert.ok($('button').toArray().some((b) => $(b).text() === 'Scollega'));
-    assert.match($('.field').first().find('small.hint').text(), /^Vale subito, senza «Salva»\./);
+    const chat = group($, 'Chat privata con il bot');
+    assert.match(chat.text(), /Vale subito, senza «Salva»\..*Gli avvisi arrivano nella chat privata/);
+    assert.equal(chat.find('button').text(), 'Scollega');
     assert.equal($('button[aria-expanded]').toArray().some((b) => $(b).text().includes('canale')), false);
   });
 });
