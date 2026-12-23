@@ -57,8 +57,8 @@ Stato). The interface is in Italian: words in «» are the ones on the screen.
   nothing here waits for it, and neither the strip nor the gear mentions it. A lost
   connection reads «Connessione persa: riprovo da solo» in the strip, and in the same words over the page if it
   lasts. **Stato** shows everything.
-- **Theme:** Impostazioni → Aspetto offers seven, each beside a small sample of it: Cartelline (the first one),
-  Stazione, Giornale, Radar, Tonale, Espressivo and Classico. Each is light and dark, and under «Chiaro o scuro»
+- **Theme:** Impostazioni → Aspetto offers eight, each beside a small sample of it: Corallo (the first one),
+  Cartelline, Stazione, Giornale, Radar, Tonale, Espressivo and Classico. Each is light and dark, and under «Chiaro o scuro»
   «Automatico» follows the system. Both choices are for this device alone, so the phone can differ from the computer.
   With sign-in at home they are in the menu under the person's name too, folded under «Aspetto». A CV is the same sheet
   of paper in every theme.

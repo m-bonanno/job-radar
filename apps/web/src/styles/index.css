@@ -18,6 +18,7 @@
 @import './viraui-theme.css';
 @import './themes/cartelline.css' layer(themes);
 @import './themes/classico.css' layer(themes);
+@import './themes/corallo.css' layer(themes);
 @import './themes/espressivo.css' layer(themes);
 @import './themes/giornale.css' layer(themes);
 @import './themes/radar.css' layer(themes);

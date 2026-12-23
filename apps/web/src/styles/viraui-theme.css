@@ -43,15 +43,15 @@
   /* ViraUI computes this with contrast-color(), which older browsers (and a Linux webview) lack: there the mark would
      be transparent */
   [class*='viraui__'][data-checked]:not([data-disabled]) {
-    --vui-switch-thumb-background: var(--on-accent); --vui-checkbox-indicator-color: var(--on-accent);
-    --vui-radio-indicator-color: var(--on-accent);
+    --vui-switch-thumb-background: var(--on-primary); --vui-checkbox-indicator-color: var(--on-primary);
+    --vui-radio-indicator-color: var(--on-primary);
   }
-  [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-accent); }
+  [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-primary); }
   /* Windows' high contrast drops backgrounds and shadows, all that draws these: they keep them, in the system's colours */
   @media (forced-colors: active) {
     :is([role='switch'], [role='checkbox'], [role='radio'])[class*='viraui__'] {
       forced-color-adjust: none; --panel: Canvas; --base-1: Canvas; --control-border: CanvasText;
-      --global-primary: Highlight; --on-accent: HighlightText;
+      --global-primary: Highlight; --on-primary: HighlightText;
     }
     /* Of a progress bar only what is drawn: its words are text like the rest */
     [class*='viraui__linear-progress-module__Track'] {

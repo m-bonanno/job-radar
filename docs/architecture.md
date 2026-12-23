@@ -242,8 +242,8 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
 
 ### Themes
 
-Seven looks for the same page, chosen in Impostazioni → Aspetto (`components/ThemeField.tsx`) and kept on the device
-(`lib/theme.ts`): Cartelline, the first one, Stazione, Giornale, Radar, Tonale, Espressivo and Classico.
+Eight looks for the same page, chosen in Impostazioni → Aspetto (`components/ThemeField.tsx`) and kept on the device
+(`lib/theme.ts`): Corallo, the first one, Cartelline, Stazione, Giornale, Radar, Tonale, Espressivo and Classico.
 
 - **A sheet each**, `styles/themes/<id>.css`, all of them in the page's one stylesheet: `data-theme` on `<html>` says
   which applies. A sheet sets the tokens (colours, corners, letters), then the few rules that give the cards, the score
@@ -252,6 +252,8 @@ Seven looks for the same page, chosen in Impostazioni → Aspetto (`components/T
 - **Tokens on `:scope, .topbar`**, not on the page alone: a header can be dark on a light page (`color-scheme: dark`),
   and the build turns `light-dark()` into variables worked out where they are declared, so the header needs its own. The
   exception is its background, `--header-bg`: declared on the page, it stays the page's.
+- **A primary colour too light for words**, like Corallo's on white, stays what fills ViraUI's buttons and switches, with
+  `--on-primary` on it; the theme sets a darker `--accent` for words and thin lines.
 - **Letters**: Fontsource's npm packages (OFL), served by the app like the rest: a browser takes a theme's font when
   something on the page is written in it, and the second file, with the letters of other languages (š, ł, ș), when one is.
 - **A new one** is a sheet, its line in `index.css` and its name in `THEMES`. `test/theme.test.ts` checks that the three
