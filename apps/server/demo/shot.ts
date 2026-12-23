@@ -74,8 +74,12 @@ try {
     waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
     ws.send(JSON.stringify({ id, method, params }));
   });
-  const evaluate = async <T>(expression: string) =>
-    (await send<{ result: { value: T } }>('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+  const evaluate = async <T>(expression: string) => {
+    const { result, exceptionDetails: wrong } = await send<{ result: { value: T }; exceptionDetails?: { exception?: { description?: string } } }>(
+      'Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (wrong) throw new Error(wrong.exception?.description ?? expression);
+    return result.value;
+  };
 
   // Twice the pixels: sharp once enlarged
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: clip === 'plain' ? 1 : 2, mobile: false });
@@ -106,6 +110,7 @@ try {
   // after other words moves a little to make room
   await evaluate(`${JSON.stringify(marks.split(';').filter(Boolean))}.forEach((part, i) => {
     const el = document.querySelector(${sel}).querySelector(part);
+    if (!el) throw new Error('nothing to number ' + (i + 1) + ': ' + part);
     const before = el.previousElementSibling?.getBoundingClientRect();
     if (before && before.bottom > el.getBoundingClientRect().top && before.right > el.getBoundingClientRect().left - 23) el.style.marginLeft = '26px';
     const b = el.getBoundingClientRect();
