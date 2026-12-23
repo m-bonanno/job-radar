@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { api, ApiFailure } from '../src/api.ts';
 import { listHash } from '../src/lib/nav.ts';
 import { addressNeeds, chosenPosting, heldPosting, losesUnsaved, openPosting, type Drawn } from '../src/lib/openPosting.ts';
 
@@ -76,5 +77,22 @@ describe('the address and the open posting', () => {
     assert.ok(!losesUnsaved({ ...step, next: 'b' }), 'it stays');
     assert.ok(!losesUnsaved({ ...step, wide: true }), 'beside the list it stays, whatever the address says');
     assert.ok(!losesUnsaved({ ...step, unsaved: false }));
+  });
+});
+
+describe('a link to a posting', () => {
+  it('is gone only when the server says it isn\'t there, not when it doesn\'t answer (#313)', async () => {
+    const { fetch } = globalThis;
+    const code = (answer: () => Promise<Response>) => {
+      globalThis.fetch = answer;
+      return api.match('p', 'a').catch((err) => (err instanceof ApiFailure ? err.status : 'no answer'));
+    };
+    try {
+      assert.equal(await code(async () => Response.json({ error: 'Non trovato.' }, { status: 404 })), 404);
+      assert.equal(await code(async () => Response.json({}, { status: 503 })), 503);
+      assert.equal(await code(() => Promise.reject(new TypeError('Failed to fetch'))), 'no answer');
+    } finally {
+      globalThis.fetch = fetch;
+    }
   });
 });

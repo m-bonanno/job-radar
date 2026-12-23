@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import { Button, Dialog, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
-import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
+import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
+import { keyOf } from '../lib/lists.ts';
 import {
   arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, listHeadline, noAiText, placeOf, quickCounts, revealed,
   sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filtered, type Filters, type ListItem, type Sort,
@@ -327,8 +328,9 @@ export function JobsView(props: {
       last.current = m;
       drawn.current = { bucket: current, ids, open: sought, held: true };
       redraw();
-    }, () => {
-      if (!alive) return;
+    }, (err) => {
+      // No answer, or a server that is starting again: asked once more with the next list
+      if (!alive || !(err instanceof ApiFailure && err.status === 404)) return;
       setGone(true);
       window.history.replaceState(step(), '', address());
       redraw();
@@ -336,7 +338,14 @@ export function JobsView(props: {
     return () => {
       alive = false;
     };
-  }, [sought]);
+  }, [sought, props.listVersion]);
+  // The posting of a link, from further down the archive, is in no list here: its own copy changes with it
+  const { onMatch } = props;
+  useEffect(() => onMatch((m) => {
+    if (!last.current || keyOf(last.current) !== keyOf(m)) return;
+    last.current = m;
+    redraw();
+  }), [onMatch]);
   const open = useCallback((jobId: string, stars = false) => {
     const go = () => {
       setGone(false);
@@ -399,7 +408,7 @@ export function JobsView(props: {
     else if (needs === 'leave' && !goingBack.current) {
       restored.current = nextInList(was.ids, ids, chosen!) ?? null;
       leaveAddress();
-    }
+    } else if (window.location.hash === listHash('archive')) window.history.replaceState(step(), '', address()); // which of its lists
   });
   // After every drawing: the focus goes to the posting just opened; a lost one to a posting brought back with «Annulla»,
   // and when what had it left with its posting, to the one open in its place, or to the next card still there (scored or
@@ -674,7 +683,11 @@ export function JobsView(props: {
           if (change.event.target instanceof Element && change.event.target.closest('dialog')) change.cancel();
           else if (!o) props.onLeave(leaveAddress);
         }} onOpenChangeComplete={(o) => {
-          if (o) return;
+          if (o) {
+            // The sheet takes the focus for itself: PagGiù and the space bar wouldn't scroll what it holds
+            if (document.activeElement?.matches('[role=dialog]')) title.current?.focus({ preventScroll: true });
+            return;
+          }
           last.current = undefined;
           redraw();
           // shortcut: ViraUI's sheet can't be told where the focus goes when what opened it has left: drop this once it can

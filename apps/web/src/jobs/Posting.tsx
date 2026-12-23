@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Accordion, Button, ButtonLink, Title } from '@viraui/react';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, jobMapsUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
@@ -102,9 +102,18 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
   const note = noScoreNote(m, now, noAi);
   const company = scored && (m.company || m.trustNotes.length > 0 || m.trust !== null);
 
+  // How tall its buttons are now, «Perché?» open too: what the keyboard reaches stops clear of them (viraui-theme.css)
+  const buttons = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = buttons.current!;
+    const size = new ResizeObserver(() => box.parentElement!.style.setProperty('--bar', `${box.offsetHeight}px`));
+    size.observe(box);
+    return () => size.disconnect();
+  }, [phone]);
+
   const rate = <RateRow m={m} onChange={onRated} onState={onChange} startOpen={why} />;
   const bar = (
-    <div className="card-footer posting-bar">
+    <div className="card-footer posting-bar" ref={buttons}>
       {phone && <FollowUp m={m} onChange={onChange} visited={visited} gone={gone} />}
       <CardActions m={m} onChange={onChange} onVisit={visit} form={phone ? 'phone' : 'main'} />
       {!phone && rate}
@@ -217,16 +226,22 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
   );
 }
 
-/** A part that opens, with what it holds in short beside its name. ViraUI's accordion makes no heading of it: here is one for screen readers */
+/** ViraUI's accordion makes no heading of a part's name, which screen readers go through a page by: it becomes one here */
+const nameIt = (part: HTMLElement | null) => {
+  part?.firstElementChild?.setAttribute('role', 'heading');
+  part?.firstElementChild?.setAttribute('aria-level', '4');
+};
+
+/** A part that opens, with what it holds in short beside its name */
 const Part = ({ value, icon, label, aside, box, children }: {
-  value: string; icon: string; label: string; aside?: string; box?: Ref<HTMLDivElement>; children: ReactNode;
+  value: string; icon: string; label: string; aside?: string; box?: RefObject<HTMLDivElement | null>; children: ReactNode;
 }) => (
-  <>
-    <h4 className="sr-only">{label}</h4>
-    <Accordion.Item value={value} border="all" ref={box} trigger={(
-      <span className="posting-part-name"><Icon d={icon} /><span>{label}{aside && <span className="detail-aside"> · {aside}</span>}</span></span>
-    )}>
-      {children}
-    </Accordion.Item>
-  </>
+  <Accordion.Item value={value} border="all" ref={(part: HTMLDivElement | null) => {
+    nameIt(part);
+    if (box) box.current = part;
+  }} trigger={(
+    <span className="posting-part-name"><Icon d={icon} /><span>{label}{aside && <span className="detail-aside"> · {aside}</span>}</span></span>
+  )}>
+    {children}
+  </Accordion.Item>
 );

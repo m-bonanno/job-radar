@@ -19,8 +19,12 @@ export function CvForJobPanel({ m }: { m: Match }) {
   const sheet = useRef<HTMLDivElement>(null);
   const make = useAction();
   const key = `${m.profileId}|${m.jobId}`;
-  const show = (cv: Promise<CvForJob>) => make.run(async () => setResult(await cv.catch((err) => {
-    madeFor.delete(key);
+  // One that fails leaves the one made before it
+  const show = (cv: Promise<CvForJob>, before?: Promise<CvForJob>) => make.run(async () => setResult(await cv.catch((err) => {
+    if (madeFor.get(key) === cv) {
+      if (before) madeFor.set(key, before);
+      else madeFor.delete(key);
+    }
     throw err;
   })));
   useEffect(() => {
@@ -28,9 +32,10 @@ export function CvForJobPanel({ m }: { m: Match }) {
     if (cv) void show(cv);
   }, []);
   const prepare = () => {
+    const before = madeFor.get(key);
     const cv = api.cvForJob(m);
     madeFor.set(key, cv);
-    void show(cv);
+    void show(cv, before);
   };
   return (
     <div className="interview-sheet">
