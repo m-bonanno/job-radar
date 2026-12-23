@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Accordion, Button, ButtonLink, Grid, SROnly, Stack, Surface, Text, Title } from '@viraui/react';
+import type { PayNow } from '../../../../shared/career.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, jobMapsUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
@@ -42,10 +43,12 @@ const TASTE_ICON = 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.
  * where, pay, contract, way there) and what to do; then why it got its score, its own text and the parts opened when
  * needed. The buttons stay in sight while reading: at the top on a wide screen, at the bottom of a phone's (viraui-theme.css).
  */
-export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, onChange, onRated, onFollowedUp }: {
+export function Posting({ m, profile, now, today = null, noAi, isNew, phone, why, titleRef, onChange, onRated, onFollowedUp }: {
   m: Match; profile: Profile;
   /** The list's clock, to the minute */
   now: number;
+  /** The pay of «La mia carriera», beside the posting's */
+  today?: PayNow | null;
   noAi?: boolean; isNew: boolean; phone: boolean;
   /** Stars given in the list (a count): «Perché?» opens here */
   why?: number;
@@ -140,7 +143,7 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
         </Row>
         <TagRow m={m} profile={profile} tips />
         <StatusLine m={m} now={now} isNew={isNew} />
-        <KeyFacts m={m} profile={profile} />
+        <KeyFacts m={m} profile={profile} today={today} />
       </Stack>
       {!phone && bar}
       <Grid.Item fullWidth className="posting-body">

@@ -9,6 +9,9 @@ process.env.PORT = '4317';
 process.env.AUTH_MODE = 'none';
 
 const { buildApp } = await import('../src/app.ts');
+const { careerFacts, unfaithful } = await import('../src/career.ts');
+const { usesCloud } = await import('../src/cloudAi.ts');
+const { config } = await import('../src/config.ts');
 const { cvDocFromCv, cvForJob } = await import('../src/cvDoc.ts');
 const db = await import('../src/db.ts');
 const { deepseek } = await import('../src/deepseek.ts');
@@ -23,9 +26,11 @@ const { makePdf } = await import('./pdfs.ts');
 
 const app = await buildApp();
 await app.ready();
-const [realFetch, realDeepSeek, realLog] = [globalThis.fetch, deepseek.fetch, console.log];
+const [realFetch, realDeepSeek, realLog, realError] = [globalThis.fetch, deepseek.fetch, console.log, console.error];
+// No AI on this computer, until a test says so: one may really be there
+globalThis.fetch = async () => Promise.reject(new Error('no network'));
 after(async () => {
-  [globalThis.fetch, deepseek.fetch, console.log] = [realFetch, realDeepSeek, realLog];
+  [globalThis.fetch, deepseek.fetch, console.log, console.error] = [realFetch, realDeepSeek, realLog, realError];
   await app.close();
 });
 const call = async <T>(method: 'GET' | 'PUT', url: string, body?: object): Promise<T> => {
@@ -46,7 +51,7 @@ const pay = (id: string, jobId: string, more: Partial<PayRow> = {}): PayRow =>
 
 describe('the pay of a career', () => {
   it('is empty at first, then comes back as it was written, each with the name of its job', async () => {
-    assert.deepEqual(await call('GET', URL_), { career: { pay: [], group: null, age: null, updatedAt: '' }, jobs: [] });
+    assert.deepEqual(await call('GET', URL_), { career: { pay: [], group: null, age: null, updatedAt: '' }, jobs: [], localAi: false });
     db.saveCvDoc(profile.id, cv([experience('exp-1'), experience('exp-2', { employer: 'Bar Prova', role: 'Barista', from: '2015', to: '2018', hidden: true })]));
     const sent = { pay: [pay('a', 'exp-1'), pay('b', 'exp-2', { gross: null, net: { monthly: 1100, payments: 14 }, hours: 30 }), pay('c', 'exp-1', { gross: 5 })], group: 'OC4', age: null };
     const { career } = await call<{ career: Career }>('PUT', URL_, sent);
@@ -142,5 +147,75 @@ describe('what is written, sent and logged', () => {
     const again = await cvDocFromCv(profile, doc);
     assert.equal(again.experiences[0]!.id, 'exp-1');
     assert.match(again.experiences[1]!.id, /^exp-[a-z0-9]{6}$/);
+  });
+});
+
+describe('the AI\'s words on how the pay grew', () => {
+  const FACTS = /^Da marzo 2019 a oggi lo stipendio è cresciuto del 50%/;
+  const ask = (id = profile.id) => app.inject({ method: 'POST', url: `/api/profiles/${id}/career/comment`, remoteAddress: '127.0.0.1', headers: { host: '127.0.0.1:4317' } });
+  /** An AI at LLM_BASE_URL that says these, one at a time; what it was asked, and where */
+  function ai(...texts: string[]) {
+    const asked: { url: string; body: string }[] = [];
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      if (String(url).endsWith('/api/version')) return new Response('', { status: 404 });
+      if (String(url).endsWith('/health')) return new Response('{}');
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [] }));
+      asked.push({ url: String(url), body: String(init?.body) });
+      return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ text: texts.shift() }) } }], usage: {} }));
+    }) as typeof fetch;
+    deepseek.fetch = async () => assert.fail('asked an AI on the internet');
+    return asked;
+  }
+  const told = (facts: string) => facts.split('\n')[0]!;
+
+  it('come from the AI at home, even for a profile that uses one on the internet, with no name and no amount', async () => {
+    db.saveCvDoc(profile.id, cv([experience('exp-1')]));
+    db.saveCareer(profile.id, { ...db.careerOf(profile.id), pay: [pay('a', 'exp-1', { gross: 20_000 }), pay('b', 'exp-1', { gross: 30_000, from: '2021-03' })] });
+    assert.equal(usesCloud(profile.id), true);
+    const facts = careerFacts(db.careerOf(profile.id), db.cvDocOf(profile.id)!.experiences)!;
+    assert.match(facts, FACTS);
+    const asked = ai(told(facts));
+    const r = await ask();
+    assert.deepEqual([r.statusCode, r.json()], [200, { text: told(facts) }]);
+    assert.equal(asked.length, 1);
+    assert.ok(asked[0]!.url.startsWith(config.llm.baseUrl));
+    assert.doesNotMatch(asked[0]!.body, /Prova|Segretari|20[.,]?000|30[.,]?000/);
+    assert.equal((await call<{ localAi: boolean }>('GET', URL_)).localAi, true);
+  });
+
+  it('are asked once more, then refused, with a figure of the AI\'s own; nothing of it is logged', async () => {
+    const good = told(careerFacts(db.careerOf(profile.id), db.cvDocOf(profile.id)!.experiences)!);
+    const bad = 'Il tuo stipendio è cresciuto del 51%, più dei prezzi.';
+    assert.equal(ai(bad, good).length, 0);
+    assert.deepEqual((await ask()).json(), { text: good });
+    const logged: unknown[] = [];
+    console.log = console.error = (...args: unknown[]) => void logged.push(...args);
+    const asked = ai(bad, bad, good);
+    const r = await ask();
+    assert.deepEqual([r.statusCode, r.json(), asked.length], [502, { error: "L'AI non ha risposto come doveva. Riprova." }, 2]);
+    assert.doesNotMatch(logged.join('\n'), /51%|stipendio/);
+  });
+
+  it('are never asked of a server on the internet, nor for another profile', async () => {
+    const asked = ai('Niente.');
+    const [home, llm] = [config.llm.baseUrl, config.llm as { baseUrl: string }];
+    llm.baseUrl = 'https://api.example.com/v1';
+    try {
+      assert.equal((await ask()).statusCode, 503);
+      assert.equal((await call<{ localAi: boolean }>('GET', URL_)).localAi, false);
+    } finally {
+      llm.baseUrl = home;
+    }
+    assert.equal((await ask('nobody')).statusCode, 404);
+    assert.equal(asked.length, 0);
+  });
+
+  it('must say the hours when the growth is counted at 40, and nothing on what the facts leave out', () => {
+    const facts = 'Da marzo 2015 a oggi lo stipendio a 40 ore è cresciuto del 44,3%, più dei prezzi, saliti del 31,2%.';
+    assert.equal(unfaithful('Il tuo stipendio a 40 ore è cresciuto del 44,3%, i prezzi del 31,2%.', facts), false);
+    for (const text of ['Il tuo stipendio è cresciuto del 44,3%, più dei prezzi.', 'A 40 ore è cresciuto del 44,3%.', 'A 40 ore è cresciuto del 44,3%, più dei prezzi. Sei sopra la media.', 'A 40 ore è cresciuto del 44%, più dei prezzi.']) {
+      assert.equal(unfaithful(text, facts), true, text);
+    }
+    assert.equal(unfaithful('Circa 38300 € l\'anno, sotto la media.', 'Sotto la media italiana (circa 38.300 € lordi l\'anno).'), false);
   });
 });

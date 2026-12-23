@@ -4,9 +4,9 @@
 import { AVERAGES, PRICES } from './averages.ts';
 import { MONTHS } from './cloudAi.ts';
 import { idOf, newId } from './cv.ts';
-import { grossFromNet } from './pay.ts';
+import { euro, grossFromNet, netYearly, yearlyOffer, type PayInput } from './pay.ts';
 import { agencyKey } from './rules.ts';
-import type { AgeBand, Career, CvExperience, OccupationGroup, PayRow } from './types.ts';
+import type { AgeBand, Career, CvExperience, OccupationGroup, PayRow, PayView } from './types.ts';
 
 // ---- Dates ----------------------------------------------------------------------------------------
 
@@ -334,6 +334,12 @@ export function payNow(jobs: readonly CareerJob[], unread: readonly UnreadJob[],
   return line ? { line, last } : null;
 }
 
+/** payNow() from what is kept: the jobs of «Il tuo CV» and the pay written for them */
+export function todaysPay(experiences: readonly CvExperience[], pay: readonly PayRow[], now = thisMonth()): PayNow | null {
+  const { jobs, unread } = readJobs(experiences, now);
+  return payNow(jobs, unread, payLines(jobs, pay), now);
+}
+
 export interface Growth {
   /** From the first pay to today's, on 40 hours: in all, and compounded a year */
   total: number;
@@ -382,6 +388,74 @@ function growthOf(lines: readonly PayLine[], today: PayNow | null, now: Month): 
   return {
     total: ratio - 1, yearly: aYear(ratio), real: real === null ? null : { total: real - 1, yearly: aYear(real) }, first, now: today, to,
     estimated: first.estimated || today.line.estimated, scaled: first.row.hours !== FULL_TIME || today.line.row.hours !== FULL_TIME,
+  };
+}
+
+// ---- In words -------------------------------------------------------------------------------------
+
+/** «22.000 €» */
+export const money = (n: number) => `${euro(n)} €`;
+/** An amount as it was written, its cents too: read again by the form, it is still the same */
+export const written = (n: number) => n.toLocaleString('it-IT', { useGrouping: 'always', minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+/** What comes out of a calculation: to the nearest ten */
+export const round = (n: number) => Math.round(n / 10) * 10;
+const signs = { signDisplay: 'exceptZero' } as const;
+/** «+7,3%» */
+export const percent = (r: number) => `${(r * 100).toLocaleString('it-IT', { ...signs, maximumFractionDigits: 1 })}%`;
+
+/** «22.000 € lordi l'anno» and «40 ore»; «1.450 € netti al mese per 13 mensilità, circa 22.370 € lordi l'anno (stima)» */
+export function payParts(row: Pick<PayRow, 'gross' | 'net' | 'hours'>): string[] {
+  const pay = row.net
+    ? `${written(row.net.monthly)} € netti al mese per ${row.net.payments} mensilità, circa ${money(yearlyGross(row))} lordi l'anno (stima)`
+    : `${written(row.gross!)} € lordi l'anno`;
+  return [pay, `${row.hours.toLocaleString('it-IT')} ${row.hours === 1 ? 'ora' : 'ore'}`];
+}
+export const payText = (row: Parameters<typeof payParts>[0]) => payParts(row).join(' · ');
+
+/** Against the pay before it: «Rispetto a prima +1.500 € (+7,3%), prezzi nello stesso periodo +0,7%.» */
+export function riseText(rise: Rise): string {
+  const euros = round(rise.euros);
+  const change = euros === 0 ? 'Come prima' : `Rispetto a prima ${euros.toLocaleString('it-IT', { ...signs, useGrouping: 'always' })} € (${percent(rise.percent)})`;
+  return `${change}${rise.scaled ? `, riportato a ${FULL_TIME} ore` : ''}, ${
+    rise.prices === null ? 'e prima del 1996 non ci sono dati sui prezzi' : `prezzi nello stesso periodo ${percent(rise.prices)}`}.`;
+}
+
+/** «da marzo 2015 a oggi», «da marzo 2015 a giugno 2024, fine dell'ultimo lavoro» */
+export const growthWhen = ({ first, now }: Pick<Growth, 'first' | 'now'>): string =>
+  `da ${monthName(first.start)} ${now.last ? `${until(now.line.job.to)}, fine dell'ultimo lavoro` : 'a oggi'}`;
+
+// ---- A posting's pay beside today's ----------------------------------------------------------------
+
+export interface PayGap {
+  /** «+180 € al mese rispetto a oggi», with its hours when they aren't the same */
+  text: string;
+  /** How it is counted */
+  detail: string;
+  estimated: boolean;
+}
+
+/** Both sides on 13 payments, so contracts with 13 and with 14 compare */
+const GAP_PAYMENTS = 13;
+const inWords = (hours: number) => hours.toLocaleString('it-IT');
+
+/** How much more or less a posting leaves in hand than the pay of today, or the last one; null without a pay on both sides */
+export function payGap(job: PayInput & { pay: PayView | null }, now: PayNow | null): PayGap | null {
+  const offer = yearlyOffer(job);
+  if (!offer || !now) return null;
+  const { net, hours: mine } = now.line.row;
+  const today = (net ? net.monthly * net.payments : netYearly(now.line.gross)) / GAP_PAYMENTS;
+  const [lo, hi] = offer.net.map((n) => round(n / GAP_PAYMENTS - today)) as [number, number];
+  const signed = (n: number) => n.toLocaleString('it-IT', { signDisplay: 'exceptZero', useGrouping: 'always' });
+  const more = lo === hi ? signed(lo) : `tra ${signed(lo)} e ${signed(hi)}`;
+  const hours = offer.hours !== null ? (offer.hours !== mine ? `, con ${inWords(offer.hours)} ore invece di ${inWords(mine)}` : '')
+    : !offer.partTime && mine !== FULL_TIME ? `, contando ${FULL_TIME} ore: ${now.last ? 'prima ne facevi' : 'oggi ne fai'} ${inWords(mine)}` : '';
+  const offered = [...new Set(offer.net.map((n) => euro(round(n / GAP_PAYMENTS))))].join('–');
+  return {
+    text: `${lo === 0 && hi === 0 ? `come ${now.last ? 'il tuo ultimo stipendio' : 'oggi'}`
+      : `${more} € al mese rispetto ${now.last ? 'al tuo ultimo stipendio' : 'a oggi'}`}${hours}`,
+    detail: `Netto al mese, contato su ${GAP_PAYMENTS} mensilità: circa ${offered} € contro ${euro(round(today))} € ${now.last ? "dell'ultimo stipendio" : 'di oggi'}, scritto in «La mia carriera».${
+      offer.unsaid ? " L'annuncio non dice se la cifra è lorda o netta: qui è letta come lorda." : ''} Non cambia il punteggio.`,
+    estimated: offer.estimated || now.line.estimated,
   };
 }
 

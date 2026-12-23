@@ -75,7 +75,8 @@ sends it to the profile's company.
 - **What goes there:** everything done for that profile (`withProfileLlm` in `scorer.ts`): the scoring and what it
   reads first (the posting's details, the workplace, the employer's summary), the ratings' summary and the taste
   shifts, the letters and the postings added by hand. Work that is no profile's (the details of older postings while
-  idle, «Aggiorna le aziende») stays on the local AI.
+  idle, «Aggiorna le aziende») stays on the local AI, and so do the words on the pay of «La mia carriera»
+  (`career.ts`), whatever the profile chose. That pay is no part of a score.
 - **Requests** (`claude.ts`, the official `@anthropic-ai/sdk`): the same prompts and JSON schemas as the local model.
   Structured outputs hold the answer to the schema (closed objects, without the number, length and item limits it
   doesn't take: the scorer clamps and cuts the answer itself). The instructions and the part of the message up to the

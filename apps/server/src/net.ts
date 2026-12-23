@@ -49,6 +49,24 @@ export function isPrivateAddress(ip: string): boolean {
   return BLOCKED.check(ip, family === 6 ? 'ipv6' : 'ipv4');
 }
 
+/** This computer and the home network: no other private range, some of which other people's machines answer in */
+const HOME = new BlockList();
+for (const [net, prefix] of [['127.0.0.0', 8], ['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]] as const) HOME.addSubnet(net, prefix, 'ipv4');
+HOME.addAddress('::1', 'ipv6');
+HOME.addSubnet('fc00::', 7, 'ipv6');
+
+/**
+ * Whether an address stays at home, told from how it is written, without asking the DNS: LLM_BASE_URL may also be a server
+ * on the internet. A name without a dot is this computer (`localhost`) or a Docker service (`llm`)
+ */
+export function isHomeUrl(raw: string): boolean {
+  if (!URL.canParse(raw)) return false;
+  const host = new URL(raw).hostname.replace(/^\[|\]$/g, '');
+  const family = isIP(host);
+  if (family) return HOME.check(host, family === 6 ? 'ipv6' : 'ipv4');
+  return host === 'host.docker.internal' || (host !== '' && !host.includes('.'));
+}
+
 /** Throws BlockedUrlError unless the URL is http(s) on a standard port and resolves to public addresses only */
 export async function checkPublicUrl(raw: string): Promise<URL> {
   let url: URL;

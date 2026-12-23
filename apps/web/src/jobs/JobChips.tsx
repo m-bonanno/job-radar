@@ -1,3 +1,4 @@
+import { payGap, type PayNow } from '../../../../shared/career.ts';
 import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL, yearlyText } from '../../../../shared/pay.ts';
 import { Chip, Grid, Stack, Surface, Text } from '@viraui/react';
 import type { Match, Profile } from '../api.ts';
@@ -176,9 +177,14 @@ export function JobFactLine({ m, profile }: { m: Match; profile: Profile }) {
   );
 }
 
-/** What decides, side by side at the top of the open posting: the pay, the contract, the way there, each with its explanation */
-export function KeyFacts({ m, profile }: { m: Match; profile: Profile }) {
+/**
+ * What decides, side by side at the top of the open posting: the pay, and how much more it is than `today`'s (#338), the
+ * contract, the way there, each with its explanation
+ */
+export function KeyFacts({ m, profile, today }: { m: Match; profile: Profile; today: PayNow | null }) {
   const { pay, job } = mainFacts(m, profile);
+  const gap = payGap(m, today);
+  if (gap) pay.push({ key: 'gap', label: '', value: gap.text, tag: gap.estimated ? 'stima' : undefined, tip: { title: 'Rispetto al tuo stipendio', text: gap.detail } });
   const way = wayThere(m, profile).map((w): Fact => ({ key: w.key, label: '', value: w.text, tip: { text: w.tip } }));
   const NOT_SAID = "L'annuncio non lo dice";
   const columns = [

@@ -133,10 +133,10 @@ describe('where things are on the charts', () => {
 
 describe('the page', () => {
   const noop = async () => undefined;
-  async function page(jobs: CvExperience[], career: Partial<Career> = {}) {
+  async function page(jobs: CvExperience[], career: Partial<Career> = {}, localAi = false) {
     const { Career: Page } = await import('../src/career/CareerPage.tsx');
     const { renderToStaticMarkup } = await import('./markup.ts');
-    const props: ComponentProps<typeof Page> = { shown: { career: { ...emptyCareer(), ...career }, jobs }, go: () => undefined, onChange: noop, now: NOW };
+    const props: ComponentProps<typeof Page> = { shown: { career: { ...emptyCareer(), ...career }, jobs, localAi }, go: () => undefined, tell: async () => '', onChange: noop, now: NOW };
     return load(renderToStaticMarkup(createElement(Page as FunctionComponent<typeof props>, props)));
   }
   const titles = async (...of: Parameters<typeof page>) => (await page(...of))('h3').map((_, h) => load(h).text()).get();
@@ -148,6 +148,13 @@ describe('the page', () => {
     assert.deepEqual(await titles([GYM]), ['I tuoi lavori', 'Gli stipendi']);
     assert.deepEqual(await titles([GYM], { pay: PAY.slice(3) }), ['I tuoi lavori', 'Rispetto alla media italiana', 'Gli stipendi']);
     assert.deepEqual(await titles([GYM, OFFICE, SHOP], { pay: PAY }), ['Lo stipendio nel tempo', 'I tuoi lavori', 'Rispetto alla media italiana', 'Gli stipendi']);
+  });
+
+  it('offers the AI\'s words only with an AI at home and a growth to tell', async () => {
+    const offered = async (...of: Parameters<typeof page>) => /Fatti raccontare la crescita dall'AI/.test((await page(...of))('button').text());
+    assert.equal(await offered([GYM, OFFICE], { pay: PAY }, true), true);
+    assert.equal(await offered([GYM, OFFICE], { pay: PAY }, false), false);
+    assert.equal(await offered([GYM], { pay: PAY.slice(3) }, true), false);
   });
 
   it('says «ai prezzi di oggi» only of a last pay it has prices for', async () => {

@@ -61,9 +61,11 @@ export interface ApiRoutes {
   /** «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) */
   'POST /api/profiles/:id/cv-doc/from-cv': { reply: { doc: CvDoc } };
   /** «La mia carriera» (#338): the pay as the person wrote it, and the jobs of «Il tuo CV», those hidden in it too */
-  'GET /api/profiles/:id/career': { reply: { career: Career; jobs: CvExperience[] } };
+  'GET /api/profiles/:id/career': { reply: { career: Career; jobs: CvExperience[]; localAi: boolean } };
   /** Saved as sent, unless it changed since it was read (updatedAt: 409): a pay that doesn't fit is left out (shared/career.ts cleanCareer), and each has its job's name */
   'PUT /api/profiles/:id/career': { body: Career; reply: { career: Career } };
+  /** Two or three sentences on how the pay grew, by an AI at home only (`localAi`, else 503); not saved (can take a minute) */
+  'POST /api/profiles/:id/career/comment': { reply: { text: string } };
   /** The profile's photo (a data: address); fromCv: with cv=1 and no photo, the pictures of its CVs that could be one */
   'GET /api/profiles/:id/photo': { query: { cv?: '1' }; reply: { photo: string | null; fromCv: CvPicture[] } };
   /** jpeg: base64 of a square JPEG (PHOTO in shared/rules.ts); it is kept without its hidden data */
