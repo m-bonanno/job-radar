@@ -1,7 +1,7 @@
 /* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, the strip, what
    opens from the header (updates, the profiles, the bell, the account) */
 .app { max-width: var(--column-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
-/* A page with an index beside it (Impostazioni) is as wide as the header */
+/* A page with an index beside it (Impostazioni, Profilo) is as wide as the header */
 .app.wide { max-width: var(--content-w); }
 /* The first margin of a page stays inside: nothing moves when the page takes the place of «Caricamento…» */
 .app > main { display: flow-root; }

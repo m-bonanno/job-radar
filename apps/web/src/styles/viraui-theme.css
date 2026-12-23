@@ -21,6 +21,9 @@
   [class*='viraui__']::placeholder { color: var(--placeholder); opacity: 1; }
   /* Too long for its field on some screen, it ends in «…» rather than in half a letter */
   input[class*='viraui__']:placeholder-shown { text-overflow: ellipsis; }
+  /* On a small phone whose letters are set larger a long button goes on two lines, not past the edge (19em: never at the
+     usual 16px, which 320px hold 20 times) */
+  @media (max-width: 19em) { [class*='viraui__button']:not(.nav-item) { white-space: normal; block-size: auto; max-block-size: none; } }
   /* A field's label in line with the text around it */
   [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
   /* Options apart enough for a finger: ViraUI trims the space over and under their text */

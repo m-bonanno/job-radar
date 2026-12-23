@@ -31,8 +31,8 @@ import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { focusPage, revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import {
-  hashOf, isManage, listFromHash, listHash, listLabel, stripTarget, stripTargetName, subjectFromHash, subjectHash, TAB_LABEL, tabFromHash,
-  troubleOf, type JobList, type Tab,
+  formOf, hashOf, isManage, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash, TAB_LABEL,
+  tabFromHash, troubleOf, type JobList, type Tab,
 } from './lib/nav.ts';
 import { inboxCount, tabCounts } from './lib/matches.ts';
 import { settingsIndex, type SectionId } from './lib/sections.ts';
@@ -48,15 +48,6 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 const SHOT = readShot(window.location.search);
 /** No profiles yet: the same empty list each time, so the notifications' hook isn't run again for nothing */
 const NO_PROFILES: readonly { id: string; name: string }[] = [];
-
-/** The page in an address, a step of its own for the browser's «Indietro»: each list, each part of Impostazioni and Profilo */
-const pageOf = (hash: string): string => {
-  const tab = tabFromHash(hash);
-  if (tab === 'profile') return profileHash(profileTabFromHash(hash));
-  return tab === 'jobs' ? listHash(listFromHash(hash)) : tab === 'settings' ? subjectHash(subjectFromHash(hash)) : hashOf(tab);
-};
-/** The page whose unsaved edits leaving an address would lose: Profilo's parts are one form */
-const formOf = (hash: string): string => (tabFromHash(hash) === 'profile' ? hashOf('profile') : pageOf(hash));
 
 /**
  * The app once in: `person` is who is signed in (AUTH_MODE=household; null without sign-in). Members don't get

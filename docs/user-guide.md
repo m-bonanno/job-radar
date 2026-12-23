@@ -481,7 +481,7 @@ missing before opening anything:
 | **AI e voti** | What the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci» | «L'AI di questo computer», «Manca l'AI» |
 
 The dot before it is green when that part is set, amber when something is missing, red when something fails, grey when it
-is a choice of yours; «Modifiche non salvate» (amber) takes the line's place while that part has edits not saved yet, the
+is a choice of yours or optional, like the home address; «Modifiche non salvate» (amber) takes the line's place while that part has edits not saved yet, the
 CV made here and «Correggi» in what the AI learned included. On a phone the index comes first, then the part you open,
 with «Profilo» at its top (or the browser's «Indietro») to go back. «Nuovo profilo» is in the header, in the menu of the
 profiles.

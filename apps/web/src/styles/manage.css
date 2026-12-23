@@ -1,5 +1,5 @@
-/* Impostazioni: its subjects at the left, each with how it is going, the chosen one (or Stato) at the right; on a phone one
-   at a time (settings/ManageView.tsx) */
+/* A page in parts (Impostazioni with Stato, Profilo): its index at the left, each entry with how it is going, the chosen
+   one at the right; on a phone one at a time (components/PageIndex.tsx) */
 
 /* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
    under the header scrolls */

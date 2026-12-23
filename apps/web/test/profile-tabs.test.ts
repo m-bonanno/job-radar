@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { hashOf, tabFromHash } from '../src/lib/nav.ts';
+import { formOf, hashOf, pageOf, tabFromHash } from '../src/lib/nav.ts';
 import { homeSaveNote } from '../src/lib/firstSteps.ts';
 import {
   editedTabs, FIRST_PROFILE_TAB, PROFILE_TABS, profileHash, profileIndex, profileTabAfter, profileTabFromHash, profileTabOf,
@@ -141,11 +141,19 @@ describe('edits not saved yet', () => {
   it('mark the parts that hold them, and none when there are none', () => {
     const saved = profile();
     assert.deepEqual(editedTabs(saved, saved), []);
-    assert.deepEqual(editedTabs({ ...saved, notes: 'Altro' }, saved), ['cerca']);
-    assert.deepEqual(editedTabs({ ...saved, home: { address: 'Via Prova 1' } }, saved), ['dove']);
     assert.deepEqual(editedTabs({ ...saved, birthYear: 1990, notify: { ...saved.notify, minScore: 70 } }, saved), ['chi-sei', 'avvisi']);
-    assert.deepEqual(editedTabs({ ...saved, name: 'Alex' }, saved), ['chi-sei'], 'the name, in «Chi sei»');
-    assert.deepEqual(editedTabs({ ...saved, exclude: { keywords: [] } }, saved), ['escludi']);
+    // Every field the form saves: one missing here would leave its part looking saved
+    const each: Record<ProfileTab, Partial<Record<keyof Profile, unknown>>> = {
+      cerca: { tracks: [], shiftsOk: true, minNetMonthly: 1300, notes: 'Altro' },
+      escludi: { exclude: { keywords: [] } },
+      dove: { home: { address: 'Via Prova 1' }, location: { ...saved.location, radiusKm: 30 }, travel: { modes: ['bus'] }, commute: { maxMinutes: 40 } },
+      'chi-sei': { name: 'Alex', birthYear: 1990, naspi: true, has: ['auto'] },
+      avvisi: { notify: { ...saved.notify, minScore: 70 } },
+      ai: {},
+    };
+    for (const [tab, fields] of Object.entries(each)) {
+      for (const [field, value] of Object.entries(fields)) assert.deepEqual(editedTabs({ ...saved, [field]: value } as Profile, saved), [tab], field);
+    }
     // How often the AI learns saves on its own (#248): never an edit waiting for «Salva»
     assert.deepEqual(editedTabs({ ...saved, relearnEvery: 0 }, saved), []);
   });
@@ -166,6 +174,30 @@ describe('edits not saved yet', () => {
     })));
     assert.equal($('.manage > .manage-index').length, 1);
     assert.equal($('.manage > .savebar').length, 1);
+  });
+});
+
+describe('the page around the parts', () => {
+  it('has each part as a step of «Indietro», and asks about unsaved edits only on the way out of Profilo', () => {
+    assert.notEqual(pageOf('#profilo/dove'), pageOf('#profilo/ai'));
+    assert.notEqual(pageOf('#profilo/dove'), pageOf('#profilo'));
+    assert.equal(pageOf('#profilo/nessuno'), pageOf('#profilo'));
+    assert.equal(formOf('#profilo/dove'), formOf('#profilo'), 'one form');
+    assert.notEqual(formOf('#profilo/dove'), formOf('#annunci'));
+    assert.notEqual(formOf('#impostazioni/fonti'), formOf('#impostazioni/telegram'), 'each saves on its own');
+  });
+
+  // Read as text, as the page can't be pressed here: without one of these the rest of this file still passes
+  it('is wired: «Salva» under the index, a link to a card opens its part, the edits that save on their own are marked', async () => {
+    const read = (file: string) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    const [app, view] = [await read('App.tsx'), await read('profile/ProfileView.tsx')];
+    assert.match(view, /<PageIndex [^>]*foot=\{saveBar\}/);
+    assert.match(view, /onDirty=\{setCvDirty\}/);
+    assert.match(view, /onDirty=\{setTasteDirty\}/);
+    assert.match(view, /cvDirty \? \['il-tuo-cv'\]/);
+    assert.match(view, /tasteDirty \? \['gusti'\]/);
+    assert.match(app, /section && profileTabOf\(section\)\)/);
+    assert.match(app, /formOf\(hash\) === formOf\(was\)/);
   });
 });
 

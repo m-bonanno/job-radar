@@ -219,8 +219,9 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   theme, before the first paint (the script holds it back: `vite.config.ts`) and again when the system changes under
   «Automatico».
 - **Buttons**: `primary` is the one main action, `secondary` the others, `flat` the quiet ones, `destructive` what can't be
-  undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`). Their words never wrap:
-  keep them short and say where they lead in the hint under them, or the page gets wider than a phone's screen.
+  undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`). Their words wrap only on
+  a small phone whose letters are set larger: keep them short and say where they lead in the hint under them, or the
+  page gets wider than a phone's screen.
 - **Switch, checkbox or toggle**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva»
   (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
   it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).
