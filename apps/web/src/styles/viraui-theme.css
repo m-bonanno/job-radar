@@ -135,7 +135,8 @@
     /* «Annulla le modifiche» and «Salva» in one row at 320px too: the bar covers less of the page */
     .savebar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s3); }
   }
-  /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
+  /* The box over the list once only optional steps are left: the step's button under the title and «Nascondi» (start.css) */
   @media (max-width: 520px) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }
+  /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
   @media (max-width: 360px) { .masthead-title { font-size: 1.3rem; } }
 }

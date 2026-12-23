@@ -257,7 +257,9 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   const linking = useAction();
 
   if (kind === 'linked') {
-    return <p className="home-status ok">Collegato: gli annunci arrivano nella chat privata con il bot di Job Radar.</p>;
+    return profile.notify.telegram
+      ? <p className="home-status ok">Collegato: gli annunci arrivano nella chat privata con il bot di Job Radar.</p>
+      : <p>La chat privata con il bot è collegata, ma gli avvisi sono spenti: si accendono in Profilo → Avvisi.</p>;
   }
   if (kind === 'ask') {
     return (

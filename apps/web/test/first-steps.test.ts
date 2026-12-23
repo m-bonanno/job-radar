@@ -114,6 +114,10 @@ describe('«Primi passi»', () => {
     });
     assert.deepEqual(strong(channel), ['Avanti']);
     assert.match(channel('.home-status.ok').text(), /arrivano già in un canale.*non più nel canale/);
+    // Linked to the private chat (an id with no minus sign): the postings arrive only with the alerts on
+    const chat = (telegram: boolean) => screen('telegram', { token: true, p: profile({ notify: { telegram, chatId: '42' } as Profile['notify'] }) });
+    assert.match((await chat(true))('.home-status.ok').text(), /gli annunci arrivano nella chat privata/);
+    assert.match((await chat(false))('.first-steps').text(), /è collegata, ma gli avvisi sono spenti/);
     assert.deepEqual(strong(await screen('done')), ['Carica il CV'], 'what is still needed');
     assert.deepEqual(strong(await screen('done', { steps: setup({ cv: true }) })), ['Vai agli annunci'], 'only optional ones left');
     const skip = (await screen('cv'))('.fs-nav button').last();
