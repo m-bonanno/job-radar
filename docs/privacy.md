@@ -29,8 +29,9 @@ Like any website, each of them sees the computer's internet address.
 - **Never opened**: a posting's link to Jooble, LinkedIn, freehire or Adzuna, not even one you add by hand. The
   last two count a click for the employer.
 - **Opened by your browser, only when you click**: the postings, Google Maps (which gets home and destination),
-  OpenStreetMap, the release notes, GitHub Sponsors and Ko-fi, Ollama's site, the pages where a key is made, a new
-  issue on GitHub (with only the version and the system filled in).
+  OpenStreetMap, a Google search for a company's reviews (Google gets the company's name), the release notes, GitHub
+  Sponsors and Ko-fi, Ollama's site, the pages where a key is made, a new issue on GitHub (with only the version and
+  the system filled in).
 - **Run by hand by whoever develops Job Radar**: `npm run albo:update` downloads the ministry's list of agencies.
 
 ### An AI on the internet

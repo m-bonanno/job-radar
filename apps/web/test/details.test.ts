@@ -5,7 +5,7 @@ import type { CoverLetter, JobFacts } from '../../../shared/types.ts';
 import { clipWords, payNote } from '../src/lib/format.ts';
 import { isDirty, syncLetter } from '../src/lib/letter.ts';
 import { viaNote } from '../src/lib/matches.ts';
-import { aggregatorOf } from '../../../shared/sources.ts';
+import { aggregatorOf, viaName } from '../../../shared/sources.ts';
 
 // The parts of the open posting in the web UI (lib/letter.ts, lib/format.ts)
 
@@ -83,5 +83,12 @@ describe('a posting that came through a site gathering others (#110 follow-up)',
     assert.equal(viaNote({ source: 'freehire', via: null, company: 'Atlas' }), null);
     assert.equal(aggregatorOf('careerjet_it'), 'Careerjet');
     assert.equal(aggregatorOf('workday'), null);
+  });
+  it("names LinkedIn as the origin, without the note: the offer is LinkedIn's own (#334)", () => {
+    assert.equal(viaName('linkedin'), 'LinkedIn');
+    assert.equal(viaName('whatjobs-it'), 'WhatJobs');
+    assert.equal(viaName('teamtailor'), null);
+    assert.equal(viaName(null), null);
+    assert.equal(viaNote({ source: 'freehire', via: 'linkedin', company: 'Atlas' }), null);
   });
 });

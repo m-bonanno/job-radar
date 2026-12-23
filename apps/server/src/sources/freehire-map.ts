@@ -14,6 +14,8 @@ export interface FreehireJob {
   title: string;
   company?: string | null;
   location?: string | null;
+  /** ISO codes of the countries the posting is in */
+  countries?: string[] | null;
   description?: string | null;
   posted_at?: string | null;
   created_at?: string | null;
@@ -80,11 +82,27 @@ export function freehireVia(j: Pick<FreehireJob, 'source'>): string | undefined 
 }
 
 /**
- * Sites whose postings freehire also carries but Job Radar leaves out: LinkedIn is a source of its own (opt-in), Indeed
- * is never used (bot checks), and Adzuna's terms ask for its link next to its postings, which only the Adzuna source
- * gives. The searches exclude them; the check here is a second guard
+ * Sites whose postings freehire also carries but Job Radar leaves out: Indeed is never used (bot checks), and Adzuna's
+ * terms ask for its link next to its postings, which only the Adzuna source gives. The searches exclude them; the check
+ * here is a second guard. LinkedIn's come in (#334): freehire's API serves them whole, and no LinkedIn page is opened
  */
-export const FREEHIRE_SKIPPED = ['linkedin', 'indeed', 'adzuna'] as const;
+export const FREEHIRE_SKIPPED = ['indeed', 'adzuna'] as const;
+
+/** Italian places by their English name, where it differs: LinkedIn's postings have it («Milan, Lombardy, Italy») */
+const ITALIAN_PLACES = new Map(Object.entries({
+  milan: 'Milano', rome: 'Roma', turin: 'Torino', naples: 'Napoli', genoa: 'Genova', florence: 'Firenze', venice: 'Venezia',
+  padua: 'Padova', mantua: 'Mantova', syracuse: 'Siracusa',
+  lombardy: 'Lombardia', piedmont: 'Piemonte', tuscany: 'Toscana', latium: 'Lazio', apulia: 'Puglia', sicily: 'Sicilia',
+  sardinia: 'Sardegna', abruzzi: 'Abruzzo', 'aosta valley': "Valle d'Aosta", italy: 'Italia',
+}));
+
+/** A place in Italy as the filters and the merge of doubles read it: they compare names, so «Milan» would not be Milano */
+export function italianPlace(location: string): string {
+  return location.split(',').map((part) => {
+    const name = part.trim().replace(/^greater (.+) metropolitan area$/i, '$1');
+    return ITALIAN_PLACES.get(name.toLowerCase()) ?? name;
+  }).join(', ');
+}
 
 export function freehireToRaw(j: FreehireJob): RawJob | undefined {
   const via = j.source?.trim().toLowerCase();
@@ -92,12 +110,14 @@ export function freehireToRaw(j: FreehireJob): RawJob | undefined {
   // The employer's page (paid plans only), else freehire's redirect to it, else the posting on freehire
   const link = j.url || (j.apply_url ? freehireLink(j.apply_url, 'api') : `https://freehire.me/jobs/${encodeURIComponent(j.public_slug)}`);
   const description = descriptionText(j.description);
+  const location = j.location?.replace(/\s+/g, ' ').trim() || undefined;
   return {
     source: 'freehire',
     sourceId: j.public_slug,
     title: j.title.trim(),
     company: j.company?.trim() || undefined,
-    location: j.location?.replace(/\s+/g, ' ').trim() || undefined,
+    // Only in Italy: Naples in Florida stays Naples
+    location: location && j.countries?.includes('it') ? italianPlace(location) : location,
     description,
     url: link,
     postedAt: j.posted_at ?? j.created_at ?? undefined,

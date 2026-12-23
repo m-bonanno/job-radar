@@ -51,7 +51,7 @@ Per-source details and what each one receives: `docs/sources.md` and `docs/priva
 - Indeed, Subito and Bakeca are never used or crawled: they block automated clients, and we never bypass bot protection.
 - LinkedIn: off by default (`LINKEDIN_ENABLED=true` in `.env` turns it on, Impostazioni overrides it). The owner's install has it on in `.env` but off in Impostazioni since 2 Dec 2026 (decision in #16, numbers in #57). Public logged-out pages only; back off on 429/999/403/authwall.
 - Jooble: Italian key, host `it.jooble.org`; searches spaced 3-4 s apart (it answers 429 to bursts).
-- freehire.me: public API, keyless use allowed for self-run tools. Identify with the project User-Agent. Its `apply_url` is a click-counting redirect, never fetched by the app; the same goes for Adzuna's links.
+- freehire.me: public API, keyless use allowed for self-run tools. Identify with the project User-Agent. The postings it takes from LinkedIn come in, those from Indeed and Adzuna don't. Its `apply_url` is a click-counting redirect, never fetched by the app; the same goes for Adzuna's links.
 - ClicLavoro Veneto: off by default until the owner sends the courtesy note (#117); only for profiles near Veneto; every posting cites «Regione del Veneto, www.cliclavoroveneto.it».
 - Adzuna: official API, optional keys, at most 80 calls a day; its terms require the link to Adzuna wherever its postings appear (`SOURCES` in `shared/sources.ts` drives it).
 - New sources: `apps/server/src/sources/README.md`.
