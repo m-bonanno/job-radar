@@ -63,7 +63,8 @@ answer within a week; fixes are released as a new version and credited if you wi
 - Pages named by postings are fetched only from public addresses (IPv4 and every IPv6 form of a private one
   are refused), on standard ports, with every redirect checked again. The address is checked on the answer
   the connection actually uses, so a name that changes to a private address after the first check (DNS
-  rebinding) is refused too.
+  rebinding) is refused too. A page built to keep the server busy (tens of thousands of elements, or nested
+  without end) is not searched.
 - A strict Content-Security-Policy: the page loads only this server's scripts, styles, images and calls.
 - Contributions: CI refuses private folders, keys and tokens (`scripts/check-safety.mjs`, also a pre-commit
   hook that checks the local profiles' names and address); pull requests that touch workflows, dependencies,

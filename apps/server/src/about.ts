@@ -5,7 +5,7 @@ import { counterKey, getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
 import { mentionsPlace } from './text.ts';
 import { localDay, weekInMonth, weeklyShare } from './time.ts';
-import { readCapped, safeFetch } from './net.ts';
+import { loadPage, readCapped, safeFetch } from './net.ts';
 import { askJson } from './scorer.ts';
 import { braveDue, braveKey } from './settings.ts';
 import { companyDomain, isNotCompanySite, siteAddresses, titleMatches } from './site.ts';
@@ -45,7 +45,7 @@ async function readSite(domain: string): Promise<CompanyInfo['site']> {
         await res.body?.cancel().catch(() => undefined);
         continue;
       }
-      const $ = cheerio.load(await readCapped(res, 1_000_000));
+      const $ = loadPage(await readCapped(res, 1_000_000));
       const meta = (name: string) => $(`meta[name="${name}"], meta[property="${name}"]`).attr('content')?.trim();
       $('script, style, noscript, svg, iframe').remove();
       // The address is mostly in the footer, one line per element: read before the footer goes

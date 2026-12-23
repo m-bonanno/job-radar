@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, PLACE_MIN_SCORE, showDistance } from '../../../shared/rules.ts';
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
@@ -18,7 +17,7 @@ import { aiSetup } from './models.ts';
 import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
-import { readCapped, RefusedHostError, safeFetch } from './net.ts';
+import { loadPage, readCapped, RefusedHostError, safeFetch } from './net.ts';
 import { mayHaveStreet, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
@@ -69,8 +68,7 @@ async function pageText(url: string): Promise<string> {
   }
   if (!res.ok) return '';
   if (!/html|text\/plain/.test(res.headers.get('content-type') ?? '')) return '';
-  const html = (await readCapped(res, 3_000_000));
-  const $ = cheerio.load(html);
+  const $ = loadPage(await readCapped(res, 3_000_000));
   $('script, style, noscript, svg, nav, footer, header').remove();
   // Paragraphs and list items stay on their own lines (the text may become the posting's description)
   $('br').replaceWith('\n');

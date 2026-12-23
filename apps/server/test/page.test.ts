@@ -8,6 +8,18 @@ describe('readJobPage', () => {
     assert.equal(readJobPage('<h1>Commesso/a \uDC00\uDC00</h1>').title?.startsWith('Commesso/a'), true);
   });
 
+  it('refuses a page built to keep the server busy: nested without end, or with a row too long', () => {
+    for (const html of ['<div>'.repeat(20_000), '<br>'.repeat(100_000)]) {
+      assert.throws(() => readJobPage(html), /too big or nested too deep/);
+    }
+  });
+
+  it('reads a page nested deeper than a browser shows, and far longer than most', () => {
+    const page = readJobPage(`${'<div>'.repeat(600)}<h1>Commesso/a</h1>${'<p>Negozio in centro.</p>'.repeat(15_000)}`);
+    assert.equal(page.title, 'Commesso/a');
+    assert.equal(page.description?.startsWith('Commesso/aNegozio in centro.'), true);
+  });
+
   it('reads a schema.org JobPosting from JSON-LD', () => {
     const html = `<html><head><script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org', '@graph': [{ '@type': 'WebPage' }, {

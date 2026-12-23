@@ -5,6 +5,7 @@ import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { pipeline, Readable } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
+import { type CheerioAPI, load } from 'cheerio';
 
 // Fetching pages named by untrusted text (a posting's link or contact email, a link added by hand):
 // only public http(s) addresses on the standard ports, every redirect checked again, at most a few
@@ -14,6 +15,11 @@ import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 // later (DNS rebinding) is refused too.
 
 const MAX_REDIRECTS = 5;
+
+/** Elements and texts of a page: most have a few thousand */
+const MAX_NODES = 50_000;
+/** Elements one inside the other: a browser itself stops at 512 */
+const MAX_DEPTH = 2000;
 
 export class BlockedUrlError extends Error {}
 
@@ -159,4 +165,20 @@ export async function readCapped(res: Response, maxBytes: number): Promise<strin
     }
   }
   return text + decoder.decode();
+}
+
+/**
+ * A page's HTML, ready to be searched. One built to keep the server busy is refused: reading it is quick, but searching
+ * it takes a time that grows with the square of its nesting, or of the elements in a row (48 s for 1 MB of nested ones).
+ */
+export function loadPage(html: string): CheerioAPI {
+  const $ = load(html);
+  let level = $.root()[0]!.children;
+  let nodes = 0;
+  for (let depth = 0; level.length; depth++) {
+    nodes += level.length;
+    if (nodes > MAX_NODES || depth > MAX_DEPTH) throw new Error('page too big or nested too deep to be read');
+    level = level.flatMap((node) => ('children' in node ? node.children : []));
+  }
+  return $;
 }
