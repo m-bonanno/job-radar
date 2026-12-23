@@ -126,9 +126,9 @@ export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
     },
     model: { id: 'model', optional: false, tab: 'settings', section: 'modello', guide: true, ...modelStep(s) },
     source: {
-      id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', guide: false,
-      text: 'Accendi almeno una fonte di annunci',
-      hint: 'Impostazioni → Fonti degli annunci: freehire non chiede nessuna chiave.',
+      id: 'source', done: s.source, optional: false, tab: 'settings', section: 'fonti', guide: true,
+      text: 'Accendi una fonte',
+      hint: 'Impostazioni → Fonti degli annunci: ne basta una, e freehire non chiede nessuna chiave.',
     },
     home: {
       id: 'home', done: s.home, optional: true, tab: 'profile', section: 'dove', guide: true, text: "Scrivi l'indirizzo di casa",

@@ -19,10 +19,11 @@ function readBase64(file: File): Promise<string> {
 
 /**
  * The profile's CVs: the AI reads them (on this PC only) to judge each posting. Uploading or
- * removing one saves the profile at once; the caller keeps its draft in sync through onChange.
+ * removing one saves the profile at once; the caller keeps its draft in sync through onChange. `first`: the first one is
+ * what the page is about («Primi passi»), so its button is the strong one.
  */
-export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => void }) {
-  const { profile, onChange } = props;
+export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => void; first?: boolean }) {
+  const { profile, onChange, first } = props;
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -78,7 +79,8 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
             e.target.value = '';
             if (file) void upload(file);
           }} />
-        <Button variant="secondary" addon={<Icon d={ICON.plus} />} disabled={action.busy || full} onClick={() => input.current?.click()} ref={addButton}>
+        <Button variant={first && !profile.cvFiles.length ? 'primary' : 'secondary'} addon={<Icon d={ICON.plus} />}
+          disabled={action.busy || full} onClick={() => input.current?.click()} ref={addButton}>
           {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
         </Button>
         {full && <small className="hint">Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</small>}

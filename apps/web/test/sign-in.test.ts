@@ -112,6 +112,9 @@ describe('the sign-in screen', () => {
   it('then the names to tap', async () => {
     const $ = await signIn(state({}));
     assert.equal($('h2').text(), 'Chi sei?');
+    // Each by initial too, as in the header, which screen readers don't read twice (#315)
+    assert.deepEqual($('.people-pick .who-initial').toArray().map((b) => $(b).text()), ['A', 'S']);
+    $('[aria-hidden=true]').remove();
     assert.deepEqual($('.people-pick button').toArray().map((b) => $(b).text()), ['Alex Prova', 'Sam Prova']);
   });
 });

@@ -49,7 +49,7 @@
   [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-accent); }
   /* Windows' high contrast drops backgrounds and shadows, all that draws these: they keep them, in the system's colours */
   @media (forced-colors: active) {
-    :is([role='switch'], [role='checkbox'], [role='radio'])[class*='viraui__'] {
+    :is([role='switch'], [role='checkbox'], [role='radio'], [role='progressbar'])[class*='viraui__'] {
       forced-color-adjust: none; --panel: Canvas; --base-1: Canvas; --control-border: CanvasText;
       --global-primary: Highlight; --on-accent: HighlightText;
     }
@@ -91,6 +91,11 @@
   .posting-title:focus-visible { outline-offset: 4px; }
   .key-facts > * { min-inline-size: 0; }
   .people-pick .person { inline-size: 100%; justify-content: flex-start; }
+  /* «Primi passi»: the bar as wide as its row, the count in the page's letters; over the list, the title that opens the
+     steps is as wide as its words */
+  .fs-head > [class*='viraui__linear-progress'] { flex: 1; }
+  .fs-head output { font-family: inherit; }
+  .gs-title { inline-size: auto; margin-inline-start: calc(-1 * var(--space-s)); }
   .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
   /* Impostazioni → Fonti: the switches keep their size, with a finger's room around them */
   .source-item [role='switch'] { overflow: visible; }
@@ -100,7 +105,7 @@
   :is(.section-head, .source-foot) > [data-variant='flat'] { margin-inline: auto calc(-1 * var(--vui-button-padding-inline)); }
   .section-head > [data-variant='flat'] { margin-block: -8px; }
   .source-more { inline-size: auto; margin-inline-start: calc(-1 * var(--space-s)); }
-  @media (pointer: coarse) { .source-more { min-block-size: 44px; } }
+  @media (pointer: coarse) { :is(.source-more, .gs-title) { min-block-size: 44px; } }
   /* Windows' high contrast: a button that can't be pressed says so («Cerca ora» of a paused source) */
   @media (forced-colors: active) { [class*='viraui__button'][aria-disabled='true'] { color: GrayText; border-color: GrayText; } }
   :is(.problems, .steps) [class*='viraui__button'] { margin-inline-start: var(--s1); }

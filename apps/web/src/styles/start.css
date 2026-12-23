@@ -1,25 +1,29 @@
 /* The first times: «Primi passi», the box over the jobs that keeps their list, «Chi sei?» */
 
-/* «Primi passi» above the jobs: a compact card, the next step's button and the list folded (#159) */
-.getting-started {
-  margin: var(--s5) 0 var(--s4); padding: var(--s3) var(--s5) var(--s4); border-radius: var(--radius-lg);
-  border: 1px solid var(--border); background: var(--panel);
+/* «Primi passi» above the jobs: one row, with all the steps opened under it (#159, #315) */
+section.getting-started {
+  margin: var(--s4) 0; padding: var(--s2) var(--s4); border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--panel);
 }
-.getting-started h2 { margin: 0 0 var(--s2); font-size: var(--fs-lg); }
-.gs-progress { color: var(--muted); font-size: var(--fs-md); font-weight: normal; }
-.gs-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s3); }
-.gs-next p { flex: 1 1 240px; margin: 0; }
+.getting-started p { margin: 0; }
+.gs-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.gs-row > h2 { margin: 0; font-size: var(--fs-md); }
+.gs-row > .link { margin-inline-start: auto; }
+.gs-progress { color: var(--muted); font-size: var(--fs-sm); font-weight: normal; }
+/* Why the next step is needed, where the row has room for it; the list and the guide's screen say it too */
+.gs-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-steps { padding: var(--s2) 0; }
 .getting-started ol { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s2); }
 .getting-started li { display: grid; grid-template-columns: 22px 1fr; gap: var(--s2); align-items: start; }
+.getting-started li .link { text-align: start; }
 .getting-started li p { margin: 2px 0 0; }
 .getting-started li.done { color: var(--muted); }
+/* In line with its button */
+.getting-started li.next .gs-mark { margin-top: calc((var(--space-xl) - 20px) / 2); }
 .gs-mark {
   width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--amber-text); display: grid; place-items: center;
   font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--on-accent);
 }
 .getting-started li.done .gs-mark { background: var(--good); border-color: var(--good); }
-.gs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
-.getting-started > p { margin: 0 0 var(--s2); }
 /* Only optional steps left: a quieter box */
 .getting-started.later .gs-mark { border-color: var(--control-border); }
 /* Just hidden: one line in its place, with «Annulla» */
@@ -27,18 +31,13 @@
 
 /* «Primi passi»: one step a screen after a new profile */
 .first-steps .section { max-width: 720px; }
-.fs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
-.fs-head p { margin: 0; }
-.fs-dots { list-style: none; display: flex; gap: var(--s1); margin: 0; padding: 0; }
-.fs-dots li { width: 28px; height: 4px; border-radius: 2px; background: var(--control-border); }
-.fs-dots li.past { background: var(--good); }
-.fs-dots li.now { background: var(--accent); }
-.first-steps h2 { margin: var(--s2) 0 0; }
+.fs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+.first-steps .stack > p, .fs-head p { margin: 0; }
+.fs-step { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.first-steps h2 { margin: 0; }
 /* The one title of a page (#248): a step of the guide, the welcome; the cards' titles stay --fs-lg */
 .section .page-title { font-size: var(--fs-xl); }
 .fs-nav { justify-content: flex-end; margin-top: var(--s3); }
-/* The list of what is left, inside the last screen: no box of its own */
-.first-steps .getting-started { margin: 0; }
 
 /* ---- signing in (AUTH_MODE=household): «Chi sei?» ---- */
 .sign-in { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); background: var(--bg); }
@@ -53,5 +52,8 @@
 .people-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 
 @media (max-width: 760px) {
-  .fs-head { align-items: center; }
+  .gs-why { display: none; }
+  .gs-row { justify-content: space-between; }
+  /* As high as a button for a finger, without moving the lines around it */
+  .getting-started li .link { padding-block: 10px; margin-block: -10px; }
 }

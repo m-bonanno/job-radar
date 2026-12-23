@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@viraui/react';
 import { api, type ModelChoice, type ModelsState } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
+import { DownloadBar } from '../components/DownloadBar.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { type DownloadSample, downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
@@ -198,15 +199,9 @@ export function ModelSettings() {
           </div>
           <p className="muted small">{m.description} {gb(m.sizeGb)}.</p>
           {thisDl && !thisDl.error && (
-            <div className="progress" role="progressbar" aria-label={`Download di ${m.label}`} aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={Math.round((thisDl.received / thisDl.total) * 100)}
-              aria-valuetext={`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`}>
-              <span style={{ width: `${Math.min(100, (thisDl.received / thisDl.total) * 100)}%` }} />
-              <small>
-                {gb(thisDl.received / 1e9)} di {gb(thisDl.total / 1e9)}
-                {timeLeftText(thisDl.received, thisDl.total, speed) && ` · ${timeLeftText(thisDl.received, thisDl.total, speed)}`}
-              </small>
-            </div>
+            <DownloadBar label={`Download di ${m.label}`} percent={(thisDl.received / thisDl.total) * 100}
+              text={[`${gb(thisDl.received / 1e9)} di ${gb(thisDl.total / 1e9)}`, timeLeftText(thisDl.received, thisDl.total, speed)]
+                .filter(Boolean).join(' · ')} />
           )}
           {thisDl && !thisDl.error && (
             <p className="hint">Puoi andare avanti: il download continua da solo, anche chiudendo questa pagina.</p>

@@ -33,8 +33,8 @@ const STEPS: Record<FirstStepId, Omit<FirstStep, 'id'> & { short: string }> = {
   source: {
     short: 'le fonti',
     title: 'Dove cercare gli annunci',
-    intro: 'Job Radar cerca gli annunci da solo, più volte al giorno, sui siti accesi in Impostazioni → Fonti degli annunci. '
-      + 'freehire non chiede nessuna chiave.',
+    intro: 'Job Radar cerca gli annunci da solo, più volte al giorno, sui siti accesi. Ne basta uno; più ne accendi, più '
+      + 'annunci trova.',
   },
   home: {
     short: 'la casa',
@@ -88,13 +88,10 @@ export function stepIndex(steps: readonly FirstStep[], id: FirstStepId): number 
   return after >= 0 ? after : steps.length - 1;
 }
 
-/**
- * «Passo 2 di 5», counting the box's steps; on the last screen the box's own «3 di 5 fatti» (`progress`, once known),
- * else «Riepilogo»
- */
-export function stepLabel(index: number, steps: FirstStep[], progress?: string): string {
+/** Which screen this is: «Passo 2 di 5», counting the box's steps, then «Riepilogo». How many are done is the bar's to say */
+export function stepLabel(index: number, steps: FirstStep[]): string {
   const counted = steps.filter((s) => s.id !== 'done').length;
-  return index < counted ? `Passo ${index + 1} di ${counted}` : progress ?? 'Riepilogo';
+  return index < counted ? `Passo ${index + 1} di ${counted}` : 'Riepilogo';
 }
 
 /** The guide's way on: «Avanti» once the step is done (or not known yet), «Salta per ora» while it isn't (#248) */

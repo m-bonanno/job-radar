@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Textfield } from '@viraui/react';
 import { api, type AuthState, type Person } from '../api.ts';
 import { afterPick, firstStep, PIN_FIELD, typedPin, type SignInStep } from '../lib/auth.ts';
+import { Initial } from '../components/Initial.tsx';
 import { WindowControls } from '../components/WindowControls.tsx';
 
 const ERROR_ID = 'sign-in-error';
@@ -136,7 +137,8 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             <ul className="people-pick">
               {step.people.map((p) => (
                 <li key={p.id}>
-                  <Button variant="secondary" className="person" disabled={busy} onClick={() => pick(p, step.people)}>{p.name}</Button>
+                  <Button variant="secondary" className="person" addon={<Initial name={p.name} />} disabled={busy}
+                    onClick={() => pick(p, step.people)}>{p.name}</Button>
                 </li>
               ))}
             </ul>

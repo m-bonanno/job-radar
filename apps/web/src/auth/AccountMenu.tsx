@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Avatar, Button, Textfield } from '@viraui/react';
+import { Button, Textfield } from '@viraui/react';
 import { api, type Person } from '../api.ts';
+import { Initial } from '../components/Initial.tsx';
 import { Popover } from '../components/Popover.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { ThemeField } from '../components/ThemeField.tsx';
@@ -25,9 +26,7 @@ export function AccountMenu(props: Props) {
   const { name } = props.person;
   return (
     <Popover className="account" title={name} trigger={(
-      <Button variant="flat" className="who" aria-label={`${name}: PIN, tema ed esci`} addon={(
-        <Avatar size="xs" radius="pill" aria-hidden="true" fallback={<span className="who-initial">{Array.from(name)[0]?.toUpperCase()}</span>} />
-      )}>
+      <Button variant="flat" className="who" aria-label={`${name}: PIN, tema ed esci`} addon={<Initial name={name} />}>
         <span className="who-name">{name}</span>
       </Button>
     )}>

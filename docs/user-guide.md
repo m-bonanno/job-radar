@@ -81,18 +81,22 @@ is still missing is said under the button, with the cursor moved to its field (�
 e premi Invio, o tocca un suggerimento.»).
 
 **«Primi passi»:** right after a profile is created, a short guide takes the place of the postings and goes through
-what Job Radar needs, one thing a screen («Primi passi · Passo 1 di 5»): «Il curriculum» (upload the CV), «L'AI che
-valuta gli annunci» (the AI model: «Scarica il consigliato» first, the others folded; its download says about how
-long it still takes and goes on by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e
-voti), «Dove cercare gli annunci» (which sources are on, with the way to Impostazioni → Fonti degli annunci; these two
-only for whoever manages Job Radar), «Casa» (the home address, looked up once; or, behind «Hai le coordinate?
-Incollale qui», the home's coordinates, with the address optional and nothing looked up) and «Gli annunci sul
-telefono» (Telegram: the link to the chat with the bot, or the bot to create first in Impostazioni). The way on reads
-«Salta per ora» while a step isn't done, «Avanti» once it is (an address or coordinates typed and not saved yet are
-saved first), and «Chiudi» leaves the guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI
-e voti), a line at its top, «Stai seguendo i primi passi», has «Torna ai primi passi». The last screen says what is
-still missing («Manca ancora un passo», «Mancano ancora 2 passi», or «Tutto pronto»), counts the steps done as the box
-does, and lists them, each reopening its screen. The box above the postings opens the guide again, at the next step.
+what Job Radar needs, one thing a screen («Passo 1 di 5»): «Il curriculum» (upload the CV), «L'AI che valuta gli
+annunci» (the AI model: «Scarica il consigliato» first, the others folded; its download says about how long it still
+takes and goes on by itself; without a graphics card, «Usa un'AI su internet» opens Profilo → AI e voti), «Dove cercare
+gli annunci» (which sources are on; with none, «Accendi freehire» turns on the one that needs no key, and the others are
+in Impostazioni → Fonti degli annunci; these two only for whoever manages Job Radar), «Casa» (the home address, looked up
+once; or, behind «Hai le coordinate? Incollale qui», the home's coordinates, with the address optional and nothing looked
+up) and «Gli annunci sul telefono» (Telegram: the link to the chat with the bot, or the bot to create first in
+Impostazioni).
+
+The bar at its top counts the steps done («2 di 5 fatti»), as the box above the postings does: a step skipped doesn't
+move it. Each screen has one dark button, the one that does the step. The way on reads «Salta per ora» while the step
+isn't done and «Avanti», the dark one then, once it is (an address or coordinates typed and not saved yet are saved
+first); «Chiudi» leaves the guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI e voti), a
+line at its top, «Stai seguendo i primi passi», has «Torna ai primi passi». The last screen says what is still missing
+(«Manca ancora un passo», «Mancano ancora 2 passi», or «Tutto pronto») and lists the steps, each reopening its screen.
+The box above the postings opens the guide again, at the next step.
 
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
@@ -102,11 +106,11 @@ only from a search or a filter chosen here. The quick filters appear with the fi
 
 Above the list, the **«Primi passi»** box has the same steps as the guide, in the same order and counted alike:
 «Carica il CV» (Profilo → Chi sei), «Installa l'AI» (Impostazioni → Modello AI: Ollama first when it isn't there, then
-the model; «Apri Ollama» when it has worked here and is closed now), «Accendi almeno una fonte di annunci»
-(Impostazioni → Fonti degli annunci; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo →
-Dove, for the distance from home) and «Ricevi gli annunci su Telegram». Its title counts them («Primi passi · 2 di 5
-fatti»), one button opens the next step (in the guide when it can do it there, else its section) and «Tutti i passi»
-unfolds the list. A profile that uses the AI on the internet has no AI step. Once the required steps are done, the box
+the model; «Apri Ollama» when it has worked here and is closed now), «Accendi una fonte» (Impostazioni → Fonti degli
+annunci; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo → Dove, for the distance from
+home) and «Ricevi gli annunci su Telegram». It is one row: its title counts them («Primi passi · 2 di 5 fatti») and opens
+the list of the steps under it, and one button opens the next step (in the guide when it can do it there, else its
+section). A profile that uses the AI on the internet has no AI step. Once the required steps are done, the box
 keeps the optional steps still open («Job Radar è pronto. Questi passi sono facoltativi.»), and «Nascondi» hides them: a
 line in its place has «Annulla», and «Mostra di nuovo i primi passi», at the bottom of every page, brings them back.
 With sign-in at home (below), a member sees only the steps in their own Profilo: the AI and the sources are for whoever
@@ -115,7 +119,7 @@ manages Job Radar, and without a Telegram bot yet the Telegram step says that th
 ## Several people at home: «Chi sei?»
 
 With `AUTH_MODE=household` in the `.env` file ([Install](install.md#several-people-at-home)), or in the desktop app
-with Impostazioni → Persone → «Accendi «Più persone in casa»», each person of the home taps their name before entering, and types their PIN if they chose one. Without it (the default) everyone
+with Impostazioni → Persone → «Accendi «Più persone in casa»», each person of the home taps their name (with its initial, the same as in the header) before entering, and types their PIN if they chose one. Without it (the default) everyone
 enters straight away, as before.
 
 - **The first time**, on the computer where Job Radar runs, «Prima volta qui» asks for a name and an optional PIN

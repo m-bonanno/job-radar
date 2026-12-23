@@ -399,7 +399,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             void reload();
           }} />
         ) : onInbox && inGuide ? (
-          <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go}
+          <FirstSteps profile={profile} status={status} manage={manage} steps={setupSteps} step={guide.step} go={go} onRefresh={() => void loadStatus()}
             onSaved={patchProfile} onStep={(step) => setGuide({ profileId: profile.id, step })} onClose={() => setGuide(undefined)} />
         ) : tab === 'jobs' && !drawn ? (
           <p className="empty">Caricamento…</p>

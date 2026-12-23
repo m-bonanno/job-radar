@@ -159,6 +159,7 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .disclosure[open] > summary { margin-bottom: var(--s3); }
 /* Optional parts folded inside a section («Altre opzioni», «Altri modelli») */
 .more-options > summary { cursor: pointer; font-weight: var(--fw-semibold); }
+@media (pointer: coarse) { .more-options > summary { padding-block: 10px; } }
 .more-options > .stack { margin-top: var(--s3); }
 details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 

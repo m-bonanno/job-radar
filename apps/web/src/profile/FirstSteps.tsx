@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, LinearProgress, Textfield } from '@viraui/react';
 import { isPrivateChat, parseCoords, PROFILE_LIMITS as LIMITS } from '../../../../shared/rules.ts';
+import { SOURCES } from '../../../../shared/sources.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -10,7 +11,7 @@ import { inAppWindow, pageScroller } from '../lib/desktopWindow.ts';
 import {
   closeNote, type FirstStepId, firstSteps, forwardText, homeText, stepIndex, stepLabel, telegramStep,
 } from '../lib/firstSteps.ts';
-import { missingText, progressText, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
+import { missingText, openRequired, progressText, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
@@ -19,8 +20,9 @@ import { TelegramLink } from './TelegramLink.tsx';
 
 /**
  * «Primi passi» (#113): after a new profile, one thing a screen (lib/firstSteps.ts), each with the same parts as in
- * Profilo and Impostazioni: «Avanti» once the step is done, «Salta per ora» while it isn't. The last screen says what
- * is still missing, with the box's list.
+ * Profilo and Impostazioni: «Avanti» once the step is done, «Salta per ora» while it isn't. One strong button a screen:
+ * the step's, then «Avanti». The bar counts the steps done, not the screens seen (#315). The last screen says what is
+ * still missing, with the box's list.
  */
 export function FirstSteps(props: {
   profile: Profile;
@@ -33,9 +35,11 @@ export function FirstSteps(props: {
   onStep: (step: FirstStepId) => void;
   onSaved: (p: Profile) => void;
   onClose: () => void;
+  /** The status asked for again: a source was turned on here */
+  onRefresh: () => void;
   go: Go;
 }) {
-  const { profile, status, manage, steps: setup, step, onStep, onSaved, onClose, go } = props;
+  const { profile, status, manage, steps: setup, step, onStep, onSaved, onClose, onRefresh, go } = props;
   const steps = firstSteps(manage, useCloudAi(profile.id));
   const index = stepIndex(steps, step);
   const current = steps[index]!;
@@ -59,6 +63,9 @@ export function FirstSteps(props: {
   };
   // «Salta per ora» while the step isn't done; an address typed and not saved yet isn't skipped: «Avanti» saves it
   const done = pending || setup?.find((s) => s.id === current.id)?.done;
+  const forward = useRef<HTMLButtonElement>(null);
+  // Everything needed is done: the way out is the strong button, the optional step left isn't
+  const ready = setup !== undefined && !openRequired(setup).length;
   // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
   // keyboard goes on from there rather than from «Avanti» at the bottom (#166). A block: scrollTo returns a promise
   // in newer browsers, which React would take for the cleanup
@@ -72,15 +79,18 @@ export function FirstSteps(props: {
     <section className="page first-steps" aria-label={SETUP_TITLE}>
       <div className="section stack">
         <div className="fs-head">
-          <p className="muted small">{SETUP_TITLE} · {stepLabel(index, steps, setup && progressText(setup))}</p>
+          {setup ? (
+            <LinearProgress label={SETUP_TITLE} value={setup.filter((s) => s.done).length} max={setup.length}
+              renderValue={() => progressText(setup)} getAriaValueText={() => progressText(setup)} />
+          ) : <p className="muted small">{SETUP_TITLE}</p>}
           <button type="button" className="link small" onClick={onClose}>Chiudi</button>
         </div>
-        <ol className="fs-dots" aria-hidden="true">
-          {steps.map((s, i) => <li key={s.id} className={i === index ? 'now' : i < index ? 'past' : ''} />)}
-        </ol>
-        <h2 className="page-title" ref={heading} tabIndex={-1}>{title}</h2>
+        <div>
+          <p className="fs-step">{stepLabel(index, steps)}</p>
+          <h2 className="page-title" ref={heading} tabIndex={-1}>{title}</h2>
+        </div>
         <p className="hint">{intro}</p>
-        {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} />}
+        {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} first />}
         {current.id === 'model' && (
           <>
             <ModelSettings />
@@ -91,15 +101,21 @@ export function FirstSteps(props: {
             </p>
           </>
         )}
-        {current.id === 'source' && <SourceStep status={status} go={go} />}
+        {current.id === 'source' && (
+          <SourceStep status={status} go={go} onOn={() => {
+            onRefresh();
+            // Its button goes: the keyboard is on the next one
+            forward.current?.focus();
+          }} />
+        )}
         {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} onPending={setPending} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} go={go} />}
         {current.id === 'done' && <GettingStarted steps={setup} go={go} inGuide onGuide={onStep} />}
         {note && <p className="hint">{note}</p>}
         <div className="add-row fs-nav">
           {index > 0 && <Button variant="flat" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</Button>}
-          {last ? <Button variant="primary" onClick={onClose}>Vai agli annunci</Button> : (
-            <Button variant={done === false ? 'secondary' : 'primary'} disabled={moving} onClick={() => void next()}>
+          {last ? <Button variant={ready || !setup ? 'primary' : 'secondary'} onClick={onClose}>Vai agli annunci</Button> : (
+            <Button variant={done === false ? 'flat' : 'primary'} disabled={moving} onClick={() => void next()} ref={forward}>
               {moving ? 'Salvo…' : forwardText(done)}
             </Button>
           )}
@@ -199,23 +215,37 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
 }
 
 /**
- * The sources (for whoever manages Job Radar): which are on, read from the status. Their switches and keys stay in
- * Impostazioni → Fonti, one button away
+ * The sources (for whoever manages Job Radar): which are on, read from the status. With none, the one that asks for no
+ * key is turned on here (#315); the others' switches and keys stay in Impostazioni → Fonti, one button away
  */
-function SourceStep({ status, go }: { status: Status | undefined; go: Go }) {
+function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; onOn: () => void }) {
+  const turn = useAction();
   if (!status) return null;
   const on = status.sources.filter((s) => s.enabled).map((s) => s.label);
   return (
     <>
-      {on.length
-        ? <p className="home-status ok">{on.length === 1 ? 'Accesa' : 'Accese'}: {on.join(', ')}.</p>
-        : <p className="home-status bad">Nessuna fonte accesa: Job Radar non cerca annunci.</p>}
-      <div>
+      <p className={`home-status ${on.length ? 'ok' : 'bad'}`} role="status">
+        {on.length ? `${on.length === 1 ? 'Accesa' : 'Accese'}: ${on.join(', ')}.` : 'Nessuna fonte accesa: Job Radar non cerca annunci.'}
+      </p>
+      {!on.length && (
+        <p>
+          Per cominciare c&apos;è freehire: gli annunci presi dalle pagine «lavora con noi» delle aziende. Non chiede nessuna
+          chiave ed è gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>).
+        </p>
+      )}
+      <div className="add-row">
+        {!on.length && (
+          <Button variant="primary" disabled={turn.busy} onClick={() => void turn.run(async () => {
+            await api.saveSettings({ freehireEnabled: true });
+            onOn();
+          })}>Accendi freehire</Button>
+        )}
         <Button variant="secondary" onClick={() => go('settings', 'fonti')}>
-          {on.length ? 'Accendi altre fonti' : 'Accendi una fonte'}
+          {on.length ? 'Accendi altre fonti' : 'Vedi le altre fonti'}
         </Button>
       </div>
-      <small className="hint">Si apre Impostazioni → Fonti degli annunci. Lì, «Torna ai primi passi» in alto ti riporta qui.</small>
+      <StatusText msg={turn.msg} />
+      <small className="hint">Le altre sono in Impostazioni → Fonti degli annunci. Lì, «Torna ai primi passi» in alto ti riporta qui.</small>
     </>
   );
 }
@@ -242,7 +272,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
       <>
         <p>Prima serve il bot di Job Radar: si crea una volta sola, in pochi minuti, seguendo i passi in Impostazioni.</p>
         <div>
-          <Button variant="secondary" onClick={() => go('settings', 'telegram')}>Crea il bot</Button>
+          <Button variant="primary" onClick={() => go('settings', 'telegram')}>Crea il bot</Button>
         </div>
         <small className="hint">Si apre Impostazioni → Telegram. Lì, «Torna ai primi passi» in alto ti riporta qui. Telegram si collega anche dopo, da Profilo → Avvisi.</small>
       </>
@@ -251,7 +281,7 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   return (
     <>
       <div>
-        <Button variant="secondary" disabled={linking.busy} onClick={() => linking.run(async () => {
+        <Button variant={link ? 'secondary' : 'primary'} disabled={linking.busy} onClick={() => linking.run(async () => {
           setLink(await api.telegramLink(profile.id));
         })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</Button>
       </div>

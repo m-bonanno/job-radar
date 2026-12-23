@@ -38,10 +38,16 @@ async function screen(step: FirstStepId, opts: {
   const manage = opts.manage ?? true;
   return load(renderToStaticMarkup(createElement(FirstSteps, {
     profile: opts.p ?? profile(), status: status(opts.token ?? false, opts.sources), manage,
-    steps: 'steps' in opts ? opts.steps : setup({}, manage), step, onStep: none, onSaved: none, onClose: none, go: none,
+    steps: 'steps' in opts ? opts.steps : setup({}, manage), step, onStep: none, onSaved: none, onClose: none, onRefresh: none, go: none,
   })));
 }
 const buttons = ($: ReturnType<typeof load>, where = '.fs-nav') => $(`${where} button`).map((_, b) => $(b).text()).get();
+/** The strong buttons of a screen: one at most */
+const strong = ($: ReturnType<typeof load>) => $('[data-variant=primary]').map((_, b) => $(b).text()).get();
+const bar = ($: ReturnType<typeof load>) => {
+  const b = $('.fs-head [role=progressbar]');
+  return [b.attr('aria-valuenow'), b.attr('aria-valuemax'), b.attr('aria-valuetext')];
+};
 
 describe('«Primi passi»', () => {
   it('go through the CV, the AI, the sources, the home and Telegram, then say what is left; a member has no AI or sources', () => {
@@ -52,7 +58,6 @@ describe('«Primi passi»', () => {
     assert.equal(stepLabel(0, steps), 'Passo 1 di 5');
     assert.equal(stepLabel(4, steps), 'Passo 5 di 5');
     assert.equal(stepLabel(5, steps), 'Riepilogo');
-    assert.equal(stepLabel(5, steps, '3 di 5 fatti'), '3 di 5 fatti', 'the box\'s count');
     for (const s of steps) assert.ok(s.title && s.intro, s.id);
     assert.ok(!steps.some((s) => /candidat[ao]/.test(s.intro)), 'gender-neutral');
   });
@@ -70,11 +75,8 @@ describe('«Primi passi»', () => {
     assert.equal(forwardText(undefined), 'Avanti');
     let $ = await screen('cv');
     assert.equal($('h2').text(), 'Il curriculum');
-    assert.match($('.fs-head p').text(), /Primi passi · Passo 1 di 5/);
+    assert.equal($('.fs-step').text(), 'Passo 1 di 5');
     assert.deepEqual(buttons($), ['Salta per ora']);
-    assert.ok(!$('.fs-nav button').hasClass('primary'), 'skipping is not the strong button');
-    assert.equal($('.fs-dots li').length, 6);
-    assert.equal($('.fs-dots li.now').length, 1);
     $ = await screen('model');
     assert.equal($('h2').text(), "L'AI che valuta gli annunci");
     assert.match($.text(), /Leggero/);
@@ -85,33 +87,58 @@ describe('«Primi passi»', () => {
     assert.equal((await screen('model', { manage: false }))('h2').text(), 'Casa');
   });
 
+  it('count the steps done, not the screens gone through: a skipped one doesn\'t move the bar (#315)', async () => {
+    // Nothing done but the AI and the source, on every screen up to the last one
+    for (const { id } of firstSteps(true)) assert.deepEqual(bar(await screen(id)), ['2', '5', '2 di 5 fatti'], id);
+    assert.deepEqual(bar(await screen('cv', { steps: setup({ cv: true }) })), ['3', '5', '3 di 5 fatti'], 'done on the first screen');
+    const $ = await screen('home', { steps: undefined });
+    assert.equal($('[role=progressbar]').length, 0, 'no made-up count while it isn\'t known');
+    assert.equal($('.fs-head p').text(), 'Primi passi');
+  });
+
+  it('have one strong button a screen: the step\'s while it isn\'t done, then «Avanti» (#315)', async () => {
+    const none = { model: false, source: false };
+    assert.deepEqual(strong(await screen('cv')), ['Aggiungi un CV (PDF)']);
+    assert.deepEqual(strong(await screen('cv', { p: profile({ cvFiles: ['cv.pdf'] }), steps: setup({ cv: true }) })), ['Avanti']);
+    assert.deepEqual(strong(await screen('source', { sources: [], steps: setup(none) })), ['Accendi freehire']);
+    assert.deepEqual(strong(await screen('source')), ['Avanti']);
+    assert.deepEqual(strong(await screen('home')), [], 'its field first');
+    assert.deepEqual(strong(await screen('telegram')), ['Crea il bot']);
+    assert.deepEqual(strong(await screen('telegram', { token: true })), ['Collega Telegram']);
+    assert.deepEqual(strong(await screen('done')), ['Carica il CV'], 'what is still needed');
+    assert.deepEqual(strong(await screen('done', { steps: setup({ cv: true }) })), ['Vai agli annunci'], 'only optional ones left');
+    const skip = (await screen('cv'))('.fs-nav button').last();
+    assert.equal(skip.attr('data-variant'), 'flat', 'skipping is the light one');
+  });
+
   it('end with what is still missing and the box\'s list, never «Fatto» while a step is open (#248)', async () => {
     let $ = await screen('done');
     assert.equal($('h2').text(), 'Manca ancora un passo');
-    assert.match($('.fs-head p').text(), /Primi passi · 2 di 5 fatti/);
+    assert.equal($('.fs-step').text(), 'Riepilogo');
     assert.match($('.hint').first().text(), /resta sopra gli annunci, in «Primi passi»/);
-    assert.equal($('.getting-started details[open]').length, 1, 'the list open');
-    assert.equal($('.gs-head').length, 0, 'no second title');
+    assert.equal($('.getting-started li').length, 5, 'the list open');
+    assert.equal($('h2').length, 1, 'no second title');
     assert.deepEqual(buttons($), ['Indietro', 'Vai agli annunci']);
     $ = await screen('done', { steps: setup({ cv: true, home: true }) });
     assert.equal($('h2').text(), 'Tutto pronto');
-    assert.match($('.fs-head p').text(), /Primi passi · 4 di 5 fatti/, 'Telegram is optional');
+    assert.deepEqual(bar($), ['4', '5', '4 di 5 fatti'], 'Telegram is optional');
     $ = await screen('done', { steps: undefined });
     assert.equal($('h2').text(), 'Tutto pronto');
-    assert.match($('.fs-head p').text(), /Primi passi · Riepilogo/);
   });
 
-  it('show which sources are on, and send to Impostazioni → Fonti degli annunci', async () => {
+  it('show which sources are on; with none, turn on the one that asks for no key (#315)', async () => {
     let $ = await screen('source');
     assert.equal($('h2').text(), 'Dove cercare gli annunci');
     assert.equal($('.home-status.ok').text(), 'Accesa: freehire.');
     assert.ok(buttons($, '.section').includes('Accendi altre fonti'));
-    assert.match($('.section').text(), /Si apre Impostazioni → Fonti degli annunci/, 'where the button goes');
+    assert.ok(!buttons($, '.section').includes('Accendi freehire'));
+    assert.match($('.section').text(), /Le altre sono in Impostazioni → Fonti degli annunci/, 'where the button goes');
     $ = await screen('source', { sources: ['freehire', 'jooble'] });
     assert.equal($('.home-status.ok').text(), 'Accese: freehire, Jooble.');
     $ = await screen('source', { sources: [], steps: setup({ source: false }) });
     assert.match($('.home-status.bad').text(), /Nessuna fonte accesa/);
-    assert.ok(buttons($, '.section').includes('Accendi una fonte'));
+    assert.deepEqual(buttons($, '.section').slice(1, 3), ['Accendi freehire', 'Vedi le altre fonti']);
+    assert.equal($('a[href="https://freehire.me/terms"]').length, 1, 'its terms, before it is turned on');
     assert.deepEqual(buttons($), ['Indietro', 'Salta per ora']);
   });
 
@@ -183,17 +210,19 @@ describe('the box above the jobs', () => {
     return load(renderToStaticMarkup(createElement(GettingStarted, { steps, go: none, onGuide: none, hidden, onHide: none })));
   }
 
-  it('is titled «Primi passi» with the guide\'s count, and offers the next step', async () => {
+  it('is one row: «Primi passi» with the guide\'s count, which opens the steps, and the next one\'s button (#315)', async () => {
     const $ = await box(setup());
-    assert.equal($('.gs-head h2').text(), 'Primi passi · 2 di 5 fatti');
-    assert.equal($('.gs-next [data-variant=primary]').text(), 'Carica il CV');
-    assert.equal($('.gs-head button').length, 0, 'no «Nascondi» while a required step is open');
-    assert.equal($('details li').length, 5);
+    assert.equal($('h2').text(), 'Primi passi · 2 di 5 fatti');
+    assert.equal($('h2 button').attr('aria-expanded'), 'false');
+    assert.deepEqual(strong($), ['Carica il CV']);
+    assert.deepEqual(buttons($, 'body'), ['Primi passi · 2 di 5 fatti', 'Carica il CV'], 'closed, and no «Nascondi» while a required step is open');
   });
 
   it('can be hidden once only optional steps are left, and is gone then', async () => {
     const left = setup({ cv: true });
-    assert.deepEqual((await box(left))('.gs-head button').map((_, b) => b.attribs.class).get(), ['link small']);
+    const $ = await box(left);
+    assert.deepEqual(buttons($, 'body').slice(1), ["Scrivi l'indirizzo di casa", 'Nascondi']);
+    assert.deepEqual(strong($), [], 'nothing left that is needed');
     assert.equal((await box(left, true))('body').html(), '');
     assert.equal((await box(undefined))('body').html(), '');
   });
