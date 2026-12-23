@@ -468,22 +468,38 @@ workplace and the km, and the form says so. Reporting the same job again adds to
 ## Profilo
 
 One profile per person looking for work. New profiles ask for a name, a town and the jobs to look for; the rest is
-here, in tabs (on a phone their row scrolls sideways), in the order they are needed most: **Cosa cerchi** (the searches, Parole da escludere), **Dove** (Casa, Zone di lavoro, Come ti sposti), **Chi
-sei** (Su di te, Curriculum, Cosa hai, and «Elimina il profilo» folded at the bottom), **Avvisi** (Avvisi e promemoria) and
-**AI e voti** (what the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci»). «Nuovo profilo» is in
-the header, in the menu of the profiles. The tabs are one form: what
-is changed in one stays while another is open, and «Salva» in the bar at the bottom saves all of it from any tab
-(«Annulla le modifiche» drops them; «Salva» waits while the name or the search town is empty, and the bar says
-where); changing tab never asks about unsaved edits. After a save the bar stays a few seconds with «✓ Salvato» («Nuova
-ricerca avviata» when the searches changed), and asks there, whatever tab is open, what a save raises: after a
-change the AI reads (a CV added, the notes, the kinds of job, the zones; not a rename) whether to score the postings
-already found again («Rivaluta ora»), and after the alerts were switched on whether to send the best of the last 3
-days now («Manda ora i migliori»). The cards that save as they change say «Si salva subito, senza «Salva»»
-(Curriculum, what the AI learned, «AI che dà i punteggi»); «Scollega» in Avvisi acts at once too. An amber dot marks
-each tab with edits not saved yet («Correggi» in what the AI learned included); a red one marks «Dove» while the home
-address could not be found, which the save message also says. Another profile (new, deleted or picked) opens on the
-first tab. Each tab has its own address (`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Primi
-passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su internet») open the tab holding that section.
+here, in six parts. Their index, at the left like the one of Impostazioni, says how each is going, so you see what is
+missing before opening anything:
+
+| Part | Holds | Says, for example |
+|---|---|---|
+| **Cosa cerchi** | The searches, «Turni e weekend», the lowest pay, the notes | «5 ricerche», «Nessuna ricerca» |
+| **Parole da escludere** | The words, «Lingua degli annunci», «Titolo» | «7 parole, 1 lingua» |
+| **Dove** | Casa, Zone di lavoro, Come ti sposti | «Bergamo, entro 15 km», «Indirizzo di casa non trovato» |
+| **Chi sei** | Curriculum, Su di te, Cosa hai, Il tuo CV, «Elimina il profilo» folded at the bottom | «CV caricato», «Manca il CV» |
+| **Avvisi** | Avvisi e promemoria | «Su Telegram», «Spenti», «Telegram non collegato» |
+| **AI e voti** | What the AI learned from the ratings, «Quale AI usa», «Rivaluta gli annunci» | «L'AI di questo computer», «Manca l'AI» |
+
+The dot before it is green when that part is set, amber when something is missing, red when something fails, grey when it
+is a choice of yours or optional, like the home address; «Modifiche non salvate» (amber) takes the line's place while that part has edits not saved yet, the
+CV made here and «Correggi» in what the AI learned included. On a phone the index comes first, then the part you open,
+with «Profilo» at its top (or the browser's «Indietro») to go back. «Nuovo profilo» is in the header, in the menu of the
+profiles.
+
+The parts are one form: what is changed in one stays while another is open, and «Salva» in the bar at the bottom saves
+all of it from any part, and from the index («Annulla le modifiche» drops them; «Salva» waits while the name or the
+search town is empty, and the bar says where); changing part never asks about unsaved edits, leaving Profilo does. After
+a save the bar stays a few seconds with «✓ Salvato» («Nuova ricerca avviata» when the searches changed; it also says when
+the home address could not be found), and asks there, whatever part is open, what a save raises: after a change the AI
+reads (a CV added, the notes, the kinds of job, the zones; not a rename) whether to score the postings already found again
+(«Rivaluta ora»), and after the alerts were switched on whether to send the best of the last 3 days now («Manda ora i
+migliori»). The cards that save as they change say «Si salva subito, senza «Salva»» (Curriculum, what the AI learned, «AI
+che dà i punteggi»); «Scollega» in Avvisi acts at once too.
+
+Each part has its own address (`#profilo/dove`), and links from other pages («Profilo → Chi sei» in «Primi passi»,
+«Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su internet») open the part holding that section. «Profilo» in
+the header, and another profile (new, deleted or picked), open the index, with «Cosa cerchi» beside it where there is
+room.
 
 - **Cosa cerchi**: the tracks (kinds of job), each with its search words (a suggestion like «cassiere/a» adds both
   forms); the «Preferito» track gets a few points more at equal fit (said under the card's hint). «Togli» on a track
@@ -524,10 +540,15 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   (or remote only), and, with bus
   timetables, the usual working hours for «Come arrivare», summed up in three lines until «Cambia» (weekdays and
   weekend, full time and part time, and «Orari degli autobus»: «Periodo di scuola» or «Estate e vacanze di scuola»).
+- **Curriculum** (in «Chi sei»): the CVs (PDF), added and taken away («Togli») at once. The AI reads them on this
+  computer only (unless the profile uses an AI on the internet: «AI e voti»).
 - **Su di te** (in «Chi sei»): «Nome di chi cerca lavoro» (the AI uses it in its explanations), the year of birth and
   «Prendi la NASpI».
-- **Curriculum**: the CVs (PDF), added and taken away («Togli») at once. The AI reads them on this computer only
-  (unless the profile uses an AI on the internet: «AI e voti»).
+- **Cosa hai** (in «Chi sei», #265): driving licences (B, C, CE, D, CQC, ADR), certificates (HACCP, muletto, PLE,
+  sicurezza, primo soccorso, antincendio, OSS, ASA) and whether night work and trips are fine, to tick (shifts and
+  weekends are «Turni e weekend» in «Cosa cerchi»). «Suggerisci dal CV» marks «dal CV» the ones the CVs name (read with fixed rules, no AI): the
+  person ticks them, nothing is ticked by itself. Nothing ticked means «not said»: no card judges it and the AI
+  guesses from the CV as before. Once something is ticked, the AI is told what is and isn't there.
 - **Il tuo CV** (in «Chi sei», #264): the CV as fields (contacts, a short presentation, experiences with their
   lines, education, languages, licences and certificates, availability, the GDPR sentence), with the sheet next to
   them (under them on a phone) following each change. «Compila dal CV con l'AI» fills them once from the uploaded
@@ -540,11 +561,6 @@ passi», «Profilo → Dove» in Impostazioni → «Autobus», «Usa un'AI su in
   «Compila dal CV» works. **CV per questo annuncio**, in «Dettagli» of a saved posting or an application: the
   profile's AI puts first the experiences and lines that matter most for that posting, and the page lists what
   moved; it only changes the order (nothing added, nothing rewritten), and it isn't saved.
-- **Cosa hai** (in «Chi sei», #265): driving licences (B, C, CE, D, CQC, ADR), certificates (HACCP, muletto, PLE,
-  sicurezza, primo soccorso, antincendio, OSS, ASA) and whether night work and trips are fine, to tick (shifts and
-  weekends are «Turni e weekend» in «Cosa cerchi»). «Suggerisci dal CV» marks «dal CV» the ones the CVs name (read with fixed rules, no AI): the
-  person ticks them, nothing is ticked by itself. Nothing ticked means «not said»: no card judges it and the AI
-  guesses from the CV as before. Once something is ticked, the AI is told what is and isn't there.
 - **Elimina il profilo** (folded at the bottom of «Chi sei»): [what it deletes](privacy.md#retention-and-deletion).
 - **Avvisi e promemoria**: the private chat with the bot («Collega Telegram», «Scollega» with a question first), a
   channel instead behind «Usa un canale invece della chat privata» (open when one is in use), Telegram alerts (one

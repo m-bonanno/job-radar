@@ -12,7 +12,7 @@ import type { Commute, PostingLanguage, Profile, Shift, Shifts, WeekdayPeriod } 
 /** Said on a card whose changes are saved as they are made, not by «Salva» in the bar at the bottom */
 export const SAVES_NOW = 'Si salva subito, senza «Salva».';
 
-/** What keeps «Salva» from working (the server would refuse the profile), said in the bar with the tab to fix it in */
+/** What keeps «Salva» from working (the server would refuse the profile), said in the bar with the part to fix it in */
 export function draftProblems(draft: Profile): string[] {
   return [
     !draft.name.trim() && 'Scrivi il nome di chi cerca lavoro (in «Chi sei»).',
@@ -47,7 +47,7 @@ export const savedShownFor = (text: string): number => Math.min(12_000, Math.max
 export type SaveBarRow = 'edits' | 'saved' | 'send-best' | 'rescore' | 'result';
 
 /**
- * What the bar shows, on every tab: the edits not saved yet (and nothing else meanwhile); else «✓ Salvato» for a few
+ * What the bar shows, whatever part is open: the edits not saved yet (and nothing else meanwhile); else «✓ Salvato» for a few
  * seconds, the questions a save raises (alerts just switched on: the best recent postings now? What the AI reads
  * changed: score the postings again?) until they are answered, and the answer's result. Nothing: no bar
  */
@@ -69,7 +69,7 @@ export function saveBarRows(s: {
  * Where the keyboard focus goes after the bar changed, so it isn't lost on the page itself: only when it was lost, and
  * it was in the bar (or a button of the bar asked for it, giving way to its result). The bar while it is still there
  * («Salva» became «✓ Salvato», «Non ora» took its question away); once the bar is gone (the «✓ Salvato» seconds or a
- * result over, «Annulla le modifiche»), the tab open in Profilo's row of tabs. Null: leave it where it is
+ * result over, «Annulla le modifiche»), the part on screen in Profilo's index (or the way back to it). Null: leave it where it is
  */
 export function barFocusAfter(s: { asked: boolean; wasInBar: boolean; lost: boolean; barThere: boolean }): 'bar' | 'tab' | null {
   if (!s.lost || !(s.asked || s.wasInBar)) return null;

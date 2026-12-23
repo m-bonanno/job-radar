@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@viraui/react';
 import { api } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -7,6 +8,7 @@ import {
   REQUIREMENT_GROUP_LABEL, TICKABLE, type Requirement, type RequirementGroup,
 } from '../../../../shared/requirements.ts';
 import { Check } from '../components/Check.tsx';
+import { Columns } from './Columns.tsx';
 
 const GROUPS = Object.keys(REQUIREMENT_GROUP_LABEL) as RequirementGroup[];
 
@@ -31,27 +33,27 @@ export function HasSettings(props: { profileId: string; hasCv: boolean; has?: Re
   });
 
   return (
-    <div className="stack">
-      {GROUPS.map((g) => (
-        <div key={g} className="preset-group">
-          <h3>{REQUIREMENT_GROUP_LABEL[g]}</h3>
-          <ul className="presets" aria-label={REQUIREMENT_GROUP_LABEL[g]}>
-            {TICKABLE.filter((r) => r.group === g).map((r) => (
-              <li key={r.id}>
-                <Check checked={ticked.includes(r.id)} onCheckedChange={(on) => onChange(hasAfter(has, r.id, on))}
-                  label={<>{r.label}{fromCv.includes(r.id) && !ticked.includes(r.id) && <> <span className="fact-tag is-attention">dal CV</span></>}</>} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <>
       <div className="add-row">
-        <button type="button" className="secondary" disabled={!hasCv || suggest.busy} onClick={() => void fromTheCv()}>
-          Suggerisci dal CV
-        </button>
+        <Button variant="secondary" disabled={!hasCv || suggest.busy} onClick={() => void fromTheCv()}>Suggerisci dal CV</Button>
+        {!hasCv && <small className="hint">Carica un CV qui sopra per avere i suggerimenti.</small>}
         <StatusText msg={suggest.msg} />
       </div>
-      {!hasCv && <small className="hint">Carica un CV qui sopra per avere i suggerimenti.</small>}
-    </div>
+      <Columns colMinWidth="15rem">
+        {GROUPS.map((g) => (
+          <div key={g} className="preset-group">
+            <h3>{REQUIREMENT_GROUP_LABEL[g]}</h3>
+            <ul className="presets" aria-label={REQUIREMENT_GROUP_LABEL[g]}>
+              {TICKABLE.filter((r) => r.group === g).map((r) => (
+                <li key={r.id}>
+                  <Check checked={ticked.includes(r.id)} onCheckedChange={(on) => onChange(hasAfter(has, r.id, on))}
+                    label={<>{r.label}{fromCv.includes(r.id) && !ticked.includes(r.id) && <> <span className="fact-tag is-attention">dal CV</span></>}</>} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Columns>
+    </>
   );
 }

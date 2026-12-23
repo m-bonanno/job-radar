@@ -40,8 +40,6 @@
     .nav-item .icon { box-sizing: content-box; padding: 3px 12px; margin-block: -1px; border-radius: 999px; }
     .nav-item[aria-current] .icon { background: var(--accent); color: var(--on-accent); }
   }
-  .tabs { border-bottom: 0; }
-  .tab[aria-pressed='true'], .tab[aria-current='page'] { border-bottom-width: 4px; }
   /* One list: big corners at its ends, small ones between a posting and the next */
   .cards { gap: 4px; }
   .card, .section:not(.danger-zone) { border-color: transparent; }

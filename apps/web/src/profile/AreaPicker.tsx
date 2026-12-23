@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
+import { Columns } from './Columns.tsx';
+import { Folded } from './Folded.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 
 type Loc = Profile['location'];
@@ -110,31 +112,32 @@ export function AreaPicker(props: {
         </button>
       )}
       {seen.length > 0 && (
-        <details className="disclosure">
-          <summary>Mostra le zone trovate negli annunci ({seen.length})</summary>
+        <Folded title={`Mostra le zone trovate negli annunci (${seen.length})`}>
           <div className="chips">
             {seen.map((p) => (
               <button key={p} type="button" className="place" aria-label={`Accetta ${p}`} disabled={!canAdd(p)}
                 onClick={() => toggle(p)}>+ {p}</button>
             ))}
           </div>
-        </details>
+        </Folded>
       )}
-      <div className="zone-group">
-        <h3>Altre zone accettate</h3>
-        <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Paese o quartiere"
-          options={knownPlaces} limit={PLACES} elsewhere={allowed.length - others.length} />
-      </div>
-      {blocked.length > 0 || excluding ? (
-        <div className="zone-group" ref={excludedBox}>
-          <h3>Zone da escludere</h3>
-          <p className="hint">Scartate anche quando l&apos;annuncio dice solo «{town}» ma la descrizione le nomina.</p>
-          <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
-            placeholder="Paese o quartiere" options={knownPlaces} limit={PLACES} />
+      <Columns>
+        <div className="zone-group">
+          <h3>Altre zone accettate</h3>
+          <TermsPicker terms={others} onChange={setOthers} label="Altre zone accettate" placeholder="Paese o quartiere"
+            options={knownPlaces} limit={PLACES} elsewhere={allowed.length - others.length} />
         </div>
-      ) : (
-        <button type="button" className="link" onClick={openExcluded}>+ Escludi una zona</button>
-      )}
+        {blocked.length > 0 || excluding ? (
+          <div className="zone-group" ref={excludedBox}>
+            <h3>Zone da escludere</h3>
+            <TermsPicker className="excluded" terms={blocked} onChange={setBlocked} label="Zone da escludere"
+              placeholder="Paese o quartiere" options={knownPlaces} limit={PLACES} />
+            <p className="hint">Scartate anche quando l&apos;annuncio dice solo «{town}» ma la descrizione le nomina.</p>
+          </div>
+        ) : (
+          <div className="zone-add"><button type="button" className="link" onClick={openExcluded}>+ Escludi una zona</button></div>
+        )}
+      </Columns>
     </div>
   );
 }

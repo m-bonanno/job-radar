@@ -110,7 +110,7 @@ export function homeText(home: Profile['home'], warning?: string): { ok: boolean
 }
 
 /**
- * After «Salva»: the home address not placed on the map, said in the save message too, which shows on any tab of
+ * After «Salva»: the home address not placed on the map, said in the save message too, which shows on any part of
  * Profilo (the status under the address is in «Dove»). Null when it was found, or there is none
  */
 export function homeSaveNote(home: Profile['home'], warning?: string): string | null {

@@ -84,6 +84,6 @@ describe('what is left after the trip (#267)', () => {
     const both = form({ modes: ['car', 'bus'], busPass: 30 });
     assert.equal(both('input[aria-label^="Abbonamento"]').attr('value'), '30');
     assert.equal(both('input[aria-label^="Costo dell\'auto"]').attr('placeholder'), '0,20');
-    assert.equal(form({ modes: ['bike'] })('legend:contains("Quanto ti costa")').length, 0);
+    assert.equal(form({ modes: ['bike'] })('fieldset:contains("Quanto ti costa")').length, 0);
   });
 });

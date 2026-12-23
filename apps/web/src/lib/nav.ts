@@ -5,6 +5,7 @@
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
 import { SETUP_TITLE, type StepId } from './onboarding.ts';
+import { profileHash, profileTabFromHash } from './profileTabs.ts';
 
 export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
 /** The pages behind the gear */
@@ -16,7 +17,7 @@ const TABS: readonly Tab[] = ['jobs', 'profile', 'settings', 'status'];
 export const TAB_LABEL: Record<Tab, string> = { jobs: 'Annunci', profile: 'Profilo', settings: 'Impostazioni', status: 'Stato' };
 
 /**
- * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" the page's own tab
+ * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" a part of the page
  * ("#profilo/dove", lib/profileTabs.ts)
  */
 const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };
@@ -45,6 +46,15 @@ export const subjectFromHash = (hash: string): string | undefined => {
   const [page, subject] = hash.split('/');
   return page === hashOf('settings') ? subject : undefined;
 };
+
+/** The page in an address, a step of its own for the browser's «Indietro»: each list, each part of Impostazioni and Profilo */
+export const pageOf = (hash: string): string => {
+  const tab = tabFromHash(hash);
+  if (tab === 'profile') return profileHash(profileTabFromHash(hash));
+  return tab === 'jobs' ? listHash(listFromHash(hash)) : tab === 'settings' ? subjectHash(subjectFromHash(hash)) : hashOf(tab);
+};
+/** The page whose unsaved edits leaving an address would lose: Profilo's parts are one form */
+export const formOf = (hash: string): string => (tabFromHash(hash) === 'profile' ? hashOf('profile') : pageOf(hash));
 
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 

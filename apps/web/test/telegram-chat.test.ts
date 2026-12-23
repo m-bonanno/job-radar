@@ -42,13 +42,13 @@ describe('the Telegram settings of a profile', () => {
     let $ = await render({});
     const buttons = $('button').toArray().map((b) => $(b).text());
     assert.ok(buttons.includes('Collega Telegram'));
-    const channel = $('select').first().closest('details');
-    assert.equal(channel.find('summary').text(), 'Usa un canale invece della chat privata');
-    assert.equal(channel.attr('open'), undefined);
+    const channel = () => $('button[aria-expanded]').filter((_, b) => $(b).text() === 'Usa un canale invece della chat privata');
+    assert.equal(channel().attr('aria-expanded'), 'false');
+    assert.equal($('select').first().closest('[hidden]').length, 1);
     $ = await render({ chatId: '-1001234567890' });
-    assert.notEqual($('details').first().attr('open'), undefined, 'its own channel');
+    assert.equal(channel().attr('aria-expanded'), 'true', 'its own channel');
     $ = await render({}, { configured: true });
-    assert.notEqual($('details').first().attr('open'), undefined, 'the channel of Impostazioni');
+    assert.equal(channel().attr('aria-expanded'), 'true', 'the channel of Impostazioni');
   });
 
   it('asks which postings to send in the cards\' words, a score only when picked by hand (#248)', async () => {
@@ -68,7 +68,7 @@ describe('the Telegram settings of a profile', () => {
   it('says what «Messaggi essenziali» leaves out, and folds the tests under «Prova e rinvia» (#248)', async () => {
     let $ = await render({ chatId: '555001', telegram: true });
     assert.ok($('label:has([role=checkbox])').toArray().some((l) => $(l).text() === "Messaggi essenziali (senza i motivi dell'AI)"));
-    assert.ok($('summary').toArray().some((s) => $(s).text() === 'Prova e rinvia'));
+    assert.equal($('button[aria-expanded=false]').text(), 'Prova e rinvia');
     assert.doesNotMatch($.text(), /Strumenti/);
     // «Rinvia» can't go with edits not saved: the reason is in view, not in a tooltip
     $ = await render({ chatId: '555001', telegram: true }, { dirty: true });
@@ -106,7 +106,7 @@ describe('the Telegram settings of a profile', () => {
     assert.match($('.field').first().text(), /chat privata con il bot/);
     assert.ok($('button').toArray().some((b) => $(b).text() === 'Scollega'));
     assert.match($('.field').first().find('small.hint').text(), /^Vale subito, senza «Salva»\./);
-    assert.equal($('summary').toArray().some((s) => $(s).text().includes('canale')), false);
+    assert.equal($('button[aria-expanded]').toArray().some((b) => $(b).text().includes('canale')), false);
   });
 });
 

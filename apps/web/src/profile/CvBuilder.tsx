@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button, Disclosure, Fieldset, Surface, Textfield } from '@viraui/react';
 import { CV_ACCENTS, CV_LIMITS, CV_TEMPLATE_LABEL, CV_TEMPLATES, emptyCv } from '../../../../shared/cv.ts';
 import type { CvAccent, CvDoc, CvExperience, CvPoint, CvSchool } from '../../../../shared/types.ts';
 import { api, type Profile } from '../api.ts';
@@ -12,13 +12,15 @@ import { useAction } from '../hooks/useAction.ts';
 import { cvChanged, moved, newExperience, newSchool } from '../lib/cvForm.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { Check } from '../components/Check.tsx';
+import { Columns } from './Columns.tsx';
 
 /**
  * «Il tuo CV» (#264), in Profilo → Chi sei: the CV as fields, filled once by the profile's AI from the uploaded PDF
- * («Compila dal CV») or by hand, the sheet under them that follows each change, and «Stampa o salva in PDF» (the
- * browser's print window, on this computer). Saved on its own («Salva il CV»), apart from the profile's «Salva»
+ * («Compila dal CV») or by hand, the sheet that follows each change beside them (under them on a phone), and «Stampa o
+ * salva in PDF» (the browser's print window, on this computer). Saved on its own («Salva il CV»), apart from the
+ * profile's «Salva»; `onDirty`: it has edits not saved yet, for Profilo's index
  */
-export function CvBuilder({ profile }: { profile: Profile }) {
+export function CvBuilder({ profile, onDirty }: { profile: Profile; onDirty: (dirty: boolean) => void }) {
   const [saved, setSaved] = useState<CvDoc | null>();
   const [draft, setDraft] = useState<CvDoc | null>(null);
   const [startOver, setStartOver] = useState(false);
@@ -41,7 +43,9 @@ export function CvBuilder({ profile }: { profile: Profile }) {
       alive = false;
     };
   }, [profile.id]);
-  useDirty(`cv:${profile.id}`, draft !== null && cvChanged(draft, saved ?? null));
+  const dirty = draft !== null && cvChanged(draft, saved ?? null);
+  useDirty(`cv:${profile.id}`, dirty);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const fromCv = () => fill.run(async () => {
     const { doc } = await api.cvFromCv(profile.id);
@@ -56,7 +60,7 @@ export function CvBuilder({ profile }: { profile: Profile }) {
       <div className="stack">
         <div className="add-row">
           {hasCv && (
-            <Button variant="primary" disabled={fill.busy} onClick={() => void fromCv()}>
+            <Button variant="secondary" disabled={fill.busy} onClick={() => void fromCv()}>
               {fill.busy ? "L'AI sta leggendo il CV…" : "Compila dal CV con l'AI"}
             </Button>
           )}
@@ -72,10 +76,9 @@ export function CvBuilder({ profile }: { profile: Profile }) {
   const setSchool = (i: number, e: CvSchool) => set('education', draft.education.map((x, j) => (j === i ? e : x)));
 
   return (
-    <div className="cv-builder">
-      <div className="cv-form stack">
-        <fieldset className="cv-fieldset">
-          <legend>Aspetto</legend>
+    <Columns colMinWidth="22rem">
+      <div className="cv-form">
+        <Group title="Aspetto">
           <Segmented label="Modello" options={CV_TEMPLATES.map((t) => ({ id: t, label: CV_TEMPLATE_LABEL[t] }))} value={draft.template}
             onChange={(t) => set('template', t)} />
           <div className="cv-accents" role="radiogroup" aria-label="Colore">
@@ -89,21 +92,22 @@ export function CvBuilder({ profile }: { profile: Profile }) {
           </div>
           <Segmented label="Lingua dei titoli" options={[{ id: 'it', label: 'Italiano' }, { id: 'en', label: 'English' }]}
             value={draft.lang} onChange={(l) => set('lang', l)} />
-        </fieldset>
+        </Group>
 
-        <fieldset className="cv-fieldset">
-          <legend>Contatti</legend>
+        <Group title="Contatti">
           <Text label="Nome e cognome" value={draft.name} onChange={(v) => set('name', v)} />
           <Text label="Che lavoro fai o cerchi" value={draft.headline} placeholder="es. Segretario/a, receptionist" onChange={(v) => set('headline', v)} />
-          <Text label="Città (e provincia)" value={draft.town} placeholder="non serve l'indirizzo" onChange={(v) => set('town', v)} />
-          <Text label="Telefono" value={draft.phone} onChange={(v) => set('phone', v)} />
+          <Columns colMinWidth="8rem" columnGap="m" rowGap="m">
+            <Text label="Città (e provincia)" value={draft.town} placeholder="non serve l'indirizzo" onChange={(v) => set('town', v)} />
+            <Text label="Telefono" value={draft.phone} onChange={(v) => set('phone', v)} />
+          </Columns>
           <Text label="Email" value={draft.email} onChange={(v) => set('email', v)} />
-        </fieldset>
+        </Group>
 
         <label className="field">
           <span>Presentazione (facoltativa)</span>
-          <small className="hint">Due o tre frasi: che lavoro sai fare e cosa cerchi.</small>
           <textarea rows={3} maxLength={CV_LIMITS.summary} value={draft.summary} onChange={(e) => set('summary', e.target.value)} />
+          <small className="hint">Due o tre frasi: che lavoro sai fare e cosa cerchi.</small>
         </label>
 
         <Entries title="Esperienze di lavoro" add="Aggiungi un'esperienza" onAdd={() => set('experiences', [...draft.experiences, newExperience(draft)])}
@@ -116,11 +120,14 @@ export function CvBuilder({ profile }: { profile: Profile }) {
               <Text label="Ruolo" value={e.role} onChange={(v) => setExp(i, { ...e, role: v })} />
               <Text label="Azienda" value={e.employer} onChange={(v) => setExp(i, { ...e, employer: v })} />
               <Text label="Luogo" value={e.place} onChange={(v) => setExp(i, { ...e, place: v })} />
-              <div className="add-row">
+              <Columns colMinWidth="6rem" columnGap="m" rowGap="m">
                 <Text label="Dal" value={e.from} placeholder="es. 2021" onChange={(v) => setExp(i, { ...e, from: v })} />
                 <Text label="Al" value={e.to} placeholder="es. oggi" onChange={(v) => setExp(i, { ...e, to: v })} />
+              </Columns>
+              <div className="field">
+                <span>Cosa facevi</span>
+                <Points label="Cosa facevi" points={e.points} max={CV_LIMITS.points} onChange={(points) => setExp(i, { ...e, points })} />
               </div>
-              <Points label="Cosa facevi" points={e.points} max={CV_LIMITS.points} onChange={(points) => setExp(i, { ...e, points })} />
             </Entry>
           ))}
         </Entries>
@@ -135,75 +142,92 @@ export function CvBuilder({ profile }: { profile: Profile }) {
               <Text label="Titolo o corso" value={e.title} onChange={(v) => setSchool(i, { ...e, title: v })} />
               <Text label="Scuola o ente" value={e.school} onChange={(v) => setSchool(i, { ...e, school: v })} />
               <Text label="Luogo" value={e.place} onChange={(v) => setSchool(i, { ...e, place: v })} />
-              <div className="add-row">
+              <Columns colMinWidth="6rem" columnGap="m" rowGap="m">
                 <Text label="Dal" value={e.from} onChange={(v) => setSchool(i, { ...e, from: v })} />
                 <Text label="Al" value={e.to} onChange={(v) => setSchool(i, { ...e, to: v })} />
-              </div>
+              </Columns>
             </Entry>
           ))}
         </Entries>
 
-        <fieldset className="cv-fieldset">
-          <legend>Lingue</legend>
+        <Group title="Lingue">
           {draft.languages.map((l, i) => (
-            <div key={i} className="add-row">
-              <Text label="Lingua" value={l.name} onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
-              <Text label="Livello" value={l.level} placeholder="es. madrelingua, B1" onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, level: v } : x)))} />
-              <Button variant="flat" onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}>Togli</Button>
+            <div key={i} className="add-row cv-language">
+              <div className="grow">
+                <Text label="Lingua" value={l.name} onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
+              </div>
+              <div className="grow">
+                <Text label="Livello" value={l.level} placeholder="es. B1" onChange={(v) => set('languages', draft.languages.map((x, j) => (j === i ? { ...x, level: v } : x)))} />
+              </div>
+              <Button variant="flat" aria-label="Togli la lingua" onClick={() => set('languages', draft.languages.filter((_, j) => j !== i))}>
+                <Icon d={ICON.x} />
+              </Button>
             </div>
           ))}
           {draft.languages.length < CV_LIMITS.languages && (
-            <button type="button" className="link small" onClick={() => set('languages', [...draft.languages, { name: '', level: '' }])}>
-              <Icon d={ICON.plus} /> Aggiungi una lingua
-            </button>
+            <Add onClick={() => set('languages', [...draft.languages, { name: '', level: '' }])}>Aggiungi una lingua</Add>
           )}
-        </fieldset>
+        </Group>
 
-        <Points label="Patenti e attestati" points={draft.certificates} max={CV_LIMITS.certificates} placeholder="es. Patente B, Attestato HACCP"
-          onChange={(certificates) => set('certificates', certificates)} />
+        <Group title="Patenti e attestati">
+          <Points label="Patenti e attestati" points={draft.certificates} max={CV_LIMITS.certificates} placeholder="es. Patente B, Attestato HACCP"
+            onChange={(certificates) => set('certificates', certificates)} />
+        </Group>
         <Text label="Disponibilità" value={draft.availability} placeholder="es. da subito, anche nel weekend" onChange={(v) => set('availability', v)} />
         <Check checked={draft.consent} onCheckedChange={(on) => set('consent', on)}
           label="In fondo, la frase sul trattamento dei dati personali (GDPR)" />
       </div>
 
-      <div ref={sheet} className="cv-print"><CvPreview doc={draft} /></div>
-
-      <div className="cv-actions add-row">
-        <Button variant="primary" disabled={save.busy || !cvChanged(draft, saved)}
-          onClick={() => save.run(async () => {
-            const { doc } = await api.saveCvDoc(profile.id, draft);
-            setSaved(doc);
-            setDraft(doc);
-            return 'CV salvato.';
-          })}>
-          Salva il CV
-        </Button>
-        <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
-          Stampa o salva in PDF
-        </Button>
-        {hasCv && !startOver && (
-          <Button variant="flat" onClick={() => setStartOver(true)}>Riprendi i testi dal CV originale</Button>
-        )}
-        <StatusText msg={save.msg} />
-      </div>
-      {startOver && (
-        <div className="cv-start-over">
-          <p>L&apos;AI rilegge il CV caricato e riscrive tutti i campi: le correzioni fatte a mano si perdono (finché non salvi, il CV salvato resta).</p>
-          <div className="add-row">
-            <Button variant="secondary" disabled={fill.busy} onClick={() => void fromCv()}>
-              {fill.busy ? "L'AI sta leggendo il CV…" : 'Sì, riprendi dal CV'}
-            </Button>
-            <Button variant="flat" onClick={() => setStartOver(false)}>Annulla</Button>
-          </div>
+      {/* Beside the fields it stays in sight, its buttons first: on a low screen the sheet's end is what doesn't fit */}
+      <div className="cv-output">
+        <div className="add-row">
+          <Button variant="primary" disabled={save.busy || !dirty}
+            onClick={() => save.run(async () => {
+              const { doc } = await api.saveCvDoc(profile.id, draft);
+              setSaved(doc);
+              setDraft(doc);
+              return 'CV salvato.';
+            })}>
+            Salva il CV
+          </Button>
+          <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
+            Stampa o salva in PDF
+          </Button>
+          {hasCv && !startOver && (
+            <Button variant="flat" onClick={() => setStartOver(true)}>Riprendi i testi dal CV originale</Button>
+          )}
+          <StatusText msg={save.msg} />
         </div>
-      )}
-      <StatusText msg={fill.msg} />
-      <p className="hint">
-        «Stampa o salva in PDF» apre la finestra di stampa del browser: scegli «Salva come PDF» per avere il file. Il CV
-        resta su questo computer.
-      </p>
-    </div>
+        {startOver && (
+          <div className="stack">
+            <p>L&apos;AI rilegge il CV caricato e riscrive tutti i campi: le correzioni fatte a mano si perdono (finché non salvi, il CV salvato resta).</p>
+            <div className="add-row">
+              <Button variant="secondary" disabled={fill.busy} onClick={() => void fromCv()}>
+                {fill.busy ? "L'AI sta leggendo il CV…" : 'Sì, riprendi dal CV'}
+              </Button>
+              <Button variant="flat" onClick={() => setStartOver(false)}>Annulla</Button>
+            </div>
+          </div>
+        )}
+        <StatusText msg={fill.msg} />
+        <div ref={sheet} className="cv-print"><CvPreview doc={draft} /></div>
+        <p className="hint">
+          «Stampa o salva in PDF» apre la finestra di stampa del browser: scegli «Salva come PDF» per avere il file. Il CV
+          resta su questo computer.
+        </p>
+      </div>
+    </Columns>
   );
+}
+
+/** A group of the CV's fields under its title */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return <Fieldset aria-labelledby={id}><div className="stack"><h3 id={id}>{title}</h3>{children}</div></Fieldset>;
+}
+
+function Add({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return <div><Button variant="secondary" size="s" addon={<Icon d={ICON.plus} />} onClick={onClick}>{children}</Button></div>;
 }
 
 function Text(props: { label: string; value: string; placeholder?: string; onChange: (v: string) => void }) {
@@ -215,44 +239,44 @@ function Text(props: { label: string; value: string; placeholder?: string; onCha
 
 function Entries(props: { title: string; add: string; full: boolean; onAdd: () => void; children: ReactNode }) {
   return (
-    <fieldset className="cv-fieldset">
-      <legend>{props.title}</legend>
+    <Group title={props.title}>
       {props.children}
-      {!props.full && (
-        <button type="button" className="link small" onClick={props.onAdd}><Icon d={ICON.plus} /> {props.add}</button>
-      )}
-    </fieldset>
+      {!props.full && <Add onClick={props.onAdd}>{props.add}</Add>}
+    </Group>
   );
 }
 
-/** One experience or school: folded under its name, with «Nel PDF», up, down and «Togli» */
+/** One experience or school: folded under its name (a new one open), with «Nel PDF», up, down and «Togli» */
 function Entry(props: {
   label: string; hidden?: boolean; onHide: (hidden: boolean) => void; onMove: (by: -1 | 1) => void; onRemove: () => void;
   children: ReactNode;
 }) {
   return (
-    <details className={`cv-entry-edit${props.hidden ? ' is-hidden' : ''}`} open={props.label.startsWith('Nuov')}>
-      <summary>{props.label}{props.hidden && <span className="muted small"> · non nel PDF</span>}</summary>
-      <div className="stack">
-        {props.children}
-        <div className="add-row">
-          <div><Check checked={!props.hidden} onCheckedChange={(on) => props.onHide(!on)} label="Nel PDF" /></div>
-          <Button variant="flat" aria-label="Sposta su" onClick={() => props.onMove(-1)}>↑</Button>
-          <Button variant="flat" aria-label="Sposta giù" onClick={() => props.onMove(1)}>↓</Button>
-          <Button variant="flat" onClick={props.onRemove}>Togli</Button>
-        </div>
-      </div>
-    </details>
+    <Surface border="all" radius="m" overflow="hidden">
+      <Disclosure defaultOpen={props.label.startsWith('Nuov')}>
+        <Disclosure.Trigger><span>{props.label}{props.hidden && <span className="muted small"> · non nel PDF</span>}</span></Disclosure.Trigger>
+        <Disclosure.Panel hiddenUntilFound>
+          <div className="stack cv-entry-edit">
+            {props.children}
+            <div className="add-row">
+              <div><Check checked={!props.hidden} onCheckedChange={(on) => props.onHide(!on)} label="Nel PDF" /></div>
+              <Button variant="flat" aria-label="Sposta su" onClick={() => props.onMove(-1)}>↑</Button>
+              <Button variant="flat" aria-label="Sposta giù" onClick={() => props.onMove(1)}>↓</Button>
+              <Button variant="flat" onClick={props.onRemove}>Togli</Button>
+            </div>
+          </div>
+        </Disclosure.Panel>
+      </Disclosure>
+    </Surface>
   );
 }
 
-/** Lines that can each be left out of the PDF without deleting them */
+/** Lines that can each be left out of the PDF without deleting them; `label`: of what, for screen readers */
 function Points(props: { label: string; points: CvPoint[]; max: number; placeholder?: string; onChange: (p: CvPoint[]) => void }) {
   const { points, onChange } = props;
   const at = (i: number, p: CvPoint) => onChange(points.map((x, j) => (j === i ? p : x)));
   return (
-    <div className="field compact">
-      <span>{props.label}</span>
+    <>
       {points.map((p, i) => (
         <div key={i} className="add-row cv-point">
           <div className="grow">
@@ -265,9 +289,7 @@ function Points(props: { label: string; points: CvPoint[]; max: number; placehol
           </Button>
         </div>
       ))}
-      {points.length < props.max && (
-        <button type="button" className="link small" onClick={() => onChange([...points, { text: '' }])}><Icon d={ICON.plus} /> Aggiungi una riga</button>
-      )}
-    </div>
+      {points.length < props.max && <Add onClick={() => onChange([...points, { text: '' }])}>Aggiungi una riga</Add>}
+    </>
   );
 }

@@ -1,7 +1,8 @@
 import { Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, Separator, Textfield, useBreakpoints } from '@viraui/react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { PageIndex } from '../components/PageIndex.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
@@ -20,17 +21,19 @@ import { HomePoint } from './HomePoint.tsx';
 import { HasSettings } from './HasSettings.tsx';
 import { CvBuilder } from './CvBuilder.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
+import { Columns } from './Columns.tsx';
 import { PostingLanguages } from './PostingLanguages.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
-import { ProfileTabs } from './ProfileTabs.tsx';
-import { editedTabs, PROFILE_TABS, tabProblems, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
+import { editedTabs, FIRST_PROFILE_TAB, PROFILE_TABS, profileHash, profileIndex, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
 import {
   barFocusAfter, draftProblems, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoringChanged,
 } from '../lib/profileForm.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { homeSaveNote, homeText } from '../lib/firstSteps.ts';
+import { TAB_LABEL } from '../lib/nav.ts';
 import { birthYearHint, cvHint, HOME_HINT, notesHint } from '../lib/privacyHints.ts';
+import { focusPage } from '../lib/reveal.ts';
 import type { Go } from '../lib/sections.ts';
 import type { PostingLanguage } from '../../../../shared/types.ts';
 import { DEFAULT_COMMUTE, INBOX_DAYS, maxBirthYear, PROFILE_LIMITS as LIMITS, RESEND_MAX, usesTransit } from '../../../../shared/rules.ts';
@@ -74,17 +77,24 @@ const normalize = (p: Profile): Profile => {
   };
 };
 
+/** Profilo as the app shows it. Apart from ProfileView, which the tests render without ViraUI's provider of the widths */
+export function ProfilePage(props: Omit<Parameters<typeof ProfileView>[0], 'wide'>) {
+  return <ProfileView {...props} wide={useBreakpoints('medium')} />;
+}
+
 /**
- * Rendered with key={profile.id}: the draft starts from the profile and is replaced on save. Most of it waits for
- * «Salva» in the bar at the bottom, which then says «✓ Salvato» for a few seconds and asks what a save raises
- * (score the postings again? the best recent ones on Telegram now?), on whatever tab is open. The cards that save as
- * they change say so: the CVs, what the AI learned and how often, which AI scores; «Scollega» acts at once too.
+ * Profilo: its index, each part with how it is going, and the part chosen beside it; on a phone one at a time, like
+ * Impostazioni. One form under all of it. Rendered with key={profile.id}: the draft starts from the profile and is
+ * replaced on save. Most of it waits for «Salva» in the bar at the bottom, which then says «✓ Salvato» for a few seconds
+ * and asks what a save raises (score the postings again? the best recent ones on Telegram now?), on whatever part is
+ * open. The cards that save as they change say so: the CVs, what the AI learned and how often, which AI scores;
+ * «Scollega» acts at once too.
  */
 export function ProfileView(props: {
   profile: Profile;
   telegramConfigured: boolean;
-  /** A bot is set (a profile may have its own channel) */
-  telegramToken: boolean;
+  /** A bot is set (a profile may have its own channel); not known yet: undefined */
+  telegramToken: boolean | undefined;
   /** Why the Telegram buttons don't work now, if they don't */
   telegramNote?: string;
   /** The profile has no AI at all (#225): Telegram brings postings only in the daily summary */
@@ -104,14 +114,17 @@ export function ProfileView(props: {
   tasteVersion: number;
   /** Whoever manages Job Radar: links to Impostazioni; a member is told who sets things up */
   manage: boolean;
-  /** The tab of the profile shown (in the address: App.tsx), and a click on another */
-  tab: ProfileTab;
-  onTab: (tab: ProfileTab) => void;
+  /** The part of the profile in the address (App.tsx), none for the index; and a click on another */
+  tab: ProfileTab | undefined;
+  onTab: (tab?: ProfileTab) => void;
+  /** Room for the index and a part side by side */
+  wide?: boolean;
 }) {
   const {
     profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, languageExclusions, goodTitles, onSaved, onDeleted, go,
-    tasteVersion, manage, noAi = false, tab, onTab,
+    tasteVersion, manage, noAi = false, tab, onTab, wide = true,
   } = props;
+  const shown = tab ?? (wide ? FIRST_PROFILE_TAB : undefined);
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -135,9 +148,14 @@ export function ProfileView(props: {
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
   const problems = draftProblems(draft);
-  // «Correggi» in what the AI learned saves on its own, but leaving with it unsaved asks too: its tab gets a dot
+  // The CV made here and «Correggi» in what the AI learned save on their own, but leaving with one unsaved asks too: the
+  // index says it like the rest
+  const [cvDirty, setCvDirty] = useState(false);
   const [tasteDirty, setTasteDirty] = useState(false);
-  const edited = editedTabs(normalize(draft), normalize(profile), tasteDirty ? ['gusti'] : []);
+  const index = profileIndex(profile, {
+    edited: editedTabs(normalize(draft), normalize(profile), [...(cvDirty ? ['il-tuo-cv'] as const : []), ...(tasteDirty ? ['gusti'] as const : [])]),
+    cloud, noAi, telegram: telegramToken && (telegramConfigured || Boolean(profile.notify.chatId)),
+  });
   useDirty(`profile:${profile.id}`, dirty);
   // After a change the AI reads (CV, notes, kinds of job, travel…): the scores already given stay as they were
   const [rescoreHint, setRescoreHint] = useState(false);
@@ -156,11 +174,11 @@ export function ProfileView(props: {
   useEffect(() => {
     if (dirty) setFlash(undefined);
   }, [dirty]);
-  const page = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   // A button of the bar gives way to its result («Salva» to «✓ Salvato», «Rivaluta ora» to how many): the focus stays
   // in the bar rather than being lost with the button. And when the bar itself goes (its seconds over, «Non ora»,
-  // «Annulla le modifiche») with the focus in it, the focus goes to the open tab rather than to the page itself
+  // «Annulla le modifiche») with the focus in it, the focus goes to the part on screen in the index, or to the way back
   const refocus = useRef(false);
   const keepFocus = () => {
     refocus.current = true;
@@ -175,7 +193,9 @@ export function ProfileView(props: {
     });
     if (to === 'bar') bar.current?.focus();
     else if (to === 'tab') {
-      page.current?.querySelector<HTMLElement>('.profile-tabs [aria-pressed="true"]')?.focus({ preventScroll: true });
+      const part = page.current?.querySelector<HTMLElement>('.manage-index [aria-current], .manage-back');
+      if (part) part.focus({ preventScroll: true });
+      else focusPage();
     }
   });
   const set =<K extends keyof Profile>(key: K, value: Profile[K]) => setDraft((d) => ({ ...d, [key]: value }));
@@ -217,18 +237,16 @@ export function ProfileView(props: {
     setDraft((d) => keep(d, saved));
   };
 
-  // Each part of the profile, shown in its tab (lib/profileTabs.ts). All the tabs stay mounted, only one shown:
-  // one draft for the whole form, so edits (and what is typed in a field) survive a change of tab
+  // Each card of the profile, shown in its part (lib/profileTabs.ts). All the parts stay mounted, only one shown:
+  // one draft for the whole form, so edits (and what is typed in a field) survive a change of part
   const parts: Record<ProfilePart, ReactNode> = {
     cerca: (
       <div className="section" id="cerca" ref={searchBox}>
         <h2>Cosa cerchi</h2>
         <p className="hint">
           Le parole che il radar cerca sui siti di annunci, per ogni tipo di lavoro. Ogni parola è una ricerca in più:
-          meglio poche e precise. Tocca un suggerimento per aggiungerlo.
-        </p>
-        <p className="hint" id={ids.starWhy}>
-          «Preferito»: a parità di adattamento, gli annunci di quel tipo di lavoro hanno qualche punto in più.
+          meglio poche e precise. Tocca un suggerimento per aggiungerlo.{' '}
+          <span id={ids.starWhy}>«Preferito»: a parità di adattamento, gli annunci di quel tipo di lavoro hanno qualche punto in più.</span>
         </p>
         {draft.tracks.map((t, i) => (
           <div key={t.id} className="track">
@@ -271,48 +289,53 @@ export function ProfileView(props: {
           </div>
         ))}
         {draft.tracks.length < LIMITS.tracks && (
-          <div>
-            <Button variant="secondary" addon={<Icon d={ICON.plus} />} onClick={() => set('tracks', [
-              ...draft.tracks, { id: newTrackId(draft.tracks), label: '', priority: 2, queries: [] },
-            ])}>
-              Aggiungi un tipo di lavoro
-            </Button>
-            <p className="hint">Es. «Ufficio» e «Negozi»: ogni tipo ha le sue ricerche, e nella lista puoi filtrare per tipo.</p>
+          <div className="field">
+            <div>
+              <Button variant="secondary" addon={<Icon d={ICON.plus} />} onClick={() => set('tracks', [
+                ...draft.tracks, { id: newTrackId(draft.tracks), label: '', priority: 2, queries: [] },
+              ])}>
+                Aggiungi un tipo di lavoro
+              </Button>
+            </div>
+            <small className="hint">Es. «Ufficio» e «Negozi»: ogni tipo ha le sue ricerche, e nella lista puoi filtrare per tipo.</small>
           </div>
         )}
-        <div className="field">
-          <span>Turni e weekend</span>
-          <Check checked={draft.shiftsOk} onCheckedChange={(on) => set('shiftsOk', on)}
-            label="Vanno bene turni a rotazione, sere, sabato e domenica" />
-          <small className="hint">
-            Se non lo spunti, i turni non vengono scartati: scrivi qui sotto, in «Cosa ti interessa e cosa no», cosa non
-            va (es. «niente domenica»). Per l&apos;AI il lavoro di notte è dalle 22 alle 6.
-          </small>
-        </div>
-        <div className="field">
-          <span>Netto minimo al mese (facoltativo)</span>
-          <small className="hint">
-            Gli annunci che scrivono una paga più bassa vengono dopo gli altri, con «sotto il tuo minimo»: non spariscono.
-            Quelli senza paga scritta restano dove sono.
-          </small>
-          <div className="add-row">
-            <div className="narrow">
-              <Textfield type="number" min={LIMITS.minNetMonthly.min} max={LIMITS.minNetMonthly.max} step={50} fullWidth
-                placeholder="es. 1200" aria-label="Netto minimo al mese, in euro" value={draft.minNetMonthly ?? ''}
-                onChange={(e) => {
-                  const v = e.target.valueAsNumber;
-                  set('minNetMonthly', Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
-                }} />
-            </div>
-            <span className="muted">€ netti al mese</span>
+        <Separator />
+        <Columns>
+          <div className="field">
+            <span>Turni e weekend</span>
+            <Check checked={draft.shiftsOk} onCheckedChange={(on) => set('shiftsOk', on)}
+              label="Vanno bene turni a rotazione, sere, sabato e domenica" />
+            <small className="hint">
+              Se non lo spunti, i turni non vengono scartati: scrivi qui sotto, in «Cosa ti interessa e cosa no», cosa non
+              va (es. «niente domenica»). Per l&apos;AI il lavoro di notte è dalle 22 alle 6.
+            </small>
           </div>
-        </div>
+          <div className="field">
+            <span>Netto minimo al mese (facoltativo)</span>
+            <div className="add-row">
+              <div className="narrow">
+                <Textfield type="number" min={LIMITS.minNetMonthly.min} max={LIMITS.minNetMonthly.max} step={50} fullWidth
+                  placeholder="es. 1200" aria-label="Netto minimo al mese, in euro" value={draft.minNetMonthly ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.valueAsNumber;
+                    set('minNetMonthly', Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
+                  }} />
+              </div>
+              <span className="muted">€ netti al mese</span>
+            </div>
+            <small className="hint">
+              Gli annunci che scrivono una paga più bassa vengono dopo gli altri, con «sotto il tuo minimo»: non spariscono.
+              Quelli senza paga scritta restano dove sono.
+            </small>
+          </div>
+        </Columns>
         <label className="field">
           <span>Cosa ti interessa e cosa no</span>
-          <small className="hint">{notesHint(cloud)}</small>
           <textarea rows={5} value={draft.notes} maxLength={LIMITS.notes}
             placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
             onChange={(e) => set('notes', e.target.value)} />
+          <small className="hint">{notesHint(cloud)}</small>
         </label>
       </div>
     ),
@@ -325,84 +348,95 @@ export function ProfileView(props: {
         </p>
         <ExcludeWords words={draft.exclude.keywords} counts={exclusionCounts}
           onChange={(keywords) => set('exclude', { ...draft.exclude, keywords })} />
+        <Separator />
         <PostingLanguages skipped={draft.exclude.languages ?? []} counts={languageExclusions}
           onChange={(languages) => {
             const { languages: _old, ...rest } = draft.exclude;
             set('exclude', languages.length ? { ...rest, languages } : rest);
           }} />
+        <Separator />
         <div className="preset-group">
           <h3>Titolo</h3>
-          <div className="field">
-            <span>Il titolo deve contenere almeno una di queste parole</span>
-            <small className="hint">
-              Senza nessuna, l&apos;annuncio finisce in «Esclusi dal profilo» prima dell&apos;AI. Come sopra, con * alla fine
-              (es. «sviluppat*», «developer», «engineer»). Vuoto: nessun filtro.
-            </small>
-            <TermsPicker terms={draft.exclude.titleMustHave ?? []} label="Parole che il titolo deve contenere"
-              placeholder="Una parola" limit={LIMITS.excludeWords}
-              onChange={(titleMustHave) => set('exclude', { ...draft.exclude, titleMustHave })} />
-          </div>
-          <div className="field">
-            <span>Escludi se il titolo contiene</span>
-            <small className="hint">
-              Guarda solo il titolo, non il testo (es. «senior», «lead», «java*»). Vuoto: nessun filtro.
-            </small>
-            <TermsPicker terms={draft.exclude.titleWords ?? []} label="Parole da escludere nel titolo"
-              placeholder="Una parola" limit={LIMITS.excludeWords}
-              onChange={(titleWords) => set('exclude', { ...draft.exclude, titleWords })} />
-          </div>
+          <Columns>
+            <div className="field">
+              <span>Il titolo deve contenere almeno una di queste parole</span>
+              <TermsPicker terms={draft.exclude.titleMustHave ?? []} label="Parole che il titolo deve contenere"
+                placeholder="Una parola" limit={LIMITS.excludeWords}
+                onChange={(titleMustHave) => set('exclude', { ...draft.exclude, titleMustHave })} />
+              <small className="hint">
+                Senza nessuna, l&apos;annuncio finisce in «Esclusi dal profilo» prima dell&apos;AI. Come sopra, con * alla fine
+                (es. «sviluppat*», «developer», «engineer»). Vuoto: nessun filtro.
+              </small>
+            </div>
+            <div className="field">
+              <span>Escludi se il titolo contiene</span>
+              <TermsPicker terms={draft.exclude.titleWords ?? []} label="Parole da escludere nel titolo"
+                placeholder="Una parola" limit={LIMITS.excludeWords}
+                onChange={(titleWords) => set('exclude', { ...draft.exclude, titleWords })} />
+              <small className="hint">
+                Guarda solo il titolo, non il testo (es. «senior», «lead», «java*»). Vuoto: nessun filtro.
+              </small>
+            </div>
+          </Columns>
         </div>
       </div>
     ),
     dove: (
       <div className="section" id="dove">
         <h2>Casa</h2>
-        <label className="field">
-          <span>Indirizzo di casa</span>
-          <small className="hint">Serve a calcolare la distanza dagli annunci. {HOME_HINT}</small>
-          <Textfield type="text" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address" fullWidth
-            placeholder="Via Roma 12, 20121 Milano"
-            // The same address as saved keeps its position; a new one is looked up on save
-            onValueChange={(address) => set('home', address.trim() === profile.home?.address ? profile.home : { address })} />
-          {homeStatus(profile, draft, homeWarning)}
-        </label>
-        {profile.home && draft.home?.address.trim() === profile.home.address && (
-          <HomePoint profile={profile} onSaved={(p) => {
-            onSaved(p);
-            setDraft((d) => ({ ...d, home: p.home }));
-          }} />
-        )}
+        <p className="hint">Serve a calcolare la distanza dagli annunci. {HOME_HINT}</p>
+        <Columns filling="fill">
+          <div className="stack">
+            <label className="field">
+              <span>Indirizzo di casa</span>
+              <Textfield type="text" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address" fullWidth
+                placeholder="Via Roma 12, 20121 Milano"
+                // The same address as saved keeps its position; a new one is looked up on save
+                onValueChange={(address) => set('home', address.trim() === profile.home?.address ? profile.home : { address })} />
+              {homeStatus(profile, draft, homeWarning)}
+            </label>
+            {profile.home && draft.home?.address.trim() === profile.home.address && (
+              <HomePoint profile={profile} onSaved={(p) => {
+                onSaved(p);
+                setDraft((d) => ({ ...d, home: p.home }));
+              }} />
+            )}
+          </div>
+        </Columns>
       </div>
     ),
     zone: (
       <div className="section" id="zone">
         <h2>Zone di lavoro</h2>
-        <label className="field">
-          <span>Città o paese dove cercare lavoro</span>
-          <Textfield type="text" value={draft.location.searchWhere} maxLength={LIMITS.town} required autoComplete="address-level2" fullWidth
-            placeholder="Per esempio Bologna" onValueChange={(searchWhere) => set('location', { ...draft.location, searchWhere })} />
-          {draft.location.searchWhere.trim() && draft.location.searchWhere.trim() !== profile.location.searchWhere && (
-            <small className="hint">
-              Quando salvi, Job Radar cerca lavoro a {draft.location.searchWhere.trim()} e qui sotto compaiono i suoi
-              quartieri e i paesi vicini. Le zone accettate finora restano: togli quelle che non ti servono più.
-            </small>
-          )}
-        </label>
-        <div className="field">
-          <label className="radius-row">
-            Cerca entro{' '}
-            <span className="narrow">
-              <Textfield type="number" min={RADIUS.min} max={RADIUS.max} value={draft.location.radiusKm} fullWidth
-                onChange={(e) => {
-                  // An empty field keeps the last number (0 km would find nothing)
-                  const km = e.target.valueAsNumber;
-                  if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS.max, Math.max(RADIUS.min, Math.round(km))) });
-                }} />
-            </span>
-            {' '}km da {draft.location.searchWhere.trim() || 'il paese scritto sopra'}
+        <Columns>
+          <label className="field">
+            <span>Città o paese dove cercare lavoro</span>
+            <Textfield type="text" value={draft.location.searchWhere} maxLength={LIMITS.town} required autoComplete="address-level2" fullWidth
+              placeholder="Per esempio Bologna" onValueChange={(searchWhere) => set('location', { ...draft.location, searchWhere })} />
+            {draft.location.searchWhere.trim() && draft.location.searchWhere.trim() !== profile.location.searchWhere && (
+              <small className="hint">
+                Quando salvi, Job Radar cerca lavoro a {draft.location.searchWhere.trim()} e qui sotto compaiono i suoi
+                quartieri e i paesi vicini. Le zone accettate finora restano: togli quelle che non ti servono più.
+              </small>
+            )}
           </label>
-          <small className="hint">Fin lì cercano i siti di annunci; poi restano solo le zone che accetti qui sotto.</small>
-        </div>
+          <div className="field">
+            <span>Fin dove</span>
+            <label className="radius-row">
+              Cerca entro{' '}
+              <span className="narrow">
+                <Textfield type="number" min={RADIUS.min} max={RADIUS.max} value={draft.location.radiusKm} fullWidth
+                  onChange={(e) => {
+                    // An empty field keeps the last number (0 km would find nothing)
+                    const km = e.target.valueAsNumber;
+                    if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS.max, Math.max(RADIUS.min, Math.round(km))) });
+                  }} />
+              </span>
+              {' '}km da {draft.location.searchWhere.trim() || 'il paese scritto sopra'}
+            </label>
+            <small className="hint">Fin lì cercano i siti di annunci; poi restano solo le zone che accetti qui sotto.</small>
+          </div>
+        </Columns>
         <AreaPicker profileId={profile.id} location={draft.location} homeAt={`${profile.home?.lat ?? ''},${profile.home?.lon ?? ''}`}
           town={profile.location.searchWhere} radiusKm={profile.location.radiusKm} seenPlaces={seenPlaces}
           onChange={(location) => set('location', location)} />
@@ -422,16 +456,15 @@ export function ProfileView(props: {
     persona: (
       <div className="section" id="persona">
         <h2>Su di te</h2>
-        <label className="field">
-          <span>Nome di chi cerca lavoro</span>
-          <small className="hint">Basta il nome: l&apos;AI lo usa nelle spiegazioni.</small>
-          <Textfield type="text" value={draft.name} maxLength={LIMITS.name} required autoComplete="given-name" fullWidth
-            onValueChange={(name) => set('name', name)} />
-        </label>
-        <div className="field">
-          <span>Anno di nascita (facoltativo)</span>
-          <small className="hint">{birthYearHint(cloud)}</small>
-          <div className="add-row">
+        <Columns>
+          <label className="field">
+            <span>Nome di chi cerca lavoro</span>
+            <Textfield type="text" value={draft.name} maxLength={LIMITS.name} required autoComplete="given-name" fullWidth
+              onValueChange={(name) => set('name', name)} />
+            <small className="hint">Basta il nome: l&apos;AI lo usa nelle spiegazioni.</small>
+          </label>
+          <div className="field">
+            <span>Anno di nascita (facoltativo)</span>
             <div className="narrow">
               <Textfield type="number" min={LIMITS.birthYear.min} max={maxBirthYear()} placeholder="es. 1990" fullWidth
                 aria-label="Anno di nascita" value={draft.birthYear ?? ''}
@@ -440,12 +473,11 @@ export function ProfileView(props: {
                   set('birthYear', Number.isFinite(y) ? Math.round(y) : undefined);
                 }} />
             </div>
-            <div>
-              <Check checked={draft.naspi ?? false} onCheckedChange={(on) => set('naspi', on || undefined)}
-                label="Prendi la NASpI (indennità di disoccupazione)" />
-            </div>
+            <Check checked={draft.naspi ?? false} onCheckedChange={(on) => set('naspi', on || undefined)}
+              label="Prendi la NASpI (indennità di disoccupazione)" />
+            <small className="hint">{birthYearHint(cloud)}</small>
           </div>
-        </div>
+        </Columns>
       </div>
     ),
     curriculum: (
@@ -466,7 +498,7 @@ export function ProfileView(props: {
           Il CV come campi da riempire, con due modelli da stampare o salvare in PDF. Puoi farlo compilare all&apos;AI dal CV
           caricato e poi correggerlo. Si salva con «Salva il CV», a parte dal resto del profilo.
         </p>
-        <CvBuilder profile={profile} />
+        <CvBuilder profile={profile} onDirty={setCvDirty} />
       </div>
     ),
     'cosa-hai': (
@@ -484,29 +516,31 @@ export function ProfileView(props: {
       // Rarely wanted and not to be pressed by mistake: folded at the bottom of «Chi sei», apart from the cards
       <details className="section disclosure danger-zone" id="elimina">
         <summary>Elimina il profilo</summary>
-        <p className="hint">
-          Voti, candidature, note e lettere si cancellano subito, anche dalle copie di sicurezza. Il profilo e i CV si
-          possono recuperare per 30 giorni, poi si cancellano da soli
-          {manage ? '.' : ': per recuperarli chiedi a chi gestisce Job Radar.'}
-        </p>
-        {confirmDelete ? (
-          <div className="add-row">
-            <Button variant="destructive" disabled={remove.busy} onClick={() => remove.run(async () => {
-              await api.deleteProfile(profile.id);
-              onDeleted();
-            })}>Sì, elimina {profile.name}</Button>
-            <Button variant="flat" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</Button>
-          </div>
-        ) : (
-          <div><Button variant="secondary" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</Button></div>
-        )}
-        <StatusText msg={remove.msg} />
+        <div className="stack">
+          <p className="hint">
+            Voti, candidature, note e lettere si cancellano subito, anche dalle copie di sicurezza. Il profilo e i CV si
+            possono recuperare per 30 giorni, poi si cancellano da soli
+            {manage ? '.' : ': per recuperarli chiedi a chi gestisce Job Radar.'}
+          </p>
+          {confirmDelete ? (
+            <div className="add-row">
+              <Button variant="destructive" disabled={remove.busy} onClick={() => remove.run(async () => {
+                await api.deleteProfile(profile.id);
+                onDeleted();
+              })}>Sì, elimina {profile.name}</Button>
+              <Button variant="flat" autoFocus onClick={() => setConfirmDelete(false)}>Annulla</Button>
+            </div>
+          ) : (
+            <div><Button variant="secondary" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</Button></div>
+          )}
+          <StatusText msg={remove.msg} />
+        </div>
       </details>
     ),
     avvisi: (
       <div className="section" id="avvisi">
         <h2>Avvisi e promemoria</h2>
-        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken} note={telegramNote} dirty={dirty}
+        <TelegramSettings profileId={profile.id} notify={draft.notify} configured={telegramConfigured} hasToken={telegramToken ?? false} note={telegramNote} dirty={dirty}
           manage={manage} noAi={noAi} home={profile.home?.lat !== undefined} go={go}
           onChange={(notify) => set('notify', notify)}
           onUnlink={() => saveNow(
@@ -523,35 +557,34 @@ export function ProfileView(props: {
       <div className="section" id="avanzate">
         <h2>AI che dà i punteggi</h2>
         <p className="hint">{SAVES_NOW}</p>
-        <div className="stack">
-          <CloudAiSettings profileId={profile.id} name={profile.name} />
-          <div className="field">
-            <span>Rivaluta gli annunci</span>
-            <small className="hint">
-              L'AI ridà il punteggio agli annunci da vedere degli ultimi {INBOX_DAYS} giorni e ai salvati: può
-              richiedere tempo.
-            </small>
-            {confirmRescore ? (
-              <div className="add-row">
-                <span>Rivalutare gli annunci?</span>
-                <Button variant="primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
-                  const { count } = await api.rescore(profile.id);
-                  setConfirmRescore(false);
-                  setRescoreHint(false);
-                  return rescoreText(count);
-                })}>Sì, rivaluta</Button>
-                <Button variant="secondary" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</Button>
-              </div>
-            ) : (
-              <div className="add-row">
-                <Button variant="secondary" disabled={dirty} aria-describedby={dirty ? 'rescore-why' : undefined}
-                  ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta gli annunci</Button>
-                {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
-                {dirty && <small className="hint" id="rescore-why">Prima salva le modifiche del profilo.</small>}
-              </div>
-            )}
-            <StatusText msg={rescore.msg} />
-          </div>
+        <CloudAiSettings profileId={profile.id} name={profile.name} />
+        <Separator />
+        <div className="field">
+          <span>Rivaluta gli annunci</span>
+          <small className="hint">
+            L'AI ridà il punteggio agli annunci da vedere degli ultimi {INBOX_DAYS} giorni e ai salvati: può
+            richiedere tempo.
+          </small>
+          {confirmRescore ? (
+            <div className="add-row">
+              <span>Rivalutare gli annunci?</span>
+              <Button variant="primary" disabled={rescore.busy} onClick={() => rescore.run(async () => {
+                const { count } = await api.rescore(profile.id);
+                setConfirmRescore(false);
+                setRescoreHint(false);
+                return rescoreText(count);
+              })}>Sì, rivaluta</Button>
+              <Button variant="secondary" autoFocus onClick={() => setConfirmRescore(false)}>Annulla</Button>
+            </div>
+          ) : (
+            <div className="add-row">
+              <Button variant="secondary" disabled={dirty} aria-describedby={dirty ? 'rescore-why' : undefined}
+                ref={rescoreButton} onClick={() => setConfirmRescore(true)}>Rivaluta gli annunci</Button>
+              {/* Why it can't be pressed, in view rather than in a tooltip (#166) */}
+              {dirty && <small className="hint" id="rescore-why">Prima salva le modifiche del profilo.</small>}
+            </div>
+          )}
+          <StatusText msg={rescore.msg} />
         </div>
       </div>
     ),
@@ -566,76 +599,78 @@ export function ProfileView(props: {
     ? (saving.msg?.ok === false ? saving.msg : undefined)
     : rescoreNow.msg ?? sendBest.msg ?? (flash ? { ok: true, text: flash } : undefined);
 
-  return (
-    <section className="page" aria-label="Profilo" ref={page}>
-      <ProfileTabs tab={tab} onTab={onTab} edited={edited} problems={tabProblems(profile)} />
-      {PROFILE_TABS.map((t) => (
-        <div key={t.id} className="profile-panel" role="group" aria-label={t.label} data-tab={t.id} hidden={t.id !== tab}>
-          {t.parts.map((p) => <Fragment key={p}>{parts[p]}</Fragment>)}
-        </div>
-      ))}
-
-      {rows.length > 0 && (
-        <div className="savebar" role="region" aria-label="Salvataggio del profilo" ref={bar} tabIndex={-1}>
-          {rows.includes('edits') && (
-            <div className="savebar-row">
-              <span>Modifiche non salvate</span>
-              <span className="spacer" />
-              <Button variant="secondary" disabled={saving.busy} onClick={() => {
-                setDraft(profile);
-                saving.clear();
-              }}>Annulla le modifiche</Button>
-              <Button variant="primary" disabled={saving.busy || problems.length > 0}
-                aria-describedby={problems.length ? ids.saveWhy : undefined} onClick={save}>
-                {saving.busy ? 'Salvataggio…' : 'Salva'}
-              </Button>
-            </div>
-          )}
-          {rows.includes('edits') && problems.length > 0 && <p className="hint bad" id={ids.saveWhy}>{problems.join(' ')}</p>}
-          <StatusText msg={news} className={`savebar-news${!dirty && flash && news?.text === flash ? ' saved' : ''}`} />
-          {rows.includes('send-best') && (
-            <div className="savebar-ask">
-              <p>
-                Avvisi accesi: su Telegram arriveranno gli annunci adatti trovati da adesso. Vuoi ricevere subito anche i
-                migliori degli ultimi 3 giorni?
-              </p>
-              <div className="add-row">
-                <Button variant="primary" disabled={sendBest.busy} onClick={() => sendBest.run(async () => {
-                  const { count, alreadyThere } = await api.resend(profile.id, { days: 3, limit: RESEND_MAX });
-                  setSendBestHint(false);
-                  keepFocus();
-                  return count ? `Invio di ${count} annunci in corso.` : alreadyThere ? 'Sono già tutti su Telegram.' : 'Niente da inviare per ora.';
-                })}>Manda ora i migliori</Button>
-                <Button variant="flat" onClick={() => {
-                  setSendBestHint(false);
-                  sendBest.clear();
-                }}>Non ora</Button>
-              </div>
-            </div>
-          )}
-          {rows.includes('rescore') && (
-            <div className="savebar-ask">
-              <p>
-                Gli annunci già trovati hanno ancora il punteggio di prima: vuoi che l&apos;AI li rivaluti? Ci vuole
-                qualche minuto, intanto Job Radar continua a cercare.
-              </p>
-              <div className="add-row">
-                <Button variant="primary" disabled={rescoreNow.busy} onClick={() => rescoreNow.run(async () => {
-                  const { count } = await api.rescore(profile.id);
-                  setRescoreHint(false);
-                  keepFocus();
-                  return rescoreText(count);
-                })}>Rivaluta ora</Button>
-                <Button variant="flat" onClick={() => {
-                  setRescoreHint(false);
-                  rescoreNow.clear();
-                }}>Non ora</Button>
-              </div>
-            </div>
-          )}
+  const saveBar = rows.length > 0 && (
+    <div className="savebar" role="region" aria-label="Salvataggio del profilo" ref={bar} tabIndex={-1}>
+      {rows.includes('edits') && (
+        <div className="savebar-row">
+          <span>Modifiche non salvate</span>
+          <span className="spacer" />
+          <Button variant="secondary" disabled={saving.busy} onClick={() => {
+            setDraft(profile);
+            saving.clear();
+          }}>Annulla le modifiche</Button>
+          <Button variant="primary" disabled={saving.busy || problems.length > 0}
+            aria-describedby={problems.length ? ids.saveWhy : undefined} onClick={save}>
+            {saving.busy ? 'Salvataggio…' : 'Salva'}
+          </Button>
         </div>
       )}
-    </section>
+      {rows.includes('edits') && problems.length > 0 && <p className="hint bad" id={ids.saveWhy}>{problems.join(' ')}</p>}
+      <StatusText msg={news} className={`savebar-news${!dirty && flash && news?.text === flash ? ' saved' : ''}`} />
+      {rows.includes('send-best') && (
+        <div className="savebar-ask">
+          <p>
+            Avvisi accesi: su Telegram arriveranno gli annunci adatti trovati da adesso. Vuoi ricevere subito anche i
+            migliori degli ultimi 3 giorni?
+          </p>
+          <div className="add-row">
+            <Button variant="primary" disabled={sendBest.busy} onClick={() => sendBest.run(async () => {
+              const { count, alreadyThere } = await api.resend(profile.id, { days: 3, limit: RESEND_MAX });
+              setSendBestHint(false);
+              keepFocus();
+              return count ? `Invio di ${count} annunci in corso.` : alreadyThere ? 'Sono già tutti su Telegram.' : 'Niente da inviare per ora.';
+            })}>Manda ora i migliori</Button>
+            <Button variant="flat" onClick={() => {
+              setSendBestHint(false);
+              sendBest.clear();
+            }}>Non ora</Button>
+          </div>
+        </div>
+      )}
+      {rows.includes('rescore') && (
+        <div className="savebar-ask">
+          <p>
+            Gli annunci già trovati hanno ancora il punteggio di prima: vuoi che l&apos;AI li rivaluti? Ci vuole
+            qualche minuto, intanto Job Radar continua a cercare.
+          </p>
+          <div className="add-row">
+            <Button variant="primary" disabled={rescoreNow.busy} onClick={() => rescoreNow.run(async () => {
+              const { count } = await api.rescore(profile.id);
+              setRescoreHint(false);
+              keepFocus();
+              return rescoreText(count);
+            })}>Rivaluta ora</Button>
+            <Button variant="flat" onClick={() => {
+              setRescoreHint(false);
+              rescoreNow.clear();
+            }}>Non ora</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="profile" ref={page}>
+      <PageIndex label={TAB_LABEL.profile} hrefOf={profileHash} entries={index} shown={shown} wide={wide}
+        known={telegramToken !== undefined && cloud !== undefined} onOpen={onTab} foot={saveBar}>
+        {PROFILE_TABS.map((t) => (
+          <div key={t.id} className="profile-panel" role="group" aria-label={t.label} data-tab={t.id} hidden={t.id !== shown}>
+            {t.parts.map((p) => <Fragment key={p}>{parts[p]}</Fragment>)}
+          </div>
+        ))}
+      </PageIndex>
+    </div>
   );
 }
 

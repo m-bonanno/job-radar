@@ -1,5 +1,5 @@
 /*
- * What more than one page uses: lists' tabs, fields, tags, tooltips, panels, sections, the printed CV, dialogs. What
+ * What more than one page uses: fields, tags, tooltips, panels, sections, the printed CV, dialogs. What
  * only one page uses is in its own sheet: shell.css (header, window), jobs.css, profile.css, manage.css, start.css.
  */
 
@@ -7,16 +7,6 @@
 .empty p { margin: 0; }
 .empty img { width: 56px; height: 56px; border-radius: 14px; opacity: 0.85; margin-bottom: var(--s2); }
 
-/* The row scrolls sideways on a phone, which would cut a ring drawn outside the tab: inside instead */
-.tabs .tab:focus-visible { outline-offset: -4px; }
-.tabs { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
-.tab {
-  display: inline-flex; align-items: center; gap: var(--s1-5); white-space: nowrap;
-  border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; background: none;
-  padding: 0 14px; min-height: var(--tab-h); color: var(--muted); font-weight: var(--fw-medium);
-}
-.tab:hover { color: var(--text); }
-.tab[aria-pressed='true'] { color: var(--text); font-weight: var(--fw-semibold); border-bottom-color: var(--accent); }
 /* One line at the top of a page, with its button: the way back to «Primi passi» while the guide is open */
 .page-note {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0 0;
@@ -120,8 +110,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 /* Escape hides it until the pointer or the focus leaves (components/Tip) */
 .tip[data-dismissed] .tip-bubble { display: none; }
 
-/* ---- pages of sections: Profilo, Impostazioni ---- */
-/* Aligned left, like the list and the tabs above it, so the left edge doesn't move between pages */
+/* ---- pages of sections: a new profile, «Primi passi»; Profilo and Impostazioni have their index (manage.css) ---- */
+/* Aligned left, like the list, so the left edge doesn't move between pages */
 .page { max-width: 720px; margin: var(--s5) 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .section {
   display: grid; gap: var(--s4); padding: var(--s5) var(--s6) var(--s6);
@@ -131,8 +121,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
    scroll-padding for the sticky header (base.css) */
 .section[id] { scroll-margin-top: var(--s1); }
 /* One title for every card of a page (#161): an h2 in Profilo and Impostazioni, an h3 in Stato (under the page's h2,
-   for screen readers only, like the others' names on their tabs). The notices above them («Da completare», «Cosa non
-   funziona») keep a smaller coloured title */
+   for screen readers only). The notices above them («Da completare», «Cosa non funziona») keep a smaller coloured
+   title */
 .section h2, .status .section h3 { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .section h3 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .section h4 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--muted); }
@@ -249,8 +239,6 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
   :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line) > button.link {
     min-height: 44px;
   }
-  .tabs { margin: 0 calc(-1 * var(--s1)); }
-  .tab { padding: 6px; gap: 4px; font-size: var(--fs-sm); }
   .section { padding: var(--s4); }
   /* Fingers: segmented controls */
   .segmented button { min-height: 44px; }
@@ -261,14 +249,6 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
     width: auto; max-width: none;
   }
   .tip-bubble::before { display: none; }
-}
-
-@media (max-width: 520px) {
-  /* Tighter tabs; when they still don't fit, the row's end fades (.more, while part of the row is hidden there) */
-  .tabs .tab { padding: 0 7px; gap: 3px; font-size: var(--fs-sm); }
-  /* Profilo's row from the screen's edge to the other, its first word still in line with the page */
-  .page > .profile-tabs { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); scroll-padding-inline: var(--s2); }
-  .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 }
 
 /* Windows' high contrast (forced colours) drops backgrounds and shadows: the chosen choice and the status dots keep

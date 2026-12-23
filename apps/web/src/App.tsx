@@ -16,7 +16,7 @@ import { NewProfile } from './profile/NewProfile.tsx';
 import { FirstSteps } from './profile/FirstSteps.tsx';
 import type { FirstStepId } from './lib/firstSteps.ts';
 import { ManageView } from './settings/ManageView.tsx';
-import { ProfileView } from './profile/ProfileView.tsx';
+import { ProfilePage } from './profile/ProfileView.tsx';
 import { UpdatesButton } from './status/UpdatesButton.tsx';
 import { NotificationsBell } from './components/NotificationsBell.tsx';
 import { useSystemNotifications } from './hooks/useSystemNotifications.ts';
@@ -31,14 +31,12 @@ import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { focusPage, revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import {
-  hashOf, isManage, listFromHash, listHash, listLabel, stripTarget, stripTargetName, subjectFromHash, subjectHash, TAB_LABEL, tabFromHash,
-  troubleOf, type JobList, type Tab,
+  formOf, hashOf, isManage, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash, TAB_LABEL,
+  tabFromHash, troubleOf, type JobList, type Tab,
 } from './lib/nav.ts';
 import { inboxCount, tabCounts } from './lib/matches.ts';
 import { settingsIndex, type SectionId } from './lib/sections.ts';
-import {
-  FIRST_PROFILE_TAB, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab,
-} from './lib/profileTabs.ts';
+import { PROFILE_TABS, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { OpenStatoContext } from './components/Status.tsx';
@@ -50,12 +48,6 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 const SHOT = readShot(window.location.search);
 /** No profiles yet: the same empty list each time, so the notifications' hook isn't run again for nothing */
 const NO_PROFILES: readonly { id: string; name: string }[] = [];
-
-/** The page in an address, whose unsaved edits leaving it would lose: Profilo's tabs are parts of one form */
-const pageOf = (hash: string): string => {
-  const tab = tabFromHash(hash);
-  return tab === 'jobs' ? listHash(listFromHash(hash)) : tab === 'settings' ? subjectHash(subjectFromHash(hash)) : hashOf(tab);
-};
 
 /**
  * The app once in: `person` is who is signed in (AUTH_MODE=household; null without sign-in). Members don't get
@@ -73,8 +65,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   // The list of postings on screen, and the subject of Impostazioni (none: its index)
   const [list, setList] = useState<JobList>(() => listFromHash(window.location.hash));
   const [subject, setSubject] = useState(() => subjectFromHash(window.location.hash));
-  // Profilo's own tab ("#profilo/dove"): kept while another page is open, so Profilo opens again where it was
-  const [profileTab, setProfileTab] = useState<ProfileTab>(() => profileTabFromHash(window.location.hash) ?? FIRST_PROFILE_TAB);
+  // The part of Profilo on screen ("#profilo/dove"; none: its index)
+  const [profileTab, setProfileTab] = useState(() => profileTabFromHash(window.location.hash));
   const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
   // The guide «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from the
@@ -102,24 +94,24 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     window.history.pushState(null, '', hash);
     pageScroller().scrollTo(0, 0);
   };
-  const showTab = (t: Tab) => {
+  // A part of Profilo, or none for its index: the same form (no question about unsaved edits), only another part of it on screen
+  const openProfileTab = (part?: ProfileTab) => {
+    setProfileTab(part);
+    visit(profileHash(part));
+  };
+  const showTab = (t: Tab, part?: ProfileTab) => {
     setTabState(t);
-    visit(t === 'profile' ? profileHash(profileTab) : t === 'jobs' ? listHash(list) : t === 'settings' ? subjectHash(subject) : hashOf(t));
+    if (t === 'profile') openProfileTab(part);
+    else visit(t === 'jobs' ? listHash(list) : t === 'settings' ? subjectHash(subject) : hashOf(t));
   };
-  // A tab of Profilo: the same form (no question about unsaved edits), only another part of it on screen
-  const openProfileTab = (t: ProfileTab) => {
-    setProfileTab(t);
-    window.history.replaceState(null, '', profileHash(t));
-  };
-  // `then` runs once the tab is shown (at once when it already is)
-  const setTab = (t: Tab, then?: () => void) => {
-    if (t === tab) then?.();
-    else {
-      whenSaved(() => {
-        showTab(t);
-        then?.();
-      }, ask);
-    }
+  // `then` runs once the tab is shown (at once when it already is); `part`: of Profilo, else its index
+  const setTab = (t: Tab, then?: () => void, part?: ProfileTab) => {
+    const show = () => {
+      showTab(t, part);
+      then?.();
+    };
+    if (t === tab) show();
+    else whenSaved(show, ask);
   };
   // A page of the header (or of the strip under it), never the new profile's form
   const open = (t: Tab) => setTab(t, () => setCreating(false));
@@ -147,26 +139,22 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     then?.();
   }, ask);
   // A link to a part of another page. In Impostazioni each has the page to itself; elsewhere: open the page (in Profilo,
-  // the tab holding that part), then scroll to that section once it is on screen
+  // the part holding that card), then scroll to that section once it is on screen
   const go = (t: Tab, section?: SectionId) => {
     if (t === 'settings') {
       // The button pressed leaves with its page: the focus goes on to the new one, once it is drawn
       openSubject(section, () => requestAnimationFrame(focusPage));
       return;
     }
-    setTab(t, section ? () => {
-      const inProfile = t === 'profile' ? profileTabOf(section) : undefined;
-      if (inProfile) openProfileTab(inProfile);
-      revealSection(section);
-    } : undefined);
+    setTab(t, section && (() => revealSection(section)), section && profileTabOf(section));
   };
   const setProfileId = (id: string) => {
     if (id !== profileId) whenSaved(() => switchProfile(id), ask);
   };
   // The page on screen, for «Indietro» and an address typed by hand (the listener below is added once)
-  const here = useRef({ page: '', hash: '' });
+  const here = useRef('');
   useEffect(() => {
-    here.current = { page: pageOf(window.location.hash), hash: window.location.hash };
+    here.current = window.location.hash;
   });
   useEffect(() => {
     const onHash = () => {
@@ -176,18 +164,17 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         setTabState(tabFromHash(hash));
         setList(listFromHash(hash));
         setSubject(subjectFromHash(hash));
-        const inProfile = profileTabFromHash(hash);
-        if (inProfile) setProfileTab(inProfile);
+        setProfileTab(profileTabFromHash(hash));
         const { top } = (window.history.state ?? {}) as { top?: number };
         if (top !== undefined) requestAnimationFrame(() => pageScroller().scrollTo(0, top));
       };
       const was = here.current;
-      if (!hasUnsaved() || pageOf(hash) === was.page) {
+      if (!hasUnsaved() || formOf(hash) === formOf(was)) {
         show();
         return;
       }
       // Edits not saved yet: this page stays while it asks
-      window.history.pushState(null, '', was.hash);
+      window.history.pushState(null, '', was);
       whenSaved(() => {
         show();
         window.history.back();
@@ -220,7 +207,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   }, [live]);
 
   const profile = profiles?.find((p) => p.id === profileId);
-  // Another profile (a new one, one deleted, another picked): Profilo opens again on its first tab. Only a change of
+  // Another profile (a new one, one deleted, another picked): Profilo opens again on its index. Only a change of
   // profile moves it, so the effect follows the profile alone
   const profileBefore = useRef(profileId);
   useEffect(() => {
@@ -318,7 +305,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const onList = tab === 'jobs' && profile !== undefined && !(onInbox && inGuide);
   // The browser tab's title names the page on screen (on load, on a click and on a change of address)
   const tabLabel = tab === 'jobs' ? listLabel(list)
-    : (tab === 'settings' && settingsIndex(Boolean(person), inAppWindow()).find((e) => e.id === subject)?.label) || TAB_LABEL[tab];
+    : (tab === 'settings' && settingsIndex(Boolean(person), inAppWindow()).find((e) => e.id === subject)?.label)
+      || (tab === 'profile' && PROFILE_TABS.find((t) => t.id === profileTab)?.label) || TAB_LABEL[tab];
   useEffect(() => {
     document.title = pageTitle(tabLabel);
   }, [tabLabel]);
@@ -361,7 +349,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
 
       {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (shell.css) */}
       <div className="scroller">
-      <div className={`app${isManage(tab) && !creating ? ' wide' : ''}`}>
+      <div className={`app${(isManage(tab) || (tab === 'profile' && (profile || !profiles))) && !creating ? ' wide' : ''}`}>
 
       {error ? (
         <div className="banner" role="alert">
@@ -421,8 +409,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
               noAi={noAi} />
           </>
         ) : tab === 'profile' ? (
-          <ProfileView key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
-            telegramToken={status?.telegram.token ?? false}
+          <ProfilePage key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
+            telegramToken={status?.telegram.token}
             telegramNote={status?.telegram.buttonsNote} noAi={noAi} go={go} tasteVersion={tasteVersion} manage={manage}
             tab={profileTab} onTab={openProfileTab}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} languageExclusions={languageExclusions} goodTitles={goodTitles} onSaved={patchProfile}

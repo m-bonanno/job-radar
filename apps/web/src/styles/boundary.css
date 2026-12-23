@@ -9,9 +9,12 @@
 :where(:not([class*='viraui__'], img, svg, svg *)),
 :where(:not([class*='viraui__'], img, svg, svg *))::before,
 :where(:not([class*='viraui__'], img, svg, svg *))::after { all: revert; }
-/* Chrome applies the `hidden` attribute as a style of the page, so `all` drops that too */
-:where([hidden]) { display: none; }
+/* Chrome applies the `hidden` attribute as a style of the page, so `all` drops that too. Not what is folded until the
+   browser's own search finds it (a Disclosure's `hiddenUntilFound`): it couldn't, with no box */
+:where([hidden]:not([hidden='until-found'])) { display: none; }
 :where(li)::marker { all: revert; }
+/* ViraUI's Fieldset has no class of its own: without its frame, as its reset leaves it */
+:where(fieldset) { border: 0; margin: 0; padding: 0; min-width: 0; }
 :where(img) { display: revert; inline-size: auto; max-inline-size: none; }
 :where(svg:not([class*='viraui__'])) { display: revert; vertical-align: revert; margin: revert; }
 ::selection { background-color: revert; color: revert; text-shadow: revert; }
