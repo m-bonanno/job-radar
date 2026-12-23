@@ -29,7 +29,7 @@ const update = (u: Partial<UpdateStatus> = {}): UpdateStatus => ({
 async function section(u: UpdateStatus, version = '1.2.3') {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { Updates } = await import('../src/status/StatusView.tsx');
+  const { Updates } = await import('../src/status/Updates.tsx');
   return load(renderToStaticMarkup(createElement(Updates, { update: u, version })));
 }
 
@@ -177,7 +177,7 @@ describe('«Nuova versione» in the header (#261)', () => {
   it('opens «Aggiornamenti» as in Stato, with «Controlla adesso», and no second address of the section', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const { Updates } = await import('../src/status/StatusView.tsx');
+    const { Updates } = await import('../src/status/Updates.tsx');
     const $ = load(renderToStaticMarkup(createElement(Updates, { update: update(), version: '1.2.3', inPanel: true })));
     assert.equal($('#aggiornamenti').length, 0);
     // The panel's own title says it
