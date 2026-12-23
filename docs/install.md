@@ -51,7 +51,7 @@ box above the postings keeps what is left and opens the guide at the next step):
 window a new secret at each start ([SECURITY.md](../SECURITY.md)). A browser on the same computer needs `UI_PASSWORD`
 in the `.env`, as a phone does.
 
-**Trying it without the real data:** the demo ([README](../README.md#try-it-in-two-minutes)) shows the same page on
+**Trying it without the real data:** the demo ([README](../README.md#install)) shows the same page on
 invented postings.
 
 A pull request that changes the app builds it on the three systems too (the «Desktop app» check), and the installers

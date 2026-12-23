@@ -51,7 +51,7 @@ npm run dev:web             # Vite on :5173, proxies /api
   letter are written by hand (`apps/server/demo/`), so it shows an AI also on a computer without one;
   `LLM_MODEL=local npm run demo` shows the pages as they are before the AI is installed.
   `scripts/screenshots.sh` takes the README images from it, light and dark, with a mock of the Telegram alerts
-  (`apps/server/demo/telegram.ts`).
+  (`apps/server/demo/telegram.ts`) and the eight themes side by side.
 - After a code change on a Docker install: `APP_VERSION=$(git describe --tags --abbrev=0) docker compose --profile llm up -d --build`
   (the image holds the code and the built UI).
 - Don't trigger Telegram sends, resends or source polls just to test: alerts go to a real channel, and LinkedIn
