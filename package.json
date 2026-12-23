@@ -16,6 +16,7 @@
     "typecheck": "npm run typecheck --workspaces",
     "transit:import": "npm run transit:import -w apps/server --",
     "albo:update": "npm run albo:update -w apps/server --",
+    "averages:update": "npm run averages:update -w apps/server --",
     "prepare": "husky",
     "release": "semantic-release",
     "test": "npm test --workspaces",

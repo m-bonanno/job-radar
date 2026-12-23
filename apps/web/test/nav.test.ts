@@ -24,9 +24,10 @@ describe('pages and addresses', () => {
   it('keeps the address of every page, so bookmarks and links still open it', () => {
     assert.equal(tabFromHash('#annunci'), 'jobs');
     assert.equal(tabFromHash('#profilo'), 'profile');
+    assert.equal(tabFromHash('#carriera'), 'career');
     assert.equal(tabFromHash('#impostazioni'), 'settings');
     assert.equal(tabFromHash('#stato'), 'status');
-    for (const tab of ['jobs', 'profile', 'settings', 'status'] as const) assert.equal(tabFromHash(hashOf(tab)), tab);
+    for (const tab of ['jobs', 'profile', 'career', 'settings', 'status'] as const) assert.equal(tabFromHash(hashOf(tab)), tab);
   });
 
   it('opens Annunci for no address or an unknown one', () => {
@@ -36,7 +37,7 @@ describe('pages and addresses', () => {
   });
 
   it('puts Impostazioni and Stato behind the gear, and only them', () => {
-    assert.deepEqual((['jobs', 'profile', 'settings', 'status'] as const).filter(isManage), ['settings', 'status']);
+    assert.deepEqual((['jobs', 'profile', 'career', 'settings', 'status'] as const).filter(isManage), ['settings', 'status']);
   });
 
   it('gives each list an address of its own, on the page of the postings (#305)', () => {

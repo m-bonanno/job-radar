@@ -62,6 +62,8 @@ already says.
 | A module, a loop or a folder | [Architecture](architecture.md) |
 | Timetables, routing, where the work is | [Transit](transit.md) |
 
+Before a release, `npm run averages:update` brings «La mia carriera» the last months' prices (Eurostat, no key).
+
 ## Releases
 
 The maintainer makes them by hand (#143): Actions → Release → «Run workflow» on `main`. semantic-release reads the

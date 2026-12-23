@@ -96,6 +96,15 @@ One per person, in six parts. «Salva» saves them all together.
   this computer unless you choose Claude or DeepSeek, with a key and a monthly limit: first read [what they
   receive](privacy.md#an-ai-on-the-internet). «Rivaluta gli annunci» has the postings scored again.
 
+## «La mia carriera»: jobs and pay over time
+
+From the menu under your name, or «Vedi la tua carriera» in Profilo → Chi sei. The jobs are those of «Il tuo CV»; under
+each you add what it paid and from when. Three words to read the charts:
+
+- **40 ore**: pay with fewer hours is compared as if the week were full.
+- **Crescita oltre i prezzi**: how much more the pay buys than the first one did. At zero it only kept up.
+- **stima**: worked out by Job Radar, like the gross from a net, or the average, which Eurostat last published for 2022.
+
 ## Telegram
 
 In Profilo → Avvisi press «Collega Telegram», scan the code with the phone and press «Avvia» in the chat. Whoever

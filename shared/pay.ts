@@ -179,7 +179,7 @@ export function parsePay(text: string | null | undefined): PayAmount | null {
   return { min, max, period, net };
 }
 
-const euro = (n: number) => n.toLocaleString('it-IT', {
+export const euro = (n: number) => n.toLocaleString('it-IT', {
   useGrouping: 'always', minimumFractionDigits: n < 100 && !Number.isInteger(n) ? 2 : 0, maximumFractionDigits: n < 100 ? 2 : 0,
 });
 /** 25.000, for a yearly amount shown to people who don't use "RAL 25k" */
@@ -196,6 +196,9 @@ const PERIOD_UNIT: Record<PayPeriod, string> = { year: 'anno', month: 'mese', da
 const PER_PERIOD: Record<PayPeriod, string> = { year: "all'anno", month: 'al mese', day: 'al giorno', hour: "all'ora" };
 
 // ---- Estimated take-home pay (netto in busta paga) ------------------------------------------------
+
+/** Whose rules netYearly() follows */
+export const TAX_YEAR = 2026;
 
 /**
  * Yearly take-home pay of a private-sector employee from the yearly gross (RAL), 2026 rules, no
@@ -227,6 +230,22 @@ export function netYearly(ral: number, apprentice = false): number {
   return income - irpef - surcharges + exempt + integrativo;
 }
 
+/**
+ * The yearly gross whose take-home pay is nearest to `yearlyNet`, in steps of 10 €, the lowest when two are: tried one by
+ * one, so no formula has to follow netYearly(). With the rules of 2026 the net jumps by about 1,200 € a year near a gross
+ * of 9,000 and by a few near others: no gross gives a net in the jump
+ */
+export function grossFromNet(yearlyNet: number): number {
+  let best = 0;
+  let off = Infinity;
+  // Never less than 45% of the gross is taken home: past this no gross gives so little
+  for (let gross = 10; gross <= yearlyNet / 0.45 + 10; gross += 10) {
+    const d = Math.abs(netYearly(gross) - yearlyNet);
+    if (d < off) [best, off] = [gross, d];
+  }
+  return best;
+}
+
 const NET_ASSUMPTIONS = 'dipendente privato, nessun familiare a carico, addizionali regionale e comunale medie (circa 2%)';
 
 function withNet(view: Omit<PayView, 'netMonthly' | 'netDetail'>, payments: number, apprentice: boolean, ifGross: boolean): PayView {
@@ -240,7 +259,7 @@ function withNet(view: Omit<PayView, 'netMonthly' | 'netDetail'>, payments: numb
       + `${payments > 12 ? `, più ${payments === 14 ? 'tredicesima e quattordicesima' : 'la tredicesima'} (${payments} mensilità): `
         + `spalmato su 12 mesi sarebbe circa ${range(over12(view.ral[0]), over12(view.ral[1]), euro)} €` : ''}`
       + `${ifGross ? '. Vale se le cifre dell\'annuncio sono lorde' : ''}. Ipotesi: ${NET_ASSUMPTIONS}`
-      + `${apprentice ? ', contributi da apprendista (5,84%)' : ''}. Regole fiscali 2026.`,
+      + `${apprentice ? ', contributi da apprendista (5,84%)' : ''}. Regole fiscali ${TAX_YEAR}.`,
   };
 }
 

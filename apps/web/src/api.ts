@@ -1,6 +1,6 @@
 import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
 import type {
-  ArchiveBucket, CompanyRefreshScope, CvDoc, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
+  ArchiveBucket, Career, CompanyRefreshScope, CvDoc, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
   TasteSummary, TransitDay, UserState,
 } from '../../../shared/types.ts';
 import type { CloudProvider, ProfileAiChoice } from '../../../shared/cloudAi.ts';
@@ -98,6 +98,8 @@ export const api = {
   cvDoc: (id: string) => call('GET /api/profiles/:id/cv-doc', { params: { id } }),
   saveCvDoc: (id: string, body: CvDoc) => call('PUT /api/profiles/:id/cv-doc', { params: { id }, body }),
   cvFromCv: (id: string) => call('POST /api/profiles/:id/cv-doc/from-cv', { params: { id } }),
+  career: (id: string) => call('GET /api/profiles/:id/career', { params: { id } }),
+  saveCareer: (id: string, body: Career) => call('PUT /api/profiles/:id/career', { params: { id }, body }),
   cvForJob: (m: Match) => call('POST /api/matches/:profileId/:jobId/cv', { params: job(m) }),
   writeInterview: (m: Match) => call('POST /api/matches/:profileId/:jobId/interview', { params: job(m) }),
   sendInterview: (m: Match, when: string) =>

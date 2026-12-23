@@ -447,7 +447,7 @@ export function ProfileView(props: {
       </Section>
     ),
     'il-tuo-cv': (
-      <Section id="il-tuo-cv" title="Il tuo CV"
+      <Section id="il-tuo-cv" title="Il tuo CV" action={<Button size="s" variant="secondary" onClick={() => go('career')}>Vedi la tua carriera</Button>}
         hint={"Il CV come campi da riempire, con due modelli da stampare o salvare in PDF. Puoi farlo compilare all'AI dal CV caricato e poi "
           + 'correggerlo. Si salva con «Salva il CV», a parte dal resto del profilo.'}>
         <CvBuilder profile={profile} photo={photo} onDirty={setCvDirty} />

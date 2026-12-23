@@ -54,13 +54,24 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+
 const list = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
 const hidden = (v: Loose) => (v.hidden === true ? { hidden: true } : {});
 /** An id unlike the others: kept when it is a short plain word, else made from the position */
-const idOf = (v: Loose, prefix: string, i: number, used: Set<string>) => {
+export const idOf = (v: Loose, prefix: string, i: number, used: Set<string>) => {
   const own = typeof v.id === 'string' && /^[\w-]{1,40}$/.test(v.id) && !used.has(v.id) ? v.id : undefined;
   let id = own ?? `${prefix}-${i + 1}`;
   for (let n = 2; used.has(id); n++) id = `${prefix}-${i + 1}-${n}`;
   used.add(id);
   return id;
 };
+
+/**
+ * An id never used before: a deleted job's would give its pay to the next one. Short, because the AI copies a job's back
+ * («CV per questo annuncio»); not crypto.randomUUID, missing on a phone that opens Job Radar over plain http
+ */
+export function newId(prefix: string, taken: { has(id: string): boolean }): string {
+  for (;;) {
+    const id = `${prefix}-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+    if (!taken.has(id)) return id;
+  }
+}
 
 function points(v: unknown, max: number): CvPoint[] {
   return list(v, max)

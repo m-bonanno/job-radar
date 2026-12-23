@@ -2,7 +2,7 @@
 // go(tab, section) opens the page and scrolls to it (see revealSection in reveal.ts). Profilo's sections are in the
 // parts of its index (lib/profileTabs.ts): go() opens the one holding the section first. Impostazioni's are a page each.
 
-export type SectionTab = 'profile' | 'settings' | 'status';
+export type SectionTab = 'profile' | 'career' | 'settings' | 'status';
 
 /** Profilo's sections, each in a part of its index */
 export type ProfileSectionId =

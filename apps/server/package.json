@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "transit:import": "node --disable-warning=ExperimentalWarning src/transit/import.ts",
     "albo:update": "node --disable-warning=ExperimentalWarning src/albo.ts",
+    "averages:update": "node --disable-warning=ExperimentalWarning src/averages.ts",
     "eval": "node --disable-warning=ExperimentalWarning eval/run.ts",
     "eval:examples": "node --disable-warning=ExperimentalWarning eval/examples.ts",
     "demo": "node --disable-warning=ExperimentalWarning demo/run.ts",

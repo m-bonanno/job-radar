@@ -206,6 +206,11 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
   useEffect(() => {
     if (!listFirst && pages === undefined) import('./pages.ts').then(setPages, () => setPages(null));
   }, [listFirst]);
+  // «La mia carriera» in another: only it has charts
+  const [career, setCareer] = useState<typeof import('./career/CareerPage.tsx') | null>();
+  useEffect(() => {
+    if (tab === 'career' && career === undefined) import('./career/CareerPage.tsx').then(setCareer, () => setCareer(null));
+  }, [tab]);
 
   // The server was updated while this page was open: its code is older than the server's
   const firstVersion = useRef<string>(undefined);
@@ -344,13 +349,13 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
     showTab('profile');
     setCreating(true);
   }, ask);
-  // «Il mio profilo» in the account menu: theirs, whoever's postings are on screen
-  const openMine = (id: string) => {
-    if (id === profileId) open('profile');
+  // «Il mio profilo» and «La mia carriera» in the account menu: theirs, whoever's postings are on screen
+  const openMine = (id: string, page: 'profile' | 'career') => {
+    if (id === profileId) open(page);
     else whenSaved(() => {
       setCreating(false);
       switchProfile(id);
-      showTab('profile');
+      showTab(page);
     }, ask);
   };
   // The guide «Primi passi» takes the place of the first list
@@ -396,7 +401,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
           {manage && <ManageLink current={isManage(tab)} inMenu={Boolean(person)} onOpen={() => openSubject()} />}
           {person && onPerson && onSignOut && (
             <AccountMenu person={person} thisComputer={thisComputer} onPerson={onPerson} onSignOut={onSignOut}
-              onManage={() => openSubject()} onProfile={() => person.profileId && openMine(person.profileId)}
+              onManage={() => openSubject()} onOwn={(page) => person.profileId && openMine(person.profileId, page)}
               onNewProfile={profile && !namesProfile ? newProfile : undefined} />
           )}
         </Stack>
@@ -406,7 +411,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
 
       {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (shell.css) */}
       <div className="scroller">
-      <div className={`app${(isManage(tab) || onList || (tab === 'profile' && (profile || !profiles))) && !creating ? ' wide' : ''}`}>
+      <div className={`app${(isManage(tab) || onList || ((tab === 'profile' || tab === 'career') && (profile || !profiles))) && !creating ? ' wide' : ''}`}>
 
       {error ? (
         <TopNotice tone="bad" role="alert" actions={<Button variant="secondary" onClick={() => void reload()} disabled={loading}>Riprova</Button>}>
@@ -446,9 +451,11 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
                 now={now} activity={activity} manage={manage} go={go} noAi={noAi} />
             </>
           )
-        ) : !pages ? (
+        ) : tab === 'career' && career && profile && !creating ? (
+          <career.CareerPage key={profile.id} profileId={profile.id} go={go} />
+        ) : !pages || (tab === 'career' && !career) ? (
           // Not there any more after an update: the page starts again from the new one
-          <Loading error={pages === null ? 'Questa pagina non si è caricata.' : undefined} onRetry={() => window.location.reload()} />
+          <Loading error={pages === null || career === null ? 'Questa pagina non si è caricata.' : undefined} onRetry={() => window.location.reload()} />
         ) : isManage(tab) && !creating ? (
           // No profile needed: an install with none still sees what doesn't work and how to update (#261)
           <pages.ManageView tab={tab} subject={subject} status={status} statusError={statusError} activity={activity} live={live}

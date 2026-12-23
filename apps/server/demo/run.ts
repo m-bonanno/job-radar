@@ -33,7 +33,9 @@ Object.assign(process.env, env);
 const { ITEMS, PROFILE } = await import('../eval/dataset.ts');
 const db = await import('../src/db.ts');
 const { FACTS_VERSION } = await import('../src/facts.ts');
+const { cleanCv, emptyCv } = await import('../../../shared/cv.ts');
 type Facts = import('../../../shared/types.ts').JobFacts;
+type PayRow = import('../../../shared/types.ts').PayRow;
 
 const scores = JSON.parse(readFileSync(resolve(import.meta.dirname, 'scores.json'), 'utf8')) as Record<string, {
   score: number; trust: number; reasons: string[]; redFlags: string[]; trustNotes: string[]; roles: string[]; anonymous?: boolean;
@@ -132,6 +134,24 @@ Alex Rossi`,
 // One score the ratings moved, as its card says («Dai tuoi voti: …»)
 db.db.prepare(`UPDATE matches SET score = fit_score + 6, taste_shift = 6, taste_note = ? WHERE job_id = ? AND profile_id = 'demo'`)
   .run('Simile ai lavori di cassa vicino a casa valutati bene', id('fit-cashier'));
+// «Il tuo CV» and «La mia carriera» (#338): the jobs of the invented CV and one of today, a part-time, two gaps, a raise
+db.saveCvDoc('demo', cleanCv({
+  ...emptyCv('Alex Rossi'), headline: 'Segretario/a, receptionist', town: 'Bergamo (BG)',
+  experiences: [
+    { id: 'palestra', role: 'Receptionist', employer: 'Palestra Orobia', place: 'Bergamo', from: 'gennaio 2025', to: 'oggi', points: [{ text: 'Accoglienza, abbonamenti e telefono' }] },
+    { id: 'studio', role: 'Segretario/a', employer: 'Studio Dentistico Bianchi', place: 'Bergamo', from: 'settembre 2018', to: 'giugno 2024', points: [{ text: 'Agenda, incassi e fatture, archivio delle cartelle' }] },
+    { id: 'negozio', role: 'Addetto/a vendite', employer: 'Moda Più', place: 'Bergamo', from: 'marzo 2015', to: 'maggio 2018', points: [{ text: 'Cassa, allestimento, assistenza ai clienti' }] },
+  ],
+  education: [{ id: 'diploma', title: 'Diploma di ragioneria', school: 'Istituto tecnico commerciale', place: 'Bergamo', from: '', to: '2012' }],
+}));
+const pay = (jobId: string, from: string, gross: number, hours = 40): PayRow => ({ id: `${jobId}-${from}`, jobId, jobName: '', from, gross, net: null, hours });
+db.saveCareer('demo', {
+  pay: [
+    pay('negozio', '2015-03', 13_200, 30), pay('negozio', '2017-01', 13_900, 30), pay('studio', '2018-09', 19_800), pay('studio', '2020-01', 21_000),
+    pay('studio', '2022-07', 22_600), pay('palestra', '2025-01', 24_200), pay('palestra', '2026-03', 25_400),
+  ],
+  group: null, age: 'Y30-49', updatedAt: new Date().toISOString(),
+});
 // Whether its source still lists it (#240): the saved one checked 3 hours ago, one its source no longer finds since yesterday
 // (not among the first cards: they are the README's images)
 db.db.prepare('UPDATE jobs SET open_checked_at = ?, open_listed_at = ? WHERE id = ?').run(hoursAgo(3), hoursAgo(3), id('fit-clinic'));

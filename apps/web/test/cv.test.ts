@@ -35,7 +35,8 @@ describe('il tuo CV', () => {
   });
 
   it('new entries get a free id, entries move, and a change is seen', () => {
-    assert.equal(newExperience(doc({ experiences: [{ id: 'exp-3', role: 'x' }] as never })).id, 'exp-2');
+    // Never one a deleted job had, or its pay in «La mia carriera» would pass to this one
+    assert.match(newExperience(doc({ experiences: [{ id: 'exp-3', role: 'x' }] as never })).id, /^exp-[a-z0-9]{6}$/);
     assert.deepEqual(moved(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c']);
     assert.deepEqual(moved(['a', 'b'], 0, -1), ['a', 'b']);
     assert.equal(cvChanged(doc(), { ...doc(), updatedAt: 'later' }), false);

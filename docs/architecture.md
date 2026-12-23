@@ -100,7 +100,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `index.ts` | Start: listens, then the background loops |
 | `app.ts` | `buildApp()`: hooks, security headers, `routes/*.ts`, the built UI; no loops, so tests use `inject` |
 | `compress.ts` | The API's answers of 1 KB or more compressed (brotli, else gzip) for the browsers that accept it, with Node's own zlib |
-| `routes/` | The API by area: `profiles.ts`, `cloudAi.ts` («Quale AI usa», the household's keys), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `notifications.ts` (the bell), `auth.ts` ([API](api.md)) |
+| `routes/` | The API by area: `profiles.ts`, `career.ts`, `cloudAi.ts` («Quale AI usa», the household's keys), `matches.ts`, `settings.ts`, `telegram.ts`, `status.ts`, `notifications.ts` (the bell), `auth.ts` ([API](api.md)) |
 | `access.ts` | Host allowlist, CSRF checks (JSON body, `Origin`), LAN Basic auth with lockout; with `AUTH_MODE=household` the session check and the admin-only routes |
 | `auth.ts` | Sign-in at home: PIN hashes (argon2id), the session cookie, what the sign-in screen asks |
 | `tenancy.ts` | Signed in, each person reaches only their own profiles: the check of every route, the filtered lists, who each live event goes to, Stato for members |
@@ -118,6 +118,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/expiry.ts` | Whether postings are still open: the freehire, ClicLavoro Veneto and Adzuna postings to ask about, their answers (closed, still listed, no longer found), the move to «Scaduti» |
 | `db/users.ts` | The `users` and `sessions` tables, and whose each profile is (`profiles.user_id`) |
 | `db/profiles.ts` | The `profiles` and `cv_files` tables: a profile's JSON, the id it had as a file, the text read from its CVs |
+| `db/career.ts` | The `career` table: the pay written in «La mia carriera» |
 | `db/cloudAi.ts` | The `profile_ai` and `ai_usage` tables: a profile's AI on the internet (its sealed key, its problem) and the calls counted; the household's keys and leaves; the monthly limits (`ai_limits`, `household_ai_grants.monthly_limit`) |
 | `db/ratings.ts` | «Ti piace?» ratings with a copy of the card, the rated postings most alike, the summary row, the scores the ratings move, how long ratings are kept, how often the scores agree with the stars |
 | `db/matchView.ts` | The UI's `Match`, the lists and the archive page by page |
@@ -161,6 +162,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
 | `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting; `loadPage`: such a page's HTML, refused when built to keep the server busy |
 | `letter.ts` | Cover letters |
+| `averages.ts` | `npm run averages:update`: Eurostat's prices and average pay for Italy in `shared/averages.ts`, by hand |
 | `cvDoc.ts` | «Il tuo CV» (#264): the fields filled by the profile's AI from the uploaded CV, and the order for one posting (`cvForJob`) |
 | `interview.ts` | «Preparati al colloquio» (#268): the likely questions by the profile's AI, and the sheet as a Telegram message |
 | `applications.ts` | Applications and their follow-up reminders |
@@ -192,6 +194,7 @@ the demo on invented data.
 | `hooks/` | `useAction` (one action at a time), `useArchive` (archive pages), `useReturnFocus`, `useMinute` (the page's clock: the lists and the header's counts move on together), `useLastInputKeyboard` (whether the last input was a key press: the undo toast takes the focus then), `useOpened` (whether a posting's page was opened from here: its card and the open posting ask «Hai mandato il CV?» together), `useCloudAi` (whether a profile uses an AI on the internet, for the privacy hints), `useOnboarding` («Primi passi» of the profile on screen, each step done or not: the box, the guide and the header share it), `useSystemNotifications` («Notifiche sul computer»: the bell's new rows as the system's notifications, #262) |
 | `jobs/` | Annunci: list, toolbar, quick filters, cards (`JobCard.tsx`), the open posting (`Posting.tsx`, #313) and its parts: the facts and the employer (`PostingFacts.tsx`), its text, «Ti piace?» stars and reasons, «Come arrivare», «Posizione sbagliata?», applications, letters, «Preparati al colloquio» (`InterviewPanel.tsx`, printable on its own), «CV per questo annuncio» (`CvForJobPanel.tsx`), adding a posting |
 | `profile/` | Profilo, in parts (`ProfileView.tsx`; every one stays mounted under one form, one shown beside the index): «Primi passi» after a new profile (`FirstSteps.tsx`), CVs, tracks, what the ratings taught, the home point, zones, travel and hours, words to exclude, «Cosa hai» (`HasSettings.tsx`), «Il tuo CV» (`CvBuilder.tsx`), Telegram (the one-time link to the bot, with its QR code: `TelegramLink.tsx`), which AI it uses (`CloudAiSettings.tsx`, its monthly limit and DeepSeek's credit: `AiSpendLimit.tsx`) |
+| `career/` | «La mia carriera» (#338), a file of its own that `App.tsx` asks for when it is opened: only it has charts (`PayChart.tsx`, `Timeline.tsx`, `Average.tsx`), beside the list where the pay is written (`PayList.tsx`, `PayForm.tsx`) |
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the menu under one's name, the PIN's window |
 | `settings/` | The page behind the gear (`ManageView.tsx`: its subjects and Stato, in a `PageIndex`), the subjects of Impostazioni (`SettingsView.tsx`), «Fonti degli annunci» (`SourcesSettings.tsx`: a row for each source, #311), a key in one line or in its field (`SecretField.tsx`), «Persone», «AI su internet» (the household's keys), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included), the AI model, «Aggiornamenti» (`Updates.tsx`), and «Nuova versione» in the header (`UpdatesButton.tsx`: the same in a popover, #261) |
@@ -259,6 +262,8 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   score's column, then the rest. How wide the column is, or that the score stands on top, is `--card-columns`, which a theme
   may set. The score is a `Meter`, the tags and the ways of working are `Chip`s, and the stars are a `ToggleGroup`. The press
   that opens the posting covers the whole card, under its other links and buttons.
+- **Charts** are ViraUI's too (`@viraui/charts`, on visx, which is MIT), put together in `career/` in the theme's colours.
+  Their figures are read above the plot, for the month pointed at or touched, and are all in the page's words as well.
 - **Not ViraUI's**, only drawn like it, because the app's own does more: the sheet of the CV, with its colours; the desktop
   window's buttons, which copy the system's; the pages' bar on a phone; the counts on the bell and the pages (ViraUI's
   `Badge` is a dot, never a number).
@@ -294,6 +299,8 @@ Eight looks for the same page, chosen in Impostazioni → Aspetto (`components/T
 | `requirements.ts` | What a posting asks the person to have or be available for (licences, certificates, shifts, weekends), read with fixed rules, and whether the profile's «Cosa hai» has it; the hard ones cap the score (`missingBlocking`, judge.ts) (#265) |
 | `pay.ts` | Pay as written, or estimated from the CCNL minimums; written pay below them (`belowMinimum`) or below the profile's «Netto minimo» (`underMinNet`, #266); what the contract must give, for the interview (`contractLines`, #268) |
 | `cv.ts` | «Il tuo CV» (#264): the fields checked and trimmed (`cleanCv`), the headings in Italian and English, the colours, and «CV per questo annuncio» applied as an order only (`cvInOrder`) |
+| `career.ts` | «La mia carriera» (#338): the dates of the CV read, the pay checked and trimmed (`cleanCareer`), every figure of the page, and each pay kept with its job when the CV is filled in again (`keepIds`) |
+| `averages.ts` | Generated by `npm run averages:update`: the prices month by month and the average pay by kind of work and age |
 | `interview.ts` | «Preparati al colloquio» (#268): what to bring, from the papers everyone needs and what the posting asks |
 | `sources.ts` | Sources as people see them: names, the attribution their terms ask for |
 | `cloudAi.ts` | The models on the internet a profile can choose, their prices, the cost of tokens and the month's estimate; the monthly limit's bounds and DeepSeek's low credit |

@@ -74,6 +74,8 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/profiles/:id/cv-doc` | — | — | `{ doc: CvDoc \| null }` | «Il tuo CV» (#264): the CV as fields, null until saved once |
 | `PUT /api/profiles/:id/cv-doc` | — | `CvDoc` | `{ doc: CvDoc }` | Saved as sent (checked and trimmed: shared/cv.ts cleanCv) |
 | `POST /api/profiles/:id/cv-doc/from-cv` | — | — | `{ doc: CvDoc }` | «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) |
+| `GET /api/profiles/:id/career` | — | — | `{ career: Career; jobs: CvExperience[] }` | «La mia carriera» (#338): the pay as the person wrote it, and the jobs of «Il tuo CV», those hidden in it too |
+| `PUT /api/profiles/:id/career` | — | `Career` | `{ career: Career }` | Saved as sent, unless it changed since it was read (updatedAt: 409): a pay that doesn't fit is left out (shared/career.ts cleanCareer), and each has its job's name |
 | `GET /api/profiles/:id/photo` | `cv?: '1'` | — | `{ photo: string \| null; fromCv: CvPicture[] }` | The profile's photo (a data: address); fromCv: with cv=1 and no photo, the pictures of its CVs that could be one |
 | `PUT /api/profiles/:id/photo` | — | `jpeg: string` | `{ photo: string }` | jpeg: base64 of a square JPEG (PHOTO in shared/rules.ts); it is kept without its hidden data |
 | `DELETE /api/profiles/:id/photo` | — | — | `{ photo: null }` | — |

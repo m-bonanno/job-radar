@@ -137,7 +137,7 @@ describe('the header for a member', () => {
 
   it('shows who is signed in on a button that opens a menu, by photo or initial', async () => {
     const button = (person: Me) => render('../src/auth/AccountMenu.tsx', 'AccountMenu', {
-      person, thisComputer: true, onPerson: () => undefined, onSignOut: () => undefined, onManage: () => undefined, onProfile: () => undefined,
+      person, thisComputer: true, onPerson: () => undefined, onSignOut: () => undefined, onManage: () => undefined, onOwn: () => undefined,
     });
     const $ = await button(me(sam));
     assert.equal($('button .who-name').text(), 'Sam Prova');
@@ -157,14 +157,14 @@ describe('the header for a member', () => {
 });
 
 describe('the menu under the name (#337)', () => {
-  it('has Impostazioni for whoever manages Job Radar, and one\'s own profile only when there is one', () => {
-    assert.deepEqual(accountEntries({ person: me(alex, 'p1'), canNew: false }), ['settings', 'profile', 'look', 'pin', 'sign-out']);
+  it('has Impostazioni for whoever manages Job Radar, and one\'s own profile and career only when there is one', () => {
+    assert.deepEqual(accountEntries({ person: me(alex, 'p1'), canNew: false }), ['settings', 'profile', 'career', 'look', 'pin', 'sign-out']);
     assert.deepEqual(accountEntries({ person: me(alex), canNew: false }), ['settings', 'look', 'pin', 'sign-out']);
-    assert.deepEqual(accountEntries({ person: me(sam, 'p2'), canNew: false }), ['profile', 'look', 'pin', 'sign-out']);
+    assert.deepEqual(accountEntries({ person: me(sam, 'p2'), canNew: false }), ['profile', 'career', 'look', 'pin', 'sign-out']);
   });
 
   it('has «Nuovo profilo» where the header has no menu of the profiles, and only there (#305)', () => {
-    assert.deepEqual(accountEntries({ person: me(sam, 'p2'), canNew: true }), ['profile', 'look', 'pin', 'new-profile', 'sign-out']);
+    assert.deepEqual(accountEntries({ person: me(sam, 'p2'), canNew: true }), ['profile', 'career', 'look', 'pin', 'new-profile', 'sign-out']);
   });
 });
 

@@ -1,3 +1,4 @@
+import { keepIds } from '../../../shared/career.ts';
 import { CV_LIMITS, cleanCv, cvInOrder, emptyCv } from '../../../shared/cv.ts';
 import type { CvDoc, CvForJob } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
@@ -65,9 +66,11 @@ export async function cvDocFromCv(profile: Profile, current: CvDoc | null): Prom
   if (!text.trim()) throw new Error('Il CV caricato non ha testo leggibile: compila i campi a mano.');
   const out = await askJson<Record<string, unknown>>(FILL_SYSTEM, `CV:\n${clip(text, 9000)}`, 'cv_fields', FILL_SCHEMA, 3500, 0);
   const look = current ?? emptyCv();
-  return cleanCv({
+  const doc = cleanCv({
     ...out, name: current?.name || profile.name, consent: look.consent, template: look.template, accent: look.accent, photo: look.photo, lang: look.lang,
   });
+  // The pay of «La mia carriera» is kept by the job's id
+  return { ...doc, experiences: keepIds(doc.experiences, current?.experiences ?? []) };
 }
 
 const ORDER_SYSTEM = `You help one candidate send their CV to one job posting. You may ONLY change the ORDER of what the

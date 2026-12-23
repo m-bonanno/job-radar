@@ -37,7 +37,7 @@ function LookMenu() {
  * In the header (AUTH_MODE=household): who is signed in, by photo or initial (a phone has no room for the name, and the
  * person beside it is whose postings these are: ProfileMenu), and the menu under it
  */
-export function AccountMenu({ person, thisComputer, onPerson, onSignOut, onManage, onProfile, onNewProfile }: {
+export function AccountMenu({ person, thisComputer, onPerson, onSignOut, onManage, onOwn, onNewProfile }: {
   person: Me;
   /** On the computer where Job Radar runs (AuthState.thisComputer) */
   thisComputer: boolean;
@@ -45,8 +45,8 @@ export function AccountMenu({ person, thisComputer, onPerson, onSignOut, onManag
   onSignOut: () => void;
   /** Impostazioni, for whoever manages Job Radar: here where the header has no room for the gear (viraui-theme.css) */
   onManage: () => void;
-  /** Their own profile (person.profileId) */
-  onProfile: () => void;
+  /** A page of their own profile (person.profileId) */
+  onOwn: (page: 'profile' | 'career') => void;
   /** «Nuovo profilo» (for someone else), where the header has no menu of the profiles (ProfileMenu) */
   onNewProfile?: () => void;
 }) {
@@ -62,7 +62,8 @@ export function AccountMenu({ person, thisComputer, onPerson, onSignOut, onManag
           onManage();
         }}>{TAB_LABEL.settings}</Menu.LinkItem>
       );
-      case 'profile': return <Menu.Item key={id} addon={<Icon d={ICON.user} />} onClick={onProfile}>Il mio profilo</Menu.Item>;
+      case 'profile': return <Menu.Item key={id} addon={<Icon d={ICON.user} />} onClick={() => onOwn('profile')}>Il mio profilo</Menu.Item>;
+      case 'career': return <Menu.Item key={id} addon={<Icon d={ICON.briefcase} />} onClick={() => onOwn('career')}>{TAB_LABEL.career}</Menu.Item>;
       case 'look': return <LookMenu key={id} />;
       case 'pin': return <Menu.Item key={id} addon={<Icon d={ICON.lock} />} onClick={() => setPin(true)}>PIN</Menu.Item>;
       case 'new-profile': return <Menu.Item key={id} addon={<Icon d={ICON.plus} />} onClick={onNewProfile}>Nuovo profilo</Menu.Item>;

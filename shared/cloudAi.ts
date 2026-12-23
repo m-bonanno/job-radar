@@ -235,7 +235,7 @@ export function balanceText(amounts: readonly { currency: string; total: number 
   return amounts.length ? amounts.map(one).join(' e ') : 'nessun credito';
 }
 
-const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+export const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
 /** The day the monthly limits start again, after a local day (YYYY-MM-DD): "il 1° gennaio" */
 export function nextMonthText(day: string): string {
