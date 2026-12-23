@@ -1,4 +1,4 @@
-import { aggregatorOf, attributionOf } from '../../../../shared/sources.ts';
+import { attributionOf, viaName } from '../../../../shared/sources.ts';
 import { agencyAsk, COMPANY_WINDOW_DAYS, homeDistanceText, isAgencyPublisher, mapsSearchUrl } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
@@ -57,7 +57,7 @@ function SourceLine({ m, now }: { m: Match; now: number }) {
   const attribution = attributionOf(m.source);
   const site = m.source === 'manual' && /^https?:/.test(m.url) ? hostOf(m.url) : null;
   const checked = openCheckTag(m, now);
-  const via = aggregatorOf(m.via);
+  const via = viaName(m.via);
   const note = viaNote(m);
   return (
     <>
@@ -116,13 +116,19 @@ export function CompanyBox({ m }: { m: Match }) {
           {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}
         </p>
       )}
-      {(m.companySite || m.companyWiki) && (
+      {(m.companySite || m.companyWiki || m.employer) && (
         <p className="company-links">
           {m.companySite && (
             <a href={m.companySite} target="_blank" rel="noreferrer"><Icon d={ICON.external} /> {hostOf(m.companySite)}</a>
           )}
           {m.companyWiki && (
             <a href={m.companyWiki} target="_blank" rel="noreferrer"><Icon d={ICON.external} /> Wikipedia</a>
+          )}
+          {/* A search, not Glassdoor's page: a company's name is often written differently there */}
+          {m.employer && (
+            <a href={`https://www.google.com/search?q=${encodeURIComponent(`${m.employer} recensioni Glassdoor`)}`} target="_blank" rel="noreferrer">
+              <Icon d={ICON.external} /> Recensioni su Glassdoor
+            </a>
           )}
         </p>
       )}

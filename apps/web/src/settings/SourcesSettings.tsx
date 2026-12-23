@@ -134,7 +134,7 @@ function CompanyPagesOnly(props: { on: boolean; onSwitch: (on: boolean) => Promi
       <small className="hint" id={hintId}>
         freehire prende anche annunci da altri siti di lavoro (WhatJobs, Jobleads, Jobgether…). Il loro link spesso apre la
         pagina iniziale di quel sito invece dell&apos;annuncio, o chiede di registrarsi. Con questa scelta restano meno annunci,
-        e vanno via anche quelli di EURES, il portale europeo. Gli annunci già trovati restano.
+        e vanno via anche quelli di LinkedIn e di EURES, il portale europeo. Gli annunci già trovati restano.
       </small>
       <StatusText msg={toggle.msg} />
     </div>
@@ -211,12 +211,14 @@ export function SourcesSettings({ settings, sources, update, onRefresh }: {
       {/* The ones that need no key first */}
       <ul className="source-list">
         <SourceItem {...of('freehire')} on={freehire.enabled} onSwitch={(on) => update({ freehireEnabled: on })}
-          what="Le pagine «lavora con noi» delle aziende."
+          what={freehire.companyPagesOnly
+            ? 'Le pagine «lavora con noi» delle aziende.'
+            : 'Le pagine «lavora con noi» delle aziende e gli annunci di altri siti, LinkedIn compreso.'}
           moreLabel={freehire.enabled ? 'Come funziona e opzioni' : 'Come funziona'} more={(
             <>
               <p className="hint">
                 Gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>). Gli
-                annunci che freehire prende da LinkedIn, Indeed e Adzuna sono esclusi.
+                annunci che freehire prende da Indeed e Adzuna sono esclusi.
               </p>
               {freehire.enabled && <CompanyPagesOnly on={freehire.companyPagesOnly} onSwitch={(on) => update({ freehireCompanyPagesOnly: on })} />}
             </>

@@ -5,6 +5,7 @@ import {
 } from '../src/sources/freehire-map.ts';
 import { baseParams } from '../src/sources/freehire.ts';
 import { freehireCompanyPagesOnly, updateSettings } from '../src/settings.ts';
+import { filterJob } from '../src/filters.ts';
 import { link } from '../src/messages.ts';
 import type { Profile } from '../../../shared/types.ts';
 
@@ -44,12 +45,42 @@ describe('freehireToRaw', () => {
     assert.equal(freehireToRaw(job({ description: '' }))?.fullText, false);
   });
 
-  it('drops postings freehire took from LinkedIn, Indeed or Adzuna; without a redirect it links the posting on freehire', () => {
-    assert.equal(freehireToRaw(job({ source: 'linkedin' })), undefined);
+  it("keeps LinkedIn's postings, drops Indeed's and Adzuna's; without a redirect it links the posting on freehire", () => {
+    assert.equal(freehireToRaw(job({ source: 'linkedin' }))?.via, 'linkedin');
     assert.equal(freehireToRaw(job({ source: 'Indeed' })), undefined);
     assert.equal(freehireToRaw(job({ source: 'adzuna' })), undefined);
     assert.ok(freehireToRaw(job({ source: 'eures' })));
     assert.equal(freehireToRaw(job({ url: '', apply_url: '' }))?.url, 'https://freehire.me/jobs/segretario-a-di-direzione-abc123');
+  });
+});
+
+describe("the Italian names of a posting's place (#334)", () => {
+  const placeOf = (location: string, countries: string[] | undefined = ['it']) => freehireToRaw(job({ source: 'linkedin', location, countries }))!.location;
+
+  it('turns the English names of cities and regions into the Italian ones, the whole name only', () => {
+    assert.equal(placeOf('Milan, Lombardy, Italy'), 'Milano, Lombardia, Italia');
+    assert.equal(placeOf('Greater Milan Metropolitan Area'), 'Milano');
+    assert.equal(placeOf('ROME, Latium , Italy'), 'Roma, Lazio, Italia');
+    assert.equal(placeOf('Greater Bergamo Metropolitan Area'), 'Bergamo');
+    assert.equal(placeOf('San Rome, Lombardy, Italy'), 'San Rome, Lombardia, Italia');
+  });
+
+  it('leaves a place outside Italy, or in a country freehire does not say, as it is', () => {
+    assert.equal(placeOf('Naples, Florida, United States', ['us']), 'Naples, Florida, United States');
+    assert.equal(freehireToRaw(job({ location: 'Milan, Lombardy, Italy' }))!.location, 'Milan, Lombardy, Italy');
+  });
+
+  it('so the filter on the place knows them', () => {
+    const profile = {
+      location: { label: 'Milano', searchWhere: 'Milano', radiusKm: 10, allowedPlaces: ['Milano'], allowRemote: false },
+      tracks: [], exclude: { keywords: [] },
+    } as unknown as Profile;
+    const reason = (location: string) => filterJob({ title: 'Impiegato/a', location: placeOf(location) }, profile);
+    assert.equal(reason('Milan, Lombardy, Italy'), null);
+    for (const region of ['Lombardy', 'Piedmont', 'Tuscany', 'Latium', 'Apulia', 'Sicily', 'Sardinia', 'Abruzzi', 'Aosta Valley']) {
+      assert.equal(reason(`${region}, Italy`), null, region);
+    }
+    assert.equal(reason('Turin, Piedmont, Italy')?.kind, 'out-of-area');
   });
 });
 
@@ -107,12 +138,21 @@ describe('the site a posting came through (#110 follow-up)', () => {
     db.upsertJob(r);
     assert.equal(db.getJob('freehire:via-1')?.via, 'whatjobs-it');
   });
+
+  it('and one that LinkedIn gives too is shown once', async () => {
+    const db = await import('../src/db.ts');
+    const same = { title: 'Addetto/a archivio di prova', company: 'Atlas' };
+    db.upsertJob(freehireToRaw(job({ ...same, public_slug: 'li-1', source: 'linkedin', location: 'Milan, Lombardy, Italy', countries: ['it'] }))!);
+    db.upsertJob({ ...same, source: 'linkedin', sourceId: '334', location: 'Milano, Lombardia, Italia', url: 'https://www.linkedin.com/jobs/view/334' });
+    assert.equal(db.getJob('freehire:li-1')?.duplicate_of, null);
+    assert.equal(db.getJob('linkedin:334')?.duplicate_of, 'freehire:li-1');
+  });
 });
 
 describe('what a freehire search leaves out (#255)', () => {
-  it('always LinkedIn, Indeed and Adzuna, each as its own value', () => {
+  it('always Indeed and Adzuna, each as its own value', () => {
     const p = baseParams('impiegato', false);
-    assert.deepEqual(p.getAll('source_exclude'), ['linkedin', 'indeed', 'adzuna']);
+    assert.deepEqual(p.getAll('source_exclude'), ['indeed', 'adzuna']);
     assert.equal(p.get('source_type_exclude'), null);
     assert.equal(p.get('q'), 'impiegato');
   });

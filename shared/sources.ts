@@ -48,6 +48,10 @@ export function aggregatorOf(via: string | null | undefined): string | null {
   return AGGREGATORS[name] ?? null;
 }
 
+/** The job site to name as a posting's origin: one of those, or LinkedIn, where the offer itself is */
+export const viaName = (via: string | null | undefined): string | null =>
+  via?.toLowerCase().startsWith('linkedin') ? SOURCES.linkedin.label : aggregatorOf(via);
+
 /** Where a posting comes from, for people (cards, CSV) */
 export const SOURCE_LABEL: Record<string, string> = Object.fromEntries(Object.values(SOURCES).map((s) => [s.id, s.label]));
 
