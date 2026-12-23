@@ -5,8 +5,8 @@
 
 /* ViraUI's reset (preflight.css) styles the whole document: undone on the app's own elements, back to the browser's
    defaults that base.css and the sheets after it start from. Not on an image or a drawing: `all` would drop its width, height and
-   stroke attributes too */
-:where(:not([class*='viraui__'], img, svg, svg *)),
+   stroke attributes too. Nor on a link: ViraUI draws them all */
+:where(:not([class*='viraui__'], a, img, svg, svg *)),
 :where(:not([class*='viraui__'], img, svg, svg *))::before,
 :where(:not([class*='viraui__'], img, svg, svg *))::after { all: revert; }
 /* Chrome applies the `hidden` attribute as a style of the page, so `all` drops that too. Not what is folded until the

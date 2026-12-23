@@ -77,10 +77,9 @@ export function ApplicationRow(props: {
         </label>
         <span className="muted small application-age">{sentAgo(app.at)}</span>
         {onPrepare && (
-          // Once they answered or called for an interview it is the next thing to do: a button, else a link
-          app.stage === 'reply' || app.stage === 'interview'
-            ? <Button variant="secondary" addon={<Icon d={ICON.briefcase} />} onClick={onPrepare}>Preparati al colloquio</Button>
-            : <button type="button" className="link small" onClick={onPrepare}><Icon d={ICON.briefcase} /> Preparati al colloquio</button>
+          // Once they answered or called for an interview it is the next thing to do: before that, a smaller button
+          <Button size={app.stage === 'reply' || app.stage === 'interview' ? 'm' : 's'} variant="secondary" addon={<Icon d={ICON.briefcase} />}
+            onClick={onPrepare}>Preparati al colloquio</Button>
         )}
       </div>
       {due !== null && (
@@ -117,12 +116,10 @@ export function ApplicationRow(props: {
       ) : app.notes ? (
         <p className="application-notes">
           {app.notes}{' '}
-          <button type="button" className="link" ref={opener} onClick={edit}>modifica</button>
+          <Button size="s" variant="secondary" ref={opener} onClick={edit}>Modifica</Button>
         </p>
       ) : (
-        <button type="button" className="link small" ref={opener} onClick={edit}>
-          <Icon d={ICON.pencil} /> Aggiungi una nota
-        </button>
+        <Button size="s" variant="secondary" addon={<Icon d={ICON.pencil} />} ref={opener} onClick={edit}>Aggiungi una nota</Button>
       )}
       <StatusText msg={save.msg} />
     </div>

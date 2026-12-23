@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '@viraui/react';
 
 /** Longer texts start folded to their first lines (.description.is-clamped) */
 const LONG_TEXT = 1000;
@@ -51,9 +52,9 @@ export function PostingText(props: { text: string | null | undefined; excerpt: b
           )}
           <div ref={body} id={id} className={`description ${folded ? 'is-clamped' : ''}`}>{text}</div>
           {long && (expanded || cut) && (
-            <button type="button" className="link" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
+            <Button size="s" variant="secondary" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
               {expanded ? 'Mostra meno' : 'Mostra tutto il testo'}
-            </button>
+            </Button>
           )}
         </>
       )}

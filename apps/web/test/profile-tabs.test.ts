@@ -236,7 +236,7 @@ describe('links into Profilo', () => {
     let links = 0;
     for (const f of files) {
       const text = await readFile(new URL(f, root), 'utf8');
-      for (const m of text.matchAll(/go\('profile', '([a-z-]+)'\)|tab: 'profile', section: '([a-z-]+)'/g)) {
+      for (const m of text.matchAll(/tab="profile" section="([a-z-]+)"|tab: 'profile', section: '([a-z-]+)'/g)) {
         links++;
         assert.ok(profileTabOf((m[1] ?? m[2]) as never), `${f}: ${m[0]}`);
       }

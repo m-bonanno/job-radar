@@ -44,6 +44,7 @@ async function screen(step: FirstStepId, opts: {
   })));
 }
 const buttons = ($: ReturnType<typeof load>, where = '.fs-nav') => $(`${where} button`).map((_, b) => $(b).text()).get();
+const links = ($: ReturnType<typeof load>) => $('li a').map((_, a) => $(a).text()).get();
 /** The strong buttons of a screen: one at most */
 const strong = ($: ReturnType<typeof load>) => $('[data-variant=primary]').map((_, b) => $(b).text()).get();
 const bar = ($: ReturnType<typeof load>) => {
@@ -161,7 +162,7 @@ describe('«Primi passi»', () => {
     assert.equal($('input[autocomplete=street-address]').length, 1);
     assert.ok($('button[type=submit]').is('[disabled], [aria-disabled=true]'), 'nothing to save yet');
     // The coordinates are behind a link: the address stays the default (#286)
-    assert.equal($('button[aria-expanded=false]').text(), 'Hai le coordinate? Incollale qui');
+    assert.equal($('button[aria-expanded=false]').text(), 'Incolla le coordinate');
     assert.equal($('form input').length, 1);
     const found = await screen('home', { p: profile({ home: { address: 'Via Roma 1, Rho', lat: 45.5, lon: 9.0, found: 'Via Roma, Rho' } }) });
     assert.equal(found('.home-status.ok').text(), 'Trovato: Via Roma, Rho');
@@ -263,11 +264,11 @@ describe('the box above the jobs', () => {
     const list = async (steps: ReturnType<typeof setup>) =>
       load(renderToStaticMarkup((await parts(steps)).find((e) => e.props.className === 'gs-steps')!));
     let $ = await list(setup());
-    assert.deepEqual(buttons($, 'li'), ['Carica il CV', "Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
+    assert.deepEqual(links($), ['Carica il CV', "Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
     assert.equal($('li.done').length, 2);
     assert.match($('li').first().text(), /L'AI lo legge per capire quanto ogni annuncio è adatto/);
     $ = await list(setup({ cv: true }));
-    assert.deepEqual(buttons($, 'li'), ["Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
+    assert.deepEqual(links($), ["Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
     assert.equal($('p').first().text(), 'Job Radar è pronto. Questi passi sono facoltativi.');
   });
 

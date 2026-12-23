@@ -178,9 +178,9 @@ function WorkplaceLine(props: { m: Match; workplace: Workplace | null | undefine
           <Button variant="flat" onClick={() => setEditing(false)}>Annulla</Button>
         </form>
       ) : (
-        <button type="button" className="link" ref={opener} onClick={() => setEditing(true)}>
+        <Button size="s" variant="secondary" ref={opener} onClick={() => setEditing(true)}>
           {m.workSource === 'manual' ? 'Modifica indirizzo' : "Scrivi l'indirizzo giusto"}
-        </button>
+        </Button>
       )}
       <StatusText msg={save.msg} />
     </div>

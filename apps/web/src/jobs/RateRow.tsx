@@ -124,11 +124,11 @@ export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
           ))}
         </span>
         {stars !== null && !onPicked && (
-          <button type="button" className="link rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
+          <Button size="s" variant="secondary" className="rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
             onClick={() => (open ? close() : setOpen(true))}
             title={why || shown.note ? `Perché: ${why || `«${shown.note}»`}. Premi per cambiare` : 'Perché? Scegli i motivi o scrivi una nota'}>
             {!open && (why || shown.note) ? <span className="rate-reasons">{why || `«${shown.note}»`}</span> : 'Perché?'}
-          </button>
+          </Button>
         )}
         {error && <span role="alert" className="status-text bad">{error}</span>}
       </div>
@@ -155,7 +155,7 @@ export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
                 if (e.key === 'Enter') close();
               }} /></div>
             <Button variant="secondary" onClick={close}>Fatto</Button>
-            <button type="button" className="link" onClick={remove}>Togli il voto</button>
+            <Button size="s" variant="secondary" onClick={remove}>Togli il voto</Button>
           </div>
         </div>
       )}
@@ -183,7 +183,7 @@ export function HideWhy({ m, onChange }: { m: Match; onChange: (m: Match) => voi
     return (
       <span className="hide-why">
         <span>{given}</span>
-        <button type="button" className="link" onClick={() => setChanging(true)}>Cambia</button>
+        <Button size="s" variant="secondary" onClick={() => setChanging(true)}>Cambia</Button>
       </span>
     );
   }

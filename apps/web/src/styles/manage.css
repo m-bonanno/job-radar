@@ -32,7 +32,6 @@
 /* The button goes under the title where its longest word leaves no room (the browser's text at 200% on a phone) */
 .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
 .section-head > :first-child { flex: 1 1 min-content; }
-.status .link { justify-self: start; }
 .status .mid { color: var(--amber-text); }
 .status .bad { color: var(--bad); }
 
@@ -148,10 +147,10 @@
 /* A message after a row's action, under its buttons; out of the way while empty (still a live region) */
 :is(.person-row, .model-list li) > .status-text { flex-basis: 100%; }
 :is(.person-row, .model-list li) > .status-text:empty { position: absolute; }
-/* What is small on these pages is a finger's size too (#248): «Cambia · Togli» on a key's line, the copies in Stato from
-   «App sul computer», how often to search on Adzuna, an error's «Dettagli tecnici» */
+/* What is small on these pages is a finger's size too (#248): how often to search on Adzuna, an error's «Dettagli
+   tecnici» */
 @media (max-width: 47.5em), (pointer: coarse) {
-  .key-actions > button.link, .settings-page .hint > button.link, .source-panel input[type='range'],
+  .source-panel input[type='range'],
   :is(.source-item, .status) .tech-details summary { min-height: 44px; align-content: center; }
 }
 

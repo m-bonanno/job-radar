@@ -112,7 +112,6 @@ html[data-desktop='linux']:not([data-maximized])::after {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); width: min(300px, calc(100vw - 72px)); font-size: var(--fs-md);
   max-height: calc(var(--available-height) - 64px); overflow-y: auto; margin: -4px; padding: 4px;
 }
-.popover-body .link { justify-self: start; }
 .popover-body select, .popover-body input[type='range'] { width: 100%; min-width: 0; }
 
 /* The bell (#262): the unread count on its icon's corner */

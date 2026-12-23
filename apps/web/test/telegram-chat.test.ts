@@ -32,9 +32,9 @@ describe('the Telegram settings of a profile', () => {
 
   it('without a bot: a link to Impostazioni for whoever manages Job Radar, who sets it up for a member (#164)', async () => {
     let $ = await render({}, { hasToken: false });
-    assert.equal($('button.link').text(), 'Impostazioni → Telegram');
+    assert.equal($('a[href="#impostazioni/telegram"]').text(), 'Impostazioni → Telegram');
     $ = await render({}, { hasToken: false, manage: false });
-    assert.equal($('button.link').length, 0);
+    assert.equal($('a').length, 0);
     assert.match($('p.muted').first().text(), /lo imposta chi lo gestisce/);
   });
 

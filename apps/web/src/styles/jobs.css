@@ -7,8 +7,8 @@
 }
 .masthead-text { display: grid; gap: var(--s2); }
 /* Taller to the touch than its line */
-:is(.masthead-text, .no-ai-note, .found) .link, .interview-sheet p > a { position: relative; }
-:is(.masthead-text, .no-ai-note, .found) .link::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
+:is(.masthead-text, .no-ai-note) a, .interview-sheet p > a { position: relative; }
+:is(.masthead-text, .no-ai-note) a::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
 .sort select { width: 100%; }
 /* As big as the menu, the sentence that stands for it in «Candidature» too */
 .sort { inline-size: 13.5em; block-size: var(--control-h); align-content: center; line-height: 1.25; }
@@ -18,13 +18,6 @@
 /* What the posting says, apart from your stars (#248) */
 .quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-strong); }
 .quick-count { font-variant-numeric: tabular-nums; }
-/* Nothing narrows the list: no room taken */
-.found:has(.link) { margin-bottom: var(--s3); }
-/* In the middle, the sentence on a row of its own: no dot before what follows it */
-.found.empty { justify-content: center; }
-.found.empty > :first-child { flex-basis: 100%; }
-.found.empty > :nth-child(2)::before { content: none; }
-
 /* Something to do in a list («2 da sollecitare», #248): an amber dot, in the header after its count */
 .due-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
 
@@ -173,7 +166,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 /* The reasons picked shrink to what is left (all of them in the panel, and on hover) */
 .card-footer .rate-row { flex: 1 1 0; min-width: max-content; flex-wrap: nowrap; justify-content: flex-end; }
 .card-footer .rate-row:has(.rate-reasons) { min-width: 200px; }
-.card-footer .rate-why { min-width: 0; }
 .card-footer .rate-reasons { max-width: 100%; }
 @media (min-width: 47.5625em) {
   .card-footer .star { width: 28px; height: 28px; }
@@ -193,7 +185,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .cards .card:has(.card-title-btn:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cards .card:hover .card-title-text { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 /* ViraUI's buttons: in viraui-theme.css */
-.cards :is(.source-tag, .status-tag[title], .card-footer :is(.link, .star), .card-followup, .rate-panel) { position: relative; z-index: 1; }
+.cards :is(.source-tag, .status-tag[title], .card-footer .star, .card-followup, .rate-panel) { position: relative; z-index: 1; }
 /* The open one, beside it: a ring, not a colour alone */
 .panes .card[data-open] { box-shadow: 0 0 0 2px var(--accent); }
 .cards .card-reasons { gap: var(--s1); font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); }
@@ -231,7 +223,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .posting-body > * { min-width: 0; }
 .posting-part { display: grid; gap: var(--s2); max-width: 72ch; }
 .posting-part > h4 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
-.posting-part > .link { justify-self: start; }
 .posting-body p { margin: 0; }
 .posting-part-name { display: flex; align-items: center; gap: var(--s2); text-align: start; }
 .posting-part-name > .icon { flex: none; color: var(--muted); }
@@ -268,7 +259,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .detail-box > h4 { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 /* Reading text at the size of the inputs; notes, sources and hints stay small */
 .detail-box p:not(.muted, .hint) { font-size: var(--fs-md); line-height: 1.55; }
-.detail-box > .link { justify-self: start; }
 /* A short note after a part's name: "· affidabilità 72 su 100", "· circa 25 min" */
 .detail-aside { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
 /* Where the posting comes from and when it was last seen there, under its facts */
@@ -294,13 +284,11 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .interview-sheet p { margin: 0; }
 .interview-questions .muted { font-size: var(--fs-sm); }
 
-/* «Posizione sbagliata?»: a link under the way there, a small form when open */
+/* «Posizione sbagliata?»: a button under the way there, a small form when open */
 .place-report { display: grid; gap: var(--s2); font-size: var(--fs-sm); }
-.place-report > .link { justify-self: start; }
 .place-report-form { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .place-report-form fieldset { display: grid; gap: var(--s1); }
 .workplace { display: grid; gap: var(--s1); font-size: var(--fs-sm); }
-.workplace .link { justify-self: start; }
 .commute-trips { display: grid; gap: var(--s5); }
 .commute-trips.is-loading { opacity: 0.55; }
 .trip { display: grid; gap: var(--s3); }
@@ -348,7 +336,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 }
 .application-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
 .application-row .field { gap: 2px; }
-:is(.application-age, .application-row > .link) { padding-bottom: 8px; }
+.application-age { padding-bottom: 8px; }
 .application-nudge {
   display: grid; gap: var(--s2); font-size: var(--fs-sm);
   color: var(--amber-text); background: var(--amber-soft); padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
@@ -356,13 +344,13 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .application-nudge > p { margin: 0; display: flex; gap: var(--s2); align-items: flex-start; }
 .application-nudge .icon { flex: none; margin-top: 2px; }
 .application-notes { margin: 0; white-space: pre-wrap; font-size: var(--fs-sm); }
-:is(.application, .application-row) > .link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
 .application.stage-offer { border-color: var(--good); }
 .application.stage-no { opacity: 1; background: var(--panel); }
 
 /* «Ti piace?»: five stars, each a radio button (hidden, the star is drawn), lit up to the one chosen or pointed at */
 .rate { display: grid; gap: var(--s2); }
-.rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; padding: 0; border: 0; min-width: 0; }
+/* As high as «Perché?», which comes with the stars: nothing under it moves */
+.rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; padding: 0; border: 0; min-width: 0; min-height: var(--space-xl); }
 .rate-label { white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .stars { display: inline-flex; }
 .star { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
@@ -371,7 +359,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .star.on .icon { fill: currentColor; }
 .star:hover { background: var(--panel-2); }
 .star:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
-.rate-why { font-size: var(--fs-sm); max-width: 100%; }
 .rate-reasons { display: inline-block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .rate-panel { display: grid; gap: var(--s2); padding: var(--s3); border-radius: var(--radius-sm); background: var(--panel-2); }
 .rate-panel-title { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }

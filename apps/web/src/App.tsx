@@ -501,7 +501,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
             <span key={s.id}> · <a href={attributionOf(s.id)!.url} target="_blank" rel="noreferrer">{attributionOf(s.id)!.text}</a></span>
           ))}
           {canShowSteps && (
-            <span> · <button type="button" className="link" onClick={showSteps}>Mostra di nuovo i primi passi</button></span>
+            <Stack hAlign="safe center" vPadding={['m', 0]}><Button size="s" variant="secondary" onClick={showSteps}>Mostra di nuovo i primi passi</Button></Stack>
           )}
         </footer>
       )}

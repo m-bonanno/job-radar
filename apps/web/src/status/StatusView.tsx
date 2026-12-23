@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@viraui/react';
 import { aiState } from '../../../../shared/activity.ts';
 import { api, type Activity, type Profile, type Recap, type Status, type StatusProblem } from '../api.ts';
+import { PageLink } from '../components/PageLink.tsx';
 import { Loading, StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { SUPPORT_LINKS } from '../lib/constants.ts';
@@ -40,7 +41,7 @@ function Line({ line, go }: { line: StatusLine; go: Go }) {
       <span className={`dot ${line.tone}`} aria-hidden="true" /> {line.text}
       {line.action && (
         <>
-          {' '}<button type="button" className="link" onClick={() => go(line.action!.tab, line.action!.section)}>{line.action.label}</button>
+          {' '}<PageLink tab={line.action.tab} section={line.action.section} go={go}>{line.action.label}</PageLink>
         </>
       )}
     </p>
@@ -277,7 +278,7 @@ export function StatusView(props: {
             ) : (
               <p className="small muted">
                 Avvisi spenti per {profile.name}:{' '}
-                <button type="button" className="link" onClick={() => go('profile', 'avvisi')}>si accendono nel Profilo</button>.
+                <PageLink tab="profile" section="avvisi" go={go}>si accendono nel Profilo</PageLink>.
               </p>
             ))}
             {status.telegram.buttonsNote && <p className="small mid">{status.telegram.buttonsNote}</p>}

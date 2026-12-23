@@ -37,8 +37,8 @@ describe('a failed action\'s message', () => {
   it('has «Stato» as a link when it says to check there', async () => {
     const $ = await render({ ok: false, text: "L'AI non è pronta: controlla in Stato" });
     assert.equal($('[role="status"]').text(), "L'AI non è pronta: controlla in Stato");
-    assert.equal($('[role="status"] button.link').text(), 'Stato');
-    assert.equal((await render({ ok: false, text: 'Profilo non trovato.' }))('button').length, 0);
+    assert.equal($('[role="status"] a[href="#stato"]').text(), 'Stato');
+    assert.equal((await render({ ok: false, text: 'Profilo non trovato.' }))('a').length, 0);
   });
 
   it('has nothing to fold without one', async () => {

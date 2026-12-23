@@ -225,6 +225,9 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   undone. One that is off stays reachable from the keyboard (`aria-disabled`, not `disabled`). Their words wrap only on
   a small phone whose letters are set larger: keep them short and say where they lead in the hint under them, or the
   page gets wider than a phone's screen.
+- **Small actions and links**: what is done on the spot («Cambia», «Togli», «Perché?») is a `Button` of size `s`, `secondary`.
+  Another page of the app named in a sentence is a link with its own address (`components/PageLink.tsx`): it opens in a new
+  tab too. ViraUI draws every link: no colour or underline of ours.
 - **Switch, checkbox or toggle**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva»
   (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
   it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).

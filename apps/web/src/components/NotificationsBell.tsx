@@ -1,4 +1,4 @@
-import { IconButton, Switch } from '@viraui/react';
+import { Button, IconButton, Switch } from '@viraui/react';
 import type { NotificationList, Profile } from '../api.ts';
 import type { SystemNotifications } from '../hooks/useSystemNotifications.ts';
 import { bellBadge, bellLabel, emptyText, notificationGo, rowNote, type NotificationGo } from '../lib/notifications.ts';
@@ -30,7 +30,7 @@ export function NotificationsBell(props: {
     )}>
       {(close) => (
         <div className="bell-panel">
-          {list.unread > 0 && <button type="button" className="link" onClick={() => read()}>Segna tutto come letto</button>}
+          {list.unread > 0 && <Button size="s" variant="secondary" onClick={() => read()}>Segna tutto come letto</Button>}
           {list.items.length === 0 ? <p className="muted small">{emptyText(manage)}</p> : (
             <ul className="bell-list">
               {list.items.map((n) => (
