@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, ButtonLink, Chip, Gauge, GaugeArc, GaugeTrack, IconButton, Separator, Stack, Text } from '@viraui/react';
+import { Badge, Button, ButtonLink, Chip, Gauge, GaugeArc, GaugeTrack, IconButton, Separator, SROnly, Stack, Text } from '@viraui/react';
 import { activityLine, type ActivityLine } from '../../../../shared/activity.ts';
 import type { Activity, AiSetup, Status } from '../api.ts';
 import { SOURCE_LABEL } from '../lib/constants.ts';
@@ -102,7 +102,7 @@ export function StatusButton({ activity, live, setup, trouble, open, ...panel }:
   return (
     <>
       <Badge show={newer} className="status-badge">
-        <Popover className="doing" title={TITLE} trigger={(
+        <Popover title={TITLE} trigger={(
           <IconButton variant="flat" className="status-button" aria-label={name} title={TITLE} icon={(
             <span className={`status-icon is-${look}`}>
               <Icon d={LOOK_ICON[look]} />
@@ -133,7 +133,7 @@ export function StatusButton({ activity, live, setup, trouble, open, ...panel }:
           )}
         </Popover>
       </Badge>
-      <span className="sr-only" role="status">{said}</span>
+      <SROnly role="status">{said}</SROnly>
     </>
   );
 }

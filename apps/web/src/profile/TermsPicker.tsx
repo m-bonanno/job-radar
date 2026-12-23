@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Autocomplete, Button, IconButton, Stack, Surface, Text, Textfield } from '@viraui/react';
+import { Autocomplete, Button, IconButton, SROnly, Stack, Surface, Text, Textfield } from '@viraui/react';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Hint, Row, Words } from '../components/Section.tsx';
 import { focusTarget, nextInList } from '../lib/a11y.ts';
@@ -163,7 +163,7 @@ export function TermsPicker(props: {
           )}
         </Stack>
       )}
-      <span className="sr-only" aria-live="polite">{announce}</span>
+      <SROnly aria-live="polite">{announce}</SROnly>
     </Stack>
   );
 }

@@ -1,6 +1,6 @@
 import { balanceLine, limitLine, modelName, usageLine } from '../lib/cloudAi.ts';
 import { useEffect, useState } from 'react';
-import { Button, Grid, LinearProgress, Meter, Stack, Text } from '@viraui/react';
+import { Button, Grid, LinearProgress, Meter, SROnly, Stack, Text } from '@viraui/react';
 import { aiState, type ActivityLine } from '../../../../shared/activity.ts';
 import { api, type Activity, type Profile, type Recap, type Status, type StatusProblem } from '../api.ts';
 import { NumbersTable } from '../components/NumbersTable.tsx';
@@ -150,7 +150,7 @@ export function StatusView(props: {
     // «controlla in Stato» (App) goes to what says how the AI is: its section, or what is over it
     <Stack rowGap="m" render={<section aria-labelledby="status-title" id={aiNow ? undefined : 'ai'} />}>
       {/* The page's name is on its tab already: the heading only for screen readers */}
-      <h2 id="status-title" className="sr-only">Stato</h2>
+      <SROnly render={<h2 id="status-title" />}>Stato</SROnly>
 
       {problems.length > 0 && <Problems problems={problems} go={go} />}
       {todo.length > 0 && (

@@ -1,6 +1,6 @@
 import { attributionOf } from '../../../shared/sources.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Stack } from '@viraui/react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { Button, Stack, Text, Title } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
@@ -36,6 +36,7 @@ import { settingsIndex, type SectionId } from './lib/sections.ts';
 import { PROFILE_TABS, profileHash, profileTabAfter, profileTabFromHash, profileTabOf, type ProfileTab } from './lib/profileTabs.ts';
 import { readShot } from './lib/shot.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
+import { NoticeLine } from './components/Section.tsx';
 import { Loading, OpenStatoContext, Waiting } from './components/Status.tsx';
 import { inAppWindow, pageScroller, scrollByKeys } from './lib/desktopWindow.ts';
 
@@ -45,6 +46,9 @@ const REMOTE_PLACE = /remoto|remote|smart working|italia|italy/i;
 const SHOT = readShot(window.location.search);
 /** No profiles yet: the same empty list each time, so the notifications' hook isn't run again for nothing */
 const NO_PROFILES: readonly { id: string; name: string }[] = [];
+
+/** Over the page: what isn't working, what changed, the way back to the guide */
+const TopNotice = (props: ComponentProps<typeof NoticeLine>) => <Stack vPadding={['m', 0]}><NoticeLine {...props} /></Stack>;
 
 /**
  * The app once in: `person` is who is signed in (AUTH_MODE=household; null without sign-in). Members don't get
@@ -370,7 +374,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
        <Stack direction="row" vAlign="center" columnGap="m" maxWidth="var(--content-w)" className="topbar-inner" data-tauri-drag-region="deep">
         <Stack direction="row" vAlign="center" columnGap="s" className="brand">
           <img className="logo" src="/icon.svg" alt="" />
-          <h1>Job Radar</h1>
+          <Title size="6" lineHeight="s" whiteSpace="nowrap" render={<h1 />}>Job Radar</Title>
         </Stack>
         <MainNav current={creating || isManage(tab) ? null : tab === 'jobs' ? list : 'profile'} counts={counts}
           onOpen={(page) => (page === 'profile' ? open('profile') : openList(page))} />
@@ -405,20 +409,16 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
       <div className={`app${(isManage(tab) || onList || (tab === 'profile' && (profile || !profiles))) && !creating ? ' wide' : ''}`}>
 
       {error ? (
-        <div className="banner" role="alert">
-          <span>{error}</span>
-          <Button variant="secondary" onClick={() => void reload()} disabled={loading}>Riprova</Button>
-        </div>
+        <TopNotice tone="bad" role="alert" actions={<Button variant="secondary" onClick={() => void reload()} disabled={loading}>Riprova</Button>}>
+          {error}
+        </TopNotice>
       ) : offline && profiles ? (
         // The status panel's words, and what to check if it lasts
-        <div className="banner info" role="status">
-          <span>{OFFLINE_TEXT}. Se dura, controlla che il computer di Job Radar sia acceso.</span>
-        </div>
+        <TopNotice tone="news" role="status">{OFFLINE_TEXT}. Se dura, controlla che il computer di Job Radar sia acceso.</TopNotice>
       ) : updated && (
-        <div className="banner info" role="status">
-          <span>Job Radar è stato aggiornato alla versione {status?.version}.</span>
-          <Button variant="secondary" onClick={() => window.location.reload()}>Ricarica la pagina</Button>
-        </div>
+        <TopNotice tone="news" role="status" actions={<Button variant="secondary" onClick={() => window.location.reload()}>Ricarica la pagina</Button>}>
+          Job Radar è stato aggiornato alla versione {status?.version}.
+        </TopNotice>
       )}
 
       <TransitContext.Provider value={status?.transit.available ?? false}>
@@ -427,10 +427,9 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
       <main tabIndex={-1}>
         {/* The guide left for another page (Impostazioni → Telegram, the AI on the internet in Profilo): the way back */}
         {inGuide && !onInbox && (
-          <p className="page-note guide-note">
-            <span>Stai seguendo i primi passi</span>
-            <Button variant="secondary" onClick={() => openList('inbox')}>Torna ai primi passi</Button>
-          </p>
+          <TopNotice tone="news" actions={<Button variant="secondary" onClick={() => openList('inbox')}>Torna ai primi passi</Button>}>
+            Stai seguendo i primi passi
+          </TopNotice>
         )}
         {!profiles ? (
           loading && <Waiting />
@@ -488,7 +487,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
       </TransitContext.Provider>
 
       {status && drawn && (
-        <footer className="app-footer">
+        <Text size="s" tone="muted" align="center" vPadding={['l', 0]} render={<footer />}>
           Job Radar {/^\d/.test(status.version) ? `v${status.version}` : status.version} · Dati delle mappe ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
           {' · '}<a href="/licenses.txt" target="_blank" rel="noreferrer">Licenze</a>
@@ -498,7 +497,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
           {canShowSteps && (
             <Stack hAlign="safe center" vPadding={['m', 0]}><Button size="s" variant="secondary" onClick={showSteps}>Mostra di nuovo i primi passi</Button></Stack>
           )}
-        </footer>
+        </Text>
       )}
       </div>
       </div>

@@ -63,14 +63,15 @@ export function PageIndex<Id extends string>({ label, hrefOf, entries, shown, wi
           <Stack rowGap="2xs" hPadding={[0, 0]} render={<ul />}>
             {entries.map((e) => (
               <li key={e.id}>
-                <Surface color={shown === e.id ? 1 : undefined} hoverColor={2} border={shown === e.id ? 'all' : undefined} radius="m" overflow="hidden">
-                  <Stack hPadding="m" vPadding="m" rowGap="s" className="manage-link"
-                    render={<a {...link(e.id)} data-subject={e.id} aria-current={shown === e.id ? 'page' : undefined} />}>
-                    <Text weight="semibold">{e.label}</Text>
-                    {e.line && <Text size="s" tone="muted"><span className={`dot ${e.line.tone}`} aria-hidden="true" /> {e.line.text}</Text>}
-                    {!e.line && !known && <Text size="s" aria-hidden="true">&nbsp;</Text>}
-                  </Stack>
-                </Surface>
+                <Stack hPadding="m" vPadding="m" rowGap="s" render={(
+                  <Surface color={shown === e.id ? 1 : undefined} hoverColor={2} border={shown === e.id ? 'all' : undefined} radius="m" render={(
+                    <a data-no-link-style="" {...link(e.id)} data-subject={e.id} aria-current={shown === e.id ? 'page' : undefined} />
+                  )} />
+                )}>
+                  <Text weight="semibold">{e.label}</Text>
+                  {e.line && <Text size="s" tone="muted"><span className={`dot ${e.line.tone}`} aria-hidden="true" /> {e.line.text}</Text>}
+                  {!e.line && !known && <Text size="s" aria-hidden="true">&nbsp;</Text>}
+                </Stack>
               </li>
             ))}
           </Stack>

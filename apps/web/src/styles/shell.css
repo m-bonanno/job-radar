@@ -20,11 +20,6 @@ html[data-desktop] { --pinned: 0px; }
   box-shadow: 0 1px 0 var(--header-edge);
 }
 .brand .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }
-.brand h1 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
-/* Where the pages and the tools need the room (or at 320px, a computer's page at 400%) the logo stands for the name, still read out */
-@media (max-width: 30em), (min-width: 47.5625em) and (max-width: 71.875em) {
-  .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-}
 /* The pages: ViraUI's link buttons (viraui-theme.css), in each the words and how many; on a phone the icon over them */
 .nav-in { display: inline-flex; align-items: center; gap: var(--s1-5); }
 .nav-in > .icon { display: none; }
@@ -77,13 +72,11 @@ html[data-desktop] .scroller:has(.savebar) { scroll-padding-bottom: 80px; }
 html[data-desktop] .window-bar {
   display: block; position: fixed; inset: 0 0 auto; z-index: 5; height: var(--header-h); background: var(--panel);
 }
-html[data-desktop] .sign-in { padding-top: calc(var(--header-h) + var(--s5)); }
 /* Linux: a window without the system's frame has no shadow either; a thin line shows where it ends */
 html[data-desktop='linux']:not([data-maximized])::after {
   content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; border: 1px solid var(--border-strong);
 }
 @media (max-width: 68.6875em) {
-  html[data-desktop] .brand h1 { position: static; width: auto; height: auto; clip: auto; }
   .window-controls { height: 48px; }
 }
 
@@ -94,24 +87,13 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .status-icon.is-bad { color: var(--header-bad); }
 .status-ring { position: absolute; inset: 50% auto auto 50%; inline-size: 28px; translate: -50% -50%; }
 
-.banner {
-  display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap;
-  margin-top: var(--s4); padding: var(--s2) var(--s3) var(--s2) var(--s4); border-radius: var(--radius-md);
-  background: var(--bad-soft); color: var(--text);
-}
-/* Information (the connection lost for a while, a new version): not an error's red (#167) */
-.banner.info { background: var(--accent-soft); }
-
-.app-footer { margin-top: var(--s6); text-align: center; color: var(--muted); font-size: var(--fs-xs); }
-
 /* What a panel holds (components/Popover): ViraUI's sheet is as wide as its content and goes on past the end of the
-   screen, so the width is set here and a long one (the filters) scrolls inside it. 64px: the sheet's title and padding;
-   4px: room for a focus ring */
+   screen, so the width is set here and a long one (the filters) scrolls inside it. 72px: the panel's sides and the
+   screen's; 64px: the sheet's title and padding; 2px: a focus ring, which the sheet would cut any wider; at the end,
+   the last line's letters that go under it */
 .popover-body {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); width: min(300px, calc(100vw - 72px)); font-size: var(--fs-md);
-  max-height: calc(var(--available-height) - 64px); overflow-y: auto; margin: -4px; padding: 4px;
+  width: min(340px, calc(100vw - 72px)); max-height: calc(var(--available-height) - 64px); overflow-y: auto; padding: 2px 2px var(--space-s); --outline-offset: 0px;
 }
-.popover-body input[type='range'] { width: 100%; min-width: 0; }
 
 /* The bell (#262): the unread count on its icon's corner */
 .bell-icon { position: relative; display: inline-flex; }
@@ -120,23 +102,6 @@ html[data-desktop='linux']:not([data-maximized])::after {
   background: var(--bad); color: var(--on-bad); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
   box-shadow: 0 0 0 2px var(--header-bg);
 }
-.popover-body.bell { width: min(360px, calc(100vw - 72px)); gap: var(--s2); }
-.bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.bell-list button {
-  display: grid; gap: 2px; width: 100%; padding: var(--s2) var(--s3); text-align: left; cursor: pointer;
-  background: transparent; color: var(--text); border: 0; border-radius: var(--radius-md); font: inherit;
-}
-.bell-list button:hover, .bell-list button:focus-visible { background: rgb(127 127 127 / 0.12); }
-.bell-list .unread .bell-text { font-weight: 600; }
-.bell-list .read { color: var(--muted); }
-.bell-text { display: flex; align-items: baseline; gap: var(--s1-5); }
-.bell-text .dot.accent { background: var(--accent); align-self: center; }
-.bell-note { font-size: var(--fs-sm); color: var(--muted); }
-.bell-foot { border-top: 1px solid var(--border); margin-top: var(--s2); padding-top: var(--s3); display: grid; gap: var(--s2); }
-.bell-foot p { margin: 0; }
-/* 72px: the panel's sides and the screen's */
-.popover-body:is(.updates, .doing) { width: min(340px, calc(100vw - 72px)); }
-
 /* A theme in the account menu: its page and its colour */
 .theme-dot {
   width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid var(--control-border);

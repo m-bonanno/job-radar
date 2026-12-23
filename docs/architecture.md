@@ -231,13 +231,13 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
 - **Switch, checkbox or toggle**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva»
   (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
   it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).
-- **Impostazioni, Stato, Profilo and the open posting** have next to no styles of their own (#289): each part is a
-  `Section` (a `Surface` with its `Title`; in the posting a `PostingPart` or a part of the `Accordion`), what it says
+- **Every page** has next to no styles of its own (#289): each part is a `Section` (a `Surface` with its `Title`; in
+  the posting a `PostingPart` or a part of the `Accordion`; `Page` when it is the whole page, as the guide), what it says
   is `Words` or a `Hint` (no wider than 70 letters), what acts on it is at the end of its `Item`, fields that go
-  together are a `Group`, side by side where there is room (`profile/Columns.tsx`), and what needs care is a `Notice`
-  (`components/Section.tsx`). Words over a paragraph's letters take their weight from `Strong`: a bare `<b>` doesn't
-  show in ViraUI's. What is rarely wanted, on every page, is a `Disclosure` (`components/Folded.tsx`), with
-  `hiddenUntilFound`: the browser's own search still finds and opens it.
+  together are a `Group`, side by side where there is room (`profile/Columns.tsx`), and what needs care, or is news over
+  the page, is a `Notice` (`components/Section.tsx`). What only a screen reader says is an `SROnly`. Words over a
+  paragraph's letters take their weight from `Strong`: a bare `<b>` doesn't show in ViraUI's. What is rarely wanted is a
+  `Disclosure` (`components/Folded.tsx`), with `hiddenUntilFound`: the browser's own search still finds and opens it.
 - **Fields**: a `Textfield` with its label and explanation, its unit at the end (`Unit`), an `Autocomplete` where names are
   known (`profile/TermsPicker.tsx`), and `components/LongText.tsx` for a long text (ViraUI's `Textarea`, whose types don't
   give the text typed).
@@ -259,7 +259,9 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   score's column, then the rest. How wide the column is, or that the score stands on top, is `--card-columns`, which a theme
   may set. The score is a `Meter`, the tags and the ways of working are `Chip`s, and the stars are a `ToggleGroup`. The press
   that opens the posting covers the whole card, under its other links and buttons.
-- **Not ViraUI's**, only drawn like it, because the app's own does more: the sheet of the CV, with its colours.
+- **Not ViraUI's**, only drawn like it, because the app's own does more: the sheet of the CV, with its colours; the desktop
+  window's buttons, which copy the system's; the pages' bar on a phone; the counts on the bell and the pages (ViraUI's
+  `Badge` is a dot, never a number).
 
 ### Themes
 

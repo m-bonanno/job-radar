@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Button, Dialog, IconButton, ScrollArea, Stack, Surface, Text, Textfield } from '@viraui/react';
+import { Button, Dialog, IconButton, ScrollArea, SROnly, Stack, Surface, Text, Textfield } from '@viraui/react';
 import { cleanPlace, displayTitle } from '../../../../shared/rules.ts';
 import type { Match } from '../api.ts';
 import { useSearch } from '../hooks/useSearch.ts';
@@ -37,7 +37,7 @@ export function SearchResults({ words, found, ready, onOpen }: {
   }, [words, waiting, found.total]);
   return (
     <Stack rowGap="l" hPadding="xs" vPadding="m">
-      <span className="sr-only" role="status">{said}</span>
+      <SROnly role="status">{said}</SROnly>
       {!words && <Text tone="muted" hPadding="s">Cerca in Da vedere, Salvati, Candidature e Archivio.</Text>}
       {nothing && <Text tone="muted" hPadding="s">Nessun annuncio con «{words}».</Text>}
       {found.groups.map((g) => (

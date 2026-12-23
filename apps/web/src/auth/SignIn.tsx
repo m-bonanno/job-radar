@@ -1,11 +1,20 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Button, Elevator, Stack, Surface, Text, Textfield, Title } from '@viraui/react';
 import { api, type AuthState, type Person, type PersonToPick } from '../api.ts';
 import { afterPick, firstStep, PIN_FIELD, typedPin, type SignInStep } from '../lib/auth.ts';
 import { Initial } from '../components/Initial.tsx';
+import { Hint, Row, Words } from '../components/Section.tsx';
 import { WindowControls } from '../components/WindowControls.tsx';
 
-const ERROR_ID = 'sign-in-error';
+const StepTitle = ({ children }: { children: ReactNode }) => <Title size="5" lineHeight="s" render={<h2 />}>{children}</Title>;
+
+/** What one step asks */
+const Step = ({ title, hint, onSubmit, children }: { title: string; hint?: string; onSubmit: (e: FormEvent) => void; children: ReactNode }) => (
+  <Stack rowGap="l" render={<form onSubmit={onSubmit} />}>
+    <Stack rowGap="m"><StepTitle>{title}</StepTitle>{hint && <Hint>{hint}</Hint>}</Stack>
+    {children}
+  </Stack>
+);
 
 /**
  * «Chi sei?» (AUTH_MODE=household): the first person on this computer; on another device the household's password
@@ -28,8 +37,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
     field?.focus();
     field?.select();
   }, [error, step.kind]);
-  const invalid = { 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? ERROR_ID : undefined } as const;
-  const errorText = error && <p className="status-text bad" role="alert" id={ERROR_ID}>{error}</p>;
+  const wrong = { invalid: Boolean(error), error: error && <span role="alert">{error}</span> };
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -58,114 +66,96 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
   };
 
   return (
-    <main className="sign-in">
+    <Stack hAlign="safe center" vAlign="safe center" hPadding="m" vPadding="l" className="sign-in" render={<main />}>
       {/* The desktop app's window has no title bar but the page's (shell.css) */}
       <div className="window-bar" data-tauri-drag-region="deep"><WindowControls /></div>
-      <div className="sign-in-card">
-        <div className="brand">
-          <img className="logo" src="/icon.svg" alt="" />
-          <h1>Job Radar</h1>
-        </div>
+      <Elevator resting={3}>
+        <Surface border="all" color={1} radius="l" hPadding="l" vPadding="l" render={<Stack fullWidth maxWidth="400px" rowGap="l" />}>
+          <Stack direction="row" vAlign="center" columnGap="s">
+            <img className="logo" src="/icon.svg" alt="" />
+            <Title size="6" render={<h1 />}>Job Radar</Title>
+          </Stack>
 
-        {step.kind === 'first' && (
-          <form className="stack" onSubmit={submit(async () => {
-            const p = typedPin(pin);
-            if (p !== null && typeof p !== 'string') throw new Error(p.error);
-            onSignedIn(await api.firstUser({ name, pin: p ?? undefined }));
-          })}>
-            <h2>Prima volta qui</h2>
-            <p className="hint">
-              Crea la prima persona: è chi gestisce Job Radar (Impostazioni, Stato e chi può entrare). I profili che ci
-              sono già diventano suoi; poi potrai aggiungere le altre persone di casa.
-            </p>
-            <label className="field">
-              <span>Il tuo nome</span>
-              <Textfield value={name} onValueChange={setName} autoComplete="given-name" required autoFocus />
-            </label>
-            <label className="field">
-              <span>PIN (facoltativo)</span>
-              <Textfield {...PIN_FIELD} value={pin} onValueChange={setPin} />
-              <small className="hint">
-                Da 4 a 8 cifre: senza PIN chiunque usi questo computer può entrare come te. Per entrare dal telefono serve.
-              </small>
-            </label>
-            <Button type="submit" variant="primary" disabled={busy}>Inizia</Button>
-          </form>
-        )}
-
-        {step.kind === 'wait-first' && (
-          <div className="stack">
-            <p className="hint">
-              Nessuno può ancora entrare: apri Job Radar sul computer dove è installato e crea la prima persona.
-            </p>
-            {/* Once that is done, this device goes on without reloading the page */}
-            <Button variant="secondary" disabled={busy} onClick={() => void run(async () => {
-              const now = await api.auth();
-              const next = firstStep(now);
-              if (next.kind === 'wait-first') throw new Error('Ancora nessuno: crea prima la persona sul computer di Job Radar.');
-              onSignedIn(now);
-              setStep(next);
+          {step.kind === 'first' && (
+            <Step title="Prima volta qui" hint={'Crea la prima persona: è chi gestisce Job Radar (Impostazioni, Stato e chi può entrare). I profili '
+              + 'che ci sono già diventano suoi; poi potrai aggiungere le altre persone di casa.'} onSubmit={submit(async () => {
+              const p = typedPin(pin);
+              if (p !== null && typeof p !== 'string') throw new Error(p.error);
+              onSignedIn(await api.firstUser({ name, pin: p ?? undefined }));
             })}>
-              Riprova
-            </Button>
-          </div>
-        )}
+              <Textfield label="Il tuo nome" value={name} onValueChange={setName} autoComplete="given-name" required autoFocus fullWidth />
+              <Textfield {...PIN_FIELD} label="PIN (facoltativo)" value={pin} onValueChange={setPin} fullWidth
+                description="Da 4 a 8 cifre: senza PIN chiunque usi questo computer può entrare come te. Per entrare dal telefono serve." />
+              <Row><Button type="submit" variant="primary" disabled={busy}>Inizia</Button></Row>
+            </Step>
+          )}
 
-        {step.kind === 'door' && (
-          <form className="stack" onSubmit={submit(async () => {
-            const people = await api.people(password);
-            setStep({ kind: 'people', people });
-          })}>
-            <h2>Password di casa</h2>
-            <p className="hint">
-              La password scelta da chi gestisce Job Radar. Serve solo per entrare: poi questo dispositivo resta
-              collegato.
-            </p>
-            <label className="field">
-              <span>Password</span>
-              <Textfield ref={passwordField} type="password" value={password} onValueChange={setPassword}
-                autoComplete="current-password" required autoFocus {...invalid} />
-            </label>
-            {errorText}
-            <Button type="submit" variant="primary" disabled={busy}>Avanti</Button>
-          </form>
-        )}
+          {step.kind === 'wait-first' && (
+            <Stack rowGap="m">
+              <Hint>Nessuno può ancora entrare: apri Job Radar sul computer dove è installato e crea la prima persona.</Hint>
+              {/* Once that is done, this device goes on without reloading the page */}
+              <Row>
+                <Button variant="secondary" disabled={busy} onClick={() => void run(async () => {
+                  const now = await api.auth();
+                  const next = firstStep(now);
+                  if (next.kind === 'wait-first') throw new Error('Ancora nessuno: crea prima la persona sul computer di Job Radar.');
+                  onSignedIn(now);
+                  setStep(next);
+                })}>
+                  Riprova
+                </Button>
+              </Row>
+            </Stack>
+          )}
 
-        {step.kind === 'people' && (
-          <div className="stack">
-            <h2>Chi sei?</h2>
-            <ul className="people-pick">
-              {step.people.map((p) => (
-                <li key={p.id}>
-                  <Button variant="secondary" className="person" addon={<Initial name={p.name} photo={p.photo} />} disabled={busy}
-                    onClick={() => pick(p, step.people)}>{p.name}</Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          {step.kind === 'door' && (
+            <Step title="Password di casa" hint="La password scelta da chi gestisce Job Radar. Serve solo per entrare: poi questo dispositivo resta collegato."
+              onSubmit={submit(async () => {
+              const people = await api.people(password);
+              setStep({ kind: 'people', people });
+            })}>
+              <Textfield ref={passwordField} type="password" label="Password" value={password} onValueChange={setPassword}
+                autoComplete="current-password" required autoFocus fullWidth {...wrong} />
+              <Row><Button type="submit" variant="primary" disabled={busy}>Avanti</Button></Row>
+            </Step>
+          )}
 
-        {step.kind === 'pin' && (
-          <form className="stack" onSubmit={submit(() => signInAs(step.person, pin))}>
-            <h2>{step.person.name}</h2>
-            <label className="field">
-              <span>PIN</span>
-              <Textfield {...PIN_FIELD} ref={pinField} value={pin} onValueChange={setPin} required autoFocus {...invalid} />
-            </label>
-            {errorText}
-            <div className="add-row">
-              <Button type="submit" variant="primary" disabled={busy}>Entra</Button>
-              <Button variant="flat" onClick={() => setStep({ kind: 'people', people: step.people })}>
-                Non sono io
-              </Button>
-            </div>
-            <small className="hint">PIN dimenticato? Chi gestisce Job Radar può toglierlo da Impostazioni → Persone.</small>
-          </form>
-        )}
+          {step.kind === 'people' && (
+            <Stack rowGap="m">
+              <StepTitle>Chi sei?</StepTitle>
+              <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
+                {step.people.map((p) => (
+                  <Stack key={p.id} render={<li />}>
+                    <Stack direction="row" vAlign="center" columnGap="s" hPadding="m" vPadding="s" fullWidth render={(
+                      <Surface color={2} hoverColor={3} radius="m" render={<button type="button" disabled={busy} onClick={() => pick(p, step.people)} />} />
+                    )}>
+                      <Initial name={p.name} photo={p.photo} size="s" />
+                      <Text weight="semibold" align="start">{p.name}</Text>
+                    </Stack>
+                  </Stack>
+                ))}
+              </Stack>
+            </Stack>
+          )}
 
-        {/* Under its field for the password and the PIN; at the bottom for the other steps */}
-        {step.kind !== 'door' && step.kind !== 'pin' && errorText}
-      </div>
-    </main>
+          {step.kind === 'pin' && (
+            <Step title={step.person.name} onSubmit={submit(() => signInAs(step.person, pin))}>
+              <Textfield {...PIN_FIELD} ref={pinField} label="PIN" value={pin} onValueChange={setPin} required autoFocus fullWidth {...wrong} />
+              <Row>
+                <Button type="submit" variant="primary" disabled={busy}>Entra</Button>
+                <Button variant="flat" onClick={() => {
+                  setError(undefined);
+                  setStep({ kind: 'people', people: step.people });
+                }}>Non sono io</Button>
+              </Row>
+              <Hint>PIN dimenticato? Chi gestisce Job Radar può toglierlo da Impostazioni → Persone.</Hint>
+            </Step>
+          )}
+
+          {/* Under its field for the password and the PIN; at the bottom for the other steps */}
+          {step.kind !== 'door' && step.kind !== 'pin' && error && <Words color="var(--bad)" role="alert">{error}</Words>}
+        </Surface>
+      </Elevator>
+    </Stack>
   );
 }

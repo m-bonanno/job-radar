@@ -1,59 +1,15 @@
-/* The first times: «Primi passi», the box over the jobs that keeps their list, «Chi sei?» */
+/* The first times: what ViraUI has no part for in «Primi passi» and «Chi sei?» */
 
-/* «Primi passi» above the jobs: one row, with all the steps opened under it (#159, #315) */
-section.getting-started {
-  margin: var(--s4) 0 0; padding: var(--s2) var(--s4); border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--panel);
-}
-.getting-started p { margin: 0; }
-.gs-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-.gs-row > h2 { margin: 0; font-size: var(--fs-md); }
-.gs-progress { color: var(--muted); font-size: var(--fs-sm); font-weight: normal; white-space: nowrap; }
-/* Why the next step is needed, where the row has room for it; the list and the guide's screen say it too */
-.gs-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gs-steps { padding: var(--s2) 0; }
-.getting-started ol { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s2); }
-.getting-started li { display: grid; grid-template-columns: 22px 1fr; gap: var(--s2); align-items: start; }
-.getting-started li p { margin: 2px 0 0; }
-.getting-started li.done { color: var(--muted); }
-/* In line with its button */
-.getting-started li.next .gs-mark { margin-top: calc((var(--space-xl) - 20px) / 2); }
+/* A step still to take, a ring in the middle of its line, and one done: amber while Job Radar needs it, grey when it is optional */
 .gs-mark {
-  width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--amber-text); display: grid; place-items: center;
-  font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--on-accent);
+  flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--control-border); display: grid;
+  place-items: center; font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--on-accent);
 }
-.getting-started li.done .gs-mark { background: var(--good); border-color: var(--good); }
-/* Only optional steps left: a quieter box */
-.getting-started.later .gs-mark { border-color: var(--control-border); }
-/* Just hidden: one line in its place, with «Annulla» */
-.gs-hidden { margin: var(--s5) 0 var(--s4); }
+/* The guide's next step is a button, which is higher (a finger's height on a phone) */
+.gs-mark:has(+ * button) { margin-top: calc((var(--space-xl) - 20px) / 2); }
+.gs-mark.needed { border-color: var(--amber-text); }
+.gs-mark.done { background: var(--good); border-color: var(--good); }
 
-/* «Primi passi»: one step a screen after a new profile */
-.first-steps .section { max-width: 720px; }
-.fs-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
-.first-steps .stack > p, .fs-head p { margin: 0; }
-.fs-step { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
-.first-steps h2 { margin: 0; }
-/* The one title of a page (#248): a step of the guide, the welcome; the cards' titles stay --fs-lg */
-.section .page-title { font-size: var(--fs-xl); }
-.fs-nav { justify-content: flex-end; margin-top: var(--s3); }
-
-/* ---- signing in (AUTH_MODE=household): «Chi sei?» ---- */
-.sign-in { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); background: var(--bg); }
 /* While the page asks the server who is signed in: the logo, only if it takes more than a moment */
 .sign-in.loading .logo { width: 56px; height: 56px; animation: tip-in 0.3s 0.4s both; }
-.sign-in-card {
-  width: min(380px, 100%); display: grid; gap: var(--s4); padding: var(--s5);
-  overflow-wrap: anywhere; /* a name of 40 letters with no space */
-  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
-}
-.sign-in-card h2 { margin: 0; font-size: var(--fs-xl); }
-.people-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-
-@media (max-width: 47.5em) {
-  .gs-why { display: none; }
-  .gs-row { justify-content: space-between; }
-  /* As high as a button for a finger, without moving the lines around it */
-  .getting-started li a { display: inline-block; padding-block: 10px; margin-block: -10px; }
-}
-/* Too narrow for one row: «Nascondi» beside the title, the step's button under them (viraui-theme.css) */
-@media (max-width: 32.5em) { .later .gs-row { display: grid; grid-template-columns: 1fr auto; } }
+.sign-in .logo { width: 30px; height: 30px; border-radius: var(--radius-md); }

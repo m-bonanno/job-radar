@@ -100,8 +100,8 @@ describe('the sign-in screen', () => {
 
   it('on another device with nobody yet: what to do there, and «Riprova» once it is done', async () => {
     const $ = await signIn(state({ firstRun: true, thisComputer: false, people: null }));
-    assert.match($('.sign-in-card .hint').text(), /crea la prima persona/);
-    assert.equal($('.sign-in-card button').text(), 'Riprova');
+    assert.match($('main').text(), /crea la prima persona/);
+    assert.equal($('button[data-variant]').text(), 'Riprova');
   });
 
   it('on another device: the household\'s password, and no names', async () => {
@@ -115,9 +115,9 @@ describe('the sign-in screen', () => {
     const $ = await signIn(state({}));
     assert.equal($('h2').text(), 'Chi sei?');
     // Each by initial too, as in the header, which screen readers don't read twice (#315)
-    assert.deepEqual($('.people-pick .who-initial').toArray().map((b) => $(b).text()), ['A', 'S']);
+    assert.deepEqual($('li [aria-hidden=true]').toArray().map((b) => $(b).text()), ['A', 'S']);
     $('[aria-hidden=true]').remove();
-    assert.deepEqual($('.people-pick button').toArray().map((b) => $(b).text()), ['Alex Prova', 'Sam Prova']);
+    assert.deepEqual($('li button').toArray().map((b) => $(b).text()), ['Alex Prova', 'Sam Prova']);
   });
 });
 

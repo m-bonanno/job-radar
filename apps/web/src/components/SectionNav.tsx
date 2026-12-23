@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { ButtonLink, IconButtonLink, Stack } from '@viraui/react';
+import { ButtonLink, IconButtonLink, SROnly, Stack } from '@viraui/react';
 import { Icon, ICON } from './Icon.tsx';
 import { hashOf, LISTS, TAB_LABEL, type JobList } from '../lib/nav.ts';
 
@@ -36,7 +36,7 @@ export function MainNav({ current, counts, onOpen }: { current: NavPage | null; 
               <Icon d={PAGE_ICON[id]} />
               <span>{label}</span>{' '}
               {count !== null && <span className={`nav-count${count === 0 ? ' zero' : ''}${due ? ' due' : ''}`}>{count}{due ? <span className="due-dot" /> : null}</span>}
-              {due ? <span className="sr-only">, {due} da sollecitare</span> : null}
+              {due ? <SROnly>, {due} da sollecitare</SROnly> : null}
             </span>
           </ButtonLink>
         );

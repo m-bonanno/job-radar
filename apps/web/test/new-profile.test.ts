@@ -39,7 +39,7 @@ describe('what is still missing', () => {
 describe('the new profile\'s form', () => {
   it('keeps «Crea il profilo» pressable while fields are empty, so it can say what is missing', async () => {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { NewProfile } = await import('../src/profile/NewProfile.tsx');
     const none = () => undefined;
     const $ = load(renderToStaticMarkup(createElement(NewProfile, { first: true, manage: true, onCreated: none, onCancel: none })));
@@ -47,6 +47,6 @@ describe('the new profile\'s form', () => {
     assert.equal(submit.length, 1);
     assert.ok(!submit.is('[disabled], [aria-disabled=true]'));
     assert.ok($('form').is('[novalidate]'), 'the page says what is missing, not the browser');
-    assert.equal($('h2.page-title').length, 1);
+    assert.equal($('h2').length, 1);
   });
 });

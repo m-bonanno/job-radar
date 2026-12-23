@@ -60,6 +60,14 @@ export function Section({ id, title, titleRef, level = 2, quiet, hint, action, c
   );
 }
 
+/** A page that is a box: a new profile, the guide */
+export function Page({ label, ...box }: { label: string } & Pick<ComponentProps<typeof Section>, 'title' | 'hint' | 'children'>) {
+  const wide = useBreakpoints('small');
+  return (
+    <Stack maxWidth="720px" vPadding={[wide ? 'l' : 'm', 0]} render={<section aria-label={label} />}><Section {...box} /></Stack>
+  );
+}
+
 /** Controls under one name, with what they are for; `render`: a RadioGroup, when they are the answers to it */
 export function Group({ label, description, render, children }: Pick<ComponentProps<typeof Fieldset>, 'label' | 'description' | 'render' | 'children'>) {
   return (
@@ -95,12 +103,13 @@ export function Item({ children, actions, ...stack }: ComponentProps<typeof Stac
 }
 
 const TONES = {
+  news: ['var(--accent-soft)', undefined],
   bad: ['var(--bad-soft)', 'var(--bad)'],
   attention: ['var(--amber-soft)', 'var(--amber-text)'],
   good: ['var(--good-soft)', 'var(--good)'],
 } as const;
 
-/** What to know before going on, on its colour: what isn't working, what is still to do, a risk; without a tone, on grey */
+/** What to know before going on, on its colour: what isn't working, what is still to do, a risk, some news; without a tone, on grey */
 export function Notice({ tone, title, children, ...surface }: Omit<ComponentProps<typeof Surface>, 'title' | 'color'> & {
   tone?: keyof typeof TONES;
   title?: ReactNode;
@@ -112,4 +121,9 @@ export function Notice({ tone, title, children, ...surface }: Omit<ComponentProp
       {children}
     </Stack>
   );
+}
+
+/** A notice of one line, with what to do about it at its end */
+export function NoticeLine({ actions, children, ...notice }: ComponentProps<typeof Notice> & { actions?: ReactNode }) {
+  return <Notice {...notice}><Item actions={actions}><Text>{children}</Text></Item></Notice>;
 }
