@@ -119,7 +119,9 @@ try {
         const top = Math.min(b.top, el.querySelector(${JSON.stringify(marks.split(';')[0] || '*')}).getBoundingClientRect().top);
         // The numbers stick out on the left; above and below, less than the gap between two cards
         const [padX, padY] = ${marks ? '[16, 8]' : '[1, 1]'};
-        return { x: b.left + scrollX - padX, y: top + scrollY - padY, width: b.width + 2 * padX, height: b.bottom - top + 2 * padY };
+        // The open posting scrolls in its pane (.reader): cut where that ends, the rest isn't drawn
+        const bottom = Math.min(b.bottom + padY, el.closest('.reader')?.getBoundingClientRect().bottom ?? Infinity);
+        return { x: b.left + scrollX - padX, y: top + scrollY - padY, width: b.width + 2 * padX, height: bottom - top + padY };
       })()`)
     : undefined;
   // A whole window gets a thin edge: its white top would melt into a white page
