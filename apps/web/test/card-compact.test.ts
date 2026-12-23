@@ -4,6 +4,8 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
 import { distanceShort, distanceTip } from '../src/lib/matches.ts';
+import { missingOnCard } from '../src/lib/requirements.ts';
+import { workTags } from '../src/lib/workTags.ts';
 import { match } from './fixtures.ts';
 import { render, seen } from './render.ts';
 
@@ -221,6 +223,34 @@ describe('the status tag of a card', () => {
     const open = await render(waiting, profile, { open: true, now });
     assert.equal(open('.status-tag').length, 0);
     assert.match(open('.application-nudge').text(), /Nessuna risposta da 9 giorni/);
+  });
+});
+
+describe('how the job is done, and a must the profile lacks', () => {
+  const m = match({ workMode: 'remoto', country: 'Italia', asked: [{ id: 'patente-b', plus: false }] });
+  const lacks = { ...profile, has: ['diploma'] } as unknown as Profile;
+  const chips = ($: Awaited<ReturnType<typeof card>>) => $('.work-chips > li').map((_, li) => {
+    const one = $(li).clone();
+    one.find('[role=tooltip]').remove();
+    return one.text();
+  }).get();
+
+  it('are the same chips in the list and in the open posting, on a row apart from who hires and where (#335)', async () => {
+    const list = await card(m, false, lacks);
+    const open = await card(m, true, lacks);
+    const texts = [...workTags(m).map((t) => t.text), missingOnCard(m.asked, lacks)!.short];
+    assert.ok(texts.length >= 3, texts.join());
+    for (const $ of [list, open]) {
+      assert.deepEqual(chips($), texts);
+      for (const t of texts) assert.ok(!seen($, '.card-facts').includes(t), t);
+      assert.deepEqual($('.is-missing').map((_, c) => $(c).closest('li').index()).get(), [texts.length - 1]);
+    }
+    assert.equal(list('.work-chips .tip').length, 0);
+    assert.equal(open('.work-chips .tip.work-tag').length, texts.length);
+  });
+
+  it('take no room when there is nothing to say', async () => {
+    for (const open of [false, true]) assert.equal((await card(match({}), open))('.work-chips').length, 0);
   });
 });
 

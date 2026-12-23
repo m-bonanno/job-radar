@@ -21,7 +21,7 @@ export function MainNav({ current, counts, onOpen }: { current: NavPage | null; 
   return (
     <nav className="nav" aria-label="Sezioni">
       {PAGES.map(({ id, label, hash }) => {
-        // Its room is there before it is known (shell.css), so nothing moves when it arrives
+        // Nothing until it is known: no room kept for it (shell.css)
         const count = id === 'archive' || id === 'profile' ? null : counts?.[id];
         const due = id === 'applied' ? counts?.due : 0;
         return (

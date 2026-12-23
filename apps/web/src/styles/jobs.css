@@ -7,18 +7,20 @@
 }
 .masthead-text { display: grid; gap: var(--s2); }
 /* Taller to the touch than its line */
-:is(.masthead-text, .found) .link, .interview-sheet p > a { position: relative; }
-:is(.masthead-text, .found) .link::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
+:is(.masthead-text, .no-ai-note, .found) .link, .interview-sheet p > a { position: relative; }
+:is(.masthead-text, .no-ai-note, .found) .link::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
 /* The search and «Aggiungi» over the order and «Filtri»: beside the title, and beside the line under it */
 .toolbar-row { display: grid; grid-template-columns: minmax(8em, 15em) auto; align-items: center; gap: var(--s2); }
 .search .icon { color: var(--muted); }
 .sort select { width: 100%; }
-/* «Archivio» has nothing to say under its name: its controls in one row */
-.masthead.in-archive { grid-template-columns: minmax(0, 1fr) auto; }
-.in-archive .toolbar-row { grid-template-columns: minmax(8em, 15em) auto auto auto; }
+/* As tall as the menu, the sentence that stands for it in «Candidature» too */
+.sort { block-size: var(--control-h); align-content: center; line-height: 1.25; }
+/* Room for the title and the lines under it, whatever they say: the controls stand at the same place in the four lists */
+@media (min-width: 47.5625em) { .masthead-text { min-block-size: calc(var(--control-h) + var(--s2) + 2lh); align-content: start; } }
 /* Room for two rows: the search beside the title, the order beside the quick filters (viraui-theme.css) */
 @media (min-width: 75em) {
-  .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr) minmax(8em, 17em) auto; column-gap: var(--s2); align-items: center; }
+  .masthead { grid-template-columns: minmax(0, 1fr) minmax(8em, 17em) auto; column-gap: var(--s2); }
+  .masthead-text { min-block-size: calc(var(--control-h) + var(--s2) + 1lh); }
   .toolbar-row { display: contents; }
   .sort { grid-column: 2; }
 }
@@ -111,16 +113,12 @@
 .status-tag.is-attention { background: var(--amber-soft); color: var(--amber-text); }
 .status-tag.is-urgent { background: var(--amber); color: var(--on-amber); }
 .status-tag.is-closed { color: var(--muted); box-shadow: inset 0 0 0 1px var(--control-border); }
-/* How and where the job is done, and the posting's language (#212): fixed tags after the place, the same shape, outlined;
-   their explanation has the cue of every card tooltip, a dotted underline (#248) */
-.card-facts .tip.work-tag {
-  display: inline-block; margin-left: var(--s2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.5;
-  padding: 0 7px; border-radius: var(--radius-sm); border: 1px solid var(--control-border); color: var(--text); white-space: nowrap;
-  text-decoration: underline dotted var(--muted); text-underline-offset: 3px;
-}
-.card-facts > .tip.work-tag:first-child { margin-left: 0; }
-/* A must the posting asks that «Cosa hai» lacks (#265): amber like every warning to look at, not a red «no» */
-.card-facts .tip.work-tag.is-missing { background: var(--amber-soft); color: var(--amber-text); border-color: transparent; }
+/* How and where the job is done, the posting's language (#212) and a must that «Cosa hai» lacks (#265): ViraUI's chips on
+   a row of their own (what is on the chip itself: viraui-theme.css). All that holds them may shrink: the longest is wider
+   than a phone's card, and ends in dots */
+.work-chips { display: flex; flex-wrap: wrap; gap: var(--s1-5); margin: 0; padding: 0; list-style: none; }
+.work-chips > li { display: flex; max-inline-size: 100%; }
+:is(.posting-when, .work-chips, .work-chips > li, .work-chips .tip) { min-inline-size: 0; }
 /* A source that asks for a link back (Adzuna, ClicLavoro Veneto): the same tag with an arrow, underlined on hover; the
    only source still named on the card (#248). Its target reaches past the small tag, about 44px high, without
    making the line taller */
@@ -235,6 +233,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .posting-head { display: grid; gap: var(--s3); min-width: 0; padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
 .posting-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
 .posting-when .card-facts { font-size: var(--fs-md); }
+.posting-when > .work-chips { flex-basis: 100%; order: 1; margin-top: var(--s1); }
 .posting .card-status { margin: 0; }
 .posting > :is(.posting-bar, .posting-body) { grid-column: 1 / -1; min-width: 0; }
 .posting-bar { margin: 0; padding: var(--s2) var(--s5); border-block: 1px solid var(--border); background: inherit; }
@@ -413,7 +412,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .contact-value { font-weight: var(--fw-semibold); word-break: break-all; }
 
 /* "Aggiungi un annuncio": the button in the toolbar, the form below it */
-.add-job-row { margin: 0 0 var(--s3); }
+:is(.add-job-row, .no-ai-note) { margin: 0 0 var(--s3); }
 .add-job {
   display: grid; gap: var(--s3); padding: var(--s4) var(--s5); background: var(--panel);
   border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
@@ -477,9 +476,11 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .cards .card-footer .rate-row:not(:has(.rate-reasons)) { flex-wrap: wrap; column-gap: 0; min-width: 0; }
   .cards .card-footer .rate-row:not(:has(.rate-reasons)) .rate-why { margin-inline-start: var(--s2); }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
-  .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
+  .masthead { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
   .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
-  :is(.masthead, .in-archive) .toolbar-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  /* The bar at the bottom says its name: only read out */
+  .masthead.in-archive > .masthead-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .masthead .toolbar-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .toolbar-row .sort { display: none; }
   .popover-body .sort-field { display: grid; }
 }
