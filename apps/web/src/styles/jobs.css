@@ -178,8 +178,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-followup.is-gone .card-followup-note { flex-basis: 100%; }
 
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
-/* The stars on the buttons' line with their name, «Ti piace?» (#248), at its right; their «Perché?» panel on a line of
-   its own at its end (#161) */
+/* The stars on the buttons' line (#248), at its right; their «Perché?» panel on a line of its own at its end (#161) */
 .card-footer .rate { display: contents; }
 .card-footer .rate-panel { flex-basis: 100%; order: 1; }
 /* The reasons picked shrink to what is left (all of them in the panel, and on hover) */
@@ -220,7 +219,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
   /* Beside the open posting, where the same buttons are in words, they are icons, over the last two lines of the reasons
      while the pointer or the keyboard is on the card: always there for a screen reader, always shown where a finger can
      press them */
-  .cards .card-footer { flex-wrap: nowrap; justify-content: space-between; min-block-size: 40px; }
+  .cards .card-footer { flex-wrap: nowrap; justify-content: space-between; gap: 0; min-block-size: 40px; }
+  .cards .card-actions { flex-wrap: nowrap; }
   @media (hover: hover) and (not (any-pointer: coarse)) {
     .panes .card-last { display: grid; }
     .panes .card-last > * { grid-area: 1 / 1; }
@@ -246,13 +246,16 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .posting-body p { margin: 0; }
 .posting-part-name { display: flex; align-items: center; gap: var(--s2); text-align: start; }
 .posting-part-name > .icon { flex: none; color: var(--muted); }
-/* «Perché?» takes the place of the stars' name, which stays for screen readers: giving them adds no row over the text */
-.posting-bar .rate-row:has(.rate-why) .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* The stars' name, «Ti piace?», for screen readers only: on a card, where it doesn't fit beside the buttons (#326), and
+   where «Perché?» takes its place, so that giving them adds no row over the text */
+:is(.cards, .posting-bar .rate-row:has(.rate-why)) .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Beside the list its buttons stay on top while the rest scrolls under them; «Perché?», among them, leaves it room */
 @media screen and (min-width: 60em) {
   .posting-bar { position: sticky; top: var(--pinned); z-index: 2; }
   .posting-bar .rate-panel { max-block-size: 35dvh; overflow-y: auto; }
 }
+/* With a mouse the stars share the buttons' last row when they fit there: a lower bar over the text (#326) */
+@media screen and (min-width: 60em) and (pointer: fine) { .posting-bar > .card-actions { display: contents; } }
 /* As tall as the screen under the header, and it scrolls on its own, then the page does. In a lower window it is as long as
    it needs and scrolls with the page. --edge: what is drawn around the card (a shadow, a ring) isn't cut */
 @media screen and (min-width: 60em) and (min-height: 35em) {
@@ -460,9 +463,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .cards .card-body { padding: var(--s3) var(--s4) var(--s1); }
   .posting-head { padding: var(--s3) var(--s4); }
   .posting-body { padding: var(--s4); }
-  /* Stars big enough for a finger (#248); their name for screen readers only, so they still share the buttons' row */
+  /* Stars big enough for a finger (#248) */
   .star { width: 44px; height: 44px; }
-  .cards .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .reason-chip { min-height: 40px; }
   /* The source that asks for a link back and when: they wrap rather than run off the card */
   .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
@@ -496,7 +498,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .card-footer .star { width: 44px; height: 44px; }
   .cards .card-footer { flex-wrap: wrap; }
   .card-footer > .card-actions { flex: 1 1 100%; }
-  .card-footer .rate-row { justify-content: flex-start; margin-inline-start: -10px; }
+  .card-footer .rate-row { justify-content: flex-start; }
+  .card-footer .stars { margin-inline-start: -10px; }
 }
 /* Windows' high contrast drops shadows: a line of its own for the open one */
 @media (forced-colors: active) { .panes .card[data-open] { outline: 3px solid CanvasText; } }
