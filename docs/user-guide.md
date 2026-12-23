@@ -7,8 +7,12 @@ the ones you see. «Primi passi» takes a new profile through the setup, one thi
 
 - **Da vedere, Salvati, Candidature, Archivio**: the lists of postings.
 - **Profilo**: who is looking for work, and for what. The name beside it switches to another profile.
+- **The lens** (Ctrl+K): looks in every list at once, by title, company and place.
+- **The icon by the bell**: what Job Radar is doing, and when it searches next. Amber: there is a step for you. Red:
+  something doesn't work.
 - **The bell**: what happened while you were away. «Notifiche sul computer» shows it on the desktop too.
-- **The gear**, for whoever manages Job Radar: Impostazioni and Stato.
+- **The gear**, for whoever manages Job Radar: Impostazioni and Stato. With little room (a phone, a narrow window) and
+  sign-in at home, it is in the menu under your name.
 
 The page updates by itself. On a phone the lists and Profilo are at the bottom of the screen.
 
@@ -109,7 +113,7 @@ manages Job Radar creates the bot first, in Impostazioni → Telegram.
 With [sign-in at home](install.md#several-people-at-home) each person taps their name, types a PIN if they chose
 one, and sees only their own profiles.
 
-- The first person, created on the computer where Job Radar runs, manages it: they have the gear, and add the
+- The first person, created on the computer where Job Radar runs, manages it: they have Impostazioni, and add the
   others in Impostazioni → Persone.
 - Another device asks for the household's password too, once. It stays signed in for 60 days after its last use.
 - Whoever manages Job Radar needs a PIN to enter from another device.

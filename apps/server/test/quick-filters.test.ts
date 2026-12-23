@@ -15,7 +15,7 @@ const facts = (f: Partial<JobFacts>): JobFacts => ({
   pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
 });
 const filters = (f: Partial<Filters> = {}): Filters => ({
-  bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', query: '', hideFluff: true, maxKm: 0, ...f,
+  bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', hideFluff: true, maxKm: 0, ...f,
 });
 const ids = (list: { jobId: string }[]) => list.map((m) => m.jobId).sort();
 /** Every combination of quick filters, none included (both rating ones too, which the buttons never send) */

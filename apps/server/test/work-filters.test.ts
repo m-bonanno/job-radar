@@ -95,7 +95,7 @@ describe('the work filters in the archive', () => {
     const ids = (list: { jobId: string }[]) => list.map((m) => m.jobId);
     const browser = (w: WorkFilters) => {
       const f: Filters = {
-        bucket: 'hidden', sort: 'score', since: null, minScore: 0, track: 'all', place: 'all', query: '', hideFluff: false, maxKm: 0, ...w,
+        bucket: 'hidden', sort: 'score', since: null, minScore: 0, track: 'all', place: 'all', hideFluff: false, maxKm: 0, ...w,
       };
       return ids(filterMatches(all, f).list);
     };

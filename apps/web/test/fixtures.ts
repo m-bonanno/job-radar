@@ -18,5 +18,5 @@ export const match = (m: Partial<Match>): Match => ({
 
 /** The filters of "Da vedere" as a new profile has them; `f` overrides any */
 export const filters = (f: Partial<Filters> = {}): Filters => ({
-  bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', query: '', hideFluff: true, maxKm: 0, ...f,
+  bucket: 'inbox', sort: 'score', since: null, minScore: 50, track: 'all', place: 'all', hideFluff: true, maxKm: 0, ...f,
 });

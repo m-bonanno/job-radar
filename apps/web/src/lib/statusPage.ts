@@ -36,7 +36,7 @@ const AI_TEXT: Record<Exclude<AiState, 'setup'>, StatusLine> = {
 };
 
 /**
- * The AI's line in «Stato», the same rule as the strip's (aiState); none when it is said above: a problem, a step to
+ * The AI's line in «Stato», the same rule as the status icon's (aiState); none when it is said above: a problem, a step to
  * take, or «Adesso» with the postings it is on or that wait for it (`now`)
  */
 export function aiLine(state: AiState, problems: readonly StatusProblem[], now: readonly ActivityLine[]): StatusLine | null {

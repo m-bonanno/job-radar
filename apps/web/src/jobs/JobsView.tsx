@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer,
 import { createPortal } from 'react-dom';
 import { Button, Dialog, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
-import { DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
+import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
 import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { INBOX_DAYS } from '../lib/constants.ts';
@@ -26,7 +26,7 @@ import { hasUnsaved } from '../lib/dirty.ts';
 import { addressNeeds, chosenPosting, heldPosting, losesUnsaved, openPosting, type Drawn } from '../lib/openPosting.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useLastInputKeyboard } from '../hooks/useLastInputKeyboard.ts';
-import { archiveFromHash, jobFromHash, listHash, listLabel, pageOf, postingHash, type JobList } from '../lib/nav.ts';
+import { ARCHIVE_LABEL, archiveFromHash, jobFromHash, listHash, listLabel, pageOf, postingHash, type JobList } from '../lib/nav.ts';
 import type { Go } from '../lib/sections.ts';
 
 /**
@@ -81,7 +81,6 @@ export function JobsView(props: {
   const archive = archiveSeen.current;
   // The open posting is beside the list
   const wide = useBreakpoints('medium');
-  const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ToolbarFilters>(DEFAULT_FILTERS);
   // «Punteggio» means nothing without an AI: the nearest first with a home, else the newest (another order chosen stays)
   const sort = sortFor(filters.sort, noAi, Boolean(profile.home));
@@ -204,7 +203,7 @@ export function JobsView(props: {
     inArchive
       ? {
         bucket: archive, sort, track: filters.track, place: filters.place, maxKm: filters.maxKm, mode: filters.mode,
-        country: filters.country, lang: filters.lang, query, quick,
+        country: filters.country, lang: filters.lang, quick,
       }
       : null,
     props.listVersion,
@@ -252,10 +251,10 @@ export function JobsView(props: {
   const holdDue = useCallback((jobId: string) => setHeldDue((s) => (s.has(jobId) ? s : new Set(s).add(jobId))), []);
   const ownFilters = useMemo<Filters | null>(
     () => (inArchive ? null : {
-      bucket: current, query, since, ...filters, place, sort, noAi, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
+      bucket: current, since, ...filters, place, sort, noAi, sentOnly: sentOnly && current === 'inbox', quick, keep: kept, now,
       followUpDays, heldDue, minNet: profile.minNetMonthly,
     }),
-    [inArchive, current, query, since, filters, place, sort, noAi, sentOnly, quick, kept, now, followUpDays, heldDue, profile.minNetMonthly],
+    [inArchive, current, since, filters, place, sort, noAi, sentOnly, quick, kept, now, followUpDays, heldDue, profile.minNetMonthly],
   );
   const own = useMemo(() => ownFilters && filterMatches(matches, ownFilters), [matches, ownFilters]);
   // What each quick filter would leave in the list
@@ -268,7 +267,7 @@ export function JobsView(props: {
   const { list, pending, fresh } = own ?? { list: archivedList, pending: [], fresh: 0 };
   // «Da vedere» before anything is searched or narrowed: its title and the line under it stay still while the list below
   // changes. The title counts as the header does, without what only stays because it was opened in this visit
-  const whole = useMemo<Filters>(() => ({ bucket: 'inbox', query: '', since: null, ...unnarrowed(filters), noAi, now }), [filters, noAi, now]);
+  const whole = useMemo<Filters>(() => ({ bucket: 'inbox', since: null, ...unnarrowed(filters), noAi, now }), [filters, noAi, now]);
   const toSee = useMemo(() => filterMatches(matches, whole).list.length, [matches, whole]);
   const all = useMemo(() => filterMatches(matches, { ...whole, keep: kept }), [matches, whole, kept]);
   const sentLeft = useMemo(
@@ -490,17 +489,16 @@ export function JobsView(props: {
     if (el.matches('textarea, select, input:not([type=radio], [type=checkbox])')) return;
     (section.current?.querySelector<HTMLElement>('.card-title-btn[aria-current]') ?? heading.current)?.focus();
   };
-  const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
+  const narrowed = active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
     || quick.length > 0 || (sentOnly && current === 'inbox');
   // The buttons that change the filters from the text go away with what they said: the focus goes to the title
   const refilter = (change: (f: ToolbarFilters) => ToolbarFilters) => {
     setFilters(change);
     heading.current?.focus();
   };
-  // «Togli i filtri»: takes off what narrowed the list (the words, the quick filters, «Su Telegram» and the toolbar's
+  // «Togli i filtri»: takes off what narrowed the list (the quick filters, «Su Telegram» and the toolbar's
   // narrowing ones), not the minimum score or the doubtful postings (unnarrowed, #248)
   const clearFilters = () => {
-    setQuery('');
     setSentOnly(false);
     setQuick([]);
     refilter(unnarrowed);
@@ -573,7 +571,7 @@ export function JobsView(props: {
           {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
         </div>
         <JobsToolbar
-          view={view} query={query} onQuery={setQuery}
+          view={view}
           filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
           profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}
           quick={quick} quickCounts={chipCounts} onQuick={setQuick}
@@ -596,12 +594,7 @@ export function JobsView(props: {
         <Segmented label="Archivio" className="sub wrap" value={archive} onChange={(list) => props.onLeave(() => {
           window.history.replaceState(step(), '', listHash(view, null, list));
           redraw();
-        })} options={[
-          { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
-          { id: 'expired', label: `Scaduti${counted(archived.counts?.expired)}` },
-          { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counted(archived.counts?.old)}` },
-          { id: 'filtered', label: `Esclusi dal profilo${counted(archived.counts?.filtered)}` },
-        ]} />
+        })} options={ARCHIVE_BUCKETS.map((id) => ({ id, label: `${ARCHIVE_LABEL[id]}${counted(archived.counts?.[id])}` }))} />
       )}
 
       {/* The title counts the whole list: this, what the filters chosen here leave. Always in the page, so screen readers
@@ -692,10 +685,15 @@ export function JobsView(props: {
             if (document.activeElement?.matches('[role=dialog]')) title.current?.focus({ preventScroll: true });
             return;
           }
+          const closed = last.current?.jobId;
           last.current = undefined;
           redraw();
           // shortcut: ViraUI's sheet can't be told where the focus goes when what opened it has left: drop this once it can
-          window.setTimeout(mendFocus, 50);
+          window.setTimeout(() => {
+            // Opened by the header's search (#336), whose results are gone too: to its card
+            if (focusLost(document.activeElement, document.body)) restored.current ??= closed ?? null;
+            mendFocus();
+          }, 50);
         }}>
           <Dialog.Sheet showHandle={false} maxContentWidth="none" title={(
             <Text size="s" tone="muted">{shownId !== null && ids.includes(shownId) ? `Annuncio ${ids.indexOf(shownId) + 1} di ${ids.length}` : 'Annuncio'}</Text>

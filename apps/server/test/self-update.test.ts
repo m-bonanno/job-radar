@@ -47,7 +47,7 @@ describe('«Aggiorna ora» in the desktop app', () => {
     assert.equal(status.how, 'app');
     assert.equal(status.howUrl, RELEASES_URL);
     assert.equal(status.install, null);
-    assert.equal(howText('app'), 'Per aggiornare basta un clic: in alto «Nuova versione» (la freccia in cerchio), poi «Aggiorna ora».');
+    assert.equal(howText('app'), 'Per aggiornare basta un clic: «Nuova versione», in alto o nell\'icona di stato accanto alla campanella, poi «Aggiorna ora».');
   });
 
   it('asks the shell once, on a line of its own, and the page hears it was asked', async () => {

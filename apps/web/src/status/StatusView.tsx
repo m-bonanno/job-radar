@@ -17,7 +17,7 @@ import { OpenFolder } from '../settings/DesktopApp.tsx';
 import { PlaceCheck } from './PlaceCheck.tsx';
 import { Updates } from './Updates.tsx';
 
-// «Stato»: the strip under the header says the most important thing in one line; this page says all of it.
+// «Stato»: the status icon in the header is about the most important thing, and its panel says what is going on; this page says all of it.
 // What is wrong and what is still to do (each with the way to where it is done), then what is happening now (live), the
 // sources, what happened today and this week, the AI, Telegram, the copies, whether this is the newest Job Radar and
 // the free limits; at the end the «Posizione sbagliata?» reports with the numbers for whoever reports problems

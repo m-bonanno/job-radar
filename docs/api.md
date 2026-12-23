@@ -192,7 +192,7 @@ Every path outside `/api/` serves the built web UI (`apps/web/dist`), falling ba
 `GET /api/events` is a Server-Sent Events stream: the page opens one `EventSource` for its whole life
 (`apps/web/src/hooks/useLiveData.ts`) and listens with `onServerEvent()`; the server sends with `broadcast()`
 (`apps/server/src/events.ts`). Each event's name and data are `ServerEvents` in `shared/api.ts`. A new connection
-first gets an `activity` event, so the strip under the header is right before anything changes. With
+first gets an `activity` event, so the status icon in the header is right before anything changes. With
 `AUTH_MODE=household` an event about a profile (`match`, `jobs` with an id, `taste`, `profile`) goes only to the
 pages of the people who see that profile, checked at each event; `activity` and `status` go to everyone (they
 carry no names), and the stream closes once its session has ended.
@@ -203,7 +203,7 @@ carry no names), and the stream closes once its session has ended.
 |---|---|---|
 | `match` | `Match \| null` | One job of a profile changed (null: it is gone) |
 | `jobs` | `{ profileId?: string }` | New or changed jobs: the list is loaded again, for this profile only, or for any without an id |
-| `activity` | `Activity` | The background work, for the strip under the header; also the first message on a new connection |
+| `activity` | `Activity` | The background work, for the status icon in the header; also the first message on a new connection |
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
 | `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again |
 | `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |

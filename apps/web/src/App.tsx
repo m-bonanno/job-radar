@@ -1,7 +1,7 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@viraui/react';
+import { Button, Stack } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
@@ -18,7 +18,8 @@ import { UpdatesButton } from './status/UpdatesButton.tsx';
 import { NotificationsBell } from './components/NotificationsBell.tsx';
 import { useSystemNotifications } from './hooks/useSystemNotifications.ts';
 import type { NotificationGo } from './lib/notifications.ts';
-import { ActivityStrip } from './components/ActivityStrip.tsx';
+import { SearchBox } from './components/SearchBox.tsx';
+import { StatusButton } from './components/StatusButton.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
 import type { Person } from './api.ts';
@@ -28,7 +29,7 @@ import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { focusPage, revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import {
-  archiveFromHash, formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash,
+  archiveFromHash, formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, statusTarget, statusTargetName, subjectFromHash, subjectHash,
   TAB_LABEL, tabFromHash, troubleOf, type JobList, type Tab,
 } from './lib/nav.ts';
 import { inboxCount, tabCounts } from './lib/matches.ts';
@@ -67,7 +68,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const tab: Tab = !manage && isManage(shownTab) ? 'jobs' : shownTab;
   const [creating, setCreating] = useState(false);
   // The guide «Primi passi» after a new profile, in place of the jobs, and the screen it is on (also opened from the
-  // box above the jobs, and from the strip for the AI to install)
+  // box above the jobs, and from the status panel for the AI to install)
   const [guide, setGuide] = useState<{ profileId: string; step: FirstStepId }>();
   const {
     profiles, profileId, setProfileId: loadProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
@@ -112,7 +113,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     if (t === tab) show();
     else whenSaved(show, ask);
   };
-  // A page of the header (or of the strip under it), never the new profile's form
+  // A page of the header, never the new profile's form
   const open = (t: Tab) => setTab(t, () => setCreating(false));
   const showList = (l: JobList) => {
     setCreating(false);
@@ -252,11 +253,11 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const ai = status ? aiState(activity?.queue.phase, healthy, setup) : 'ready';
   // The required steps the box above the jobs still shows: the header doesn't say them again (one alarm for one problem)
   const inBox = openRequired(setupSteps);
-  // The mark on the gear: a step (the AI to install, every source off). Problems ring the bell (#262), a newer version
-  // has its own button (#261)
+  // The status icon is amber for a step (the AI to install, every source off). Problems that last ring the bell (#262),
+  // a newer version has its own button (#261)
   const trouble = troubleOf({ ai, sourcesOn: status?.sources.some((s) => s.enabled) ?? true, screenshot: SHOT.static, inBox });
-  // The strip opens what its line is about (lib/nav.ts): the AI to install where the box asks for it, the guide's
-  // screen; the sources in Impostazioni; anything else in Stato
+  // A step in the status panel opens where it is taken (lib/nav.ts): the AI to install where the box asks for it, the
+  // guide's screen; the sources in Impostazioni
   const aiInGuide = inBox.includes('model');
   const openGuide = (step: FirstStepId) => {
     // It takes the place of the list even when that is on screen, maybe with a letter being written
@@ -265,8 +266,8 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       setGuide({ profileId: profile.id, step });
     }, ask);
   };
-  const openFromStrip = (line: ActivityLine['id']) => {
-    const target = stripTarget(line, aiInGuide);
+  const openStep = (line: ActivityLine['id']) => {
+    const target = statusTarget(line, aiInGuide);
     if ('guide' in target) openGuide(target.guide);
     else if (target.section) go(target.tab, target.section);
     else open(target.tab);
@@ -283,6 +284,28 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       showList(to.view);
     }, ask);
     else openList(to.view);
+  };
+  // A posting found by the header's search. The address does it all (onHash, and JobsView for one its list doesn't show),
+  // unsaved edits asked about included
+  const openFound = (hash: string) => {
+    const show = () => {
+      const here = window.location.hash;
+      if (hash === here) {
+        // Open already; one that opened by itself beside the list may not be, in a window made narrower since
+        if (!(window.history.state as { auto?: boolean } | null)?.auto) return;
+        window.history.replaceState(null, '', listHash(listFromHash(here), null, archiveFromHash(here)));
+      }
+      // Where this page was left, for «Indietro»; the new one from its top
+      window.history.replaceState({ ...window.history.state, top: pageScroller().scrollTop }, '');
+      window.location.hash = hash;
+      window.history.replaceState({ top: 0 }, '');
+    };
+    // The guide is in that list's place
+    if (guide && listFromHash(hash) === 'inbox') whenSaved(() => {
+      setGuide(undefined);
+      show();
+    }, ask);
+    else show();
   };
   // «Mostra di nuovo i primi passi», at the bottom of every page while the box's optional steps are hidden
   const showSteps = () => {
@@ -327,34 +350,37 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       <Button className="skip" onClick={focusPage}>{onList ? "Salta all'elenco" : 'Salta al contenuto'}</Button>
       {/* In the desktop app the header is the window's title bar: it moves the window, apart from its controls */}
       <header className="topbar" data-tauri-drag-region="">
-       <div className="topbar-inner" data-tauri-drag-region="deep">
-        <div className="brand">
+       <Stack direction="row" vAlign="center" columnGap="m" maxWidth="var(--content-w)" className="topbar-inner" data-tauri-drag-region="deep">
+        <Stack direction="row" vAlign="center" columnGap="s" className="brand">
           <img className="logo" src="/icon.svg" alt="" />
           <h1>Job Radar</h1>
-        </div>
+        </Stack>
         <MainNav current={creating || isManage(tab) ? null : tab === 'jobs' ? list : 'profile'} counts={counts}
           onOpen={(page) => (page === 'profile' ? open('profile') : openList(page))} />
         {/* What is known last comes first, so the others don't move when it arrives */}
-        <div className="tools">
+        <Stack direction="row" vAlign="center" columnGap="xs" minWidth="0" className="tools">
           {/* A newer Job Radar is out, for whoever manages it, with or without a profile (#261) */}
           {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
+          {profile && <SearchBox profileId={profile.id} matches={matches} ready={matchesFor === profile.id} now={now} onOpen={openFound} />}
           {namesProfile && <ProfileMenu profiles={profiles!} profileId={profileId} onPick={setProfileId} onNew={newProfile} />}
+          {!SHOT.static && (
+            <StatusButton activity={activity} live={live} setup={setup} trouble={trouble} status={status} now={now} open={manage ? {
+              step: openStep, stepName: (line) => statusTargetName(statusTarget(line, aiInGuide)), status: () => open('status'),
+            } : undefined} />
+          )}
           {/* What happened while away (#262): each person's own, the problems for whoever manages Job Radar */}
           {!SHOT.static && (
             <NotificationsBell list={notifications} profiles={profiles ?? []} manage={manage} onRead={readNotifications} onGo={goFromBell} system={system} />
           )}
-          {manage && <ManageLink current={isManage(tab)} trouble={trouble} onOpen={() => openSubject()} />}
+          {manage && <ManageLink current={isManage(tab)} inMenu={Boolean(person)} onOpen={() => openSubject()} />}
           {person && onPerson && onSignOut && (
             <AccountMenu person={person} thisComputer={thisComputer} onPerson={onPerson} onSignOut={onSignOut}
+              onManage={manage ? () => openSubject() : undefined}
               onNewProfile={profile && !namesProfile ? newProfile : undefined} />
           )}
-        </div>
-       </div>
+        </Stack>
+       </Stack>
        <WindowControls />
-       {!SHOT.static && (
-         <ActivityStrip activity={activity} live={live} setup={setup} manage={manage} onOpen={manage ? openFromStrip : undefined}
-           openName={(line) => stripTargetName(stripTarget(line, aiInGuide))} />
-       )}
       </header>
 
       {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (shell.css) */}
@@ -367,7 +393,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           <Button variant="secondary" onClick={() => void reload()} disabled={loading}>Riprova</Button>
         </div>
       ) : offline && profiles ? (
-        // The strip's words, and what to check if it lasts
+        // The status panel's words, and what to check if it lasts
         <div className="banner info" role="status">
           <span>{OFFLINE_TEXT}. Se dura, controlla che il computer di Job Radar sia acceso.</span>
         </div>

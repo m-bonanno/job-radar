@@ -1,6 +1,6 @@
 import {
   ANY_WORK, APP_STAGE_LABEL, companyParts, daysSince, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith,
-  SCORE_GREAT, SCORE_LABEL, searchText, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
+  SCORE_GREAT, SCORE_LABEL, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
@@ -312,7 +312,6 @@ export interface Filters extends Partial<WorkFilters> {
   minNet?: number;
   track: string;
   place: string;
-  query: string;
   hideFluff: boolean;
   /** Max distance from home in km, 0 = any (jobs with no known distance always pass) */
   maxKm: number;
@@ -355,7 +354,6 @@ export interface Filtered {
 
 /** Apply every filter in one pass, counting what the score and trust filters hide */
 export function filterMatches(matches: Match[], f: Filters): Filtered {
-  const q = f.query.trim().toLowerCase();
   const inbox = f.bucket === 'inbox';
   const list: Match[] = [];
   const pending: Match[] = [];
@@ -371,15 +369,14 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
     if (f.place !== 'all' && placeOf(m) !== f.place) continue;
     if (f.maxKm > 0 && m.distanceKm !== null && m.distanceKm > f.maxKm) continue;
     if (!passesWork(m, work)) continue;
-    if (q && !searchText(m).includes(q)) continue;
     if (f.sentOnly && !m.notifiedAt) continue;
     if (f.quick && !passesQuick(m, f.quick)) continue;
     // Not scored yet: after the list, folded (no score or trust to filter on), unless the profile has no AI to
     // score it. A posting opened in this visit stays: scored while its details are being read, it doesn't vanish
-    // with them. One sent to Telegram is always found with the search or «Su Telegram», even if a later
-    // rescore put it under the filters (otherwise the filters apply to it like to any other)
+    // with them. One sent to Telegram is always found with «Su Telegram», even if a later rescore put it
+    // under the filters (otherwise the filters apply to it like to any other)
     if (inbox && m.status === 'pending' && !f.noAi) pending.push(m);
-    else if (f.keep?.has(m.jobId) || (m.notifiedAt && (f.sentOnly || q))) list.push(m);
+    else if (f.keep?.has(m.jobId) || (m.notifiedAt && f.sentOnly)) list.push(m);
     else {
       const low = inbox && m.status === 'scored' && (m.score ?? 0) < f.minScore;
       const fluff = inbox && f.hideFluff && m.trust !== null && m.trust < TRUST_MIN;
@@ -500,7 +497,7 @@ export function summarize(
  * those of a profile with no AI to score them)
  */
 export const inboxCount = (matches: Match[], noAi: boolean, now = Date.now()): number =>
-  filterMatches(matches, { bucket: 'inbox', query: '', since: null, ...DEFAULT_FILTERS, now, noAi }).list.length;
+  filterMatches(matches, { bucket: 'inbox', since: null, ...DEFAULT_FILTERS, now, noAi }).list.length;
 
 /** The plain totals of Salvati and Candidature in the header, and the applications waiting for a follow-up */
 export function tabCounts(matches: Match[], followUpDays: number, now = Date.now()): { saved: number; applied: number; due: number } {

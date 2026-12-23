@@ -5,6 +5,7 @@
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
 import type { ArchiveBucket } from '../../../../shared/types.ts';
+import { INBOX_DAYS } from './constants.ts';
 import { SETUP_TITLE, type StepId } from './onboarding.ts';
 import { profileHash, profileTabFromHash } from './profileTabs.ts';
 
@@ -40,6 +41,9 @@ const listOf = (list: JobList) => LISTS.find((l) => l.id === list)!;
 export const listLabel = (list: JobList): string => listOf(list).label;
 /** The archive's own lists, in its address */
 const ARCHIVE_PART: Record<ArchiveBucket, string> = { hidden: 'nascosti', expired: 'scaduti', old: 'vecchi', filtered: 'esclusi' };
+export const ARCHIVE_LABEL: Record<ArchiveBucket, string> = {
+  hidden: 'Nascosti da te', expired: 'Scaduti', old: `Più vecchi di ${INBOX_DAYS} giorni`, filtered: 'Esclusi dal profilo',
+};
 /** The address of a list (with which of the archive's), and of a posting open in it ("#annunci/freehire%3Aabc", "#archivio/scaduti/…") */
 export const listHash = (list: JobList, jobId?: string | null, archive?: ArchiveBucket): string =>
   [listOf(list).hash, list === 'archive' && archive && ARCHIVE_PART[archive], jobId && encodeURIComponent(jobId)].filter(Boolean).join('/');
@@ -84,9 +88,9 @@ export const formOf = (hash: string): string => (tabFromHash(hash) === 'profile'
 export const isManage = (tab: Tab): tab is ManageTab => tab === 'settings' || tab === 'status';
 
 /**
- * Why the gear shows a mark: a step still to take, the AI to install or every source switched off (nothing is
- * searched). The index of Impostazioni says it on its line (lib/managePage.ts). Problems are told by the bell beside
- * the gear (#262), and a newer Job Radar by «Nuova versione» (#261).
+ * Why the status icon is amber: a step still to take, the AI to install or every source switched off (nothing is
+ * searched). The index of Impostazioni says it on its line too (lib/managePage.ts). Problems that last ring the bell
+ * (#262), and a newer Job Radar has «Nuova versione» (#261).
  * Never in the demo's screenshot view, which has no AI server. One alarm for one problem (#248): not for the AI to
  * install while «Primi passi» shows its step still open, nor for the sources while it shows theirs (`inBox`: the ids
  * of the required steps still open in the box above the jobs).
@@ -97,18 +101,17 @@ export function troubleOf(s: { ai: AiState; sourcesOn: boolean; screenshot?: boo
   if (s.ai === 'setup' && !s.inBox?.includes('model')) return 'setup';
   return !s.sourcesOn && !s.inBox?.includes('source') ? 'nosource' : null;
 }
-export const TROUBLE_TEXT: Record<Trouble, string> = { setup: 'AI da installare', nosource: 'Nessuna fonte accesa' };
 
 /**
- * Where a click on the strip under the header goes (whoever manages Job Radar): the AI to install where «Primi
+ * Where a line of the status panel leads (whoever manages Job Radar): the AI to install where «Primi
  * passi» asks for it too, its screen of the guide, while the box shows that step (`aiInGuide`), else Impostazioni →
  * «Modello AI»; no source on, Impostazioni → «Fonti», where every source has its switch; anything else, Stato
  */
-export type StripTarget = { guide: 'model' } | { tab: ManageTab; section?: 'modello' | 'fonti' };
-export function stripTarget(line: ActivityLine['id'], aiInGuide: boolean): StripTarget {
+export type StatusTarget = { guide: 'model' } | { tab: ManageTab; section?: 'modello' | 'fonti' };
+export function statusTarget(line: ActivityLine['id'], aiInGuide: boolean): StatusTarget {
   if (line === 'setup') return aiInGuide ? { guide: 'model' } : { tab: 'settings', section: 'modello' };
   if (line === 'nosource') return { tab: 'settings', section: 'fonti' };
   return { tab: 'status' };
 }
-/** Its name for screen readers: "…, apri Primi passi" */
-export const stripTargetName = (t: StripTarget): string => ('guide' in t ? SETUP_TITLE : TAB_LABEL[t.tab]);
+/** Its name on the button: «Apri Primi passi» */
+export const statusTargetName = (t: StatusTarget): string => ('guide' in t ? SETUP_TITLE : TAB_LABEL[t.tab]);

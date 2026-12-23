@@ -6,8 +6,9 @@ import { describe, it } from 'node:test';
 // (tokens.css: amber is what needs you, black (white in the dark) what is selected, red only «Sospetto» and errors) and
 // one title for the cards of every page; one shape for the counts, the tags and the pills (#167)
 
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const css = ['app', 'shell', 'jobs', 'profile', 'manage', 'start']
-  .map((sheet) => readFileSync(new URL(`../src/styles/${sheet}.css`, import.meta.url), 'utf8')).join('\n');
+  .map((sheet) => read(`../src/styles/${sheet}.css`)).join('\n');
 
 /** The declarations of the first rule with exactly this selector */
 function rule(selector: string): string {
@@ -44,12 +45,12 @@ describe('the status tags of a card (#248)', () => {
 
 describe('amber', () => {
   it('marks no work in progress', () => {
-    assert.doesNotMatch(rule('.tone-busy .activity-dot'), /amber/);
+    assert.ok(!css.includes('.status-icon.is-busy'), 'the header\'s own colour');
     assert.doesNotMatch(rule('.now.tone-busy .dot'), /amber/);
   });
 
   it('marks a step still to take and a follow-up due', () => {
-    assert.match(rule('.tone-setup .activity-dot'), /var\(--amber\)/);
+    assert.match(rule('.status-icon.is-todo'), /var\(--amber-text\)/);
     assert.match(rule('.due-dot'), /var\(--amber\)/);
   });
 });
@@ -91,7 +92,7 @@ describe('the small parts every page repeats (#167)', () => {
     assert.doesNotMatch(css, /\b(880|60)px/);
   });
 
-  it('show a lost connection as information, not in an error\'s red, in the strip\'s words', () => {
+  it('show a lost connection as information, not in an error\'s red, in the status panel\'s words', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
     assert.match(app, /<div className="banner info" role="status">\s*<span>\{OFFLINE_TEXT\}\. Se dura/);
   });
@@ -146,7 +147,7 @@ describe('a finger on a touch screen (#248)', () => {
 
   it('keeps the pages in a bar at the bottom of a phone\'s screen, with what sits at the bottom above it', () => {
     assert.match(css, /html:not\(\[data-desktop\]\) \{ --bottom-bar: calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
-    assert.match(css, /html:not\(\[data-desktop\]\) \.nav \{\s*position: fixed;/);
+    assert.match(read('../src/styles/viraui-theme.css'), /html:not\(\[data-desktop\]\) \.nav \{\s*position: fixed;/);
     for (const part of ['.toast', '.savebar', '.tip-bubble']) {
       assert.match(css, new RegExp(`html:not\\(\\[data-desktop\\]\\) \\${part} \\{ bottom: calc\\(var\\(--s\\d\\) \\+ var\\(--bottom-bar\\)\\); \\}`), part);
     }
@@ -163,19 +164,13 @@ describe('the desktop app\'s window (#163)', () => {
   });
 
   it('pins the index of Impostazioni under what is pinned over the page, nothing in the window', () => {
-    assert.match(rule(':root'), /--pinned: calc\(var\(--header-h\) \+ var\(--strip-h\) \+ 1px\)/);
+    assert.match(rule(':root'), /--pinned: calc\(var\(--header-h\) \+ 1px\)/);
     assert.match(rule('html[data-desktop]'), /--pinned: 0px/);
     assert.match(rule('.manage-index'), /top: calc\(var\(--pinned\) \+ var\(--s4\)\)/);
-    assert.equal(css.match(/var\(--header-h\) \+ var\(--strip-h\)/g)?.length, 1, 'the header\'s height counted once, in --pinned');
-  });
-
-  it('gives the strip under the title bar a surface of its own', () => {
-    assert.match(rule('html[data-desktop] .activity'), /background:/);
   });
 });
 
 describe('ViraUI beside the app\'s CSS (#289)', () => {
-  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
   it('finds the order of the layers set before its own CSS: the app over its reset, under its components, the theme last', () => {
     const first = read('../src/main.tsx').match(/^import .*$/m)?.[0];

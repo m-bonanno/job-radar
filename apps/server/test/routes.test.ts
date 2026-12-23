@@ -76,6 +76,22 @@ describe('the API', () => {
     assert.equal((await call('GET', '/api/matches/archive?profile=nobody&bucket=old')).statusCode, 404);
   });
 
+  it('searches the archive of the profile asked for alone, by title, company and place, never by the text (#336)', async () => {
+    const [one, two] = await Promise.all(['Uno', 'Due'].map(async (name) =>
+      (await call('POST', '/api/profiles', { name: `Prova ${name}`, town: 'Rho', queries: ['magazziniere'] })).json<Profile>().id)) as [string, string];
+    for (const [id, owner] of [['uno', one], ['due', two]] as const) {
+      createMatch(upsertJob({
+        source: 'freehire', sourceId: id, title: 'Magazziniere/a', company: `Ditta ${id}`, location: 'Rho (MI)', url: `https://example.com/${id}`,
+        description: 'Serve il patentino del muletto.',
+      }).row.id, owner, 'magazziniere', { kind: 'keyword', value: 'magazzin' });
+    }
+    const found = async (q: string) => (await call('GET', `/api/matches/archive?profile=${one}&bucket=filtered&q=${q}&limit=8`)).json<ArchivePage>();
+    const page = await found('magazziniere');
+    assert.deepEqual([page.total, ...page.matches.map((m) => m.jobId)], [1, 'freehire:uno']);
+    assert.equal((await found('muletto')).total, 0);
+    for (const id of [one, two]) await call('DELETE', `/api/profiles/${id}`);
+  });
+
   it('saves a job, and refuses a state it doesn\'t know or a job it doesn\'t have', async () => {
     const r = await call('PATCH', `/api/matches/${profile.id}/freehire:a`, { userState: 'saved' });
     assert.equal(r.statusCode, 200);

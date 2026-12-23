@@ -298,7 +298,7 @@ const OPEN_ROUTES = new Set([
 /**
  * Only admins: Impostazioni (settings, models, the employers' refresh, the household's key of the AI on the
  * internet and who may use it), searching the sources now, checking for a new version and updating the desktop app, «Persone» and
- * whose a profile is, Stato's distances and «Posizione sbagliata?» reports. Stato's page is hidden from the others, but its data drives the strip under the header.
+ * whose a profile is, Stato's distances and «Posizione sbagliata?» reports. Stato's page is hidden from the others, but its data drives the status icon in the header.
  * Keyed as in ApiRoutes (shared/api.ts): the method and the route's pattern.
  */
 export const ADMIN_ROUTES: ReadonlySet<string> = new Set([

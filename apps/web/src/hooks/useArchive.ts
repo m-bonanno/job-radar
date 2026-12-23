@@ -14,7 +14,6 @@ export interface ArchiveFilters extends WorkFilters {
   track: string;
   place: string;
   maxKm: number;
-  query: string;
   quick: readonly QuickFilter[];
 }
 
@@ -53,7 +52,7 @@ export function useArchive(
   // A zone that isn't in this list (anymore) no longer filters anything, as in the other lists
   const known = pages && filters && pages.bucket === filters.bucket ? pages.places : null;
   const place = filters && known && filters.place !== 'all' && !known.some(([p]) => p === filters.place) ? 'all' : (filters?.place ?? 'all');
-  const query = filters && { ...filters, place };
+  const query = filters && { ...filters, place, query: '' }; // the words are the header's search (useSearch.ts)
   const key = query && JSON.stringify(query);
 
   useEffect(() => {
@@ -61,21 +60,17 @@ export function useArchive(
     const gen = ++generation.current;
     const prev = latest.current;
     const same = prev?.key === key;
-    // New words in the search box: wait for a pause in the typing. The same filters: the pages on screen again.
-    const delay = prev && prev.bucket === query.bucket && !same ? 300 : 0;
+    // The same filters: the pages on screen again
     const limit = same ? Math.max(ARCHIVE_PAGE, stillIn(prev).length) : ARCHIVE_PAGE;
-    const timer = window.setTimeout(() => {
-      api.archive(profileId, { ...query, offset: 0, limit })
-        .then((page) => {
-          if (gen !== generation.current) return;
-          setFailed(false);
-          setPages((p) => ({ ...page, bucket: query.bucket, key, matches: same && p ? reuse(p.matches, page.matches) : page.matches }));
-        })
-        .catch(() => {
-          if (gen === generation.current) setFailed(true);
-        });
-    }, delay);
-    return () => window.clearTimeout(timer);
+    api.archive(profileId, { ...query, offset: 0, limit })
+      .then((page) => {
+        if (gen !== generation.current) return;
+        setFailed(false);
+        setPages((p) => ({ ...page, bucket: query.bucket, key, matches: same && p ? reuse(p.matches, page.matches) : page.matches }));
+      })
+      .catch(() => {
+        if (gen === generation.current) setFailed(true);
+      });
   }, [profileId, key, listVersion, retries]); // `key` stands for `query`
 
   // Changes to single jobs: replaced in place; the counts are asked again a moment later (once for a burst)

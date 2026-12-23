@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
 import { describe, it } from 'node:test';
-import { load } from 'cheerio';
 import { focusLost, focusTarget, nextInList, pageTitle } from '../src/lib/a11y.ts';
-import { activityLine } from '../../../shared/activity.ts';
-import type { Activity } from '../../../shared/types.ts';
 
-// Accessibility of the web UI: its pure helpers, and the activity strip rendered to HTML (tsx-loader.ts)
-register('./tsx-loader.ts', import.meta.url);
+// Accessibility of the web UI: its pure helpers
 
 describe('focus after a chip, a suggestion or a CV removed itself (#166)', () => {
   // A stand-in for the part of the page: the elements marked data-term, as the browser would list them
@@ -61,34 +56,5 @@ describe('focus after a card leaves the list', () => {
 describe('page title', () => {
   it('names the section first', () => {
     assert.equal(pageTitle('Profilo'), 'Profilo · Job Radar');
-  });
-});
-
-describe('activity strip', () => {
-  const activity: Activity = {
-    at: 0, waiting: [], searching: [], nextSearchAt: null, companies: null, transit: null,
-    queue: { phase: 'working', startedAt: '2026-12-02T10:00:00.000Z', done: 142, total: 380, ready: 238, etaMs: null },
-  };
-  const line = activityLine(activity, true, {}, (iso) => iso.slice(11, 16))!;
-
-  /** The button's accessible name from its content, without what aria-hidden or the CSS at this width hides */
-  async function stripName(hiddenByCss: string): Promise<{ name: string; ariaLabel: string | undefined }> {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const path = new URL('../src/components/ActivityStrip.tsx', import.meta.url).href;
-    const { ActivityStrip } = await import(path) as { ActivityStrip: (p: { activity: Activity; live: boolean; onOpen: () => void }) => null };
-    const $ = load(renderToStaticMarkup(createElement(ActivityStrip, { activity, live: true, onOpen: () => undefined })));
-    const button = $('button');
-    button.find('[aria-hidden="true"]').remove();
-    button.find(hiddenByCss).remove();
-    return { name: button.text(), ariaLabel: button.attr('aria-label') };
-  }
-
-  it('is named by the words on screen, so a voice command that says them reaches it (WCAG 2.5.3)', async () => {
-    const desktop = await stripName('.short');
-    assert.equal(desktop.ariaLabel, undefined);
-    assert.equal(desktop.name, `${line.text}, apri Stato`);
-    // Phones show the short line (shell.css, under 32.5em)
-    assert.equal((await stripName('.long')).name, `${line.short}, apri Stato`);
   });
 });

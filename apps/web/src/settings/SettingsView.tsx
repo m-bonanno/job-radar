@@ -180,7 +180,7 @@ const aziende = (n: number) => (n === 1 ? '1 azienda' : `${n} aziende`);
 
 /**
  * The companies found before the Brave Search key was set were never searched on the web: look them up
- * again, for the chosen jobs, one Brave search each within the month's budget. Progress shows in the strip.
+ * again, for the chosen jobs, one Brave search each within the month's budget. Progress shows behind the status icon.
  */
 function CompanyRefresh({ monthly }: { monthly: number }) {
   const [plan, setPlan] = useState<CompanyRefreshPlan>();
@@ -220,7 +220,7 @@ function CompanyRefresh({ monthly }: { monthly: number }) {
           onClick={() => void run.run(async () => {
             const { started } = await api.startCompanyRefresh(scope);
             void load();
-            return `Avviata per ${aziende(started)}: l'avanzamento è nella barra in alto.`;
+            return `Avviata per ${aziende(started)}: l'avanzamento è nell'icona di stato, in alto.`;
           })}>
           {plan.running ? `In corso: ${plan.running.done} di ${plan.running.total}` : n === 0 ? 'Niente da cercare' : `Cerca ${aziende(n)}`}
         </Button>

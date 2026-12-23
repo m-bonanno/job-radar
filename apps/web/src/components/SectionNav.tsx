@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
-import { Badge, ButtonLink, IconButtonLink } from '@viraui/react';
+import { ButtonLink, IconButtonLink, Stack } from '@viraui/react';
 import { Icon, ICON } from './Icon.tsx';
-import { hashOf, LISTS, TAB_LABEL, TROUBLE_TEXT, type JobList, type Trouble } from '../lib/nav.ts';
+import { hashOf, LISTS, TAB_LABEL, type JobList } from '../lib/nav.ts';
 
 export type NavPage = JobList | 'profile';
 /** How many postings the lists hold; `due`: the applications to follow up */
@@ -19,7 +19,7 @@ export const inPage = (e: MouseEvent): boolean => !e.metaKey && !e.ctrlKey && !e
  */
 export function MainNav({ current, counts, onOpen }: { current: NavPage | null; counts: NavCounts | undefined; onOpen: (page: NavPage) => void }) {
   return (
-    <nav className="nav" aria-label="Sezioni">
+    <Stack direction="row" vAlign="center" columnGap="2xs" className="nav" render={<nav aria-label="Sezioni" />}>
       {PAGES.map(({ id, label, hash }) => {
         // Nothing until it is known: no room kept for it (shell.css)
         const count = id === 'archive' || id === 'profile' ? null : counts?.[id];
@@ -41,21 +41,18 @@ export function MainNav({ current, counts, onOpen }: { current: NavPage | null; 
           </ButtonLink>
         );
       })}
-    </nav>
+    </Stack>
   );
 }
 
-/** The gear: Impostazioni, with the amber dot of a step still to take, said in its name */
-export function ManageLink({ current, trouble, onOpen }: { current: boolean; trouble: Trouble | null; onOpen: () => void }) {
-  const name = trouble ? `${TAB_LABEL.settings}: ${TROUBLE_TEXT[trouble]}` : TAB_LABEL.settings;
+/** The gear: Impostazioni. A step still to take is said by the status icon (#336). `inMenu`: with little room it is in the account menu */
+export function ManageLink({ current, inMenu = false, onOpen }: { current: boolean; inMenu?: boolean; onOpen: () => void }) {
   return (
-    <Badge show={trouble !== null} color="yellow">
-      <IconButtonLink variant={current ? 'secondary' : 'flat'} icon={<Icon d={ICON.gear} />} aria-label={name} title={name}
-        href={hashOf('settings')} aria-current={current ? 'true' : undefined} onClick={(e) => {
-          if (!inPage(e)) return;
-          e.preventDefault();
-          onOpen();
-        }} />
-    </Badge>
+    <IconButtonLink className={inMenu ? 'when-wide' : undefined} variant={current ? 'secondary' : 'flat'} icon={<Icon d={ICON.gear} />} aria-label={TAB_LABEL.settings} title={TAB_LABEL.settings}
+      href={hashOf('settings')} aria-current={current ? 'true' : undefined} onClick={(e) => {
+        if (!inPage(e)) return;
+        e.preventDefault();
+        onOpen();
+      }} />
   );
 }

@@ -191,7 +191,7 @@ export function requeueUnnamed(profile: Profile): number {
   return requeued;
 }
 
-// ---- background activity (the strip under the header) ---------------------------------------
+// ---- background activity (the status icon in the header) ---------------------------------------
 
 let round: Round | null = null;
 /** How long the last postings took to evaluate (ms), for the time estimate; kept across restarts */

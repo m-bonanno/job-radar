@@ -48,7 +48,7 @@ export function useLiveData() {
   // Postings opened in this visit (JobsView): kept in the list when the server files them in the archive
   const held = useRef<ReadonlySet<string>>(new Set());
   // The AI queue's phase last known: when a pushed activity changes it (the AI starts, stops or stops
-  // answering) the status is asked again, so its AI section agrees with the strip
+  // answering) the status is asked again, so its AI section agrees with the status icon
   const phase = useRef<Activity['queue']['phase']>(undefined);
   // Lists kept elsewhere (the archive's pages) told of every change to a match of this profile
   const listeners = useRef(new Set<(m: Match) => void>());

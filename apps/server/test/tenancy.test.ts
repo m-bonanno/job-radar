@@ -94,7 +94,7 @@ const PROFILE_ROUTES: Record<string, (p: string, job: string) => { url: string; 
   'DELETE /api/profiles/:id/ai': (p) => ({ url: `/api/profiles/${p}/ai` }),
   'PUT /api/profiles/:id/ai/limit': (p) => ({ url: `/api/profiles/${p}/ai/limit`, body: { monthly: 5 } }),
   'GET /api/matches': (p) => ({ url: `/api/matches?profile=${p}` }),
-  'GET /api/matches/archive': (p) => ({ url: `/api/matches/archive?profile=${p}&bucket=all` }),
+  'GET /api/matches/archive': (p) => ({ url: `/api/matches/archive?profile=${p}&bucket=all&q=studio` }),
   'GET /api/matches/:profileId/:jobId': (p, j) => ({ url: `/api/matches/${p}/${j}` }),
   'PATCH /api/matches/:profileId/:jobId': (p, j) => ({ url: `/api/matches/${p}/${j}`, body: { userState: 'hidden' } }),
   'PUT /api/matches/:profileId/:jobId/rating': (p, j) => ({ url: `/api/matches/${p}/${j}/rating`, body: { stars: 1, reasons: [], note: '' } }),

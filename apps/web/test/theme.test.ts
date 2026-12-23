@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { register } from 'node:module';
+import { createRequire, register } from 'node:module';
 import { afterEach, describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { createElement } from 'react';
@@ -73,17 +73,18 @@ describe('the mode ViraUI reads (data-mode)', () => {
   });
 });
 
-/** How light a colour is (WCAG's relative luminance), from #rrggbb or oklch(L% C H) */
+/** How light a colour is (WCAG's relative luminance), from #rrggbb, oklch(L% C H) or oklab(L% a b) */
 function luminance(color: string): number {
   const hex = /^#(..)(..)(..)$/.exec(color);
   const lch = /^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/.exec(color);
-  assert.ok(hex ?? lch, `not a colour this test reads: ${color}`);
+  const lab = /^oklab\(([\d.]+)% (-?[\d.]+) (-?[\d.]+)\)$/.exec(color);
+  assert.ok(hex ?? lch ?? lab, `not a colour this test reads: ${color}`);
   let rgb: number[];
   if (hex) {
     rgb = hex.slice(1).map((c) => parseInt(c, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   } else {
-    const [light, chroma, hue] = lch!.slice(1).map(Number) as [number, number, number];
-    const [a, b] = [chroma * Math.cos((hue * Math.PI) / 180), chroma * Math.sin((hue * Math.PI) / 180)];
+    const [light, one, two] = (lch ?? lab)!.slice(1).map(Number) as [number, number, number];
+    const [a, b] = lch ? [one * Math.cos((two * Math.PI) / 180), one * Math.sin((two * Math.PI) / 180)] : [one, two];
     const [l, m, s] = [[0.3963377774, 0.2158037573], [-0.1055613458, -0.0638541728], [-0.0894841775, -1.291485548]]
       .map(([x, y]) => (light / 100 + x! * a + y! * b) ** 3) as [number, number, number];
     rgb = [[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]]
@@ -119,7 +120,8 @@ describe('the themes', () => {
     }
   });
 
-  it('can be read, light and dark: words at 4.5:1, the edge of a field at 3:1', () => {
+  it('can be read, light and dark: words at 4.5:1, the edge of a field and the status icon at 3:1', () => {
+    const vira = readFileSync(createRequire(import.meta.url).resolve('@viraui/foundation/vira.css'), 'utf8');
     for (const id of Object.keys(THEMES)) {
       const css = read(`themes/${id}.css`);
       const topbar = /\.topbar \{([^}]*)\}/.exec(css.replace(/:scope, \.topbar \{/, ''))?.[1] ?? '';
@@ -130,7 +132,7 @@ describe('the themes', () => {
         const [light, dark] = (/^light-dark\((.+), (.+)\)$/.exec(value)?.slice(1) ?? [value, value]) as [string, string];
         const end = (part: string, side: 0 | 1): string => {
           const name = /^var\((.+)\)$/.exec(part)?.[1];
-          return name ? pair(name === '--bg' ? '--global-background' : name)[side] : part;
+          return name ? pair(name === '--bg' ? '--global-background' : name, from)[side] : part;
         };
         return [end(light, 0), end(dark, 1)];
       };
@@ -148,6 +150,10 @@ describe('the themes', () => {
         }
         if (words === '--accent') check(of('--on-primary'), of('--global-primary'), 4.5, `--on-primary on --global-primary, ${mode}`);
         check(of('--control-border'), of('--base-1'), 3, `--control-border on --base-1, ${mode}`);
+        // The status icon in the header (#336), by the header's own scheme: amber for a step, red for what doesn't work
+        const all = [topbar, css, read('tokens.css'), vira].join('\n');
+        const inHeader = topbar.includes('color-scheme: dark') ? 1 : side;
+        for (const icon of ['--amber-text', '--header-bad']) check(pair(icon, all)[inHeader], pair('--header-bg', all)[side], 3, `${icon} in the header, ${mode}`);
         // A header that is dark on a light page too: its words are always the dark side's
         if (topbar.includes('color-scheme: dark')) {
           check(pair('--global-foreground')[1], of('--header-bg'), 4.5, `the header's words, ${mode}`);

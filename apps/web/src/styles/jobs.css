@@ -1,29 +1,20 @@
 /* Annunci: the lists, a posting's card, the open posting, the message after an action */
 
-/* ---- masthead: what the list holds, beside what finds it; under them the quick filters ---- */
+/* ---- masthead: what the list holds, beside what orders and narrows it; under them the quick filters ---- */
 .masthead {
-  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); align-items: start; gap: var(--s3) var(--s5);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s3) var(--s5);
   margin: var(--s5) 0 var(--s3);
 }
 .masthead-text { display: grid; gap: var(--s2); }
 /* Taller to the touch than its line */
 :is(.masthead-text, .no-ai-note, .found) .link, .interview-sheet p > a { position: relative; }
 :is(.masthead-text, .no-ai-note, .found) .link::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
-/* The search and «Aggiungi» over the order and «Filtri»: beside the title, and beside the line under it */
-.toolbar-row { display: grid; grid-template-columns: minmax(8em, 15em) auto; align-items: center; gap: var(--s2); }
-.search .icon { color: var(--muted); }
 .sort select { width: 100%; }
-/* As tall as the menu, the sentence that stands for it in «Candidature» too */
-.sort { block-size: var(--control-h); align-content: center; line-height: 1.25; }
+/* As big as the menu, the sentence that stands for it in «Candidature» too */
+.sort { inline-size: 13.5em; block-size: var(--control-h); align-content: center; line-height: 1.25; }
 /* Room for the title and the lines under it, whatever they say: the controls stand at the same place in the four lists */
 @media (min-width: 47.5625em) { .masthead-text { min-block-size: calc(var(--control-h) + var(--s2) + 2lh); align-content: start; } }
-/* Room for two rows: the search beside the title, the order beside the quick filters (viraui-theme.css) */
-@media (min-width: 75em) {
-  .masthead { grid-template-columns: minmax(0, 1fr) minmax(8em, 17em) auto; column-gap: var(--s2); }
-  .masthead-text { min-block-size: calc(var(--control-h) + var(--s2) + 1lh); }
-  .toolbar-row { display: contents; }
-  .sort { grid-column: 2; }
-}
+@media (min-width: 75em) { .masthead-text { min-block-size: calc(var(--control-h) + var(--s2) + 1lh); } }
 /* What the posting says, apart from your stars (#248) */
 .quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-strong); }
 .quick-count { font-variant-numeric: tabular-nums; }
@@ -43,8 +34,9 @@
 }
 .cards-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 .cards-divider.new { color: var(--amber-text); }
-/* The order inside Filtri, on a phone only */
-.popover-body .sort-field { display: none; }
+/* The order is in the row, or inside «Filtri» where the title leaves no room for it */
+@media (min-width: 60em) { .popover-body .sort-field { display: none; } }
+@media not all and (min-width: 60em) { .toolbar-row .sort { display: none; } }
 .below { text-align: center; color: var(--muted); font-size: var(--fs-sm); margin: var(--s4) 0 0; }
 
 /* ---- the list and the open posting beside it ---- */
@@ -258,7 +250,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 @media screen and (min-width: 60em) and (min-height: 35em) {
   .reader {
     --edge: 6px; position: sticky; top: calc(var(--pinned) + var(--s4) - var(--edge)); display: flex; flex-direction: column;
-    block-size: calc(100dvh - var(--header-h) - var(--strip-h) - 1px - 2 * (var(--s4) - var(--edge)));
+    block-size: calc(100dvh - var(--header-h) - 1px - 2 * (var(--s4) - var(--edge)));
     margin: calc(-1 * var(--edge)); padding: var(--edge); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--control-border) transparent;
     /* Down to the end of the page, beside the footer: there too its buttons stay under the header, not behind it */
     margin-block-end: calc(var(--s4) - var(--edge) - var(--s6) - var(--page-end));
@@ -473,14 +465,11 @@ a.source-tag .icon { width: 12px; height: 12px; }
   /* «Perché?» goes under the stars where it doesn't fit beside them, in line with the words above */
   .cards .card-footer .rate-row:not(:has(.rate-reasons)) { flex-wrap: wrap; column-gap: 0; min-width: 0; }
   .cards .card-footer .rate-row:not(:has(.rate-reasons)) .rate-why { margin-inline-start: var(--s2); }
-  /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
-  .masthead { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
+  /* Under the title: «Filtri» (with the order inside) and «Aggiungi» */
+  .masthead { grid-template-columns: minmax(0, 1fr); margin-top: var(--s5); }
   .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
   /* The bar at the bottom says its name: only read out */
   .masthead.in-archive > .masthead-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .masthead .toolbar-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .toolbar-row .sort { display: none; }
-  .popover-body .sort-field { display: grid; }
 }
 
 /* In its sheet over the list, which scrolls: no frame inside the frame, the buttons at the bottom, under a thumb */

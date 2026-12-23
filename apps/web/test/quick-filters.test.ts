@@ -24,11 +24,10 @@ describe('the quick filters in the lists', () => {
     match({ jobId: 'low', ...placed, score: 30 }),
   ];
 
-  it('keep the postings that pass all of them, together with the other filters and the search', () => {
+  it('keep the postings that pass all of them, together with the other filters', () => {
     assert.deepEqual(ids(filterMatches(list, filters({ quick: ['address'] })).list), ['address', 'all']);
     assert.deepEqual(ids(filterMatches(list, filters({ quick: ['address', 'employer'] })).list), ['all']);
     assert.deepEqual(ids(filterMatches(list, filters({ quick: ['employer'], track: 'retail' })).list), ['employer']);
-    assert.deepEqual(ids(filterMatches(list, filters({ quick: ['pay'], query: 'magazzin' })).list), ['pay']);
     assert.deepEqual(ids(filterMatches(list, filters({ quick: [] })).list), ['address', 'all', 'employer', 'none', 'pay']);
     assert.equal(filterMatches(list, filters({ quick: ['address'] })).hiddenByScore, 1);
     assert.equal(filterMatches(list, filters({ quick: ['pay'] })).hiddenByScore, 0);

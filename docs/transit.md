@@ -24,8 +24,8 @@ feeds the Mobility Database keeps a copy of, needing no key, are listed, with th
 the suburban ones, the trains): they are downloaded from `files.mobilitydatabase.org` only (at most 400 MB each,
 kept in `data/transit/feeds/`), read row by row straight from the zip, keeping the stops within 40 km of a home and
 the trips that stop at two of them, and saved as one network (stops with the same name within 400 m are one stop,
-so one can change between feeds). The import runs in the background, with its progress in the strip under the
-header, in Stato and in Impostazioni; if it fails, the timetable in use stays. Every 6 hours the app checks: once a
+so one can change between feeds). The import runs in the background, with its progress behind the status icon in
+the header, in Stato and in Impostazioni; if it fails, the timetable in use stays. Every 6 hours the app checks: once a
 week the chosen feeds are asked for again (with their ETag: only a newer version is downloaded) and read again, so
 the kinds of day follow the calendar; when a home moves (or a new profile gets one), they are read again from the
 files kept here. «Aggiorna gli orari» does it at once; «Togli gli orari» (asked first) deletes the files and the timetable made from them.
