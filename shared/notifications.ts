@@ -17,6 +17,3 @@ export const followUpText = (days: number, title: string, employer: string | nul
 
 /** «È disponibile Job Radar v0.61.0» */
 export const updateText = (version: string): string => `È disponibile Job Radar ${version}`;
-
-/** The number on the bell: «9+» past nine, nothing at none */
-export const unreadBadge = (unread: number): string => (unread <= 0 ? '' : unread > 9 ? '9+' : String(unread));

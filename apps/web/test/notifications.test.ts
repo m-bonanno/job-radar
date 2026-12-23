@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { AppNotification, NotificationList } from '../../../shared/types.ts';
-import { bellBadge, bellLabel, emptyText, notificationGo, rowNote } from '../src/lib/notifications.ts';
+import { bellLabel, emptyText, notificationGo, rowNote } from '../src/lib/notifications.ts';
 
 // The bell in the header (#262): where a row leads, the number on it, and the words around the list
 register('./tsx-loader.ts', import.meta.url);
@@ -22,11 +22,9 @@ describe('the bell', () => {
     assert.deepEqual(notificationGo(row({ kind: 'problem', profileId: null })), { tab: 'status' });
   });
 
-  it('says how many are unread in its name, and on it up to «9+»', () => {
+  it('says how many are unread in its name', () => {
     assert.equal(bellLabel(0), 'Notifiche');
     assert.equal(bellLabel(3), 'Notifiche, 3 da leggere');
-    assert.equal(bellBadge({ items: [], unread: 0 }), '');
-    assert.equal(bellBadge({ items: [], unread: 12 }), '9+');
   });
 
   it('says when, for whom when there are several profiles, and that a problem is over', () => {
@@ -41,7 +39,7 @@ describe('the bell', () => {
     assert.match(emptyText(true), /le versioni nuove di Job Radar e i problemi\.$/);
   });
 
-  it('shows the count on the bell, hidden from screen readers, which hear it in the name', async () => {
+  it('shows the count on the bell up to «9+», and says it in the name', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { NotificationsBell } = await import('../src/components/NotificationsBell.tsx');
@@ -51,8 +49,9 @@ describe('the bell', () => {
     })));
     let $ = html({ items: [row({})], unread: 1 });
     assert.equal($('button').attr('aria-label'), 'Notifiche, 1 da leggere');
-    assert.equal($('.bell-count[aria-hidden="true"]').text(), '1');
+    assert.equal($('[data-show]').attr('data-count'), '1');
+    assert.equal(html({ items: [], unread: 12 })('[data-show]').attr('data-count'), '9+');
     $ = html({ items: [], unread: 0 });
-    assert.equal($('.bell-count').length, 0);
+    assert.equal($('[data-show]').length, 0);
   });
 });

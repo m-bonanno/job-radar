@@ -266,8 +266,9 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
 - **Charts** are ViraUI's too (`@viraui/charts`, on visx, which is MIT), put together in `career/` in the theme's colours.
   Their figures are read above the plot, for the month pointed at or touched, and are all in the page's words as well.
 - **Not ViraUI's**, only drawn like it, because the app's own does more: the sheet of the CV, with its colours; the desktop
-  window's buttons, which copy the system's; the pages' bar on a phone; the counts on the bell and the pages (ViraUI's
-  `Badge` is a dot, never a number).
+  window's buttons, which copy the system's; the pages' bar on a phone.
+- **Counts on an icon**, on the bell and in the phone's bar, are ViraUI's `Badge`. It grows leftwards from its corner:
+  `badgeFrom` (`lib/badge.ts`) makes it start beside the icon instead, however many digits.
 
 ### Themes
 
