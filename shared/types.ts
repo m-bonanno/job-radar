@@ -256,6 +256,8 @@ export interface CvDoc {
   consent: boolean;
   template: CvTemplate;
   accent: CvAccent;
+  /** «Metti la foto»: the profile's (profile_photos), never kept here */
+  photo: boolean;
   /** The headings' language */
   lang: 'it' | 'en';
   updatedAt: string;

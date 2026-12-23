@@ -74,6 +74,9 @@ not a public API and may change in any release. The tables below are **generated
 | `GET /api/profiles/:id/cv-doc` | — | — | `{ doc: CvDoc \| null }` | «Il tuo CV» (#264): the CV as fields, null until saved once |
 | `PUT /api/profiles/:id/cv-doc` | — | `CvDoc` | `{ doc: CvDoc }` | Saved as sent (checked and trimmed: shared/cv.ts cleanCv) |
 | `POST /api/profiles/:id/cv-doc/from-cv` | — | — | `{ doc: CvDoc }` | «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) |
+| `GET /api/profiles/:id/photo` | `cv?: '1'` | — | `{ photo: string \| null; fromCv: CvPicture[] }` | The profile's photo (a data: address); fromCv: with cv=1 and no photo, the pictures of its CVs that could be one |
+| `PUT /api/profiles/:id/photo` | — | `jpeg: string` | `{ photo: string }` | jpeg: base64 of a square JPEG (PHOTO in shared/rules.ts); it is kept without its hidden data |
+| `DELETE /api/profiles/:id/photo` | — | — | `{ photo: null }` | — |
 | `GET /api/profiles/:id/ai` | — | — | `ProfileAi` | «Quale AI usa»: the AI on this computer (cloud null) or on the internet, and what its calls cost (never the key) |
 | `PUT /api/profiles/:id/ai` | — | `ProfileAiChoice` | `ProfileAi` | The AI on the internet for the profile: a new key is checked with the provider, then kept sealed; or the household's key, when an admin lets the profile use it |
 | `DELETE /api/profiles/:id/ai` | — | — | `ProfileAi` | Back to the AI on this computer: its own key is deleted (the household's stays) |
@@ -159,7 +162,7 @@ not a public API and may change in any release. The tables below are **generated
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
 | `GET /api/auth` | — | — | `AuthState` | Who is signed in, and what the sign-in screen asks |
-| `POST /api/auth/people` | — | `password: string` | `Person[]` | Another device: the household's password (UI_PASSWORD) gives the names to choose from |
+| `POST /api/auth/people` | — | `password: string` | `PersonToPick[]` | Another device: the household's password (UI_PASSWORD) gives the names to choose from |
 | `POST /api/auth/sign-in` | — | `userId: string; pin?: string; password?: string` | `AuthState` | password: the household's, from another device; pin: the person's, if they have one. Sets the session cookie |
 | `POST /api/auth/first-user` | — | `name: string; pin?: string` | `AuthState` | The first person, an admin, from this computer only: the profiles that exist become theirs |
 | `POST /api/auth/sign-out` | — | — | `AuthState` | — |

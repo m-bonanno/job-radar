@@ -14,7 +14,8 @@ export const THEMES = {
   classico: 'Classico',
 } as const;
 export type Theme = keyof typeof THEMES;
-export type Mode = 'auto' | 'light' | 'dark';
+export const MODES = { auto: 'Automatico', light: 'Chiaro', dark: 'Scuro' } as const;
+export type Mode = keyof typeof MODES;
 export interface Look {
   theme: Theme;
   mode: Mode;

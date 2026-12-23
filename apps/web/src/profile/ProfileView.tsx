@@ -22,6 +22,7 @@ import { HasSettings } from './HasSettings.tsx';
 import { CvBuilder } from './CvBuilder.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { Columns } from './Columns.tsx';
+import { PhotoField } from './PhotoField.tsx';
 import { PostingLanguages } from './PostingLanguages.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
@@ -117,17 +118,23 @@ export function ProfileView(props: {
   /** The part of the profile in the address (App.tsx), none for the index; and a click on another */
   tab: ProfileTab | undefined;
   onTab: (tab?: ProfileTab) => void;
+  /** The profile of who is signed in (Me.profileId): its photo is theirs too */
+  mine?: boolean;
+  /** The photo changed */
+  onPhoto?: () => void;
   /** Room for the index and a part side by side */
   wide?: boolean;
 }) {
   const {
     profile, telegramConfigured, telegramToken, telegramNote, seenPlaces, exclusionCounts, languageExclusions, goodTitles, onSaved, onDeleted, go,
-    tasteVersion, manage, noAi = false, tab, onTab, wide = true,
+    tasteVersion, manage, noAi = false, tab, onTab, mine = false, onPhoto, wide = true,
   } = props;
   const shown = tab ?? (wide ? FIRST_PROFILE_TAB : undefined);
   const remove = useAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState(profile);
+  // Read by its card and shown in the CV made here
+  const [photo, setPhoto] = useState<string | null>(null);
   // The hints say where the CV and the notes go: this computer, or the AI on the internet chosen (#168)
   const cloud = useCloudAi(profile.id);
   const transit = useContext(TransitContext);
@@ -491,6 +498,19 @@ export function ProfileView(props: {
         }} />
       </div>
     ),
+    foto: (
+      <div className="section" id="foto">
+        <h2>Foto</h2>
+        <p className="hint">
+          Resta su questo computer. Se vuoi, si vede nel CV fatto qui. Non va all&apos;AI, né su Telegram.
+          {mine && ' Si vede nel menu con il tuo nome e, solo sul computer di Job Radar, nella pagina «Chi sei?».'} {SAVES_NOW}
+        </p>
+        <PhotoField profile={profile} photo={photo} onPhoto={(p, changed) => {
+          setPhoto(p);
+          if (changed && mine) onPhoto?.();
+        }} />
+      </div>
+    ),
     'il-tuo-cv': (
       <div className="section" id="il-tuo-cv">
         <h2>Il tuo CV</h2>
@@ -498,7 +518,7 @@ export function ProfileView(props: {
           Il CV come campi da riempire, con due modelli da stampare o salvare in PDF. Puoi farlo compilare all&apos;AI dal CV
           caricato e poi correggerlo. Si salva con «Salva il CV», a parte dal resto del profilo.
         </p>
-        <CvBuilder profile={profile} onDirty={setCvDirty} />
+        <CvBuilder profile={profile} photo={photo} onDirty={setCvDirty} />
       </div>
     ),
     'cosa-hai': (
@@ -518,7 +538,7 @@ export function ProfileView(props: {
         <summary>Elimina il profilo</summary>
         <div className="stack">
           <p className="hint">
-            Voti, candidature, note e lettere si cancellano subito, anche dalle copie di sicurezza. Il profilo e i CV si
+            Voti, candidature, note, lettere e foto si cancellano subito, anche dalle copie di sicurezza. Il profilo e i CV si
             possono recuperare per 30 giorni, poi si cancellano da soli
             {manage ? '.' : ': per recuperarli chiedi a chi gestisce Job Radar.'}
           </p>

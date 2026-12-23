@@ -63,7 +63,8 @@ export function cvTextOf(profileId: string, file: string): string | undefined {
 /** «Il tuo CV» (#264): the CV as fields, none until saved once */
 export function cvDocOf(profileId: string): CvDoc | null {
   const row = db.prepare('SELECT doc FROM cv_docs WHERE profile_id = ?').get(profileId) as { doc: string } | undefined;
-  return row ? (JSON.parse(row.doc) as CvDoc) : null;
+  // One saved before there were photos has no `photo`
+  return row ? { photo: false, ...(JSON.parse(row.doc) as Omit<CvDoc, 'photo'> & Partial<CvDoc>) } : null;
 }
 
 export function saveCvDoc(profileId: string, doc: CvDoc): void {

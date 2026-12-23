@@ -73,6 +73,9 @@ export const api = {
   /** PDF CV as base64; answers with how many characters of text were read from it */
   uploadCv: (id: string, fileName: string, data: string) => call('POST /api/profiles/:id/cv', { params: { id }, body: { fileName, data } }),
   removeCv: (id: string, file: string) => call('POST /api/profiles/:id/cv/remove', { params: { id }, body: { file } }),
+  photo: (id: string, query: { cv?: '1' } = {}) => call('GET /api/profiles/:id/photo', { params: { id }, query }),
+  savePhoto: (id: string, jpeg: string) => call('PUT /api/profiles/:id/photo', { params: { id }, body: { jpeg } }),
+  removePhoto: (id: string) => call('DELETE /api/profiles/:id/photo', { params: { id } }),
   settings: () => call('GET /api/settings'),
   telegramChats: () => call('GET /api/telegram/chats'),
   telegramLink: (id: string) => call('POST /api/profiles/:id/telegram-link', { params: { id } }),

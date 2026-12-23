@@ -89,8 +89,8 @@ One per person, in six parts. «Salva» saves them all together.
   for any ending: `rappresentant*`.
 - **Dove**: home, the town to search around, the zones, how you travel. If only the street was found, «Correggi il
   punto di casa» puts your home in the right spot.
-- **Chi sei**: the CV (PDF), licences and certificates, and «Il tuo CV», which makes a new one to print. At the
-  bottom, «Elimina il profilo» ([what it deletes](privacy.md#retention-and-deletion)).
+- **Chi sei**: the CV (PDF), a photo if you want one (from a file or from that CV), licences and certificates, and
+  «Il tuo CV», which makes a new one to print. At the bottom, «Elimina il profilo» ([what it deletes](privacy.md#retention-and-deletion)).
 - **Avvisi**: what Telegram sends you, and when.
 - **AI e voti**: what the AI learned from your stars, which you can correct, and which AI to use. It is the one on
   this computer unless you choose Claude or DeepSeek, with a key and a monthly limit: first read [what they
@@ -117,7 +117,8 @@ one, and sees only their own profiles.
   others in Impostazioni → Persone.
 - Another device asks for the household's password too, once. It stays signed in for 60 days after its last use.
 - Whoever manages Job Radar needs a PIN to enter from another device.
-- A forgotten PIN is taken away in Impostazioni → Persone; a new one is set in the menu under your name.
+- The menu under your name opens your profile and has the theme, the PIN and «Esci». A forgotten PIN is taken away in
+  Impostazioni → Persone.
 
 ## Behind the gear: Impostazioni and Stato
 

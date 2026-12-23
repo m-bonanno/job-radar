@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { CV_LIMITS, cleanCv, cvInOrder, emptyCv } from '../../../shared/cv.ts';
 import type { CvDoc } from '../../../shared/types.ts';
+import { JPEG } from './jpeg.ts';
 
 // «Il tuo CV» (#264): the fields checked and kept, filled by the profile's AI from the uploaded CV (a fake
 // llama-server: no request leaves), and «CV per questo annuncio», where the AI only picks an order. Invented data.
@@ -9,7 +10,7 @@ import type { CvDoc } from '../../../shared/types.ts';
 const { buildApp } = await import('../src/app.ts');
 const { addCv, createProfile } = await import('../src/profiles.ts');
 const { cvDocFromCv, cvForJob } = await import('../src/cvDoc.ts');
-const { cvDocOf, db, forgetProfileRows, saveCvDoc } = await import('../src/db.ts');
+const { cvDocOf, db, forgetProfileRows, photoOf, saveCvDoc, savePhoto } = await import('../src/db.ts');
 const { makePdf } = await import('./pdfs.ts');
 import type { JobRow } from '../src/db.ts';
 
@@ -81,6 +82,27 @@ describe('il tuo CV', () => {
     assert.match(asked[0]!, /\[a\] Commesso\/a, Negozio Prova/);
   });
 
+  it('the photo of a CV that shows it goes to no AI (#337)', async () => {
+    const created = createProfile({ name: 'Alex Prova', town: 'Borgo Inventato', queries: ['segretario'] });
+    assert.ok(typeof created !== 'string');
+    savePhoto(created.id, JPEG);
+    saveCvDoc(created.id, doc({ photo: true }));
+    const asked = fakeLlm({ experiences: ['b'], points: {} });
+    const { doc: made } = await cvForJob(cvDocOf(created.id)!, { id: 'j', title: 'Segretario/a', description: 'Agenda.' } as unknown as JobRow);
+    assert.equal(made.photo, true, 'the page draws it');
+    assert.equal(asked.length, 1);
+    const picture = photoOf(created.id)!.split(',')[1]!.slice(0, 40);
+    for (const text of [asked[0]!, JSON.stringify(made)]) assert.ok(!text.includes('data:image') && !text.includes(picture));
+  });
+
+  it('one saved before there were photos has none', () => {
+    const created = createProfile({ name: 'Alex Prova', town: 'Borgo Inventato', queries: ['segretario'] });
+    assert.ok(typeof created !== 'string');
+    const { photo: _, ...old } = doc();
+    saveCvDoc(created.id, old as CvDoc);
+    assert.equal(cvDocOf(created.id)!.photo, false);
+  });
+
   it('is filled by the profile\'s AI from the uploaded CV, keeping the look and the name', async () => {
     const created = createProfile({ name: 'Alex Prova', town: 'Borgo Inventato', queries: ['segretario'] });
     assert.ok(typeof created !== 'string');
@@ -91,10 +113,10 @@ describe('il tuo CV', () => {
       experiences: [{ role: 'Segretario/a', employer: 'Studio Prova', place: '', from: '2020', to: 'oggi', points: ['Agenda'] }],
       education: [], languages: [], certificates: ['Patente B'],
     });
-    const filled = await cvDocFromCv(p, { ...emptyCv('Alex P.'), template: 'sidebar', accent: 'plum' });
+    const filled = await cvDocFromCv(p, { ...emptyCv('Alex P.'), template: 'sidebar', accent: 'plum', photo: true });
     assert.match(asked[0]!, /Segretario\/a presso Studio Prova/);
     assert.equal(filled.name, 'Alex P.');
-    assert.deepEqual([filled.template, filled.accent], ['sidebar', 'plum']);
+    assert.deepEqual([filled.template, filled.accent, filled.photo], ['sidebar', 'plum', true]);
     assert.equal(filled.experiences[0]!.points[0]!.text, 'Agenda');
     assert.deepEqual(filled.certificates, [{ text: 'Patente B' }]);
   });

@@ -22,7 +22,7 @@ import { SearchBox } from './components/SearchBox.tsx';
 import { StatusButton } from './components/StatusButton.tsx';
 import { WindowControls } from './components/WindowControls.tsx';
 import { AccountMenu } from './auth/AccountMenu.tsx';
-import type { Person } from './api.ts';
+import type { Me, Person } from './api.ts';
 import { canManage, isOwnProfile } from './lib/auth.ts';
 import { MainNav, ManageLink } from './components/SectionNav.tsx';
 import { ProfileMenu } from './components/ProfileMenu.tsx';
@@ -52,10 +52,12 @@ const NO_PROFILES: readonly { id: string; name: string }[] = [];
  * Impostazioni and Stato: their address opens the list for them. `thisComputer`: the page is open on the computer where
  * Job Radar runs (AuthState), where alone whoever manages it can take their PIN away.
  */
-export function App({ person = null, thisComputer = true, onPerson, onSignOut }: {
-  person?: Person | null;
+export function App({ person = null, thisComputer = true, onPerson, onRefresh, onSignOut }: {
+  person?: Me | null;
   thisComputer?: boolean;
   onPerson?: (p: Person) => void;
+  /** Ask again who is signed in: their photo, or which profile is theirs, changed */
+  onRefresh?: () => void;
   onSignOut?: () => void;
 }) {
   const manage = canManage(person);
@@ -228,6 +230,13 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     setProfileTab(next);
     if (profileTabFromHash(window.location.hash)) window.history.replaceState(null, '', profileHash(next));
   }, [profileId]);
+  // A profile made, deleted or given to someone else: the person's own may be another
+  const profileIds = profiles?.map((p) => p.id).join();
+  const idsBefore = useRef(profileIds);
+  useEffect(() => {
+    if (person && idsBefore.current !== undefined && profileIds !== idsBefore.current) onRefresh?.();
+    idsBefore.current = profileIds;
+  }, [profileIds]);
   // Places of the postings found so far (archive included, counted by the server), most frequent first:
   // suggestions for the accepted zones. How many postings each excluded word discarded comes with them.
   const seenPlaces = useMemo(() => allPlaces.filter((p) => !REMOTE_PLACE.test(p)), [allPlaces]);
@@ -332,6 +341,15 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
     showTab('profile');
     setCreating(true);
   }, ask);
+  // «Il mio profilo» in the account menu: theirs, whoever's postings are on screen
+  const openMine = (id: string) => {
+    if (id === profileId) open('profile');
+    else whenSaved(() => {
+      setCreating(false);
+      switchProfile(id);
+      showTab('profile');
+    }, ask);
+  };
   // The guide «Primi passi» takes the place of the first list
   const inGuide = guide !== undefined && guide.profileId === profile?.id;
   const onInbox = tab === 'jobs' && list === 'inbox';
@@ -375,7 +393,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           {manage && <ManageLink current={isManage(tab)} inMenu={Boolean(person)} onOpen={() => openSubject()} />}
           {person && onPerson && onSignOut && (
             <AccountMenu person={person} thisComputer={thisComputer} onPerson={onPerson} onSignOut={onSignOut}
-              onManage={manage ? () => openSubject() : undefined}
+              onManage={() => openSubject()} onProfile={() => person.profileId && openMine(person.profileId)}
               onNewProfile={profile && !namesProfile ? newProfile : undefined} />
           )}
         </Stack>
@@ -454,7 +472,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
           <pages.ProfilePage key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
             telegramToken={status?.telegram.token}
             telegramNote={status?.telegram.buttonsNote} noAi={noAi} go={go} tasteVersion={tasteVersion} manage={manage}
-            tab={profileTab} onTab={openProfileTab}
+            tab={profileTab} onTab={openProfileTab} mine={person?.profileId === profile.id} onPhoto={onRefresh}
             seenPlaces={seenPlaces} exclusionCounts={exclusionCounts} languageExclusions={languageExclusions} goodTitles={goodTitles} onSaved={patchProfile}
             onDeleted={() => {
               showTab('jobs');

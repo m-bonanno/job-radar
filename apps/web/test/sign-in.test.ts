@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import type { AuthState, Person, PersonDetail } from '../src/api.ts';
+import type { AuthState, Me, Person, PersonDetail } from '../src/api.ts';
+import { accountEntries } from '../src/lib/account.ts';
 import {
   afterPick, backIn, canManage, firstStep, isOwnProfile, orphanProfiles, ownerOfProfile, ROLE_LABEL, typedPin,
 } from '../src/lib/auth.ts';
@@ -12,6 +13,7 @@ register('./tsx-loader.ts', import.meta.url);
 
 const alex: Person = { id: 'a1', name: 'Alex Prova', role: 'admin', hasPin: true };
 const sam: Person = { id: 's1', name: 'Sam Prova', role: 'member', hasPin: false };
+const me = (person: Person, profileId: string | null = null): Me => ({ ...person, profileId, photo: null });
 const state = (s: Partial<AuthState>): AuthState => ({
   mode: 'household', user: null, door: false, firstRun: false, thisComputer: true, people: [alex, sam], ...s,
 });
@@ -133,24 +135,17 @@ describe('the header for a member', () => {
     assert.deepEqual(await links(sam), lists);
   });
 
-  it('shows who is signed in on a button that looks like a menu, with the PIN, the theme and «Esci» behind it', async () => {
-    const $ = await render('../src/auth/AccountMenu.tsx', 'AccountMenu', { person: sam, onPerson: () => undefined, onSignOut: () => undefined });
+  it('shows who is signed in on a button that opens a menu, by photo or initial', async () => {
+    const button = (person: Me) => render('../src/auth/AccountMenu.tsx', 'AccountMenu', {
+      person, thisComputer: true, onPerson: () => undefined, onSignOut: () => undefined, onManage: () => undefined, onProfile: () => undefined,
+    });
+    const $ = await button(me(sam));
     assert.equal($('button .who-name').text(), 'Sam Prova');
     // On a phone the initial stands for the name (shell.css)
     assert.equal($('button .who-initial').text(), 'S');
-    assert.equal($('button').attr('aria-label'), 'Sam Prova: PIN, tema ed esci');
+    assert.equal($('button').attr('aria-label'), 'Sam Prova: il tuo menu');
+    assert.equal($('button').attr('aria-haspopup'), 'menu');
     assert.equal($('button').attr('aria-expanded'), 'false');
-  });
-
-  it('has «Nuovo profilo» where the header has no menu of the profiles, and only there (#305)', async () => {
-    const panel = async (more: object) => {
-      const $ = await render('../src/auth/AccountMenu.tsx', 'AccountPanel', {
-        person: sam, thisComputer: true, onPerson: () => undefined, onSignOut: () => undefined, ...more,
-      });
-      return $('button').map((_, b) => $(b).text()).get();
-    };
-    assert.ok((await panel({ onNewProfile: () => undefined })).includes('Nuovo profilo'));
-    assert.ok(!(await panel({})).includes('Nuovo profilo'));
   });
 
   it('a profile named as the person signed in has no menu of the profiles beside the name', () => {
@@ -161,55 +156,54 @@ describe('the header for a member', () => {
   });
 });
 
-describe('the PIN and the theme in the account menu (#248)', () => {
-  const panel = (person: Person, thisComputer = true) => render('../src/auth/AccountMenu.tsx', 'AccountPanel', {
-    person, thisComputer, onPerson: () => undefined, onSignOut: () => undefined,
-  });
-  const removeButtons = ($: Awaited<ReturnType<typeof panel>>) => $('[data-variant=flat]').filter((_, b) => $(b).text() === 'Togli il PIN');
-
-  it('offers «Metti un PIN» to whoever has none, and nothing to remove', async () => {
-    const $ = await panel(sam);
-    assert.equal($('details:has(form) summary').text(), 'Metti un PIN');
-    assert.deepEqual($('details:has(form) label > span').map((_, s) => $(s).text()).get(), ['Nuovo PIN']);
-    assert.ok(!$('button').map((_, b) => $(b).text()).get().includes('Togli il PIN'));
+describe('the menu under the name (#337)', () => {
+  it('has Impostazioni for whoever manages Job Radar, and one\'s own profile only when there is one', () => {
+    assert.deepEqual(accountEntries({ person: me(alex, 'p1'), canNew: false }), ['settings', 'profile', 'look', 'pin', 'sign-out']);
+    assert.deepEqual(accountEntries({ person: me(alex), canNew: false }), ['settings', 'look', 'pin', 'sign-out']);
+    assert.deepEqual(accountEntries({ person: me(sam, 'p2'), canNew: false }), ['profile', 'look', 'pin', 'sign-out']);
   });
 
-  it('folds «Cambia il PIN», where the new PIN is required: an empty field never removes it', async () => {
-    const $ = await panel(alex);
-    assert.equal($('details:has(form) summary').text(), 'Cambia il PIN');
-    assert.equal($('details:has(form):not([open])').length, 1, 'folded');
-    assert.deepEqual($('details:has(form) label > span').map((_, s) => $(s).text()).get(), ['PIN attuale', 'Nuovo PIN']);
-    const field = $('details:has(form) label').last().find('input');
+  it('has «Nuovo profilo» where the header has no menu of the profiles, and only there (#305)', () => {
+    assert.deepEqual(accountEntries({ person: me(sam, 'p2'), canNew: true }), ['profile', 'look', 'pin', 'new-profile', 'sign-out']);
+  });
+});
+
+describe('the PIN of the account menu (#248)', () => {
+  const forms = (person: Person, thisComputer = true) => render('../src/auth/PinWindow.tsx', 'PinForms', { person, thisComputer, onPerson: () => undefined });
+  type Page = Awaited<ReturnType<typeof forms>>;
+  const buttons = ($: Page) => $('button').map((_, b) => $(b).text()).get();
+  const labels = ($: Page) => $('label').map((_, l) => $(l).text()).get();
+
+  it('asks whoever has none only for the new one, and offers nothing to remove', async () => {
+    const $ = await forms(sam);
+    assert.deepEqual(labels($), ['Nuovo PIN']);
+    assert.deepEqual(buttons($), ['Salva il PIN']);
+  });
+
+  it('asks for the PIN in use and requires the new one: an empty field never removes it', async () => {
+    const $ = await forms(alex);
+    assert.deepEqual(labels($), ['PIN attuale', 'Nuovo PIN']);
+    const field = $('input').last();
     assert.ok(field.is('[required]'));
     assert.equal(field.attr('pattern'), '\\d{4,8}');
     assert.equal(field.attr('inputmode'), 'numeric');
-    assert.match($('details:has(form) .hint').text(), /Chi gestisce Job Radar ne ha bisogno per entrare dal telefono/);
+    assert.match($.text(), /Chi gestisce Job Radar ne ha bisogno per entrare dal telefono/);
   });
 
-  it('keeps «Togli il PIN» apart, a plain button that asks first', async () => {
-    const $ = await panel(alex);
-    const remove = removeButtons($);
-    assert.equal(remove.length, 1);
-    assert.equal(remove.parents('details').length, 0);
+  it('keeps «Togli il PIN» a plain button that asks first', async () => {
+    const $ = await forms(alex);
+    assert.deepEqual(buttons($), ['Salva il PIN', 'Togli il PIN']);
     assert.equal($('[data-variant=destructive]').length, 0, 'the red «Sì, togli il PIN» only once asked');
   });
 
   it('offers whoever manages Job Radar «Togli il PIN» only on its computer, and says so elsewhere (the server refuses)', async () => {
-    const $ = await panel(alex, false);
-    assert.equal(removeButtons($).length, 0);
+    const $ = await forms(alex, false);
+    assert.deepEqual(buttons($), ['Salva il PIN'], 'changing it still works');
     assert.match($.text(), /Il PIN si toglie solo dal computer dove gira Job Radar/);
-    assert.equal($('details:has(form) summary').text(), 'Cambia il PIN', 'changing it still works');
     // A member can remove theirs from any device
-    const member = await panel({ ...sam, hasPin: true }, false);
-    assert.equal(removeButtons(member).length, 1);
+    const member = await forms({ ...sam, hasPin: true }, false);
+    assert.ok(buttons(member).includes('Togli il PIN'));
     assert.doesNotMatch(member.text(), /si toglie solo/);
-  });
-
-  it('folds the themes under «Aspetto», for a member too, who has no Impostazioni', async () => {
-    const $ = await panel(sam);
-    const look = $('details:has([role="radiogroup"])');
-    assert.equal(look.find('summary').text(), 'Aspetto');
-    assert.ok(!look.is('[open]'));
   });
 
   it('names the roles with the words used everywhere', () => {

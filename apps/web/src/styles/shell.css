@@ -141,11 +141,13 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .updates-panel { display: grid; gap: var(--s2); }
 .updates-panel > p { margin: 0; }
 /* An empty «role=status» line stays in the page, to be read out when it fills, without taking a row of the grid */
-:is(.updates-panel, .popover-body.account) > .status-text:empty { position: absolute; }
+.updates-panel > .status-text:empty { position: absolute; }
 
-/* The account menu (AUTH_MODE=household) */
-.popover-body.account > details > summary { min-height: var(--control-h); align-content: center; }
-.popover-body.account > details > .field { margin-top: var(--s3); }
+/* A theme in the account menu: its page and its colour */
+.theme-dot {
+  width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid var(--control-border);
+  background: linear-gradient(135deg, var(--bg) 50%, var(--global-primary) 50%); forced-color-adjust: none;
+}
 
 /* ---- small screens ---- */
 @media (max-width: 47.5em) {

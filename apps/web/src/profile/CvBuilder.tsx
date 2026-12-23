@@ -18,9 +18,9 @@ import { Columns } from './Columns.tsx';
  * «Il tuo CV» (#264), in Profilo → Chi sei: the CV as fields, filled once by the profile's AI from the uploaded PDF
  * («Compila dal CV») or by hand, the sheet that follows each change beside them (under them on a phone), and «Stampa o
  * salva in PDF» (the browser's print window, on this computer). Saved on its own («Salva il CV»), apart from the
- * profile's «Salva»; `onDirty`: it has edits not saved yet, for Profilo's index
+ * profile's «Salva»; `photo`: the profile's, for «Metti la foto»; `onDirty`: it has edits not saved yet, for Profilo's index
  */
-export function CvBuilder({ profile, onDirty }: { profile: Profile; onDirty: (dirty: boolean) => void }) {
+export function CvBuilder({ profile, photo, onDirty }: { profile: Profile; photo: string | null; onDirty: (dirty: boolean) => void }) {
   const [saved, setSaved] = useState<CvDoc | null>();
   const [draft, setDraft] = useState<CvDoc | null>(null);
   const [startOver, setStartOver] = useState(false);
@@ -92,6 +92,7 @@ export function CvBuilder({ profile, onDirty }: { profile: Profile; onDirty: (di
           </div>
           <Segmented label="Lingua dei titoli" options={[{ id: 'it', label: 'Italiano' }, { id: 'en', label: 'English' }]}
             value={draft.lang} onChange={(l) => set('lang', l)} />
+          {photo && <Check checked={draft.photo} onCheckedChange={(on) => set('photo', on)} label="Metti la foto" />}
         </Group>
 
         <Group title="Contatti">
@@ -211,7 +212,7 @@ export function CvBuilder({ profile, onDirty }: { profile: Profile; onDirty: (di
           </div>
         )}
         <StatusText msg={fill.msg} />
-        <div ref={sheet} className="cv-print"><CvPreview doc={draft} /></div>
+        <div ref={sheet} className="cv-print"><CvPreview doc={draft} photo={photo} /></div>
         <p className="hint">
           «Stampa o salva in PDF» apre la finestra di stampa del browser: scegli «Salva come PDF» per avere il file. Il CV
           resta su questo computer.

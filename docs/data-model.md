@@ -44,14 +44,15 @@ mounted). They are in the project folder, or all in `JOB_RADAR_HOME` when it is 
 - **Source runs** (`source_status`): how each source's last search went, for «Stato» and the health checks.
 - **Settings** (`settings`): a key-value table for everything else that must survive a restart (see below).
 - **Application**: not a table of its own: the `applied_at`, `app_*` columns of a match.
-- **Profile** (`profiles`, `cv_files`, `cv_docs`): a person looking for work, as JSON under a random id, the text read
-  from their CVs and the CV made in Job Radar. Matches, ratings, place reports and marks in `settings` carry its id; deleting a profile deletes them all.
+- **Profile** (`profiles`, `cv_files`, `cv_docs`, `profile_photos`): a person looking for work, as JSON under a random id,
+  the text read from their CVs, the CV made in Job Radar and their photo. Matches, ratings, place reports and marks in `settings` carry its id; deleting a profile deletes them all.
 - **Place report** (`place_reports`): «Posizione sbagliata?» on a job, with copies of the posting and of what the app
   used, for Stato.
 
 ```
 jobs 1 ──< matches >── profiles 1 ──< cv_files
                                  profiles 1 ── 1 cv_docs
+                                 profiles 1 ── 1 profile_photos
 jobs >── companies  (company_key: the employer in the town; branch_key: its shop near the named place)
 jobs >── company_info (company_key: who the employer is)
 jobs ──> jobs (duplicate_of: the first copy of the same posting)
@@ -145,6 +146,7 @@ To change the schema, or to update stored rows once:
 | 27 | where the source took a posting from |
 | 28 | a monthly spending limit for the AI on the internet |
 | 29 | the notifications of the bell in the header |
+| 30 | a photo for a profile |
 
 <!-- end generated:migrations -->
 
@@ -562,5 +564,13 @@ Taken away, a profile that used it goes back to the AI on this computer.
 | `ended_at` | TEXT | A problem that is over («risolto»); one back within the hour opens its row again |
 
 Indexes: `notifications_key` (profile_id, key), unique; `notifications_manage_key` (key), unique; `notifications_updated` (updated_at).
+
+### `profile_photos`
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | TEXT, primary key | The profile |
+| `jpeg` | BLOB, not null | Its photo (#337): a square JPEG of 64 to 512 points, without hidden data (`photo.ts`) |
+| `updated_at` | TEXT, not null | When it was saved |
 
 <!-- end generated:schema -->

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Textfield } from '@viraui/react';
-import { api, type AuthState, type Person } from '../api.ts';
+import { api, type AuthState, type Person, type PersonToPick } from '../api.ts';
 import { afterPick, firstStep, PIN_FIELD, typedPin, type SignInStep } from '../lib/auth.ts';
 import { Initial } from '../components/Initial.tsx';
 import { WindowControls } from '../components/WindowControls.tsx';
@@ -50,7 +50,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
   const signInAs = async (person: Person, withPin?: string) => {
     onSignedIn(await api.signIn({ userId: person.id, pin: withPin, password: state.door ? password : undefined }));
   };
-  const pick = (person: Person, people: Person[]) => {
+  const pick = (person: Person, people: PersonToPick[]) => {
     setPin('');
     const next = afterPick(person, people);
     if (next === 'sign-in') void run(() => signInAs(person));
@@ -137,7 +137,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
             <ul className="people-pick">
               {step.people.map((p) => (
                 <li key={p.id}>
-                  <Button variant="secondary" className="person" addon={<Initial name={p.name} />} disabled={busy}
+                  <Button variant="secondary" className="person" addon={<Initial name={p.name} photo={p.photo} />} disabled={busy}
                     onClick={() => pick(p, step.people)}>{p.name}</Button>
                 </li>
               ))}

@@ -6,17 +6,20 @@ import { shownCv } from '../lib/cvForm.ts';
 /**
  * The CV as a sheet of paper (#264), in one of the two templates: one column, or a side column with contacts,
  * languages, licences and availability. What is marked hidden is left out. White paper in every theme: it is what
- * prints and becomes the PDF
+ * prints and becomes the PDF. `photo`: the profile's, there only when the CV asks for it
  */
-export function CvPreview({ doc }: { doc: CvDoc }) {
+export function CvPreview({ doc, photo }: { doc: CvDoc; photo?: string | null }) {
   const cv = shownCv(doc);
   const h = CV_HEADINGS[cv.lang];
   const style = { '--cv-accent': CV_ACCENTS[cv.accent].color } as CSSProperties;
   const dates = (from: string, to: string) => [from, to].filter(Boolean).join(' – ');
   const contacts = [cv.town, cv.phone, cv.email].filter(Boolean);
 
+  const face = doc.photo && photo && <img className="cv-photo" src={photo} alt="" />;
+
   const head = (
     <header className="cv-head">
+      {cv.template === 'single' && face}
       <h1>{cv.name || 'Nome e cognome'}</h1>
       {cv.headline && <p className="cv-headline">{cv.headline}</p>}
       {cv.template === 'single' && contacts.length > 0 && <p className="cv-contacts">{contacts.join(' · ')}</p>}
@@ -70,6 +73,7 @@ export function CvPreview({ doc }: { doc: CvDoc }) {
     return (
       <div className="cv-page is-sidebar" style={style} lang={cv.lang}>
         <aside className="cv-side">
+          {face}
           {contacts.length > 0 && (
             <section><h2>{h.contacts}</h2><ul className="cv-plain">{contacts.map((c) => <li key={c}>{c}</li>)}</ul></section>
           )}
