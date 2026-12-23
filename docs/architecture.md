@@ -195,7 +195,7 @@ the demo on invented data.
 | `auth/` | Sign-in at home: `Root` (sign-in screen or the page), «Chi sei?», the menu under one's name, the PIN's window |
 | `settings/` | The page behind the gear (`ManageView.tsx`: its subjects and Stato, in a `PageIndex`), the subjects of Impostazioni (`SettingsView.tsx`), «Fonti degli annunci» (`SourcesSettings.tsx`: a row for each source, #311), «Persone», «AI su internet» (the household's keys), «Autobus» (`BusSettings.tsx`) and the desktop app's «App sul computer» (`DesktopApp.tsx`) included |
 | `status/` | Stato (the «Posizione sbagliata?» reports and «Distanze e posizioni» included), the AI model, «Aggiornamenti» (`Updates.tsx`), and «Nuova versione» in the header (`UpdatesButton.tsx`: the same in a popover, #261) |
-| `components/` | Shared pieces: the status icon with its ring and panel (`StatusButton.tsx`, #336), the search over every list (`SearchBox.tsx`, #336), a page in parts (`PageIndex.tsx`, for Impostazioni and Profilo: the index at the left, each entry with how it is going, the chosen one at the right; one at a time on a phone), popovers, tooltips, icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the dialog that asks before going on (`ConfirmDialog.tsx`: unsaved edits, stopping Job Radar), the header's pages with their counts and the gear (`SectionNav.tsx`), the menu of the profiles (`ProfileMenu.tsx`), the bell (`NotificationsBell.tsx`, #262), how far a download is (`DownloadBar.tsx`), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library), the CV as a sheet of paper in its two templates (`CvPreview.tsx`), printing one part of the page alone (`printOnly.ts`) |
+| `components/` | Shared pieces: the status icon with its ring and panel (`StatusButton.tsx`, #336), the search over every list (`SearchBox.tsx`, #336), a page in parts (`PageIndex.tsx`, for Impostazioni and Profilo: the index at the left, each entry with how it is going, the chosen one at the right; one at a time on a phone), popovers, explanations (`Tip.tsx`), icons, the score ring, the desktop app's window buttons (`WindowControls.tsx`), the question before going on (`ConfirmDialog.tsx`: unsaved edits, stopping Job Radar), the header's pages with their counts and the gear (`SectionNav.tsx`), the menu of the profiles (`ProfileMenu.tsx`), the bell (`NotificationsBell.tsx`, #262), how far a download is (`DownloadBar.tsx`), a QR code drawn in the page (`QrCode.tsx`, with `lib/qr.ts` and the qrcode-generator library), the CV as a sheet of paper in its two templates (`CvPreview.tsx`), printing one part of the page alone (`printOnly.ts`) |
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, the search over them (`search.ts`), the status icon (`statusIcon.ts`: its look, name and ring, what is read out), which posting is open (`openPosting.ts`, #313), ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, «Primi passi» (`onboarding.ts`: the steps, the box; `firstSteps.ts`: the guide), the new profile's form (`newProfile.ts`), the steps to install Ollama (`ollama.ts`), what the pay leaves once the trip to work is paid for (`tripCost.ts`, #267), the bell's rows (`notifications.ts`: where each leads, its note) and which become the computer's notifications (`systemNotifications.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its other lines, each problem in one of them only (`statusPage.ts`), the index of Impostazioni, with how each subject is going (`managePage.ts`), its words that need more than a label (`settingsPage.ts`: where a key is set, what removing it costs, how each source is going, the bot's name, the phone's access, removing or promoting a person), the privacy hints that follow the profile's AI (`privacyHints.ts`), a card's fixed tags and the place next to them (`workTags.ts`), the interview's day and time and the trip asked for it (`interview.ts`), the CV form's helpers (`cvForm.ts`), «Cosa hai» against what a posting asks (`requirements.ts`: the «Requisiti» row, the card's amber tag), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, the addresses of the pages, the lists, the posting open in them and the subjects of Impostazioni (`nav.ts`), Profilo's index (`profileTabs.ts`: which section is in which part, how each part is going, and its address, `#profilo/dove`) and its form (`profileForm.ts`: the bar at the bottom after a save, what keeps «Salva» from working, the plain words for the bus hours, the Telegram threshold, how often the AI learns and the languages «Lingua degli annunci» leaves out) |
 | `styles/` | Plain CSS: `index.css` (the order of the layers and the files below), `boundary.css` and `viraui-theme.css` («ViraUI», below), `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--column-w`, `--pill-h`), `base.css`, `app.css` (what more than one page uses: one `.count`, one tag shape and one toggle height for all; `test/styles.test.ts` keeps them so), then a sheet for each part of the app: `shell.css` (the header, the desktop app's window), `jobs.css`, `profile.css`, `manage.css` (Impostazioni and Stato, and the index Profilo has too), `start.css` («Primi passi», «Chi sei?»); the widths at which the page changes shape are in em, as ViraUI's: larger letters get the narrow screen's shape sooner (#322); `themes/`, one sheet for each of the eight themes («Themes», below) |
 
@@ -206,7 +206,7 @@ what one draws, with stand-ins for React's hooks).
 ### ViraUI
 
 The whole app stands on [ViraUI](https://docs.viraui.dev) (#289): its tokens (`@viraui/foundation`: black on white, white
-on black, Geist, until a theme sets them) and its buttons, toggles, titles, texts, links, menus, popovers, tooltips,
+on black, Geist, until a theme sets them) and its buttons, toggles, titles, texts, links, menus, popovers,
 accordions, sheets, badges, chips, switches, checkboxes, radios, text fields, groups of fields and folded parts
 (`@viraui/react`, on Base UI). Both are npm
 dependencies only, at an exact version: they are proprietary, not MIT, so nothing of their source or specs is copied here.
@@ -232,8 +232,14 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
   it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).
 - **Groups of fields** (Profilo): a `Fieldset`, named by its label or by a title of ours; `Grid` puts them side by side
-  where there is room (`profile/Columns.tsx`). What is rarely wanted is a `Disclosure` (`profile/Folded.tsx`), with
-  `hiddenUntilFound`: the browser's own search still finds and opens it.
+  where there is room (`profile/Columns.tsx`). What is rarely wanted, on every page, is a `Disclosure`
+  (`components/Folded.tsx`), with `hiddenUntilFound`: the browser's own search still finds and opens it.
+- **One of a few choices** in a row (`components/Segmented.tsx`) is a `ToggleGroup` in a frame: pressing the chosen one
+  leaves it chosen.
+- **Explanations** (`components/Tip.tsx`) are a `Popover` on words with a dotted underline: under the pointer, at a tap and
+  with Enter. ViraUI's `Tooltip` doesn't open at a tap.
+- **Questions** (`components/ConfirmDialog.tsx`) come from the bottom, on a computer too: a `Dialog.Sheet` with the focus on
+  the safe answer.
 - **The open posting** (#313) is drawn once, in a box that moves between the page, beside the list, and ViraUI's
   `Dialog.Sheet` in a narrow window: turning a tablet keeps what is being written. The address says which one is open,
   and which of the archive's lists: one that isn't in the list there is asked to the server and opened in the list it
@@ -242,8 +248,8 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   it.
 - **Menus** (`components/Choice.tsx`) are ViraUI's `Select`, on a phone too: its label, its explanation and its list, 44px a
   row for a finger. The stack around it gives the width.
-- **Not ViraUI's**, only drawn like it, because the app's own do more: sliders («ogni 6 ore» read aloud), segmented
-  choices, dialogs, long texts (the types of ViraUI's `Textarea` don't give the text typed) and the CV's colours.
+- **Not ViraUI's**, only drawn like it, because the app's own do more: sliders («ogni 6 ore» read aloud),
+  long texts (the types of ViraUI's `Textarea` don't give the text typed) and the CV's colours.
 
 ### Themes
 

@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useState } from 'react';
-import { Button, ButtonLink, Textfield } from '@viraui/react';
+import { Button, ButtonLink, Text, Textfield } from '@viraui/react';
 import { assumedShift, isWeekend, mapsDirectionsUrl } from '../../../../shared/rules.ts';
 import { api, type BusLeg, type Itinerary, type Match, type Profile, type RouteResult, type TransitDay, type WalkLeg, type Workplace } from '../api.ts';
+import { Folded } from '../components/Folded.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -86,21 +88,12 @@ export function CommutePanel(props: { m: Match; profile: Profile; onChange: (m: 
       <div className="commute-controls">
         <div className="field compact">
           <span>Giorno</span>
-          <div className="segmented" role="group" aria-label="Giorno">
-            {days.map((d) => (
-              <button key={d.id} type="button" aria-pressed={day === d.id} onClick={() => pickDay(d.id)}>{d.label}</button>
-            ))}
-          </div>
+          <Segmented label="Giorno" options={days} value={day} onChange={pickDay} />
         </div>
         <div className="field compact">
           <span>Orario di lavoro</span>
-          <div className="segmented wrap" role="group" aria-label="Orario di lavoro">
-            {[...options, { id: 'custom', label: 'Personalizzato', start: '', end: '' }].map((p) => (
-              <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>
-                {p.label}{p.start && ` ${hhmm(p.start)}–${hhmm(p.end)}`}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Orario di lavoro" value={preset} onChange={setPreset}
+            options={[...options.map((p) => ({ id: p.id, label: `${p.label} ${hhmm(p.start)}–${hhmm(p.end)}` })), { id: 'custom', label: 'Personalizzato' }]} />
         </div>
         {preset === 'custom' && (
           <div className="add-row">
@@ -209,13 +202,9 @@ export function TripSection(props: { title: string; list: Itinerary[]; note?: st
       ) : (
         <>
           {list.length > 1 && (
-            <div className="segmented wrap trip-choices" role="group" aria-label="Alternative">
-              {list.map((x, i) => (
-                <button key={i} type="button" aria-pressed={i === pick} onClick={() => setPick(i)}>
-                  {x.legs.some((l) => l.kind === 'bus') ? `Esci ${x.leave}` : 'A piedi'}{x.best ? ' ★' : ''}
-                </button>
-              ))}
-            </div>
+            <Segmented label="Alternative" value={String(pick)} onChange={(i) => setPick(Number(i))} options={list.map((x, i) => ({
+              id: String(i), label: `${x.legs.some((l) => l.kind === 'bus') ? `Esci ${x.leave}` : 'A piedi'}${x.best ? ' ★' : ''}`,
+            }))} />
           )}
           <Timeline it={it} />
         </>
@@ -307,10 +296,9 @@ function BusStep({ leg }: { leg: BusLeg }) {
           {leg.toApproximate && <Approx />}
         </div>
         {leg.intermediate.length > 0 && (
-          <details className="stops-list">
-            <summary className="muted small">Fermate intermedie</summary>
-            <ol>{leg.intermediate.map((s, i) => <li key={i}>{prettyStop(s)}</li>)}</ol>
-          </details>
+          <Folded quiet title="Fermate intermedie">
+            <Text size="s" tone="muted" render={<ol />}>{leg.intermediate.map((s, i) => <li key={i}>{prettyStop(s)}</li>)}</Text>
+          </Folded>
         )}
         <div className="muted small">{leg.route.replace(/_/g, ' ')} · {leg.source}</div>
       </div>

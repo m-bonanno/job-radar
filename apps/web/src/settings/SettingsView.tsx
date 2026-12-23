@@ -15,6 +15,7 @@ import { HouseholdAiSettings } from './HouseholdAi.tsx';
 import { People } from './People.tsx';
 import { SourcesSettings } from './SourcesSettings.tsx';
 import { Choice } from '../components/Choice.tsx';
+import { Folded } from '../components/Folded.tsx';
 import { Loading, StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -362,38 +363,35 @@ export function SettingsView(props: {
             return token ? tokenSaved(next.telegram.bot) : undefined;
           }} />
         {/* A channel for everyone, and where technical problems go: optional, so folded (open once one is set) */}
-        <details className="more-options" open={Boolean(telegram.chatId || telegram.warnChatId) || undefined}>
-          <summary>Altre opzioni: un canale, gli avvisi tecnici</summary>
-          <div className="stack">
-            <p className="hint">
-              Invece della chat privata, gli annunci possono andare in un canale: crea un canale, aggiungi il bot come
-              amministratore, poi sceglilo qui sotto. Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
-            </p>
-            <SecretField label="Canale" ending="o" remove={REMOVE.channel} value={chats?.find((c) => c.current)?.title}
-              inputs={[{ label: 'ID del canale', placeholder: '@nomecanale o -100…', source: telegram.chatId, secret: false }]}
-              hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
-              onSave={async ([id]) => {
-                await update({ telegramChatId: id });
-                reloadChats();
-              }}
-              more={telegram.token
-                ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
-                : undefined} />
-            <SecretField label="Avvisi tecnici" remove={REMOVE.warnings} value={chats?.find((c) => c.warnings)?.title}
-              inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: telegram.warnChatId, secret: false }]}
-              hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l&apos;AI ferma, il disco quasi pieno, il
-                computer rimasto spento. Di solito è la chat privata con il bot di chi gestisce Job Radar: apri il bot su
-                Telegram, premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella
-                pagina Stato. Sul canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
-              onSave={async ([id]) => {
-                await update({ telegramWarnChatId: id });
-                reloadChats();
-              }}
-              more={telegram.token
-                ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
-                : undefined} />
-          </div>
-        </details>
+        <Folded title="Altre opzioni: un canale, gli avvisi tecnici" open={Boolean(telegram.chatId || telegram.warnChatId)}>
+          <p className="hint">
+            Invece della chat privata, gli annunci possono andare in un canale: crea un canale, aggiungi il bot come
+            amministratore, poi sceglilo qui sotto. Da allora sul canale arriva almeno un messaggio al giorno. {SILENCE_HINT}
+          </p>
+          <SecretField label="Canale" ending="o" remove={REMOVE.channel} value={chats?.find((c) => c.current)?.title}
+            inputs={[{ label: 'ID del canale', placeholder: '@nomecanale o -100…', source: telegram.chatId, secret: false }]}
+            hint="Scegli uno dei canali trovati, oppure scrivi l'ID: per un canale pubblico basta @nomecanale, per uno privato è un numero che inizia con -100."
+            onSave={async ([id]) => {
+              await update({ telegramChatId: id });
+              reloadChats();
+            }}
+            more={telegram.token
+              ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.current} busy={busy} onPick={(id) => pick([id])} />
+              : undefined} />
+          <SecretField label="Avvisi tecnici" remove={REMOVE.warnings} value={chats?.find((c) => c.warnings)?.title}
+            inputs={[{ label: 'ID della chat per gli avvisi tecnici', placeholder: '123456789', source: telegram.warnChatId, secret: false }]}
+            hint={<>Dove mandare i problemi tecnici: una fonte che non risponde, l&apos;AI ferma, il disco quasi pieno, il
+              computer rimasto spento. Di solito è la chat privata con il bot di chi gestisce Job Radar: apri il bot su
+              Telegram, premi «Avvia» e scegli la chat qui sotto. Se non scegli niente, i problemi si vedono solo nella
+              pagina Stato. Sul canale degli annunci arriva solo una riga quando gli avvisi si fermano.</>}
+            onSave={async ([id]) => {
+              await update({ telegramWarnChatId: id });
+              reloadChats();
+            }}
+            more={telegram.token
+              ? (pick, busy) => <FoundChats chats={chats} inUse={(c) => c.warnings} busy={busy} onPick={(id) => pick([id])} />
+              : undefined} />
+        </Folded>
       </div>}
 
       {section === 'ai-internet' && <div className="section" id="ai-internet">
@@ -419,23 +417,20 @@ export function SettingsView(props: {
           }} />
         {/* Rarely needed: folded */}
         {settings.brave.source && (
-          <details className="more-options">
-            <summary>Altre opzioni di Brave Search</summary>
-            <div className="stack">
-              <div className="field">
-                <Choice label="Cerca di nuovo un'azienda su Brave dopo" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
-                  onChange={(months) => void braveMonths.run(async () => {
-                    await update({ braveRefreshMonths: months });
-                    return 'Salvato.';
-                  })}
-                  options={[[1, '1 mese'], [3, '3 mesi (consigliato)'], [6, '6 mesi'], [12, '1 anno'], [0, 'Mai']]}
-                  description={"Ogni 30 giorni il «chi è» si aggiorna dal sito dell'azienda e da Wikipedia, gratis; Brave solo dopo questo tempo. "
-                    + 'Intanto quello che ha trovato resta nel riassunto.'} />
-                <StatusText msg={braveMonths.msg} />
-              </div>
-              <CompanyRefresh monthly={settings.brave.monthly} />
+          <Folded title="Altre opzioni di Brave Search">
+            <div className="field">
+              <Choice label="Cerca di nuovo un'azienda su Brave dopo" value={settings.brave.refreshMonths} disabled={braveMonths.busy}
+                onChange={(months) => void braveMonths.run(async () => {
+                  await update({ braveRefreshMonths: months });
+                  return 'Salvato.';
+                })}
+                options={[[1, '1 mese'], [3, '3 mesi (consigliato)'], [6, '6 mesi'], [12, '1 anno'], [0, 'Mai']]}
+                description={"Ogni 30 giorni il «chi è» si aggiorna dal sito dell'azienda e da Wikipedia, gratis; Brave solo dopo questo tempo. "
+                  + 'Intanto quello che ha trovato resta nel riassunto.'} />
+              <StatusText msg={braveMonths.msg} />
             </div>
-          </details>
+            <CompanyRefresh monthly={settings.brave.monthly} />
+          </Folded>
         )}
       </div>}
 
@@ -472,18 +467,15 @@ export function SettingsView(props: {
             (HOST=0.0.0.0 nel file .env) con una password di casa (UI_PASSWORD), poi riavviato.
           </p>
         )}
-        <details className="more-options">
-          <summary>Come fare con Tailscale</summary>
-          <div className="stack">
-            <ol className="install-steps">
-              {TAILSCALE_STEPS.map((step) => <li key={step}>{step}</li>)}
-            </ol>
-            <p className="hint">
-              I passi esatti, con i comandi da scrivere, sono nella{' '}
-              <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">guida</a> (in inglese).
-            </p>
-          </div>
-        </details>
+        <Folded title="Come fare con Tailscale">
+          <ol className="install-steps">
+            {TAILSCALE_STEPS.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <p className="hint">
+            I passi esatti, con i comandi da scrivere, sono nella{' '}
+            <a href={PHONE_GUIDE_URL} target="_blank" rel="noreferrer">guida</a> (in inglese).
+          </p>
+        </Folded>
         {desktop && <PhoneAccess desktop={desktop} />}
       </div>}
 

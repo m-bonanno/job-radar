@@ -34,7 +34,7 @@ export function wayThere(m: Match, profile: Profile): { key: string; text: strin
 
 /**
  * How the job is done (#212) and a must that «Cosa hai» lacks (#265), as chips on a row of their own: the same in the list
- * and in the open posting, where `tips` explains each. The tooltip goes around the chip, which cuts what is inside it
+ * and in the open posting, where `tips` explains each.
  */
 export function TagRow({ m, profile, tips = false }: { m: Match; profile: Profile; tips?: boolean }) {
   const missing = missingOnCard(m.asked, profile);
@@ -43,10 +43,8 @@ export function TagRow({ m, profile, tips = false }: { m: Match; profile: Profil
   return (
     <Stack direction="row" wrap columnGap="s" rowGap="s" hPadding={[0, 0]} minWidth="0" render={<ul />} className="work-chips">
       {tags.map((t) => {
-        const chip = (
-          <Chip variant={t.key === 'missing' ? 'yellow' : 'outline'} render={<span />} className="work-chip">{t.text}</Chip>
-        );
-        return <li key={t.key}>{tips ? <Tip text={t.tip} className="work-tag">{chip}</Tip> : chip}</li>;
+        const chip = <Chip variant={t.key === 'missing' ? 'yellow' : 'outline'} render={<span />} className="work-chip">{t.text}</Chip>;
+        return <li key={t.key}>{tips ? <Tip title={t.text} text={t.tip} render={chip} /> : chip}</li>;
       })}
     </Stack>
   );
@@ -71,7 +69,7 @@ export function WhoWhereLine({ m, profile }: { m: Match; profile: Profile }) {
 export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
   const { who, via, about: said } = cardCompany(m);
   const about = m.employer && m.companyAbout ? clipWords(m.companyAbout, 80) : null;
-  // A publisher that may not keep the name quiet: what to ask, in the tooltip and, for screen readers, in the line
+  // A publisher that may not keep the name quiet: what to ask, in the explanation and, for screen readers, in the line
   const unnamed = m.trust !== null && trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) === 'unnamed';
   const ask = unnamed && !m.employer ? `${ASK_EMPLOYER.charAt(0).toUpperCase()}${ASK_EMPLOYER.slice(1)}.` : null;
   const whoTip = about ?? ([said && `L'annuncio dice: «${said}».`, ask].filter(Boolean).join(' ') || null);
@@ -79,9 +77,9 @@ export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
   const place = placeText(m.location, workTags(m));
   const maps = jobMapsUrl(m);
   const parts = [
-    who && (whoTip ? <Tip className="underlined" text={whoTip}>{whoText}</Tip> : whoText),
+    who && (whoTip ? <Tip title={who} text={whoTip}>{whoText}</Tip> : whoText),
     via && (
-      <Tip className="underlined" text={isAgencyPublisher(m.publisher)
+      <Tip title={via} text={isAgencyPublisher(m.publisher)
         ? agencyHint(m.employer)
         : m.employer
           ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`

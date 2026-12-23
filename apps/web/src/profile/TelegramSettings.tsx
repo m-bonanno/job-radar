@@ -7,7 +7,7 @@ import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { channelInUse, SCORE_CHOICES, scoreChoiceOf, scoreWords, type ScoreChoice } from '../lib/profileForm.ts';
 import { Columns } from './Columns.tsx';
-import { Folded } from './Folded.tsx';
+import { Folded } from '../components/Folded.tsx';
 import { TelegramLink } from './TelegramLink.tsx';
 import type { Go } from '../lib/sections.ts';
 import { Check } from '../components/Check.tsx';

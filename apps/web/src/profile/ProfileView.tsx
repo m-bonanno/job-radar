@@ -1,6 +1,7 @@
 import { Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Separator, Textfield, useBreakpoints } from '@viraui/react';
 import { api, type Profile } from '../api.ts';
+import { Folded } from '../components/Folded.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { PageIndex } from '../components/PageIndex.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -534,9 +535,8 @@ export function ProfileView(props: {
     ),
     elimina: (
       // Rarely wanted and not to be pressed by mistake: folded at the bottom of «Chi sei», apart from the cards
-      <details className="section disclosure danger-zone" id="elimina">
-        <summary>Elimina il profilo</summary>
-        <div className="stack">
+      <div className="section danger-zone" id="elimina">
+        <Folded title="Elimina il profilo">
           <p className="hint">
             Voti, candidature, note, lettere e foto si cancellano subito, anche dalle copie di sicurezza. Il profilo e i CV si
             possono recuperare per 30 giorni, poi si cancellano da soli
@@ -554,8 +554,8 @@ export function ProfileView(props: {
             <div><Button variant="secondary" ref={deleteButton} onClick={() => setConfirmDelete(true)}>Elimina il profilo</Button></div>
           )}
           <StatusText msg={remove.msg} />
-        </div>
-      </details>
+        </Folded>
+      </div>
     ),
     avvisi: (
       <div className="section" id="avvisi">

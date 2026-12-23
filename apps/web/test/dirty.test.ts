@@ -46,29 +46,34 @@ describe('unsaved edits', () => {
   });
 });
 
-describe('the dialog that asks', () => {
-  it('is a dialog of the page named by its question, with the safe answer focused', async () => {
+describe('the sheet that asks', () => {
+  // A sheet comes into the page only once it is open in a browser: here, what it is given and its two answers
+  async function asked(tone?: 'primary') {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const path = new URL('../src/components/ConfirmDialog.tsx', import.meta.url).href;
-    type Dialog = (p: typeof LEAVE & { onConfirm: () => void; onCancel: () => void }) => null;
-    const { ConfirmDialog } = await import(path) as { ConfirmDialog: Dialog };
-    const $ = load(renderToStaticMarkup(createElement(ConfirmDialog, { ...LEAVE, onConfirm: () => undefined, onCancel: () => undefined })));
-    const dialog = $('dialog');
-    assert.equal($(`#${dialog.attr('aria-labelledby')}`).text(), 'Uscire senza salvare?');
+    const { Dialog } = await import('@viraui/react');
+    const { ConfirmDialog } = await import('../src/components/ConfirmDialog.tsx');
+    let title: unknown, description: unknown;
+    const Inside = () => {
+      const sheet = ConfirmDialog({ ...LEAVE, tone, open: true, onConfirm: () => undefined, onCancel: () => undefined }).props.children;
+      ({ title, description } = sheet.props);
+      return createElement(Dialog, null, sheet.props.children);
+    };
+    const $ = load(renderToStaticMarkup(createElement(Inside)));
+    return { title, description, $ };
+  }
+
+  it('is named by its question, with the safe answer beside the yes', async () => {
+    const { title, description, $ } = await asked();
+    assert.equal(title, 'Uscire senza salvare?');
+    assert.equal(description, LEAVE.text);
     assert.deepEqual($('button').toArray().map((b) => $(b).text()), ['Sì, esci senza salvare', 'Resta']);
-    assert.equal($('button[data-variant=destructive]').text(), 'Sì, esci senza salvare');
   });
 
   it('keeps red for what can\'t be undone: a question with a harmless answer gets the main colour (#248)', async () => {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { ConfirmDialog } = await import('../src/components/ConfirmDialog.tsx');
-    const $ = load(renderToStaticMarkup(createElement(ConfirmDialog, {
-      title: 'Aprire la pagina?', text: 'Si apre nel browser.', confirm: 'Sì, apri', cancel: 'Resta', tone: 'primary',
-      onConfirm: () => undefined, onCancel: () => undefined,
-    })));
-    assert.equal($('button[data-variant=primary]').text(), 'Sì, apri');
+    assert.equal((await asked()).$('button[data-variant=destructive]').text(), 'Sì, esci senza salvare');
+    const { $ } = await asked('primary');
+    assert.equal($('button[data-variant=primary]').text(), 'Sì, esci senza salvare');
     assert.equal($('button[data-variant=destructive]').length, 0);
   });
 });

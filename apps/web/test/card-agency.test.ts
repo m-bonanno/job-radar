@@ -22,7 +22,7 @@ const card = (m: Match, open = false) => render(m, profile, { open });
 
 /** Who hires and who publishes, as the eyes read it: the line without its place («Rho») and what is only for screen readers */
 const companyLine = ($: Awaited<ReturnType<typeof card>>): string => seen($, '.card-facts').split(' · ').slice(0, -1).join(' · ');
-const viaTip = ($: Awaited<ReturnType<typeof card>>) => $('.card-facts .via').closest('.tip').find('[role="tooltip"]').text();
+const viaTip = ($: Awaited<ReturnType<typeof card>>) => $('.card-facts .via').closest('.tip').attr('aria-description') ?? '';
 
 describe('a posting through a staffing agency on the card', () => {
   const viaAgency = match({ company: 'Orizzonti ApL', employer: null, publisher: 'Orizzonti ApL', trust: 65 });
@@ -64,7 +64,7 @@ describe('a posting through a staffing agency on the card', () => {
   it('says «Azienda non indicata» once, on the company line, also for a publisher that may not keep it quiet (#248)', async () => {
     const $ = await card(match({ company: 'Selezioni Rapide', employer: null, publisher: 'Selezioni Rapide', trust: 60, anonymous: true }));
     const visible = $('li.card').clone();
-    visible.find('[role="tooltip"], .sr-only').remove();
+    visible.find('.sr-only').remove();
     assert.equal(visible.text().split('Azienda non indicata').length - 1, 1, visible.text());
     assert.equal(companyLine($), 'Azienda non indicata · tramite Selezioni Rapide');
   });
@@ -75,9 +75,9 @@ describe('a posting through a staffing agency on the card', () => {
       employerAbout: 'importante azienda del settore alimentare con sede in provincia',
     }), true);
     assert.equal(companyLine($), 'Azienda non indicata («importante azienda del settore alimentare con sede…») · tramite Atlas Lavoro');
-    const tip = $('.card-facts > span').first().find('.tip').first().find('[role="tooltip"]').text();
+    const tip = $('.card-facts > span').first().find('.tip').first().attr('aria-description');
     assert.equal(tip, "L'annuncio dice: «importante azienda del settore alimentare con sede in provincia». Chiedi il nome dell'azienda prima di mandare il CV.");
-    // Screen readers hear what to ask on the line itself (its tooltips aren't reached with Tab)
+    // Screen readers hear what to ask on the line itself too
     assert.equal($('.card-facts > span').first().find('.sr-only').text(), ": chiedi il nome dell'azienda prima di mandare il CV");
     // Nothing known about who hires at all: said too
     assert.equal(companyLine(await card(match({ company: null, employer: null, publisher: null }))), 'Azienda non indicata');

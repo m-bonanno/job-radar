@@ -4,7 +4,7 @@ import { PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { api, type AreaPlaces, type NearPlace, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Columns } from './Columns.tsx';
-import { Folded } from './Folded.tsx';
+import { Folded } from '../components/Folded.tsx';
 import { TermsPicker } from './TermsPicker.tsx';
 
 type Loc = Profile['location'];

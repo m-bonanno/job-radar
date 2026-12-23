@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import { Button } from '@viraui/react';
+import { Button, Text } from '@viraui/react';
+import { Folded } from './Folded.tsx';
 import { PageLink } from './PageLink.tsx';
 import { SEE_STATO } from '../../../../shared/activity.ts';
 import type { ActionMessage } from '../hooks/useAction.ts';
@@ -48,9 +49,8 @@ export function Loading({ error, onRetry }: { error?: string; onRetry: () => voi
 /** «Dettagli tecnici»: an error as it came, folded */
 export function TechDetails({ text }: { text: string }) {
   return (
-    <details className="tech-details small">
-      <summary>Dettagli tecnici</summary>
-      <code>{text}</code>
-    </details>
+    <Folded quiet title="Dettagli tecnici">
+      <Text size="xs" tone="muted" family="mono" whiteSpace="pre-wrap">{text}</Text>
+    </Folded>
   );
 }

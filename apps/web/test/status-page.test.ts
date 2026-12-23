@@ -8,6 +8,7 @@ import { SOURCE_LABEL } from '../src/lib/constants.ts';
 import {
   aiLine, allGoodFacts, RESTORE_STEPS, sourcesLine, speedLine, steps, telegramLine, updateStep,
 } from '../src/lib/statusPage.ts';
+import { folded } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -138,10 +139,9 @@ describe('«Cosa non funziona» (#160)', () => {
       ],
     })));
     const [first, second] = $('li').toArray().map((li) => $(li));
-    assert.equal(first!.find('button').text(), 'Apri le fonti');
-    assert.equal(first!.find('details summary').text(), 'Dettagli tecnici');
-    assert.equal(first!.find('details code').text(), 'segretario: HTTP 500');
-    assert.equal(second!.find('button, details').length, 0);
+    assert.deepEqual(first!.find('button').map((_, b) => $(b).text()).get().sort(), ['Apri le fonti', 'Dettagli tecnici']);
+    assert.equal(folded($, 'Dettagli tecnici').panel.text(), 'segretario: HTTP 500');
+    assert.equal(second!.find('button').length, 0);
   });
 });
 

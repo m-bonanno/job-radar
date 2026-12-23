@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, ButtonLink } from '@viraui/react';
+import { Button, ButtonLink, Text } from '@viraui/react';
 import { api, type PlaceCheck as Check, type PlaceReport } from '../api.ts';
 import { CopyButton } from '../components/CopyButton.tsx';
+import { Folded } from '../components/Folded.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
@@ -63,7 +64,7 @@ export function PlaceCheck() {
 
   if (error) return <div className="section"><h3>Distanze e posizioni</h3><p className="status-text bad">{error}</p></div>;
   // Its place from the start, or what is under it would move when the numbers come
-  if (!data) return <details className="section disclosure"><summary>{NUMBERS_TITLE}</summary></details>;
+  if (!data) return <div className="section"><Folded title={NUMBERS_TITLE}><Text tone="muted">Caricamento…</Text></Folded></div>;
   const many = data.profiles.length > 1;
   // The bus rows only when some profile goes by bus with the timetables imported
   const rows = NUMBER_ROWS.filter((r) => data.profiles.some((n) => r.value(n) !== null));
@@ -86,56 +87,57 @@ export function PlaceCheck() {
           {reports}
         </div>
       )}
-      <details className="section disclosure place-check">
-        <summary>{NUMBERS_TITLE}</summary>
-        {data.profiles.length > 0 && (
-          <div className="add-row">
-            <CopyButton text={numbersText(data.profiles)} label="Copia i numeri" variant="flat" />
-          </div>
-        )}
-        <p className="muted small">
-          {NUMBERS_SCOPE}: quanti hanno la sede, i km e il tempo per arrivarci. «Copia i numeri» copia solo numeri, senza
-          nomi né luoghi, da incollare su GitHub.
-        </p>
-        {data.profiles.length > 0 && (
-          <table className="recap">
-            <thead>
-              <tr>
-                <th scope="col"><span className="sr-only">Cosa</span></th>
-                {data.profiles.map((n) => <th key={n.profileId} scope="col">{many ? n.name : 'Annunci'}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.label} className={r.sub ? 'is-sub' : undefined}>
-                  <th scope="row">{r.sub ? <><span aria-hidden>↳ </span><span className="sr-only">di cui: </span>{r.label}</> : r.label}</th>
-                  {data.profiles.map((n) => <td key={n.profileId}>{cell(r.value(n), r.of?.(n))}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {data.profiles.map((n) => {
-          const sources = townSourcesText(n.townWhy.sources);
-          return sources && (
-            <p key={`src-${n.profileId}`} className="muted small">
-              Solo il paese{many ? ` (${n.name})` : ''}, per fonte: {sources}.
-            </p>
-          );
-        })}
-        {data.profiles.map((n) => (
-          <p key={n.profileId} className="muted small">
-            Casa{many ? ` di ${n.name}` : ''}: {HOME_POINT_LABEL[n.home]}.{HOME_POINT_HINT[n.home] && ` ${HOME_POINT_HINT[n.home]}`}
-          </p>
-        ))}
-
-        {data.reports.length === 0 && (
+      <div className="section place-check">
+        <Folded title={NUMBERS_TITLE}>
+          {data.profiles.length > 0 && (
+            <div className="add-row">
+              <CopyButton text={numbersText(data.profiles)} label="Copia i numeri" variant="flat" />
+            </div>
+          )}
           <p className="muted small">
-            Nessuna segnalazione «Posizione sbagliata?» da guardare. Si fanno da un annuncio aperto, sotto «Come arrivare».
+            {NUMBERS_SCOPE}: quanti hanno la sede, i km e il tempo per arrivarci. «Copia i numeri» copia solo numeri, senza
+            nomi né luoghi, da incollare su GitHub.
           </p>
-        )}
-        {data.closed > 0 && <p className="muted small">Segnalazioni già viste: {data.closed} ({CLOSED_KEPT}).</p>}
-      </details>
+          {data.profiles.length > 0 && (
+            <table className="recap">
+              <thead>
+                <tr>
+                  <th scope="col"><span className="sr-only">Cosa</span></th>
+                  {data.profiles.map((n) => <th key={n.profileId} scope="col">{many ? n.name : 'Annunci'}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.label} className={r.sub ? 'is-sub' : undefined}>
+                    <th scope="row">{r.sub ? <><span aria-hidden>↳ </span><span className="sr-only">di cui: </span>{r.label}</> : r.label}</th>
+                    {data.profiles.map((n) => <td key={n.profileId}>{cell(r.value(n), r.of?.(n))}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {data.profiles.map((n) => {
+            const sources = townSourcesText(n.townWhy.sources);
+            return sources && (
+              <p key={`src-${n.profileId}`} className="muted small">
+                Solo il paese{many ? ` (${n.name})` : ''}, per fonte: {sources}.
+              </p>
+            );
+          })}
+          {data.profiles.map((n) => (
+            <p key={n.profileId} className="muted small">
+              Casa{many ? ` di ${n.name}` : ''}: {HOME_POINT_LABEL[n.home]}.{HOME_POINT_HINT[n.home] && ` ${HOME_POINT_HINT[n.home]}`}
+            </p>
+          ))}
+
+          {data.reports.length === 0 && (
+            <p className="muted small">
+              Nessuna segnalazione «Posizione sbagliata?» da guardare. Si fanno da un annuncio aperto, sotto «Come arrivare».
+            </p>
+          )}
+          {data.closed > 0 && <p className="muted small">Segnalazioni già viste: {data.closed} ({CLOSED_KEPT}).</p>}
+        </Folded>
+      </div>
     </>
   );
 }

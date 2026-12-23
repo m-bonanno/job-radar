@@ -30,8 +30,8 @@
   [class*='viraui__textfield'] { --vui-field-label-padding-inline: 0px; }
   [class*='viraui__select-module__Select_'] { --vui-select-control-group-border-radius: 0px; }
   [role='combobox'][class*='viraui__select'] { --vui-select-control-group-border-radius: var(--radius-m); }
-  /* ViraUI's sheets are on layer 4 and what opens inside one (a menu's list) on none, so behind it: on the same layer the
-     last to open is on top */
+  /* ViraUI's sheets are on layer 4 and what opens inside one (a menu's list, an explanation) on none, so behind it: on the
+     same layer the last to open is on top */
   [data-side][role='presentation'] { z-index: 4; }
   /* Options apart enough for a finger: ViraUI trims the space over and under their text */
   [role='radiogroup'][class*='viraui__'] { row-gap: var(--space-m); }
@@ -121,7 +121,7 @@
   .skip { position: fixed; z-index: 30; inset-block-start: var(--s2); inset-inline-start: calc(var(--window-lights, 0px) + var(--s3)); }
   .skip:not(:focus) { clip-path: inset(50%); }
   /* Windows' high contrast drops the background that marks the page on screen, and a filter that is on */
-  @media (forced-colors: active) { :is(.nav, .tools) [aria-current], .quick-filter[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; } }
+  @media (forced-colors: active) { :is(.nav, .tools) [aria-current], :is(.quick-filter, .segmented > *)[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; } }
   /* The count on the bell's corner is wider than its icon */
   .bell-button { overflow: visible; }
   .who { max-inline-size: 14em; min-inline-size: 0; }
@@ -138,11 +138,14 @@
   .quick-filters { grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--s1-5); }
   .quick-filter { flex: none; --vui-button-padding-inline: 7px; }
   /* How the job is done (jobs.css): a chip never shrinks by itself, here it does and ends in dots. ViraUI's yellow is 3.4:1
-     on a light card, this one is readable. In the open posting the dotted underline is the cue of every tooltip */
+     on a light card, this one is readable */
   .work-chip { min-inline-size: 0; max-inline-size: 100%; }
   .work-chip[data-variant='yellow'] { --vui-chip-color: var(--amber-text); }
   .work-chip * { min-inline-size: 0; text-wrap: nowrap; }
-  .tip.work-tag > .work-chip { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+  /* Words with an explanation (components/Tip): the underline is the only sign of it, 3:1 like other non-text cues */
+  .tip { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+  /* More choices than fit go on another line (components/Segmented) */
+  .segmented { flex-wrap: wrap; }
   /* The reasons given stand for «Perché?», and end in dots where they don't fit */
   .rate-why { min-inline-size: 0; max-inline-size: 100%; }
   /* Under what it changes, as wide as its words */
