@@ -231,11 +231,12 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
 - **Switch, checkbox or toggle**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva»
   (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
   it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).
-- **Impostazioni, Stato and Profilo** have next to no styles of their own (#289): each part is a `Section` (a `Surface` with
-  its `Title`), what it says is `Words` or a `Hint` (no wider than 70 letters), what acts on it is at the end of its `Item`,
-  fields that go together are a `Group`, side by side where there is room (`profile/Columns.tsx`), and what needs care is a
-  `Notice` (`components/Section.tsx`). Words over a paragraph's letters take their weight from `Strong`: a bare `<b>`
-  doesn't show in ViraUI's. What is rarely wanted, on every page, is a `Disclosure` (`components/Folded.tsx`), with
+- **Impostazioni, Stato, Profilo and the open posting** have next to no styles of their own (#289): each part is a
+  `Section` (a `Surface` with its `Title`; in the posting a `PostingPart` or a part of the `Accordion`), what it says
+  is `Words` or a `Hint` (no wider than 70 letters), what acts on it is at the end of its `Item`, fields that go
+  together are a `Group`, side by side where there is room (`profile/Columns.tsx`), and what needs care is a `Notice`
+  (`components/Section.tsx`). Words over a paragraph's letters take their weight from `Strong`: a bare `<b>` doesn't
+  show in ViraUI's. What is rarely wanted, on every page, is a `Disclosure` (`components/Folded.tsx`), with
   `hiddenUntilFound`: the browser's own search still finds and opens it.
 - **Fields**: a `Textfield` with its label and explanation, its unit at the end (`Unit`), an `Autocomplete` where names are
   known (`profile/TermsPicker.tsx`), and `components/LongText.tsx` for a long text (ViraUI's `Textarea`, whose types don't

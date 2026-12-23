@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Stack, Surface, ToggleGroup, ToggleTextButton } from '@viraui/react';
+import { Stack, Surface, Text, ToggleGroup, ToggleTextButton } from '@viraui/react';
 
 export interface SegmentedOption<T extends string> {
   id: T;
@@ -7,13 +7,15 @@ export interface SegmentedOption<T extends string> {
 }
 
 /** A row of choices of which one always holds, in a frame as wide as they are (aria-pressed on the chosen one) */
-export function Segmented<T extends string>({ options, value, onChange, label }: {
+export function Segmented<T extends string>({ options, value, onChange, label, named = false }: {
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
   label: string;
+  /** Its name above it too, like a field's */
+  named?: boolean;
 }) {
-  return (
+  const row = (
     <Stack direction="row">
       <Surface border="all" radius="m" hPadding="2xs" vPadding="2xs">
         {/* Pressing the chosen one again would leave none */}
@@ -25,4 +27,5 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
       </Surface>
     </Stack>
   );
+  return named ? <Stack rowGap="s"><Text size="s" weight="semibold">{label}</Text>{row}</Stack> : row;
 }

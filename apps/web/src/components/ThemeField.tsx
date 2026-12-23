@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Grid, Radio, RadioGroup, Stack, Surface, Text, Title } from '@viraui/react';
+import { Grid, Radio, RadioGroup, Stack, Surface, Title } from '@viraui/react';
 import { lookNow, MODES, onLook, saveLook, THEMES, type Mode, type Theme } from '../lib/theme.ts';
 import { CardBox, ScoreBox } from './CardBox.tsx';
 import { ScoreNumber } from './ScoreRing.tsx';
@@ -45,8 +45,7 @@ export function ThemeField() {
         </Grid>
       </Group>
       <Stack rowGap="s">
-        <Text size="s" weight="semibold">Chiaro o scuro</Text>
-        <Segmented label="Chiaro o scuro" options={MODE_OPTIONS} value={look.mode} onChange={(mode) => saveLook({ mode })} />
+        <Segmented named label="Chiaro o scuro" options={MODE_OPTIONS} value={look.mode} onChange={(mode) => saveLook({ mode })} />
         <Hint>Tema e colori valgono solo per questo dispositivo. «Automatico» segue il telefono o il computer.</Hint>
       </Stack>
     </>

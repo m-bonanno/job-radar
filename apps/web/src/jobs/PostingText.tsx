@@ -1,8 +1,20 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '@viraui/react';
+import { cloneElement, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Button, ClampText, Stack, Text, Title } from '@viraui/react';
+import { Hint, Row } from '../components/Section.tsx';
 
-/** Longer texts start folded to their first lines (.description.is-clamped) */
+/** Longer texts start folded to their first lines */
 const LONG_TEXT = 1000;
+
+/** A part of the open posting always in sight, under its name and no wider than reads well */
+export function PostingPart({ title, ref, children }: { title: string; ref?: Ref<HTMLElement>; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Stack rowGap="m" maxWidth="72ch" render={<section ref={ref} aria-labelledby={id} />}>
+      <Title size="6" lineHeight="s" id={id} render={<h4 />}>{title}</Title>
+      {children}
+    </Stack>
+  );
+}
 
 /**
  * «Testo dell'annuncio»: the posting's own words, in the details. Undefined while loading, null when
@@ -12,7 +24,7 @@ export function PostingText(props: { text: string | null | undefined; excerpt: b
   const { text, excerpt } = props;
   const id = useId();
   const box = useRef<HTMLElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [cut, setCut] = useState(false);
   const long = (text?.length ?? 0) > LONG_TEXT;
@@ -39,25 +51,24 @@ export function PostingText(props: { text: string | null | undefined; excerpt: b
       });
     }
   };
+  // The line breaks are the posting's own
+  const words = <Text id={id} whiteSpace="pre-wrap" trim={false} />;
 
   return (
-    <section ref={box} className="posting-part posting-text" aria-labelledby={`${id}-title`}>
-      <h4 id={`${id}-title`}>Testo dell'annuncio</h4>
-      {text === undefined ? (
-        <p className="hint">Caricamento del testo…</p>
-      ) : (
+    <PostingPart title="Testo dell'annuncio" ref={box}>
+      {text === undefined ? <Hint>Caricamento del testo…</Hint> : (
         <>
-          {excerpt && (
-            <p className="hint">Qui c'è solo l'inizio: il testo completo è sulla pagina originale («Apri sul sito»).</p>
-          )}
-          <div ref={body} id={id} className={`description ${folded ? 'is-clamped' : ''}`}>{text}</div>
+          {excerpt && <Hint>Qui c'è solo l'inizio: il testo completo è sulla pagina originale («Apri sul sito»).</Hint>}
+          {folded ? <ClampText rows={12} ref={body} render={words}>{text}</ClampText> : cloneElement(words, {}, text)}
           {long && (expanded || cut) && (
-            <Button size="s" variant="secondary" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
-              {expanded ? 'Mostra meno' : 'Mostra tutto il testo'}
-            </Button>
+            <Row>
+              <Button size="s" variant="secondary" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
+                {expanded ? 'Mostra meno' : 'Mostra tutto il testo'}
+              </Button>
+            </Row>
           )}
         </>
       )}
-    </section>
+    </PostingPart>
   );
 }

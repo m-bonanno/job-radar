@@ -138,8 +138,8 @@
   /* One row, with a hundred postings too */
   .quick-filters { flex-wrap: wrap; gap: var(--s1-5); }
   .quick-filter { flex: none; --vui-button-padding-inline: 7px; }
-  /* ViraUI's yellow is 3.4:1 on a light card and its red 4:1: these are readable */
-  [class*='viraui__chip'][data-variant='yellow'] { --vui-chip-color: var(--amber-text); }
+  /* ViraUI's yellow is 3.4:1 on a light card and its red 4:1: these are readable, on a grey box too */
+  [class*='viraui__chip']:is([data-variant='yellow'], [data-variant='red']) { --vui-chip-color: var(--amber-text); --vui-chip-color-bg-opacity: 8%; }
   [class*='viraui__chip'][data-variant='red'] { --vui-chip-color: var(--bad); }
   /* The last day to apply, on the day itself */
   .status-tag.is-urgent { --vui-chip-background: var(--amber); --vui-chip-color: var(--on-amber); }
@@ -163,7 +163,7 @@
   /* The reasons given stand for «Perché?», and end in dots where they don't fit */
   .rate-why { min-inline-size: 0; max-inline-size: 100%; }
   /* Under what it changes, as wide as its words */
-  :is(.posting-part, .place-report, .workplace, .application, .home-point, .stack, .popover-body) > button { justify-self: start; }
+  :is(.home-point, .stack, .popover-body) > button { justify-self: start; }
   /* ---- a posting's box (components/CardBox): the score's column, then the rest; the themes set its width. It changes shape at
      ViraUI's own width (useBreakpoints('small'), 48em) ---- */
   .card { --card-columns: 76px minmax(0, 1fr); box-shadow: var(--shadow); }
@@ -175,7 +175,7 @@
   .score:is(.low, .muted) { color: var(--muted); }
   :is(.score-num, .score-taste) { font-variant-numeric: tabular-nums; }
   /* A long link or word in a posting breaks instead of widening the card past a phone's screen; the buttons keep theirs whole */
-  .card-body { overflow-wrap: anywhere; }
+  :is(.card-body, .posting-head, .posting-body) { overflow-wrap: anywhere; }
   .card button { overflow-wrap: normal; }
   /* The title goes on under its date rather than in a narrow column beside it */
   .card-title { flex: 1 1 200px; min-inline-size: 0; }
@@ -199,7 +199,7 @@
   .cards :is(.source-tag, .status-tag[title], .card-footer :is(a, button), .card-followup, .rate-panel) { position: relative; z-index: 1; }
   /* The open posting's buttons stay in view: on top while the rest scrolls under them, beside the list; at the bottom of its
      sheet, under a thumb. «Perché?», among them, leaves it room */
-  .posting-bar { grid-column: 1 / -1; min-inline-size: 0; position: sticky; z-index: 2; }
+  .posting-bar { position: sticky; z-index: 2; }
   @media (min-width: 60em) {
     .posting-bar { top: var(--pinned); }
     .posting-bar .rate-panel { max-block-size: 35dvh; }
@@ -210,7 +210,8 @@
   }
   @media not all and (min-width: 60em) {
     .posting { box-shadow: none; }
-    .posting-bar { bottom: calc(-1 * var(--space-m)); padding-block-end: calc(var(--space-s) + env(safe-area-inset-bottom, 0px)); }
+    .posting-bar { bottom: calc(-1 * var(--space-m)); }
+    .posting-bar > * { padding-block-end: calc(var(--space-s) + env(safe-area-inset-bottom, 0px)); }
   }
   /* What the keyboard reaches in the open posting stops clear of its buttons: on top of it beside the list, at the bottom of its sheet.
      Not the scroller's scroll-padding, which would push those buttons themselves away from there */
@@ -219,6 +220,17 @@
   .posting-title { scroll-margin-block: calc(var(--pinned) + var(--s4)) var(--s8); }
   .posting-title:focus-visible { outline-offset: 4px; }
   .key-facts > * { min-inline-size: 0; }
+  /* The way there (jobs.css): what its lines are placed in; and the times of before, while the new ones come */
+  .step { position: relative; }
+  .commute-trips[aria-busy='true'] { opacity: 0.55; }
+  /* The interview's sheet on paper (components/printOnly): in black, with its title, without its buttons and fields */
+  .print-only { display: none; }
+  @media print {
+    .print-this .no-print { display: none; }
+    .print-this .print-only { display: block; }
+    .interview-sheet.print-this, .interview-sheet.print-this * { color: CanvasText; background: none; }
+    .interview-sheet.print-this h5 { break-after: avoid; }
+  }
   /* A long name goes on under itself */
   .people-pick .person {
     inline-size: 100%; min-inline-size: 0; block-size: auto; justify-content: flex-start; text-align: start; white-space: normal;
@@ -254,7 +266,6 @@
     /* The pages' bar: each its share of the width, as high as the bar allows */
     .nav-item { flex: 1 1 auto; min-inline-size: 0; block-size: 48px; max-block-size: none; overflow: visible; --vui-button-padding-inline: 2px; }
     .who { --vui-button-padding-inline: var(--s3); }
-    .trip-head > [class*='viraui__button'] { inline-size: 100%; }
     /* One row from edge to edge that scrolls sideways, with room for the focus ring: the first card stays high on the screen */
     .quick-filters {
       flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;

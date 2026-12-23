@@ -5,7 +5,7 @@ import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
 import { leftOver } from '../src/lib/tripCost.ts';
 import { match } from './fixtures.ts';
-import { field, group, render } from './render.ts';
+import { field, group, part, render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -64,14 +64,14 @@ describe('what is left after the trip (#267)', () => {
     assert.match((await render(away({}), car))('.fact-line').text(), /circa 970 € tolto il viaggio/);
     const $ = await render(away({}), car, { open: true });
     assert.match($('.key-facts').text(), /circa 970 € tolto il viaggio/);
-    assert.match($('.job-facts').text(), /Quanto ti restacirca 970 € al mese: 1\.200 € netti meno 225 € d'auto/);
-    assert.match($('.job-facts').text(), /Tempo di viaggio\s*circa 29 ore al mese/);
+    assert.match(part($, 'Tutti i dati').text(), /Quanto ti restacirca 970 € al mese: 1\.200 € netti meno 225 € d'auto/);
+    assert.match(part($, 'Tutti i dati').text(), /Tempo di viaggio\s*circa 29 ore al mese/);
     // A cheap, short trip: only under «Tutti i dati»
     const bus = profile({ modes: ['bus'], busPass: 30 });
     assert.doesNotMatch((await render(away({ busMinutes: 15 }), bus))('.fact-line').text(), /tolto il viaggio/);
     const near = await render(away({ busMinutes: 15 }), bus, { open: true });
     assert.doesNotMatch(near('.key-facts').text(), /tolto il viaggio/);
-    assert.match(near('.job-facts').text(), /Quanto ti resta/);
+    assert.match(part(near, 'Tutti i dati').text(), /Quanto ti resta/);
   });
 
   it('keeps the costs when the ways to get there change, and asks them only for the ways chosen', async () => {

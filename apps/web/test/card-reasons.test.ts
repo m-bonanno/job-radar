@@ -84,13 +84,13 @@ describe('the points from the ratings on a card (#236)', () => {
     assert.equal($('.score .score-taste').text(), '−3 dai voti');
     assert.match($('.score').attr('title')!, /\(3 punti in meno dai tuoi voti\)/);
     assert.match($(HEARD).first().text(), /punteggio 73 su 100 \(3 punti in meno dai tuoi voti\)/);
-    assert.equal($('.taste-note').text().trim(), 'Dai tuoi voti: Simile ad annunci che non ti sono piaciuti');
-    assert.doesNotMatch($('.score, .taste-note').text(), /★/);
+    assert.match($('.posting-body').text(), /Dai tuoi voti: Simile ad annunci che non ti sono piaciuti/);
+    assert.doesNotMatch($('.score, .posting-body').text(), /★/);
   });
 
   it('shows nothing when the ratings moved nothing', async () => {
     const $ = await card(match({ score: 73, tasteShift: 0 }), true);
     assert.equal($('.score-taste').length, 0);
-    assert.equal($('.taste-note').length, 0);
+    assert.doesNotMatch($('.posting-body').text(), /Dai tuoi voti/);
   });
 });

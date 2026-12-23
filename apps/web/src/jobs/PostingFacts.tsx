@@ -1,7 +1,10 @@
+import { ButtonLink, Stack, Text } from '@viraui/react';
 import { attributionOf, viaName } from '../../../../shared/sources.ts';
 import { agencyAsk, COMPANY_WINDOW_DAYS, homeDistanceText, isAgencyPublisher, mapsSearchUrl } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { Hint, Row, Words } from '../components/Section.tsx';
+import { Bullets } from '../components/Steps.tsx';
 import { SOURCE_LABEL } from '../lib/constants.ts';
 import { applyByText, openCheckTag } from '../lib/expiry.ts';
 import { timeAgo } from '../lib/format.ts';
@@ -61,18 +64,15 @@ function SourceLine({ m, now }: { m: Match; now: number }) {
   const note = viaNote(m);
   return (
     <>
-      <p className="detail-source">
-        Fonte:{' '}
-        {attribution
-          ? <a href={attribution.url} target="_blank" rel="noreferrer" title={attribution.text}>{label}<Icon d={ICON.external} /></a>
-          : label}
+      <Hint>
+        Fonte: {attribution ? <a href={attribution.url} target="_blank" rel="noreferrer" title={attribution.text}>{label}</a> : label}
         {via && `, da ${via}`}
         {site && ` · ${site}`}
         {' · '}{m.postedAt ? 'pubblicato' : 'trovato'} {timeAgo(m.postedAt ?? m.firstSeenAt, now)}
         {checked && ` · ${checked.title}`}
-        {m.notifiedAt && <> · <Icon d={ICON.send} /> arrivato su Telegram</>}
-      </p>
-      {note && <p className="detail-source">{note}</p>}
+        {m.notifiedAt && ' · arrivato su Telegram'}
+      </Hint>
+      {note && <Hint>{note}</Hint>}
     </>
   );
 }
@@ -82,21 +82,31 @@ export function PostingFacts({ m, profile, now }: { m: Match; profile: Profile; 
   // The kind of job only means something when the profile looks for more than one
   const track = m.status === 'scored' && profile.tracks.length > 1 ? profile.tracks.find((t) => t.id === m.track)?.label ?? 'Altro' : undefined;
   return (
-    <>
+    <Stack rowGap="m">
       <JobChips m={m} track={track} extra={[...deadlineFact(m, now), ...requirementFacts(m, profile), ...travelFacts(m, profile)]}
         minNet={profile.minNetMonthly} />
       <SourceLine m={m} now={now} />
-    </>
+    </Stack>
   );
 }
 
 /** Who the employer is: who publishes for it, what is known of it and from where, what the checks noted */
 export function CompanyBox({ m }: { m: Match }) {
   const weeks = Math.round(COMPANY_WINDOW_DAYS / 7);
+  // An address, looked up on the map: how it was found, then where it is
+  const at = (found: string, address: string) => (
+    <Words>{found}: <a href={mapsSearchUrl(address)} target="_blank" rel="noreferrer">{address}</a></Words>
+  );
+  const links = [
+    m.companySite && { href: m.companySite, text: hostOf(m.companySite) },
+    m.companyWiki && { href: m.companyWiki, text: 'Wikipedia' },
+    // A search, not Glassdoor's page: a company's name is often written differently there
+    m.employer && { href: `https://www.google.com/search?q=${encodeURIComponent(`${m.employer} recensioni Glassdoor`)}`, text: 'Recensioni su Glassdoor' },
+  ].filter((l) => !!l);
   return (
-    <div className="company">
+    <Stack rowGap="m">
       {m.publisher && (
-        <p className="muted">
+        <Hint>
           {isAgencyPublisher(m.publisher)
             ? `${m.employer
               ? `Annuncio pubblicato dall'agenzia per il lavoro ${m.publisher} per conto dell'azienda`
@@ -105,58 +115,34 @@ export function CompanyBox({ m }: { m: Match }) {
             : m.employer
               ? `Annuncio pubblicato da ${m.publisher} per conto dell'azienda.`
               : `L'annuncio non dice il nome dell'azienda${m.employerAbout ? ` (la descrive come «${m.employerAbout}»)` : ''}: lo pubblica ${m.publisher}, un'agenzia o un sito di annunci. Puoi chiedere il nome quando li contatti.`}
-        </p>
+        </Hint>
       )}
-      {m.companyAbout && <p>{m.companyAbout}</p>}
+      {m.companyAbout && <Text maxWidth="70ch" render={<p />}>{m.companyAbout}</Text>}
       {/* Where the summary comes from, as Brave's terms word their attribution («Powered by Brave» with the logo):
           here only, next to the search, not on the card where it looked like a mark of quality */}
       {m.companyBraveAt && m.employer && (
-        <p className="muted brave-line">
-          <img className="brave-mark" src="/brave.svg" alt="" /> Powered by Brave · cercata sul web il{' '}
-          {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}
-        </p>
+        <Row wrap={false}>
+          <img className="brave-mark" src="/brave.svg" alt="" />
+          <Hint>Powered by Brave · cercata sul web il {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}</Hint>
+        </Row>
       )}
-      {(m.companySite || m.companyWiki || m.employer) && (
-        <p className="company-links">
-          {m.companySite && (
-            <a href={m.companySite} target="_blank" rel="noreferrer"><Icon d={ICON.external} /> {hostOf(m.companySite)}</a>
-          )}
-          {m.companyWiki && (
-            <a href={m.companyWiki} target="_blank" rel="noreferrer"><Icon d={ICON.external} /> Wikipedia</a>
-          )}
-          {/* A search, not Glassdoor's page: a company's name is often written differently there */}
-          {m.employer && (
-            <a href={`https://www.google.com/search?q=${encodeURIComponent(`${m.employer} recensioni Glassdoor`)}`} target="_blank" rel="noreferrer">
-              <Icon d={ICON.external} /> Recensioni su Glassdoor
-            </a>
-          )}
-        </p>
+      {links.length > 0 && (
+        <Row>
+          {links.map(({ href, text }) => (
+            <ButtonLink key={text} size="s" variant="secondary" addon={<Icon d={ICON.external} />} href={href} target="_blank" rel="noreferrer">{text}</ButtonLink>
+          ))}
+        </Row>
       )}
       {/* Not found on the map says nothing (most small businesses aren't there): only a found address is shown */}
-      {m.companyAddress && (
-        <p>Sede trovata su OpenStreetMap:{' '}
-          <a href={mapsSearchUrl(m.companyAddress)} target="_blank" rel="noreferrer">{m.companyAddress}</a>
-        </p>
-      )}
+      {m.companyAddress && at('Sede trovata su OpenStreetMap', m.companyAddress)}
       {/* Not on the map: the address its own website writes */}
-      {m.workSource === 'site' && m.workAddress && (
-        <p>Indirizzo sul sito dell'azienda:{' '}
-          <a href={mapsSearchUrl(m.workAddress)} target="_blank" rel="noreferrer">{m.workAddress}</a>
-        </p>
-      )}
+      {m.workSource === 'site' && m.workAddress && at("Indirizzo sul sito dell'azienda", m.workAddress)}
       {/* A chain: its shop nearest the place the posting names */}
-      {m.workSource === 'branch' && m.workAddress && (
-        <p>Punto vendita più vicino a {m.workArea ?? "la zona dell'annuncio"}, su OpenStreetMap:{' '}
-          <a href={mapsSearchUrl(m.workAddress)} target="_blank" rel="noreferrer">{m.workAddress}</a>
-        </p>
-      )}
+      {m.workSource === 'branch' && m.workAddress
+        && at(`Punto vendita più vicino a ${m.workArea ?? "la zona dell'annuncio"}, su OpenStreetMap`, m.workAddress)}
       {/* A publisher with many postings that never say for whom is «Sospetto»: the rules' note says so (judge.ts) */}
-      {m.companyPostings > 1 && (
-        <p className="muted">{m.companyPostings} annunci di {m.publisher ?? m.company} nelle ultime {weeks} settimane</p>
-      )}
-      {m.trustNotes.length > 0 && (
-        <ul>{m.trustNotes.map((t, i) => <li key={i}>{t}</li>)}</ul>
-      )}
-    </div>
+      {m.companyPostings > 1 && <Hint>{m.companyPostings} annunci di {m.publisher ?? m.company} nelle ultime {weeks} settimane</Hint>}
+      {m.trustNotes.length > 0 && <Bullets items={m.trustNotes} />}
+    </Stack>
   );
 }

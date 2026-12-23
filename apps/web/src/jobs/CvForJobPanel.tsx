@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@viraui/react';
+import { Button, Stack } from '@viraui/react';
 import type { CvForJob } from '../../../../shared/types.ts';
 import { api, type Match } from '../api.ts';
 import { CvPreview } from '../components/CvPreview.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { printOnly } from '../components/printOnly.ts';
+import { Hint, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { Bullets } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { madeFor } from '../lib/cvForm.ts';
+import { SheetPart } from './InterviewPanel.tsx';
 
 /**
  * «CV per questo annuncio» (#264), in the open posting when it is saved or an application: the CV made in Profilo, its
@@ -43,29 +46,28 @@ export function CvForJobPanel({ m }: { m: Match }) {
     void show(cv, before);
   };
   return (
-    <div className="interview-sheet">
-          <p className="hint">
-            L&apos;AI mette prima le esperienze e le attività che contano di più per questo annuncio. Cambia solo l&apos;ordine
-            del tuo CV (Profilo → Chi sei → «Il tuo CV»): non aggiunge e non riscrive niente.
-          </p>
-          <div className="add-row">
-            <Button variant="secondary" disabled={make.busy} onClick={prepare}>
-              {make.busy ? "L'AI sceglie l'ordine…" : result ? 'Rifai' : 'Prepara il CV'}
-            </Button>
-            {result && (
-              <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
-                Stampa o salva in PDF
-              </Button>
-            )}
-            <StatusText msg={make.msg} />
-          </div>
-          {result && (
-            <>
-              <h5>Cosa è cambiato</h5>
-              <ul>{result.changes.map((c) => <li key={c}>{c}</li>)}</ul>
-              <div ref={sheet} className="cv-print"><CvPreview doc={result.doc} photo={photo} /></div>
-            </>
-          )}
-    </div>
+    <Stack rowGap="m">
+      <Hint>
+        L&apos;AI mette prima le esperienze e le attività che contano di più per questo annuncio. Cambia solo l&apos;ordine
+        del tuo CV (Profilo → Chi sei → «Il tuo CV»): non aggiunge e non riscrive niente.
+      </Hint>
+      <Row>
+        <Button variant="secondary" disabled={make.busy} onClick={prepare}>
+          {make.busy ? "L'AI sceglie l'ordine…" : result ? 'Rifai' : 'Prepara il CV'}
+        </Button>
+        {result && (
+          <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => printOnly(sheet.current)}>
+            Stampa o salva in PDF
+          </Button>
+        )}
+        <StatusText msg={make.msg} />
+      </Row>
+      {result && (
+        <>
+          <SheetPart title="Cosa è cambiato"><Bullets items={result.changes} /></SheetPart>
+          <div ref={sheet} className="cv-print"><CvPreview doc={result.doc} photo={photo} /></div>
+        </>
+      )}
+    </Stack>
   );
 }

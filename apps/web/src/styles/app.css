@@ -59,14 +59,7 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .add-row.confirm { flex-basis: 100%; }
 .add-row.confirm > span { flex-basis: 100%; }
 /* Text fields grow in their row; a checkbox keeps its own size */
-.add-row input:not([type='checkbox'], [type='radio']), .grow { flex: 1; min-width: 0; max-width: 360px; }
-/* With less room than this beside its buttons, a field takes a line of its own */
-.grow { flex-basis: 10em; }
-
-.field.compact { gap: 4px; }
-.time-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-
-
+.add-row input:not([type='checkbox'], [type='radio']) { flex: 1; min-width: 0; max-width: 360px; }
 .qr { flex: none; width: 168px; height: 168px; border-radius: var(--radius-md); border: 1px solid var(--border); }
 
 /* A risk worth knowing before going on (Dal telefono: the Wi-Fi sees the traffic) */
@@ -77,18 +70,13 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 .caution p { margin: 0; }
 .caution p + p { margin-top: var(--s2); }
 
-.print-only { display: none; }
 @media not print { body > .print-this { display: none; } }
 @media print {
-  /* «Stampa»: only the copy made for it (printOnly.ts), without its buttons and fields, on white paper; the interview
-     sheet in black */
+  /* «Stampa»: only the copy made for it (printOnly.ts), on white paper; what of ViraUI is in it, in viraui-theme.css */
   :root:has(.print-this) { color-scheme: light; }
   :root:has(.print-this), body:has(> .print-this) { background: #fff; }
   body:has(> .print-this) > :not(.print-this) { display: none !important; }
   :root:has(.print-this)::after { content: none !important; }
-  .print-this .no-print { display: none; }
-  .print-this .print-only { display: block; }
-  .interview-sheet.print-this, .interview-sheet.print-this * { color: #000; background: none; }
   .cv-print.print-this .cv-page { box-shadow: none; border: 0; width: auto; }
 }
 
@@ -143,5 +131,5 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 }
 
 /* ViraUI's corner on the app's own boxes (a rounder curve where the browser knows it) */
-:is(.card, .section, .detail-box, .banner, .page-note, .add-job,
+:is(.card, .section, .banner, .page-note,
   .sign-in-card, .toast) { corner-shape: var(--corner-shape); }

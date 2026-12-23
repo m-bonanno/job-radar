@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { Match, Profile } from '../src/api.ts';
 import { agencyHint } from '../../../shared/rules.ts';
 import { match } from './fixtures.ts';
-import { HEARD, render, seen } from './render.ts';
+import { HEARD, part, render, seen } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -22,7 +22,7 @@ const card = (m: Match, open = false) => render(m, profile, { open });
 
 /** Who hires and who publishes, as the eyes read it: the line without its place («Rho») and what is only for screen readers */
 const companyLine = ($: Awaited<ReturnType<typeof card>>): string => seen($, '.card-facts').split(' · ').slice(0, -1).join(' · ');
-const viaTip = ($: Awaited<ReturnType<typeof card>>) => $('.card-facts .via').closest('.tip').attr('aria-description') ?? '';
+const viaTip = ($: Awaited<ReturnType<typeof card>>) => $('.card-facts .tip').filter((_, tip) => /^tramite/.test($(tip).text())).attr('aria-description') ?? '';
 
 describe('a posting through a staffing agency on the card', () => {
   const viaAgency = match({ company: 'Orizzonti ApL', employer: null, publisher: 'Orizzonti ApL', trust: 65 });
@@ -41,7 +41,7 @@ describe('a posting through a staffing agency on the card', () => {
     const recruiter = match({ company: 'Valli Hunters Group Srl', employer: null, publisher: 'Valli Hunters Group Srl', trust: 65, contract: 'Tempo indeterminato' });
     const $ = await card(recruiter, true);
     assert.equal(companyLine($), "Azienda non indicata · tramite l'agenzia Valli Hunters Group Srl");
-    const said = viaTip($) + $('.company').text();
+    const said = viaTip($) + part($, 'Azienda').text();
     assert.doesNotMatch(said, /contratto (?:è|sono) con l'agenzia|ti manda a lavorare|di solito/, said);
     assert.match(said, /chi ti assume, l'agenzia o l'azienda stessa/);
   });
@@ -85,7 +85,7 @@ describe('a posting through a staffing agency on the card', () => {
 
   it('tells under «Azienda» what to ask the agency', async () => {
     const $ = await card(viaAgency, true);
-    assert.match($('.company').text(),
+    assert.match(part($, 'Azienda').text(),
       /lo pubblica l'agenzia per il lavoro Orizzonti ApL\. Chiedi per quale azienda è il lavoro e chi ti assume, l'agenzia o l'azienda stessa\./);
   });
 });

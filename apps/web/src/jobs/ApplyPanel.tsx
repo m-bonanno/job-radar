@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink, Textfield } from '@viraui/react';
-import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { Button, ButtonLink, Separator, Stack, Text, Textfield } from '@viraui/react';
 import { api, type Contacts, type CoverLetter, type LetterStyle, type Match } from '../api.ts';
 import { Segmented, type SegmentedOption } from '../components/Segmented.tsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { CopyButton } from '../components/CopyButton.tsx';
 import { Folded } from '../components/Folded.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { LongText } from '../components/LongText.tsx';
+import { Hint, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useDirty } from '../lib/dirty.ts';
 import { isDirty, syncLetter } from '../lib/letter.ts';
@@ -42,12 +44,10 @@ function keepStyle(style: LetterStyle): void {
 /** Tone and length of the letter, before writing it or writing it again */
 function StyleChoice({ style, onChange }: { style: LetterStyle; onChange: (s: LetterStyle) => void }) {
   return (
-    <div className="letter-style">
-      <span className="small muted">Tono</span>
-      <Segmented label="Tono della lettera" options={TONES} value={style.tone} onChange={(tone) => onChange({ ...style, tone })} />
-      <span className="small muted">Lunghezza</span>
-      <Segmented label="Lunghezza della lettera" options={LENGTHS} value={style.length} onChange={(length) => onChange({ ...style, length })} />
-    </div>
+    <Row columnGap="l" rowGap="m">
+      <Segmented named label="Tono" options={TONES} value={style.tone} onChange={(tone) => onChange({ ...style, tone })} />
+      <Segmented named label="Lunghezza" options={LENGTHS} value={style.length} onChange={(length) => onChange({ ...style, length })} />
+    </Row>
   );
 }
 
@@ -77,9 +77,9 @@ export function ApplyPanel(props: {
     keepStyle(s);
   };
   const write = useAction();
-  // «Riscrivi» over the person's own edits asks first, in place; «Annulla» gives the focus back to it
+  // «Riscrivi» over the person's own edits asks first
   const [askRewrite, setAskRewrite] = useState(false);
-  const rewriteButton = useReturnFocus(askRewrite);
+  const rewriteButton = useRef<HTMLButtonElement>(null);
   const save = useAction(4000);
   const sent = useAction(4000);
   // The posting is loaded again when it gets scored: its letter replaces the one on screen only when
@@ -113,59 +113,52 @@ export function ApplyPanel(props: {
   const body = draft ? (kind === 'email' ? draft.email : draft.message) : '';
 
   return (
-    <div className="apply">
-      {(emails.length > 0 || phones.length > 0) && (
-        <ul className="contacts" aria-label="Contatti nell'annuncio">
+    <Stack rowGap="m">
+      {emails.length > 0 || phones.length > 0 ? (
+        <Stack rowGap="m" hPadding={[0, 0]} render={<ul aria-label="Contatti nell'annuncio" />}>
           {emails.map((e) => (
-            <li key={e}>
-              <Icon d={ICON.mail} /> <span className="contact-value">{e}</span>
-              <CopyButton text={e} variant="flat" />
+            <Row key={e} render={<li />}>
+              <Icon muted d={ICON.mail} />
+              <Text size="s" weight="semibold">{e}</Text>
+              <CopyButton size="s" text={e} />
               {draft && (
-                <ButtonLink variant="flat" addon={<Icon d={ICON.send} />} href={mailto(e, draft.subject, draft.email)}>
+                <ButtonLink size="s" variant="secondary" addon={<Icon d={ICON.send} />} href={mailto(e, draft.subject, draft.email)}>
                   Email pronta
                 </ButtonLink>
               )}
-            </li>
+            </Row>
           ))}
           {phones.map((p) => (
-            <li key={p}>
-              <Icon d={ICON.phone} /> <span className="contact-value">{p}</span>
-              <CopyButton text={p} variant="flat" />
-              <ButtonLink variant="flat" href={`tel:${p.replace(/[^\d+]/g, '')}`}>Chiama</ButtonLink>
-            </li>
+            <Row key={p} render={<li />}>
+              <Icon muted d={ICON.phone} />
+              <Text size="s" weight="semibold">{p}</Text>
+              <CopyButton size="s" text={p} />
+              <ButtonLink size="s" variant="secondary" href={`tel:${p.replace(/[^\d+]/g, '')}`}>Chiama</ButtonLink>
+            </Row>
           ))}
-        </ul>
-      )}
-      {emails.length === 0 && phones.length === 0 && (
-        <p className="muted small">L'annuncio non riporta email o telefono: candidati con «Apri sul sito».</p>
-      )}
+        </Stack>
+      ) : <Hint>L'annuncio non riporta email o telefono: candidati con «Apri sul sito».</Hint>}
 
       {!draft ? (
-        <div className="stack">
-          <p className="hint">{letterHint(cloud)}</p>
+        <>
+          <Hint>{letterHint(cloud)}</Hint>
           <StyleChoice style={style} onChange={chooseStyle} />
-          <div>
+          <Row>
             <Button variant="primary" addon={<Icon d={ICON.pencil} />} disabled={write.busy} onClick={generate}>
               {write.busy ? "L'AI sta scrivendo…" : 'Scrivi la lettera'}
             </Button>
-          </div>
-        </div>
+          </Row>
+        </>
       ) : (
-        <div className="stack">
+        <>
           <Segmented label="Versione" options={[{ id: 'email', label: 'Email' }, { id: 'message', label: 'Messaggio breve' }]}
             value={kind} onChange={setKind} />
           {kind === 'email' && (
-            <label className="field">
-              <span>Oggetto</span>
-              <Textfield type="text" value={draft.subject} maxLength={200} onValueChange={(subject) => setDraft({ ...draft, subject })} />
-            </label>
+            <Textfield label="Oggetto" type="text" value={draft.subject} maxLength={200} onValueChange={(subject) => setDraft({ ...draft, subject })} />
           )}
-          <label className="field">
-            <span>{kind === 'email' ? 'Testo dell\'email' : 'Messaggio (LinkedIn, WhatsApp, modulo del sito)'}</span>
-            <textarea ref={text} rows={kind === 'email' ? 12 : 6} value={body}
-              onChange={(e) => setDraft({ ...draft, [kind]: e.target.value })} />
-          </label>
-          <div className="add-row">
+          <LongText label={kind === 'email' ? 'Testo dell\'email' : 'Messaggio (LinkedIn, WhatsApp, modulo del sito)'} ref={text}
+            rows={kind === 'email' ? 12 : 6} value={body} onValueChange={(words) => setDraft({ ...draft, [kind]: words })} />
+          <Row>
             <CopyButton text={kind === 'email' ? `${draft.subject}\n\n${draft.email}` : draft.message}
               label={kind === 'email' ? 'Copia oggetto e testo' : 'Copia il messaggio'} />
             {dirty && (
@@ -177,43 +170,36 @@ export function ApplyPanel(props: {
                   return 'Modifiche salvate.';
                 })}>Salva le modifiche</Button>
             )}
-            <span className="spacer" />
-          </div>
-          <Folded quiet title="Riscrivi con un altro tono o lunghezza"><StyleChoice style={style} onChange={chooseStyle} /></Folded>
-          {askRewrite ? (
-            <div className="field">
-              <span>Riscrivere la lettera?</span>
-              <small className="hint">Le correzioni che hai fatto si perdono: l&apos;AI ne scrive una nuova dal CV.</small>
-              <div className="add-row">
-                <Button variant="destructive" onClick={() => {
-                  setAskRewrite(false);
-                  void generate();
-                }}>Sì, riscrivi</Button>
-                <Button variant="flat" autoFocus onClick={() => setAskRewrite(false)}>Annulla</Button>
-              </div>
-            </div>
-          ) : (
-            <div className="add-row">
-              <span className="spacer" />
-              <Button variant="flat" addon={<Icon d={ICON.refresh} />} ref={rewriteButton} disabled={write.busy}
-                onClick={() => (letter?.edited || dirty ? setAskRewrite(true) : void generate())}>
-                {write.busy ? 'Sto riscrivendo…' : 'Riscrivi'}
-              </Button>
-            </div>
-          )}
+          </Row>
           <StatusText msg={save.msg} />
-        </div>
+          <Folded quiet title="Riscrivi con un altro tono o lunghezza"><StyleChoice style={style} onChange={chooseStyle} /></Folded>
+          <Row>
+            <Button size="s" variant="secondary" addon={<Icon d={ICON.refresh} />} ref={rewriteButton} disabled={write.busy}
+              onClick={() => (letter?.edited || dirty ? setAskRewrite(true) : void generate())}>
+              {write.busy ? 'Sto riscrivendo…' : 'Riscrivi'}
+            </Button>
+          </Row>
+          <ConfirmDialog open={askRewrite} title="Riscrivere la lettera?" confirm="Sì, riscrivi" cancel="Annulla" back={rewriteButton}
+            text="Le correzioni che hai fatto si perdono: l'AI ne scrive una nuova dal CV."
+            onConfirm={() => {
+              setAskRewrite(false);
+              void generate();
+            }} onCancel={() => setAskRewrite(false)} />
+        </>
       )}
       <StatusText msg={write.msg} />
       {(m.userState === 'new' || m.userState === 'saved') && (
-        <div className="apply-sent">
-          <Button variant="secondary" addon={<Icon d={ICON.check} />} disabled={sent.busy}
-            onClick={() => sent.run(async () => onChange(await api.setState(m, 'applied'), m.userState))}>
-            Ho inviato la candidatura
-          </Button>
-          <StatusText msg={sent.msg} />
-        </div>
+        <>
+          <Separator />
+          <Row>
+            <Button variant="secondary" addon={<Icon d={ICON.check} />} disabled={sent.busy}
+              onClick={() => sent.run(async () => onChange(await api.setState(m, 'applied'), m.userState))}>
+              Ho inviato la candidatura
+            </Button>
+            <StatusText msg={sent.msg} />
+          </Row>
+        </>
       )}
-    </div>
+    </Stack>
   );
 }

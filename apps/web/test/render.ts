@@ -31,6 +31,10 @@ export function seen($: CheerioAPI, selector: string): string {
   return part.text();
 }
 
+/** A folded part of the open posting by its name («Tutti i dati», «Azienda»): all it holds */
+export const part = ($: CheerioAPI, name: string) =>
+  $('.posting-body button[aria-expanded]').filter((_, b) => $(b).text().startsWith(name)).parent().next();
+
 /** The title of a folded part (components/Folded.tsx): the button that opens it, and what it hides */
 export const folded = ($: CheerioAPI, title: string, within = 'body') => {
   const button = $(within).find('button[aria-expanded]').filter((_, b) => $(b).text() === title);

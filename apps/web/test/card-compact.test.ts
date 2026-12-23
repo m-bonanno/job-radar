@@ -7,7 +7,7 @@ import { distanceShort, distanceTip } from '../src/lib/matches.ts';
 import { missingOnCard } from '../src/lib/requirements.ts';
 import { workTags } from '../src/lib/workTags.ts';
 import { match } from './fixtures.ts';
-import { HEARD, render, seen } from './render.ts';
+import { HEARD, part, render, seen } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -33,7 +33,7 @@ describe('the roles the AI matched', () => {
   it('are under «Tutti i dati» only: the title says the job', async () => {
     const $ = await card(match({ title: 'Impiegato/a accoglienza', roles: ['Segretario/a', 'Addetto/a back office'] }), true);
     assert.equal($('.card-roles').length, 0);
-    assert.ok($('.job-facts-grid').text().includes('RuoliSegretario/a, Addetto/a back office'), $('.job-facts-grid').text());
+    assert.ok(part($, 'Tutti i dati').text().includes('RuoliSegretario/a, Addetto/a back office'), part($, 'Tutti i dati').text());
   });
 });
 
@@ -61,7 +61,7 @@ describe('the pay on a card', () => {
 
   it('keeps the gross figure under «Tutti i dati»', async () => {
     const $ = await card(match({ pay: pay(false) }), true);
-    const grid = $('.job-facts-grid').text();
+    const grid = part($, 'Tutti i dati').text();
     assert.ok(grid.includes("circa 24.000 € lordi l'anno"), grid);
     assert.ok(grid.includes('circa 1.420 €/mese'), grid);
   });
@@ -77,7 +77,7 @@ describe('the pay on a card', () => {
     const closed = await card(match({ facts, contract: 'Tempo indeterminato' }));
     assert.equal(seen(closed, '.fact-line'), 'Tempo indeterminato');
     const open = await card(match({ facts, contract: 'Tempo indeterminato' }), true);
-    assert.ok(open('.job-facts-grid').text().includes('EsperienzaAlmeno 2 anni'));
+    assert.ok(part(open, 'Tutti i dati').text().includes('EsperienzaAlmeno 2 anni'));
   });
 });
 
@@ -137,8 +137,8 @@ describe('the place on a card', () => {
     assert.match(seen($, '.key-facts'), /Da casa~12 km/);
     assert.doesNotMatch(seen($, '.key-facts') + seen(closed, '.card-facts'), /in linea d'aria/);
     assert.match($('.key-facts .tip').attr('aria-description') ?? '', /Circa 12 km in linea d'aria da casa/);
-    assert.ok($('.job-facts-grid').text().includes("Distanza da casacirca 12 km in linea d'aria fino al centro di Borgo Prova"),
-      $('.job-facts-grid').text());
+    assert.ok(part($, 'Tutti i dati').text().includes("Distanza da casacirca 12 km in linea d'aria fino al centro di Borgo Prova"),
+      part($, 'Tutti i dati').text());
   });
 
   it('shows one time: by bus when it has one, the car\'s then under «Tutti i dati»', async () => {
@@ -149,7 +149,7 @@ describe('the place on a card', () => {
       assert.doesNotMatch(seen(both, where), /in auto/, 'no car time next to the bus');
     }
     const bus = await card(match({ ...placed, busMinutes: 35 }), true, byCar);
-    assert.ok(bus('.job-facts-grid').text().includes('In autocirca'), bus('.job-facts-grid').text());
+    assert.ok(part(bus, 'Tutti i dati').text().includes('In autocirca'), part(bus, 'Tutti i dati').text());
     const car = await card(match(placed), false, byCar);
     assert.match(seen(car, '.card-facts'), /circa \d+ min/);
   });
@@ -175,7 +175,7 @@ describe('what a card leaves to the open posting', () => {
     assert.doesNotMatch(closed('.card-body').text(), /controllato|freehire|Telegram/);
     const open = await card(m, true);
     // (the Telegram icon between two spaces)
-    assert.match(open('.detail-source').text().replace(/\s+/g, ' '), /^Fonte: freehire · trovato .* · freehire lo mostrava ancora 2 h fa · arrivato su Telegram$/);
+    assert.match(part(open, 'Tutti i dati').text().replace(/\s+/g, ' '), /Fonte: freehire · trovato .* · freehire lo mostrava ancora 2 h fa · arrivato su Telegram$/);
   });
 
   it('keeps on the card the link back a source asks for (Adzuna)', async () => {
@@ -222,7 +222,7 @@ describe('the status tag of a card', () => {
     assert.equal(underTitle($).attr('data-variant'), 'yellow');
     const open = await render(waiting, profile, { open: true, now });
     assert.equal(open('.status-tag').length, 0);
-    assert.match(open('.application-nudge').text(), /Nessuna risposta da 9 giorni/);
+    assert.match(open('.posting-body').text(), /Nessuna risposta da 9 giorni/);
   });
 });
 

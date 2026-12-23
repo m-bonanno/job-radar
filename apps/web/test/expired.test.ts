@@ -5,7 +5,7 @@ import { load } from 'cheerio';
 import { bucket, filterMatches, listedWhole } from '../src/lib/matches.ts';
 import type { Profile, UserState } from '../src/api.ts';
 import { filters, match } from './fixtures.ts';
-import { render } from './render.ts';
+import { part, render } from './render.ts';
 
 // A posting that is no longer open: «Segna come scaduto», the archive's «Scaduti» (#128)
 register('./tsx-loader.ts', import.meta.url);
@@ -132,15 +132,15 @@ describe('whether the source still lists a posting (#240)', async () => {
     assert.equal(open('.posting-body button').filter((_, b) => /Segna come scaduto/.test(open(b).text())).length, 0);
     // Still listed: when, under «Tutti i dati» (no longer small print on the card)
     const kept = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }), true);
-    assert.match(kept('.detail-source').text(), /Adzuna lo mostrava ancora 30 min fa/);
+    assert.match(part(kept, 'Tutti i dati').text(), /Adzuna lo mostrava ancora 30 min fa/);
     assert.equal(kept('.status-tag').length, 0);
     assert.equal(kept('.card-followup').length, 0);
     // «Forse scaduto» doesn't hide the last day to apply: after it on the card, and under «Tutti i dati» always (#248)
     const both = await card(match({ userState: 'saved', applyBy: '2026-12-24', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
     assert.deepEqual(both('.status-tag').map((_, t) => both(t).text()).get(), ['Forse scaduto', 'Candidati entro il 24 dic']);
-    assert.match(both('.job-facts-grid').text(), /Ultimo giorno per candidarti24 dicembre/);
+    assert.match(part(both, 'Tutti i dati').text(), /Ultimo giorno per candidarti24 dicembre/);
     const applied = await card(match({ userState: 'applied', applyBy: '2026-12-10' }), true);
-    assert.match(applied('.job-facts-grid').text(), /Ultimo giorno per candidartioggi, 10 dicembre/);
+    assert.match(part(applied, 'Tutti i dati').text(), /Ultimo giorno per candidartioggi, 10 dicembre/);
   });
 
   it('says the last day to apply under «Tutti i dati», today and past ones too', async () => {
