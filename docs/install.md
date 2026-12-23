@@ -89,9 +89,9 @@ cd job-radar
 
 Then open http://127.0.0.1:4317 and create the profile: «Primi passi» goes through the rest.
 
-The script creates the folders and the `.env` file, picks the AI for your graphics card, starts everything and
-waits until it answers. To pick the AI yourself, once: `PROFILE=llm ./scripts/start.sh` (NVIDIA), or `llm-vulkan`
-(AMD, Intel), `llm-cpu`, or `none` when the AI runs elsewhere.
+The script creates the folders and the `.env` file, picks the AI for your graphics card (NVIDIA, or AMD with 4 GB or
+more), starts everything and waits until it answers. To pick the AI yourself, once: `PROFILE=llm ./scripts/start.sh`
+(NVIDIA), or `llm-vulkan` (AMD, Intel), `llm-cpu`, or `none` when the AI runs elsewhere.
 
 **Telegram.** Impostazioni → Telegram lists the steps to create a bot, and takes its token. Then each person
 presses «Collega Telegram» in Profilo → Avvisi, and «Avvia» in the chat. A channel works too: make the bot its
@@ -148,7 +148,7 @@ went](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml).
 
 1. With Node 24.7 or later: `npm install`, then `cp .env.example .env` and fill it in.
 2. Start an AI server. Ollama: `LLM_BASE_URL=http://127.0.0.1:11434` in `.env`. Or llama.cpp: `llama-server -m
-   <model>.gguf --host 127.0.0.1 --port 8080 -ngl 99 -c 8192 --jinja --api-key <LLM_API_KEY>`.
+   <model>.gguf --host 127.0.0.1 --port 8080 -c 8192 --jinja --api-key <LLM_API_KEY>`.
 3. `npm run build && npm start`, then open http://127.0.0.1:4317.
 
 `poppler-utils` is needed only to import Perugia's bus timetables from their PDFs ([Transit](transit.md)).

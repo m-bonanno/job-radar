@@ -90,13 +90,23 @@ if [ -z "$PROFILE" ]; then
     *) PROFILE=none ;;
   esac
 fi
+# An AMD card with at least 4 GB of its own (the kernel tells the size only for AMD's; the graphics inside a processor
+# usually has much less). Should the AI not manage to use it, it runs on the processor all the same
+amd_card() {
+  for f in /sys/class/drm/card*/device/mem_info_vram_total; do
+    [ -r "$f" ] && [ "$(($(cat "$f") / 1000000))" -ge 4000 ] && return
+  done
+  return 1
+}
 if [ -z "$PROFILE" ]; then
   if docker info 2>/dev/null | grep -qi 'nvidia'; then
     PROFILE=llm
+  elif amd_card; then
+    PROFILE=llm-vulkan
   else
     PROFILE=llm-cpu
-    say "Nessuna scheda NVIDIA utilizzabile da Docker: l'AI gira sul processore (più lenta; in Impostazioni → Modello AI scegli «Leggero»)."
-    say "Con una scheda NVIDIA installa il NVIDIA Container Toolkit, poi PROFILE=llm ./scripts/start.sh; con AMD o Intel usa PROFILE=llm-vulkan."
+    say "Nessuna scheda video utilizzabile da Docker: l'AI gira sul processore (più lenta; in Impostazioni → Modello AI scegli «Leggero»)."
+    say "Con una scheda NVIDIA installa il NVIDIA Container Toolkit, poi PROFILE=llm ./scripts/start.sh; con una scheda Intel usa PROFILE=llm-vulkan."
   fi
 fi
 case "$PROFILE" in

@@ -4,7 +4,7 @@
 # loaded on demand. The router only scans the folder when it starts, so the app touches
 # /models/.rescan after downloading or deleting a model, and this script restarts the server.
 # Any other exit (a crash) ends the script: Docker restarts it.
-# Extra arguments (port, GPU layers, context…) come from docker-compose.yml; settings for
+# Extra arguments (port, free graphics memory, context…) come from docker-compose.yml; settings for
 # single models from /llm-presets.ini (deploy/llm-presets.ini), when it is there.
 # Two models at a time: the AI and the comparing model (on the processor). A second AI model
 # loads only if it fits next to the first, or the older one is unloaded (memory margin).

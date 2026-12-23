@@ -7,9 +7,11 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 ## The local AI
 
 - **Server:** llama.cpp's `llama-server` in a container (`llm`, `llm-vulkan` or `llm-cpu`), in router mode: every
-  GGUF in `models/` can be used by its file name. It listens on `127.0.0.1:8080`, wants `LLM_API_KEY`, and unloads
-  the model after 5 idle minutes. Any OpenAI-compatible server works too (LM Studio): `LLM_BASE_URL`, `LLM_MODEL`,
-  and `LLM_API_KEY` if it wants a token ([Install](install.md#docker-details)).
+  GGUF in `models/` can be used by its file name. When it loads a model, llama.cpp puts on the graphics card what fits
+  in its free memory (less 512 MB) and leaves the rest in the computer's: a model too big for the card is slower, not
+  refused, as long as about 1.5 GB of the card are free. It listens on `127.0.0.1:8080`, wants `LLM_API_KEY`, and
+  unloads the model after 5 idle minutes. Any OpenAI-compatible server works too (LM Studio): `LLM_BASE_URL`,
+  `LLM_MODEL`, and `LLM_API_KEY` if it wants a token ([Install](install.md#docker-details)).
 - **Ollama** (`llmServer.ts`): when `LLM_BASE_URL` points at it (`http://127.0.0.1:11434`, with or without `/v1`),
   the app recognises it by its `/api/version` and uses Ollama's own `/api/chat`.
   - The server is asked again at most once a minute while it answers. The last answer is kept in the settings, so
@@ -29,7 +31,7 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
   template with thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5), «Preciso» (9B Q8), «Grande» (27B) and
   «Molto grande» (Qwen 4 35B), downloaded from Hugging Face, pinned to a revision and checked by size and sha256.
   - **Qwen 4 35B** (#339) comes in three files, kept in a folder with its name. It wants a 16 GB card and 32 GB of
-    memory: `deploy/llm-presets.ini` leaves part of it in the computer's memory. In `npm run eval` it does worse than
+    memory, about 20 GB of them for itself. In `npm run eval` it does worse than
     «Consigliato»: 58 to 60 scores right out of 60 (they change with how much of it is on the card), 4.6 seconds a
     posting against 2.5, more warnings about things the posting doesn't ask for. So it is offered, never recommended.
 - **With Ollama,** the Qwen3.5 models from Ollama's library

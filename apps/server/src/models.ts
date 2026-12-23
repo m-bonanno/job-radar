@@ -74,7 +74,7 @@ export const CATALOG: CatalogEntry[] = [
     ollama: { name: 'qwen3.5:27b-q4_K_M', sizeGb: 17 },
     description: 'Per schede video da 20 GB o più. Il più accurato, ma lento.',
   },
-  // Part of it stays in the computer's memory: deploy/llm-presets.ini. Not with Ollama: its file is another one, never tried
+  // On most cards part of it stays in the computer's memory (--fit in docker-compose.yml). Not with Ollama: its file is another one, never tried
   {
     id: 'Qwen4-35B-A3B-Q4_K_M', repo: 'ggml-org/Qwen4-35B-A3B-GGUF', label: 'Molto grande (Qwen4 35B)', sizeGb: 32.9,
     revision: '3491e7cd686ae33d406931faf76db98fc6cb9c06',
