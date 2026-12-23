@@ -87,12 +87,12 @@
   .quick-filter { flex: none; --vui-button-padding-inline: 7px; }
   /* The order and «Filtri» on their row (jobs.css) */
   @media (min-width: 75em) { .quick-filters { grid-area: 2 / 1; align-self: center; } }
-  /* How the job is done (jobs.css): a chip that doesn't fit ends in dots. A must the profile lacks is amber like every
-     warning to look at, not a red «no»; in the open posting the dotted underline is the cue of every tooltip */
-  .work-chips [class*='viraui__chip'] { min-inline-size: 0; max-inline-size: 100%; }
-  .work-chips .is-missing { background: var(--amber-soft); color: var(--amber-text); border-color: transparent; }
-  .work-chips [class*='viraui__chip-module__Label'] { white-space: nowrap; }
-  .tip.work-tag [class*='viraui__chip-module__Label'] { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+  /* How the job is done (jobs.css): a chip never shrinks by itself, here it does and ends in dots. ViraUI's yellow is 3.4:1
+     on a light card, this one is readable. In the open posting the dotted underline is the cue of every tooltip */
+  .work-chip { min-inline-size: 0; max-inline-size: 100%; }
+  .work-chip[data-variant='yellow'] { --vui-chip-color: var(--amber-text); }
+  .work-chip * { min-inline-size: 0; text-wrap: nowrap; }
+  .tip.work-tag > .work-chip { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
   /* A card's buttons, over the press on the card that opens the posting (jobs.css) */
   .cards .card-footer :is(a, button) { position: relative; z-index: 1; }
   /* What the keyboard reaches in the open posting stops clear of its buttons: on top of it beside the list, at the bottom of its sheet.

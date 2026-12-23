@@ -1,4 +1,4 @@
-import { Chip } from '@viraui/react';
+import { Chip, Stack } from '@viraui/react';
 import { agencyHint, ASK_EMPLOYER, isAgencyPublisher, jobMapsUrl, trustLevelOf } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
@@ -36,19 +36,19 @@ export function wayThere(m: Match, profile: Profile): { key: string; text: strin
  * How the job is done (#212) and a must that «Cosa hai» lacks (#265), as chips on a row of their own: the same in the list
  * and in the open posting, where `tips` explains each. The tooltip goes around the chip, which cuts what is inside it
  */
-function TagRow({ m, profile, tips = false }: { m: Match; profile: Profile; tips?: boolean }) {
+export function TagRow({ m, profile, tips = false }: { m: Match; profile: Profile; tips?: boolean }) {
   const missing = missingOnCard(m.asked, profile);
   const tags = [...workTags(m), ...(missing ? [{ key: 'missing', text: missing.short, tip: missing.tip }] : [])];
   if (!tags.length) return null;
   return (
-    <ul className="work-chips">
+    <Stack direction="row" wrap columnGap="s" rowGap="s" hPadding={[0, 0]} minWidth="0" render={<ul />} className="work-chips">
       {tags.map((t) => {
         const chip = (
-          <Chip variant="outline" render={<span />} className={t.key === 'missing' ? 'is-missing' : undefined}>{t.text}</Chip>
+          <Chip variant={t.key === 'missing' ? 'yellow' : 'outline'} render={<span />} className="work-chip">{t.text}</Chip>
         );
         return <li key={t.key}>{tips ? <Tip text={t.tip} className="work-tag">{chip}</Tip> : chip}</li>;
       })}
-    </ul>
+    </Stack>
   );
 }
 
@@ -91,14 +91,10 @@ export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
     ),
     place && (maps ? <a href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{place}</a> : place),
   ].filter(Boolean);
+  if (!parts.length) return null;
   return (
-    <>
-      {parts.length > 0 && (
-        <p className="card-facts">
-          {parts.map((p, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{p}</span>)}
-        </p>
-      )}
-      <TagRow m={m} profile={profile} tips />
-    </>
+    <p className="card-facts">
+      {parts.map((p, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{p}</span>)}
+    </p>
   );
 }

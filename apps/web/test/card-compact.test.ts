@@ -243,7 +243,7 @@ describe('how the job is done, and a must the profile lacks', () => {
     for (const $ of [list, open]) {
       assert.deepEqual(chips($), texts);
       for (const t of texts) assert.ok(!seen($, '.card-facts').includes(t), t);
-      assert.deepEqual($('.is-missing').map((_, c) => $(c).closest('li').index()).get(), [texts.length - 1]);
+      assert.deepEqual($('.work-chip[data-variant=yellow]').map((_, c) => $(c).closest('li').index()).get(), [texts.length - 1]);
     }
     assert.equal(list('.work-chips .tip').length, 0);
     assert.equal(open('.work-chips .tip.work-tag').length, texts.length);

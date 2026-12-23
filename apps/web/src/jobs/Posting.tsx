@@ -27,7 +27,7 @@ import { CompanyBox, PostingFacts } from './PostingFacts.tsx';
 import { PostingText } from './PostingText.tsx';
 import { RateRow } from './RateRow.tsx';
 import { Reasons } from './Reasons.tsx';
-import { WhoWhere } from './WhoWhere.tsx';
+import { TagRow, WhoWhere } from './WhoWhere.tsx';
 
 /**
  * A heart for «Dai tuoi voti: …», what the ratings taught the AI: the star is only the one you give (#248). Feather's
@@ -133,6 +133,7 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
           <WhoWhere m={m} profile={profile} />
           <CardMeta m={m} now={now} />
         </div>
+        <TagRow m={m} profile={profile} tips />
         <StatusLine m={m} now={now} isNew={isNew} />
         <KeyFacts m={m} profile={profile} />
       </div>

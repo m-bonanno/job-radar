@@ -114,11 +114,10 @@
 .status-tag.is-urgent { background: var(--amber); color: var(--on-amber); }
 .status-tag.is-closed { color: var(--muted); box-shadow: inset 0 0 0 1px var(--control-border); }
 /* How and where the job is done, the posting's language (#212) and a must that «Cosa hai» lacks (#265): ViraUI's chips on
-   a row of their own (what is on the chip itself: viraui-theme.css). All that holds them may shrink: the longest is wider
-   than a phone's card, and ends in dots */
-.work-chips { display: flex; flex-wrap: wrap; gap: var(--s1-5); margin: 0; padding: 0; list-style: none; }
+   a row of their own. All that holds them may shrink: the longest is wider than a phone's card, and ends in dots
+   (viraui-theme.css) */
 .work-chips > li { display: flex; max-inline-size: 100%; }
-:is(.posting-when, .work-chips, .work-chips > li, .work-chips .tip) { min-inline-size: 0; }
+:is(.work-chips > li, .work-chips .tip) { min-inline-size: 0; }
 /* A source that asks for a link back (Adzuna, ClicLavoro Veneto): the same tag with an arrow, underlined on hover; the
    only source still named on the card (#248). Its target reaches past the small tag, about 44px high, without
    making the line taller */
@@ -233,7 +232,6 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .posting-head { display: grid; gap: var(--s3); min-width: 0; padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
 .posting-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
 .posting-when .card-facts { font-size: var(--fs-md); }
-.posting-when > .work-chips { flex-basis: 100%; order: 1; margin-top: var(--s1); }
 .posting .card-status { margin: 0; }
 .posting > :is(.posting-bar, .posting-body) { grid-column: 1 / -1; min-width: 0; }
 .posting-bar { margin: 0; padding: var(--s2) var(--s5); border-block: 1px solid var(--border); background: inherit; }
