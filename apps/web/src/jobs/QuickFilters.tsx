@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { ToggleGroup, ToggleTextButton } from '@viraui/react';
+import { Separator, SROnly, ToggleGroup, ToggleTextButton } from '@viraui/react';
 import { QUICK_FILTER_HINT, QUICK_FILTER_LABEL, QUICK_FILTERS, toggleQuick } from '../../../../shared/rules.ts';
 import type { QuickFilter } from '../api.ts';
 import { plural } from '../lib/format.ts';
@@ -13,7 +13,7 @@ function Pill(props: { value: string; label: string; hint: string; count: number
       // On a phone the row scrolls sideways: a pill reached with the keyboard, or tapped half hidden, comes into view
       onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
       {props.label}
-      {count !== undefined && <> <span className="quick-count" aria-hidden="true">{count}</span><span className="sr-only">{plural(count, 'annuncio', 'annunci')}</span></>}
+      {count !== undefined && <> <span className="quick-count" aria-hidden="true">{count}</span><SROnly>{plural(count, 'annuncio', 'annunci')}</SROnly></>}
     </ToggleTextButton>
   );
 }
@@ -39,7 +39,7 @@ export function QuickFilters(props: {
     <ToggleGroup multiple value={[...on, ...(sent?.on ? ['sent'] : [])]} className="quick-filters" aria-label="Filtri rapidi">
       {QUICK_FILTERS.map((k, i) => (
         <Fragment key={k}>
-          {YOURS.includes(k) && i > 0 && !YOURS.includes(QUICK_FILTERS[i - 1]!) && <span className="quick-sep" aria-hidden="true" />}
+          {YOURS.includes(k) && i > 0 && !YOURS.includes(QUICK_FILTERS[i - 1]!) && <Separator orientation="vertical" vPadding="xs" hPadding="2xs" aria-hidden="true" />}
           <Pill value={k} label={QUICK_FILTER_LABEL[k]} hint={QUICK_FILTER_HINT[k]} count={counts?.[k]}
             onToggle={() => props.onChange(toggleQuick(on, k))} />
         </Fragment>

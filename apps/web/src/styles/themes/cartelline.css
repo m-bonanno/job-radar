@@ -29,7 +29,7 @@
   h1, h2, h3, h4, .score-num { font-family: var(--font-family-heading); font-weight: 700; letter-spacing: -0.005em; line-height: 1.2; }
   /* The folder: its tab sticks out at the top left with the score on it */
   .cards { gap: 14px; }
-  .card { --folder: var(--card-grey); --tab: 2.125rem; position: relative; grid-template-columns: minmax(0, 1fr); margin-top: var(--tab); scroll-margin-top: var(--tab); border: 1px solid var(--border); border-top: 5px solid var(--folder); border-top-left-radius: 0; }
+  .card { --folder: var(--card-grey); --tab: 2.125rem; --card-columns: minmax(0, 1fr); margin-top: var(--tab); scroll-margin-top: var(--tab); border: 1px solid var(--border); border-top: 5px solid var(--folder); border-top-left-radius: 0; }
   /* «Stampa» places its sheet on the page, not in the card */
   @media print { .card { position: static; } }
   .card:has(> .score.mid) { --folder: var(--card-blue); }
@@ -46,7 +46,7 @@
   }
   .card > .score :is(.score-num, .score-of, .score-trust, .score-taste) { color: var(--card-ink); line-height: 1; }
   /* On one line whatever the size of the letters: they stop growing where the screen ends */
-  .card > .score .score-num { font-size: min(1.5rem, 9.9vw); min-height: 0; }
+  .card > .score .score-num { font-size: min(1.5rem, 9.9vw); }
   .card > .score :is(.score-of, .score-trust, .score-taste) { font-size: min(var(--fs-xs), 5.4vw); }
   .card > .score .score-bar { display: none; }
   .card > .score :is(.score-trust, .score-taste)::before { content: '· '; color: inherit; }

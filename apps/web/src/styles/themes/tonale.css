@@ -50,14 +50,13 @@
   .card, .section { border-color: transparent; }
   /* The score in a tonal field, its bar the way Material draws progress now: a gap, then what is missing */
   .card > .score { margin: 8px 0 8px 8px; border: 0; border-radius: 16px; background: var(--field); }
-  .card { grid-template-columns: 88px minmax(0, 1fr); --field: var(--field-low); --on-field: var(--on-low); }
+  .card { --card-columns: 88px minmax(0, 1fr); --field: var(--field-low); --on-field: var(--on-low); }
   .card:has(> .score.mid) { --field: var(--field-mid); --on-field: var(--on-mid); }
   .card:has(> .score.high) { --field: var(--field-high); --on-field: var(--on-high); }
   .card:has(> .score.suspicious) { --field: var(--field-bad); --on-field: var(--on-bad-field); }
   .card > .score, .card > .score :is(.score-of, .score-trust, .score-taste) { color: var(--on-field); }
   .score-num { font-family: var(--font-family-heading); font-weight: 700; font-stretch: 112%; font-size: 1.7rem; }
-  .score-bar { display: flex; gap: 3px; inline-size: 48px; background: none; }
-  .score-bar::after { content: ''; flex: 1; border-radius: 2px; background: color-mix(in oklab, currentColor 28%, transparent); }
-  .score-bar span, .score.suspicious .score-bar span { flex: none; background: currentColor; }
-  @media (max-width: 47.5em) { .card { grid-template-columns: minmax(0, 1fr); } .card > .score { margin: 8px 8px 0; padding-block: 10px; border-radius: 16px; } }
+  .score-bar { inline-size: 48px; mask: linear-gradient(to right, #000 calc(var(--score) * 1%), #0000 0 calc(var(--score) * 1% + 3px), #000 0); }
+  .score-bar > * { --vui-meter-indicator-color: currentColor; --vui-meter-track-background: color-mix(in oklab, currentColor 28%, transparent); }
+  @media not all and (min-width: 48em) { .card { --card-columns: minmax(0, 1fr); } .card > .score { margin: 8px 8px 0; padding-block: 10px; border-radius: 16px; } }
 }

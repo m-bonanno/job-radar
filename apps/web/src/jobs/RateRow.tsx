@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Bleed, Button, ClampText, SROnly, Stack, Surface, Text, Textfield, ToggleButton, ToggleGroup, ToggleTextButton } from '@viraui/react';
 import { RATING_NOTE_MAX, RATING_REASON_LABEL, STARS } from '../../../../shared/rules.ts';
 import { api, type Match, type RatingReason } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { Group, Item, Row } from '../components/Section.tsx';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import {
   chipsFor, draftOf, latestOnly, offersSave, panelOpened, reasonGiven, sameDraft, starsText, toggleReason, withStars,
@@ -38,20 +39,23 @@ function useRatingSender(m: Match, onSaved: (m: Match) => void) {
 }
 
 /**
- * «Ti piace?»: 1 to 5 stars on a card (a radio group: arrow keys move, each star says what it means), then, without
- * stopping anything, «Perché? (facoltativo)» with the chips that fit the stars and a short note. The AI learns from
+ * «Ti piace?»: 1 to 5 stars on a card (one stop of the keyboard, then the arrows; each star says what it means), then,
+ * without stopping anything, «Perché? (facoltativo)» with the chips that fit the stars and a short note. The AI learns from
  * them (Profilo, «Cosa Job Radar ha imparato dai tuoi voti»). Many stars on a posting not saved yet: the panel
  * offers «Salva» too (`onState`, with the undo toast), as stars alone don't keep it. One panel is open at a time:
  * rating another card, or moving the focus to it, closes this one.
  */
-export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
+export function RateRow({ m, at, onChange, onState, onPicked, startOpen = 0, children }: {
   m: Match; onChange: (m: Match) => void; onState?: StateChange;
+  /** On a card of the list, in the bar of the open posting's buttons, or alone among its parts (a phone) */
+  at: 'card' | 'bar' | 'alone';
+  /** The posting's buttons, in the same row: the stars at its end, «Perché?» under both */
+  children?: ReactNode;
   /** In the list beside the open posting: the stars alone, «Perché?» opens there */
   onPicked?: () => void;
   /** In the open posting, stars given from the list (a count: each time «Perché?» opens again) */
   startOpen?: number;
 }) {
-  const name = useId();
   const panelId = useId();
   const { draft, error, send } = useRatingSender(m, onChange);
   const shown = draft ?? draftOf(m.rating);
@@ -92,7 +96,7 @@ export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
     typing.current = false;
     send(null);
     // «Perché?» goes with the stars: the focus goes to the first star
-    requestAnimationFrame(() => starsBox.current?.querySelector('input')?.focus());
+    requestAnimationFrame(() => starsBox.current?.querySelector('button')?.focus());
   };
   const why = shown.reasons.map((r) => RATING_REASON_LABEL[r]).join(', ');
   const closeLatest = useRef(close);
@@ -105,61 +109,74 @@ export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
     if (onState) onState(await api.setState(m, 'saved'), m.userState);
   });
 
+  // Its name is only read out on a card, where it doesn't fit beside the buttons (#326), and in their bar where «Perché?»
+  // takes its place, so that giving the stars adds no row over the text
+  const named = at === 'alone' || (at === 'bar' && stars === null);
+  const row = (
+    <Row hAlign={at === 'card' ? 'space-between' : undefined} rowGap={at === 'card' ? undefined : 's'}>
+      {children}
+      <Row hAlign={at === 'bar' ? 'safe end' : undefined} minWidth="0" data-grow={at === 'bar' || undefined}>
+        {named ? <Text id={`${panelId}-label`} size="s" tone="muted">Ti piace?</Text> : <SROnly id={`${panelId}-label`}>Ti piace?</SROnly>}
+        <ToggleGroup className="stars" aria-labelledby={`${panelId}-label`} value={stars === null ? [] : [String(stars)]}
+          // The one chosen pressed again: nothing to change («Togli il voto» is in the panel)
+          onValueChange={([n]) => n && pick(Number(n))} ref={starsBox} onMouseLeave={() => setHover(null)}>
+          {STARS.map((n) => (
+            <ToggleButton key={n} value={String(n)} size="s" className={`star${n <= lit ? ' on' : ''}`} aria-label={starsText(n)} title={starsText(n)}
+              restingIcon={<Icon d={ICON.star} filled={n <= lit} />} onMouseEnter={() => setHover(n)} />
+          ))}
+        </ToggleGroup>
+        {stars !== null && !onPicked && (
+          <Button size="s" variant="secondary" className="rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
+            onClick={() => (open ? close() : setOpen(true))}
+            title={why || shown.note ? `Perché: ${why || `«${shown.note}»`}. Premi per cambiare` : 'Perché? Scegli i motivi o scrivi una nota'}>
+            {!open && (why || shown.note) ? <ClampText render={<Text size="s" maxWidth="36ch" whiteSpace="normal" trim={false} />}>{why || `«${shown.note}»`}</ClampText> : 'Perché?'}
+          </Button>
+        )}
+        {error && <Text role="alert" size="s" color="var(--bad)">{error}</Text>}
+      </Row>
+    </Row>
+  );
   return (
-    <div className="rate" onBlur={(e) => {
+    <Stack rowGap="s" onBlur={(e) => {
       // The focus went on to another card (not to nothing: a click on the page, another window): the panel closes.
       // The note was saved as its field lost the focus
       const to = e.relatedTarget as Node | null;
       if (open && to && !(e.currentTarget.closest('[data-job], [data-posting]') ?? e.currentTarget).contains(to)) setOpen(false);
     }}>
-      <div className="rate-row" role="radiogroup" aria-labelledby={`${panelId}-label`} ref={starsBox} onMouseLeave={() => setHover(null)}>
-        <span className="rate-label" id={`${panelId}-label`}>Ti piace?</span>
-        <span className="stars">
-          {STARS.map((n) => (
-            <label key={n} className={`star${n <= lit ? ' on' : ''}`} title={starsText(n)} onMouseEnter={() => setHover(n)}>
-              <input type="radio" className="sr-only" name={name} value={n} checked={stars === n} onChange={() => pick(n)} />
-              <Icon d={ICON.star} />
-              <span className="sr-only">{starsText(n)}</span>
-            </label>
-          ))}
-        </span>
-        {stars !== null && !onPicked && (
-          <Button size="s" variant="secondary" className="rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
-            onClick={() => (open ? close() : setOpen(true))}
-            title={why || shown.note ? `Perché: ${why || `«${shown.note}»`}. Premi per cambiare` : 'Perché? Scegli i motivi o scrivi una nota'}>
-            {!open && (why || shown.note) ? <span className="rate-reasons">{why || `«${shown.note}»`}</span> : 'Perché?'}
-          </Button>
-        )}
-        {error && <span role="alert" className="status-text bad">{error}</span>}
-      </div>
+      {/* The buttons of a card have no edge: their words in line with the ones over them */}
+      {at === 'card' ? <Bleed amount="s">{row}</Bleed> : row}
       {open && stars !== null && (
-        <div className="rate-panel" id={panelId} role="group" aria-label="Perché? (facoltativo)">
+        <Stack rowGap="m" className="rate-panel" render={<Surface id={panelId} color={2} radius="m" overflow="auto" hPadding="m" vPadding="m" />}>
           {onState && offersSave(m, stars) && (
-            <p className="rate-save">
-              Salvalo, così non si perde tra quelli da vedere.{' '}
-              <Button variant="secondary" addon={<Icon d={ICON.bookmark} />} disabled={saving.busy} onClick={save}>Salva</Button>
-            </p>
+            <Item actions={<Button size="s" variant="secondary" addon={<Icon d={ICON.bookmark} />} disabled={saving.busy} onClick={save}>Salva</Button>}>
+              <Text size="s">Salvalo, così non si perde tra quelli da vedere.</Text>
+            </Item>
           )}
           <StatusText msg={saving.msg} />
-          <span className="rate-panel-title">Perché? <span className="hint">(facoltativo)</span></span>
-          <ReasonChips stars={stars} picked={shown.reasons} onToggle={toggle} />
-          <div className="add-row">
-            <div className="grow"><Textfield type="text" value={note} maxLength={RATING_NOTE_MAX} aria-label="Una nota (facoltativa)"
-              placeholder="es. troppi turni" fullWidth
-              onValueChange={(text) => {
-                typing.current = true;
-                setNote(text);
-              }}
-              onBlur={saveNote}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') close();
-              }} /></div>
-            <Button variant="secondary" onClick={close}>Fatto</Button>
-            <Button size="s" variant="secondary" onClick={remove}>Togli il voto</Button>
-          </div>
-        </div>
+          <Group label={<>Perché? <Text tone="muted" weight="regular">(facoltativo)</Text></>}>
+            <ReasonChips stars={stars} picked={shown.reasons} onToggle={toggle} aria-label="Motivi" />
+            <Row>
+              <Stack minWidth="10rem" maxWidth="22rem" data-grow="true">
+                <Textfield type="text" value={note} maxLength={RATING_NOTE_MAX} aria-label="Una nota (facoltativa)" placeholder="es. troppi turni" fullWidth
+                  onValueChange={(text) => {
+                    typing.current = true;
+                    setNote(text);
+                  }}
+                  onBlur={saveNote}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    // Or the same key presses «Perché?», where the focus goes, and opens it again
+                    e.preventDefault();
+                    close();
+                  }} />
+              </Stack>
+              <Button variant="secondary" onClick={close}>Fatto</Button>
+              <Button size="s" variant="secondary" onClick={remove}>Togli il voto</Button>
+            </Row>
+          </Group>
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -174,41 +191,43 @@ export function HideWhy({ m, onChange }: { m: Match; onChange: (m: Match) => voi
   const shown = draft ?? draftOf(m.rating);
   const [given] = useState(() => reasonGiven(m.rating));
   const [changing, setChanging] = useState(false);
-  const chips = useRef<HTMLSpanElement>(null);
+  const id = useId();
+  const chips = useRef<HTMLDivElement>(null);
   // «Cambia» leaves with its line: the focus goes to the first chip
   useEffect(() => {
     if (changing) chips.current?.querySelector('button')?.focus();
   }, [changing]);
   if (given && !changing) {
     return (
-      <span className="hide-why">
-        <span>{given}</span>
+      <Row columnGap="m">
+        <Text size="s">{given}</Text>
         <Button size="s" variant="secondary" onClick={() => setChanging(true)}>Cambia</Button>
-      </span>
+      </Row>
     );
   }
   return (
-    <span className="hide-why" role="group" aria-label="Perché? (facoltativo)" ref={chips}>
-      <span className="hint">Perché? (facoltativo)</span>
-      <ReasonChips stars={null} picked={shown.reasons} onToggle={(r) => send({ ...shown, reasons: toggleReason(shown.reasons, r) })} />
-      {error && <span role="alert" className="status-text bad">{error}</span>}
-    </span>
+    <Stack rowGap="s">
+      <Text id={id} size="s" tone="muted">Perché? (facoltativo)</Text>
+      <ReasonChips stars={null} picked={shown.reasons} onToggle={(r) => send({ ...shown, reasons: toggleReason(shown.reasons, r) })} ref={chips}
+        aria-labelledby={id} />
+      {error && <Text role="alert" size="s" color="var(--bad)">{error}</Text>}
+    </Stack>
   );
 }
 
 /** The chips of «Perché?»: on/off pills for the stars given (null: a posting hidden with «Non mi interessa») */
-export function ReasonChips({ stars, picked, onToggle }: {
+export function ReasonChips({ stars, picked, onToggle, ...group }: {
   stars: number | null;
   picked: readonly RatingReason[];
   onToggle: (r: RatingReason) => void;
-}) {
+} & Pick<ComponentProps<typeof ToggleGroup>, 'aria-label' | 'aria-labelledby' | 'ref'>) {
   return (
-    <span className="reason-chips">
+    <ToggleGroup multiple value={[...picked]} className="reason-chips" {...group}>
       {chipsFor(stars, picked).map((r) => (
-        <button key={r} type="button" className="reason-chip" aria-pressed={picked.includes(r)} onClick={() => onToggle(r)}>
+        <ToggleTextButton key={r} value={r} size="s" radius="pill" variant="secondary" pressedVariant="primary" className="reason-chip" onPressedChange={() => onToggle(r)}>
           {RATING_REASON_LABEL[r]}
-        </button>
+        </ToggleTextButton>
       ))}
-    </span>
+    </ToggleGroup>
   );
 }

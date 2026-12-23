@@ -3,10 +3,6 @@
  * only one page uses is in its own sheet: shell.css (header, window), jobs.css, profile.css, manage.css, start.css.
  */
 
-.empty { text-align: center; color: var(--muted); padding: 48px 0; }
-.empty p { margin: 0; }
-.empty img { width: 56px; height: 56px; border-radius: 14px; opacity: 0.85; margin-bottom: var(--s2); }
-
 /* One line at the top of a page, with its button: the way back to «Primi passi» while the guide is open */
 .page-note {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0 0;
@@ -16,21 +12,9 @@
 .page-note > span { flex: 1 1 200px; }
 main > .page-note:first-child { margin-top: var(--s5); }
 
-/* Facts on one line, a dot between two of them and none left alone where the line wraps: it falls outside, cut off */
-.dots { display: flex; flex-wrap: wrap; column-gap: 1.2em; margin: 0; clip-path: inset(-12px -12px -12px -4px); }
-.dots > * { position: relative; }
-.dots > * + *::before { content: '·'; content: '·' / ''; position: absolute; inset-inline-start: -0.75em; }
-/* Nothing said yet: no room before what follows it */
-.dots > :empty { margin-inline-end: -1.2em; }
-
-/* A count (#167), one shape everywhere: «Filtri», the words' chips. Neutral; .on what you chose
-   (the accent) */
-.count {
-  display: inline-block; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.25rem; min-width: calc(1.25rem + 2px);
-  text-align: center; white-space: nowrap; border-radius: var(--radius-pill); padding: 0 6px;
-  background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
-}
-.count.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+/* Facts in a row (components/Dots), a dot between two of them and none left alone where the row wraps: it falls outside, cut off
+   (viraui-theme.css) */
+.dots > * + *::before { content: '·'; content: '·' / ''; position: absolute; inset-inline-start: calc(var(--space-m) / -2 - 0.14em); }
 
 .field { display: grid; gap: var(--s1-5); }
 .field > span, .field > label, .field > legend { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
@@ -47,20 +31,8 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--s1-5); }
 }
 .theme-sample .topbar { position: static; padding: var(--s3) var(--s5); }
 .theme-sample .logo { display: block; width: 30px; height: 30px; border-radius: var(--radius-md); }
-.theme-sample .card { margin-inline: var(--s4); }
-.theme-sample .card-title { font-family: var(--font-family-heading); white-space: nowrap; }
 .theme-sample i { height: 9px; border-radius: 5px; background: var(--border-strong); }
 .theme-sample i:last-child { width: 60%; }
-
-/* A tag (#167): one shape, a tone each (#248, the roles of tokens.css); the source and «stima» are metadata (neutral) */
-.status-tag, .source-tag, .fact-tag {
-  font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.6; padding: 0 7px; border-radius: var(--radius-sm);
-}
-.source-tag, .fact-tag { font-weight: var(--fw-medium); background: var(--panel-2); color: var(--muted); }
-/* «stima»: the source's tag, framed because it also sits on the facts' filled box */
-.fact-tag { border: 1px solid var(--border); }
-.fact-tag.is-bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
-.fact-tag.is-attention { background: var(--amber-soft); color: var(--amber-text); border-color: transparent; }
 
 /* ---- pages of sections: a new profile, «Primi passi»; Profilo and Impostazioni have their index (manage.css) ---- */
 /* Aligned left, like the list, so the left edge doesn't move between pages */

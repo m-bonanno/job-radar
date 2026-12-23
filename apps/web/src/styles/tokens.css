@@ -88,8 +88,6 @@
   --fs-md: 1rem;
   --fs-lg: var(--font-scale-h6);
   --fs-xl: var(--font-scale-h5);
-  --fs-score: 1.55rem;
-  --fs-score-sm: 1.2rem;
 
   --fw-medium: 500;
   --fw-semibold: 600;

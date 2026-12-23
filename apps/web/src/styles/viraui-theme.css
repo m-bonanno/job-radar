@@ -120,7 +120,7 @@
   .skip { position: fixed; z-index: 30; inset-block-start: var(--s2); inset-inline-start: calc(var(--window-lights, 0px) + var(--s3)); }
   .skip:not(:focus) { clip-path: inset(50%); }
   /* Windows' high contrast drops the background that marks the page on screen, and a filter that is on */
-  @media (forced-colors: active) { :is(.nav, .tools) [aria-current], :is(.quick-filter, .segmented > *)[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; } }
+  @media (forced-colors: active) { :is(.nav, .tools) [aria-current], :is(.quick-filter, .reason-chip, .segmented > *)[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; } }
   /* The count on the bell's corner is wider than its icon */
   .bell-button { overflow: visible; }
   .who { max-inline-size: 14em; min-inline-size: 0; }
@@ -128,28 +128,90 @@
   .manage-link { color: inherit; text-decoration: none; border-radius: inherit; }
   /* Inside its surface, which cuts what goes past it */
   .manage-link:focus-visible { outline-offset: -2px; }
-  /* As high as the buttons beside it */
-  .masthead-title { justify-self: start; min-block-size: var(--control-h); align-content: center; }
-  /* Only read out there (jobs.css) */
-  @media (max-width: 47.5em) { .in-archive .masthead-title { text-wrap: nowrap; } }
+  /* ---- a list of postings: its title, as high as the buttons beside it ---- */
+  @media (min-width: 48em) {
+    .masthead-title { min-block-size: var(--control-h); align-content: center; }
+    /* Room for the title and the lines under it, whatever they say: the controls stand at the same place in the four lists */
+    .masthead-text { min-block-size: calc(var(--control-h) + var(--space-s) + 2lh); }
+  }
+  @media (min-width: 75em) { .masthead-text { min-block-size: calc(var(--control-h) + var(--space-s) + 1lh); } }
   /* One row, with a hundred postings too */
-  .quick-filters { grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--s1-5); }
+  .quick-filters { flex-wrap: wrap; gap: var(--s1-5); }
   .quick-filter { flex: none; --vui-button-padding-inline: 7px; }
-  /* How the job is done (jobs.css): a chip never shrinks by itself, here it does and ends in dots. ViraUI's yellow is 3.4:1
-     on a light card, this one is readable */
+  /* ViraUI's yellow is 3.4:1 on a light card and its red 4:1: these are readable */
+  [class*='viraui__chip'][data-variant='yellow'] { --vui-chip-color: var(--amber-text); }
+  [class*='viraui__chip'][data-variant='red'] { --vui-chip-color: var(--bad); }
+  /* The last day to apply, on the day itself */
+  .status-tag.is-urgent { --vui-chip-background: var(--amber); --vui-chip-color: var(--on-amber); }
+  /* The link back a source asks for (Adzuna, ClicLavoro Veneto): its target reaches past the small chip, about 44px high,
+     without making the line taller */
+  .source-tag { overflow: visible; }
+  .source-tag::after { content: ''; position: absolute; inset: -10px -8px; }
+  /* How the job is done (jobs.css): a chip never shrinks by itself, here it does and ends in dots */
   .work-chip { min-inline-size: 0; max-inline-size: 100%; }
-  .work-chip[data-variant='yellow'] { --vui-chip-color: var(--amber-text); }
   .work-chip * { min-inline-size: 0; text-wrap: nowrap; }
   /* Words with an explanation (components/Tip): the underline is the only sign of it, 3:1 like other non-text cues */
   .tip { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
   /* More choices than fit go on another line (components/Segmented) */
-  .segmented { flex-wrap: wrap; }
+  :is(.segmented, .reason-chips) { flex-wrap: wrap; }
+  .reason-chips { gap: var(--space-s); }
+  /* The stars (jobs/RateRow): amber, up to the one chosen or pointed at */
+  .star { --vui-button-icon-size: 20px; }
+  .star.on { --vui-button-color: var(--amber-text); }
+  /* Three icons and five stars on one row of the list beside the open posting */
+  @media (min-width: 60em) and (pointer: fine) { .panes .cards .star { --vui-button-height: 28px; } }
   /* The reasons given stand for «Perché?», and end in dots where they don't fit */
   .rate-why { min-inline-size: 0; max-inline-size: 100%; }
   /* Under what it changes, as wide as its words */
   :is(.posting-part, .place-report, .workplace, .application, .home-point, .stack, .popover-body) > button { justify-self: start; }
-  /* A card's buttons, over the press on the card that opens the posting (jobs.css) */
-  .cards .card-footer :is(a, button) { position: relative; z-index: 1; }
+  /* ---- a posting's box (components/CardBox): the score's column, then the rest; the themes set its width. It changes shape at
+     ViraUI's own width (useBreakpoints('small'), 48em) ---- */
+  .card { --card-columns: 76px minmax(0, 1fr); box-shadow: var(--shadow); }
+  @media not all and (min-width: 48em) { .card { --card-columns: minmax(0, 1fr); } }
+  /* The colours of the levels. «Adatto» in the text's colour and «Poco adatto» muted, not the warning and danger colours: red
+     is for «Sospetto» and errors */
+  .score.high { color: var(--good); }
+  .score.mid { color: var(--accent); }
+  .score:is(.low, .muted) { color: var(--muted); }
+  :is(.score-num, .score-taste) { font-variant-numeric: tabular-nums; }
+  /* A long link or word in a posting breaks instead of widening the card past a phone's screen; the buttons keep theirs whole */
+  .card-body { overflow-wrap: anywhere; }
+  .card button { overflow-wrap: normal; }
+  /* The title goes on under its date rather than in a narrow column beside it */
+  .card-title { flex: 1 1 200px; min-inline-size: 0; }
+  .dots { clip-path: inset(-12px -12px -12px -4px); }
+  .dots > * { position: relative; }
+  .cards .card:has(.card-title-btn:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cards .card:hover .card-title-text { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  /* The open one, beside it: a ring, not a colour alone. Windows' high contrast drops shadows: a line of its own there */
+  .panes .card[data-open] { box-shadow: 0 0 0 2px var(--accent); }
+  @media (forced-colors: active) { .panes .card[data-open] { outline: 3px solid CanvasText; } }
+  /* Beside the open posting, where the same buttons are in words, they are icons, over the last two lines of the reasons
+     while the pointer or the keyboard is on the card: always there for a screen reader, always shown where a finger can
+     press them */
+  @media (min-width: 60em) and (hover: hover) and (not (any-pointer: coarse)) {
+    .panes .card-last { display: grid; }
+    .panes .card-last > * { grid-area: 1 / 1; }
+    .panes .cards .card-footer { align-self: end; background: var(--panel); opacity: 0; }
+    .panes .card:is(:hover, :has(:focus-visible)) .card-footer { opacity: 1; }
+  }
+  /* A card's links, buttons and words with an explanation, over the press on the card that opens the posting (jobs.css) */
+  .cards :is(.source-tag, .status-tag[title], .card-footer :is(a, button), .card-followup, .rate-panel) { position: relative; z-index: 1; }
+  /* The open posting's buttons stay in view: on top while the rest scrolls under them, beside the list; at the bottom of its
+     sheet, under a thumb. «Perché?», among them, leaves it room */
+  .posting-bar { grid-column: 1 / -1; min-inline-size: 0; position: sticky; z-index: 2; }
+  @media (min-width: 60em) {
+    .posting-bar { top: var(--pinned); }
+    .posting-bar .rate-panel { max-block-size: 35dvh; }
+    @media (min-height: 35em) {
+      .posting-bar { top: calc(-1 * var(--edge)); }
+      .reader .posting { flex: 1 0 auto; }
+    }
+  }
+  @media not all and (min-width: 60em) {
+    .posting { box-shadow: none; }
+    .posting-bar { bottom: calc(-1 * var(--space-m)); padding-block-end: calc(var(--space-s) + env(safe-area-inset-bottom, 0px)); }
+  }
   /* What the keyboard reaches in the open posting stops clear of its buttons: on top of it beside the list, at the bottom of its sheet.
      Not the scroller's scroll-padding, which would push those buttons themselves away from there */
   .posting-body * { scroll-margin-block: var(--s5) calc(var(--bar, 124px) + var(--s4)); }
@@ -193,15 +255,11 @@
     .nav-item { flex: 1 1 auto; min-inline-size: 0; block-size: 48px; max-block-size: none; overflow: visible; --vui-button-padding-inline: 2px; }
     .who { --vui-button-padding-inline: var(--s3); }
     .trip-head > [class*='viraui__button'] { inline-size: 100%; }
-    .masthead-title { min-block-size: 0; }
-    /* One row from edge to edge that scrolls sideways, with room for the focus ring, 8px under those buttons: the
-       first card stays high on the screen */
+    /* One row from edge to edge that scrolls sideways, with room for the focus ring: the first card stays high on the screen */
     .quick-filters {
       flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-      margin: -8px calc(-1 * var(--s4)) -4px; padding: 4px var(--s4); scroll-padding-inline: var(--s4);
+      margin: -4px calc(-1 * var(--s4)); padding: 4px var(--s4); scroll-padding-inline: var(--s4);
     }
-    /* «Filtri» and «Aggiungi», half the row each */
-    .toolbar-row > :not(.sort) { flex: 1; }
   }
   /* The box over the list once only optional steps are left: the step's button under the title and «Nascondi» (start.css) */
   @media (max-width: 32.5em) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }

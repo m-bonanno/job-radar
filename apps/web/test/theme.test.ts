@@ -4,7 +4,6 @@ import { createRequire, register } from 'node:module';
 import { afterEach, describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { lookNow, modeOf, onLook, readLook, saveLook, THEMES } from '../src/lib/theme.ts';
 
 // The look chosen in Impostazioni → Aspetto (lib/theme.ts), and what each theme must have (styles/themes/)
@@ -100,6 +99,7 @@ function contrast(one: string, other: string): number {
 
 describe('the themes', () => {
   it('are offered by name, each beside its sample, the one on the page chosen', async () => {
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const { ThemeField } = await import('../src/components/ThemeField.tsx');
     const $ = load(renderToStaticMarkup(createElement(ThemeField)));
     const options = $('[role="radiogroup"] .theme-option').get().map((el) => $(el));

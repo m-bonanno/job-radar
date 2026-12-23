@@ -11,4 +11,4 @@
 }
 .manage-index li { list-style: none; }
 /* «Caricamento…» as high as a screen: the page's last line doesn't come up only to go back down */
-.manage-page > .empty { min-height: 100vh; }
+.manage-page > .waiting { min-height: 100vh; }

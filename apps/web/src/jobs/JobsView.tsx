@@ -1,10 +1,13 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, IconButton, Stack, Text, Title, useBreakpoints } from '@viraui/react';
+import { Button, Dialog, Elevator, Grid, IconButton, Separator, SROnly, Stack, Surface, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
 import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
+import { Dots } from '../components/Dots.tsx';
+import { Blank, Item, Row, Strong } from '../components/Section.tsx';
 import { Segmented } from '../components/Segmented.tsx';
+import { Waiting } from '../components/Status.tsx';
 import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import { keyOf } from '../lib/lists.ts';
@@ -20,6 +23,7 @@ import { PageLink } from '../components/PageLink.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
 import { Posting } from './Posting.tsx';
+import { QuickFilters } from './QuickFilters.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
 import { undoAfterChange, undoAfterRating, undoText, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
@@ -82,6 +86,7 @@ export function JobsView(props: {
   const archive = archiveSeen.current;
   // The open posting is beside the list
   const wide = useBreakpoints('medium');
+  const roomy = useBreakpoints('small');
   const [filters, setFilters] = useState<ToolbarFilters>(DEFAULT_FILTERS);
   // «Punteggio» means nothing without an AI: the nearest first with a home, else the newest (another order chosen stays)
   const sort = sortFor(filters.sort, noAi, Boolean(profile.home));
@@ -116,7 +121,7 @@ export function JobsView(props: {
   // moves a lost focus on
   const section = useRef<HTMLElement>(null);
   // The list's title, where a lost focus lands when no card is left for it
-  const heading = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<{ el: HTMLElement; jobId: string; inPosting: boolean } | null>(null);
   const restored = useRef<string | null>(null);
   const noteFocus = (e: FocusEvent<HTMLElement>) => {
@@ -530,7 +535,7 @@ export function JobsView(props: {
     if (hiddenOf(all) > 0) {
       const { hiddenByScore, hiddenFluff, hiddenBoth } = all;
       more = (
-        <Stack direction="row" wrap columnGap="s" rowGap="s">
+        <Row>
           {hiddenByScore > 0 && (
             <Button size="s" variant="secondary" title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`} onClick={showLow}>
               {`Mostra ${plural(hiddenByScore, 'meno adatto', 'meno adatti')}`}
@@ -545,7 +550,7 @@ export function JobsView(props: {
           {hiddenByScore + hiddenFluff === 0 && (
             <Button size="s" variant="secondary" onClick={() => showHidden(all)}>{`Mostra ${plural(hiddenBoth, 'nascosto', 'nascosti')}`}</Button>
           )}
-        </Stack>
+        </Row>
       );
     }
   }
@@ -561,41 +566,47 @@ export function JobsView(props: {
 
   const nothing = found === 0 && pending.length === 0;
   const canClear = narrowed && !loading && !failed;
+  const said = found !== null || gone;
+  // The open posting has its own column
+  const beside = wide && shown !== undefined;
+  // «Archivio» has no numbers of its own: on a phone, where the bar at the bottom says its name, only read out
+  const readOut = inArchive && !roomy;
+  const headline = props.loaded ? listHeadline(view, { shown: toSee, great: summary.great, ...counts }, !wide) : listLabel(view);
+  const toolbar = (
+    <JobsToolbar view={view} filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
+      profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}>
+      <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
+    </JobsToolbar>
+  );
 
   return (
-    <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur} onKeyDown={toCard}>
-      <div className={`masthead${inArchive ? ' in-archive' : ''}`}>
-        {/* «Archivio» has no numbers of its own: on a phone, where the bar at the bottom says its name, only read out (jobs.css) */}
-        <div className="masthead-text">
-          <Title size={wide ? '4' : '5'} lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
-            {props.loaded ? listHeadline(view, { shown: toSee, great: summary.great, ...counts }, !wide) : listLabel(view)}
-          </Title>
-          {(line.length > 0 || more) && (
-            <Stack direction="row" wrap vAlign="center" columnGap="m" rowGap="s">
-              {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
-              {more}
-            </Stack>
-          )}
-        </div>
-        <JobsToolbar
-          view={view}
-          filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
-          profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}
-          quick={quick} quickCounts={chipCounts} onQuick={setQuick}
-          quickShown={!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0)}
+    <Stack rowGap="m" vPadding={['m', 0]} ref={section} onFocus={noteFocus} onBlur={noteBlur} onKeyDown={toCard}
+      render={<section aria-label={listLabel(view)} />}>
+      {readOut && <SROnly render={<h2 tabIndex={-1} ref={heading} />}>{headline}</SROnly>}
+      {readOut ? toolbar : (
+        <Item vAlign="start" actions={toolbar}>
+          <Stack rowGap={roomy ? 's' : 'm'} className="masthead-text">
+            <Title size={wide ? '4' : '5'} lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>{headline}</Title>
+            {(line.length > 0 || more) && (
+              <Row columnGap="m" rowGap="m">
+                {line.length > 0 && <Dots>{line.map((part, i) => <Text key={i} size="s" tone="muted">{part}</Text>)}</Dots>}
+                {more}
+              </Row>
+            )}
+          </Stack>
+        </Item>
+      )}
+      {/* No posting yet to filter (a new profile): only zeros to show */}
+      {!(props.loaded && matches.length === 0 && view !== 'archive' && quick.length === 0) && (
+        <QuickFilters on={quick} counts={chipCounts} onChange={setQuick}
           sent={current === 'inbox' && (summary.sent > 0 || sentOnly)
-            ? { on: sentOnly, count: sentLeft, onToggle: () => setSentOnly((s) => !s) } : undefined}
-        >
-          <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
-        </JobsToolbar>
-      </div>
-
-      {/* Under the controls: they stand at the same place in every list */}
-      {view === 'inbox' && noAi && props.loaded && (
-        <div className="no-ai-note"><NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} /></div>
+            ? { on: sentOnly, count: sentLeft, onToggle: () => setSentOnly((s) => !s) } : undefined} />
       )}
 
-      {adding && <div className="add-job-row"><AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} /></div>}
+      {/* Under the controls: they stand at the same place in every list */}
+      {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
+
+      {adding && <AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} />}
 
       {view === 'archive' && (
         <Segmented label="Archivio" value={archive} onChange={(list) => props.onLeave(() => {
@@ -606,84 +617,76 @@ export function JobsView(props: {
 
       {/* The title counts the whole list: this, what the filters chosen here leave. Always in the page, so screen readers
           read what is put in it */}
-      <Stack direction={nothing ? 'column' : 'row'} wrap={!nothing} vAlign="center" hAlign={nothing ? 'safe center' : undefined} columnGap="m" rowGap="m"
-        vPadding={nothing ? '3xl' : found !== null || gone ? [0, 'm'] : undefined}>
+      <Stack direction={nothing ? 'column' : 'row'} wrap={!nothing} vAlign="safe center" hAlign={nothing ? 'safe center' : undefined} columnGap="m" rowGap="m"
+        vPadding={nothing ? '3xl' : undefined} className={said || missed > 0 || canClear ? undefined : 'status-text heard'}>
         <Text size={nothing ? 'm' : 's'} tone="muted" align={nothing ? 'center' : undefined} role="status">
           {gone && 'Non trovo più l\'annuncio di questo link. '}
           {found !== null && `${found > 0 ? plural(found, 'annuncio', 'annunci') : `Nessun annuncio${pending.length > 0 ? ' già valutato' : ''}`} con questi filtri`}
         </Text>
         {(missed > 0 || canClear) && (
-          <Stack direction="row" wrap hAlign={nothing ? 'safe center' : undefined} columnGap="s" rowGap="s">
+          <Row hAlign={nothing ? 'safe center' : undefined}>
             {missed > 0 && <Button size="s" variant="secondary" onClick={() => showHidden(own!)}>{`Mostra anche ${plural(missed, 'nascosto', 'nascosti')}`}</Button>}
             {canClear && <Button size="s" variant="secondary" onClick={clearFilters}>Togli i filtri</Button>}
-          </Stack>
+          </Row>
         )}
       </Stack>
       {failed && (
-        <div className="empty" role="alert">
-          <p>Archivio non raggiungibile</p>
+        <Blank role="alert">
+          <Text tone="muted">Archivio non raggiungibile</Text>
           <Button size="s" variant="secondary" onClick={archived.retry}>Riprova</Button>
-        </div>
+        </Blank>
       )}
-      {loading ? (
-        <p className="empty" role="status">Caricamento annunci…</p>
-      ) : empty && (
+      {loading ? <Waiting text="Caricamento annunci…" role="status" /> : empty && (
         // The low scores and the doubtful postings hidden by default are said with what Job Radar is doing, with their
         // «Mostrali» (#248)
-        <div className="empty">
-          <img src="/icon.svg" alt="" />
+        <Blank>
+          <img src="/icon.svg" alt="" width={56} height={56} />
           {current === 'inbox'
             ? <EmptyInbox activity={props.activity} manage={props.manage ?? false} go={props.go}
               hidden={{ score: all.hiddenByScore + all.hiddenBoth, fluff: all.hiddenFluff }} onShow={() => showHidden(all)} />
-            : <p>{EMPTY[current]}</p>}
-        </div>
+            : <Text tone="muted" align="center" maxWidth="60ch" render={<p />}>{EMPTY[current]}</Text>}
+        </Blank>
       )}
 
-      <div className={wide && shown ? 'panes' : undefined}>
-        <div>
+      <Grid templateColumns={beside ? 'minmax(340px, 2fr) minmax(0, 3fr)' : 'minmax(0, 1fr)'} columnGap="l" className={beside ? 'panes' : undefined}>
+        <Stack rowGap="m">
           {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione stays the same */}
-          <ul className="cards" tabIndex={-1}>
+          <Stack rowGap="m" hPadding={[0, 0]} render={<ul className="cards" tabIndex={-1} />}>
             {!loading && [
               ...items.map(({ m, more }, i) => row(m, (
                 <>
-                  {fresh > 0 && i === 0 && (
-                    <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
-                  )}
-                  {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
+                  {fresh > 0 && i === 0 && <Divider color="var(--amber-text)">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</Divider>}
+                  {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <Divider tone="muted">Già visti</Divider>}
                 </>
               ), more && (
-                <li className="folded">
-                  <span>
-                    {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
-                    {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
-                  </span>
-                  <Button variant="flat" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
-                    Mostra
-                  </Button>
-                </li>
+                <Folded action={<Button size="s" variant="secondary" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>Mostra</Button>}>
+                  {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <Strong>{more.publisher}</Strong>{' '}
+                  {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
+                </Folded>
               ))),
               waiting.folded > 0 && (
-                <li key="pending-fold" className="folded pending-fold">
-                  <span>{plural(waiting.folded, 'annuncio', 'annunci')} in valutazione</span>
-                  <Button variant="flat" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
+                <Folded key="pending-fold" action={(
+                  <Button size="s" variant="secondary" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
                     {showPending ? 'Nascondi' : 'Mostra'}
                   </Button>
-                </li>
+                )}>
+                  {plural(waiting.folded, 'annuncio', 'annunci')} in valutazione
+                </Folded>
               ),
               ...waiting.shown.map((m) => row(m, null, null)),
             ]}
-          </ul>
+          </Stack>
 
           {!loading && remaining > 0 && (
-            <p className="below">
+            <Row hAlign="safe center">
               <Button variant="secondary" disabled={archived.busy} onClick={archived.more}>
                 Mostra altri {Math.min(ARCHIVE_PAGE, remaining)} (ne restano {remaining})
               </Button>
-            </p>
+            </Row>
           )}
-        </div>
-        {wide && shown && <section className="reader" aria-label="Annuncio aperto" ref={put} />}
-      </div>
+        </Stack>
+        {beside && <section className="reader" aria-label="Annuncio aperto" ref={put} />}
+      </Grid>
       {!wide && (
         <Dialog open={shown !== undefined} onOpenChange={(o, change) => {
           // Esc in «Uscire senza salvare?», a sheet over this one, isn't for it
@@ -724,7 +727,7 @@ export function JobsView(props: {
       )}
 
       {/* Always in the page, so screen readers read what is put in it (the toast itself comes and goes) */}
-      <p className="sr-only" role="status">{undo ? `${undoText(undo)}${undoFailed ? ` ${UNDO_FAILED}` : ''}` : ''}</p>
+      <SROnly render={<p role="status" />}>{undo ? `${undoText(undo)}${undoFailed ? ` ${UNDO_FAILED}` : ''}` : ''}</SROnly>
       {undo && (
         <div className="toast" onMouseEnter={() => setPausedFor(undo.m.jobId)} onMouseLeave={() => setPausedFor(null)}
           onFocus={() => setPausedFor(undo.m.jobId)} onBlur={() => setPausedFor(null)}
@@ -733,26 +736,51 @@ export function JobsView(props: {
             e.preventDefault();
             closeUndo();
           }}>
-          <span className="toast-text" aria-hidden="true">{undoText(undo)}{undoFailed && <b className="toast-error"> {UNDO_FAILED}</b>}</span>
-          <Button variant="secondary" addon={<Icon d={ICON.undo} />} ref={undoButton} onClick={() => void restore()}>
-            Annulla
-          </Button>
-          {/* From the keyboard the focus goes back to the list, as with Esc; a click leaves the page where it is */}
-          <IconButton variant="flat" icon={<Icon d={ICON.x} />} aria-label="Chiudi" title="Chiudi" aria-keyshortcuts="Escape"
-            onClick={() => (keyboard.current ? closeUndo() : setUndo(null))} />
-          <span className="toast-keys" aria-hidden="true">Esc: chiudi e torna all&apos;elenco</span>
-          {undo.m.userState === 'hidden' && <HideWhy key={`${undo.m.profileId}:${undo.m.jobId}`} m={undo.m} onChange={rated} />}
+          <Elevator resting={3}>
+            <Stack rowGap="s" render={<Surface border="all" color={1} radius="l" hPadding="m" vPadding="s" />}>
+              <Row wrap={false}>
+                <Stack minWidth="0" data-grow="true" aria-hidden="true">
+                  <Text size="s">{undoText(undo)}{undoFailed && <Text weight="semibold" color="var(--bad)"> {UNDO_FAILED}</Text>}</Text>
+                </Stack>
+                <Button variant="secondary" addon={<Icon d={ICON.undo} />} ref={undoButton} onClick={() => void restore()}>
+                  Annulla
+                </Button>
+                {/* From the keyboard the focus goes back to the list, as with Esc; a click leaves the page where it is */}
+                <IconButton variant="flat" icon={<Icon d={ICON.x} />} aria-label="Chiudi" title="Chiudi" aria-keyshortcuts="Escape"
+                  onClick={() => (keyboard.current ? closeUndo() : setUndo(null))} />
+              </Row>
+              <div className="toast-keys" aria-hidden="true"><Text size="s" tone="muted">Esc: chiudi e torna all&apos;elenco</Text></div>
+              {undo.m.userState === 'hidden' && (
+                <>
+                  <Separator />
+                  <HideWhy key={`${undo.m.profileId}:${undo.m.jobId}`} m={undo.m} onChange={rated} />
+                </>
+              )}
+            </Stack>
+          </Elevator>
         </div>
       )}
-
-    </section>
+    </Stack>
   );
 }
+
+/** Between the postings that are new and the ones already seen. Screen readers hear «Nuovo» on each */
+const Divider = ({ children, ...words }: Pick<ComponentProps<typeof Text>, 'children' | 'color' | 'tone'>) => (
+  <li aria-hidden="true"><Separator contentAlign="start"><Text size="s" weight="semibold" {...words}>{children}</Text></Separator></li>
+);
+
+/** Postings folded in one row: the others of an anonymous publisher, the ones the AI hasn't scored */
+const Folded = ({ action, children }: { action: ReactNode; children: ReactNode }) => (
+  <Row hAlign="space-between" render={<Surface border="all" borderStyle="dashed" radius="l" hPadding="m" vPadding="s" render={<li />} />}>
+    <Text size="s" tone="muted">{children}</Text>
+    {action}
+  </Row>
+);
 
 /** «Da vedere» without an AI (#225): there is no score, and where to get one (installing it is for whoever manages Job Radar) */
 function NoAiNote({ sort, manage, go }: { sort: Sort; manage: boolean; go?: Go }) {
   return (
-    <Text size="s" tone="muted" render={<p />}>
+    <Text size="s" tone="muted" render={<p className="no-ai-note" />}>
       {noAiText(sort)}{' '}
       {go && manage && (
         <>
@@ -788,11 +816,11 @@ function EmptyInbox({ activity, manage, go, hidden, onShow }: {
   const { text, noSource, hidden: some } = emptyInbox(activity, Date.now(), hidden);
   return (
     <>
-      <p role="status">{text}</p>
-      {some && <p><Button variant="secondary" onClick={onShow}>Mostrali</Button></p>}
+      <Text tone="muted" align="center" maxWidth="60ch" render={<p role="status" />}>{text}</Text>
+      {some && <Button size="s" variant="secondary" onClick={onShow}>Mostrali</Button>}
       {noSource && (manage && go
-        ? <p><Button variant="secondary" onClick={() => go('settings', 'fonti')}>Accendi una fonte in Impostazioni</Button></p>
-        : <p className="muted">Chiedi a chi gestisce Job Radar di accenderne una.</p>)}
+        ? <Button size="s" variant="secondary" onClick={() => go('settings', 'fonti')}>Accendi una fonte in Impostazioni</Button>
+        : <Text tone="muted" align="center" render={<p />}>Chiedi a chi gestisce Job Radar di accenderne una.</Text>)}
     </>
   );
 }

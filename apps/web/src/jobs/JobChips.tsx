@@ -1,6 +1,7 @@
 import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL, yearlyText } from '../../../../shared/pay.ts';
-import { Stack, Text } from '@viraui/react';
+import { Chip, Stack, Text } from '@viraui/react';
 import type { Match, Profile } from '../api.ts';
+import { Dots } from '../components/Dots.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { capitalize, payNote } from '../lib/format.ts';
 import { leftOver, type LeftOver } from '../lib/tripCost.ts';
@@ -132,7 +133,9 @@ function cardFacts(facts: Fact[], view: Match['pay'], netOnly = false): Fact[] {
 }
 
 /** A fact's tag: «stima» neutral, «sotto il minimo» red, «sotto il tuo minimo» amber (#266) */
-const FactTag = ({ f }: { f: Pick<Fact, 'tag' | 'tagTone'> }) => <span className={`fact-tag${f.tagTone ? ` is-${f.tagTone}` : ''}`}>{f.tag}</span>;
+const FactTag = ({ f }: { f: Pick<Fact, 'tag' | 'tagTone'> }) => (
+  <Chip variant={f.tagTone === 'bad' ? 'red' : f.tagTone ? 'yellow' : 'secondary'} render={<span />}>{f.tag}</Chip>
+);
 
 /** What the pay leaves once the trip to work is paid for (#267), when it changes the picture */
 const leftFact = (left: LeftOver | null): Fact[] => (left?.matters ? [{
@@ -154,7 +157,22 @@ export function JobFactLine({ m, profile }: { m: Match; profile: Profile }) {
   const { pay, job } = mainFacts(m, profile, true);
   const facts = [...pay, ...job];
   if (!facts.length) return null;
-  return <p className="fact-line dots">{facts.map((f) => <span key={f.key} className={`fact ${f.className ?? ''}`}><FactText f={f} /></span>)}</p>;
+  return (
+    <Dots className="fact-line">
+      {facts.map((f) => {
+        const ofPay = f.className?.includes('pay');
+        return (
+          <Stack key={f.key} direction="row" wrap vAlign="safe center" columnGap="xs" rowGap="xs">
+            {/* In green when the posting states it, and it isn't low */}
+            <Text size="s" lineHeight="s" weight={ofPay ? 'semibold' : undefined} color={ofPay && !f.className!.includes('is-') ? 'var(--good)' : undefined}>
+              {f.short ?? f.value}
+            </Text>
+            {f.tag && <> <FactTag f={f} /></>}
+          </Stack>
+        );
+      })}
+    </Dots>
+  );
 }
 
 /** What decides, side by side at the top of the open posting: the pay, the contract, the way there, each with its explanation */

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { Match, Profile } from '../src/api.ts';
 import { agencyHint } from '../../../shared/rules.ts';
 import { match } from './fixtures.ts';
-import { render, seen } from './render.ts';
+import { HEARD, render, seen } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -64,7 +64,7 @@ describe('a posting through a staffing agency on the card', () => {
   it('says «Azienda non indicata» once, on the company line, also for a publisher that may not keep it quiet (#248)', async () => {
     const $ = await card(match({ company: 'Selezioni Rapide', employer: null, publisher: 'Selezioni Rapide', trust: 60, anonymous: true }));
     const visible = $('li.card').clone();
-    visible.find('.sr-only').remove();
+    visible.find(HEARD).remove();
     assert.equal(visible.text().split('Azienda non indicata').length - 1, 1, visible.text());
     assert.equal(companyLine($), 'Azienda non indicata · tramite Selezioni Rapide');
   });
@@ -78,7 +78,7 @@ describe('a posting through a staffing agency on the card', () => {
     const tip = $('.card-facts > span').first().find('.tip').first().attr('aria-description');
     assert.equal(tip, "L'annuncio dice: «importante azienda del settore alimentare con sede in provincia». Chiedi il nome dell'azienda prima di mandare il CV.");
     // Screen readers hear what to ask on the line itself too
-    assert.equal($('.card-facts > span').first().find('.sr-only').text(), ": chiedi il nome dell'azienda prima di mandare il CV");
+    assert.equal($('.card-facts > span').first().find(HEARD).text(), ": chiedi il nome dell'azienda prima di mandare il CV");
     // Nothing known about who hires at all: said too
     assert.equal(companyLine(await card(match({ company: null, employer: null, publisher: null }))), 'Azienda non indicata');
   });

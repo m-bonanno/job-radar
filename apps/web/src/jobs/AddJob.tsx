@@ -2,7 +2,10 @@ import { useRef, useState, type Ref } from 'react';
 import { Button, Textfield } from '@viraui/react';
 import { api, type Profile } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { LongText } from '../components/LongText.tsx';
+import { Row, Section } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { Bullets } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { focusLost } from '../lib/a11y.ts';
 import { addedText, canAdd } from '../lib/addJob.ts';
@@ -34,7 +37,7 @@ export function AddJob(props: { profile: Profile; noAi?: boolean; onClose: () =>
   const link = useRef<HTMLInputElement>(null);
 
   return (
-    <form className="add-job" aria-label="Aggiungi un annuncio" onSubmit={(e) => {
+    <form aria-label="Aggiungi un annuncio" onSubmit={(e) => {
       e.preventDefault();
       setNotes([]);
       void add.run(async () => {
@@ -50,39 +53,26 @@ export function AddJob(props: { profile: Profile; noAi?: boolean; onClose: () =>
         if (focusLost(document.activeElement, document.body)) (noAi ? link : textArea).current?.focus();
       });
     }}>
-      <h3>Aggiungi un annuncio trovato altrove</h3>
-      {noAi ? (
-        <p className="hint">
-          Senza un'AI leggo solo i dati che la pagina dell'annuncio dichiara (titolo, azienda, luogo, descrizione): incolla
-          qui il suo link, meglio quello sul sito dell'azienda o dell'agenzia. Per aggiungere un annuncio dal testo
-          copiato serve un'AI.
-        </p>
-      ) : (
-        <p className="hint">
-          Da Subito, Indeed, un gruppo Facebook, un giornale… Copia tutto il testo dell'annuncio e incollalo qui; se c'è,
-          aggiungi anche il link: controllo i dati sulla pagina.
-        </p>
-      )}
-      {!noAi && (
-        <label className="field">
-          <span>Testo dell'annuncio</span>
-          <textarea rows={6} value={text} maxLength={20000} placeholder="Incolla qui il testo (titolo, azienda, luogo, descrizione…)"
-            ref={textArea} autoFocus onChange={(e) => setText(e.target.value)} />
-        </label>
-      )}
-      <label className="field">
-        <span>{noAi ? "Link dell'annuncio" : 'Link (facoltativo)'}</span>
-        <Textfield type="url" value={url} placeholder="https://…" required={noAi} autoFocus={noAi} ref={link}
+      <Section level={3} title="Aggiungi un annuncio trovato altrove" hint={noAi
+        ? "Senza un'AI leggo solo i dati che la pagina dell'annuncio dichiara (titolo, azienda, luogo, descrizione): incolla qui il suo link, "
+          + "meglio quello sul sito dell'azienda o dell'agenzia. Per aggiungere un annuncio dal testo copiato serve un'AI."
+        : "Da Subito, Indeed, un gruppo Facebook, un giornale… Copia tutto il testo dell'annuncio e incollalo qui; se c'è, aggiungi anche il link: "
+          + 'controllo i dati sulla pagina.'}>
+        {!noAi && (
+          <LongText label="Testo dell'annuncio" rows={6} value={text} maxLength={20000} placeholder="Incolla qui il testo (titolo, azienda, luogo, descrizione…)"
+            ref={textArea} autoFocus onValueChange={setText} />
+        )}
+        <Textfield label={noAi ? "Link dell'annuncio" : 'Link (facoltativo)'} type="url" value={url} placeholder="https://…" required={noAi} autoFocus={noAi} ref={link}
           onValueChange={setUrl} />
-      </label>
-      <div className="add-row">
-        <Button type="submit" variant="primary" disabled={add.busy || !canAdd(text, url, noAi)}>
-          {add.busy ? 'Leggo l\'annuncio…' : 'Aggiungi'}
-        </Button>
-        <Button variant="flat" onClick={props.onClose}>Chiudi</Button>
-        <StatusText msg={add.msg} />
-      </div>
-      {notes.length > 0 && <ul className="add-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+        <Row>
+          <Button type="submit" variant="primary" disabled={add.busy || !canAdd(text, url, noAi)}>
+            {add.busy ? 'Leggo l\'annuncio…' : 'Aggiungi'}
+          </Button>
+          <Button variant="flat" onClick={props.onClose}>Chiudi</Button>
+          <StatusText msg={add.msg} />
+        </Row>
+        {notes.length > 0 && <Bullets items={notes} />}
+      </Section>
     </form>
   );
 }

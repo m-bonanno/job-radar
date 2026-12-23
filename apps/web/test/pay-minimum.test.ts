@@ -36,31 +36,29 @@ describe('pay below the minimum (#266)', () => {
   it('marks pay under the CCNL minimum in red on the card, and writes out why under «Tutti i dati»', async () => {
     const low = posting('low', '900 € lordi al mese', { ccnl: 'CCNL Commercio', level: '4' });
     const $ = await card(low, profile());
-    const tag = $('.fact-line .fact-tag.is-bad');
-    assert.equal(tag.length, 1);
-    assert.equal(tag.text(), 'sotto il minimo');
-    assert.equal($('.fact-line .pay.is-low').length > 0, true);
+    assert.equal($('.fact-line [data-variant=red]').text(), 'sotto il minimo');
+    assert.doesNotMatch($('.fact-line').html()!, /--good/, 'a low pay is not green');
     const open = await card(low, profile(), true);
-    assert.equal(open('.key-facts .fact-tag.is-bad').text(), 'sotto il minimo');
+    assert.equal(open('.key-facts [data-variant=red]').text(), 'sotto il minimo');
     assert.match(open('.job-facts-note.is-bad').text(), /^Paga sotto il minimo del contratto: l'annuncio offre 900 € lordi al mese/);
     assert.match(open('.job-facts-note.is-bad').text(), /Il CCNL è il contratto nazionale/);
   });
 
   it('says nothing on pay at or above the minimum, nor on an estimate', async () => {
     const fair = await card(posting('ok', '1.900 € lordi al mese', { ccnl: 'CCNL Commercio', level: '4' }), profile());
-    assert.equal(fair('.fact-tag.is-bad, .fact-tag.is-attention').length, 0);
+    assert.equal(fair('[data-variant=red], [data-variant=yellow]').length, 0);
     const estimate = match({ jobId: 'e', roles: ['Commesso/a'], status: 'scored' });
     const $ = await card({ ...estimate, pay: payView({ ...estimate, facts: null }) }, profile(1500));
-    assert.equal($('.fact-tag.is-bad, .fact-tag.is-attention').length, 0);
+    assert.equal($('[data-variant=red], [data-variant=yellow]').length, 0);
   });
 
   it('marks pay under the profile\'s «Netto minimo» in amber, with the two figures', async () => {
     const $ = await card(posting('under', '1.100 € netti al mese'), profile(1300));
-    assert.equal($('.fact-line .fact-tag.is-attention').text(), 'sotto il tuo minimo');
+    assert.equal($('.fact-line [data-variant=yellow]').text(), 'sotto il tuo minimo');
     const open = await card(posting('under', '1.100 € netti al mese'), profile(1300), true);
     assert.match(open('.job-facts-note.is-attention').text(), /netto minimo di 1\.300 € al mese: questo annuncio arriva al massimo a circa 1\.100 € netti/);
     // Without a minimum in the profile: nothing
-    assert.equal((await card(posting('under', '1.100 € netti al mese'), profile()))('.fact-tag.is-attention').length, 0);
+    assert.equal((await card(posting('under', '1.100 € netti al mese'), profile()))('[data-variant=yellow]').length, 0);
   });
 
   it('puts the postings under the «Netto minimo» after the others in «Più adatti prima» only', () => {

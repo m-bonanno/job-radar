@@ -1,20 +1,26 @@
-import { useSyncExternalStore, type CSSProperties } from 'react';
-import { Grid, Radio, RadioGroup, Stack, Surface, Text } from '@viraui/react';
+import { useSyncExternalStore } from 'react';
+import { Grid, Radio, RadioGroup, Stack, Surface, Text, Title } from '@viraui/react';
 import { lookNow, MODES, onLook, saveLook, THEMES, type Mode, type Theme } from '../lib/theme.ts';
+import { CardBox, ScoreBox } from './CardBox.tsx';
+import { ScoreNumber } from './ScoreRing.tsx';
 import { Group, Hint } from './Section.tsx';
 import { Segmented, type SegmentedOption } from './Segmented.tsx';
 
 const MODE_OPTIONS: SegmentedOption<Mode>[] = (Object.keys(MODES) as Mode[]).map((id) => ({ id, label: MODES[id] }));
 
-/** A theme as it looks: its header and a posting, drawn small by the page's own rules in that theme's colours and letters */
+/** A theme as it looks: its header and a posting, drawn small with the page's own parts in that theme's colours and letters */
 function ThemeSample({ theme }: { theme: Theme }) {
   return (
     <div className="theme-sample" data-theme={theme} aria-hidden="true">
       <div className="topbar"><img className="logo" src="/icon.svg" alt="" /></div>
-      <div className="card">
-        <div className="score high" style={{ '--score': 92 } as CSSProperties}><span className="score-num">92</span></div>
-        <div className="card-body"><strong className="card-title">Barista</strong><i /><i /></div>
-      </div>
+      <Stack hPadding="m">
+        <CardBox>
+          <ScoreBox look="high" score={92}><ScoreNumber>92</ScoreNumber></ScoreBox>
+          <Stack rowGap="s" hPadding="m" vPadding="m" minWidth="0">
+            <Title size="6" weight={600} whiteSpace="nowrap" render={<strong />}>Barista</Title><i /><i />
+          </Stack>
+        </CardBox>
+      </Stack>
     </div>
   );
 }

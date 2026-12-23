@@ -39,8 +39,8 @@
   .card, .section { border-color: transparent; box-shadow: var(--shadow); }
   .panes .card[data-open] { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
   /* The card's actions in capitals, the first in the bar's colour */
-  .card-footer :is(button, a)[class*='viraui__button'] { text-transform: uppercase; letter-spacing: 0.035em; font-weight: 500; font-size: 0.8125rem; }
-  .card-footer [data-variant='secondary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--accent); --vui-button-background: color-mix(in oklab, var(--accent) 11%, transparent); }
+  :is(.card-footer, .posting-bar) :is(button, a)[class*='viraui__button'] { text-transform: uppercase; letter-spacing: 0.035em; font-weight: 500; font-size: 0.8125rem; }
+  :is(.card-footer, .posting-bar) [data-variant='secondary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--accent); --vui-button-background: color-mix(in oklab, var(--accent) 11%, transparent); }
   /* The score in a disc, like the people in a list of contacts */
   .card > .score { border-right: 0; padding-right: 0; }
   .score:not(.muted) .score-bar { display: none; }
@@ -55,6 +55,6 @@
     :scope:not([data-desktop]) .nav { padding-block: 0; }
     .nav .nav-item { block-size: 56px; max-block-size: none; }
     .nav-item[aria-current] { box-shadow: inset 0 3px 0 var(--pink); }
-    .card > .score { border-bottom: 0; padding-bottom: 0; }
   }
+  @media not all and (min-width: 48em) { .card > .score { border-bottom: 0; padding-bottom: 0; } }
 }

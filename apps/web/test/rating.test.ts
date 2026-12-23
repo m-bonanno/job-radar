@@ -245,10 +245,13 @@ describe("«Quanto l'AI ti capisce»", () => {
   });
 });
 
+/** The words that name a group of buttons */
+const named = ($: ReturnType<typeof load>, group: string) => $(`[id="${$(group).attr('aria-labelledby')}"]`).text();
+
 describe('«Perché?» after «Non mi interessa»', () => {
   async function render(m: Match) {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const path = new URL('../src/jobs/RateRow.tsx', import.meta.url).href;
     type Why = (p: { m: Match; onChange: (m: Match) => void }) => null;
     const { HideWhy } = await import(path) as { HideWhy: Why };
@@ -257,14 +260,14 @@ describe('«Perché?» after «Non mi interessa»', () => {
 
   it('asks with the chips of a low rating when the posting has no reason yet', async () => {
     const $ = await render(match({ userState: 'hidden', rating: { stars: 3, reasons: [], note: '', at: '2026-12-01T10:00:00Z' } }));
-    assert.equal($('[role="group"]').attr('aria-label'), 'Perché? (facoltativo)');
+    assert.equal(named($, '[role="group"]'), 'Perché? (facoltativo)');
     assert.deepEqual($('.reason-chip').toArray().map((c) => $(c).text()), chipsFor(null, []).map((r) => RATING_REASON_LABEL[r]));
   });
 
   it('says the reason given with the stars stands, with «Cambia», and asks nothing', async () => {
     const $ = await render(match({ userState: 'hidden', rating: { stars: 2, reasons: ['far'], note: '', at: '2026-12-01T10:00:00Z' } }));
-    assert.equal($('.hide-why > span').first().text(), 'Motivo già dato: Troppo lontano.');
-    assert.equal($('.hide-why button').text(), 'Cambia');
+    assert.equal($('button').prev().text(), 'Motivo già dato: Troppo lontano.');
+    assert.equal($('button').text(), 'Cambia');
     assert.equal($('.reason-chip').length, 0);
   });
 });
@@ -272,27 +275,26 @@ describe('«Perché?» after «Non mi interessa»', () => {
 describe('the stars on a card, for the keyboard and screen readers', () => {
   async function render(m: Match) {
     const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { renderToStaticMarkup } = await import('./markup.ts');
     const path = new URL('../src/jobs/RateRow.tsx', import.meta.url).href;
-    type Row = (p: { m: Match; onChange: (m: Match) => void }) => null;
+    type Row = (p: { m: Match; at: 'card'; onChange: (m: Match) => void }) => null;
     const { RateRow } = await import(path) as { RateRow: Row };
-    return load(renderToStaticMarkup(createElement(RateRow, { m, onChange: () => undefined })));
+    return load(renderToStaticMarkup(createElement(RateRow, { m, at: 'card', onChange: () => undefined })));
   }
 
-  it('is a group of five radio buttons named «Ti piace?», each saying what it means', async () => {
+  it('is a group of five buttons named «Ti piace?», each saying what it means', async () => {
     const $ = await render(match({}));
-    assert.equal($(`#${$('[role=radiogroup]').attr('aria-labelledby')!.replaceAll(':', '\\:')}`).text(), 'Ti piace?');
-    const radios = $('input[type="radio"]').toArray();
-    assert.equal(radios.length, 5);
-    assert.equal(new Set(radios.map((r) => $(r).attr('name'))).size, 1);
-    assert.equal($(radios[3]).parent().text(), '4 stelle su 5: Mi piace');
-    assert.equal($('input:checked').length, 0);
+    assert.equal(named($, '[role=group]'), 'Ti piace?');
+    const stars = $('[role=group] button');
+    assert.equal(stars.length, 5);
+    assert.equal(stars.eq(3).attr('aria-label'), '4 stelle su 5: Mi piace');
+    assert.equal(stars.filter('[aria-pressed=true]').length, 0);
     assert.equal($('.rate-why').length, 0);
   });
 
   it('shows the stars given and the reasons, which open «Perché?» again', async () => {
     const $ = await render(match({ rating: { stars: 2, reasons: ['far', 'hours'], note: '', at: '2026-12-01T10:00:00Z' } }));
-    assert.equal($('input:checked').attr('value'), '2');
+    assert.equal($('[aria-pressed=true]').attr('aria-label'), starsText(2));
     assert.equal($('.star.on').length, 2);
     assert.equal($('.rate-why').text(), 'Troppo lontano, Orari / turni');
     // A real toggle: it says whether «Perché?» is open, and names what it opens

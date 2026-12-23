@@ -1,10 +1,12 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
-import { Accordion, Button, ButtonLink, Title } from '@viraui/react';
+import { Accordion, Button, ButtonLink, SROnly, Stack, Surface, Title } from '@viraui/react';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, jobMapsUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
 import { api, type Match, type Profile } from '../api.ts';
+import { CardBox } from '../components/CardBox.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { ScoreRing, scoreSpoken } from '../components/ScoreRing.tsx';
+import { Row } from '../components/Section.tsx';
 import { StatusText, TechDetails } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useOpened } from '../hooks/useOpened.ts';
@@ -111,24 +113,25 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
     return () => size.disconnect();
   }, [phone]);
 
-  const rate = <RateRow m={m} onChange={onRated} onState={onChange} startOpen={why} />;
+  const rate = { m, onChange: onRated, onState: onChange, startOpen: why };
+  const actions = <CardActions m={m} onChange={onChange} onVisit={visit} form={phone ? 'phone' : 'main'} />;
+  const followed = <FollowUp m={m} onChange={onChange} visited={visited} gone={gone} />;
   const bar = (
-    <div className="card-footer posting-bar" ref={buttons}>
-      {phone && <FollowUp m={m} onChange={onChange} visited={visited} gone={gone} />}
-      <CardActions m={m} onChange={onChange} onVisit={visit} form={phone ? 'phone' : 'main'} />
-      {!phone && rate}
-      {!phone && <FollowUp m={m} onChange={onChange} visited={visited} gone={gone} />}
-    </div>
+    <Stack rowGap="s" ref={buttons} className="posting-bar"
+      render={<Surface border={phone ? 'top' : ['top', 'bottom']} color={m.status === 'filtered' || m.status === 'error' ? 2 : 1} hPadding="m" vPadding="s" />}>
+      {phone ? <>{followed}<Row>{actions}</Row></> : <><RateRow at="bar" {...rate}>{actions}</RateRow>{followed}</>}
+    </Stack>
   );
 
   return (
-    <article className={`card posting is-${m.status}`} data-posting={m.jobId} aria-labelledby={`${id}-title`}>
+    <CardBox quiet={m.status === 'filtered' || m.status === 'error'} frame={!phone} className="posting" templateRows="auto auto minmax(0, 1fr)"
+      render={<article data-posting={m.jobId} aria-labelledby={`${id}-title`} />}>
       <ScoreRing m={m} now={now} noAi={noAi} />
       <div className="posting-head">
         <Title size={phone ? '5' : '4'} lineHeight="s" id={`${id}-title`} className="posting-title" tabIndex={-1} ref={titleRef} render={<h3 />}>
           {displayTitle(m.title)}
         </Title>
-        <span className="sr-only">{scoreSpoken(m, now, noAi)}</span>
+        <SROnly>{scoreSpoken(m, now, noAi)}</SROnly>
         <div className="posting-when">
           <WhoWhere m={m} profile={profile} />
           <CardMeta m={m} now={now} />
@@ -157,7 +160,7 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
             {fromRatings && <p className="card-note taste-note"><Icon d={TASTE_ICON} /> {fromRatings}</p>}
           </section>
         )}
-        {phone && rate}
+        {phone && <RateRow at="alone" {...rate} />}
 
         <PostingText text={description} excerpt={m.excerpt} />
 
@@ -193,7 +196,7 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
         </Accordion>
 
         {(sentHere || expire || (telegram && scored && m.userState !== 'expired') || maps) && (
-          <div className="card-actions">
+          <Row>
             {sentHere && (
               <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={state.busy}
                 onClick={() => state.run(async () => onChange(await api.setState(m, 'applied'), m.userState))}>
@@ -219,11 +222,11 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
               </Button>
             )}
             <StatusText msg={send.msg ?? state.msg} />
-          </div>
+          </Row>
         )}
       </div>
       {phone && bar}
-    </article>
+    </CardBox>
   );
 }
 

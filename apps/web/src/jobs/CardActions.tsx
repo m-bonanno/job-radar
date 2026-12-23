@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
-import { Button, ButtonLink, IconButton, Tooltip } from '@viraui/react';
+import { Button, ButtonLink, IconButton, Text, Tooltip } from '@viraui/react';
 import { api, type Match, type UserState } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { Notice, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { followUpLine } from '../lib/matches.ts';
@@ -36,9 +37,9 @@ const STEPS: Record<UserState, readonly Step[]> = {
 
 /**
  * What to do with a posting, the same everywhere: «Apri sul sito», the way out to its page, then its list's steps (the
- * help texts and Telegram name these words). `form`: 'main' in the open posting, 'phone' the same with words short enough
- * for one row; 'list' in a list with no posting beside it, quieter; 'icons' beside the open posting, where the same
- * buttons are in words
+ * help texts and Telegram name these words), for the row that holds them. `form`: 'main' in the open posting, 'phone' the
+ * same with words short enough for one row; 'list' in a list with no posting beside it, quieter; 'icons' beside the open
+ * posting, where the same buttons are in words
  */
 export function CardActions({ m, onChange, onVisit, form }: {
   m: Match; onChange: StateChange; onVisit: () => void; form: 'main' | 'phone' | 'list' | 'icons';
@@ -48,7 +49,7 @@ export function CardActions({ m, onChange, onVisit, form }: {
   const out = /^https?:/.test(m.url) && { href: m.url, target: '_blank', rel: 'noreferrer', onClick: onVisit, onAuxClick: onVisit };
   if (form === 'icons') {
     return (
-      <div className="card-actions">
+      <>
         {out && <Named label="Apri sul sito"><ButtonLink size="s" variant="flat" aria-label="Apri sul sito" {...out}><Icon d={ICON.external} /></ButtonLink></Named>}
         {STEPS[m.userState].map((s) => (
           <Named key={s.to} label={s.label}>
@@ -56,13 +57,13 @@ export function CardActions({ m, onChange, onVisit, form }: {
           </Named>
         ))}
         <StatusText msg={msg} />
-      </div>
+      </>
     );
   }
   const size = form === 'main' ? 'm' : 's';
   const quiet = form === 'list';
   return (
-    <div className="card-actions">
+    <>
       {out && (
         <ButtonLink size={size} variant={quiet ? 'flat' : 'primary'} addon={<Icon d={ICON.external} />} aria-label="Apri sul sito" {...out}>
           {form === 'main' ? 'Apri sul sito' : 'Sito'}
@@ -75,7 +76,7 @@ export function CardActions({ m, onChange, onVisit, form }: {
         </Button>
       ))}
       <StatusText msg={msg} />
-    </div>
+    </>
   );
 }
 
@@ -101,17 +102,20 @@ export function FollowUp({ m, onChange, visited, gone }: { m: Match; onChange: S
   if (!line) return null;
   const setState = (s: UserState) => run(async () => onChange(await api.setState(m, s), m.userState));
   return (
-    <div className={`card-followup${gone && !visited ? ' is-gone' : ''}`}>
-      {line.note && <span className="card-followup-note">{line.note}</span>}
-      {line.apply && (
-        <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
-          Ho inviato la candidatura
+    // Maybe closed: something to check, so amber (what needs you)
+    <Notice tone={gone && !visited ? 'attention' : undefined} vPadding="s" className="card-followup">
+      <Row columnGap="m">
+        {line.note && <Text size="s" weight="semibold">{line.note}</Text>}
+        {line.apply && (
+          <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
+            Ho inviato la candidatura
+          </Button>
+        )}
+        <Button size="s" variant={line.apply ? 'flat' : 'secondary'} addon={<Icon d={ICON.clock} />} disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
+          {line.expire}
         </Button>
-      )}
-      <Button size="s" variant="flat" addon={<Icon d={ICON.clock} />} disabled={busy} onClick={() => setState('expired')} title={EXPIRED_HINT}>
-        {line.expire}
-      </Button>
-      <StatusText msg={msg} />
-    </div>
+        <StatusText msg={msg} />
+      </Row>
+    </Notice>
   );
 }

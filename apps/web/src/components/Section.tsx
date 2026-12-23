@@ -73,6 +73,11 @@ export function Group({ label, description, render, children }: Pick<ComponentPr
   );
 }
 
+/** In place of a list or a page with nothing to show yet: why, in the middle */
+export function Blank({ children, ...stack }: ComponentProps<typeof Stack>) {
+  return <Stack rowGap="m" hAlign="safe center" vPadding="3xl" {...stack}>{children}</Stack>;
+}
+
 /** Buttons, a field and its button: side by side, on more lines where they don't fit */
 export function Row(props: ComponentProps<typeof Stack>) {
   return <Stack direction="row" wrap columnGap="s" rowGap="s" vAlign="safe center" {...props} />;
@@ -95,12 +100,12 @@ const TONES = {
   good: ['var(--good-soft)', 'var(--good)'],
 } as const;
 
-/** What to know before going on, on its colour: what isn't working, what is still to do, a risk */
+/** What to know before going on, on its colour: what isn't working, what is still to do, a risk; without a tone, on grey */
 export function Notice({ tone, title, children, ...surface }: Omit<ComponentProps<typeof Surface>, 'title' | 'color'> & {
-  tone: keyof typeof TONES;
+  tone?: keyof typeof TONES;
   title?: ReactNode;
 }) {
-  const [soft, strong] = TONES[tone];
+  const [soft, strong] = tone ? TONES[tone] : [2 as const, undefined];
   return (
     <Stack rowGap="m" render={<Surface border="all" color={soft} radius="m" hPadding="m" vPadding="m" {...surface} />}>
       {title && <Title size="6" color={strong} render={<h3 />}>{title}</Title>}
