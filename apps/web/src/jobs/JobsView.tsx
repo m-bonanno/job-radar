@@ -685,10 +685,15 @@ export function JobsView(props: {
             if (document.activeElement?.matches('[role=dialog]')) title.current?.focus({ preventScroll: true });
             return;
           }
+          const closed = last.current?.jobId;
           last.current = undefined;
           redraw();
           // shortcut: ViraUI's sheet can't be told where the focus goes when what opened it has left: drop this once it can
-          window.setTimeout(mendFocus, 50);
+          window.setTimeout(() => {
+            // Opened by the header's search (#336), whose results are gone too: to its card
+            if (focusLost(document.activeElement, document.body)) restored.current ??= closed ?? null;
+            mendFocus();
+          }, 50);
         }}>
           <Dialog.Sheet showHandle={false} maxContentWidth="none" title={(
             <Text size="s" tone="muted">{shownId !== null && ids.includes(shownId) ? `Annuncio ${ids.indexOf(shownId) + 1} di ${ids.length}` : 'Annuncio'}</Text>

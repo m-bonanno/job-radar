@@ -59,7 +59,8 @@ export function SearchResults({ words, found, ready, onOpen }: {
                     )} />
                   )}>
                     <Text weight="semibold">{displayTitle(m.title)}</Text>
-                    <Text size="s" tone="muted">{[who, via, cleanPlace(m.location)].filter(Boolean).join(' · ')}</Text>
+                    {/* A line never starts with the dot */}
+                    <Text size="s" tone="muted">{[who, via, cleanPlace(m.location)].filter(Boolean).join('\u00a0· ')}</Text>
                   </Stack>
                 </li>
               );

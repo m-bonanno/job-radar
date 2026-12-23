@@ -47,7 +47,7 @@ shots() {
   shot "jobs$s.png" "$APP&theme=$1#annunci" 1000,760 '.posting'
   # The open posting, its parts numbered as in the README's legend («How to read a posting»): change them together. The
   # window's height cuts it under its text
-  shot "card$s.png" "$APP&theme=$1#annunci/$LETTER" 1080,850 '.posting' clip \
+  shot "card$s.png" "$APP&theme=$1#annunci/$LETTER" 1080,814 '.posting' clip \
     '.score-num;.score-trust;.card-facts;.key-facts;.card-reasons;.rate-label'
   # Two of the parts that open under it, in a window tall enough for all of them
   shot "pay$s.png" "$APP&theme=$1#annunci/$OPEN" 960,2400 '.posting-parts > :has(.job-facts)' clip '' 'Tutti i dati'
