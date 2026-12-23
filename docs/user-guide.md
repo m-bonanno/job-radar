@@ -65,7 +65,7 @@ and Telegram brings one summary a day.
 
 Who they are in one sentence, from their website and Wikipedia. With an optional [Brave
 Search](https://brave.com/search/api/) key (Impostazioni → Aziende) Job Radar searches the web too, only for the
-postings that fit.
+postings that fit. «Recensioni su Glassdoor» opens a Google search in your browser for what its employees say.
 
 ## «Come arrivare»: the trip to work
 

@@ -9,8 +9,9 @@ import { fetchText, HttpError, throttle } from './http.ts';
 // freehire.me public API (https://freehire.me/openapi.yaml): no key, 300 requests a minute per IP.
 // Its terms allow keyless use "for personal and non-commercial use — a tool you run for yourself",
 // which is what a Job Radar install is. It aggregates company career pages (Teamtailor, Workday,
-// inRecruiting…) and also LinkedIn, Indeed, Adzuna and other job sites: LinkedIn, Indeed and Adzuna are always excluded
-// (FREEHIRE_SKIPPED), and every job site («aggregator») when Impostazioni asks for company pages only (#255).
+// inRecruiting…) and also LinkedIn, Indeed, Adzuna and other job sites: only Indeed and Adzuna are always excluded
+// (FREEHIRE_SKIPPED), and every job site («aggregator», LinkedIn included) when Impostazioni asks for company pages only
+// (#255).
 
 // The agent search: same filters as /jobs/search, but each posting has its whole description instead of
 // the ~1000-character preview, so the AI reads the full text and no posting page needs to be opened

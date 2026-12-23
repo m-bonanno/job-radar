@@ -233,6 +233,12 @@ describe('«Fonti degli annunci» (#311)', () => {
     assert.equal(closed('ClicLavoro').find('[role=switch]').attr('aria-checked'), 'false');
   });
 
+  it("says that freehire brings LinkedIn's postings too, unless only the companies' pages are asked for (#334)", async () => {
+    assert.match((await page()).closed('freehire').text(), /LinkedIn compreso/);
+    const only = await page({}, { freehire: { enabled: true, companyPagesOnly: true } });
+    assert.doesNotMatch(only.closed('freehire').text(), /LinkedIn/);
+  });
+
   it('says in view what is wrong with a source and what to do, with the dot in its colour', async () => {
     const at = '2026-12-07T09:55:00Z';
     const { closed } = await page({ jooble: 'failing', adzuna: 'failing', linkedin: 'paused' }, {

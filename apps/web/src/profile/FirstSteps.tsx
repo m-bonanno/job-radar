@@ -225,8 +225,8 @@ function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; 
       </p>
       {!on.length && (
         <p>
-          Per cominciare c&apos;è freehire: gli annunci presi dalle pagine «lavora con noi» delle aziende. Non chiede nessuna
-          chiave ed è gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>).
+          Per cominciare c&apos;è freehire: gli annunci delle pagine «lavora con noi» delle aziende e di altri siti, LinkedIn
+          compreso. Non chiede nessuna chiave ed è gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>).
         </p>
       )}
       <div className="add-row">
