@@ -49,9 +49,14 @@
   [data-variant='primary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--on-accent); }
   /* Windows' high contrast drops backgrounds and shadows, all that draws these: they keep them, in the system's colours */
   @media (forced-colors: active) {
-    :is([role='switch'], [role='checkbox'], [role='radio'], [role='progressbar'])[class*='viraui__'] {
+    :is([role='switch'], [role='checkbox'], [role='radio'])[class*='viraui__'] {
       forced-color-adjust: none; --panel: Canvas; --base-1: Canvas; --control-border: CanvasText;
       --global-primary: Highlight; --on-accent: HighlightText;
+    }
+    /* Of a progress bar only what is drawn: its words are text like the rest */
+    [class*='viraui__linear-progress-module__Track'] {
+      forced-color-adjust: none; outline: 1px solid CanvasText;
+      --vui-linear-progress-track-background: Canvas; --vui-linear-progress-indicator-color: Highlight;
     }
   }
 
@@ -90,7 +95,10 @@
   .posting-title { scroll-margin-block: calc(var(--pinned) + var(--s4)) var(--s8); }
   .posting-title:focus-visible { outline-offset: 4px; }
   .key-facts > * { min-inline-size: 0; }
-  .people-pick .person { inline-size: 100%; justify-content: flex-start; }
+  /* A long name goes on under itself */
+  .people-pick .person {
+    inline-size: 100%; min-inline-size: 0; block-size: auto; justify-content: flex-start; text-align: start; white-space: normal;
+  }
   /* «Primi passi»: the bar as wide as its row, the count in the page's letters; over the list, the title that opens the
      steps is as wide as its words */
   .fs-head > [class*='viraui__linear-progress'] { flex: 1; }
@@ -128,5 +136,6 @@
     .savebar-row [class*='viraui__button'] { --vui-button-padding-inline: var(--s3); }
   }
   /* «7 da vedere, 5 molto adatti» on one line in the themes with wide letters too */
+  @media (max-width: 520px) { .later .gs-row > [class*='viraui__button'] { grid-area: 2 / 1 / auto / -1; justify-self: start; } }
   @media (max-width: 360px) { .masthead-title { font-size: 1.3rem; } }
 }

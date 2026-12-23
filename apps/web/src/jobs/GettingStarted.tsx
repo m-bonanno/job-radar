@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Button, Disclosure } from '@viraui/react';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import type { FirstStepId } from '../lib/firstSteps.ts';
 import { onboardingView, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
@@ -8,9 +9,9 @@ import type { Go } from '../lib/sections.ts';
  * «Primi passi» above the jobs (#159, one row since #315): how many steps of a new install are done, which opens them all
  * under it, and one button for the next one. The steps are the guide's, in the same order and counted alike
  * (hooks/useOnboarding.ts): `onGuide` opens the guide at a step it can do; the others (the Telegram switch) open their
- * section. Once the required steps are done, the optional ones still open stay until done or hidden; hidden, «Mostra di
- * nuovo i primi passi» at the bottom of the page brings them back. `inGuide`: the guide's last screen, which has its own
- * title and count: the list only, the next step's button in it.
+ * section. Once the required steps are done, the title says how many optional ones are left, and they stay until done or
+ * hidden; hidden, «Mostra di nuovo i primi passi» at the bottom of the page brings them back. `inGuide`: the guide's last
+ * screen, which has its own title and count: the list only, the next step's button in it.
  */
 export function GettingStarted(props: {
   steps: Step[] | undefined;
@@ -25,11 +26,14 @@ export function GettingStarted(props: {
   const headId = useId();
   // Hidden a moment ago, on this page: one line says where they went, with «Annulla»
   const [justHid, setJustHid] = useState(false);
+  // «Nascondi» goes with the box and «Annulla» with that line: the focus moves to what takes their place
+  const line = useReturnFocus<HTMLParagraphElement>(!hidden);
+  const title = useReturnFocus(hidden);
 
   if (!steps) return null;
   if (hidden && justHid && onHide) {
     return (
-      <p className="gs-hidden muted small" role="status">
+      <p className="gs-hidden muted small" ref={line} tabIndex={-1}>
         Primi passi nascosti: «Mostra di nuovo i primi passi», in fondo alla pagina, li riporta qui.{' '}
         <button type="button" className="link" onClick={() => onHide(false)}>Annulla</button>
       </p>
@@ -70,12 +74,12 @@ export function GettingStarted(props: {
       <Disclosure>
         <div className="gs-row">
           <h2>
-            <Disclosure.Trigger id={headId} className="gs-title" iconPosition="start" hPadding="s" radius="s">
+            <Disclosure.Trigger id={headId} ref={title} className="gs-title" iconPosition="start" hPadding="s" radius="s">
               <span>{SETUP_TITLE} <span className="gs-progress">· {view.progress}</span></span>
             </Disclosure.Trigger>
           </h2>
           {action}
-          <p className="gs-why muted small">{next.optional && 'Facoltativo. '}{next.hint}</p>
+          <p className="gs-why muted small">{next.hint}</p>
           {view.canHide && onHide && (
             <button type="button" className="link small" onClick={() => {
               setJustHid(true);

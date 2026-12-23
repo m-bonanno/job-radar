@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import { describe, it } from 'node:test';
+import { load } from 'cheerio';
 import { downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../src/lib/modelDownload.ts';
 import type { ModelChoice, ModelsState } from '../src/api.ts';
 
-// Impostazioni → Modello AI while a model downloads: how long it still takes, and what is said at the end (#159)
+// Impostazioni → Modello AI while a model downloads: how long it still takes, and what is said at the end (#159); its
+// bar, which the timetables and the new version have too, rendered to HTML (tsx-loader.ts)
+register('./tsx-loader.ts', import.meta.url);
 
 const GB = 1e9;
 
@@ -25,6 +29,21 @@ describe('the time a download still takes', () => {
     assert.equal(timeLeftText(0, 7.2 * GB, 1e6), 'circa 2 h');
     // Days at this speed: better nothing than a number that only worries
     assert.equal(timeLeftText(0, 6.6 * GB, 1e5), '');
+  });
+});
+
+describe('the bar of a download', () => {
+  it('has its value, and how far it is in the same words for the eye and for a screen reader (#315)', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { DownloadBar } = await import('../src/components/DownloadBar.tsx');
+    const bar = (percent: number, text?: string) => {
+      const b = load(renderToStaticMarkup(createElement(DownloadBar, { label: 'Download di Leggero', percent, text })))('[role=progressbar]');
+      return [b.attr('aria-label'), b.attr('aria-valuenow'), b.attr('aria-valuetext'), b.children('span:not([role])').text()];
+    };
+    assert.deepEqual(bar(25, '1,7 GB di 6,6 GB'), ['Download di Leggero', '25', '1,7 GB di 6,6 GB', '1,7 GB di 6,6 GB']);
+    assert.deepEqual(bar(40), ['Download di Leggero', '40', '40%', '40%']);
+    assert.equal(bar(104, 'quasi')[1], '100', 'never past its end');
   });
 });
 

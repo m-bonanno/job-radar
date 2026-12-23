@@ -88,15 +88,16 @@ gli annunci» (which sources are on; with none, «Accendi freehire» turns on th
 in Impostazioni → Fonti degli annunci; these two only for whoever manages Job Radar), «Casa» (the home address, looked up
 once; or, behind «Hai le coordinate? Incollale qui», the home's coordinates, with the address optional and nothing looked
 up) and «Gli annunci sul telefono» (Telegram: the link to the chat with the bot, or the bot to create first in
-Impostazioni).
+Impostazioni; when the postings already arrive in a channel it says so, and that linking the chat moves them there).
 
-The bar at its top counts the steps done («2 di 5 fatti»), as the box above the postings does: a step skipped doesn't
-move it. Each screen has one dark button, the one that does the step. The way on reads «Salta per ora» while the step
-isn't done and «Avanti», the dark one then, once it is (an address or coordinates typed and not saved yet are saved
-first); «Chiudi» leaves the guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI e voti), a
-line at its top, «Stai seguendo i primi passi», has «Torna ai primi passi». The last screen says what is still missing
-(«Manca ancora un passo», «Mancano ancora 2 passi», or «Tutto pronto») and lists the steps, each reopening its screen.
-The box above the postings opens the guide again, at the next step.
+The bar at its top counts the steps done («2 di 5 fatti»): a step skipped doesn't move it. At most one button of a
+screen is dark: the one that does the step, until it is done. The way on reads «Salta per ora» while the step isn't done
+and «Avanti», the dark one then, once it is, or once an address or coordinates are typed, which it saves first; «Chiudi»
+leaves the guide. When a step sends to another page (Impostazioni → Telegram, Profilo → AI e voti), a line at its top,
+«Stai seguendo i primi passi», has «Torna ai primi passi». The last screen says what is still missing («Manca ancora un
+passo», «Mancano ancora 2 passi», or «Tutto pronto») and has the same list as the box above the postings: each step
+still open reopens its screen, or Profilo → Avvisi when only the Telegram alerts are to turn on. The box opens the guide
+again, at the next step.
 
 The new profile's first search starts at once. Until a posting arrives, «Da vedere» says what is happening: «Sto
 cercando annunci adesso», the time of the next search, or that no source is on (with «Accendi una fonte in
@@ -108,11 +109,12 @@ Above the list, the **«Primi passi»** box has the same steps as the guide, in 
 «Carica il CV» (Profilo → Chi sei), «Installa l'AI» (Impostazioni → Modello AI: Ollama first when it isn't there, then
 the model; «Apri Ollama» when it has worked here and is closed now), «Accendi una fonte» (Impostazioni → Fonti degli
 annunci; freehire needs no key), then the optional «Scrivi l'indirizzo di casa» (Profilo → Dove, for the distance from
-home) and «Ricevi gli annunci su Telegram». It is one row: its title counts them («Primi passi · 2 di 5 fatti») and opens
-the list of the steps under it, and one button opens the next step (in the guide when it can do it there, else its
-section). A profile that uses the AI on the internet has no AI step. Once the required steps are done, the box
-keeps the optional steps still open («Job Radar è pronto. Questi passi sono facoltativi.»), and «Nascondi» hides them: a
-line in its place has «Annulla», and «Mostra di nuovo i primi passi», at the bottom of every page, brings them back.
+home) and «Ricevi gli annunci su Telegram». It is one row, two on a phone: its title counts them («Primi passi · 2 di 5
+fatti») and opens the list of the steps under it, each still open with why it is needed and where it is, and one button
+opens the next step (in the guide when it can do it there, else its section). A profile that uses the AI on the internet
+has no AI step. Once the required steps are done, the title says how many optional ones are left («Primi passi · 2
+facoltativi») and the list has only those («Job Radar è pronto. Questi passi sono facoltativi.»); «Nascondi» hides them:
+a line in its place has «Annulla», and «Mostra di nuovo i primi passi», at the bottom of every page, brings them back.
 With sign-in at home (below), a member sees only the steps in their own Profilo: the AI and the sources are for whoever
 manages Job Radar, and without a Telegram bot yet the Telegram step says that they create it.
 

@@ -237,8 +237,8 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 @media (max-width: 760px) {
   /* A link on its own (not inside a sentence) is a button for a finger too (#166, #248): «Perché?», «Chiudi», «Altri
      suggerimenti», «Togli il voto», «Correggi il punto di casa», «Mostra altre zone», «+ Escludi una zona», a key's
-     «Cambia» */
-  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line) > button.link {
+     «Cambia», «Nascondi» */
+  :is(.rate-row, .fs-head, .suggestions, .add-row, .stack, .card-footer, .home-point, .area, .key-line, .gs-row) > button.link {
     min-height: 44px;
   }
   .section { padding: var(--s4); }

@@ -6,6 +6,7 @@ import { api, type Profile, type Status } from '../api.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { GettingStarted } from '../jobs/GettingStarted.tsx';
 import { inAppWindow, pageScroller } from '../lib/desktopWindow.ts';
 import {
@@ -35,8 +36,8 @@ export function FirstSteps(props: {
   onStep: (step: FirstStepId) => void;
   onSaved: (p: Profile) => void;
   onClose: () => void;
-  /** The status asked for again: a source was turned on here */
-  onRefresh: () => void;
+  /** The status asked for again, a source having been turned on here: over once it is known */
+  onRefresh: () => Promise<void>;
   go: Go;
 }) {
   const { profile, status, manage, steps: setup, step, onStep, onSaved, onClose, onRefresh, go } = props;
@@ -63,7 +64,8 @@ export function FirstSteps(props: {
   };
   // «Salta per ora» while the step isn't done; an address typed and not saved yet isn't skipped: «Avanti» saves it
   const done = pending || setup?.find((s) => s.id === current.id)?.done;
-  const forward = useRef<HTMLButtonElement>(null);
+  // «Accendi freehire» goes once its source is on: the keyboard, left on nothing, is on «Avanti»
+  const forward = useReturnFocus(current.id === 'source' && done === false);
   // Everything needed is done: the way out is the strong button, the optional step left isn't
   const ready = setup !== undefined && !openRequired(setup).length;
   // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
@@ -101,15 +103,9 @@ export function FirstSteps(props: {
             </p>
           </>
         )}
-        {current.id === 'source' && (
-          <SourceStep status={status} go={go} onOn={() => {
-            onRefresh();
-            // Its button goes: the keyboard is on the next one
-            forward.current?.focus();
-          }} />
-        )}
+        {current.id === 'source' && <SourceStep status={status} go={go} onOn={onRefresh} />}
         {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} onPending={setPending} />}
-        {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} go={go} />}
+        {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} done={done === true} go={go} />}
         {current.id === 'done' && <GettingStarted steps={setup} go={go} inGuide onGuide={onStep} />}
         {note && <p className="hint">{note}</p>}
         <div className="add-row fs-nav">
@@ -218,7 +214,7 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
  * The sources (for whoever manages Job Radar): which are on, read from the status. With none, the one that asks for no
  * key is turned on here (#315); the others' switches and keys stay in Impostazioni → Fonti, one button away
  */
-function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; onOn: () => void }) {
+function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; onOn: () => Promise<void> }) {
   const turn = useAction();
   if (!status) return null;
   const on = status.sources.filter((s) => s.enabled).map((s) => s.label);
@@ -237,7 +233,7 @@ function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; 
         {!on.length && (
           <Button variant="primary" disabled={turn.busy} onClick={() => void turn.run(async () => {
             await api.saveSettings({ freehireEnabled: true });
-            onOn();
+            await onOn();
           })}>Accendi freehire</Button>
         )}
         <Button variant="secondary" onClick={() => go('settings', 'fonti')}>
@@ -250,9 +246,12 @@ function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; 
   );
 }
 
-/** Telegram: the link to the private chat with the bot, or the bot to set up first */
-function TelegramStep(props: { profile: Profile; status: Status | undefined; manage: boolean; go: Go }) {
-  const { profile, status, manage, go } = props;
+/**
+ * Telegram: the link to the private chat with the bot, or the bot to set up first. `done` without that chat: the alerts
+ * go to a channel, and linking the chat takes them away from there
+ */
+function TelegramStep(props: { profile: Profile; status: Status | undefined; manage: boolean; done: boolean; go: Go }) {
+  const { profile, status, manage, done, go } = props;
   const kind = telegramStep({ token: status?.telegram.token ?? false, privateChat: isPrivateChat(profile.notify.chatId), manage });
   const [link, setLink] = useState<{ url: string; expiresAt: string }>();
   const linking = useAction();
@@ -280,14 +279,19 @@ function TelegramStep(props: { profile: Profile; status: Status | undefined; man
   }
   return (
     <>
+      {done && (
+        <p className="home-status ok">
+          Gli annunci arrivano già in un canale. Se colleghi la chat privata con il bot, arriveranno lì e non più nel canale.
+        </p>
+      )}
       <div>
-        <Button variant={link ? 'secondary' : 'primary'} disabled={linking.busy} onClick={() => linking.run(async () => {
+        <Button variant={done || link ? 'secondary' : 'primary'} disabled={linking.busy} onClick={() => linking.run(async () => {
           setLink(await api.telegramLink(profile.id));
         })}>{link ? 'Crea un nuovo link' : 'Collega Telegram'}</Button>
       </div>
       {link
-        ? <TelegramLink url={link.url} after="qui compare «Collegato»." />
-        : <small className="hint">Gli annunci arrivano in una chat con il bot, senza creare un canale. Si può fare anche dopo, da Profilo.</small>}
+        ? <TelegramLink url={link.url} after="qui compare «Collegato»." light={done} />
+        : !done && <small className="hint">Gli annunci arrivano in una chat con il bot, senza creare un canale. Si può fare anche dopo, da Profilo.</small>}
       <StatusText msg={linking.msg} />
     </>
   );

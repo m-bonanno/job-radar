@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
+import type { ReactElement, ReactNode } from 'react';
 import {
   type FirstStepId, firstSteps, forwardText, guideList, homeText, stepIndex, stepLabel, telegramStep,
 } from '../src/lib/firstSteps.ts';
@@ -38,7 +39,8 @@ async function screen(step: FirstStepId, opts: {
   const manage = opts.manage ?? true;
   return load(renderToStaticMarkup(createElement(FirstSteps, {
     profile: opts.p ?? profile(), status: status(opts.token ?? false, opts.sources), manage,
-    steps: 'steps' in opts ? opts.steps : setup({}, manage), step, onStep: none, onSaved: none, onClose: none, onRefresh: none, go: none,
+    steps: 'steps' in opts ? opts.steps : setup({}, manage), step, onStep: none, onSaved: none, onClose: none, go: none,
+    onRefresh: async () => undefined,
   })));
 }
 const buttons = ($: ReturnType<typeof load>, where = '.fs-nav') => $(`${where} button`).map((_, b) => $(b).text()).get();
@@ -105,6 +107,13 @@ describe('«Primi passi»', () => {
     assert.deepEqual(strong(await screen('home')), [], 'its field first');
     assert.deepEqual(strong(await screen('telegram')), ['Crea il bot']);
     assert.deepEqual(strong(await screen('telegram', { token: true })), ['Collega Telegram']);
+    // Done through a channel: linking the chat would move the postings there, so it isn't the way on
+    const channel = await screen('telegram', {
+      token: true, p: profile({ notify: { telegram: true } as Profile['notify'] }),
+      steps: setup({ telegram: { token: true, configured: true, ownChat: false, on: true } }),
+    });
+    assert.deepEqual(strong(channel), ['Avanti']);
+    assert.match(channel('.home-status.ok').text(), /arrivano già in un canale.*non più nel canale/);
     assert.deepEqual(strong(await screen('done')), ['Carica il CV'], 'what is still needed');
     assert.deepEqual(strong(await screen('done', { steps: setup({ cv: true }) })), ['Vai agli annunci'], 'only optional ones left');
     const skip = (await screen('cv'))('.fs-nav button').last();
@@ -218,12 +227,52 @@ describe('the box above the jobs', () => {
     assert.deepEqual(buttons($, 'body'), ['Primi passi · 2 di 5 fatti', 'Carica il CV'], 'closed, and no «Nascondi» while a required step is open');
   });
 
-  it('can be hidden once only optional steps are left, and is gone then', async () => {
+  it('says how many are left and why the next one, once only optional steps are; can be hidden, and is gone then', async () => {
     const left = setup({ cv: true });
     const $ = await box(left);
+    assert.equal($('h2').text(), 'Primi passi · 2 facoltativi');
+    assert.equal($('.gs-why').text(), 'Per la distanza da casa di ogni annuncio. È in Profilo → Dove.');
     assert.deepEqual(buttons($, 'body').slice(1), ["Scrivi l'indirizzo di casa", 'Nascondi']);
     assert.deepEqual(strong($), [], 'nothing left that is needed');
     assert.equal((await box(left, true))('body').html(), '');
     assert.equal((await box(undefined))('body').html(), '');
+  });
+
+  type Part = ReactElement<{ children?: ReactNode; className?: string; onClick?: () => void }>;
+  /** The box's elements as React has them: the list still closed (not in the page yet), and what a button does */
+  async function parts(steps: ReturnType<typeof setup>, opened: string[] = []): Promise<Part[]> {
+    const { createElement, isValidElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { GettingStarted } = await import('../src/jobs/GettingStarted.tsx');
+    let box: ReactNode;
+    renderToStaticMarkup(createElement(() => {
+      box = GettingStarted({ steps, onGuide: (step) => opened.push(`guide ${step}`), go: (tab, section) => opened.push(`${tab} ${section}`) });
+      return null;
+    }));
+    const all = (node: ReactNode): Part[] => (Array.isArray(node) ? node.flatMap(all)
+      : isValidElement<Part['props']>(node) ? [node, ...all(node.props.children)] : []);
+    return all(box);
+  }
+
+  it('opens the list of the steps, each still open with why: all of them, then only the optional ones left', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const list = async (steps: ReturnType<typeof setup>) =>
+      load(renderToStaticMarkup((await parts(steps)).find((e) => e.props.className === 'gs-steps')!));
+    let $ = await list(setup());
+    assert.deepEqual(buttons($, 'li'), ['Carica il CV', "Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
+    assert.equal($('li.done').length, 2);
+    assert.match($('li').first().text(), /L'AI lo legge per capire quanto ogni annuncio è adatto/);
+    $ = await list(setup({ cv: true }));
+    assert.deepEqual(buttons($, 'li'), ["Scrivi l'indirizzo di casa", 'Ricevi gli annunci su Telegram']);
+    assert.equal($('p').first().text(), 'Job Radar è pronto. Questi passi sono facoltativi.');
+  });
+
+  it('opens the next step in the guide, or its section when the guide has no screen for it', async () => {
+    const opened: string[] = [];
+    const press = async (steps: ReturnType<typeof setup>, words: string) =>
+      (await parts(steps, opened)).find((e) => e.props.onClick && e.props.children === words)!.props.onClick!();
+    await press(setup(), 'Carica il CV');
+    await press(setup({ cv: true, home: true, telegram: { token: true, configured: true, ownChat: false, on: false } }), 'Ricevi gli annunci su Telegram');
+    assert.deepEqual(opened, ['guide cv', 'profile avvisi']);
   });
 });
