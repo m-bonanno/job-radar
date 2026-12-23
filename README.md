@@ -45,8 +45,8 @@ postings reach you on Telegram, and the whole app opens [on your phone](docs/ins
 ## Designed with ViraUI
 
 Job Radar's interface is built on **[ViraUI](https://viraui.dev)**, the free design system by
-**[Mattia Astorino](https://astorinomattia.com)**: its tokens for colours, letters and corners, and forty of
-its React components. Thank you, Mattia.
+**[Mattia Astorino](https://astorinomattia.com)**: its tokens for colours, letters and corners, forty of its
+React components, and its charts, which draw your pay over time in «La mia carriera». Thank you, Mattia.
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/viraui.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/viraui-dark.png"><img src="docs/screenshots/viraui.png" width="100%" alt="The same page in another theme, eight of ViraUI's components numbered as in the list below">
@@ -64,7 +64,7 @@ other values and draws the score its own way. Try them in the [demo](#install), 
 
 How the two fit together ([the details](docs/architecture.md#viraui)):
 
-- **ViraUI stays as it comes:** two npm packages at a fixed version, never patched.
+- **ViraUI stays as it comes:** three npm packages at a fixed version, never patched.
 - **CSS layers keep the order:** its tokens, the app's layout, its components, then the theme.
 - **Every theme is checked,** light and dark: contrast, keyboard, small screens.
 
@@ -122,8 +122,8 @@ Also made with React, Node.js, SQLite, [Tauri](https://tauri.app), [llama.cpp](h
 
 ## License
 
-Job Radar's own code is [MIT](LICENSE). ViraUI (`@viraui/react`, `@viraui/foundation`) is free but proprietary: it is
-shipped unmodified with its author's permission, and a fork must follow
+Job Radar's own code is [MIT](LICENSE). ViraUI (`@viraui/react`, `@viraui/foundation`, `@viraui/charts`) is free but
+proprietary: it is shipped unmodified with its author's permission, and a fork must follow
 [ViraUI's own terms](https://viraui.dev/terms-conditions). The Qwen3.5 and Qwen3-Embedding models are Apache-2.0,
 llama.cpp is MIT, the fonts are OFL. Map data © OpenStreetMap contributors (ODbL); Wikipedia text CC BY-SA; Brave's logo
 is a trademark of Brave Software.

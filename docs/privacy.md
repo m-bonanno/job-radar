@@ -3,7 +3,7 @@
 Job Radar runs on your own computer. There is no telemetry, and nothing reaches the people who wrote it. This page
 lists **every** request that leaves the computer; a change that adds one updates it in the same pull request.
 
-**What stays here**: the CV, the photo, the home's coordinates, your ratings, notes and letters. Distances and trips
+**What stays here**: the CV, the photo, the pay of your jobs, the home's coordinates, your ratings, notes and letters. Distances and trips
 are worked out on this computer. Only two things, both off until you turn them on, change this: [an AI on the
 internet](#an-ai-on-the-internet) and [Telegram](#telegram).
 
@@ -32,7 +32,8 @@ Like any website, each of them sees the computer's internet address.
   OpenStreetMap, a Google search for a company's reviews (Google gets the company's name), the release notes, GitHub
   Sponsors and Ko-fi, Ollama's site, the pages where a key is made, a new issue on GitHub (with only the version and
   the system filled in).
-- **Run by hand by whoever develops Job Radar**: `npm run albo:update` downloads the ministry's list of agencies.
+- **Run by hand by whoever develops Job Radar**: `npm run albo:update` downloads the ministry's list of agencies,
+  and `npm run averages:update` Eurostat's prices and average pay: the app itself never asks Eurostat.
 
 ### An AI on the internet
 
@@ -86,6 +87,9 @@ delete that folder to remove them now. Copies you made elsewhere are yours to de
 the profile sees it, and, on the computer where Job Radar runs, whoever opens «Chi sei?». No AI, site or Telegram
 gets it. One you change or remove stays in the copies of the database until newer ones take their place (the last 7
 days, the last 3 updates).
+
+**The pay** written in «La mia carriera» is in the database, for whoever can open the profile, and leaves it with the
+profile. It goes in no CV, letter or CSV, and no AI on the internet, site or Telegram gets it.
 
 Every term, table by table: [Data model → Retention](data-model.md#retention).
 

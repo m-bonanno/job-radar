@@ -725,6 +725,21 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 31,
+    name: 'the pay of a career',
+    up: (db) => {
+      // #338: «La mia carriera» (shared/career.ts), apart from the CV and the profile, which reach the AI, the CSV and
+      // Telegram; deleted with the profile (forgetProfileRows)
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS career (
+          profile_id TEXT PRIMARY KEY,
+          doc        TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

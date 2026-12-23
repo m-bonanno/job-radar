@@ -1,6 +1,7 @@
 // The pages of the web UI and the header that opens them: the four lists of postings and Profilo for the person looking
-// for work; behind the gear Impostazioni, for whoever manages Job Radar, with Stato as its first subject. Each page
-// keeps its own address and title. On a phone the lists and Profilo are a bar at the bottom of the screen (shell.css).
+// for work, with «La mia carriera» (opened from their menu and from «Il tuo CV»); behind the gear Impostazioni, for
+// whoever manages Job Radar, with Stato as its first subject. Each page keeps its own address and title. On a phone the
+// lists and Profilo are a bar at the bottom of the screen (shell.css).
 // No DOM here: tested in Node (apps/web/test).
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
@@ -10,20 +11,22 @@ import { SETUP_TITLE, type StepId } from './onboarding.ts';
 import { profileHash, profileTabFromHash, profileTabOf } from './profileTabs.ts';
 import type { SectionId } from './sections.ts';
 
-export type Tab = 'jobs' | 'profile' | 'settings' | 'status';
+export type Tab = 'jobs' | 'profile' | 'career' | 'settings' | 'status';
 /** The pages behind the gear */
 export type ManageTab = 'settings' | 'status';
 
-const TABS: readonly Tab[] = ['jobs', 'profile', 'settings', 'status'];
+const TABS: readonly Tab[] = ['jobs', 'profile', 'career', 'settings', 'status'];
 
 /** Each page's name: in the header and in the browser tab's title */
-export const TAB_LABEL: Record<Tab, string> = { jobs: 'Annunci', profile: 'Profilo', settings: 'Impostazioni', status: 'Stato' };
+export const TAB_LABEL: Record<Tab, string> = {
+  jobs: 'Annunci', profile: 'Profilo', career: 'La mia carriera', settings: 'Impostazioni', status: 'Stato',
+};
 
 /**
  * The page in the address ("#profilo"), so a reload or a bookmark opens it. After a "/" a part of the page
  * ("#profilo/dove", lib/profileTabs.ts)
  */
-const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', settings: 'impostazioni', status: 'stato' };
+const HASH: Record<Tab, string> = { jobs: 'annunci', profile: 'profilo', career: 'carriera', settings: 'impostazioni', status: 'stato' };
 export const hashOf = (tab: Tab): string => `#${HASH[tab]}`;
 export const tabFromHash = (hash: string): Tab => {
   const page = hash.split('/')[0];

@@ -1,6 +1,7 @@
 // «Il tuo CV» (#264): what the form needs apart from the components (no DOM here: tested in Node). What is hidden
 // leaves the sheet but stays in the fields; new entries get an id unlike the others; entries move up and down.
 
+import { newId } from '../../../../shared/cv.ts';
 import type { CvDoc, CvExperience, CvForJob, CvSchool } from '../../../../shared/types.ts';
 
 /**
@@ -24,7 +25,7 @@ function freeId(prefix: string, taken: readonly { id: string }[]): string {
 }
 
 export const newExperience = (doc: CvDoc): CvExperience => ({
-  id: freeId('exp', doc.experiences), role: '', employer: '', place: '', from: '', to: '', points: [],
+  id: newId('exp', new Set(doc.experiences.map((e) => e.id))), role: '', employer: '', place: '', from: '', to: '', points: [],
 });
 
 export const newSchool = (doc: CvDoc): CvSchool => ({ id: freeId('edu', doc.education), title: '', school: '', place: '', from: '', to: '' });

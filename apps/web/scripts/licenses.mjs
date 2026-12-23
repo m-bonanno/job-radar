@@ -36,7 +36,8 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 /**
  * A library without a licence file (qrcode-generator) keeps its copyright in the comment at the top of its code,
- * which the bundle drops: that comment, then the MIT terms it points to
+ * which the bundle drops: that comment, then the MIT terms it points to. One without that either (mitt) names its
+ * authors in its package.json
  */
 function headerNotice(dir, pkg) {
   const main = [pkg.module, pkg.main].filter(Boolean).map((f) => resolve(dir, f)).find(existsSync);
@@ -47,8 +48,9 @@ function headerNotice(dir, pkg) {
     const text = line.replace(/^\/\/ ?/, '');
     if (!/^-+$/.test(text)) lines.push(text);
   }
-  const notice = lines.join('\n').trim();
-  if (!/copyright/i.test(notice)) return '';
+  const header = lines.join('\n').trim();
+  const notice = /copyright/i.test(header) ? header : pkg.license === 'MIT' && pkg.authors ? `Copyright (c) ${pkg.authors.join(', ')}` : '';
+  if (!notice) return '';
   return pkg.license === 'MIT' ? `${notice}\n\n${MIT_TERMS}` : notice;
 }
 

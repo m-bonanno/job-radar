@@ -263,6 +263,34 @@ export interface CvDoc {
   updatedAt: string;
 }
 
+/** A group of jobs, as Eurostat has them (ISCO-08): managers, professionals, technicians, office work, services and shops… */
+export type OccupationGroup = 'OC1' | 'OC2' | 'OC3' | 'OC4' | 'OC5' | 'OC6' | 'OC7' | 'OC8' | 'OC9';
+export type AgeBand = 'Y_LT30' | 'Y30-49' | 'Y_GE50';
+
+/** A pay of «La mia carriera», as the person wrote it: `gross` a year or `net` a month, never both, never a result */
+export interface PayRow {
+  id: string;
+  /** The experience of «Il tuo CV» it is for */
+  jobId: string;
+  /** What that job was called: it names the pay once the job is gone from the CV */
+  jobName: string;
+  /** The month it began, YYYY-MM: it lasts until the next one of the same job, or the job's end */
+  from: string;
+  gross: number | null;
+  net: { monthly: number; payments: number } | null;
+  /** A week */
+  hours: number;
+}
+
+/** «La mia carriera», kept apart from the CV and the profile (table career): those reach the AI, the CSV and Telegram */
+export interface Career {
+  pay: PayRow[];
+  /** What the pay is compared with */
+  group: OccupationGroup | null;
+  age: AgeBand | null;
+  updatedAt: string;
+}
+
 /** «CV per questo annuncio»: the same fields, in the order the AI picked for the posting, and what moved */
 export interface CvForJob {
   doc: CvDoc;

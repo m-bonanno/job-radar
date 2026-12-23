@@ -29,8 +29,10 @@
     "@fontsource-variable/roboto-flex": "^5.3.2",
     "@fontsource-variable/sofia-sans-condensed": "^5.3.1",
     "@fontsource/b612": "^5.3.1",
+    "@viraui/charts": "2026.20.2",
     "@viraui/foundation": "2026.20.2",
     "@viraui/react": "2026.20.2",
+    "@visx/visx": "^4.0.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

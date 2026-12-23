@@ -6,6 +6,7 @@ import { accessHook } from './access.ts';
 import { compressApi } from './compress.ts';
 import { config } from './config.ts';
 import { authRoutes } from './routes/auth.ts';
+import { careerRoutes } from './routes/career.ts';
 import { cloudAiRoutes } from './routes/cloudAi.ts';
 import { matchRoutes } from './routes/matches.ts';
 import { notificationRoutes } from './routes/notifications.ts';
@@ -50,6 +51,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.addHook('onSend', compressApi);
 
   profileRoutes(app);
+  careerRoutes(app);
   cloudAiRoutes(app);
   matchRoutes(app);
   settingsRoutes(app);
