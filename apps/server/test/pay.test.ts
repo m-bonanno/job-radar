@@ -70,6 +70,13 @@ describe('payView', () => {
     assert.equal(payView({ salary: null, facts: null, roles: ['Operaio/a'] }), null);
   });
 
+  it('takes words that name no contract as no name at all (#319)', () => {
+    const estimate = (ccnl: string | null) => payView({ salary: null, facts: facts({ ccnl }), roles: ['Segretario/a'] });
+    assert.match(estimate(null)!.detail, /CCNL\) Commercio .*tipico per segretario\/a/);
+    for (const ccnl of ['non specificato', 'CCNL di categoria']) assert.deepEqual(estimate(ccnl), estimate(null), ccnl);
+    assert.equal(estimate('CCNL AGIDAE'), null);
+  });
+
   it('uses the CCNL and level named in the posting, with its number of payments', () => {
     const studi = payView({ salary: null, facts: facts({ ccnl: 'CCNL Studi Professionali', level: '3S' }), roles: [] });
     assert.deepEqual(studi?.ral, [Math.round(1742.2 * 14), Math.round(1742.2 * 14)]);
@@ -163,11 +170,17 @@ describe('belowMinimum (#266)', () => {
     assert.equal(belowMinimum({ ...job('500 € lordi al mese', { ccnl: 'Commercio' }), partTime: true }), undefined);
   });
 
+  it('uses the agreement usual for the role when the words name none (#319)', () => {
+    for (const ccnl of [null, 'non specificato', 'CCNL di categoria']) {
+      assert.match(belowMinimum(job('800 € lordi al mese', { ccnl }, ['Segretario/a'])) ?? '', /^Probabilmente .*Commercio \(quello usato di solito per segretario\/a\)/, String(ccnl));
+    }
+  });
+
   it('leaves out traineeships, apprenticeships, self-employment, unknown agreements and rounding', () => {
     for (const contract of ['stage', 'apprendistato', 'partita-iva', 'collaborazione'] as const) {
       assert.equal(belowMinimum(job('500 € al mese', { ccnl: 'Commercio', contract })), undefined, contract);
     }
-    assert.equal(belowMinimum(job('500 € al mese', { ccnl: 'CCNL Chimico' })), undefined);
+    for (const ccnl of ['CCNL Chimico', 'CCNL AGIDAE']) assert.equal(belowMinimum(job('500 € al mese', { ccnl }, ['Segretario/a'])), undefined, ccnl);
     assert.equal(belowMinimum(job(null, { ccnl: 'Commercio' })), undefined);
     // 1.400 against the lowest level's 1.420: within the margin
     assert.equal(belowMinimum(job('1.400 € lordi al mese', { ccnl: 'Commercio', level: '7' })), undefined);
