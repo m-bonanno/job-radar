@@ -2,7 +2,6 @@
 // DOM here: tested in Node (apps/web/test).
 
 import type { AppNotification, NotificationList, Profile } from '../../../../shared/types.ts';
-import { unreadBadge } from '../../../../shared/notifications.ts';
 import { timeAgo } from './format.ts';
 
 /** Where a click on a row goes: a list of the profile's postings, or a section of Stato (whoever manages Job Radar) */
@@ -19,9 +18,6 @@ export function notificationGo(n: AppNotification): NotificationGo {
 
 /** The bell's name: «Notifiche, 3 da leggere» */
 export const bellLabel = (unread: number): string => (unread > 0 ? `Notifiche, ${unread} da leggere` : 'Notifiche');
-
-/** The number on the bell, nothing at none */
-export const bellBadge = (list: NotificationList): string => unreadBadge(list.unread);
 
 /** Under a row: when, whose (when the person sees more than one profile), and whether a problem is over */
 export function rowNote(n: AppNotification, profiles: readonly Pick<Profile, 'id' | 'name'>[], now = Date.now()): string {

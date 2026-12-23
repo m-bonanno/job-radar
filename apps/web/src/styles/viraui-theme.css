@@ -80,6 +80,9 @@
     .nav, .tools { column-gap: 0; }
     .nav-item { --vui-button-padding-inline: 5px; }
   }
+  @media not all and (max-width: 47.5em) { .nav-icon { display: none; } }
+  /* A Badge's number is already in the words of what it marks: not read out a second time */
+  [class*='viraui__badge'][data-show][data-count]::after { content: attr(data-count) / ''; }
   /* The gear, or «Impostazioni» in the account menu */
   @media (min-width: 60em) { .when-narrow { display: none; } }
   @media not all and (min-width: 60em) { .when-wide { display: none; } }
@@ -129,8 +132,6 @@
   .skip:not(:focus) { clip-path: inset(50%); }
   /* Windows' high contrast drops the background that marks the page on screen, and a filter that is on */
   @media (forced-colors: active) { :is(.nav, .tools) [aria-current], :is(.quick-filter, .reason-chip, .segmented > *)[aria-pressed='true'] { outline: 2px solid CanvasText; outline-offset: -2px; } }
-  /* The count on the bell's corner is wider than its icon */
-  .bell-button { overflow: visible; }
   .who { max-inline-size: 14em; min-inline-size: 0; }
   .who > [class*='viraui__button-module__Content']:last-child { min-inline-size: 0; }
   /* ---- a list of postings: its title, as high as the buttons beside it ---- */
@@ -263,6 +264,8 @@
   @media (max-width: 47.5em) {
     /* The pages' bar: each its share of the width, as high as the bar allows */
     .nav-item { flex: 1 1 auto; min-inline-size: 0; block-size: 48px; max-block-size: none; overflow: visible; --vui-button-padding-inline: 2px; }
+    /* A long count reaches over the next page: never under its background, when it is the one on screen */
+    .nav-item:not([aria-current]) { z-index: 1; }
     .who { --vui-button-padding-inline: var(--s3); }
     /* One row from edge to edge that scrolls sideways, with room for the focus ring: the first card stays high on the screen */
     .quick-filters {

@@ -1,6 +1,7 @@
-import type { MouseEvent } from 'react';
-import { ButtonLink, IconButtonLink, SROnly, Stack } from '@viraui/react';
+import type { CSSProperties, MouseEvent } from 'react';
+import { Badge, ButtonLink, IconButtonLink, SROnly, Stack } from '@viraui/react';
 import { Icon, ICON } from './Icon.tsx';
+import { badgeFrom } from '../lib/badge.ts';
 import { hashOf, LISTS, TAB_LABEL, type JobList } from '../lib/nav.ts';
 
 export type NavPage = JobList | 'profile';
@@ -9,6 +10,9 @@ export type NavCounts = Record<'inbox' | 'saved' | 'applied' | 'due', number>;
 
 const PAGES: readonly { id: NavPage; label: string; hash: string }[] = [...LISTS, { id: 'profile', label: TAB_LABEL.profile, hash: hashOf('profile') }];
 const PAGE_ICON: Record<NavPage, string> = { inbox: ICON.inbox, saved: ICON.bookmark, applied: ICON.send, archive: ICON.archive, profile: ICON.user };
+
+/** Applications to follow up: the Badge's yellow a step darker, or its number can't be read in the light themes */
+const DUE = { '--vui-badge-color': 'oklch(from var(--highlight-yellow) calc(l - 0.13) c h)' } as CSSProperties;
 
 /** A click that stays in this page: with these keys the browser opens a tab or a window of its own */
 export const inPage = (e: MouseEvent): boolean => !e.metaKey && !e.ctrlKey && !e.shiftKey;
@@ -22,7 +26,7 @@ export function MainNav({ current, counts, onOpen }: { current: NavPage | null; 
     <Stack direction="row" vAlign="center" columnGap="2xs" className="nav" render={<nav aria-label="Sezioni" />}>
       {PAGES.map(({ id, label, hash }) => {
         // Nothing until it is known: no room kept for it (shell.css)
-        const count = id === 'archive' || id === 'profile' ? null : counts?.[id];
+        const count = id === 'archive' || id === 'profile' ? undefined : counts?.[id];
         const due = id === 'applied' ? counts?.due : 0;
         return (
           <ButtonLink key={id} size="s" variant={current === id ? 'secondary' : 'flat'} href={hash} className="nav-item"
@@ -33,9 +37,13 @@ export function MainNav({ current, counts, onOpen }: { current: NavPage | null; 
               onOpen(id);
             }}>
             <span className="nav-in">
-              <Icon d={PAGE_ICON[id]} />
+              {/* On a phone; the number is read out from the words */}
+              <Badge className="nav-icon" show={!!count} count={count} color={due ? 'yellow' : 'gray'}
+                style={{ ...badgeFrom('50% + 11px', String(count).length), ...(due ? DUE : undefined) }}>
+                <Stack><Icon d={PAGE_ICON[id]} /></Stack>
+              </Badge>
               <span>{label}</span>{' '}
-              {count !== null && <span className={`nav-count${count === 0 ? ' zero' : ''}${due ? ' due' : ''}`}>{count}{due ? <span className="due-dot" /> : null}</span>}
+              {count !== undefined && <span className="nav-count">{count}{due ? <span className="due-dot" /> : null}</span>}
               {due ? <SROnly>, {due} da sollecitare</SROnly> : null}
             </span>
           </ButtonLink>

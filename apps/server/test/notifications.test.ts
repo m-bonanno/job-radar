@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { postingsText, unreadBadge } from '../../../shared/notifications.ts';
+import { postingsText } from '../../../shared/notifications.ts';
 import type { Profile } from '../../../shared/types.ts';
 
 // The bell in the header (#262): who sees which row, how «annunci nuovi» grows, follow-ups, problems and the clean-up.
@@ -141,9 +141,5 @@ describe('the clean-up', () => {
     const keys = (db.db.prepare('SELECT key FROM notifications').all() as { key: string }[]).map((r) => r.key);
     assert.ok(!keys.includes('read-long-ago'));
     assert.ok(keys.includes('unread') && keys.includes('going-on'));
-  });
-
-  it('shows at most «9+» on the bell', () => {
-    assert.deepEqual([0, 1, 9, 10, 40].map(unreadBadge), ['', '1', '9', '9+', '9+']);
   });
 });

@@ -772,7 +772,7 @@ export function JobsView(props: {
 
 /** Between the postings that are new and the ones already seen. Screen readers hear «Nuovo» on each */
 const Divider = ({ children, ...words }: Pick<ComponentProps<typeof Text>, 'children' | 'color' | 'tone'>) => (
-  <li aria-hidden="true"><Separator contentAlign="start"><Text size="s" weight="semibold" {...words}>{children}</Text></Separator></li>
+  <Stack render={<li aria-hidden="true" />}><Separator contentAlign="start"><Text size="s" weight="semibold" {...words}>{children}</Text></Separator></Stack>
 );
 
 /** Postings folded in one row: the others of an anonymous publisher, the ones the AI hasn't scored */

@@ -163,11 +163,12 @@ describe('the header\'s links, for the keyboard and screen readers', () => {
 
   it('show nothing for a number still on its way, and say the applications to follow up in words', async () => {
     const waiting = await main('inbox');
-    assert.deepEqual(waiting('.nav-count').map((_, n) => waiting(n).text()).get(), ['', '', '']);
+    assert.equal(waiting('.nav-count, [data-show]').length, 0);
     const $ = await main('inbox', { inbox: 0, saved: 0, applied: 5, due: 2 });
     assert.equal(words($('a[href="#candidature"]').text()), 'Candidature 5, 2 da sollecitare');
     assert.equal($('.due-dot').length, 1);
-    assert.equal($('.nav-count.zero').length, 2);
+    // On a phone's icon: nothing at zero
+    assert.deepEqual($('[data-show]').map((_, b) => `${$(b).attr('data-count')} ${$(b).attr('data-color')}`).get(), ['5 yellow']);
   });
 
   it('end with the gear, marked while Impostazioni or Stato is open', async () => {
