@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, ButtonLink, Stack, Text, Textfield, Title } from '@viraui/react';
 import { contractLines } from '../../../../shared/pay.ts';
 import { whatToBring } from '../../../../shared/interview.ts';
 import { mapsDirectionsUrl } from '../../../../shared/rules.ts';
@@ -7,7 +7,9 @@ import type { InterviewPrep } from '../../../../shared/types.ts';
 import { api, type Match, type Profile, type RouteResult } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { printOnly } from '../components/printOnly.ts';
+import { Hint, Notice, Row, Strong, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
+import { Bullets, Steps } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { EARLY_MIN, tripAsk, whenText } from '../lib/interview.ts';
 import { hhmm } from '../lib/transit.ts';
@@ -27,11 +29,11 @@ export function InterviewPanel(props: {
   bus: boolean;
   telegram: boolean;
 }) {
-  const sheet = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLElement>(null);
   return (
-    <div className="interview-sheet" ref={sheet}>
+    <Stack rowGap="l" className="interview-sheet" ref={sheet}>
       <Sheet {...props} onPrint={() => printOnly(sheet.current)} />
-    </div>
+    </Stack>
   );
 }
 
@@ -55,41 +57,35 @@ function Sheet(props: {
 
   return (
     <>
-      <h3 className="print-only">Preparati al colloquio: {m.title}{m.company ? ` · ${m.company}` : ''}</h3>
-      <div className="add-row no-print">
-        <label className="time-field">Giorno <Textfield type="date" value={date} onValueChange={(v) => type({ date: v })} /></label>
-        <label className="time-field">Ora <Textfield type="time" value={time} onValueChange={(v) => type({ time: v })} /></label>
-      </div>
-      {when ? <p><strong>Quando:</strong> {when}</p> : <p className="hint no-print">Scrivi giorno e ora del colloquio: ti dico come arrivare in tempo.</p>}
-      {place && <p><strong>Dove:</strong> {place}</p>}
-
-      {bus ? <Trip m={m} profile={profile} date={date} time={time} />
-        : home && place && (
-          <p className="no-print">
-            <a href={mapsDirectionsUrl(home, place)} target="_blank" rel="noreferrer">Come arrivare, sulla mappa</a>
-          </p>
+      <Title size="5" className="print-only" render={<h3 />}>Preparati al colloquio: {m.title}{m.company ? ` · ${m.company}` : ''}</Title>
+      <Stack rowGap="m">
+        <Row rowGap="m" className="no-print">
+          <Textfield label="Giorno" type="date" value={date} onValueChange={(v) => type({ date: v })} />
+          <Textfield label="Ora" type="time" value={time} onValueChange={(v) => type({ time: v })} />
+        </Row>
+        {when ? <Words><Strong>Quando:</Strong> {when}</Words>
+          : <Hint className="no-print">Scrivi giorno e ora del colloquio: ti dico come arrivare in tempo.</Hint>}
+        {place && <Words><Strong>Dove:</Strong> {place}</Words>}
+        {!bus && home && place && (
+          <Row className="no-print">
+            <ButtonLink size="s" variant="secondary" addon={<Icon d={ICON.external} />} href={mapsDirectionsUrl(home, place)} target="_blank" rel="noreferrer">
+              Come arrivare, sulla mappa
+            </ButtonLink>
+          </Row>
         )}
+      </Stack>
 
-      <h5>Cosa portare</h5>
-      <ul>{whatToBring(m.asked, profile.has).map((l) => <li key={l}>{l}</li>)}</ul>
+      {bus && <Trip m={m} profile={profile} date={date} time={time} />}
 
-      <h5>Cosa ti chiederanno, probabilmente</h5>
-      {prep ? (
-        <>
-          <ol className="interview-questions">
-            {prep.questions.map((q) => <li key={q.question}><strong>{q.question}</strong><br /><span className="muted">{q.hint}</span></li>)}
-          </ol>
-          {prep.toAsk.length > 0 && (
-            <>
-              <h5>Cosa chiedere tu</h5>
-              <ul>{prep.toAsk.map((q) => <li key={q}>{q}</li>)}</ul>
-            </>
-          )}
-        </>
-      ) : (
-        <p className="hint">Le domande le scrive l&apos;AI del profilo, dal CV e dall&apos;annuncio: non inventa niente che il CV non dica.</p>
-      )}
-      <div className="add-row no-print">
+      <SheetPart title="Cosa portare"><Bullets items={whatToBring(m.asked, profile.has)} /></SheetPart>
+
+      <SheetPart title="Cosa ti chiederanno, probabilmente">
+        {prep
+          ? <Steps steps={prep.questions.map((q) => <><Strong>{q.question}</Strong><br /><Text tone="muted">{q.hint}</Text></>)} />
+          : <Hint>Le domande le scrive l&apos;AI del profilo, dal CV e dall&apos;annuncio: non inventa niente che il CV non dica.</Hint>}
+      </SheetPart>
+      {prep && prep.toAsk.length > 0 && <SheetPart title="Cosa chiedere tu"><Bullets items={prep.toAsk} /></SheetPart>}
+      <Row className="no-print">
         <Button variant="secondary" disabled={write.busy}
           onClick={() => write.run(async () => {
             setPrep(await api.writeInterview(m));
@@ -97,12 +93,11 @@ function Sheet(props: {
           {write.busy ? "L'AI sta scrivendo…" : prep ? 'Riscrivi le domande' : "Scrivi le domande con l'AI"}
         </Button>
         <StatusText msg={write.msg} />
-      </div>
+      </Row>
 
-      <h5>Cosa deve darti il contratto</h5>
-      <ul>{contractLines(m).map((l) => <li key={l}>{l}</li>)}</ul>
+      <SheetPart title="Cosa deve darti il contratto"><Bullets items={contractLines(m)} /></SheetPart>
 
-      <div className="card-actions no-print">
+      <Row className="no-print">
         <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={onPrint}>Stampa</Button>
         {telegram && (
           <Button variant="secondary" addon={<Icon d={ICON.send} />} disabled={send.busy}
@@ -114,8 +109,18 @@ function Sheet(props: {
           </Button>
         )}
         <StatusText msg={send.msg} />
-      </div>
+      </Row>
     </>
+  );
+}
+
+/** A part of the sheet under its name, smaller than the name of what holds it */
+export function SheetPart({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Stack rowGap="m">
+      <Text weight="semibold" render={<h5 />}>{title}</Text>
+      {children}
+    </Stack>
   );
 }
 
@@ -137,12 +142,12 @@ function Trip(props: { m: Match; profile: Profile; date: string; time: string })
     };
   }, [m.profileId, m.jobId, ask?.day, ask?.start]);
   if (!ask) return null;
-  if (error) return <p className="status-text bad">{error}</p>;
-  if (!result) return <p className="muted small">Calcolo il percorso…</p>;
+  if (error) return <Words color="var(--bad)">{error}</Words>;
+  if (!result) return <Hint>Calcolo il percorso…</Hint>;
   const home = profile.home?.address;
   const work = result.workplace;
   const workQuery = work ? (work.address && work.source !== 'area' ? work.address : `${work.lat},${work.lon}`) : undefined;
-  if (!work || work.source === 'area') return result.outboundNote ? <p className="commute-note">{result.outboundNote}</p> : null;
+  if (!work || work.source === 'area') return result.outboundNote ? <Notice><Words>{result.outboundNote}</Words></Notice> : null;
   return (
     <TripSection title={`Come arrivare (per essere lì alle ${hhmm(result.start)}, ${EARLY_MIN} minuti prima)`} list={result.outbound.slice(0, 2)}
       note={result.outboundNote} maps={home && workQuery ? mapsDirectionsUrl(home, workQuery) : undefined} />

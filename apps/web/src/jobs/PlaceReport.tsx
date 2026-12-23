@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, Stack, Surface, Textfield } from '@viraui/react';
 import { PLACE_REPORT_LIMITS } from '../../../../shared/rules.ts';
 import { api, type Match } from '../api.ts';
 import { Check } from '../components/Check.tsx';
+import { LongText } from '../components/LongText.tsx';
+import { Group, Hint, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -60,37 +62,33 @@ export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: bo
   });
 
   return (
-    <div className="place-report">
+    <>
       {open ? (
-        <form ref={form} className="place-report-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <fieldset className="field">
-            <legend>Cosa non torna?</legend>
+        <Stack rowGap="m" render={(
+          <Surface border="all" radius="m" hPadding="m" vPadding="m"
+            render={<form ref={form} onSubmit={(e) => { e.preventDefault(); void submit(); }} />} />
+        )}>
+          <Group label="Cosa non torna?">
             {wrongChoices(m, busShown).map((k) => (
               <Check key={k} label={WRONG_LABEL[k]} checked={wrong[k]} onCheckedChange={(on) => setWrong({ ...wrong, [k]: on })} />
             ))}
-          </fieldset>
-          <label className="field">
-            <span>Indirizzo giusto, se lo sai</span>
-            <Textfield type="text" value={address} maxLength={PLACE_REPORT_LIMITS.address} placeholder="Via, numero civico, città"
-              onValueChange={setAddress} />
-          </label>
-          <label className="field">
-            <span>Altro da dire (facoltativo)</span>
-            <textarea rows={2} value={note} maxLength={PLACE_REPORT_LIMITS.note} placeholder="Per esempio: a piedi ci vogliono 2 minuti"
-              onChange={(e) => setNote(e.target.value)} />
-          </label>
-          <p className="hint">{REPORT_HINT}</p>
-          <div className="add-row">
+          </Group>
+          <Textfield label="Indirizzo giusto, se lo sai" type="text" value={address} maxLength={PLACE_REPORT_LIMITS.address}
+            placeholder="Via, numero civico, città" onValueChange={setAddress} />
+          <LongText label="Altro da dire (facoltativo)" rows={2} value={note} maxLength={PLACE_REPORT_LIMITS.note}
+            placeholder="Per esempio: a piedi ci vogliono 2 minuti" onValueChange={setNote} />
+          <Hint>{REPORT_HINT}</Hint>
+          <Row>
             <Button type="submit" variant="primary" disabled={send.busy || !anyWrong(wrong)}>
               {send.busy ? 'Invio…' : 'Segnala'}
             </Button>
             <Button variant="flat" disabled={send.busy} onClick={close}>Annulla</Button>
-          </div>
-        </form>
+          </Row>
+        </Stack>
       ) : (
-        <Button size="s" variant="secondary" ref={opener} onClick={() => setOpen(true)}>Posizione sbagliata?</Button>
+        <Row><Button size="s" variant="secondary" ref={opener} onClick={() => setOpen(true)}>Posizione sbagliata?</Button></Row>
       )}
       <StatusText msg={send.msg} />
-    </div>
+    </>
   );
 }

@@ -1,7 +1,8 @@
 import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL, yearlyText } from '../../../../shared/pay.ts';
-import { Chip, Stack, Text } from '@viraui/react';
+import { Chip, Grid, Stack, Surface, Text } from '@viraui/react';
 import type { Match, Profile } from '../api.ts';
 import { Dots } from '../components/Dots.tsx';
+import { Hint, Words } from '../components/Section.tsx';
 import { Tip } from '../components/Tip.tsx';
 import { capitalize, payNote } from '../lib/format.ts';
 import { leftOver, type LeftOver } from '../lib/tripCost.ts';
@@ -223,27 +224,24 @@ export function JobChips(props: { m: Match; track?: string; extra?: readonly Ext
   const warning = facts.find((f) => f.key === 'pay' && f.tagTone);
   if (!facts.length) return null;
   return (
-    <div className="detail-box job-facts">
-      <dl className="job-facts-grid" aria-label="Tutti i dati dell'annuncio">
-        {facts.map((c) => {
-          const value = (
-            <>
-              <span className="job-fact-value">{c.value}</span>
-              {c.tag && <FactTag f={c} />}
-            </>
-          );
+    <Stack rowGap="m" render={<Surface color={2} border="all" radius="m" hPadding="m" vPadding="m" />}>
+      <Grid templateColumns="repeat(auto-fill, minmax(min(12rem, 100%), 1fr))" columnGap="m" rowGap="m" render={<dl aria-label="Tutti i dati dell'annuncio" />}>
+        {facts.map((f) => {
           // The pay's explanation is written out below: not to open here again
-          const tip = c.key === 'pay' && (note || warning) ? undefined : c.tip;
+          const tip = f.key === 'pay' && (note || warning) ? undefined : f.tip;
+          const words = <FactText f={{ ...f, short: undefined }} />;
           return (
-            <div key={c.key} className={`job-fact ${c.className ?? ''}`}>
-              <dt>{c.label}</dt>
-              <dd>{tip ? <Tip title={tip.title ?? c.value} text={tip.text}>{value}</Tip> : value}</dd>
-            </div>
+            <Stack key={f.key} rowGap="s">
+              <Text size="s" tone="muted" render={<dt />}>{f.label}</Text>
+              <Text size="s" weight="semibold" color={f.className === 'pay' ? 'var(--good)' : undefined} render={<dd />}>
+                {tip ? <Tip title={tip.title ?? f.value} text={tip.text}>{words}</Tip> : words}
+              </Text>
+            </Stack>
           );
         })}
-      </dl>
-      {note && <p className="job-facts-note">{note}</p>}
-      {warning?.tip && <p className={`job-facts-note is-${warning.tagTone}`}>{warning.tip.text}</p>}
-    </div>
+      </Grid>
+      {note && <Hint>{note}</Hint>}
+      {warning?.tip && <Words color={warning.tagTone === 'bad' ? 'var(--bad)' : 'var(--amber-text)'}>{warning.tip.text}</Words>}
+    </Stack>
   );
 }

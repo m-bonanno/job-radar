@@ -1,4 +1,5 @@
-import { Chip, Stack, Text } from '@viraui/react';
+import type { ReactNode } from 'react';
+import { Chip, SROnly, Stack, Text } from '@viraui/react';
 import { agencyHint, ASK_EMPLOYER, isAgencyPublisher, jobMapsUrl, trustLevelOf } from '../../../../shared/rules.ts';
 import type { Match, Profile } from '../api.ts';
 import { Dots } from '../components/Dots.tsx';
@@ -74,26 +75,20 @@ export function WhoWhere({ m, profile }: { m: Match; profile: Profile }) {
   const unnamed = m.trust !== null && trustLevelOf({ trust: m.trust, anonymous: m.anonymous }) === 'unnamed';
   const ask = unnamed && !m.employer ? `${ASK_EMPLOYER.charAt(0).toUpperCase()}${ASK_EMPLOYER.slice(1)}.` : null;
   const whoTip = about ?? ([said && `L'annuncio dice: «${said}».`, ask].filter(Boolean).join(' ') || null);
-  const whoText = <>{who}{ask && <span className="sr-only">: {ASK_EMPLOYER}</span>}</>;
+  const whoText = <>{who}{ask && <SROnly>: {ASK_EMPLOYER}</SROnly>}</>;
   const place = placeText(m.location, workTags(m));
   const maps = jobMapsUrl(m);
-  const parts = [
+  const parts: ReactNode[] = [
     who && (whoTip ? <Tip title={who} text={whoTip}>{whoText}</Tip> : whoText),
     via && (
-      <Tip title={via} text={isAgencyPublisher(m.publisher)
+      <Text tone="muted"><Tip title={via} text={isAgencyPublisher(m.publisher)
         ? agencyHint(m.employer)
         : m.employer
           ? `Annuncio pubblicato da ${m.publisher} per conto di ${m.employer}.`
-          : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`}>
-        <span className="via">{via}</span>
-      </Tip>
+          : `L'annuncio non dice il nome dell'azienda: lo pubblica ${m.publisher} (agenzia o sito di annunci) per suo conto.`} /></Text>
     ),
     place && (maps ? <a href={maps} target="_blank" rel="noreferrer" title="Apri in Google Maps">{place}</a> : place),
   ].filter(Boolean);
   if (!parts.length) return null;
-  return (
-    <p className="card-facts">
-      {parts.map((p, i) => <span key={i}>{i > 0 && <span className="sep" aria-hidden="true"> · </span>}{p}</span>)}
-    </p>
-  );
+  return <Dots rowGap="m" className="card-facts">{parts.map((p, i) => <Text key={i} lineHeight="s">{p}</Text>)}</Dots>;
 }

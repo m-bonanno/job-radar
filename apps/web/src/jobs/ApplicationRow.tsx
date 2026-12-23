@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
-import { Button, Textfield } from '@viraui/react';
+import { Button, Stack, Surface, Textfield } from '@viraui/react';
 import { APP_STAGE_LABEL, APP_STAGES, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
 import { api, type AppStage, type Match } from '../api.ts';
 import { Choice } from '../components/Choice.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
+import { LongText } from '../components/LongText.tsx';
+import { Notice, Row, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
@@ -38,7 +40,7 @@ export function ApplicationRow(props: {
   const followed = useAction(6000);
   // The nudge's buttons go with it: the focus goes to «A che punto è», the next thing to keep up to date (#162)
   const stage = useRef<HTMLButtonElement>(null);
-  // Saved or cancelled: the focus goes back to «modifica» / «Aggiungi una nota»
+  // Saved or cancelled: the focus goes back to the button that opened it
   const opener = useReturnFocus(editing);
   if (!app) return null;
 
@@ -63,62 +65,55 @@ export function ApplicationRow(props: {
   });
 
   return (
-    <div className={`application stage-${app.stage}`}>
-      <div className="application-row">
-        <label className="field compact">
-          <span>Inviata il</span>
-          <Textfield type="date" value={dayValue(app.at)} max={dayValue(new Date().toISOString())} disabled={save.busy}
-            onValueChange={(day) => day && update({ at: new Date(`${day}T12:00:00`).toISOString() })} />
-        </label>
+    <Stack rowGap="m" render={(
+      <Surface border="all" radius="m" color={app.stage === 'offer' ? 'var(--good-soft)' : app.stage === 'no' ? 1 : 2} hPadding="m" vPadding="m" />
+    )}>
+      <Row columnGap="m" rowGap="m" vAlign="start">
+        <Textfield type="date" label="Inviata il" description={sentAgo(app.at)} value={dayValue(app.at)} max={dayValue(new Date().toISOString())}
+          disabled={save.busy} onValueChange={(day) => day && update({ at: new Date(`${day}T12:00:00`).toISOString() })} />
         <Choice ref={stage} label="A che punto è" value={app.stage} disabled={save.busy} onChange={(s) => update({ stage: s })}
           options={APP_STAGES.map((s) => [s, APP_STAGE_LABEL[s]])} minWidth="12rem" />
-        <span className="muted small application-age">{sentAgo(app.at)}</span>
-        {onPrepare && (
-          // Once they answered or called for an interview it is the next thing to do: before that, a smaller button
-          <Button size={app.stage === 'reply' || app.stage === 'interview' ? 'm' : 's'} variant="secondary" addon={<Icon d={ICON.briefcase} />}
-            onClick={onPrepare}>Preparati al colloquio</Button>
-        )}
-      </div>
+      </Row>
       {due !== null && (
-        <div className="application-nudge">
-          <p>
-            <Icon d={ICON.clock} /> Nessuna risposta da {plural(due, 'giorno', 'giorni')}: un breve messaggio o una telefonata
-            per chiedere a che punto sono mostra interesse.
-          </p>
-          <div className="add-row">
+        <Notice tone="attention">
+          <Words>
+            Nessuna risposta da {plural(due, 'giorno', 'giorni')}: un breve messaggio o una telefonata per chiedere a che punto
+            sono mostra interesse.
+          </Words>
+          <Row>
             <Button variant="secondary" addon={<Icon d={ICON.check} />} disabled={followed.busy} onClick={() => putOff('done')}>
               Ho sollecitato
             </Button>
             <Button variant="flat" disabled={followed.busy} onClick={() => putOff('later')}>
               Ricordamelo tra {SNOOZE_DAYS} giorni
             </Button>
-          </div>
-        </div>
+          </Row>
+        </Notice>
       )}
       <StatusText msg={followed.msg} />
       {editing ? (
-        <div className="stack">
-          <label className="field">
-            <span>Note</span>
-            <textarea rows={3} value={notes} maxLength={4000} autoFocus
-              placeholder="Es. ho parlato con la signora Rossi, richiamano dopo il 15"
-              onChange={(e) => setNotes(e.target.value)} />
-          </label>
-          <div className="add-row">
-            <Button variant="primary" disabled={save.busy}
-              onClick={() => update({ notes }, 'Note salvate.')}>Salva le note</Button>
+        <>
+          <LongText label="Note" rows={3} value={notes} maxLength={4000} autoFocus
+            placeholder="Es. ho parlato con la signora Rossi, richiamano dopo il 15" onValueChange={setNotes} />
+          <Row>
+            <Button variant="primary" disabled={save.busy} onClick={() => update({ notes }, 'Note salvate.')}>Salva le note</Button>
             <Button variant="flat" onClick={() => setEditing(false)}>Annulla</Button>
-          </div>
-        </div>
-      ) : app.notes ? (
-        <p className="application-notes">
-          {app.notes}{' '}
-          <Button size="s" variant="secondary" ref={opener} onClick={edit}>Modifica</Button>
-        </p>
-      ) : (
-        <Button size="s" variant="secondary" addon={<Icon d={ICON.pencil} />} ref={opener} onClick={edit}>Aggiungi una nota</Button>
-      )}
+          </Row>
+        </>
+      ) : app.notes && <Words whiteSpace="pre-wrap">{app.notes}</Words>}
+      <Row>
+        {onPrepare && (
+          // Once they answered or called for an interview it is the next thing to do: before that, a smaller button
+          <Button size={app.stage === 'reply' || app.stage === 'interview' ? 'm' : 's'} variant="secondary" addon={<Icon d={ICON.briefcase} />}
+            onClick={onPrepare}>Preparati al colloquio</Button>
+        )}
+        {!editing && (
+          <Button size="s" variant="secondary" addon={<Icon d={ICON.pencil} />} ref={opener} onClick={edit}>
+            {app.notes ? 'Modifica la nota' : 'Aggiungi una nota'}
+          </Button>
+        )}
+      </Row>
       <StatusText msg={save.msg} />
-    </div>
+    </Stack>
   );
 }

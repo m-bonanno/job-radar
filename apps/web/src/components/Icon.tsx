@@ -60,9 +60,9 @@ export const ICON = {
   exit: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 };
 
-export function Icon({ d, label, filled }: { d: string; label?: string; filled?: boolean }) {
+export function Icon({ d, label, filled, muted }: { d: string; label?: string; filled?: boolean; muted?: boolean }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"
+    <svg className={muted ? 'icon muted' : 'icon'} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden={label ? undefined : true}
       role={label ? 'img' : undefined} aria-label={label}>
       <path d={d} />

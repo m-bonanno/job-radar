@@ -7,6 +7,7 @@ import {
   anyWrong, cell, HOME_POINT_HINT, NUMBER_ROWS, numbersText, reportSent, townSourcesText, usedLine, usedMapUrl, wrongChoices, wrongLine,
 } from '../src/lib/placeReport.ts';
 import { match } from './fixtures.ts';
+import { group } from './render.ts';
 
 // «Posizione sbagliata?» on a job and Stato's «Distanze e posizioni» (lib/placeReport.ts, jobs/PlaceReport.tsx).
 // Invented places only.
@@ -62,13 +63,12 @@ describe('the report form', () => {
     assert.equal(closed('button').text(), 'Posizione sbagliata?');
     assert.equal(closed('form').length, 0);
     const $ = await render(match({ busMinutes: 14 }), true);
-    assert.equal($('legend').text(), 'Cosa non torna?');
-    assert.deepEqual($('fieldset label').map((_, l) => $(l).text()).get(), ['Il posto di lavoro', 'I km da casa', 'Il tempo per arrivarci']);
+    assert.deepEqual(group($, 'Cosa non torna?').find('label').map((_, l) => $(l).text()).get(), ['Il posto di lavoro', 'I km da casa', 'Il tempo per arrivarci']);
     assert.equal($('input[type=text]').attr('maxlength'), '200');
     assert.equal($('textarea').attr('maxlength'), '500');
     assert.ok($('button[type=submit]').is('[disabled], [aria-disabled=true]'));
     // Who sees it, and that an address typed is looked up on the map
-    assert.match($('.hint').text(), /la vede chi gestisce Job Radar.*si cerca su OpenStreetMap/);
+    assert.match($('form').text(), /la vede chi gestisce Job Radar.*si cerca su OpenStreetMap/);
   });
 });
 

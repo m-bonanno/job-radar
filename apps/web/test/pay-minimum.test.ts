@@ -6,7 +6,7 @@ import type { JobFacts } from '../../../shared/types.ts';
 import type { Match, Profile } from '../src/api.ts';
 import { filterMatches } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
-import { render } from './render.ts';
+import { part, render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -40,8 +40,8 @@ describe('pay below the minimum (#266)', () => {
     assert.doesNotMatch($('.fact-line').html()!, /--good/, 'a low pay is not green');
     const open = await card(low, profile(), true);
     assert.equal(open('.key-facts [data-variant=red]').text(), 'sotto il minimo');
-    assert.match(open('.job-facts-note.is-bad').text(), /^Paga sotto il minimo del contratto: l'annuncio offre 900 € lordi al mese/);
-    assert.match(open('.job-facts-note.is-bad').text(), /Il CCNL è il contratto nazionale/);
+    assert.match(part(open, 'Tutti i dati').text(), /Paga sotto il minimo del contratto: l'annuncio offre 900 € lordi al mese/);
+    assert.match(part(open, 'Tutti i dati').text(), /Il CCNL è il contratto nazionale/);
   });
 
   it('says nothing on pay at or above the minimum, nor on an estimate', async () => {
@@ -56,7 +56,7 @@ describe('pay below the minimum (#266)', () => {
     const $ = await card(posting('under', '1.100 € netti al mese'), profile(1300));
     assert.equal($('.fact-line [data-variant=yellow]').text(), 'sotto il tuo minimo');
     const open = await card(posting('under', '1.100 € netti al mese'), profile(1300), true);
-    assert.match(open('.job-facts-note.is-attention').text(), /netto minimo di 1\.300 € al mese: questo annuncio arriva al massimo a circa 1\.100 € netti/);
+    assert.match(part(open, 'Tutti i dati').text(), /netto minimo di 1\.300 € al mese: questo annuncio arriva al massimo a circa 1\.100 € netti/);
     // Without a minimum in the profile: nothing
     assert.equal((await card(posting('under', '1.100 € netti al mese'), profile()))('[data-variant=yellow]').length, 0);
   });

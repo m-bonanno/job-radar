@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import type { Match, Profile } from '../src/api.ts';
 import { match } from './fixtures.ts';
-import { render } from './render.ts';
+import { part, render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -19,7 +19,7 @@ const profile = {
 
 const links = async (m: Partial<Match>) => {
   const $ = await render(match(m), profile, { open: true });
-  return $('.company-links a').map((_, a) => $(a).attr('href')).get();
+  return part($, 'Azienda').find('a').map((_, a) => $(a).attr('href')).get();
 };
 
 describe('the reviews of the employer (#334)', () => {
@@ -37,7 +37,7 @@ describe('the reviews of the employer (#334)', () => {
 describe('a posting freehire took from LinkedIn (#334)', () => {
   it('names LinkedIn as its origin, and is not said to come from a site that gathers postings', async () => {
     const $ = await render(match({ source: 'freehire', via: 'linkedin' }), profile, { open: true });
-    assert.match($('.detail-source').text(), /Fonte: freehire, da LinkedIn/);
+    assert.match(part($, 'Tutti i dati').text(), /Fonte: freehire, da LinkedIn/);
     assert.doesNotMatch($.root().text(), /raccoglie annunci/);
   });
 });
