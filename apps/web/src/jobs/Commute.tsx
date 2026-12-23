@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Button, ButtonLink, Textfield } from '@viraui/react';
 import { assumedShift, isWeekend, mapsDirectionsUrl } from '../../../../shared/rules.ts';
 import { api, type BusLeg, type Itinerary, type Match, type Profile, type RouteResult, type TransitDay, type WalkLeg, type Workplace } from '../api.ts';
@@ -6,6 +6,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { useDirty } from '../lib/dirty.ts';
 import { changeText, hhmm, lineBadge, nextVehicle, onRails, prettyStop, WORKPLACE_SOURCE } from '../lib/transit.ts';
 
 interface Preset {
@@ -32,27 +33,9 @@ function presets(m: Match, profile: Profile, day: TransitDay): Preset[] {
   return list.filter((p, i) => list.findIndex((q) => q.start === p.start && q.end === p.end) === i);
 }
 
-/** "Come arrivare": bus itineraries from home to the workplace and back, loaded when opened */
-export function Commute(props: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
+/** "Come arrivare": bus itineraries from home to the workplace and back */
+export function CommutePanel(props: { m: Match; profile: Profile; onChange: (m: Match) => void }) {
   const { m, profile, onChange } = props;
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <section className="detail-box commute">
-      <h4>
-        <button type="button" className="commute-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-          <Icon d={ICON.bus} /> Come arrivare
-          {m.busMinutes !== null && <span className="detail-aside">· circa {m.busMinutes} min{m.busWalk ? ' a piedi' : ''}</span>}
-          <Icon d={ICON.chevron} />
-        </button>
-      </h4>
-      {open && <CommutePanel id={id} m={m} profile={profile} onChange={onChange} />}
-    </section>
-  );
-}
-
-function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange: (m: Match) => void }) {
-  const { id, m, profile, onChange } = props;
   // Monday-Friday uses the profile's timetable period (school or holidays)
   const weekday: TransitDay = profile.commute?.day === 'weekday-holiday' ? 'weekday-holiday' : 'weekday-school';
   const [day, setDay] = useState<TransitDay>(weekday);
@@ -99,7 +82,7 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
   const workQuery = work ? (work.address && work.source !== 'area' ? work.address : `${work.lat},${work.lon}`) : undefined;
 
   return (
-    <div className="commute-panel" id={id}>
+    <div className="commute-panel">
       <div className="commute-controls">
         <div className="field compact">
           <span>Giorno</span>
@@ -161,7 +144,9 @@ function CommutePanel(props: { id: string; m: Match; profile: Profile; onChange:
 function WorkplaceLine(props: { m: Match; workplace: Workplace | null | undefined; onChange: (m: Match) => void }) {
   const { m, workplace, onChange } = props;
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(m.workSource === 'manual' ? m.workAddress ?? '' : '');
+  const typed = m.workSource === 'manual' ? m.workAddress ?? '' : '';
+  const [text, setText] = useState(typed);
+  useDirty(`workplace:${m.profileId}:${m.jobId}`, editing && text.trim() !== typed);
   const save = useAction(5000);
   // Saved, removed or cancelled: the focus goes back to the link that opened the field
   const opener = useReturnFocus(editing);

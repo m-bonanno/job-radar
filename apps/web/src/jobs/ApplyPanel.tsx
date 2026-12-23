@@ -11,6 +11,7 @@ import { isDirty, syncLetter } from '../lib/letter.ts';
 import { letterHint } from '../lib/privacyHints.ts';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
+import type { StateChange } from './CardActions.tsx';
 
 type Kind = 'email' | 'message';
 
@@ -61,7 +62,7 @@ export function ApplyPanel(props: {
   m: Match;
   contacts: Contacts | undefined;
   letter: CoverLetter | null | undefined;
-  onChange: (m: Match) => void;
+  onChange: StateChange;
 }) {
   const { m, contacts, onChange } = props;
   // Written by this computer's AI or by the AI on the internet the profile chose: the hint says which (#168)
@@ -111,8 +112,7 @@ export function ApplyPanel(props: {
   const body = draft ? (kind === 'email' ? draft.email : draft.message) : '';
 
   return (
-    <section className="detail-box apply" aria-label="Candidatura">
-      <h4>Candidatura</h4>
+    <div className="apply">
       {(emails.length > 0 || phones.length > 0) && (
         <ul className="contacts" aria-label="Contatti nell'annuncio">
           {emails.map((e) => (
@@ -136,7 +136,7 @@ export function ApplyPanel(props: {
         </ul>
       )}
       {emails.length === 0 && phones.length === 0 && (
-        <p className="muted small">L'annuncio non riporta email o telefono: candidati dal sito con «Apri annuncio».</p>
+        <p className="muted small">L'annuncio non riporta email o telefono: candidati con «Apri sul sito».</p>
       )}
 
       {!draft ? (
@@ -212,12 +212,12 @@ export function ApplyPanel(props: {
       {(m.userState === 'new' || m.userState === 'saved') && (
         <div className="apply-sent">
           <Button variant="secondary" addon={<Icon d={ICON.check} />} disabled={sent.busy}
-            onClick={() => sent.run(async () => onChange(await api.setState(m, 'applied')))}>
+            onClick={() => sent.run(async () => onChange(await api.setState(m, 'applied'), m.userState))}>
             Ho inviato la candidatura
           </Button>
           <StatusText msg={sent.msg} />
         </div>
       )}
-    </section>
+    </div>
   );
 }

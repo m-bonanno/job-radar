@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
-import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
 import { filterMatches, hiddenOf, noAiText, sortFor, summarize } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
+import { render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
@@ -81,12 +81,7 @@ describe('a card without an AI', () => {
     notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
   } as unknown as Profile;
 
-  async function card(m: Match, noAi: boolean) {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { JobCard } = await import('../src/jobs/JobCard.tsx');
-    return load(renderToStaticMarkup(createElement(JobCard, { m, profile, onChange: async () => {}, now: t, noAi })));
-  }
+  const card = (m: Match, noAi: boolean) => render(m, profile, { now: t, noAi });
 
   it('says it has no score, never that the AI is about to evaluate it', async () => {
     const $ = await card(unscored({ jobId: 'x', firstSeenAt: at(1) }), true);

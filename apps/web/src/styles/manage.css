@@ -1,10 +1,6 @@
 /* A page in parts (Impostazioni with Stato, Profilo): its index at the left, each entry with how it is going, the chosen
    one at the right; on a phone one at a time (components/PageIndex.tsx) */
 
-/* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
-   under the header scrolls */
-:root { --pinned: calc(var(--header-h) + var(--strip-h) + 1px); }
-html[data-desktop] { --pinned: 0px; }
 .manage { display: grid; grid-template-columns: 280px minmax(0, 760px); gap: var(--s6); align-items: start; margin-top: var(--s6); }
 /* All of it within reach on a low screen: what doesn't fit scrolls inside it. 12rem: the header (two rows in the app's
    window), the strip and the margins; 4px: room for a focus ring */

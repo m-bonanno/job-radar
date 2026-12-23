@@ -1,4 +1,5 @@
-import { Button, ButtonLink } from '@viraui/react';
+import type { ReactElement } from 'react';
+import { Button, ButtonLink, IconButton, Tooltip } from '@viraui/react';
 import { api, type Match, type UserState } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
@@ -15,65 +16,84 @@ export const EXPIRED_HINT =
 /** What «Ho inviato la candidatura» does, in its tooltip */
 const APPLIED_HINT = 'Lo segui in «Candidature», e Job Radar ti ricorda di sollecitare';
 
+interface Step { to: UserState; label: string; icon: string; hint?: string }
+const PUT_BACK: readonly Step[] = [{ to: 'new', label: 'Ripristina', icon: ICON.undo, hint: 'Rimetti tra gli annunci da vedere' }];
+/** What can be done with a posting in each list, the main step first */
+const STEPS: Record<UserState, readonly Step[]> = {
+  new: [
+    { to: 'saved', label: 'Salva', icon: ICON.bookmark },
+    { to: 'hidden', label: 'Non mi interessa', icon: ICON.hide, hint: "Non lo vedrai più tra gli annunci da vedere (lo trovi nell'archivio)" },
+  ],
+  saved: [
+    { to: 'applied', label: 'Ho inviato la candidatura', icon: ICON.check, hint: APPLIED_HINT },
+    { to: 'new', label: 'Togli dai salvati', icon: ICON.undo, hint: 'Togli dai salvati e rimetti tra gli annunci da vedere' },
+  ],
+  // Rarely needed (a mistaken click): the way an application ends is «A che punto è» → «Non è andata»
+  applied: [{ to: 'new', label: 'Non era una candidatura', icon: ICON.undo, hint: "Toglila dalle candidature e rimetti l'annuncio tra quelli da vedere" }],
+  hidden: PUT_BACK,
+  expired: PUT_BACK,
+};
+
 /**
- * The actions always visible on a card, the same on every card of a state (#248): «Apri annuncio» (the way out to
- * the posting, in the same style everywhere, and the only filled button of a posting still to look at), then save and
- * not interested (or applied once saved, or put back). What comes after opening the posting is a line of its own above
- * them (FollowUp). The same words on a phone: the help texts and Telegram name them, and a voice command says what it
- * sees.
+ * What to do with a posting, the same everywhere: «Apri sul sito», the way out to its page, then its list's steps (the
+ * help texts and Telegram name these words). `form`: 'main' in the open posting, 'phone' the same with words short enough
+ * for one row; 'list' in a list with no posting beside it, quieter; 'icons' beside the open posting, where the same
+ * buttons are in words
  */
-export function CardActions({ m, onChange, onVisit }: { m: Match; onChange: StateChange; onVisit: () => void }) {
+export function CardActions({ m, onChange, onVisit, form }: {
+  m: Match; onChange: StateChange; onVisit: () => void; form: 'main' | 'phone' | 'list' | 'icons';
+}) {
   const { busy, msg, run } = useAction(4000);
   const setState = (s: UserState) => run(async () => onChange(await api.setState(m, s), m.userState));
+  const out = /^https?:/.test(m.url) && { href: m.url, target: '_blank', rel: 'noreferrer', onClick: onVisit, onAuxClick: onVisit };
+  if (form === 'icons') {
+    return (
+      <div className="card-actions">
+        {out && <Named label="Apri sul sito"><ButtonLink size="s" variant="flat" aria-label="Apri sul sito" {...out}><Icon d={ICON.external} /></ButtonLink></Named>}
+        {STEPS[m.userState].map((s) => (
+          <Named key={s.to} label={s.label}>
+            <IconButton size="s" variant="flat" aria-label={s.label} icon={<Icon d={s.icon} />} disabled={busy} onClick={() => setState(s.to)} />
+          </Named>
+        ))}
+        <StatusText msg={msg} />
+      </div>
+    );
+  }
+  const size = form === 'main' ? 'm' : 's';
+  const quiet = form === 'list';
   return (
     <div className="card-actions">
-      {/^https?:/.test(m.url) && (
-        <ButtonLink size="s" variant="secondary" className="open" addon={<Icon d={ICON.external} />} addonPosition="end" href={m.url} target="_blank" rel="noreferrer" onClick={onVisit} onAuxClick={onVisit}>
-          Apri annuncio
+      {out && (
+        <ButtonLink size={size} variant={quiet ? 'flat' : 'primary'} addon={<Icon d={ICON.external} />} aria-label="Apri sul sito" {...out}>
+          {form === 'main' ? 'Apri sul sito' : 'Sito'}
         </ButtonLink>
       )}
-      {m.userState === 'new' ? (
-        <>
-          <Button size="s" variant="flat" addon={<Icon d={ICON.bookmark} />} disabled={busy} onClick={() => setState('saved')}>
-            Salva
-          </Button>
-          <Button size="s" variant="flat" addon={<Icon d={ICON.hide} />} disabled={busy} onClick={() => setState('hidden')}
-            title="Non lo vedrai più tra gli annunci da vedere (lo trovi nell'archivio)">
-            Non mi interessa
-          </Button>
-        </>
-      ) : m.userState === 'saved' ? (
-        <>
-          <Button size="s" variant="secondary" addon={<Icon d={ICON.check} />} disabled={busy} onClick={() => setState('applied')} title={APPLIED_HINT}>
-            Ho inviato la candidatura
-          </Button>
-          <Button size="s" variant="flat" addon={<Icon d={ICON.undo} />} disabled={busy} onClick={() => setState('new')}
-            title="Togli dai salvati e rimetti tra gli annunci da vedere">
-            Togli dai salvati
-          </Button>
-        </>
-      ) : m.userState === 'applied' ? (
-        // Rarely needed (a mistaken click): the way an application ends is «A che punto è» → «Non è andata»
-        <Button size="s" variant="flat" addon={<Icon d={ICON.undo} />} disabled={busy} onClick={() => setState('new')}
-          title="Toglila dalle candidature e rimetti l'annuncio tra quelli da vedere">
-          Non era una candidatura
+      {STEPS[m.userState].map((s, i) => (
+        <Button key={s.to} size={size} variant={!quiet && i === 0 && m.userState !== 'applied' ? 'secondary' : 'flat'} addon={<Icon d={s.icon} />} disabled={busy} title={s.hint}
+          onClick={() => setState(s.to)}>
+          {s.label}
         </Button>
-      ) : (
-        <Button size="s" variant="secondary" addon={<Icon d={ICON.undo} />} disabled={busy} onClick={() => setState('new')}
-          title="Rimetti tra gli annunci da vedere">
-          Ripristina
-        </Button>
-      )}
+      ))}
       <StatusText msg={msg} />
     </div>
   );
 }
 
+/** An icon's words, on hover and keyboard focus */
+function Named({ label, children }: { label: string; children: ReactElement }) {
+  return (
+    <Tooltip>
+      <Tooltip.Trigger render={children} />
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
+  );
+}
+
 /**
- * The line over a card's buttons once the posting was opened from it (`visited`), or when its source no longer finds
+ * The line by the buttons once the posting's page was opened from here (`visited`), or when its source no longer finds
  * it (`gone`): «Hai mandato il CV? [Ho inviato la candidatura] · [Non c'è più: segna come scaduto]», as on Telegram the
- * step after opening it. It stays while «Dettagli» is open, and after a reload (lib/visits.ts). Nothing for an
- * application or a posting in the archive (followUpLine).
+ * step after opening it. It stays after a reload (lib/visits.ts). Nothing for an application or a posting in the archive
+ * (followUpLine).
  */
 export function FollowUp({ m, onChange, visited, gone }: { m: Match; onChange: StateChange; visited: boolean; gone: boolean }) {
   const { busy, msg, run } = useAction(4000);

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Textfield } from '@viraui/react';
 import { contractLines } from '../../../../shared/pay.ts';
 import { whatToBring } from '../../../../shared/interview.ts';
@@ -13,44 +13,25 @@ import { EARLY_MIN, tripAsk, whenText } from '../lib/interview.ts';
 import { hhmm } from '../lib/transit.ts';
 import { TripSection } from './Commute.tsx';
 
+/** The day and time typed for each posting's interview: they outlive its page, closed to look at another one, not a reload */
+const typedFor = new Map<string, { date: string; time: string }>();
+
 /**
- * «Preparati al colloquio» (#268), in «Dettagli» of a posting in Salvati or Candidature: when the interview is and
- * how to get there for that time, what to bring, the questions they will likely ask (written by the profile's AI,
- * kept with the job), what to ask them, and what the contract must give. Printable, and sendable to Telegram.
+ * «Preparati al colloquio» (#268), for a posting in Salvati or Candidature: when the interview is and how to get there
+ * for that time, what to bring, the questions they will likely ask (written by the profile's AI, kept with the job),
+ * what to ask them, and what the contract must give. Printable, and sendable to Telegram.
  */
 export function InterviewPanel(props: {
   m: Match; profile: Profile; interview?: InterviewPrep | null;
   /** Buses and trains on: the trip for the interview's time; else a link to the map */
   bus: boolean;
   telegram: boolean;
-  /** Opened from «Preparati al colloquio» on the card (a count: each press brings it into view again) */
-  startOpen?: number;
 }) {
-  const { m, profile, bus, telegram, startOpen } = props;
-  const [open, setOpen] = useState(Boolean(startOpen));
-  const id = useId();
-  const box = useRef<HTMLElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!startOpen) return;
-    setOpen(true);
-    box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [startOpen]);
-
   return (
-    <section className="detail-box interview" ref={box}>
-      <h4>
-        <button type="button" className="commute-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-          <Icon d={ICON.briefcase} /> Preparati al colloquio
-          <Icon d={ICON.chevron} />
-        </button>
-      </h4>
-      {open && (
-        <div className="interview-sheet" id={id} ref={sheet}>
-          <Sheet m={m} profile={profile} interview={props.interview} bus={bus} telegram={telegram} onPrint={() => printOnly(sheet.current)} />
-        </div>
-      )}
-    </section>
+    <div className="interview-sheet" ref={sheet}>
+      <Sheet {...props} onPrint={() => printOnly(sheet.current)} />
+    </div>
   );
 }
 
@@ -58,8 +39,12 @@ function Sheet(props: {
   m: Match; profile: Profile; interview?: InterviewPrep | null; bus: boolean; telegram: boolean; onPrint: () => void;
 }) {
   const { m, profile, bus, telegram, onPrint } = props;
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
+  const key = `${m.profileId}|${m.jobId}`;
+  const [{ date, time }, setTyped] = useState(() => typedFor.get(key) ?? { date: '', time: '' });
+  const type = (patch: { date?: string; time?: string }) => {
+    typedFor.set(key, { date, time, ...patch });
+    setTyped({ date, time, ...patch });
+  };
   const [prep, setPrep] = useState(props.interview ?? null);
   useEffect(() => setPrep(props.interview ?? null), [props.interview]);
   const write = useAction();
@@ -72,8 +57,8 @@ function Sheet(props: {
     <>
       <h3 className="print-only">Preparati al colloquio: {m.title}{m.company ? ` · ${m.company}` : ''}</h3>
       <div className="add-row no-print">
-        <label className="time-field">Giorno <Textfield type="date" value={date} onValueChange={setDate} /></label>
-        <label className="time-field">Ora <Textfield type="time" value={time} onValueChange={setTime} /></label>
+        <label className="time-field">Giorno <Textfield type="date" value={date} onValueChange={(v) => type({ date: v })} /></label>
+        <label className="time-field">Ora <Textfield type="time" value={time} onValueChange={(v) => type({ time: v })} /></label>
       </div>
       {when ? <p><strong>Quando:</strong> {when}</p> : <p className="hint no-print">Scrivi giorno e ora del colloquio: ti dico come arrivare in tempo.</p>}
       {place && <p><strong>Dove:</strong> {place}</p>}

@@ -30,7 +30,7 @@ export interface LeftOver {
   text: string;
   /** How it was worked out, with the assumptions and where to change them */
   detail: string;
-  /** The trip changes the picture: shown on the card too, not only in «Dettagli» */
+  /** The trip changes the picture: shown on the card too, not only in «Tutti i dati» */
   matters: boolean;
 }
 

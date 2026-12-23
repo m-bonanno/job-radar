@@ -57,7 +57,7 @@ export function languagesAsked(m: Pick<Match, 'language'> & { facts?: Match['fac
 }
 
 /**
- * The tags, in this order: how, where, the languages asked (two at most on a card, all in «Dettagli»), the language
+ * The tags, in this order: how, where, the languages asked (two at most on a card, all in «Tutti i dati»), the language
  * the posting is written in (unless it is asked already); only the ones known
  */
 export function workTags(m: Pick<Match, 'workMode' | 'country' | 'language'> & { facts?: Match['facts'] }, all = false): WorkTag[] {

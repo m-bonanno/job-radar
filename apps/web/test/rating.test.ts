@@ -282,7 +282,7 @@ describe('the stars on a card, for the keyboard and screen readers', () => {
 
   it('is a group of five radio buttons named «Ti piace?», each saying what it means', async () => {
     const $ = await render(match({}));
-    assert.equal($('fieldset legend').text(), 'Ti piace?');
+    assert.equal($(`#${$('[role=radiogroup]').attr('aria-labelledby')!.replaceAll(':', '\\:')}`).text(), 'Ti piace?');
     const radios = $('input[type="radio"]').toArray();
     assert.equal(radios.length, 5);
     assert.equal(new Set(radios.map((r) => $(r).attr('name'))).size, 1);

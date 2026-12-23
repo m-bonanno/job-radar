@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { markOpened, startVisit, touchVisit, wasOpened } from '../src/lib/visits.ts';
+import { markOpened, onOpened, startVisit, touchVisit, wasOpened } from '../src/lib/visits.ts';
 
 // "New since your last visit" (lib/visits.ts): kept in the browser's localStorage, here a map in memory
 
@@ -96,27 +96,31 @@ describe('visits', () => {
   });
 });
 
-// The postings opened from their card (#248): the card keeps «Hai mandato il CV?» after a reload
-describe('the postings opened from their card', () => {
-  it('are remembered per profile, in this browser', () => {
+// The postings whose page was opened from here (#248): «Hai mandato il CV?» stays after a reload
+describe('the postings opened from here', () => {
+  it('are remembered per profile, in this browser, and told to who draws them', () => {
+    let told = 0;
+    const stop = onOpened(() => told++);
     assert.equal(wasOpened('a', 'j1'), false);
     markOpened('a', 'j1');
-    assert.equal(wasOpened('a', 'j1'), true);
-    assert.equal(wasOpened('b', 'j1'), false);
+    assert.deepEqual([wasOpened('a', 'j1'), wasOpened('b', 'j1'), told], [true, false, 1]);
+    stop();
     markOpened('a', 'j1');
+    assert.equal(told, 1);
     assert.deepEqual(JSON.parse(store.get('job-radar:opened:a')!), ['j1'], 'once each');
+    store.set('job-radar:opened:a', '["before the reload"]');
+    assert.equal(wasOpened('a', 'before the reload'), true);
   });
 
-  it('keep only the newest 300', () => {
-    for (let i = 0; i < 301; i++) markOpened('a', `j${i}`);
-    assert.equal(wasOpened('a', 'j0'), false);
-    assert.equal(wasOpened('a', 'j1'), true);
-    assert.equal(wasOpened('a', 'j300'), true);
+  it('keep only the newest 300 after a reload', () => {
+    for (let i = 0; i < 301; i++) markOpened('b', `j${i}`);
+    const kept = JSON.parse(store.get('job-radar:opened:b')!) as string[];
+    assert.deepEqual([kept.length, kept[0], kept.at(-1)], [300, 'j1', 'j300']);
   });
 
-  it('break nothing when the storage is blocked or holds something else', () => {
+  it('stay until the page closes when the storage is blocked, and break nothing when it holds something else', () => {
     setGlobal('localStorage', { getItem: () => 'not json', setItem: () => undefined });
-    assert.equal(wasOpened('a', 'j1'), false);
+    assert.equal(wasOpened('c', 'j1'), false);
     setGlobal('localStorage', {
       getItem: () => {
         throw new Error('SecurityError');
@@ -125,7 +129,8 @@ describe('the postings opened from their card', () => {
         throw new Error('SecurityError');
       },
     });
-    assert.equal(wasOpened('a', 'j1'), false);
-    assert.doesNotThrow(() => markOpened('a', 'j1'));
+    assert.equal(wasOpened('c', 'j1'), false);
+    markOpened('c', 'j1');
+    assert.equal(wasOpened('c', 'j1'), true);
   });
 });

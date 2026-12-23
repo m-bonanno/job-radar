@@ -1,9 +1,9 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 /**
  * A readable tooltip instead of the browser's grey `title` box: shown on hover, on keyboard focus
  * and on tap (the wrapper is focusable), and read by screen readers through aria-describedby.
- * Escape hides it until the pointer or the focus leaves (WCAG 1.4.13); on a phone it sits at the bottom
+ * Escape hides it, and only it, until the pointer or the focus leaves (WCAG 1.4.13); on a phone it sits at the bottom
  * of the screen, whole, wherever the word is.
  */
 export function Tip(props: {
@@ -18,15 +18,25 @@ export function Tip(props: {
   const [dismissed, setDismissed] = useState(false);
   const shown = hovered || focused;
   useEffect(() => {
-    if (!shown) {
-      setDismissed(false);
-      return;
-    }
+    if (!shown) setDismissed(false);
+    if (!shown || dismissed) return;
+    // Before anything else hears it: the sheet the word is in closes at the next one
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDismissed(true);
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setDismissed(true);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [shown, dismissed]);
+  // What would go past the window, or past the open posting that scrolls, moves back in
+  const bubble = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const b = bubble.current;
+    if (!b || !shown) return;
+    b.style.translate = '';
+    const edge = b.closest('.reader')?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
+    b.style.translate = `${Math.min(0, edge - 8 - b.getBoundingClientRect().right)}px`;
   }, [shown]);
   return (
     <span className={`tip ${className ?? ''}`} tabIndex={tabbable ? 0 : -1} aria-describedby={id}
@@ -35,7 +45,7 @@ export function Tip(props: {
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
       {children}
       {/* Read once, as the description: not a second time as text */}
-      <span role="tooltip" id={id} aria-hidden="true" className={`tip-bubble ${align === 'end' ? 'end' : ''}`}>
+      <span role="tooltip" id={id} aria-hidden="true" ref={bubble} className={`tip-bubble ${align === 'end' ? 'end' : ''}`}>
         {title && <strong>{title}</strong>}
         {text}
       </span>

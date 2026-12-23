@@ -5,8 +5,8 @@ import { load } from 'cheerio';
 import { followUpLine, GONE_NOTE } from '../src/lib/matches.ts';
 import { match } from './fixtures.ts';
 
-// The buttons always on a card (#162, #248): the same ones on every card of a state, «Apri annuncio» in the same
-// style everywhere; once the posting was opened, a line of its own over them with «Ho inviato la candidatura», as on
+// The buttons always on a card (#162, #248): the same ones on every card of a state, «Apri sul sito» in the same
+// style on every card; once the posting was opened, a line of its own over them with «Ho inviato la candidatura», as on
 // Telegram. The same words on a phone as on a computer (no word that only shows on one, none hidden from screen readers)
 register('./tsx-loader.ts', import.meta.url);
 
@@ -34,12 +34,9 @@ describe('the buttons on a card', () => {
     assert.deepEqual(await labels({ m: match({ userState: 'hidden' }) }), ['Ripristina']);
   });
 
-  it('give «Apri annuncio» the same soft style on every card, however good the match', async () => {
-    for (const score of [92, 60, 30]) {
-      const $ = await render('CardActions', { m: match({ score }) });
-      assert.deepEqual([$('a.open').length, $('a.open').attr('data-variant')], [1, 'secondary'], String(score));
-      assert.equal($('button[data-variant=flat]').length, 2, '«Salva» and «Non mi interessa» stay quiet');
-    }
+  it('give «Apri sul sito» the same quiet style on every card, however good the match; it is the main one only in the open posting', async () => {
+    const out = async (score: number, form: string) => (await render('CardActions', { m: match({ score }), form }))('a').attr('data-variant');
+    for (const score of [92, 60, 30]) assert.deepEqual([await out(score, 'list'), await out(score, 'main'), await out(score, 'phone')], ['flat', 'primary', 'primary']);
   });
 
   it('show the words they are named by, on a phone too: nothing only for the eyes or only for screen readers', async () => {

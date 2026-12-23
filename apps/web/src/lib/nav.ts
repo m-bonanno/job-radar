@@ -4,6 +4,7 @@
 // No DOM here: tested in Node (apps/web/test).
 
 import type { ActivityLine, AiState } from '../../../../shared/activity.ts';
+import type { ArchiveBucket } from '../../../../shared/types.ts';
 import { SETUP_TITLE, type StepId } from './onboarding.ts';
 import { profileHash, profileTabFromHash } from './profileTabs.ts';
 
@@ -37,8 +38,31 @@ export const LISTS: readonly { id: JobList; label: string; hash: string }[] = [
 ];
 const listOf = (list: JobList) => LISTS.find((l) => l.id === list)!;
 export const listLabel = (list: JobList): string => listOf(list).label;
-export const listHash = (list: JobList): string => listOf(list).hash;
+/** The archive's own lists, in its address */
+const ARCHIVE_PART: Record<ArchiveBucket, string> = { hidden: 'nascosti', expired: 'scaduti', old: 'vecchi', filtered: 'esclusi' };
+/** The address of a list (with which of the archive's), and of a posting open in it ("#annunci/freehire%3Aabc", "#archivio/scaduti/…") */
+export const listHash = (list: JobList, jobId?: string | null, archive?: ArchiveBucket): string =>
+  [listOf(list).hash, list === 'archive' && archive && ARCHIVE_PART[archive], jobId && encodeURIComponent(jobId)].filter(Boolean).join('/');
 export const listFromHash = (hash: string): JobList => LISTS.find((l) => l.hash === hash.split('/')[0])?.id ?? 'inbox';
+/** Which of the archive's lists an address names, if any */
+export const archiveFromHash = (hash: string): ArchiveBucket | undefined => {
+  const [page, part] = hash.split('/');
+  return page === listHash('archive') ? (Object.keys(ARCHIVE_PART) as ArchiveBucket[]).find((b) => ARCHIVE_PART[b] === part) : undefined;
+};
+/** The address of a posting in the list it is in */
+export const postingHash = (list: Exclude<JobList, 'archive'> | ArchiveBucket, jobId: string): string =>
+  (Object.hasOwn(ARCHIVE_PART, list) ? listHash('archive', jobId, list as ArchiveBucket) : listHash(list as JobList, jobId));
+/** The posting in a list's address */
+export function jobFromHash(hash: string): string | null {
+  const [page, ...rest] = hash.split('/');
+  const jobId = rest[archiveFromHash(hash) ? 1 : 0];
+  if (!jobId || !LISTS.some((l) => l.hash === page)) return null;
+  try {
+    return decodeURIComponent(jobId);
+  } catch {
+    return null; // cut or mistyped
+  }
+}
 
 /** The subject of Impostazioni in an address ("#impostazioni/fonti"); without one, its index */
 export const subjectHash = (subject?: string): string => `${hashOf('settings')}${subject ? `/${subject}` : ''}`;
@@ -47,7 +71,8 @@ export const subjectFromHash = (hash: string): string | undefined => {
   return page === hashOf('settings') ? subject : undefined;
 };
 
-/** The page in an address, a step of its own for the browser's «Indietro»: each list, each part of Impostazioni and Profilo */
+/** The page in an address, a step of its own for the browser's «Indietro»: each list (with the posting open in it), each part of
+ * Impostazioni and Profilo */
 export const pageOf = (hash: string): string => {
   const tab = tabFromHash(hash);
   if (tab === 'profile') return profileHash(profileTabFromHash(hash));

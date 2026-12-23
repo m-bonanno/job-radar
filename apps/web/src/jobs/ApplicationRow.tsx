@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { Button, Textfield } from '@viraui/react';
-import { APP_STAGE_LABEL, APP_STAGES, daysSince, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
+import { APP_STAGE_LABEL, APP_STAGES, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
 import { api, type AppStage, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { useDirty } from '../lib/dirty.ts';
 import { plural } from '../lib/format.ts';
+import { sentAgo } from '../lib/matches.ts';
 
 /** "2026-12-01" for a date input, in local time */
 const dayValue = (iso: string) => {
@@ -15,7 +17,7 @@ const dayValue = (iso: string) => {
 };
 
 /**
- * An application on its card (Candidature): the day it was sent, where it stands, notes, and a
+ * An application in its open posting (Candidature): the day it was sent, where it stands, notes, and a
  * nudge to follow it up when it waits for an answer longer than the profile's follow-up days.
  */
 export function ApplicationRow(props: {
@@ -23,13 +25,14 @@ export function ApplicationRow(props: {
   followUpDays: number;
   onChange: (m: Match) => void;
   onFollowedUp?: (jobId: string) => void;
-  /** «Preparati al colloquio» (#268): opens it in «Dettagli» */
+  /** «Preparati al colloquio» (#268): opens that part of the posting */
   onPrepare?: () => void;
 }) {
   const { m, followUpDays, onChange, onFollowedUp, onPrepare } = props;
   const app = m.application;
-  const [notes, setNotes] = useState(app?.notes ?? '');
+  const [notes, setNotes] = useState('');
   const [editing, setEditing] = useState(false);
+  useDirty(`notes:${m.profileId}:${m.jobId}`, editing && notes !== app?.notes);
   const save = useAction(3000);
   const followed = useAction(6000);
   // The nudge's buttons go with it: the focus goes to «A che punto è», the next thing to keep up to date (#162)
@@ -43,7 +46,10 @@ export function ApplicationRow(props: {
     if (patch.notes !== undefined) setEditing(false);
     return done;
   });
-  const waited = daysSince(app.at);
+  const edit = () => {
+    setNotes(app.notes);
+    setEditing(true);
+  };
   const due = followUpDue(app, followUpDays);
   const putOff = (action: 'done' | 'later') => followed.run(async () => {
     const next = await api.followUp(m, action);
@@ -69,9 +75,7 @@ export function ApplicationRow(props: {
             {APP_STAGES.map((s) => <option key={s} value={s}>{APP_STAGE_LABEL[s]}</option>)}
           </select>
         </label>
-        <span className="muted small application-age">
-          {waited <= 0 ? 'oggi' : waited === 1 ? 'ieri' : `${waited} giorni fa`}
-        </span>
+        <span className="muted small application-age">{sentAgo(app.at)}</span>
         {onPrepare && (
           // Once they answered or called for an interview it is the next thing to do: a button, else a link
           app.stage === 'reply' || app.stage === 'interview'
@@ -107,19 +111,16 @@ export function ApplicationRow(props: {
           <div className="add-row">
             <Button variant="primary" disabled={save.busy}
               onClick={() => update({ notes }, 'Note salvate.')}>Salva le note</Button>
-            <Button variant="flat" onClick={() => {
-              setNotes(app.notes);
-              setEditing(false);
-            }}>Annulla</Button>
+            <Button variant="flat" onClick={() => setEditing(false)}>Annulla</Button>
           </div>
         </div>
       ) : app.notes ? (
         <p className="application-notes">
           {app.notes}{' '}
-          <button type="button" className="link" ref={opener} onClick={() => setEditing(true)}>modifica</button>
+          <button type="button" className="link" ref={opener} onClick={edit}>modifica</button>
         </p>
       ) : (
-        <button type="button" className="link small" ref={opener} onClick={() => setEditing(true)}>
+        <button type="button" className="link small" ref={opener} onClick={edit}>
           <Icon d={ICON.pencil} /> Aggiungi una nota
         </button>
       )}

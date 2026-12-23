@@ -1,9 +1,10 @@
-// node apps/server/demo/shot.ts <url> <out.png> <width,height> <selector> [clip|plain] [marks]
+// node apps/server/demo/shot.ts <url> <out.png> <width,height> <selector> [clip|plain] [marks] [open]
 //
 // One screenshot for scripts/screenshots.sh, through Chrome's DevTools protocol (CHROME: its path): waits
 // until <selector> is on the page, then shoots the window or, with "clip", that element wherever it is (Chrome's own
 // --screenshot comes out blank once the page has scrolled); "plain" is the window at its own size, nothing added.
 // [marks]: selectors inside the element, separated by ";", that get the numbers 1, 2, 3… of the README's legend.
+// [open]: the words of a button pressed first, for a part of the page that is closed.
 // A new browser profile each time, next to <out.png> (a sandboxed Chrome may only write in some folders), deleted
 // after.
 
@@ -11,10 +12,10 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-const [url, out, size, selector, clip, marks = ''] = process.argv.slice(2);
+const [url, out, size, selector, clip, marks = '', open = ''] = process.argv.slice(2);
 const [width, height] = (size ?? '').split(',').map(Number);
 if (!url || !out || !width || !height || !selector) {
-  console.error('Uso: node apps/server/demo/shot.ts <url> <file.png> <larghezza,altezza> <selettore> [clip|plain] [numeri]');
+  console.error('Uso: node apps/server/demo/shot.ts <url> <file.png> <larghezza,altezza> <selettore> [clip|plain] [numeri] [da aprire]');
   process.exit(1);
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -23,6 +24,8 @@ const profile = mkdtempSync(join(dirname(resolve(out)), 'chrome-'));
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', [
   '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-update',
   '--disable-background-networking', '--disable-sync', '--hide-scrollbars', '--disable-gpu', `--user-data-dir=${profile}`,
+  // A mouse, as on a computer: without one the page shows what a pointer would bring up
+  '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
   `--window-size=${width},${height}`, '--remote-debugging-port=0', 'about:blank',
 ], { stdio: 'ignore' });
 const done = (code: number) => {
@@ -89,10 +92,18 @@ try {
   // The fonts, then what the page still asks for (a posting's details): a moment to settle
   await evaluate('document.fonts.ready.then(() => true)');
   await sleep(1500);
+  if (open) {
+    await evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(open)})).click()`);
+    await sleep(500);
+  }
 
-  // The numbers, each on the left of its part's first line, in a blue the app doesn't have: not a part of it
+  // The numbers, each on the left of its part's first line, in a blue the app doesn't have: not a part of it. A part right
+  // after other words moves a little to make room
   await evaluate(`${JSON.stringify(marks.split(';').filter(Boolean))}.forEach((part, i) => {
-    const b = document.querySelector(${sel}).querySelector(part).getBoundingClientRect();
+    const el = document.querySelector(${sel}).querySelector(part);
+    const before = el.previousElementSibling?.getBoundingClientRect();
+    if (before && before.bottom > el.getBoundingClientRect().top && before.right > el.getBoundingClientRect().left - 23) el.style.marginLeft = '26px';
+    const b = el.getBoundingClientRect();
     const mark = document.body.appendChild(document.createElement('b'));
     mark.textContent = i + 1;
     mark.style.cssText = 'position: absolute; z-index: 99; width: 20px; height: 20px; border-radius: 50%; background: #0969da; '
@@ -102,10 +113,13 @@ try {
 
   const area = clip === 'clip'
     ? await evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
-        const b = document.querySelector(${sel}).getBoundingClientRect();
+        const el = document.querySelector(${sel});
+        const b = el.getBoundingClientRect();
+        // The first numbered part may be over the box (a folder's tab)
+        const top = Math.min(b.top, el.querySelector(${JSON.stringify(marks.split(';')[0] || '*')}).getBoundingClientRect().top);
         // The numbers stick out on the left; above and below, less than the gap between two cards
         const [padX, padY] = ${marks ? '[16, 8]' : '[1, 1]'};
-        return { x: b.left + scrollX - padX, y: b.top + scrollY - padY, width: b.width + 2 * padX, height: b.height + 2 * padY };
+        return { x: b.left + scrollX - padX, y: top + scrollY - padY, width: b.width + 2 * padX, height: b.bottom - top + 2 * padY };
       })()`)
     : undefined;
   // A whole window gets a thin edge: its white top would melt into a white page

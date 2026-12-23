@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
-import { load } from 'cheerio';
 import { payView } from '../../../shared/pay.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import type { Match, Profile } from '../src/api.ts';
 import { filterMatches } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
+import { render } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
 // Pay below the national agreement's minimum, and below the profile's own «Netto minimo» (#266): a red tag or an amber
-// one on the card's pay, why written out in «Dettagli», and the second order in «Più adatti prima» (JobChips.tsx,
+// one on the card's pay, why written out in «Tutti i dati», and the second order in «Più adatti prima» (JobChips.tsx,
 // lib/matches.ts, shared/pay.ts)
 
 const facts = (f: Partial<JobFacts>): JobFacts => ({
@@ -30,22 +30,20 @@ const profile = (minNetMonthly?: number) => ({
   notify: { telegram: false, minScore: 75, brief: true }, ...(minNetMonthly && { minNetMonthly }),
 }) as unknown as Profile;
 
-async function card(m: Match, p: Profile) {
-  const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { JobCard } = await import('../src/jobs/JobCard.tsx');
-  return load(renderToStaticMarkup(createElement(JobCard, { m, profile: p, onChange: async () => {}, now: Date.now(), startOpen: true })));
-}
+const card = (m: Match, p: Profile, open = false) => render(m, p, { open });
 
 describe('pay below the minimum (#266)', () => {
-  it('marks pay under the CCNL minimum in red on the card, and writes out why in «Dettagli»', async () => {
-    const $ = await card(posting('low', '900 € lordi al mese', { ccnl: 'CCNL Commercio', level: '4' }), profile());
+  it('marks pay under the CCNL minimum in red on the card, and writes out why under «Tutti i dati»', async () => {
+    const low = posting('low', '900 € lordi al mese', { ccnl: 'CCNL Commercio', level: '4' });
+    const $ = await card(low, profile());
     const tag = $('.fact-line .fact-tag.is-bad');
     assert.equal(tag.length, 1);
     assert.equal(tag.text(), 'sotto il minimo');
     assert.equal($('.fact-line .pay.is-low').length > 0, true);
-    assert.match($('.job-facts-note.is-bad').text(), /^Paga sotto il minimo del contratto: l'annuncio offre 900 € lordi al mese/);
-    assert.match($('.job-facts-note.is-bad').text(), /Il CCNL è il contratto nazionale/);
+    const open = await card(low, profile(), true);
+    assert.equal(open('.key-facts .fact-tag.is-bad').text(), 'sotto il minimo');
+    assert.match(open('.job-facts-note.is-bad').text(), /^Paga sotto il minimo del contratto: l'annuncio offre 900 € lordi al mese/);
+    assert.match(open('.job-facts-note.is-bad').text(), /Il CCNL è il contratto nazionale/);
   });
 
   it('says nothing on pay at or above the minimum, nor on an estimate', async () => {
@@ -59,7 +57,8 @@ describe('pay below the minimum (#266)', () => {
   it('marks pay under the profile\'s «Netto minimo» in amber, with the two figures', async () => {
     const $ = await card(posting('under', '1.100 € netti al mese'), profile(1300));
     assert.equal($('.fact-line .fact-tag.is-attention').text(), 'sotto il tuo minimo');
-    assert.match($('.job-facts-note.is-attention').text(), /netto minimo di 1\.300 € al mese: questo annuncio arriva al massimo a circa 1\.100 € netti/);
+    const open = await card(posting('under', '1.100 € netti al mese'), profile(1300), true);
+    assert.match(open('.job-facts-note.is-attention').text(), /netto minimo di 1\.300 € al mese: questo annuncio arriva al massimo a circa 1\.100 € netti/);
     // Without a minimum in the profile: nothing
     assert.equal((await card(posting('under', '1.100 € netti al mese'), profile()))('.fact-tag.is-attention').length, 0);
   });

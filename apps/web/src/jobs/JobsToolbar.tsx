@@ -28,7 +28,7 @@ const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
 /** The phones where the search has room for one word */
 const NARROW = '(max-width: 520px)';
 
-/** What finds, orders and narrows a list, by its title (.masthead): the search, the order, «Filtri», then the quick filters */
+/** What finds, orders and narrows a list, by its title (.masthead): the search, «Aggiungi», the order, «Filtri», then the quick filters */
 export function JobsToolbar(props: {
   view: JobList;
   query: string;
@@ -49,7 +49,7 @@ export function JobsToolbar(props: {
   quickShown?: boolean;
   onQuick: (on: QuickFilter[]) => void;
   sent: Parameters<typeof QuickFilters>[0]['sent'];
-  /** After «Filtri» («Aggiungi») */
+  /** After the search («Aggiungi») */
   children?: ReactNode;
 }) {
   const { filters: f, defaults: d, onFilters } = props;
@@ -81,6 +81,7 @@ export function JobsToolbar(props: {
             placeholder={globalThis.matchMedia?.(NARROW).matches ? 'Cerca…' : 'Titolo, azienda, luogo…'}
             value={props.query} onValueChange={props.onQuery} fullWidth />
         </div>
+        {props.children}
 
         {/* On a phone the order moves into Filtri: search, Filtri and Aggiungi share one row. Applications are in
             the order they were sent, whatever is chosen: said instead of a menu that would do nothing */}
@@ -170,7 +171,6 @@ export function JobsToolbar(props: {
             Ripristina filtri
           </button>
         </Popover>
-        {props.children}
       </div>
 
       {/* Not inside Filtri: always in view */}

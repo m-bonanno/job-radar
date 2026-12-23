@@ -40,14 +40,14 @@ export function PostingText(props: { text: string | null | undefined; excerpt: b
   };
 
   return (
-    <section ref={box} className="detail-box posting-text" aria-labelledby={`${id}-title`}>
+    <section ref={box} className="posting-part posting-text" aria-labelledby={`${id}-title`}>
       <h4 id={`${id}-title`}>Testo dell'annuncio</h4>
       {text === undefined ? (
         <p className="hint">Caricamento del testo…</p>
       ) : (
         <>
           {excerpt && (
-            <p className="hint">Qui c'è solo l'inizio: il testo completo è sulla pagina originale («Apri annuncio»).</p>
+            <p className="hint">Qui c'è solo l'inizio: il testo completo è sulla pagina originale («Apri sul sito»).</p>
           )}
           <div ref={body} id={id} className={`description ${folded ? 'is-clamped' : ''}`}>{text}</div>
           {long && (expanded || cut) && (

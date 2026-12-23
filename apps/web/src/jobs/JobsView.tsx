@@ -1,11 +1,13 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
-import { Button, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Button, Dialog, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
-import { api, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
+import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
+import { keyOf } from '../lib/lists.ts';
 import {
   arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, listHeadline, noAiText, placeOf, quickCounts, revealed,
   sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filtered, type Filters, type ListItem, type Sort,
@@ -16,14 +18,28 @@ import { HideWhy } from './RateRow.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { AddJob, AddJobButton } from './AddJob.tsx';
 import { JobsToolbar, type ToolbarFilters } from './JobsToolbar.tsx';
+import { Posting } from './Posting.tsx';
 import { startVisit, touchVisit } from '../lib/visits.ts';
 import { undoAfterChange, undoAfterRating, undoText, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
+import { hasUnsaved } from '../lib/dirty.ts';
+import { addressNeeds, chosenPosting, heldPosting, losesUnsaved, openPosting, type Drawn } from '../lib/openPosting.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useLastInputKeyboard } from '../hooks/useLastInputKeyboard.ts';
-import { listLabel, type JobList } from '../lib/nav.ts';
+import { archiveFromHash, jobFromHash, listHash, listLabel, pageOf, postingHash, type JobList } from '../lib/nav.ts';
 import type { Go } from '../lib/sections.ts';
 
+/**
+ * What the list's address remembers beside it: a posting opened as a step of its own (a narrow screen), one nobody chose
+ * (the first, the next after «Salva»)
+ */
+type Step = { posting?: boolean; auto?: boolean } | null;
+const step = () => window.history.state as Step;
+
+/**
+ * A list of postings and the open one: beside it on a wide screen, where there is always one, in a sheet over it on a
+ * narrow one. Which one is open is in the address (lib/openPosting.ts)
+ */
 export function JobsView(props: {
   profile: Profile;
   /** The list on screen, chosen in the header */
@@ -38,8 +54,8 @@ export function JobsView(props: {
   /** The postings opened in this visit: the live list keeps them while they are on screen */
   onHold: (jobIds: ReadonlySet<string>) => void;
   onChange: (m: Match) => void;
-  /** A posting opened from the start (the screenshot view's ?open=), kept in the list like one opened by hand */
-  open?: string | null;
+  /** Something being written in the open posting may not be saved: asks first, then goes on */
+  onLeave: (leave: () => void) => void;
   /**
    * Now, to the minute, the same as the header's counts: jobs leave "Da vedere" after INBOX_DAYS days and "3 h fa" moves
    * on, also on a tab left open (a tick redraws only the cards whose time text changes: JobCard)
@@ -58,7 +74,13 @@ export function JobsView(props: {
 }) {
   const { profile, matches, onChange, view, now } = props;
   const noAi = props.noAi ?? false;
-  const [archive, setArchive] = useState<ArchiveBucket>('hidden');
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  // Which of the archive's lists: the one in the address, else the last seen
+  const archiveSeen = useRef<ArchiveBucket>('hidden');
+  archiveSeen.current = archiveFromHash(window.location.hash) ?? archiveSeen.current;
+  const archive = archiveSeen.current;
+  // The open posting is beside the list
+  const wide = useBreakpoints('medium');
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ToolbarFilters>(DEFAULT_FILTERS);
   // «Punteggio» means nothing without an AI: the nearest first with a home, else the newest (another order chosen stays)
@@ -95,12 +117,13 @@ export function JobsView(props: {
   const section = useRef<HTMLElement>(null);
   // The list's title, where a lost focus lands when no card is left for it
   const heading = useRef<HTMLElement>(null);
-  const focused = useRef<{ el: HTMLElement; jobId: string } | null>(null);
+  const focused = useRef<{ el: HTMLElement; jobId: string; inPosting: boolean } | null>(null);
   const restored = useRef<string | null>(null);
-  const order = useRef<string[]>([]);
   const noteFocus = (e: FocusEvent<HTMLElement>) => {
-    const card = (e.target as HTMLElement).closest<HTMLElement>('[data-job]');
-    focused.current = card ? { el: e.target as HTMLElement, jobId: card.dataset.job! } : null;
+    const el = e.target as HTMLElement;
+    const posting = el.closest<HTMLElement>('[data-posting]')?.dataset.posting;
+    const jobId = posting ?? el.closest<HTMLElement>('[data-job]')?.dataset.job;
+    focused.current = jobId ? { el, jobId, inPosting: posting !== undefined } : null;
     restored.current = null;
   };
   const noteBlur = (e: FocusEvent<HTMLElement>) => {
@@ -124,13 +147,20 @@ export function JobsView(props: {
   const focusUndo = useRef(false);
   const undoButton = useRef<HTMLButtonElement>(null);
   const undoBack = useRef<HTMLElement | null>(null);
+  // The posting moved was the open one: «Annulla» opens it again
+  const movedOpen = useRef(false);
   const change = useCallback((m: Match, before?: UserState) => {
+    movedOpen.current = false;
     onChange(m);
     const u = undoAfterChange(m, before);
     setUndo(u);
     setUndoFailed(false);
     focusUndo.current = u !== null && keyboard.current;
   }, [onChange, keyboard]);
+  const changeOpen = useCallback((m: Match, before?: UserState) => {
+    change(m, before);
+    movedOpen.current = true;
+  }, [change]);
   // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
   const rated = useCallback((m: Match) => {
     onChange(m);
@@ -153,6 +183,11 @@ export function JobsView(props: {
     restored.current = u.m.jobId;
     try {
       onChange(await api.setState(u.m, u.to));
+      // In place of the one that took its place, unless something is being written there
+      if (movedOpen.current && at.current.wide && !hasUnsaved()) {
+        window.history.replaceState(step(), '', address(u.m.jobId));
+        redraw();
+      }
     } catch {
       // Not taken back (the connection, the server): the toast comes back to say so, and to try again
       restored.current = null;
@@ -179,7 +214,6 @@ export function JobsView(props: {
   const summary = useMemo(
     () => summarize(matches, filters.minScore, filters.hideFluff, now, noAi), [matches, filters.minScore, filters.hideFluff, now, noAi],
   );
-  const roomy = useBreakpoints('medium');
   const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
 
   // Places that appear in the current list, for the zone filter (the archive's come with its pages)
@@ -198,10 +232,14 @@ export function JobsView(props: {
   // A zone that isn't in the current view anymore no longer filters anything
   const place = inArchive ? archived.place : places.some(([p]) => p === filters.place) ? filters.place : 'all';
   const active = { ...filters, place, sort };
+  const drawn = useRef<Drawn>({ bucket: current, ids: [], open: null, held: false });
   // Postings opened in this visit stay in the list when their new score is under the filters, or when their
-  // days in "Da vedere" run out meanwhile: what is being read or written in their details doesn't vanish (a
-  // new visit starts clean). The live list holds on to them too, though the server files them in the archive.
-  const opened = useCallback(() => new Set<string>(props.open ? [props.open] : []), [props.open]);
+  // days in "Da vedere" run out meanwhile: what is being read or written there doesn't vanish (a new visit starts
+  // with the open one alone). The live list holds on to them too, though the server files them in the archive.
+  const opened = useCallback((): ReadonlySet<string> => {
+    const open = drawn.current.open ?? jobFromHash(window.location.hash);
+    return new Set(open === null ? [] : [open]);
+  }, []);
   const [kept, setKept] = useState(opened);
   useEffect(() => setKept(opened()), [since, opened]);
   const { onHold } = props;
@@ -231,7 +269,7 @@ export function JobsView(props: {
   // «Da vedere» before anything is searched or narrowed: its title and the line under it stay still while the list below
   // changes. The title counts as the header does, without what only stays because it was opened in this visit
   const whole = useMemo<Filters>(() => ({ bucket: 'inbox', query: '', since: null, ...unnarrowed(filters), noAi, now }), [filters, noAi, now]);
-  const shown = useMemo(() => filterMatches(matches, whole).list.length, [matches, whole]);
+  const toSee = useMemo(() => filterMatches(matches, whole).list.length, [matches, whole]);
   const all = useMemo(() => filterMatches(matches, { ...whole, keep: kept }), [matches, whole, kept]);
   const sentLeft = useMemo(
     () => (ownFilters && current === 'inbox' ? filterMatches(matches, { ...ownFilters, sentOnly: true }).list.length : 0), [matches, ownFilters, current],
@@ -243,22 +281,150 @@ export function JobsView(props: {
   // Anonymous postings of one publisher folded under its best one (inbox only), unless unfolded
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const items = useMemo<ListItem[]>(
-    () => (current === 'inbox' ? foldPublishers(list, unfolded) : list.map((m) => ({ m }))),
-    [list, current, unfolded],
+    () => (current === 'inbox' ? foldPublishers(list, unfolded, kept) : list.map((m) => ({ m }))),
+    [list, current, unfolded, kept],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
-  // After every drawing, with the cards' order of the one before: a lost focus goes to a posting brought back
-  // with «Annulla»; when the focused card left, to the next card still there (scored or in valutazione, past
-  // the line of the folded ones), else the one before, else the list's title
+  // The archive's jobs not loaded yet: 50 more at a time
+  const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
+  const loading = inArchive ? archived.loading : !props.loaded;
+
+  const rows = loading ? [] : [...items.map((i) => i.m), ...waiting.shown];
+  const ids = rows.map((m) => m.jobId);
+  const was: Drawn = drawn.current.bucket === current ? drawn.current : { bucket: current, ids: [], open: null, held: false };
+  const held = heldPosting(was, ids, hasUnsaved());
+  const auto = step()?.auto ?? false;
+  const chosen = chosenPosting({ hash: window.location.hash, view, wide, auto, unsaved: hasUnsaved() });
+  const shownId = loading ? null : openPosting({ wide, chosen, last: was.open, held, before: was.ids, ids });
+  // A link to a posting this list doesn't have: saved or hidden since, or further down the archive
+  const sought = !loading && !auto && chosen !== null && chosen !== shownId && chosen !== was.open ? chosen : null;
+  // The open posting as it was last drawn: one that has left the lists is still being read; the sheet slides away with it
+  const last = useRef<Match>(undefined);
+  const find = (l: readonly Match[]) => l.find((m) => m.jobId === shownId);
+  const shown = shownId === null ? undefined : find(rows) ?? find(matches) ?? find(archived.matches) ?? last.current;
+  if (shown || wide) last.current = shown;
+  const inReader = shown ?? last.current;
+  // Stars given on a card open «Perché?» in the open posting (a count, to open it again)
+  const [why, setWhy] = useState({ jobId: '', n: 0 });
+  // Opened from the list beside it: the focus goes to its title
+  const title = useRef<HTMLElement>(null);
+  const toTitle = useRef(false);
+  const at = useRef({ view, archive, wide, shownId, onLeave: props.onLeave });
+  at.current = { view, archive, wide, shownId, onLeave: props.onLeave };
+  const address = (jobId?: string | null) => listHash(at.current.view, jobId, at.current.archive);
+  // The posting of a link opens where it is now; one that is nowhere is said, over the list
+  const [gone, setGone] = useState(false);
+  useEffect(() => setGone(false), [current]);
   useEffect(() => {
-    const cards = [...(section.current?.querySelectorAll<HTMLElement>('[data-job]') ?? [])];
-    const ids = cards.map((c) => c.dataset.job!);
-    const before = order.current;
-    order.current = ids;
+    if (sought === null) return;
+    let alive = true;
+    api.match(profile.id, sought).then((m) => {
+      if (!alive) return;
+      const there = postingHash(bucket(m), sought);
+      if (there !== address(sought)) {
+        window.location.replace(there); // App opens its list
+        return;
+      }
+      last.current = m;
+      drawn.current = { bucket: current, ids, open: sought, held: true };
+      redraw();
+    }, (err) => {
+      // No answer, or a server that is starting again: asked once more with the next list
+      if (!alive || !(err instanceof ApiFailure && err.status === 404)) return;
+      setGone(true);
+      window.history.replaceState(step(), '', address());
+      redraw();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sought, props.listVersion]);
+  // The posting of a link, from further down the archive, is in no list here: its own copy changes with it
+  const { onMatch } = props;
+  useEffect(() => onMatch((m) => {
+    if (!last.current || keyOf(last.current) !== keyOf(m)) return;
+    last.current = m;
+    redraw();
+  }), [onMatch]);
+  const open = useCallback((jobId: string, stars = false) => {
+    const go = () => {
+      setGone(false);
+      if (stars) setWhy((w) => ({ jobId, n: w.n + 1 }));
+      else toTitle.current = at.current.wide;
+      // In its sheet it is a step of its own: the browser's «Indietro» closes it
+      if (at.current.wide || jobId === at.current.shownId) window.history.replaceState({ ...step(), auto: false }, '', address(jobId));
+      else window.history.pushState({ ...step(), auto: false, posting: true }, '', address(jobId));
+      redraw();
+    };
+    if (jobId === at.current.shownId) go();
+    else at.current.onLeave(go);
+  }, []);
+  // On its way back to the list, already asked about what isn't saved
+  const goingBack = useRef(false);
+  const goBack = () => {
+    goingBack.current = true;
+    window.history.back();
+  };
+  const leaveAddress = () => {
+    if (goingBack.current) return;
+    if (step()?.posting) goBack();
+    else {
+      window.history.replaceState(step(), '', address());
+      redraw();
+    }
+  };
+  useEffect(() => {
+    // Not hashchange: a posting opened by itself, then in its sheet, has the same address twice
+    const onStep = () => {
+      const { hash } = window.location;
+      const now = at.current;
+      const asked = goingBack.current;
+      goingBack.current = false;
+      if (pageOf(hash) !== listHash(now.view)) return; // another page: App's to open
+      const next = jobFromHash(hash);
+      // Folded under its publisher, or hidden by the filters: in the list all the same
+      if (next !== null) keep(next);
+      if (asked || !losesUnsaved({ next, shown: now.shownId, wide: now.wide, auto: step()?.auto ?? false, unsaved: hasUnsaved() })) {
+        redraw();
+        return;
+      }
+      // The posting stays while the page asks
+      window.history.pushState({ ...step(), posting: true }, '', address(now.shownId));
+      now.onLeave(goBack);
+    };
+    window.addEventListener('popstate', onStep);
+    return () => window.removeEventListener('popstate', onStep);
+  }, [keep]);
+  useEffect(() => {
+    if (shownId !== null) keep(shownId);
+  }, [shownId, keep]);
+  // The address follows what is open. The sheet closes when its posting leaves the list: the focus goes to the next card
+  useEffect(() => {
+    // An address of another page: App is about to open it
+    if (loading || sought !== null || pageOf(window.location.hash) !== listHash(view)) return;
+    drawn.current = { bucket: current, ids, open: shownId, held: held !== null && held === shownId };
+    const needs = addressNeeds({ wide, chosen, shown: shownId });
+    if (needs === 'follow') window.history.replaceState({ ...step(), auto: true }, '', address(shownId));
+    else if (needs === 'leave' && !goingBack.current) {
+      restored.current = nextInList(was.ids, ids, chosen!) ?? null;
+      leaveAddress();
+    } else if (window.location.hash === listHash('archive')) window.history.replaceState(step(), '', address()); // which of its lists
+  });
+  // After every drawing: the focus goes to the posting just opened; a lost one to a posting brought back with «Annulla»,
+  // and when what had it left with its posting, to the one open in its place, or to the next card still there (scored or
+  // in valutazione, past the line of the folded ones), else the one before, else the list's title
+  const mendFocus = () => {
+    if (toTitle.current && title.current) {
+      toTitle.current = false;
+      title.current.focus({ preventScroll: true });
+      // It may be far up: in a low window the posting scrolls with the page
+      title.current.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (!focusLost(document.activeElement, document.body)) return;
-    // The card's title (it opens «Dettagli», #248), else its first button
-    const target = (id: string | null | undefined) =>
-      (id ? cards[ids.indexOf(id)]?.querySelector<HTMLElement>('.card-title button, .card-actions :is(button, a)') : null) ?? null;
+    const target = (id: string | null | undefined) => (id
+      ? [...(section.current?.querySelectorAll<HTMLElement>('[data-job]') ?? [])].find((c) => c.dataset.job === id)?.querySelector<HTMLElement>('.card-title-btn')
+      : null) ?? null;
     const back = target(restored.current);
     if (back) {
       restored.current = null;
@@ -266,10 +432,11 @@ export function JobsView(props: {
       return;
     }
     const f = focused.current;
-    if (!f || ids.includes(f.jobId) || !before.includes(f.jobId)) return;
+    if (!f || ids.includes(f.jobId) || !was.ids.includes(f.jobId)) return;
     focused.current = null;
-    (target(nextInList(before, ids, f.jobId)) ?? heading.current)?.focus();
-  });
+    ((f.inPosting && wide ? title.current : null) ?? target(nextInList(was.ids, ids, f.jobId)) ?? heading.current)?.focus();
+  };
+  useEffect(mendFocus);
   // After the effect above: «Annulla» takes the focus from where the list left it, unless it went out of the list
   useEffect(() => {
     if (!focusUndo.current || !undo) return;
@@ -291,14 +458,38 @@ export function JobsView(props: {
   const row = (m: Match, before: ReactNode, after: ReactNode) => (
     <Fragment key={m.jobId}>
       {before}
-      <JobCard m={m} profile={profile} onChange={change} onRated={rated} isNew={isNew(m)} onOpen={keep} now={now}
-        onFollowedUp={holdDue} startOpen={m.jobId === props.open} noAi={noAi} />
+      <JobCard m={m} profile={profile} onChange={m.jobId === shownId ? changeOpen : change} onRated={rated} isNew={isNew(m)} onOpen={open}
+        open={m.jobId === shownId} beside={wide} now={now} noAi={noAi} />
       {after}
     </Fragment>
   );
-  // The archive's jobs not loaded yet: 50 more at a time
-  const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
-  const loading = inArchive ? archived.loading : !props.loaded;
+  // The open posting is drawn in a box of its own, moved between the page and the sheet: turning a tablet, or zooming,
+  // keeps what is being written
+  const [host] = useState(() => Object.assign(document.createElement('div'), { className: 'posting-host' }));
+  // The field that had the focus, which moving takes away
+  const writing = useRef<HTMLElement | null>(null);
+  const put = useCallback((box: HTMLElement | null) => {
+    if (!box) {
+      writing.current = host.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+      return;
+    }
+    box.append(host);
+    const field = writing.current;
+    writing.current = null;
+    // shortcut: ViraUI's sheet gives the focus to the list once it has gone, or takes it as it opens: drop the wait once it can be told
+    if (field) window.setTimeout(() => field.focus({ preventScroll: true }), 50);
+  }, [host]);
+  // Another posting is read from its top
+  useLayoutEffect(() => {
+    host.closest('.reader')?.scrollTo(0, 0);
+  }, [host, inReader?.jobId]);
+  // Esc in the open posting goes back to its card; in a field it is the field's
+  const toCard = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (e.key !== 'Escape' || e.defaultPrevented || !el.closest('.reader')) return;
+    if (el.matches('textarea, select, input:not([type=radio], [type=checkbox])')) return;
+    (section.current?.querySelector<HTMLElement>('.card-title-btn[aria-current]') ?? heading.current)?.focus();
+  };
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
     || quick.length > 0 || (sentOnly && current === 'inbox');
   // The buttons that change the filters from the text go away with what they said: the focus goes to the title
@@ -334,12 +525,12 @@ export function JobsView(props: {
   const line: ReactNode[] = [];
   if (view === 'inbox' && props.loaded && all.list.length + all.pending.length > 0) {
     // On a narrow screen the header is enough: it names the profile when there is more than one
-    if (roomy && all.list.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
+    if (wide && all.list.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
     if (summary.today > 0) line.push(arrivedText(summary.today));
     if (hiddenOf(all) > 0) {
       const { hiddenByScore, hiddenFluff, hiddenBoth } = all;
       const fluff = plural(hiddenFluff, 'poco affidabile', 'poco affidabili');
-      const show = roomy ? 'mostra anche' : 'mostra';
+      const show = wide ? 'mostra anche' : 'mostra';
       line.push(
         <>
           {hiddenByScore > 0 && (
@@ -372,12 +563,12 @@ export function JobsView(props: {
   }
 
   return (
-    <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur}>
+    <section className="jobs" aria-label={listLabel(view)} ref={section} onFocus={noteFocus} onBlur={noteBlur} onKeyDown={toCard}>
       <div className={`masthead${inArchive ? ' in-archive' : ''}`}>
         {/* «Archivio» has no numbers of its own: on a narrow screen, where the header says its name, no room taken */}
-        <div className={inArchive && !roomy ? 'sr-only' : 'masthead-text'}>
-          <Title size="5" lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
-            {props.loaded ? listHeadline(view, { shown, great: summary.great, ...counts }, !roomy) : listLabel(view)}
+        <div className={inArchive && !wide ? 'sr-only' : 'masthead-text'}>
+          <Title size={wide ? '4' : '5'} lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>
+            {props.loaded ? listHeadline(view, { shown: toSee, great: summary.great, ...counts }, !wide) : listLabel(view)}
           </Title>
           {line.length > 0 && <p className="dots muted small">{line.map((part, i) => <span key={i}>{part}</span>)}</p>}
           {view === 'inbox' && noAi && props.loaded && <NoAiNote sort={sort} manage={props.manage ?? false} go={props.go} />}
@@ -398,7 +589,10 @@ export function JobsView(props: {
       {adding && <div className="add-job-row"><AddJob profile={profile} noAi={noAi} onClose={() => setAdding(false)} onAdded={keep} /></div>}
 
       {view === 'archive' && (
-        <Segmented label="Archivio" className="sub wrap" value={archive} onChange={setArchive} options={[
+        <Segmented label="Archivio" className="sub wrap" value={archive} onChange={(list) => props.onLeave(() => {
+          window.history.replaceState(step(), '', listHash(view, null, list));
+          redraw();
+        })} options={[
           { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
           { id: 'expired', label: `Scaduti${counted(archived.counts?.expired)}` },
           { id: 'old', label: `Più vecchi di ${INBOX_DAYS} giorni${counted(archived.counts?.old)}` },
@@ -410,6 +604,7 @@ export function JobsView(props: {
           read what is put in it */}
       <p className={`dots found ${found === 0 && pending.length === 0 ? 'empty' : 'muted small'}`}>
         <span role="status">
+          {gone && 'Non trovo più l\'annuncio di questo link. '}
           {found !== null && `${found > 0 ? plural(found, 'annuncio', 'annunci') : `Nessun annuncio${pending.length > 0 ? ' già valutato' : ''}`} con questi filtri`}
         </span>
         {missed > 0 && <span><button type="button" className="link" onClick={() => showHidden(own!)}>mostra anche {plural(missed, 'nascosto', 'nascosti')}</button></span>}
@@ -437,46 +632,82 @@ export function JobsView(props: {
         </div>
       )}
 
-      {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione keeps
-          its open details */}
-      <ul className="cards" tabIndex={-1}>
-        {!loading && [
-          ...items.map(({ m, more }, i) => row(m, (
-            <>
-              {fresh > 0 && i === 0 && (
-                <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
-              )}
-              {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
-            </>
-          ), more && (
-            <li className="folded">
-              <span>
-                {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
-                {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
-              </span>
-              <Button variant="flat" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
-                Mostra
-              </Button>
-            </li>
-          ))),
-          waiting.folded > 0 && (
-            <li key="pending-fold" className="folded pending-fold">
-              <span>{plural(waiting.folded, 'annuncio', 'annunci')} in valutazione</span>
-              <Button variant="flat" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
-                {showPending ? 'Nascondi' : 'Mostra'}
-              </Button>
-            </li>
-          ),
-          ...waiting.shown.map((m) => row(m, null, null)),
-        ]}
-      </ul>
+      <div className={wide && shown ? 'panes' : undefined}>
+        <div>
+          {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione stays the same */}
+          <ul className="cards" tabIndex={-1}>
+            {!loading && [
+              ...items.map(({ m, more }, i) => row(m, (
+                <>
+                  {fresh > 0 && i === 0 && (
+                    <li className="cards-divider new" aria-hidden="true">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</li>
+                  )}
+                  {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <li className="cards-divider" aria-hidden="true">Già visti</li>}
+                </>
+              ), more && (
+                <li className="folded">
+                  <span>
+                    {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <b>{more.publisher}</b>{' '}
+                    {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
+                  </span>
+                  <Button variant="flat" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>
+                    Mostra
+                  </Button>
+                </li>
+              ))),
+              waiting.folded > 0 && (
+                <li key="pending-fold" className="folded pending-fold">
+                  <span>{plural(waiting.folded, 'annuncio', 'annunci')} in valutazione</span>
+                  <Button variant="flat" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
+                    {showPending ? 'Nascondi' : 'Mostra'}
+                  </Button>
+                </li>
+              ),
+              ...waiting.shown.map((m) => row(m, null, null)),
+            ]}
+          </ul>
 
-      {!loading && remaining > 0 && (
-        <p className="below">
-          <Button variant="secondary" disabled={archived.busy} onClick={archived.more}>
-            Mostra altri {Math.min(ARCHIVE_PAGE, remaining)} (ne restano {remaining})
-          </Button>
-        </p>
+          {!loading && remaining > 0 && (
+            <p className="below">
+              <Button variant="secondary" disabled={archived.busy} onClick={archived.more}>
+                Mostra altri {Math.min(ARCHIVE_PAGE, remaining)} (ne restano {remaining})
+              </Button>
+            </p>
+          )}
+        </div>
+        {wide && shown && <section className="reader" aria-label="Annuncio aperto" ref={put} />}
+      </div>
+      {!wide && (
+        <Dialog open={shown !== undefined} onOpenChange={(o, change) => {
+          // Esc and the clicks in «Uscire senza salvare?», over the sheet, aren't for it
+          if (change.event.target instanceof Element && change.event.target.closest('dialog')) change.cancel();
+          else if (!o) props.onLeave(leaveAddress);
+        }} onOpenChangeComplete={(o) => {
+          if (o) {
+            // The sheet takes the focus for itself: PagGiù and the space bar wouldn't scroll what it holds
+            if (document.activeElement?.matches('[role=dialog]')) title.current?.focus({ preventScroll: true });
+            return;
+          }
+          last.current = undefined;
+          redraw();
+          // shortcut: ViraUI's sheet can't be told where the focus goes when what opened it has left: drop this once it can
+          window.setTimeout(mendFocus, 50);
+        }}>
+          <Dialog.Sheet showHandle={false} maxContentWidth="none" title={(
+            <Text size="s" tone="muted">{shownId !== null && ids.includes(shownId) ? `Annuncio ${ids.indexOf(shownId) + 1} di ${ids.length}` : 'Annuncio'}</Text>
+          )}>
+            {/* The sheet's own says «Close dialog» */}
+            <div className="sheet-close">
+              <Dialog.Close render={<IconButton variant="flat" icon={<Icon d={ICON.x} />} aria-label="Chiudi l'annuncio" />} />
+            </div>
+            <div ref={put} />
+          </Dialog.Sheet>
+        </Dialog>
+      )}
+      {inReader && createPortal(
+        <Posting key={inReader.jobId} m={inReader} profile={profile} now={now} noAi={noAi} isNew={isNew(inReader)} phone={!wide}
+          why={why.jobId === inReader.jobId ? why.n : 0} titleRef={title} onChange={changeOpen} onRated={rated} onFollowedUp={holdDue} />,
+        host,
       )}
 
       {/* Always in the page, so screen readers read what is put in it (the toast itself comes and goes) */}

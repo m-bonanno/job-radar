@@ -1,7 +1,7 @@
 // What a posting asks the person to have (licences, certificates) or to be available for (shifts, weekends, nights,
 // trips), and what the profile says it has (#265). Read from the posting's words with fixed rules, like the evidence
 // the facts reader is checked against: no AI, the same answer every time, for every posting already stored.
-// Shared by the server (the score's cap, judge.ts) and the web UI (the card, «Dettagli», Profilo → «Cosa hai»).
+// Shared by the server (the score's cap, judge.ts) and the web UI (the card, the open posting, Profilo → «Cosa hai»).
 
 import type { Asked, Requirement } from './types.ts';
 
@@ -11,7 +11,7 @@ export type RequirementGroup = 'patenti' | 'attestati' | 'disponibilita';
 interface RequirementInfo {
   id: Requirement;
   group: RequirementGroup;
-  /** In «Cosa hai» and in «Dettagli»: «Patente C», «Attestato HACCP», «Lavoro nel weekend» */
+  /** In «Cosa hai» and in «Tutti i dati»: «Patente C», «Attestato HACCP», «Lavoro nel weekend» */
   label: string;
   /** Without it the job can't be done, and it takes more than a short course to get: the score is capped */
   blocking?: boolean;

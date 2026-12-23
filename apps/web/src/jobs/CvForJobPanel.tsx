@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@viraui/react';
 import type { CvForJob } from '../../../../shared/types.ts';
 import { api, type Match } from '../api.ts';
@@ -7,34 +7,44 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { printOnly } from '../components/printOnly.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { madeFor } from '../lib/cvForm.ts';
 
 /**
- * «CV per questo annuncio» (#264), in «Dettagli» of a saved posting or an application: the CV made in Profilo, its
+ * «CV per questo annuncio» (#264), in the open posting when it is saved or an application: the CV made in Profilo, its
  * experiences and their points in the order the profile's AI picked for this posting, and what moved. The AI only
  * picks an order (shared/cv.ts): nothing is added. Not saved: printed or saved as a PDF from here
  */
 export function CvForJobPanel({ m }: { m: Match }) {
-  const [open, setOpen] = useState(false);
   const [result, setResult] = useState<CvForJob>();
-  const id = useId();
   const sheet = useRef<HTMLDivElement>(null);
   const make = useAction();
+  const key = `${m.profileId}|${m.jobId}`;
+  // One that fails leaves the one made before it
+  const show = (cv: Promise<CvForJob>, before?: Promise<CvForJob>) => make.run(async () => setResult(await cv.catch((err) => {
+    if (madeFor.get(key) === cv) {
+      if (before) madeFor.set(key, before);
+      else madeFor.delete(key);
+    }
+    throw err;
+  })));
+  useEffect(() => {
+    const cv = madeFor.get(key);
+    if (cv) void show(cv);
+  }, []);
+  const prepare = () => {
+    const before = madeFor.get(key);
+    const cv = api.cvForJob(m);
+    madeFor.set(key, cv);
+    void show(cv, before);
+  };
   return (
-    <section className="detail-box interview">
-      <h4>
-        <button type="button" className="commute-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-          <Icon d={ICON.file} /> CV per questo annuncio
-          <Icon d={ICON.chevron} />
-        </button>
-      </h4>
-      {open && (
-        <div className="interview-sheet" id={id}>
+    <div className="interview-sheet">
           <p className="hint">
             L&apos;AI mette prima le esperienze e le attività che contano di più per questo annuncio. Cambia solo l&apos;ordine
             del tuo CV (Profilo → Chi sei → «Il tuo CV»): non aggiunge e non riscrive niente.
           </p>
           <div className="add-row">
-            <Button variant="secondary" disabled={make.busy} onClick={() => make.run(async () => setResult(await api.cvForJob(m)))}>
+            <Button variant="secondary" disabled={make.busy} onClick={prepare}>
               {make.busy ? "L'AI sceglie l'ordine…" : result ? 'Rifai' : 'Prepara il CV'}
             </Button>
             {result && (
@@ -51,8 +61,6 @@ export function CvForJobPanel({ m }: { m: Match }) {
               <div ref={sheet} className="cv-print"><CvPreview doc={result.doc} /></div>
             </>
           )}
-        </div>
-      )}
-    </section>
+    </div>
   );
 }

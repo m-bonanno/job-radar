@@ -23,7 +23,7 @@ describe('the tags on a card', () => {
     assert.equal(text('Tutto il mondo'), 'Tutto il mondo');
   });
 
-  it('name the languages asked, the required ones first, two on a card and all in «Dettagli»', () => {
+  it('name the languages asked, the required ones first, two on a card and all in «Tutti i dati»', () => {
     const languages: LanguageNeed[] = [
       { lang: 'de', level: 'ottimo', plus: true },
       { lang: 'en', level: 'ottimo', plus: false },

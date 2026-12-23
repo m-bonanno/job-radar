@@ -3,8 +3,9 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { bucket, filterMatches, listedWhole } from '../src/lib/matches.ts';
-import type { UserState } from '../src/api.ts';
+import type { Profile, UserState } from '../src/api.ts';
 import { filters, match } from './fixtures.ts';
+import { render } from './render.ts';
 
 // A posting that is no longer open: «Segna come scaduto», the archive's «Scaduti» (#128)
 register('./tsx-loader.ts', import.meta.url);
@@ -18,6 +19,13 @@ async function actions(props: { m: ReturnType<typeof match>; visited: boolean })
   const html = renderToStaticMarkup(createElement(Fragment, null, createElement(FollowUp, all), createElement(CardActions, all)));
   return load(html)('button').map((_, b) => load(b).text().trim()).get();
 }
+
+const profile = {
+  id: 'p', name: 'Alex', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segreteria'] }],
+  location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 20, allowedPlaces: [], allowRemote: false },
+  hours: [], shiftsOk: false, exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [],
+  notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
+} as unknown as Profile;
 
 describe('a posting marked as expired', () => {
   it('leaves «Da vedere» and «Salvati» for the archive\'s «Scaduti», however recent', () => {
@@ -40,17 +48,10 @@ describe('a posting marked as expired', () => {
     assert.deepEqual(await actions({ m: match({ userState: 'expired' }), visited: true }), ['Ripristina']);
   });
 
-  it('is always offered in Dettagli for a new or saved posting; an expired one is not sent to Telegram again', async () => {
+  it('is always offered in the open posting, new or saved; an expired one is not sent to Telegram again', async () => {
     const buttons = async (userState: UserState, telegram = { token: true, configured: true }) => {
-      const { createElement } = await import('react');
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const { CardDetails } = await import('../src/jobs/CardDetails.tsx');
-      const { TelegramContext } = await import('../src/lib/telegramReach.ts');
-      const profile = { name: 'Alex Prova', tracks: [], notify: { telegram: false, minScore: 60 } };
-      const html = renderToStaticMarkup(createElement(TelegramContext.Provider, { value: telegram }, createElement(CardDetails, {
-        id: 'd', m: match({ userState, status: 'scored', score: 80 }), profile, onChange: () => undefined,
-      } as never)));
-      return load(html)('button').map((_, b) => load(b).text().trim()).get();
+      const $ = await render(match({ userState, status: 'scored', score: 80 }), profile, { open: true, telegram });
+      return $('button').map((_, b) => $(b).text().trim()).get();
     };
     assert.ok((await buttons('new')).includes('Segna come scaduto'));
     assert.ok((await buttons('saved')).includes('Segna come scaduto'));
@@ -120,39 +121,29 @@ describe('whether the source still lists a posting (#240)', async () => {
   });
 
   it('says «Forse scaduto» under the title of a card whose source no longer finds it, and what to do over its buttons', async () => {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { JobCard } = await import('../src/jobs/JobCard.tsx');
-    const card = (m: ReturnType<typeof match>, startOpen = false) => load(renderToStaticMarkup(createElement(JobCard, {
-      m, profile: {
-        id: 'p', name: 'Alex', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segreteria'] }],
-        location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 20, allowedPlaces: [], allowRemote: false },
-        hours: [], shiftsOk: false, exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [],
-        notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
-      } as never, onChange: async () => {}, now, startOpen,
-    })));
-    const gone = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }));
+    const card = (m: ReturnType<typeof match>, open = false) => render(m, profile, { open, now });
+    const gone = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }));
     assert.equal(gone('.card-status .status-tag').text(), 'Forse scaduto');
     assert.ok(gone('.status-tag').hasClass('is-closed'));
     assert.match(gone('.card-followup').text(), /^Forse non è più aperto: aprilo per controllare/);
     assert.ok(gone('.card-followup button').map((_, b) => gone(b).text().trim()).get().some((t) => /Segna come scaduto/.test(t)));
-    // Not a second time in «Dettagli» while the line offers it
-    const open = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
-    assert.equal(open('.card-details button').filter((_, b) => /Segna come scaduto/.test(open(b).text())).length, 0);
-    // Still listed: when, in «Dettagli» (no longer small print on the card)
-    const kept = card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }), true);
+    // Not a second time under the text while the line offers it
+    const open = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
+    assert.equal(open('.posting-body button').filter((_, b) => /Segna come scaduto/.test(open(b).text())).length, 0);
+    // Still listed: when, under «Tutti i dati» (no longer small print on the card)
+    const kept = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }), true);
     assert.match(kept('.detail-source').text(), /Adzuna lo mostrava ancora 30 min fa/);
     assert.equal(kept('.card-status').length, 0);
     assert.equal(kept('.card-followup').length, 0);
-    // «Forse scaduto» doesn't hide the last day to apply: after it on the card, and in «Dettagli» always (#248)
-    const both = card(match({ userState: 'saved', applyBy: '2026-12-24', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
+    // «Forse scaduto» doesn't hide the last day to apply: after it on the card, and under «Tutti i dati» always (#248)
+    const both = await card(match({ userState: 'saved', applyBy: '2026-12-24', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
     assert.deepEqual(both('.card-status .status-tag').map((_, t) => both(t).text()).get(), ['Forse scaduto', 'Candidati entro il 24 dic']);
     assert.match(both('.job-facts-grid').text(), /Ultimo giorno per candidarti24 dicembre/);
-    const applied = card(match({ userState: 'applied', applyBy: '2026-12-10' }), true);
+    const applied = await card(match({ userState: 'applied', applyBy: '2026-12-10' }), true);
     assert.match(applied('.job-facts-grid').text(), /Ultimo giorno per candidartioggi, 10 dicembre/);
   });
 
-  it('says the last day to apply in «Dettagli», today and past ones too', async () => {
+  it('says the last day to apply under «Tutti i dati», today and past ones too', async () => {
     const { applyByText } = await import('../src/lib/expiry.ts');
     assert.equal(applyByText(match({ applyBy: '2026-12-24' }), now), '24 dicembre');
     assert.equal(applyByText(match({ applyBy: '2026-12-10' }), now), 'oggi, 10 dicembre');

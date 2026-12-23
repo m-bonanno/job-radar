@@ -6,6 +6,7 @@ import { Check } from '../components/Check.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { useDirty } from '../lib/dirty.ts';
 import { anyWrong, REPORT_HINT, reportSent, WRONG_LABEL, wrongChoices, type Wrong } from '../lib/placeReport.ts';
 
 const NONE: Wrong = { place: false, km: false, bus: false };
@@ -13,7 +14,7 @@ const NONE: Wrong = { place: false, km: false, bus: false };
 /**
  * «Posizione sbagliata?» (#110): the person says what is wrong (the workplace, the km, the time to get there) and,
  * if they know it, the right address. The report stays on this computer, for whoever manages Job Radar (Stato); the
- * address becomes the job's workplace at once, as «Scrivi l'indirizzo giusto». Opened from «Dettagli» only (the card's
+ * address becomes the job's workplace at once, as «Scrivi l'indirizzo giusto». In the open posting only (the card's
  * flag went with #248); `startOpen` shows the form from the start.
  */
 export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: boolean; onChange: (m: Match) => void }) {
@@ -22,6 +23,7 @@ export function PlaceReport(props: { m: Match; busShown: boolean; startOpen?: bo
   const [wrong, setWrong] = useState<Wrong>(NONE);
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
+  useDirty(`place:${m.profileId}:${m.jobId}`, open && (address.trim() !== '' || note.trim() !== ''));
   const send = useAction(10_000);
   const opener = useReturnFocus(open);
   const form = useRef<HTMLFormElement>(null);

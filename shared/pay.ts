@@ -184,7 +184,7 @@ const euro = (n: number) => n.toLocaleString('it-IT', {
 });
 /** 25.000, for a yearly amount shown to people who don't use "RAL 25k" */
 const roundThousands = (n: number) => euro(Math.round(n / 1000) * 1000);
-/** The yearly gross in figures, the same on the card and in «Dettagli»: an estimate rounded, the posting's own as written */
+/** The yearly gross in figures, the same at the top of the open posting and in «Tutti i dati»: an estimate rounded, the posting's own as written */
 export const yearlyText = ([lo, hi]: readonly [number, number], estimated: boolean) => range(lo, hi, estimated ? roundThousands : euro);
 function range(min: number, max: number, fmt: (n: number) => string): string {
   const a = fmt(min);
