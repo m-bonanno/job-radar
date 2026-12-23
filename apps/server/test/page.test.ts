@@ -10,12 +10,13 @@ describe('readJobPage', () => {
 
   it('refuses a page built to keep the server busy: nested without end, or with a row too long', () => {
     for (const html of ['<div>'.repeat(20_000), '<br>'.repeat(100_000)]) {
-      assert.throws(() => readJobPage(html), /too big or nested too deep/);
+      assert.throws(() => readJobPage(html), /too long to search/);
     }
   });
 
-  it('reads a page nested deeper than a browser shows, and far longer than most', () => {
-    const page = readJobPage(`${'<div>'.repeat(600)}<h1>Commesso/a</h1>${'<p>Negozio in centro.</p>'.repeat(15_000)}`);
+  it('reads a page nested deeper than a browser shows, and far bigger than most', () => {
+    const row = `<section>${'<p>Negozio in centro.</p>'.repeat(20)}</section>`;
+    const page = readJobPage(`${'<div>'.repeat(600)}<h1>Commesso/a</h1>${row.repeat(3000)}`);
     assert.equal(page.title, 'Commesso/a');
     assert.equal(page.description?.startsWith('Commesso/aNegozio in centro.'), true);
   });

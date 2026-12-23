@@ -16,10 +16,10 @@ import { type CheerioAPI, load } from 'cheerio';
 
 const MAX_REDIRECTS = 5;
 
-/** Elements and texts of a page: most have a few thousand */
-const MAX_NODES = 50_000;
 /** Elements one inside the other: a browser itself stops at 512 */
 const MAX_DEPTH = 2000;
+/** Elements side by side in one parent: a long page has a few thousand */
+const MAX_ROW = 50_000;
 
 export class BlockedUrlError extends Error {}
 
@@ -174,11 +174,14 @@ export async function readCapped(res: Response, maxBytes: number): Promise<strin
 export function loadPage(html: string): CheerioAPI {
   const $ = load(html);
   let level = $.root()[0]!.children;
-  let nodes = 0;
+  let cost = level.length ** 2;
   for (let depth = 0; level.length; depth++) {
-    nodes += level.length;
-    if (nodes > MAX_NODES || depth > MAX_DEPTH) throw new Error('page too big or nested too deep to be read');
-    level = level.flatMap((node) => ('children' in node ? node.children : []));
+    if (depth > MAX_DEPTH || cost > MAX_ROW ** 2) throw new Error('page built to take too long to search');
+    level = level.flatMap((node) => {
+      const children = 'children' in node ? node.children : [];
+      cost += children.length ** 2;
+      return children;
+    });
   }
   return $;
 }
