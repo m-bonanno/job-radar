@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef, useState, type Ref } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Accordion, Button, ButtonLink, Title } from '@viraui/react';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { DEFAULT_FOLLOW_UP_DAYS, jobMapsUrl, showDistance, usesTransit } from '../../../../shared/rules.ts';
@@ -38,7 +38,7 @@ const TASTE_ICON = 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.
 /**
  * The open posting, beside the list on a wide screen and in a sheet on a phone: what decides (score, title, who and
  * where, pay, contract, way there) and what to do; then why it got its score, its own text and the parts opened when
- * needed. The buttons stay in sight while reading: over the text on a wide screen, at the bottom of a phone's (jobs.css).
+ * needed. The buttons stay in sight while reading: at the top on a wide screen, at the bottom of a phone's (jobs.css).
  */
 export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, onChange, onRated, onFollowedUp }: {
   m: Match; profile: Profile;
@@ -128,7 +128,7 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
         <KeyFacts m={m} profile={profile} />
       </div>
       {!phone && bar}
-      <div className="posting-scroll">
+      <div className="posting-body">
         {m.userState === 'applied' && (
           <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}
             onFollowedUp={onFollowedUp} onPrepare={prepare} />
@@ -152,39 +152,33 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
         <PostingText text={description} excerpt={m.excerpt} />
 
         <Accordion multiple keepMounted value={parts} onValueChange={(v: string[]) => setParts(v)} className="posting-parts">
-          <Accordion.Item value="facts" border="all" trigger={<Part icon={ICON.file} label="Tutti i dati" />}>
+          <Part value="facts" icon={ICON.file} label="Tutti i dati">
             <PostingFacts m={m} profile={profile} now={now} />
-          </Accordion.Item>
+          </Part>
           {company && (
-            <Accordion.Item value="company" border="all" trigger={(
-              <Part icon={ICON.briefcase} label={`Azienda: ${m.employer ?? 'non indicata'}`} aside={m.trust !== null ? `affidabilità ${m.trust} su 100` : undefined} />
-            )}>
+            <Part value="company" icon={ICON.briefcase} label={`Azienda: ${m.employer ?? 'non indicata'}`}
+              aside={m.trust !== null ? `affidabilità ${m.trust} su 100` : undefined}>
               <CompanyBox m={m} />
-            </Accordion.Item>
+            </Part>
           )}
           {(bus || placed) && (
-            <Accordion.Item value="way" border="all" trigger={(
-              <Part icon={ICON.bus} label="Come arrivare" aside={bus && m.busMinutes !== null ? `circa ${m.busMinutes} min${m.busWalk ? ' a piedi' : ''}` : undefined} />
-            )}>
+            <Part value="way" icon={ICON.bus} label="Come arrivare"
+              aside={bus && m.busMinutes !== null ? `circa ${m.busMinutes} min${m.busWalk ? ' a piedi' : ''}` : undefined}>
               {/* Its trips are looked up only once open */}
               {bus && seen.current.has('way') && <CommutePanel m={m} profile={profile} onChange={onChange} />}
               {placed && <PlaceReport m={m} busShown={bus} onChange={onChange} />}
-            </Accordion.Item>
+            </Part>
           )}
           {full && m.status !== 'filtered' && (
-            <Accordion.Item value="apply" border="all" trigger={<Part icon={ICON.mail} label="Candidatura: contatti e lettera" />}>
+            <Part value="apply" icon={ICON.mail} label="Candidatura: contatti e lettera">
               <ApplyPanel m={m} contacts={full.contacts} letter={full.letter} onChange={onChange} />
-            </Accordion.Item>
+            </Part>
           )}
+          {kept && <Part value="cv" icon={ICON.user} label="CV per questo annuncio"><CvForJobPanel m={m} /></Part>}
           {kept && (
-            <Accordion.Item value="cv" border="all" trigger={<Part icon={ICON.user} label="CV per questo annuncio" />}>
-              <CvForJobPanel m={m} />
-            </Accordion.Item>
-          )}
-          {kept && (
-            <Accordion.Item value="interview" border="all" ref={interview} trigger={<Part icon={ICON.clock} label="Preparati al colloquio" />}>
+            <Part value="interview" icon={ICON.clock} label="Preparati al colloquio" box={interview}>
               <InterviewPanel m={m} profile={profile} interview={full?.interview} bus={bus && seen.current.has('interview')} telegram={telegram} />
-            </Accordion.Item>
+            </Part>
           )}
         </Accordion>
 
@@ -223,7 +217,16 @@ export function Posting({ m, profile, now, noAi, isNew, phone, why, titleRef, on
   );
 }
 
-/** The name of a part that opens, with what it holds in short */
-const Part = ({ icon, label, aside }: { icon: string; label: string; aside?: string }) => (
-  <span className="posting-part-name"><Icon d={icon} /><span>{label}{aside && <span className="detail-aside"> · {aside}</span>}</span></span>
+/** A part that opens, with what it holds in short beside its name. ViraUI's accordion makes no heading of it: here is one for screen readers */
+const Part = ({ value, icon, label, aside, box, children }: {
+  value: string; icon: string; label: string; aside?: string; box?: Ref<HTMLDivElement>; children: ReactNode;
+}) => (
+  <>
+    <h4 className="sr-only">{label}</h4>
+    <Accordion.Item value={value} border="all" ref={box} trigger={(
+      <span className="posting-part-name"><Icon d={icon} /><span>{label}{aside && <span className="detail-aside"> · {aside}</span>}</span></span>
+    )}>
+      {children}
+    </Accordion.Item>
+  </>
 );

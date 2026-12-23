@@ -103,6 +103,20 @@ describe('the small parts every page repeats (#167)', () => {
   });
 });
 
+describe('a card in the list, all of it a way to open the posting (#313)', () => {
+  it('leaves its own buttons, stars and links over that press: ViraUI\'s only from the layer of its overrides', () => {
+    assert.match(rule('.card-title-btn::after'), /position: absolute; z-index: 1; inset: 0/);
+    assert.match(css, /\n\.cards :is\([^{]*\.link, \.star[^{]*\{ position: relative; z-index: 1; \}/);
+    const theme = readFileSync(new URL('../src/styles/viraui-theme.css', import.meta.url), 'utf8');
+    assert.match(theme.slice(theme.indexOf('@layer viraui.overrides')), /\n  \.cards \.card-footer :is\(a, button\) \{ position: relative; z-index: 1; \}/);
+  });
+
+  it('hides its buttons until the pointer is on it only where there is no finger to look for them', () => {
+    assert.match(css, /@media \(hover: hover\) and \(not \(any-pointer: coarse\)\) \{[^@]*\.card-footer \{[^}]*opacity: 0;/);
+    assert.match(css, /\.panes \.card:is\(:hover, :has\(:focus-visible\)\) \.card-footer \{ opacity: 1; \}/);
+  });
+});
+
 describe('a finger on a touch screen (#248)', () => {
   const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 

@@ -98,6 +98,8 @@ export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
   const closeLatest = useRef(close);
   closeLatest.current = close;
   useEffect(() => (open ? panelOpened(panelId, () => closeLatest.current()) : undefined), [open, panelId]);
+  // The posting closed from the keyboard, or by «Indietro», with the note still in its field: saved too
+  useEffect(() => () => closeLatest.current(), []);
   const saving = useAction(4000);
   const save = () => saving.run(async () => {
     if (onState) onState(await api.setState(m, 'saved'), m.userState);

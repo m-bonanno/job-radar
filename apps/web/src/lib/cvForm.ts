@@ -1,7 +1,13 @@
 // «Il tuo CV» (#264): what the form needs apart from the components (no DOM here: tested in Node). What is hidden
 // leaves the sheet but stays in the fields; new entries get an id unlike the others; entries move up and down.
 
-import type { CvDoc, CvExperience, CvSchool } from '../../../../shared/types.ts';
+import type { CvDoc, CvExperience, CvForJob, CvSchool } from '../../../../shared/types.ts';
+
+/**
+ * «CV per questo annuncio», by profile and posting, also while the AI is at it: it outlives the posting's page, closed to
+ * look at another one. A reload forgets it, and so does «Salva il CV»: it was made from the one before
+ */
+export const madeFor = new Map<string, Promise<CvForJob>>();
 
 /** The sheet's content: hidden experiences, schools and points left out */
 export function shownCv(doc: CvDoc): CvDoc {

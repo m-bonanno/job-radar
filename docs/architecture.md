@@ -230,9 +230,11 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   where there is room (`profile/Columns.tsx`). What is rarely wanted is a `Disclosure` (`profile/Folded.tsx`), with
   `hiddenUntilFound`: the browser's own search still finds and opens it.
 - **The open posting** (#313) is drawn once, in a box that moves between the page, beside the list, and ViraUI's
-  `Dialog.Sheet` in a narrow window: turning a tablet keeps what is being written. The address says which one is open; in the
-  sheet it is a step of the browser's history, so «Indietro» closes it. What closes the sheet asks first when something isn't
-  saved: `onOpenChange` cancels a change that isn't for it, such as Esc in the question over it.
+  `Dialog.Sheet` in a narrow window: turning a tablet keeps what is being written. The address says which one is open,
+  and which of the archive's lists: one that isn't in the list there is asked to the server and opened in the list it
+  is in now. In the sheet it is a step of the browser's history, so «Indietro» closes it. What closes the sheet asks
+  first when something isn't saved: `onOpenChange` cancels a change that isn't for it, such as Esc in the question over
+  it.
 - **Not ViraUI's**, only drawn like it, because the app's own do more: selects (the phone's own picker), sliders («ogni 6
   ore» read aloud), segmented choices, dialogs, progress bars, long texts (the types of ViraUI's `Textarea`
   don't give the text typed) and the CV's colours.

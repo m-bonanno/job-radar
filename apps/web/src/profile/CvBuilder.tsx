@@ -9,7 +9,7 @@ import { printOnly } from '../components/printOnly.ts';
 import { Segmented } from '../components/Segmented.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { cvChanged, moved, newExperience, newSchool } from '../lib/cvForm.ts';
+import { cvChanged, madeFor, moved, newExperience, newSchool } from '../lib/cvForm.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { Check } from '../components/Check.tsx';
 import { Columns } from './Columns.tsx';
@@ -184,6 +184,7 @@ export function CvBuilder({ profile, onDirty }: { profile: Profile; onDirty: (di
           <Button variant="primary" disabled={save.busy || !dirty}
             onClick={() => save.run(async () => {
               const { doc } = await api.saveCvDoc(profile.id, draft);
+              madeFor.clear();
               setSaved(doc);
               setDraft(doc);
               return 'CV salvato.';

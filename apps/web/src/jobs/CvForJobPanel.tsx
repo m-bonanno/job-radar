@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@viraui/react';
 import type { CvForJob } from '../../../../shared/types.ts';
 import { api, type Match } from '../api.ts';
@@ -7,6 +7,7 @@ import { Icon, ICON } from '../components/Icon.tsx';
 import { printOnly } from '../components/printOnly.ts';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
+import { madeFor } from '../lib/cvForm.ts';
 
 /**
  * «CV per questo annuncio» (#264), in the open posting when it is saved or an application: the CV made in Profilo, its
@@ -17,6 +18,20 @@ export function CvForJobPanel({ m }: { m: Match }) {
   const [result, setResult] = useState<CvForJob>();
   const sheet = useRef<HTMLDivElement>(null);
   const make = useAction();
+  const key = `${m.profileId}|${m.jobId}`;
+  const show = (cv: Promise<CvForJob>) => make.run(async () => setResult(await cv.catch((err) => {
+    madeFor.delete(key);
+    throw err;
+  })));
+  useEffect(() => {
+    const cv = madeFor.get(key);
+    if (cv) void show(cv);
+  }, []);
+  const prepare = () => {
+    const cv = api.cvForJob(m);
+    madeFor.set(key, cv);
+    void show(cv);
+  };
   return (
     <div className="interview-sheet">
           <p className="hint">
@@ -24,7 +39,7 @@ export function CvForJobPanel({ m }: { m: Match }) {
             del tuo CV (Profilo → Chi sei → «Il tuo CV»): non aggiunge e non riscrive niente.
           </p>
           <div className="add-row">
-            <Button variant="secondary" disabled={make.busy} onClick={() => make.run(async () => setResult(await api.cvForJob(m)))}>
+            <Button variant="secondary" disabled={make.busy} onClick={prepare}>
               {make.busy ? "L'AI sceglie l'ordine…" : result ? 'Rifai' : 'Prepara il CV'}
             </Button>
             {result && (

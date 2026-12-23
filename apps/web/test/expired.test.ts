@@ -129,7 +129,7 @@ describe('whether the source still lists a posting (#240)', async () => {
     assert.ok(gone('.card-followup button').map((_, b) => gone(b).text().trim()).get().some((t) => /Segna come scaduto/.test(t)));
     // Not a second time under the text while the line offers it
     const open = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: null, missingSince: ago(600) } }), true);
-    assert.equal(open('.posting-scroll button').filter((_, b) => /Segna come scaduto/.test(open(b).text())).length, 0);
+    assert.equal(open('.posting-body button').filter((_, b) => /Segna come scaduto/.test(open(b).text())).length, 0);
     // Still listed: when, under «Tutti i dati» (no longer small print on the card)
     const kept = await card(match({ userState: 'saved', openCheck: { source: 'adzuna', listedAt: ago(30), missingSince: null } }), true);
     assert.match(kept('.detail-source').text(), /Adzuna lo mostrava ancora 30 min fa/);

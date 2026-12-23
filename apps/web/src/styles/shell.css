@@ -1,6 +1,6 @@
 /* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, the strip, what
    opens from the header (updates, the profiles, the bell, the account) */
-.app { max-width: var(--column-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
+.app { --page-end: 96px; max-width: var(--column-w); margin: 0 auto; padding: 0 var(--s5) var(--page-end); }
 /* A page with something beside it (the open posting, the index of Impostazioni and Profilo) is as wide as the header */
 .app.wide { max-width: var(--content-w); }
 /* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box

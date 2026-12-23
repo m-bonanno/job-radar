@@ -32,7 +32,7 @@ import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { focusPage, revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import {
-  formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash,
+  archiveFromHash, formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash,
   TAB_LABEL, tabFromHash, troubleOf, type JobList, type Tab,
 } from './lib/nav.ts';
 import { inboxCount, tabCounts } from './lib/matches.ts';
@@ -74,7 +74,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   // box above the jobs, and from the strip for the AI to install)
   const [guide, setGuide] = useState<{ profileId: string; step: FirstStepId }>();
   const {
-    profiles, profileId, setProfileId: switchProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
+    profiles, profileId, setProfileId: loadProfile, matches, matchesFor, seenPlaces: allPlaces, exclusions: exclusionCounts,
     languageExclusions,
     listVersion, tasteVersion, patchMatch, onMatch, hold, patchProfile, status, statusError, activity, loadStatus, live, loading, error,
     reload, notifications, readNotifications,
@@ -87,8 +87,9 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   // Another page is a step of its own for the browser's «Indietro», read from its top
   const visit = (hash: string) => {
     if (pageOf(hash) === pageOf(window.location.hash)) {
-      // The posting open in a list stays in the address (JobsView)
-      if (jobFromHash(window.location.hash) === null) window.history.replaceState(window.history.state, '', hash);
+      // The list of the archive and the posting open stay in the address (JobsView)
+      const here = window.location.hash;
+      if (jobFromHash(here) === null && !archiveFromHash(here)) window.history.replaceState(window.history.state, '', hash);
       return;
     }
     // Where this one was left, for «Indietro» (onHash): the browser looks for it before the page is drawn again
@@ -149,6 +150,12 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
       return;
     }
     setTab(t, section && (() => revealSection(section)), section && profileTabOf(section));
+  };
+  // Another profile opens the same list, not the posting that was open for this one
+  const switchProfile = (id: string) => {
+    const { hash } = window.location;
+    if (jobFromHash(hash) !== null) window.history.replaceState(window.history.state, '', listHash(listFromHash(hash), null, archiveFromHash(hash)));
+    loadProfile(id);
   };
   const setProfileId = (id: string) => {
     if (id !== profileId) whenSaved(() => switchProfile(id), ask);

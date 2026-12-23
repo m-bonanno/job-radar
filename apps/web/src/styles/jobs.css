@@ -204,7 +204,8 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-title-btn:focus-visible { outline: none; }
 .cards .card:has(.card-title-btn:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cards .card:hover .card-title-text { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
-.cards :is(.source-tag, .status-tag[title], .card-footer :is(a, button, .star), .card-followup, .rate-panel) { position: relative; z-index: 1; }
+/* ViraUI's buttons: in viraui-theme.css */
+.cards :is(.source-tag, .status-tag[title], .card-footer :is(.link, .star), .card-followup, .rate-panel) { position: relative; z-index: 1; }
 /* The open one, beside it: a ring, not a colour alone */
 .panes .card[data-open] { box-shadow: 0 0 0 2px var(--accent); }
 .cards .card-reasons { gap: var(--s1); font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); }
@@ -217,10 +218,10 @@ a.source-tag .icon { width: 12px; height: 12px; }
 
 @media (min-width: 60em) {
   /* Beside the open posting, where the same buttons are in words, they are icons, over the last two lines of the reasons
-     while the pointer or the keyboard is on the card: always there for a screen reader, always shown where nothing can
-     hover */
+     while the pointer or the keyboard is on the card: always there for a screen reader, always shown where a finger can
+     press them */
   .cards .card-footer { flex-wrap: nowrap; justify-content: space-between; min-block-size: 40px; }
-  @media (hover: hover) {
+  @media (hover: hover) and (not (any-pointer: coarse)) {
     .panes .card-last { display: grid; }
     .panes .card-last > * { grid-area: 1 / 1; }
     .panes .cards .card-footer { align-self: end; min-block-size: calc(2.9 * var(--fs-sm)); background: var(--panel); opacity: 0; }
@@ -235,27 +236,36 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .posting-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
 .posting-when .card-facts { font-size: var(--fs-md); }
 .posting .card-status { margin: 0; }
-.posting > :is(.posting-bar, .posting-scroll) { grid-column: 1 / -1; min-width: 0; }
-.posting-bar { margin: 0; padding: var(--s2) var(--s5); border-block: 1px solid var(--border); }
-.posting-scroll { display: grid; align-content: start; gap: var(--s5); padding: var(--s5); overflow-wrap: anywhere; }
-.posting-scroll > * { min-width: 0; }
+.posting > :is(.posting-bar, .posting-body) { grid-column: 1 / -1; min-width: 0; }
+.posting-bar { margin: 0; padding: var(--s2) var(--s5); border-block: 1px solid var(--border); background: inherit; }
+.posting-body { display: grid; align-content: start; gap: var(--s5); padding: var(--s5); overflow-wrap: anywhere; }
+.posting-body > * { min-width: 0; }
 .posting-part { display: grid; gap: var(--s2); max-width: 72ch; }
 .posting-part > h4 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
 .posting-part > .link { justify-self: start; }
-.posting-scroll p { margin: 0; }
+.posting-body p { margin: 0; }
 .posting-part-name { display: flex; align-items: center; gap: var(--s2); text-align: start; }
 .posting-part-name > .icon { flex: none; color: var(--muted); }
 /* «Perché?» takes the place of the stars' name, which stays for screen readers: giving them adds no row over the text */
 .posting-bar .rate-row:has(.rate-why) .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* As tall as the screen under the header, its text scrolling inside, then the page scrolls on. In a lower window it is
-   as long as it needs and scrolls with the page */
+/* Beside the list its buttons stay on top while the rest scrolls under them; «Perché?», among them, leaves it room */
+@media screen and (min-width: 60em) {
+  .posting-bar { position: sticky; top: var(--pinned); z-index: 2; }
+  .posting-bar .rate-panel { max-block-size: 35dvh; overflow-y: auto; }
+}
+/* As tall as the screen under the header, and it scrolls on its own, then the page does. In a lower window it is as long as
+   it needs and scrolls with the page. --edge: what is drawn around the card (a shadow, a ring) isn't cut */
 @media screen and (min-width: 60em) and (min-height: 560px) {
   .reader {
-    position: sticky; top: calc(var(--pinned) + var(--s4)); display: flex; flex-direction: column;
-    block-size: calc(100dvh - var(--header-h) - var(--strip-h) - 1px - 2 * var(--s4));
+    --edge: 6px; position: sticky; top: calc(var(--pinned) + var(--s4) - var(--edge)); display: flex; flex-direction: column;
+    block-size: calc(100dvh - var(--header-h) - var(--strip-h) - 1px - 2 * (var(--s4) - var(--edge)));
+    margin: calc(-1 * var(--edge)); padding: var(--edge); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--control-border) transparent;
+    /* Down to the end of the page, beside the footer: there too its buttons stay under the header, not behind it */
+    margin-block-end: calc(var(--s4) - var(--edge) - var(--s6) - var(--page-end));
   }
-  .reader .posting { flex: 1 1 0; min-block-size: 0; }
-  .posting-scroll { overflow-y: auto; }
+  .app:has(.reader) > .app-footer { block-size: 0; margin-inline-end: calc(60% + .4 * var(--s5)); }
+  .reader .posting { flex: 1 0 auto; }
+  .posting-bar { top: calc(-1 * var(--edge)); }
 }
 
 /* What the open posting's parts hold: a frame and a heading for what stands on its own */
@@ -449,7 +459,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .score-trust::before, .score-taste::before { content: '· '; color: var(--muted); }
   .cards .card-body { padding: var(--s3) var(--s4) var(--s1); }
   .posting-head { padding: var(--s3) var(--s4); }
-  .posting-scroll { padding: var(--s4); }
+  .posting-body { padding: var(--s4); }
   /* Stars big enough for a finger (#248); their name for screen readers only, so they still share the buttons' row */
   .star { width: 44px; height: 44px; }
   .cards .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -474,7 +484,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
   .posting { border: 0; border-radius: 0; box-shadow: none; }
   .sheet-close { position: absolute; inset-block-start: var(--s2); inset-inline-end: var(--s2); z-index: 3; }
   .posting-bar {
-    position: sticky; bottom: calc(-1 * var(--space-m)); z-index: 2; border-bottom: 0; background: var(--panel);
+    position: sticky; bottom: calc(-1 * var(--space-m)); z-index: 2; border-bottom: 0;
     padding: var(--s2) var(--s4) calc(var(--s2) + env(safe-area-inset-bottom, 0px));
   }
 }

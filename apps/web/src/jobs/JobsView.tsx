@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Dialog, IconButton, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
@@ -22,19 +22,17 @@ import { startVisit, touchVisit } from '../lib/visits.ts';
 import { undoAfterChange, undoAfterRating, undoText, type Undo } from '../lib/rating.ts';
 import { focusLost, nextInList } from '../lib/a11y.ts';
 import { hasUnsaved } from '../lib/dirty.ts';
-import { openPosting } from '../lib/openPosting.ts';
+import { addressNeeds, chosenPosting, heldPosting, losesUnsaved, openPosting, type Drawn } from '../lib/openPosting.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { useLastInputKeyboard } from '../hooks/useLastInputKeyboard.ts';
-import { jobFromHash, listHash, listLabel, pageOf, type JobList } from '../lib/nav.ts';
+import { archiveFromHash, jobFromHash, listHash, listLabel, pageOf, postingHash, type JobList } from '../lib/nav.ts';
 import type { Go } from '../lib/sections.ts';
-
-interface Drawn { bucket: Bucket; ids: readonly string[]; open: string | null; held: boolean }
 
 /**
  * What the list's address remembers beside it: a posting opened as a step of its own (a narrow screen), one nobody chose
- * (the first, the next after «Salva»), the archive's list
+ * (the first, the next after «Salva»)
  */
-type Step = { posting?: boolean; auto?: boolean; archive?: ArchiveBucket } | null;
+type Step = { posting?: boolean; auto?: boolean } | null;
 const step = () => window.history.state as Step;
 
 /**
@@ -75,7 +73,11 @@ export function JobsView(props: {
 }) {
   const { profile, matches, onChange, view, now } = props;
   const noAi = props.noAi ?? false;
-  const [archive, setArchive] = useState<ArchiveBucket>(() => step()?.archive ?? 'hidden');
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  // Which of the archive's lists: the one in the address, else the last seen
+  const archiveSeen = useRef<ArchiveBucket>('hidden');
+  archiveSeen.current = archiveFromHash(window.location.hash) ?? archiveSeen.current;
+  const archive = archiveSeen.current;
   // The open posting is beside the list
   const wide = useBreakpoints('medium');
   const [query, setQuery] = useState('');
@@ -182,7 +184,7 @@ export function JobsView(props: {
       onChange(await api.setState(u.m, u.to));
       // In place of the one that took its place, unless something is being written there
       if (movedOpen.current && at.current.wide && !hasUnsaved()) {
-        window.history.replaceState(step(), '', listHash(at.current.view, u.m.jobId));
+        window.history.replaceState(step(), '', address(u.m.jobId));
         redraw();
       }
     } catch {
@@ -229,7 +231,6 @@ export function JobsView(props: {
   // A zone that isn't in the current view anymore no longer filters anything
   const place = inArchive ? archived.place : places.some(([p]) => p === filters.place) ? filters.place : 'all';
   const active = { ...filters, place, sort };
-  // What the list showed when it was last drawn, and the posting open then: `held` when it had already left the list
   const drawn = useRef<Drawn>({ bucket: current, ids: [], open: null, held: false });
   // Postings opened in this visit stay in the list when their new score is under the filters, or when their
   // days in "Da vedere" run out meanwhile: what is being read or written there doesn't vanish (a new visit starts
@@ -287,16 +288,15 @@ export function JobsView(props: {
   const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
   const loading = inArchive ? archived.loading : !props.loaded;
 
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
   const rows = loading ? [] : [...items.map((i) => i.m), ...waiting.shown];
   const ids = rows.map((m) => m.jobId);
   const was: Drawn = drawn.current.bucket === current ? drawn.current : { bucket: current, ids: [], open: null, held: false };
-  const held = was.open !== null && !ids.includes(was.open) && (was.held || hasUnsaved()) ? was.open : null;
-  // shortcut: in the archive a posting past the ones loaded isn't found, the first opens instead: ask the server for it if links to it get shared
-  // A window made narrow keeps the list in sight: only what was chosen, or is being written in, becomes a sheet over it
-  const chosen = pageOf(window.location.hash) === listHash(view) && (wide || !step()?.auto || hasUnsaved())
-    ? jobFromHash(window.location.hash) : null;
+  const held = heldPosting(was, ids, hasUnsaved());
+  const auto = step()?.auto ?? false;
+  const chosen = chosenPosting({ hash: window.location.hash, view, wide, auto, unsaved: hasUnsaved() });
   const shownId = loading ? null : openPosting({ wide, chosen, last: was.open, held, before: was.ids, ids });
+  // A link to a posting this list doesn't have: saved or hidden since, or further down the archive
+  const sought = !loading && !auto && chosen !== null && chosen !== shownId && chosen !== was.open ? chosen : null;
   // The open posting as it was last drawn: one that has left the lists is still being read; the sheet slides away with it
   const last = useRef<Match>(undefined);
   const find = (l: readonly Match[]) => l.find((m) => m.jobId === shownId);
@@ -308,16 +308,43 @@ export function JobsView(props: {
   // Opened from the list beside it: the focus goes to its title
   const title = useRef<HTMLElement>(null);
   const toTitle = useRef(false);
-  const at = useRef({ view, wide, shownId, onLeave: props.onLeave });
-  at.current = { view, wide, shownId, onLeave: props.onLeave };
+  const at = useRef({ view, archive, wide, shownId, onLeave: props.onLeave });
+  at.current = { view, archive, wide, shownId, onLeave: props.onLeave };
+  const address = (jobId?: string | null) => listHash(at.current.view, jobId, at.current.archive);
+  // The posting of a link opens where it is now; one that is nowhere is said, over the list
+  const [gone, setGone] = useState(false);
+  useEffect(() => setGone(false), [current]);
+  useEffect(() => {
+    if (sought === null) return;
+    let alive = true;
+    api.match(profile.id, sought).then((m) => {
+      if (!alive) return;
+      const there = postingHash(bucket(m), sought);
+      if (there !== address(sought)) {
+        window.location.replace(there); // App opens its list
+        return;
+      }
+      last.current = m;
+      drawn.current = { bucket: current, ids, open: sought, held: true };
+      redraw();
+    }, () => {
+      if (!alive) return;
+      setGone(true);
+      window.history.replaceState(step(), '', address());
+      redraw();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sought]);
   const open = useCallback((jobId: string, stars = false) => {
     const go = () => {
-      const address = listHash(at.current.view, jobId);
+      setGone(false);
       if (stars) setWhy((w) => ({ jobId, n: w.n + 1 }));
       else toTitle.current = at.current.wide;
       // In its sheet it is a step of its own: the browser's «Indietro» closes it
-      if (at.current.wide || jobId === at.current.shownId) window.history.replaceState({ ...step(), auto: false }, '', address);
-      else window.history.pushState({ ...step(), auto: false, posting: true }, '', address);
+      if (at.current.wide || jobId === at.current.shownId) window.history.replaceState({ ...step(), auto: false }, '', address(jobId));
+      else window.history.pushState({ ...step(), auto: false, posting: true }, '', address(jobId));
       redraw();
     };
     if (jobId === at.current.shownId) go();
@@ -333,7 +360,7 @@ export function JobsView(props: {
     if (goingBack.current) return;
     if (step()?.posting) goBack();
     else {
-      window.history.replaceState(step(), '', listHash(view));
+      window.history.replaceState(step(), '', address());
       redraw();
     }
   };
@@ -348,13 +375,12 @@ export function JobsView(props: {
       const next = jobFromHash(hash);
       // Folded under its publisher, or hidden by the filters: in the list all the same
       if (next !== null) keep(next);
-      const same = next === now.shownId && (now.wide || !step()?.auto);
-      if (asked || !hasUnsaved() || same || (now.wide && next === null)) {
+      if (asked || !losesUnsaved({ next, shown: now.shownId, wide: now.wide, auto: step()?.auto ?? false, unsaved: hasUnsaved() })) {
         redraw();
         return;
       }
-      // «Indietro» over something not saved yet: the posting stays while the page asks
-      window.history.pushState({ ...step(), posting: true }, '', listHash(now.view, now.shownId));
+      // The posting stays while the page asks
+      window.history.pushState({ ...step(), posting: true }, '', address(now.shownId));
       now.onLeave(goBack);
     };
     window.addEventListener('popstate', onStep);
@@ -365,11 +391,13 @@ export function JobsView(props: {
   }, [shownId, keep]);
   // The address follows what is open. The sheet closes when its posting leaves the list: the focus goes to the next card
   useEffect(() => {
-    if (loading) return;
+    // An address of another page: App is about to open it
+    if (loading || sought !== null || pageOf(window.location.hash) !== listHash(view)) return;
     drawn.current = { bucket: current, ids, open: shownId, held: held !== null && held === shownId };
-    if (wide && shownId !== chosen) window.history.replaceState({ ...step(), auto: true }, '', listHash(view, shownId));
-    else if (!wide && chosen !== null && shownId === null && !goingBack.current) {
-      restored.current = nextInList(was.ids, ids, chosen) ?? null;
+    const needs = addressNeeds({ wide, chosen, shown: shownId });
+    if (needs === 'follow') window.history.replaceState({ ...step(), auto: true }, '', address(shownId));
+    else if (needs === 'leave' && !goingBack.current) {
+      restored.current = nextInList(was.ids, ids, chosen!) ?? null;
       leaveAddress();
     }
   });
@@ -380,7 +408,7 @@ export function JobsView(props: {
     if (toTitle.current && title.current) {
       toTitle.current = false;
       title.current.focus({ preventScroll: true });
-      // In a low window the posting scrolls with the page, and may be far up
+      // It may be far up: in a low window the posting scrolls with the page
       title.current.scrollIntoView({ block: 'nearest' });
       return;
     }
@@ -429,12 +457,28 @@ export function JobsView(props: {
   // The open posting is drawn in a box of its own, moved between the page and the sheet: turning a tablet, or zooming,
   // keeps what is being written
   const [host] = useState(() => Object.assign(document.createElement('div'), { className: 'posting-host' }));
-  const put = useCallback((box: HTMLElement | null) => box?.append(host), [host]);
-  // Esc in the open posting goes back to its card; in a field, or on a tooltip, it is theirs
+  // The field that had the focus, which moving takes away
+  const writing = useRef<HTMLElement | null>(null);
+  const put = useCallback((box: HTMLElement | null) => {
+    if (!box) {
+      writing.current = host.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+      return;
+    }
+    box.append(host);
+    const field = writing.current;
+    writing.current = null;
+    // shortcut: ViraUI's sheet gives the focus to the list once it has gone, or takes it as it opens: drop the wait once it can be told
+    if (field) window.setTimeout(() => field.focus({ preventScroll: true }), 50);
+  }, [host]);
+  // Another posting is read from its top
+  useLayoutEffect(() => {
+    host.closest('.reader')?.scrollTo(0, 0);
+  }, [host, inReader?.jobId]);
+  // Esc in the open posting goes back to its card; in a field it is the field's
   const toCard = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
     if (e.key !== 'Escape' || e.defaultPrevented || !el.closest('.reader')) return;
-    if (el.closest('.tip') || el.matches('textarea, select, input:not([type=radio], [type=checkbox])')) return;
+    if (el.matches('textarea, select, input:not([type=radio], [type=checkbox])')) return;
     (section.current?.querySelector<HTMLElement>('.card-title-btn[aria-current]') ?? heading.current)?.focus();
   };
   const narrowed = query.trim() !== '' || active.track !== 'all' || active.place !== 'all' || active.maxKm > 0 || filtersWork(active)
@@ -537,8 +581,8 @@ export function JobsView(props: {
 
       {view === 'archive' && (
         <Segmented label="Archivio" className="sub wrap" value={archive} onChange={(list) => props.onLeave(() => {
-          setArchive(list);
-          window.history.replaceState({ ...step(), archive: list }, '', listHash(view));
+          window.history.replaceState(step(), '', listHash(view, null, list));
+          redraw();
         })} options={[
           { id: 'hidden', label: `Nascosti da te${counted(archived.counts?.hidden)}` },
           { id: 'expired', label: `Scaduti${counted(archived.counts?.expired)}` },
@@ -551,6 +595,7 @@ export function JobsView(props: {
           read what is put in it */}
       <p className={`dots found ${found === 0 && pending.length === 0 ? 'empty' : 'muted small'}`}>
         <span role="status">
+          {gone && 'Non trovo più l\'annuncio di questo link. '}
           {found !== null && `${found > 0 ? plural(found, 'annuncio', 'annunci') : `Nessun annuncio${pending.length > 0 ? ' già valutato' : ''}`} con questi filtri`}
         </span>
         {missed > 0 && <span><button type="button" className="link" onClick={() => showHidden(own!)}>mostra anche {plural(missed, 'nascosto', 'nascosti')}</button></span>}

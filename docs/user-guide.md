@@ -184,8 +184,9 @@ minimo» and the doubtful postings stay as they are.
 right, the first one already open. A press anywhere on a card opens it, and each of the two scrolls on its own. Save it,
 hide it or say you applied, and the next one opens by itself. On a phone, or in a narrow window, it opens in a sheet over
 the list: «×», the browser's «Indietro» or a drag down closes it, and the list is where you left it. Each posting has an
-address of its own, so a reload or a bookmark opens it again. From the keyboard, Enter on a card's title goes to the
-posting and Esc back to its card.
+address of its own, so a reload or a bookmark opens it again, in the list it is in now if you have saved or hidden it
+since («Non trovo più l'annuncio di questo link» when it is gone). From the keyboard, Enter on a card's title goes to the
+posting, where «PagGiù» and the space bar scroll it, and Esc back to its card.
 
 **When nothing is left to see**, the page says so in one sentence with what is hidden («Nessun annuncio adatto per ora:
 12 hanno un punteggio più basso e 2 sembrano poco affidabili.») and when the next search runs, with «Mostrali».
@@ -236,7 +237,7 @@ card (always on a touch screen), in a narrow window they are written out.
 
 **The open posting** (#313) has the rest, what decides first: the score, the whole title, who hires and where, then
 side by side the pay and the contract with its hours («L'annuncio non lo dice» when it doesn't), and the way from
-home. Under them the buttons and the stars, which stay in sight while you read (on a phone the buttons are at the
+home. Under them the buttons and the stars, which stay on top while you read (on a phone the buttons are at the
 bottom of the screen and the stars after the reasons). Then «Perché 82 su 100», with all the reasons and what to watch
 out for, and «Testo dell'annuncio», the posting's own words. The rest opens when you need it:
 
@@ -414,8 +415,10 @@ the usual contract's would be another job's. Without any AI the page has everyth
 the sheet alone; «Manda su Telegram» sends it to the profile's chat (where its alerts go).
 
 Leaving a section, opening another posting or switching profile with something not saved yet (the profile, a letter, an
-application's notes, a wrong place being reported, an address or the interview's time) asks in a small window of the page:
-«Sì, esci senza salvare» or «Resta».
+application's notes, a wrong place being reported or an address) asks in a small window of the page: «Sì, esci senza
+salvare» or «Resta». The interview's day and time and the CV made for a posting are kept while Job Radar is open, so
+another posting can be looked at meanwhile; a reload of the page forgets them, and «Salva il CV» in Profilo the CVs made
+from the one before. A note with your stars saves itself.
 
 **Postings found elsewhere** («Aggiungi», by the search): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
