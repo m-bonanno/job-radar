@@ -4,8 +4,8 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import type { FunctionComponent } from 'react';
 import {
-  hashOf, isManage, listFromHash, listHash, LISTS, stripTarget, stripTargetName, subjectFromHash, subjectHash, tabFromHash, troubleOf,
-  type Trouble,
+  hashOf, isManage, jobFromHash, listFromHash, listHash, LISTS, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash,
+  tabFromHash, troubleOf, type Trouble,
 } from '../src/lib/nav.ts';
 import { settingsIndex } from '../src/lib/sections.ts';
 import type { NavCounts, NavPage } from '../src/components/SectionNav.tsx';
@@ -47,6 +47,19 @@ describe('pages and addresses', () => {
     }
     assert.equal(listFromHash(''), 'inbox');
     assert.equal(listFromHash('#profilo'), 'inbox');
+  });
+
+  it('keeps the open posting in the address of its list, whatever its id is made of (#313)', () => {
+    const id = 'manual:https://example.com/a/b?x=1#c';
+    for (const { id: list, hash } of LISTS) {
+      const address = listHash(list, id);
+      assert.equal(listFromHash(address), list);
+      assert.equal(jobFromHash(address), id);
+      assert.equal(pageOf(address), hash, 'one page: another posting is not a step out of it');
+    }
+    assert.equal(jobFromHash('#annunci'), null);
+    assert.equal(jobFromHash('#profilo/dove'), null);
+    assert.equal(jobFromHash('#annunci/%E0%A4%A'), null, 'cut or mistyped');
   });
 
   it('gives each subject of Impostazioni an address of its own, none to its index (#305)', () => {

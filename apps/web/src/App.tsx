@@ -1,5 +1,6 @@
 import { attributionOf } from '../../../shared/sources.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
@@ -31,8 +32,8 @@ import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { focusPage, revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import {
-  formOf, hashOf, isManage, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash, TAB_LABEL,
-  tabFromHash, troubleOf, type JobList, type Tab,
+  formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, stripTarget, stripTargetName, subjectFromHash, subjectHash,
+  TAB_LABEL, tabFromHash, troubleOf, type JobList, type Tab,
 } from './lib/nav.ts';
 import { inboxCount, tabCounts } from './lib/matches.ts';
 import { settingsIndex, type SectionId } from './lib/sections.ts';
@@ -86,11 +87,12 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   // Another page is a step of its own for the browser's «Indietro», read from its top
   const visit = (hash: string) => {
     if (pageOf(hash) === pageOf(window.location.hash)) {
-      window.history.replaceState(null, '', hash);
+      // The posting open in a list stays in the address (JobsView)
+      if (jobFromHash(window.location.hash) === null) window.history.replaceState(window.history.state, '', hash);
       return;
     }
     // Where this one was left, for «Indietro» (onHash): the browser looks for it before the page is drawn again
-    window.history.replaceState({ top: pageScroller().scrollTop }, '');
+    window.history.replaceState({ ...window.history.state, top: pageScroller().scrollTop }, '');
     window.history.pushState(null, '', hash);
     pageScroller().scrollTo(0, 0);
   };
@@ -151,14 +153,12 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
   const setProfileId = (id: string) => {
     if (id !== profileId) whenSaved(() => switchProfile(id), ask);
   };
-  // The page on screen, for «Indietro» and an address typed by hand (the listener below is added once)
-  const here = useRef('');
+  // «Indietro», and an address typed by hand
   useEffect(() => {
-    here.current = window.location.hash;
-  });
-  useEffect(() => {
-    const onHash = () => {
+    const onHash = (e: HashChangeEvent) => {
       const { hash } = window.location;
+      const left = new URL(e.oldURL).hash;
+      const moved = pageOf(hash) !== pageOf(left);
       const show = () => {
         setCreating(false);
         setTabState(tabFromHash(hash));
@@ -166,15 +166,14 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
         setSubject(subjectFromHash(hash));
         setProfileTab(profileTabFromHash(hash));
         const { top } = (window.history.state ?? {}) as { top?: number };
-        if (top !== undefined) requestAnimationFrame(() => pageScroller().scrollTo(0, top));
+        if (moved && top !== undefined) requestAnimationFrame(() => pageScroller().scrollTo(0, top));
       };
-      const was = here.current;
-      if (!hasUnsaved() || formOf(hash) === formOf(was)) {
+      if (!hasUnsaved() || formOf(hash) === formOf(left)) {
         show();
         return;
       }
       // Edits not saved yet: this page stays while it asks
-      window.history.pushState(null, '', was);
+      window.history.pushState(null, '', left);
       whenSaved(() => {
         show();
         window.history.back();
@@ -349,7 +348,7 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
 
       {/* What scrolls: the page as a whole in a browser, only this box in the desktop app's window (shell.css) */}
       <div className="scroller">
-      <div className={`app${(isManage(tab) || (tab === 'profile' && (profile || !profiles))) && !creating ? ' wide' : ''}`}>
+      <div className={`app${(isManage(tab) || onList || (tab === 'profile' && (profile || !profiles))) && !creating ? ' wide' : ''}`}>
 
       {error ? (
         <div className="banner" role="alert">
@@ -404,9 +403,9 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
               <GettingStarted steps={setupSteps} go={go} hidden={stepsHidden} onHide={setStepsHidden}
                 onGuide={openGuide} />
             )}
-            <JobsView key={profile.id} profile={profile} view={list} matches={matches} loaded={matchesFor === profile.id} open={SHOT.open}
-              listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} now={now} activity={activity} manage={manage} go={go}
-              noAi={noAi} />
+            <JobsView key={profile.id} profile={profile} view={list} matches={matches} loaded={matchesFor === profile.id}
+              listVersion={listVersion} onMatch={onMatch} onHold={hold} onChange={patchMatch} onLeave={(leave) => whenSaved(leave, ask)}
+              now={now} activity={activity} manage={manage} go={go} noAi={noAi} />
           </>
         ) : tab === 'profile' ? (
           <ProfilePage key={profile.id} profile={profile} telegramConfigured={status?.telegram.configured ?? false}
@@ -420,11 +419,13 @@ export function App({ person = null, thisComputer = true, onPerson, onSignOut }:
             }} />
         ) : null}
       </main>
-      {leaving && (
+      {leaving && createPortal(
         <ConfirmDialog {...LEAVE} onCancel={() => setLeaving(null)} onConfirm={() => {
           setLeaving(null);
           leaving();
-        }} />
+        }} />,
+        // Out of the page's own box, hidden from screen readers while a posting's sheet is over it
+        document.body,
       )}
       </OpenStatoContext.Provider>
       </TelegramContext.Provider>

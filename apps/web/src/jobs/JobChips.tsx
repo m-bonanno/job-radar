@@ -1,9 +1,11 @@
 import { CONTRACT_LABEL, LANGUAGE_NAME, levelName, normalizeLevel, underMinNet, WORK_MODE_LABEL, yearlyText } from '../../../../shared/pay.ts';
-import type { Match } from '../api.ts';
+import { Stack, Text } from '@viraui/react';
+import type { Match, Profile } from '../api.ts';
 import { Tip } from '../components/Tip.tsx';
 import { payNote } from '../lib/format.ts';
-import type { LeftOver } from '../lib/tripCost.ts';
+import { leftOver, type LeftOver } from '../lib/tripCost.ts';
 import { languagesAsked } from '../lib/workTags.ts';
+import { wayThere } from './WhoWhere.tsx';
 
 interface Fact {
   key: string;
@@ -15,7 +17,7 @@ interface Fact {
   tag?: string;
   /** The tag's tone: red for pay below the national minimum (#266), amber for pay below the profile's own */
   tagTone?: 'bad' | 'attention';
-  /** The words on the card, when they differ from the value in «Dettagli» */
+  /** The words on the card and at the top of the open posting, when they differ from the value in «Tutti i dati» */
   short?: string;
 }
 
@@ -98,24 +100,22 @@ function factsOf(m: Match, minNet?: number): Fact[] {
   return facts;
 }
 
-/**
- * What a card shows in one line: pay (or the take-home estimate), contract, hours. The experience asked, like every
- * other fact, is in «Dettagli» (#248)
- */
+/** What decides, on the card and at the top of the open posting: the pay, contract, hours; the rest is in «Tutti i dati» (#248) */
 const CARD_FACTS = new Set(['pay', 'net', 'contract', 'hours']);
 
 /**
  * The pay on a card: the take-home estimate when there is one (#161), in the gross pay's colour (green when the
  * posting states it), then the yearly gross, each with its own explanation in its tooltip (#196). In plain words
  * and marked as an estimate once (#248): «circa 1.420 € netti al mese · 24.000 € lordi l'anno stima» («circa» because
- * the net is always worked out here; «stima» when the gross is too, from the national agreement), not «RAL ~24.000 €»
+ * the net is always worked out here; «stima» when the gross is too, from the national agreement), not «RAL ~24.000 €».
+ * `netOnly`: on the card, where the yearly gross is one click away
  */
-function cardFacts(facts: Fact[], view: Match['pay']): Fact[] {
+function cardFacts(facts: Fact[], view: Match['pay'], netOnly = false): Fact[] {
   const pay = facts.find((f) => f.key === 'pay');
   const net = facts.find((f) => f.key === 'net');
   if (!pay || !net || !view?.netMonthly) return facts;
   const gross = `Lordo: ${pay.value}${pay.tag ? ` (${pay.tag})` : ''}.`;
-  const yearly: Fact | null = view.ral && {
+  const yearly: Fact | null = netOnly ? null : view.ral && {
     ...pay, key: 'ral', className: `ral ${pay.className ?? ''}`.trim(), short: `${yearlyText(view.ral, view.estimated)} € lordi l'anno`,
   };
   return facts.flatMap((f) => {
@@ -133,44 +133,59 @@ function cardFacts(facts: Fact[], view: Match['pay']): Fact[] {
 }
 
 /** A fact's tag: «stima» neutral, «sotto il minimo» red, «sotto il tuo minimo» amber (#266) */
-const FactTag = ({ f }: { f: Fact }) => <span className={`fact-tag${f.tagTone ? ` is-${f.tagTone}` : ''}`}>{f.tag}</span>;
+const FactTag = ({ f }: { f: Pick<Fact, 'tag' | 'tagTone'> }) => <span className={`fact-tag${f.tagTone ? ` is-${f.tagTone}` : ''}`}>{f.tag}</span>;
 
-/**
- * The card's line of facts. `minNet`: the profile's «Netto minimo» (#266); `left`: what the pay leaves once the trip to
- * work is paid for (#267), after the pay when the trip changes the picture
- */
-export function JobFactLine(props: { m: Match; minNet?: number; left?: LeftOver | null }) {
-  const facts = cardFacts(factsOf(props.m, props.minNet).filter((f) => CARD_FACTS.has(f.key)), props.m.pay);
-  const left = props.left;
-  if (left?.matters) {
-    const after = facts.findLastIndex((f) => ['pay', 'net', 'ral'].includes(f.key));
-    facts.splice(after + 1, 0, {
-      key: 'left', label: 'Quanto ti resta', value: left.text, short: left.short, className: 'left',
-      tip: { title: 'Quanto ti resta', text: `${left.text}, e ${left.hours} ore di viaggio al mese. ${left.detail}` },
-    });
-  }
+/** What the pay leaves once the trip to work is paid for (#267), when it changes the picture */
+const leftFact = (left: LeftOver | null): Fact[] => (left?.matters ? [{
+  key: 'left', label: 'Quanto ti resta', value: left.text, short: left.short,
+  tip: { title: 'Quanto ti resta', text: `${left.text}, e ${left.hours} ore di viaggio al mese. ${left.detail}` },
+}] : []);
+
+/** What decides (CARD_FACTS), the pay with what the trip leaves of it apart from the rest */
+function mainFacts(m: Match, profile: Profile, netOnly = false): { pay: Fact[]; job: Fact[] } {
+  const facts = cardFacts(factsOf(m, profile.minNetMonthly).filter((f) => CARD_FACTS.has(f.key)), m.pay, netOnly);
+  const ofPay = (f: Fact) => ['pay', 'net', 'ral'].includes(f.key);
+  return { pay: [...facts.filter(ofPay), ...leftFact(leftOver(m, profile))], job: facts.filter((f) => !ofPay(f)) };
+}
+
+const FactText = ({ f }: { f: Fact }) => <>{f.short ?? f.value}{f.tag && <> <FactTag f={f} /></>}</>;
+
+/** The card's line of facts: the pay, what the trip leaves of it, the contract, the hours */
+export function JobFactLine({ m, profile }: { m: Match; profile: Profile }) {
+  const { pay, job } = mainFacts(m, profile, true);
+  const facts = [...pay, ...job];
   if (!facts.length) return null;
+  return <p className="fact-line dots">{facts.map((f) => <span key={f.key} className={`fact ${f.className ?? ''}`}><FactText f={f} /></span>)}</p>;
+}
+
+/** What decides, side by side at the top of the open posting: the pay, the contract, the way there, each explained in its tooltip */
+export function KeyFacts({ m, profile }: { m: Match; profile: Profile }) {
+  const { pay, job } = mainFacts(m, profile);
+  const way = wayThere(m, profile).map((w): Fact => ({ key: w.key, label: '', value: w.text, tip: { text: w.tip } }));
+  const NOT_SAID = "L'annuncio non lo dice";
+  const columns = [
+    { label: 'Stipendio', facts: pay, none: NOT_SAID },
+    { label: 'Contratto', facts: job, none: NOT_SAID },
+    { label: 'Da casa', facts: way, none: null },
+  ].filter((c) => c.facts.length > 0 || c.none);
   return (
-    <p className="fact-line">
-      {facts.map((c, i) => {
-        const text = c.short ?? c.value;
-        const value = <>{text}{c.tag && <> <FactTag f={c} /></>}</>;
-        return (
-          <span key={c.key}>
-            {/* The dot sticks to the fact before it: a wrapped line never starts with one */}
-            {i > 0 && <span className="sep" aria-hidden="true">{'\u00a0· '}</span>}
-            {/* One block each: a narrow screen wraps between facts, never inside "1.220–1.380 €/mese" */}
-            <span className={`fact ${c.className ?? ''}`}>
-              {c.tip ? <Tip tabbable={false} title={c.tip.title} text={c.tip.text} className="underlined">{value}</Tip> : value}
-            </span>
-          </span>
-        );
-      })}
-    </p>
+    <Stack direction="row" wrap columnGap="l" rowGap="l" render={<dl className="key-facts" />}>
+      {columns.map((c) => (
+        <Stack key={c.label} rowGap="m">
+          <Text size="s" tone="muted" render={<dt />}>{c.label}</Text>
+          {c.facts.length === 0 && <Text tone="muted" render={<dd />}>{c.none}</Text>}
+          {c.facts.map((f, i) => (
+            <Text key={f.key} size={i ? 's' : 'm'} weight={i ? 'regular' : 'semibold'} render={<dd />}>
+              {f.tip ? <Tip title={f.tip.title} text={f.tip.text} className="underlined"><FactText f={f} /></Tip> : <FactText f={f} />}
+            </Text>
+          ))}
+        </Stack>
+      ))}
+    </Stack>
   );
 }
 
-/** A fact of the details that isn't the posting's own: how far, how long by car or bike (CardDetails) */
+/** A fact that isn't the posting's own: how far, how long by car or bike (PostingFacts) */
 export interface ExtraFact {
   key: string;
   label: string;
@@ -178,10 +193,7 @@ export interface ExtraFact {
   tip?: { title?: string; text: string };
 }
 
-/**
- * All the facts as a small labelled grid, in the details, with the kind of job when given, the roles and how far and
- * how long (`extra`): the card shows only some of them (#248)
- */
+/** «Tutti i dati»: every fact as a small labelled grid, with the kind of job when given, the roles, how far and how long (`extra`) */
 export function JobChips(props: { m: Match; track?: string; extra?: readonly ExtraFact[]; minNet?: number }) {
   const { m, track } = props;
   const facts = factsOf(m, props.minNet);
@@ -195,7 +207,7 @@ export function JobChips(props: { m: Match; track?: string; extra?: readonly Ext
   if (!facts.length) return null;
   return (
     <div className="detail-box job-facts">
-      <dl className="job-facts-grid" aria-label="Dettagli dell'annuncio">
+      <dl className="job-facts-grid" aria-label="Tutti i dati dell'annuncio">
         {facts.map((c) => {
           const value = (
             <>

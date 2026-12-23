@@ -5,12 +5,13 @@ import { load } from 'cheerio';
 import type { Match, Profile } from '../src/api.ts';
 import { distanceShort, distanceTip } from '../src/lib/matches.ts';
 import { match } from './fixtures.ts';
+import { render, seen } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
 
-// A posting's card in three fixed bands (#161, #248): what decides (the title, which opens «Dettagli», one status tag,
-// who and where, the pay), why (the first reason and warning), what to do (the buttons, the stars, «Dettagli»); the
-// rest is in «Dettagli», nothing lost (JobCard.tsx, JobChips.tsx, CardDetails.tsx, ScoreRing.tsx, lib/matches.ts)
+// A posting's card in three fixed bands (#161, #248): what decides (the title, which opens the posting, one status tag,
+// who and where, the pay), why (the first reason and warning), what to do (the buttons, the stars); the rest is in the
+// open posting, nothing lost (JobCard.tsx, Posting.tsx, JobChips.tsx, CardDetails.tsx, ScoreRing.tsx, lib/matches.ts)
 
 const profile = {
   id: 'p', name: 'Alex', tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segreteria'] }],
@@ -19,19 +20,7 @@ const profile = {
   notify: { telegram: false, minScore: 75, brief: true, followUpDays: 7 },
 } as unknown as Profile;
 
-async function card(m: Match, open = false, p: Profile = profile) {
-  const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { JobCard } = await import('../src/jobs/JobCard.tsx');
-  return load(renderToStaticMarkup(createElement(JobCard, { m, profile: p, onChange: async () => {}, now: Date.now(), startOpen: open })));
-}
-
-/** What the eyes read in a part of the card, without the tooltips' text and what is only for screen readers */
-function seen($: Awaited<ReturnType<typeof card>>, selector: string): string {
-  const part = $(selector).clone();
-  part.find('[role=tooltip], .sr-only').remove();
-  return part.text();
-}
+const card = (m: Match, open = false, p: Profile = profile) => render(m, p, { open });
 
 const pay = (estimated: boolean): Match['pay'] => ({
   label: 'circa 24.000 € lordi l\'anno', detail: 'Stima: dai minimi del contratto nazionale', estimated,
@@ -39,7 +28,7 @@ const pay = (estimated: boolean): Match['pay'] => ({
 });
 
 describe('the roles the AI matched', () => {
-  it('are in «Dettagli» only: the title says the job', async () => {
+  it('are under «Tutti i dati» only: the title says the job', async () => {
     const $ = await card(match({ title: 'Impiegato/a accoglienza', roles: ['Segretario/a', 'Addetto/a back office'] }), true);
     assert.equal($('.card-roles').length, 0);
     assert.ok($('.job-facts-grid').text().includes('RuoliSegretario/a, Addetto/a back office'), $('.job-facts-grid').text());
@@ -47,28 +36,28 @@ describe('the roles the AI matched', () => {
 });
 
 describe('the pay on a card', () => {
-  it('is the take-home pay, then the yearly gross, in plain words and marked as an estimate once', async () => {
+  it('is the take-home pay in plain words; the open posting adds the yearly gross; each marks an estimate once', async () => {
     const $ = await card(match({ pay: pay(true) }));
-    const line = seen($, '.fact-line');
-    // (the dot sticks to the fact before it)
-    assert.equal(line, "circa 1.420 € netti al mese · 24.000 € lordi l'anno stima");
-    assert.doesNotMatch(line, /RAL|~/);
-    assert.equal($('.fact-line .fact-tag').length, 1, 'one «stima»');
-    const tip = $('.fact-line .fact.net [role=tooltip]').text();
-    assert.ok(tip.includes("Lordo: circa 24.000 € lordi l'anno (stima)."), tip);
+    assert.equal(seen($, '.fact-line'), 'circa 1.420 € netti al mese stima');
     assert.ok($('.fact-line .fact.net').hasClass('is-estimate'), 'an estimate keeps its look');
+    const open = await card(match({ pay: pay(true) }), true);
+    assert.match(seen(open, '.key-facts'), /^Stipendiocirca 1\.420 € netti al mese24\.000 € lordi l'anno stima/);
+    assert.doesNotMatch(seen(open, '.key-facts'), /RAL|~/);
+    assert.equal(open('.key-facts .fact-tag').length, 1, 'one «stima»');
+    const tip = open('.key-facts [role=tooltip]').first().text();
+    assert.ok(tip.includes("Lordo: circa 24.000 € lordi l'anno (stima)."), tip);
   });
 
   it('writes a stated pay without «stima», a range as a range', async () => {
-    const $ = await card(match({ pay: { ...pay(false)!, ral: [26782, 30000] } }));
-    assert.equal(seen($, '.fact-line .fact.ral'), "26.782–30.000 € lordi l'anno");
-    assert.equal($('.fact-line .fact-tag').length, 0);
+    const $ = await card(match({ pay: { ...pay(false)!, ral: [26782, 30000] } }), true);
+    assert.match(seen($, '.key-facts'), /26\.782–30\.000 € lordi l'anno/);
+    assert.equal($('.key-facts .fact-tag').length, 0);
     // A net stated by the posting has no gross to show
-    const net = await card(match({ pay: { ...pay(false)!, ral: null } }));
-    assert.equal(net('.fact-line .fact.ral').length, 0);
+    const net = await card(match({ pay: { ...pay(false)!, ral: null } }), true);
+    assert.doesNotMatch(seen(net, '.key-facts'), /lordi/);
   });
 
-  it('keeps the gross figure in «Dettagli»', async () => {
+  it('keeps the gross figure under «Tutti i dati»', async () => {
     const $ = await card(match({ pay: pay(false) }), true);
     const grid = $('.job-facts-grid').text();
     assert.ok(grid.includes("circa 24.000 € lordi l'anno"), grid);
@@ -81,7 +70,7 @@ describe('the pay on a card', () => {
     assert.equal($('.fact-line .fact.net').length, 0);
   });
 
-  it('leaves the experience asked to «Dettagli»', async () => {
+  it('leaves the experience asked to «Tutti i dati»', async () => {
     const facts = { pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: 2, benefits: [] };
     const closed = await card(match({ facts, contract: 'Tempo indeterminato' }));
     assert.equal(seen(closed, '.fact-line'), 'Tempo indeterminato');
@@ -91,17 +80,22 @@ describe('the pay on a card', () => {
 });
 
 describe('the title of a card', () => {
-  it('opens «Dettagli» like the button of that name, and leaves the way out to «Apri annuncio»', async () => {
+  it('opens the posting, says which one is open, and leaves the way out to «Apri sul sito»', async () => {
     const $ = await card(match({}));
     const title = $('h3.card-title > button.card-title-btn');
     assert.equal(title.length, 1);
-    assert.equal(title.attr('aria-expanded'), 'false');
-    assert.equal(title.attr('aria-controls'), $('.details-toggle').attr('aria-controls'));
+    assert.equal(title.attr('aria-current'), undefined);
     assert.equal($('.card-title a').length, 0, 'no link out of the app');
-    assert.equal($('.card-actions a.open').attr('href'), 'https://example.com/1');
-    const open = await card(match({}), true);
-    assert.equal(open('.card-title-btn').attr('aria-expanded'), 'true');
-    assert.equal(open('.card-title-btn').attr('aria-controls'), open('.card-details').attr('id'));
+    assert.equal($('.card-actions a[aria-label="Apri sul sito"]').attr('href'), 'https://example.com/1');
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { JobCard } = await import('../src/jobs/JobCard.tsx');
+    const noop = () => undefined;
+    const open = load(renderToStaticMarkup(createElement(JobCard,
+      { m: match({}), profile, now: Date.now(), open: true, beside: true, onChange: noop, onRated: noop, onOpen: noop })));
+    assert.equal(open('.card-title-btn').attr('aria-current'), 'true');
+    // Beside the open posting the same buttons are icons, each with its words
+    assert.deepEqual(open('.card-actions').find('a, button').map((_, b) => open(b).attr('aria-label')).get(), ['Apri sul sito', 'Salva', 'Non mi interessa']);
   });
 });
 
@@ -121,9 +115,10 @@ describe('the trust of a posting', () => {
   it('says «Azienda non indicata» once, on the company line, with what to ask', async () => {
     const $ = await card(match({ company: 'Atlas Lavoro', employer: null, publisher: 'Atlas Lavoro', trust: 60, anonymous: true }));
     assert.equal($('.score-trust').length, 0);
-    assert.equal(seen($, '.card-facts > span:first-child'), 'Azienda non indicata · tramite Atlas Lavoro');
+    assert.equal(seen($, '.card-facts'), 'Azienda non indicata · tramite Atlas Lavoro · Rho');
     assert.equal(seen($, '.card-body').split('Azienda non indicata').length - 1, 1);
-    const tip = $('.card-facts > span:first-child .tip').first().find('[role=tooltip]').text();
+    const open = await card(match({ company: 'Atlas Lavoro', employer: null, publisher: 'Atlas Lavoro', trust: 60, anonymous: true }), true);
+    const tip = open('.card-facts .tip').first().find('[role=tooltip]').text();
     assert.equal(tip, "Chiedi il nome dell'azienda prima di mandare il CV.");
   });
 });
@@ -131,34 +126,42 @@ describe('the trust of a posting', () => {
 describe('the place on a card', () => {
   const placed = { distanceKm: 12.4, distancePrecise: false, workArea: 'Borgo Prova', workSource: 'area' } as const;
 
-  it('gives the distance short, with the sentence in its tooltip and in «Dettagli»', async () => {
+  it('gives the distance short, with the sentence in its tooltip and under «Tutti i dati»', async () => {
     assert.equal(distanceShort(12.4, placed), '~12 km');
     assert.equal(distanceShort(3.24, { distancePrecise: true }), '3,2 km');
     assert.match(distanceTip(12.4, placed), /^Circa 12 km in linea d'aria da casa fino al centro di Borgo Prova, .*la strada da fare è più lunga\.$/);
+    const closed = await card(match(placed));
+    assert.ok(seen(closed, '.card-facts').includes('Rho · ~12 km'), seen(closed, '.card-facts'));
     const $ = await card(match(placed), true);
-    assert.ok(seen($, '.card-facts').includes('Rho · ~12 km'), seen($, '.card-facts'));
-    assert.doesNotMatch(seen($, '.card-facts'), /in linea d'aria/);
+    assert.match(seen($, '.key-facts'), /Da casa~12 km/);
+    assert.doesNotMatch(seen($, '.key-facts') + seen(closed, '.card-facts'), /in linea d'aria/);
+    assert.match($('.key-facts [role=tooltip]').text(), /Circa 12 km in linea d'aria da casa/);
     assert.ok($('.job-facts-grid').text().includes("Distanza da casacirca 12 km in linea d'aria fino al centro di Borgo Prova"),
       $('.job-facts-grid').text());
   });
 
-  it('shows one time: by bus when it has one, the car\'s then in «Dettagli»', async () => {
+  it('shows one time: by bus when it has one, the car\'s then under «Tutti i dati»', async () => {
     const byCar = { ...profile, travel: { modes: ['car', 'bus'] } } as unknown as Profile;
+    for (const [open, where] of [[false, '.card-facts'], [true, '.key-facts']] as const) {
+      const both = await card(match({ ...placed, busMinutes: 35 }), open, byCar);
+      assert.match(seen(both, where), /35 min con i mezzi/);
+      assert.doesNotMatch(seen(both, where), /in auto/, 'no car time next to the bus');
+    }
     const bus = await card(match({ ...placed, busMinutes: 35 }), true, byCar);
-    assert.match(seen(bus, '.card-facts'), /35 min/);
-    assert.doesNotMatch(seen(bus, '.card-facts'), /circa \d+ min$/, 'no car time next to the bus');
     assert.ok(bus('.job-facts-grid').text().includes('In autocirca'), bus('.job-facts-grid').text());
     const car = await card(match(placed), false, byCar);
     assert.match(seen(car, '.card-facts'), /circa \d+ min/);
   });
 
-  it('has no flag of its own: «Posizione sbagliata?» is in «Dettagli»', async () => {
+  it('has no flag of its own: «Posizione sbagliata?» is under «Come arrivare»', async () => {
     const $ = await card(match({ ...placed, distancePrecise: true }));
     assert.equal($('.place-flag').length, 0);
+    assert.doesNotMatch($.root().text(), /Posizione sbagliata/);
+    assert.match((await card(match({ ...placed, distancePrecise: true }), true)).root().text(), /Posizione sbagliata\?/);
   });
 });
 
-describe('what a card leaves to «Dettagli»', () => {
+describe('what a card leaves to the open posting', () => {
   const now = Date.now();
   const m = match({
     source: 'freehire', notifiedAt: new Date(now).toISOString(),
@@ -200,33 +203,43 @@ describe('the status tag of a card', () => {
   });
 
   it('gives «Nuovo» way to a stop tag, still said to screen readers', async () => {
-    const { createElement } = await import('react');
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const { JobCard } = await import('../src/jobs/JobCard.tsx');
-    const render = (m: Match) => load(renderToStaticMarkup(createElement(JobCard, { m, profile, onChange: async () => {}, now, isNew: true })));
-    assert.equal(render(match({}))('.status-tag').text(), 'Nuovo');
-    const both = render(match({ applyBy: day(10) }));
+    const isNew = (m: Match) => render(m, profile, { now, isNew: true });
+    assert.equal((await isNew(match({})))('.status-tag').text(), 'Nuovo');
+    const both = await isNew(match({ applyBy: day(10) }));
     assert.equal(both('.status-tag').length, 1);
     assert.match(both('.status-tag').text(), /^Candidati entro/);
     assert.equal(both('.card-status .sr-only').text(), ' · Nuovo');
   });
+
+  it('says where an application stands, which the open posting has in full (#313)', async () => {
+    const waiting = match({
+      userState: 'applied', application: { at: new Date(now - 9 * 86_400_000).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null },
+    });
+    const $ = await card(waiting);
+    assert.equal($('.card-head + .card-status .status-tag').text(), 'Da sollecitare: inviata 9 giorni fa');
+    assert.ok($('.status-tag').hasClass('is-attention'));
+    const open = await render(waiting, profile, { open: true, now });
+    assert.equal(open('.status-tag').length, 0);
+    assert.match(open('.application-nudge').text(), /Nessuna risposta da 9 giorni/);
+  });
 });
 
 describe('the last band of a card', () => {
-  it('has the stars among the buttons, named «Ti piace?», before «Dettagli»', async () => {
+  it('has the stars after the buttons, named «Ti piace?»', async () => {
     const $ = await card(match({}));
     const footer = $('.card-footer');
     assert.equal(footer.find('.rate .stars input[type=radio]').length, 5);
     assert.equal(footer.find('.rate-label').text(), 'Ti piace?');
-    const order = footer.children().map((_, e) => $(e).attr('class')).get();
-    assert.ok(order.indexOf('rate') < order.findIndex((c) => c.includes('details-toggle')), order.join(' | '));
+    assert.deepEqual(footer.children().map((_, e) => $(e).attr('class')).get(), ['card-actions', 'rate']);
   });
 
-  it('marks every tooltip of the card with the dotted underline, or as a tag', async () => {
-    const $ = await card(match({
+  it('leaves the tooltips to the open posting, each with the dotted underline or as a tag', async () => {
+    const m = match({
       company: 'Atlas Lavoro', employer: null, publisher: 'Atlas Lavoro', distanceKm: 8, distancePrecise: true, pay: pay(true), workMode: 'remoto',
-    }));
-    const tips = $('.card-body .tip').toArray();
+    });
+    assert.equal((await card(m))('.card-body .tip').length, 0, 'the whole card opens the posting');
+    const $ = await card(m, true);
+    const tips = $('.posting-head .tip').toArray();
     assert.ok(tips.length >= 3);
     for (const t of tips) assert.ok($(t).hasClass('underlined') || $(t).hasClass('work-tag'), $(t).text());
   });

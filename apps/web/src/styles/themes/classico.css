@@ -37,6 +37,7 @@
   @media (min-width: 761px) { .nav { align-self: stretch; align-items: stretch; } .nav-item { block-size: auto; max-block-size: none; } }
   @media (min-width: 960px) { .nav-item { text-transform: uppercase; letter-spacing: 0.035em; font-size: 0.8125rem; } }
   .card, .section:not(.danger-zone) { border-color: transparent; box-shadow: var(--shadow); }
+  .panes .card[data-open] { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
   /* The card's actions in capitals, the first in the bar's colour */
   .card-footer :is(button, a)[class*='viraui__button'] { text-transform: uppercase; letter-spacing: 0.035em; font-weight: 500; font-size: 0.8125rem; }
   .card-footer [data-variant='secondary'][class*='viraui__button']:not(:disabled, [aria-disabled='true']) { --vui-button-color: var(--accent); --vui-button-background: color-mix(in oklab, var(--accent) 11%, transparent); }

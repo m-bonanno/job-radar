@@ -79,11 +79,12 @@
   /* One row, with a hundred postings too */
   .quick-filters { grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--s1-5); }
   .quick-filter { flex: none; --vui-button-padding-inline: 7px; }
+  /* The order and «Filtri» on their row (jobs.css) */
+  @media (min-width: 75em) { .quick-filters { grid-area: 2 / 1; } }
+  .posting-title { scroll-margin-block: calc(var(--pinned) + var(--s4)) var(--s8); }
+  .posting-title:focus-visible { outline-offset: 4px; }
+  .key-facts > * { min-inline-size: 0; }
   .people-pick .person { inline-size: 100%; justify-content: flex-start; }
-  .card-footer .details-toggle { margin-inline-start: auto; }
-  .details-close { justify-self: end; }
-  .details-toggle .icon { transition: rotate 0.15s; }
-  .details-toggle[aria-expanded='true'] .icon, .details-close .icon { rotate: 180deg; }
   .star-toggle.on .icon { color: var(--amber-text); fill: currentColor; }
   /* Impostazioni → Fonti: the switches keep their size, with a finger's room around them */
   .source-item [role='switch'] { overflow: visible; }

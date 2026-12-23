@@ -22,11 +22,11 @@ until curl -sf http://127.0.0.1:4320/api/status > /dev/null; do
 done
 node --disable-warning=ExperimentalWarning apps/server/demo/telegram.ts "$WORK/telegram.html" > /dev/null
 
-# shot <file> <url> <width,height> <selector> [clip|plain] [marks]: waits for <selector>, then shoots the window or,
-# with clip, that element, its parts numbered by marks (apps/server/demo/shot.ts). ?static=1 keeps the page from
-# opening its live connection, &open= opens a posting's details, &theme= sets the theme (apps/web/src/lib/shot.ts)
+# shot <file> <url> <width,height> <selector> [clip|plain] [marks] [open]: waits for <selector>, then shoots the window
+# or, with clip, that element, its parts numbered by marks; open: the button to press first (apps/server/demo/shot.ts).
+# ?static=1 keeps the page from opening its live connection, &theme= sets the theme (apps/web/src/lib/shot.ts)
 shot() {
-  if CHROME="$CHROME" node --disable-warning=ExperimentalWarning apps/server/demo/shot.ts "$2" "$WORK/$1" "$3" "$4" "${5:-}" "${6:-}" \
+  if CHROME="$CHROME" node --disable-warning=ExperimentalWarning apps/server/demo/shot.ts "$2" "$WORK/$1" "$3" "$4" "${5:-}" "${6:-}" "${7:-}" \
     && [ -s "$WORK/$1" ]; then
     cp "$WORK/$1" "docs/screenshots/$1" && echo "docs/screenshots/$1"
   else
@@ -36,19 +36,19 @@ shot() {
 APP=http://127.0.0.1:4320/?static=1
 # The open posting: a good, trustworthy one from an invented employer (the eval's fit-dental). Never a
 # suspicious one: their names may belong to real companies
-OPEN=freehire:fit-dental
+OPEN=freehire%3Afit-dental
 # One whose letter is still to write: the README's picture is the choice of tone and length
-LETTER=freehire:fit-backoffice
+LETTER=freehire%3Afit-backoffice
 # The windows are as narrow as their layout allows: the README shows them at most 840 pixels wide, a phone 330
 shots() {
   s=$([ "$1" = dark ] && echo -dark || true)
-  shot "jobs$s.png" "$APP&theme=$1#annunci" 880,760 '.cards > li'
-  # One card, its parts numbered as in the README's legend («How to read a posting»): change them together
-  shot "card$s.png" "$APP&theme=$1#annunci" 780,900 "li[data-job='freehire:fit-backoffice']" clip \
-    '.score-num;.score-trust;.card-facts;.fact-line;.card-reasons;.rate-label'
-  # Two parts of the open posting, in a window tall enough to keep the phone's bottom bar off them
-  shot "pay$s.png" "$APP&theme=$1&open=$OPEN#annunci" 560,2400 "li[data-job='$OPEN'] .job-facts" clip
-  shot "letter$s.png" "$APP&theme=$1&open=$LETTER#annunci" 560,2400 "li[data-job='$LETTER'] .apply" clip
+  shot "jobs$s.png" "$APP&theme=$1#annunci" 1000,760 '.posting'
+  # The open posting, its parts numbered as in the README's legend («How to read a posting»): change them together
+  shot "card$s.png" "$APP&theme=$1#annunci/$LETTER" 1080,900 '.posting' clip \
+    '.score-num;.score-trust;.card-facts;.key-facts;.card-reasons;.rate-label'
+  # Two of the parts that open under it, in a window tall enough for all of them
+  shot "pay$s.png" "$APP&theme=$1#annunci/$OPEN" 960,2400 '.posting-parts > :has(.job-facts)' clip '' 'Tutti i dati'
+  shot "letter$s.png" "$APP&theme=$1#annunci/$LETTER" 960,2400 '.posting-parts > :has(.apply)' clip '' 'Candidatura: contatti'
   shot "telegram$s.png" "file://$WORK/telegram.html?theme=$1" 390,860 '.post'
   shot "mobile$s.png" "$APP&theme=$1#annunci" 390,860 '.cards > li'
 }

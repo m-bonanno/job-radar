@@ -1,8 +1,12 @@
 /* Around every page: the header, the bar at the bottom of a phone's screen, the desktop app's window, the strip, what
    opens from the header (updates, the profiles, the bell, the account) */
 .app { max-width: var(--column-w); margin: 0 auto; padding: 0 var(--s5) 96px; }
-/* A page with an index beside it (Impostazioni, Profilo) is as wide as the header */
+/* A page with something beside it (the open posting, the index of Impostazioni and Profilo) is as wide as the header */
 .app.wide { max-width: var(--content-w); }
+/* What is pinned over the page: the header, the strip and its line; in the app's window nothing, as only the box
+   under the header scrolls */
+:root { --pinned: calc(var(--header-h) + var(--strip-h) + 1px); }
+html[data-desktop] { --pinned: 0px; }
 /* The first margin of a page stays inside: nothing moves when the page takes the place of «Caricamento…» */
 .app > main { display: flow-root; }
 /* ViraUI's menus and panels are drawn after the page: over all of it, whatever its own z-index */

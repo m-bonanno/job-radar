@@ -1,4 +1,4 @@
-/* Annunci: the lists, a posting's card and its details, the message after an action */
+/* Annunci: the lists, a posting's card, the open posting, the message after an action */
 
 /* ---- masthead: what the list holds, beside what finds it; under them the quick filters ---- */
 .masthead {
@@ -7,15 +7,21 @@
 }
 .masthead-text { display: grid; gap: var(--s2); }
 /* Taller to the touch than its line */
-:is(.masthead-text, .found) .link { position: relative; }
-:is(.masthead-text, .found) .link::after { content: ''; position: absolute; inset: -10px 0; }
-/* The search over the order, «Filtri» over «Aggiungi»: beside the title, and beside the line under it */
-.toolbar-row { display: grid; grid: auto auto / auto-flow; grid-template-columns: minmax(8em, 15em) auto; align-items: center; gap: var(--s2); }
+:is(.masthead-text, .found) .link, .interview-sheet p > a { position: relative; }
+:is(.masthead-text, .found) .link::after, .interview-sheet p > a::after { content: ''; position: absolute; inset: -10px 0; }
+/* The search and «Aggiungi» over the order and «Filtri»: beside the title, and beside the line under it */
+.toolbar-row { display: grid; grid-template-columns: minmax(8em, 15em) auto; align-items: center; gap: var(--s2); }
 .search .icon { color: var(--muted); }
 .sort select { width: 100%; }
 /* «Archivio» has nothing to say under its name: its controls in one row */
 .masthead.in-archive { grid-template-columns: minmax(0, 1fr) auto; }
-.in-archive .toolbar-row { grid: auto / minmax(8em, 15em) auto auto auto; }
+.in-archive .toolbar-row { grid-template-columns: minmax(8em, 15em) auto auto auto; }
+/* Room for two rows: the search beside the title, the order beside the quick filters (viraui-theme.css) */
+@media (min-width: 75em) {
+  .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr) minmax(8em, 17em) auto; column-gap: var(--s2); align-items: center; }
+  .toolbar-row { display: contents; }
+  .sort { grid-column: 2; }
+}
 /* What the posting says, apart from your stars (#248) */
 .quick-sep { flex: none; align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-strong); }
 .quick-count { font-variant-numeric: tabular-nums; }
@@ -38,6 +44,9 @@
 /* The order inside Filtri, on a phone only */
 .popover-body .sort-field { display: none; }
 .below { text-align: center; color: var(--muted); font-size: var(--fs-sm); margin: var(--s4) 0 0; }
+
+/* ---- the list and the open posting beside it ---- */
+.panes { display: grid; grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr); gap: var(--s5); align-items: start; }
 
 /* ---- job cards: score column, then the body ---- */
 .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s3); }
@@ -80,27 +89,24 @@
 
 /* A long link or word in a posting breaks instead of widening the card past a phone's screen */
 .card-body { min-width: 0; display: grid; gap: var(--s2); padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
-.card-body > *, .card-details > *, .detail-box > * { min-width: 0; }
+.card-body > *, .detail-box > * { min-width: 0; }
 /* Buttons keep their words whole ("Dettagliata", not "Dettaglia ta") */
-:is(.card-body, .card-details) button { overflow-wrap: normal; }
+.card button { overflow-wrap: normal; }
 .card-head { display: flex; align-items: baseline; gap: var(--s3); }
 .card-title { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); letter-spacing: -0.005em; }
-/* The title opens «Dettagli» (#248): a button that looks like the title, its text clamped to two lines (the focus ring
-   is the button's, outside the clamp) */
+/* The title opens the posting: a button that looks like the title, its text clamped to two lines */
 .card-title-btn {
   display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none;
   color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
 }
 .card-title-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.card-title-btn:hover .card-title-text { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
-/* While the details are open the whole title (they don't repeat it) */
-.card:has(.card-details) .card-title-text { display: block; overflow: visible; }
 .card-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .card-meta .icon { width: 13px; height: 13px; }
 /* What stops you first, on its own line under the title (#248); «Forse scaduto» keeps the last day to apply after it */
 .card-status { margin: calc(-1 * var(--s1)) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 /* The tags of a card (app.css has their shape): amber for what needs you («Nuovo», the last day to apply, filled on the
-   day itself), a neutral outline for a posting no longer open or maybe not (lib/matches.ts, statusTag) */
+   day itself, an application to follow up), a neutral outline for a posting no longer open or maybe not and for the other
+   applications (lib/matches.ts: statusTag, applicationTag) */
 .status-tag { font-size: var(--fs-sm); }
 .status-tag.is-attention { background: var(--amber-soft); color: var(--amber-text); }
 .status-tag.is-urgent { background: var(--amber); color: var(--on-amber); }
@@ -117,21 +123,16 @@
 .card-facts .tip.work-tag.is-missing { background: var(--amber-soft); color: var(--amber-text); border-color: transparent; }
 /* A source that asks for a link back (Adzuna, ClicLavoro Veneto): the same tag with an arrow, underlined on hover; the
    only source still named on the card (#248). Its target reaches past the small tag, about 44px high, without
-   making the line taller; where it would cover the title, the title wins (.card-title-btn) */
+   making the line taller */
 a.source-tag { position: relative; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
 a.source-tag::after { content: ''; position: absolute; inset: -12px -8px; }
-.card-title-btn { position: relative; z-index: 1; }
 a.source-tag:hover { text-decoration: underline; color: var(--text); }
 a.source-tag .icon { width: 12px; height: 12px; }
 /* Key facts on the card: one line, pay first */
 .fact-line { margin: 0; font-size: var(--fs-sm); line-height: 1.7; }
-.fact-line .sep { color: var(--muted); }
-/* A fact wraps only as a whole (inside itself only when wider than the line) */
-.fact-line .fact { display: inline-block; }
-.fact-line .tip { display: inline; }
 .fact-line .pay { color: var(--good); font-weight: var(--fw-semibold); }
 .fact-line .pay.is-estimate { color: var(--text); }
-/* Key facts in the details: a small labelled grid, the only filled box there */
+/* «Tutti i dati» of the open posting: a small labelled grid, the only filled box there */
 .job-facts { background: var(--panel-2); }
 .job-facts-grid { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); }
 .job-facts-note { color: var(--muted); }
@@ -142,7 +143,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .job-fact.pay.is-estimate dd { color: var(--text); }
 .job-fact.net dd { color: var(--text); }
 /* Pay below the national minimum (red) or below the profile's «Netto minimo» (amber) (#266): the tag says it, the pay
-   loses its green, and «Dettagli» writes out why */
+   loses its green, and «Tutti i dati» writes out why */
 .fact-line .pay.is-low, .job-fact.pay.is-low dd { color: var(--text); }
 .job-facts-note.is-bad { color: var(--bad); }
 .job-facts-note.is-attention { color: var(--amber-text); }
@@ -177,13 +178,11 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .card-followup.is-gone .card-followup-note { flex-basis: 100%; }
 
 .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
-/* The stars on the footer's line with their name, «Ti piace?» (#248), their «Perché?» panel on a line of its own at
-   its end (#161) */
+/* The stars on the buttons' line with their name, «Ti piace?» (#248), at its right; their «Perché?» panel on a line of
+   its own at its end (#161) */
 .card-footer .rate { display: contents; }
 .card-footer .rate-panel { flex-basis: 100%; order: 1; }
-.card-footer .rate-label { white-space: nowrap; }
-/* The stars fill the room between the buttons and «Dettagli», at its right: the reasons picked shrink to what is left
-   (all of them in the panel, and on hover) rather than send «Dettagli» to a line of its own */
+/* The reasons picked shrink to what is left (all of them in the panel, and on hover) */
 .card-footer .rate-row { flex: 1 1 0; min-width: max-content; flex-wrap: nowrap; justify-content: flex-end; }
 .card-footer .rate-row:has(.rate-reasons) { min-width: 200px; }
 .card-footer .rate-why { min-width: 0; }
@@ -191,14 +190,75 @@ a.source-tag .icon { width: 12px; height: 12px; }
 @media (min-width: 761px) {
   .card-footer .star { width: 28px; height: 28px; }
 }
-.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-/* Under the score and the body, across the whole card: the score column doesn't stay empty all the way down */
-.card-details {
-  grid-column: 1 / -1; min-width: 0; display: grid; gap: var(--s3); padding: var(--s4) var(--s5) var(--s5);
-  border-top: 1px solid var(--border); overflow-wrap: anywhere;
+.card-actions { --gap: var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+/* The message still to come takes no room */
+.card-actions > .status-text:empty { margin-inline-start: calc(-1 * var(--gap)); }
+
+/* ---- a posting in the list: the whole card opens it, under its own links and buttons ---- */
+.cards .card { position: relative; }
+.cards .card-body { padding: var(--s3) var(--s4); gap: var(--s1); align-content: start; }
+.cards .card-head { flex-flow: row wrap; gap: 0 var(--s3); }
+.cards .card-title { flex: 1 1 200px; font-size: var(--fs-md); line-height: 1.35; }
+.cards .fact-line { line-height: 1.5; }
+.card-title-btn::after { content: ''; position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
+.card-title-btn:focus-visible { outline: none; }
+.cards .card:has(.card-title-btn:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cards .card:hover .card-title-text { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+.cards :is(.source-tag, .status-tag[title], .card-footer :is(a, button, .star), .card-followup, .rate-panel) { position: relative; z-index: 1; }
+/* The open one, beside it: a ring, not a colour alone */
+.panes .card[data-open] { box-shadow: 0 0 0 2px var(--accent); }
+.cards .card-reasons { gap: var(--s1); font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); }
+.cards .card-reasons li { grid-template-columns: 14px 1fr; gap: 6px; }
+.cards .card-reasons .icon { width: 14px; height: 14px; margin-top: 3px; }
+.cards .card-reasons span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cards .card-footer { margin: 0; gap: 0 var(--s2); }
+/* In line with the words over them */
+.cards .card-actions { --gap: var(--s1); margin-inline-start: -8px; }
+
+@media (min-width: 60em) {
+  /* Beside the open posting, where the same buttons are in words, they are icons, over the last two lines of the reasons
+     while the pointer or the keyboard is on the card: always there for a screen reader, always shown where nothing can
+     hover */
+  .cards .card-footer { flex-wrap: nowrap; justify-content: space-between; min-block-size: 40px; }
+  @media (hover: hover) {
+    .panes .card-last { display: grid; }
+    .panes .card-last > * { grid-area: 1 / 1; }
+    .panes .cards .card-footer { align-self: end; min-block-size: calc(2.9 * var(--fs-sm)); background: var(--panel); opacity: 0; }
+    .panes .card:is(:hover, :has(:focus-visible)) .card-footer { opacity: 1; }
+  }
 }
-.card-details p { margin: 0; }
-/* The boxes of the details (facts, posting text, company, commute, application): one frame, one heading */
+
+/* ---- the open posting: the score and what decides, the buttons, then the rest ---- */
+.posting-host { display: contents; }
+.posting { grid-template-rows: auto auto minmax(0, 1fr); }
+.posting-head { display: grid; gap: var(--s3); min-width: 0; padding: var(--s4) var(--s5); overflow-wrap: anywhere; }
+.posting-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
+.posting-when .card-facts { font-size: var(--fs-md); }
+.posting .card-status { margin: 0; }
+.posting > :is(.posting-bar, .posting-scroll) { grid-column: 1 / -1; min-width: 0; }
+.posting-bar { margin: 0; padding: var(--s2) var(--s5); border-block: 1px solid var(--border); }
+.posting-scroll { display: grid; align-content: start; gap: var(--s5); padding: var(--s5); overflow-wrap: anywhere; }
+.posting-scroll > * { min-width: 0; }
+.posting-part { display: grid; gap: var(--s2); max-width: 72ch; }
+.posting-part > h4 { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
+.posting-part > .link { justify-self: start; }
+.posting-scroll p { margin: 0; }
+.posting-part-name { display: flex; align-items: center; gap: var(--s2); text-align: start; }
+.posting-part-name > .icon { flex: none; color: var(--muted); }
+/* «Perché?» takes the place of the stars' name, which stays for screen readers: giving them adds no row over the text */
+.posting-bar .rate-row:has(.rate-why) .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* As tall as the screen under the header, its text scrolling inside, then the page scrolls on. In a lower window it is
+   as long as it needs and scrolls with the page */
+@media screen and (min-width: 60em) and (min-height: 560px) {
+  .reader {
+    position: sticky; top: calc(var(--pinned) + var(--s4)); display: flex; flex-direction: column;
+    block-size: calc(100dvh - var(--header-h) - var(--strip-h) - 1px - 2 * var(--s4));
+  }
+  .reader .posting { flex: 1 1 0; min-block-size: 0; }
+  .posting-scroll { overflow-y: auto; }
+}
+
+/* What the open posting's parts hold: a frame and a heading for what stands on its own */
 .detail-box {
   display: grid; gap: var(--s2); padding: var(--s3) var(--s4);
   border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-sm);
@@ -207,40 +267,32 @@ a.source-tag .icon { width: 12px; height: 12px; }
 /* Reading text at the size of the inputs; notes, sources and hints stay small */
 .detail-box p:not(.muted, .hint) { font-size: var(--fs-md); line-height: 1.55; }
 .detail-box > .link { justify-self: start; }
-/* A short note after a box's title: "· Affidabilità 72/100", "· circa 25 min" */
+/* A short note after a part's name: "· affidabilità 72 su 100", "· circa 25 min" */
 .detail-aside { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
-/* Where the posting comes from and when it was last seen there, under its facts (the card's small print before #248) */
-.card-details .detail-source { color: var(--muted); font-size: var(--fs-sm); margin-top: calc(-1 * var(--s1)); }
+/* Where the posting comes from and when it was last seen there, under its facts */
+.detail-source { margin-top: var(--s2); color: var(--muted); font-size: var(--fs-sm); }
 .detail-source a { display: inline-flex; align-items: center; gap: 3px; }
 .detail-source .icon { width: 13px; height: 13px; vertical-align: -2px; }
+:is(.company, .apply) { display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+.company p:not(.muted) { font-size: var(--fs-md); line-height: 1.55; }
 .company ul { margin: 0; padding-left: 18px; color: var(--muted); }
-/* The posting's own text: the size of the other boxes, long ones folded to their first lines */
+/* The posting's own text: long ones folded to their first lines */
 .description { white-space: pre-wrap; font-size: var(--fs-md); line-height: 1.55; }
 .description.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; overflow: hidden; }
 
 /* ---- come arrivare ---- */
 .bus-time { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .bus-time .icon { width: 13px; height: 13px; }
-/* The whole title row opens it: the padding is the button's */
-.detail-box.commute, .detail-box.interview { padding: 0; gap: 0; }
-.commute-toggle {
-  display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--control-h);
-  border: 0; border-radius: calc(var(--radius-md) - 1px); background: none; padding: var(--s3) var(--s4); text-align: left;
-}
-.commute-toggle .icon:last-child { margin-left: auto; width: 14px; height: 14px; color: var(--muted); transition: rotate 0.15s; }
-.commute-toggle[aria-expanded='true'] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.commute-toggle[aria-expanded='true'] .icon:last-child { rotate: 180deg; }
-.commute-toggle:hover { background: var(--panel-2); }
-.commute-panel { display: grid; gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--border); }
+.commute-panel { display: grid; gap: var(--s4); }
 .commute-controls { display: grid; gap: var(--s3); }
-/* «Preparati al colloquio» (#268): the same box as «Come arrivare», a sheet that prints on its own */
-.interview-sheet { display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--border); }
+/* «Preparati al colloquio» (#268): a sheet that prints on its own */
+.interview-sheet { display: grid; gap: var(--s2); }
 .interview-sheet h5 { margin: var(--s3) 0 0; font-size: var(--fs-md); }
 .interview-sheet ul, .interview-sheet ol { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s1); }
 .interview-sheet p { margin: 0; }
 .interview-questions .muted { font-size: var(--fs-sm); }
 
-/* «Posizione sbagliata?»: a link under the details' boxes, a small form when open */
+/* «Posizione sbagliata?»: a link under the way there, a small form when open */
 .place-report { display: grid; gap: var(--s2); font-size: var(--fs-sm); }
 .place-report > .link { justify-self: start; }
 .place-report-form { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -294,7 +346,7 @@ a.source-tag .icon { width: 12px; height: 12px; }
 }
 .application-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
 .application-row .field { gap: 2px; }
-.application-age { padding-bottom: 8px; }
+:is(.application-age, .application-row > .link) { padding-bottom: 8px; }
 .application-nudge {
   display: grid; gap: var(--s2); font-size: var(--fs-sm);
   color: var(--amber-text); background: var(--amber-soft); padding: var(--s2) var(--s3); border-radius: var(--radius-sm);
@@ -302,14 +354,14 @@ a.source-tag .icon { width: 12px; height: 12px; }
 .application-nudge > p { margin: 0; display: flex; gap: var(--s2); align-items: flex-start; }
 .application-nudge .icon { flex: none; margin-top: 2px; }
 .application-notes { margin: 0; white-space: pre-wrap; font-size: var(--fs-sm); }
-.application > .link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
+:is(.application, .application-row) > .link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; }
 .application.stage-offer { border-color: var(--good); }
 .application.stage-no { opacity: 1; background: var(--panel); }
 
 /* «Ti piace?»: five stars, each a radio button (hidden, the star is drawn), lit up to the one chosen or pointed at */
 .rate { display: grid; gap: var(--s2); }
 .rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; padding: 0; border: 0; min-width: 0; }
-.rate-label { float: left; padding: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.rate-label { white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .stars { display: inline-flex; }
 .star { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
 .star .icon { width: 20px; height: 20px; }
@@ -395,28 +447,46 @@ a.source-tag .icon { width: 12px; height: 12px; }
   /* Being scored: no number, so no gap before the bar */
   .score-num:empty { display: none; }
   .score-trust::before, .score-taste::before { content: '· '; color: var(--muted); }
-  .card-body { padding: var(--s3) var(--s4) var(--s4); }
-  .card-details { padding: var(--s3) var(--s4) var(--s4); }
+  .cards .card-body { padding: var(--s3) var(--s4) var(--s1); }
+  .posting-head { padding: var(--s3) var(--s4); }
+  .posting-scroll { padding: var(--s4); }
   /* Stars big enough for a finger (#248); their name for screen readers only, so they still share the buttons' row */
   .star { width: 44px; height: 44px; }
-  .card-footer .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cards .rate-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .reason-chip { min-height: 40px; }
-  .card-head { flex-direction: column; gap: 2px; }
   /* The source that asks for a link back and when: they wrap rather than run off the card */
   .card-meta { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
   .job-facts-grid { gap: var(--s2) var(--s4); }
   .detail-box { padding: var(--s3); }
-  .commute-toggle { padding: var(--s3); }
-  /* The card's buttons, the stars and «Dettagli» wrap as one row of buttons */
-  .card-footer > .card-actions { display: contents; }
-  .commute-panel { padding: var(--s3) var(--s3) var(--s4); }
+  /* The stars on a row of their own, in line with the buttons over them */
+  .cards .card-footer > .card-actions { flex: 1 1 100%; }
+  .cards .card-footer .rate-row { justify-content: flex-start; margin-inline-start: -10px; }
   /* One row: search, Filtri (with the order inside, its panel as wide as the row allows) and «Aggiungi» */
   .masthead, .masthead.in-archive { grid-template-columns: minmax(0, 1fr); margin-top: var(--s3); }
   .masthead-text { margin-bottom: calc(-1 * var(--s1)); }
-  :is(.masthead, .in-archive) .toolbar-row { grid: auto / minmax(0, 1fr) auto auto; }
+  :is(.masthead, .in-archive) .toolbar-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .toolbar-row .sort { display: none; }
   .popover-body .sort-field { display: grid; }
 }
+
+/* In its sheet over the list, which scrolls: no frame inside the frame, the buttons at the bottom, under a thumb */
+@media not all and (min-width: 60em) {
+  .posting { border: 0; border-radius: 0; box-shadow: none; }
+  .sheet-close { position: absolute; inset-block-start: var(--s2); inset-inline-end: var(--s2); z-index: 3; }
+  .posting-bar {
+    position: sticky; bottom: calc(-1 * var(--space-m)); z-index: 2; border-bottom: 0; background: var(--panel);
+    padding: var(--s2) var(--s4) calc(var(--s2) + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* A finger on a wide screen (a tablet held sideways): the phone's targets, so the stars take a row of their own */
+@media (pointer: coarse) and (min-width: 761px) {
+  .card-footer .star { width: 44px; height: 44px; }
+  .cards .card-footer { flex-wrap: wrap; }
+  .card-footer > .card-actions { flex: 1 1 100%; }
+  .card-footer .rate-row { justify-content: flex-start; margin-inline-start: -10px; }
+}
+/* Windows' high contrast drops shadows: a line of its own for the open one */
+@media (forced-colors: active) { .panes .card[data-open] { outline: 3px solid CanvasText; } }
 
 @media (max-width: 520px) {
   /* Tone and length of the letter: each label above its choices, which then fit the box */

@@ -7,7 +7,7 @@ import { isDirty, syncLetter } from '../src/lib/letter.ts';
 import { viaNote } from '../src/lib/matches.ts';
 import { aggregatorOf } from '../../../shared/sources.ts';
 
-// The «Dettagli» panel of a card in the web UI (lib/letter.ts, lib/format.ts)
+// The parts of the open posting in the web UI (lib/letter.ts, lib/format.ts)
 
 const letter = (l: Partial<CoverLetter> = {}): CoverLetter => ({
   subject: 'Candidatura', email: 'Gentile azienda,', message: 'Buongiorno,', updatedAt: '2026-12-02T10:00:00.000Z', edited: false, ...l,

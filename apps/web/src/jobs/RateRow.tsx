@@ -44,16 +44,25 @@ function useRatingSender(m: Match, onSaved: (m: Match) => void) {
  * offers «Salva» too (`onState`, with the undo toast), as stars alone don't keep it. One panel is open at a time:
  * rating another card, or moving the focus to it, closes this one.
  */
-export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Match) => void; onState?: StateChange }) {
+export function RateRow({ m, onChange, onState, onPicked, startOpen = 0 }: {
+  m: Match; onChange: (m: Match) => void; onState?: StateChange;
+  /** In the list beside the open posting: the stars alone, «Perché?» opens there */
+  onPicked?: () => void;
+  /** In the open posting, stars given from the list (a count: each time «Perché?» opens again) */
+  startOpen?: number;
+}) {
   const name = useId();
   const panelId = useId();
   const { draft, error, send } = useRatingSender(m, onChange);
   const shown = draft ?? draftOf(m.rating);
   const stars = shown.stars;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen > 0);
+  useEffect(() => {
+    if (startOpen) setOpen(true);
+  }, [startOpen]);
   // «Fatto», Enter or «Perché?» again close the panel: the focus goes back to «Perché?»
   const toggleButton = useReturnFocus(open);
-  const starsBox = useRef<HTMLFieldSetElement>(null);
+  const starsBox = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState(shown.note);
   // A note changed elsewhere (another page, the phone) shows here unless one is being written
   const typing = useRef(false);
@@ -65,7 +74,8 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
 
   const pick = (n: number) => {
     send(withStars({ ...shown, note }, n));
-    setOpen(true);
+    if (onPicked) onPicked();
+    else setOpen(true);
   };
   const toggle = (r: RatingReason) => send({ ...shown, note, reasons: toggleReason(shown.reasons, r) });
   const saveNote = () => {
@@ -98,10 +108,10 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
       // The focus went on to another card (not to nothing: a click on the page, another window): the panel closes.
       // The note was saved as its field lost the focus
       const to = e.relatedTarget as Node | null;
-      if (open && to && !(e.currentTarget.closest('[data-job]') ?? e.currentTarget).contains(to)) setOpen(false);
+      if (open && to && !(e.currentTarget.closest('[data-job], [data-posting]') ?? e.currentTarget).contains(to)) setOpen(false);
     }}>
-      <fieldset className="rate-row" ref={starsBox} onMouseLeave={() => setHover(null)}>
-        <legend className="rate-label">Ti piace?</legend>
+      <div className="rate-row" role="radiogroup" aria-labelledby={`${panelId}-label`} ref={starsBox} onMouseLeave={() => setHover(null)}>
+        <span className="rate-label" id={`${panelId}-label`}>Ti piace?</span>
         <span className="stars">
           {STARS.map((n) => (
             <label key={n} className={`star${n <= lit ? ' on' : ''}`} title={starsText(n)} onMouseEnter={() => setHover(n)}>
@@ -111,7 +121,7 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
             </label>
           ))}
         </span>
-        {stars !== null && (
+        {stars !== null && !onPicked && (
           <button type="button" className="link rate-why" ref={toggleButton} aria-expanded={open} aria-controls={panelId}
             onClick={() => (open ? close() : setOpen(true))}
             title={why || shown.note ? `Perché: ${why || `«${shown.note}»`}. Premi per cambiare` : 'Perché? Scegli i motivi o scrivi una nota'}>
@@ -119,7 +129,7 @@ export function RateRow({ m, onChange, onState }: { m: Match; onChange: (m: Matc
           </button>
         )}
         {error && <span role="alert" className="status-text bad">{error}</span>}
-      </fieldset>
+      </div>
       {open && stars !== null && (
         <div className="rate-panel" id={panelId} role="group" aria-label="Perché? (facoltativo)">
           {onState && offersSave(m, stars) && (

@@ -37,8 +37,19 @@ export const LISTS: readonly { id: JobList; label: string; hash: string }[] = [
 ];
 const listOf = (list: JobList) => LISTS.find((l) => l.id === list)!;
 export const listLabel = (list: JobList): string => listOf(list).label;
-export const listHash = (list: JobList): string => listOf(list).hash;
+/** The address of a list, and of a posting open in it ("#annunci/freehire%3Aabc") */
+export const listHash = (list: JobList, jobId?: string | null): string => `${listOf(list).hash}${jobId ? `/${encodeURIComponent(jobId)}` : ''}`;
 export const listFromHash = (hash: string): JobList => LISTS.find((l) => l.hash === hash.split('/')[0])?.id ?? 'inbox';
+/** The posting in a list's address */
+export function jobFromHash(hash: string): string | null {
+  const [page, jobId] = hash.split('/');
+  if (!jobId || !LISTS.some((l) => l.hash === page)) return null;
+  try {
+    return decodeURIComponent(jobId);
+  } catch {
+    return null; // cut or mistyped
+  }
+}
 
 /** The subject of Impostazioni in an address ("#impostazioni/fonti"); without one, its index */
 export const subjectHash = (subject?: string): string => `${hashOf('settings')}${subject ? `/${subject}` : ''}`;
@@ -47,7 +58,8 @@ export const subjectFromHash = (hash: string): string | undefined => {
   return page === hashOf('settings') ? subject : undefined;
 };
 
-/** The page in an address, a step of its own for the browser's «Indietro»: each list, each part of Impostazioni and Profilo */
+/** The page in an address, a step of its own for the browser's «Indietro»: each list (with the posting open in it), each part of
+ * Impostazioni and Profilo */
 export const pageOf = (hash: string): string => {
   const tab = tabFromHash(hash);
   if (tab === 'profile') return profileHash(profileTabFromHash(hash));

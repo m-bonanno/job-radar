@@ -1,4 +1,4 @@
-// «Cosa hai» against what a posting asks (#265): the rows of «Requisiti» in «Dettagli» and the card's one warning.
+// «Cosa hai» against what a posting asks (#265): the rows of «Requisiti» in «Tutti i dati» and the card's one warning.
 // What a posting asks is read on the server with fixed rules (shared/requirements.ts, Match.asked). No DOM here.
 
 import type { Profile } from '../../../../shared/types.ts';

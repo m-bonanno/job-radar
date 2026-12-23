@@ -173,17 +173,18 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 .caution p + p { margin-top: var(--s2); }
 
 .print-only { display: none; }
+@media not print { body > .print-this { display: none; } }
 @media print {
-  /* «Stampa»: only that part, without its buttons and fields, on white paper; the interview sheet in black */
-  :root:has(> .print-one) { color-scheme: light; }
-  :root:has(> .print-one), body.print-one { background: #fff; }
-  body.print-one * { visibility: hidden; }
-  body.print-one .print-this, body.print-one .print-this * { visibility: visible; }
-  body.print-one .print-this { position: absolute; inset: 0 0 auto 0; border: 0; }
-  body.print-one .print-this .no-print { display: none; }
-  body.print-one .print-this .print-only { display: block; }
-  body.print-one .interview-sheet.print-this, body.print-one .interview-sheet.print-this * { color: #000; background: none; }
-  body.print-one .cv-print.print-this .cv-page { box-shadow: none; border: 0; width: auto; }
+  /* «Stampa»: only the copy made for it (printOnly.ts), without its buttons and fields, on white paper; the interview
+     sheet in black */
+  :root:has(.print-this) { color-scheme: light; }
+  :root:has(.print-this), body:has(> .print-this) { background: #fff; }
+  body:has(> .print-this) > :not(.print-this) { display: none !important; }
+  :root:has(.print-this)::after { content: none !important; }
+  .print-this .no-print { display: none; }
+  .print-this .print-only { display: block; }
+  .interview-sheet.print-this, .interview-sheet.print-this * { color: #000; background: none; }
+  .cv-print.print-this .cv-page { box-shadow: none; border: 0; width: auto; }
 }
 
 /* The sheet: white paper in every theme, A4 proportions, the accent on the name and the headings. Every size follows
@@ -217,9 +218,9 @@ details.section > summary { font-size: var(--fs-lg); font-weight: var(--fw-bold)
 @media print {
   @page { size: A4; margin: 12mm; }
   /* .cv-print spans the page inside the margins: 1.9cqw is about 10 pt */
-  body.print-one .cv-print.print-this .cv-page { aspect-ratio: auto; border-radius: 0; padding: 0; font-size: 1.9cqw; }
-  body.print-one .cv-print.print-this .cv-side { padding: 1em; }
-  body.print-one .cv-print.print-this .cv-main { padding: 0 0 0 1.4em; }
+  .cv-print.print-this .cv-page { aspect-ratio: auto; border-radius: 0; padding: 0; font-size: 1.9cqw; }
+  .cv-print.print-this .cv-side { padding: 1em; }
+  .cv-print.print-this .cv-main { padding: 0 0 0 1.4em; }
 }
 
 /* A question before going on (unsaved edits): a dialog of the page, not the browser's */

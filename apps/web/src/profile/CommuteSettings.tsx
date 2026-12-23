@@ -24,8 +24,8 @@ export function CommuteSettings(props: { commute: Commute; onChange: (c: Commute
     <div className="field commute-hours">
       <span>Orari di lavoro per autobus e treni</span>
       <small className="hint">
-        Servono a calcolare autobus e treni di ogni annuncio (in Dettagli, «Come arrivare»), dove puoi anche cambiarli
-        annuncio per annuncio.
+        Servono a calcolare autobus e treni di ogni annuncio: aprendone uno, in «Come arrivare» li puoi anche
+        cambiare solo per quello.
       </small>
       {!open ? (
         <>

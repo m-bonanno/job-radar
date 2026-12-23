@@ -1,0 +1,29 @@
+import { load, type CheerioAPI } from 'cheerio';
+import type { Match, Profile } from '../../../shared/types.ts';
+
+/**
+ * A posting as the page shows it: its card in the list or, with `open`, the open posting beside it on a wide screen
+ * (`phone`: in its sheet). The test registers tsx-loader.ts first. `telegram`: whether «Manda su Telegram» can answer
+ */
+export async function render(m: Match, profile: Profile, { open = false, phone = false, now = Date.now(), telegram, ...props }: {
+  open?: boolean; phone?: boolean; now?: number; isNew?: boolean; noAi?: boolean; telegram?: { token: boolean; configured: boolean };
+} = {}) {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { JobCard } = await import('../src/jobs/JobCard.tsx');
+  const { Posting } = await import('../src/jobs/Posting.tsx');
+  const { TelegramContext } = await import('../src/lib/telegramReach.ts');
+  const noop = () => undefined;
+  const shared = { m, profile, now, isNew: false, onChange: noop, onRated: noop, ...props };
+  const el = open ? createElement(Posting, { ...shared, phone, onFollowedUp: noop })
+    : createElement(JobCard, { ...shared, open: false, beside: false, onOpen: noop });
+  return load(renderToStaticMarkup(telegram ? createElement(TelegramContext.Provider, { value: telegram }, el) : el));
+}
+
+/** What the eyes read in a part of it: no tooltips, nothing only for screen readers, and the dots the styles draw (.dots) */
+export function seen($: CheerioAPI, selector: string): string {
+  const part = $(selector).clone();
+  part.find('[role=tooltip], .sr-only').remove();
+  part.filter('.dots').add(part.find('.dots')).children(':not(:first-child)').prepend(' · ');
+  return part.text();
+}

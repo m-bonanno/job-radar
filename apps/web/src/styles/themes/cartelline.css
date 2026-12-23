@@ -48,4 +48,9 @@
   .card > .score .score-num { font-size: 1.5rem; min-height: 0; }
   .card > .score .score-bar { display: none; }
   .card > .score :is(.score-trust, .score-taste)::before { content: '· '; color: inherit; }
+  /* The open one: its ring goes around the whole folder, the tab too */
+  .panes .card[data-open] {
+    box-shadow: none;
+    filter: drop-shadow(1.5px 0 0 var(--accent)) drop-shadow(-1.5px 0 0 var(--accent)) drop-shadow(0 1.5px 0 var(--accent)) drop-shadow(0 -1.5px 0 var(--accent));
+  }
 }

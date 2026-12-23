@@ -10,30 +10,30 @@ computer**. Free, open source, no telemetry. It is made for job seekers in Italy
 [User guide](docs/user-guide.md) · [Privacy](#privacy-in-short)
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/jobs.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png"><img src="docs/screenshots/jobs.png" width="100%" alt="The list of postings, the best matches first, each with its score, pay and reasons">
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png"><img src="docs/screenshots/jobs.png" width="100%" alt="The list of postings, the best matches first, and the open one beside it, with its pay, its contract and the reasons for its score">
 </picture></a><br>
 <sub>Click an image to enlarge it. The person, the postings and the Telegram chat are invented.</sub></p>
 
 ## How to read a posting
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/card.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card.png" width="100%" alt="One posting's card, its six parts numbered as in the list below">
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card.png" width="100%" alt="An open posting, six of its parts numbered as in the list below">
 </picture></a></p>
 
 1. **How well it fits**, from 0 to 100 and in words: «Molto adatto» is a very good match with your CV.
 2. **Whether to trust it**: «Affidabile» looks genuine. Suspicious ones (a fee to pay, commission-only pay, someone
    collecting CVs) are hidden and never sent to you.
-3. **Who is hiring, where, how far from home**, and if it is on site, hybrid or remote. When an agency published it
-   for someone else, it says so.
-4. **The pay**, take-home a month and gross a year. «stima» means the posting doesn't say it: Job Radar estimates it
-   from the national collective agreement (CCNL).
+3. **Who is hiring and where**, and if it is on site, hybrid or remote. When an agency published it for someone else,
+   it says so.
+4. **The pay**, take-home a month and gross a year, **the contract and how far from home**. «stima» means the posting
+   doesn't say it: Job Radar estimates it from the national collective agreement (CCNL).
 5. **Why**: what matches your CV, and what to watch out for.
 6. **Your stars**: they teach it what you like.
 
 ## Before you apply
 
-Open a posting for the rest: how the pay was worked out, who the employer is, the trip there by bus or train (with
-your area's timetables), and a cover letter the AI writes from your CV, in the tone and length you choose. Then
+The rest opens under the posting's own words: how the pay was worked out, who the employer is, the trip there by bus or
+train (with your area's timetables), and a cover letter the AI writes from your CV, in the tone and length you choose. Then
 Job Radar keeps track of your applications, reminds you to follow up and prepares you for the interview.
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/pay.png"><picture>

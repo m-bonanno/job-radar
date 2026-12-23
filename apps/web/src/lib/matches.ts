@@ -1,6 +1,6 @@
 import {
-  ANY_WORK, companyParts, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith, SCORE_GREAT, SCORE_LABEL,
-  searchText, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
+  ANY_WORK, APP_STAGE_LABEL, companyParts, daysSince, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith,
+  SCORE_GREAT, SCORE_LABEL, searchText, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
@@ -12,12 +12,6 @@ import { clipWords, clock, plural, timeAgo } from './format.ts';
 import { listLabel, type JobList } from './nav.ts';
 
 export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
-
-/**
- * More reasons or warnings than the card's first one of each: then «Dettagli» shows the whole list in their place
- * (JobCard hides its own while open, CardDetails shows them). One rule for both, so no reason is ever left out
- */
-export const moreReasons = (m: Pick<Match, 'reasons' | 'redFlags'>): boolean => m.reasons.length > 1 || m.redFlags.length > 1;
 
 /**
  * What the default filters hide in «Da vedere», in words for its empty state (#248): «12 hanno un punteggio più
@@ -110,11 +104,12 @@ export function deferredUntil(m: Match, now = Date.now()): Date | undefined {
 }
 
 /**
- * What the clock changes on a card: how long ago it was posted, whether it waits for a retry, and the day for a
- * posting with a last day to apply (JobCard redraws on a tick only when this does)
+ * What the clock changes on a card: how long ago it was posted, whether it waits for a retry, the day for a posting
+ * with a last day to apply, how long an application has waited (JobCard redraws on a tick only when this does)
  */
-export const cardClock = (m: Match, now: number): string =>
-  `${timeAgo(m.postedAt ?? m.firstSeenAt, now)}|${deferredUntil(m, now)?.getTime() ?? ''}|${m.applyBy ? today(now) : ''}`;
+export const cardClock = (m: Match, now: number): string => [
+  timeAgo(m.postedAt ?? m.firstSeenAt, now), deferredUntil(m, now)?.getTime(), m.applyBy && today(now), applicationTag(m, 1, now)?.text,
+].join('|');
 
 // ---- A card's bands (#248): what decides (title, one status tag, company, place, pay), why, what to do ----------
 
@@ -125,7 +120,7 @@ export const canExpire = (m: Pick<Match, 'userState'>): boolean => m.userState =
  * The one status tag on its own line under a card's title, what stops you first: in «Scaduti» why it is there, else
  * that its source no longer finds it («Forse scaduto»), its last day to apply, and last «Nuovo» (new since the last
  * visit: the line over the new ones says it too). `tone`: 'attention' amber (it needs you), 'urgent' filled amber (the
- * last day), 'closed' a neutral outline (no longer open, or maybe not). `alsoNew`: «Nuovo» gave its place to a stop
+ * last day), 'closed' a neutral outline (no longer open, or maybe not; an application you have nothing to do for). `alsoNew`: «Nuovo» gave its place to a stop
  * tag, so screen readers hear it after it (the line over the new ones is only for the eyes). `deadline`: the last day
  * to apply, when «Forse scaduto» took the place (a search can miss a posting still open: its last day still counts)
  */
@@ -157,16 +152,34 @@ export function statusTag(m: Match, now: number, isNew: boolean): StatusTag | nu
     : null;
 }
 
+/** When an application was sent: «oggi», «ieri», «9 giorni fa» */
+export function sentAgo(at: string, now = Date.now()): string {
+  const days = daysSince(at, now);
+  return days <= 0 ? 'oggi' : days === 1 ? 'ieri' : `${days} giorni fa`;
+}
+
+/** Where an application stands, on its card: how long it has waited, in amber once it is time to follow it up, or what came of it */
+export function applicationTag(
+  m: Pick<Match, 'userState' | 'application'>, followUpDays: number, now = Date.now(),
+): Pick<ToneTag, 'text' | 'tone'> | null {
+  const app = m.application;
+  // One put back among the postings keeps its application, in case it was a mistake
+  if (m.userState !== 'applied' || !app) return null;
+  if (app.stage !== 'sent') return { text: APP_STAGE_LABEL[app.stage], tone: 'closed' };
+  return followUpDue(app, followUpDays, now) === null
+    ? { text: `Inviata ${sentAgo(app.at, now)}`, tone: 'closed' }
+    : { text: `Da sollecitare: inviata ${sentAgo(app.at, now)}`, tone: 'attention' };
+}
+
 /** The line of a posting its source no longer finds, before its «Segna come scaduto» */
 export const GONE_NOTE = "Forse non è più aperto: aprilo per controllare, e se non c'è più premi «Segna come scaduto».";
 
 /**
- * The line over a card's buttons, for a posting still to decide on or saved (an application keeps its state): once it
- * was opened from the card (`visited`, remembered in this browser) «Hai mandato il CV?» with «Ho inviato la
- * candidatura» and «Non c'è più: segna come scaduto»; for one its source no longer finds (`gone`), what to do about
- * it. Always in the same place, also while «Dettagli» is open, rather than buttons that come and go. `apply`: with «Ho
- * inviato la candidatura» (a saved posting has it among its buttons already); `expire`: the words of the other
- * button. Null: no line
+ * The line by a posting's buttons, for one still to decide on or saved (an application keeps its state): once its page
+ * was opened from here (`visited`, remembered in this browser) «Hai mandato il CV?» with «Ho inviato la candidatura»
+ * and «Non c'è più: segna come scaduto»; for one its source no longer finds (`gone`), what to do about it. In the open
+ * posting, else on its card. `apply`: with «Ho inviato la candidatura» (a saved posting has it among its buttons
+ * already); `expire`: the words of the other button. Null: no line
  */
 export function followUpLine(
   m: Pick<Match, 'userState'>, visited: boolean, gone: boolean,
@@ -212,7 +225,7 @@ function distanceTo(m: Pick<Match, 'workSource' | 'workArea' | 'distancePrecise'
 
 /**
  * The distance on a card, short: «12 km», «~12 km» when the workplace is a guess. The whole sentence is in its tooltip
- * (distanceTip) and in «Dettagli» (homeDistanceText, as Telegram words it)
+ * (distanceTip) and in «Tutti i dati» (homeDistanceText, as Telegram words it)
  */
 export const distanceShort = (km: number, m: Pick<Match, 'distancePrecise'>): string => `${m.distancePrecise ? '' : '~'}${formatKm(km)}`;
 
@@ -221,10 +234,10 @@ export const distanceTip = (km: number, m: Pick<Match, 'workSource' | 'workArea'
   `${m.distancePrecise ? '' : 'Circa '}${formatKm(km)} in linea d'aria da casa ${distanceTo(m)}: la strada da fare è più lunga.`;
 
 /**
- * How far and how long, for a card and its «Dettagli»: the km where they mean something (not the centre of Milano for
+ * How far and how long, for a card and the open posting: the km where they mean something (not the centre of Milano for
  * someone living near it), the rough minutes by car and by bike for a profile that goes so (worked out here from the
  * straight line: the home position isn't sent anywhere), and whether the bus time is shown. The card shows the car
- * (else the bike) only without a bus time; «Dettagli» lists them all
+ * (else the bike) only without a bus time; «Tutti i dati» lists them all
  */
 export function travelOf(m: Match, profile: Pick<Profile, 'travel' | 'home' | 'location'>): {
   km: number | null; car: number | null; bike: number | null; bus: boolean;
@@ -311,7 +324,7 @@ export interface Filters extends Partial<WorkFilters> {
    * Jobs opened in this visit: still listed when a new score puts them under minScore or the trust filter, and
    * still in "Da vedere" when their INBOX_DAYS run out meanwhile
    */
-  keep?: Set<string>;
+  keep?: ReadonlySet<string>;
   /** The time the lists are worked out for (jobs leave "Da vedere" as it passes) */
   now?: number;
   /** The profile's days before an application is due a follow-up: «Candidature» lists the due ones first */
@@ -522,30 +535,24 @@ export interface ListItem {
 /**
  * Postings that don't name the employer, by the same publisher (an agency or a job site), are folded
  * under the best one: twenty anonymous postings of one recruiter don't push everything else down.
- * `open` lists the publishers the user unfolded.
+ * `open` lists the publishers the user unfolded; the postings `kept` (opened in this visit) are never folded.
  */
-export function foldPublishers(list: Match[], open: Set<string>): ListItem[] {
-  const keyOf = (m: Match) => (m.publisher && !m.employer ? m.publisher.toLowerCase() : null);
-  const counts = new Map<string, number>();
-  for (const m of list) {
-    const k = keyOf(m);
-    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
-  }
-  const seen = new Set<string>();
+export function foldPublishers(list: Match[], open: ReadonlySet<string>, kept: ReadonlySet<string> = new Set()): ListItem[] {
+  const best = new Map<string, ListItem>();
   const items: ListItem[] = [];
   for (const m of list) {
-    const k = keyOf(m);
-    if (!k || (counts.get(k) ?? 0) < 2 || open.has(k)) {
-      items.push({ m });
+    const key = m.publisher && !m.employer && !open.has(m.publisher.toLowerCase()) ? m.publisher.toLowerCase() : null;
+    const over = key ? best.get(key) : undefined;
+    if (over && !kept.has(m.jobId)) {
+      over.more = { key: key!, publisher: over.m.publisher!, count: (over.more?.count ?? 0) + 1 };
       continue;
     }
-    if (seen.has(k)) continue;
-    seen.add(k);
-    items.push({ m, more: { key: k, publisher: m.publisher!, count: counts.get(k)! - 1 } });
+    const item: ListItem = { m };
+    if (key && !over) best.set(key, item);
+    items.push(item);
   }
   return items;
 }
-
 
 /**
  * A posting the source took from a site that only gathers other sites' postings (freehire's from WhatJobs): its link
@@ -555,6 +562,6 @@ export function viaNote(m: Pick<Match, 'source' | 'via' | 'company'>): string | 
   const site = aggregatorOf(m.via);
   if (!site) return null;
   const source = SOURCE_LABEL[m.source] ?? m.source;
-  return `${source} l'ha preso da ${site}, un sito che raccoglie annunci di altri siti: «Apri annuncio» porta lì, dove `
+  return `${source} l'ha preso da ${site}, un sito che raccoglie annunci di altri siti: «Apri sul sito» porta lì, dove `
     + `l'offerta può essere scritta in un altro modo o non esserci più.${m.company ? ` Se non la trovi, cercala sul sito di ${m.company}.` : ''}`;
 }

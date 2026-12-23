@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenOf, hiddenWords, inboxCount,
-  isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts, travelOf, trusted,
-  unfoldPending, unnarrowed,
+  applicationTag, arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenOf,
+  hiddenWords, inboxCount, isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts,
+  travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
 import { TRUST_MIN } from '../../../shared/rules.ts';
@@ -453,6 +453,34 @@ describe('keeping the list in step with the server', () => {
   });
 });
 
+describe('an application on its card (#313)', () => {
+  const now = Date.parse('2026-12-20T10:00:00Z');
+  const applied = (application: Partial<NonNullable<Match['application']>>) =>
+    match({ userState: 'applied', application: { at: '2026-12-11T09:00:00Z', stage: 'sent', notes: '', remindedAt: null, remindAfter: null, ...application } });
+
+  it('says how long it has waited, and in amber when it is time to follow it up', () => {
+    assert.deepEqual(applicationTag(applied({}), 7, now), { text: 'Da sollecitare: inviata 9 giorni fa', tone: 'attention' });
+    assert.deepEqual(applicationTag(applied({}), 14, now), { text: 'Inviata 9 giorni fa', tone: 'closed' });
+    assert.equal(applicationTag(applied({ remindAfter: '2026-12-24T09:00:00Z' }), 7, now)?.text, 'Inviata 9 giorni fa', 'put off');
+    assert.equal(applicationTag(applied({ at: '2026-12-20T09:00:00Z' }), 7, now)?.text, 'Inviata oggi');
+    assert.equal(applicationTag(applied({ at: '2026-12-19T09:00:00Z' }), 7, now)?.text, 'Inviata ieri');
+  });
+
+  it('says what came of it, and nothing on a posting not applied for or put back', () => {
+    assert.deepEqual(applicationTag(applied({ stage: 'interview' }), 7, now), { text: 'Colloquio fissato', tone: 'closed' });
+    assert.equal(applicationTag(match({}), 7, now), null);
+    assert.equal(applicationTag({ ...applied({}), userState: 'new' }, 7, now), null);
+  });
+
+  it('is drawn again as the days pass and when a reminder put off is due', () => {
+    const later = (m: Match, ms: number) => cardClock({ ...m, postedAt: '2020-01-01T00:00:00Z' }, now + ms);
+    assert.equal(later(applied({}), 0), later(applied({}), 60_000));
+    assert.notEqual(later(applied({}), 0), later(applied({}), 86_400_000));
+    const putOff = applied({ remindAfter: '2026-12-20T10:30:00Z' });
+    assert.notEqual(later(putOff, 0), later(putOff, 3_600_000));
+  });
+});
+
 describe('foldPublishers', () => {
   it('folds the anonymous postings of one publisher under its best one, unless unfolded', () => {
     const anon = (id: string) => match({ jobId: id, employer: null, publisher: 'Atlas', employerAbout: 'negozio' });
@@ -461,6 +489,9 @@ describe('foldPublishers', () => {
     assert.deepEqual(folded.map((i) => i.m.jobId), ['a1', 'named']);
     assert.equal(folded[0]!.more?.count, 2);
     assert.equal(foldPublishers(list, new Set(['atlas'])).length, 4);
+    // Opened in this visit, from its address or before they were folded: it keeps its place (#313)
+    const kept = foldPublishers(list, new Set(), new Set(['a3']));
+    assert.deepEqual(kept.map((i) => [i.m.jobId, i.more?.count]), [['a1', 1], ['named', undefined], ['a3', undefined]]);
   });
 });
 

@@ -45,8 +45,9 @@ export function touchVisit(profileId: string) {
   write(profileId, { since: prev?.since ?? null, at: new Date().toISOString() });
 }
 
-// The postings opened from their card («Apri annuncio»), per profile: the card keeps its line «Hai mandato il CV?»
-// after a reload (#248). The newest OPENED_MAX only, in this browser only; without storage, until the page closes.
+// The postings whose page was opened from here («Apri sul sito»), per profile: the card and the open posting keep their
+// line «Hai mandato il CV?» after a reload (#248). The newest OPENED_MAX only, in this browser only; without storage,
+// until the page closes.
 
 const OPENED_MAX = 300;
 const openedKey = (profileId: string) => `job-radar:opened:${profileId}`;
@@ -66,16 +67,26 @@ function opened(profileId: string): Set<string> {
   }
 }
 
-/** The posting was opened from its card in this browser */
-export const wasOpened = (profileId: string, jobId: string): boolean => opened(profileId).has(jobId);
+/** Opened since the page is, kept also without storage; and who draws it, told of each new one (useOpened) */
+const openedHere = new Set<string>();
+const watchers = new Set<() => void>();
+export function onOpened(changed: () => void): () => void {
+  watchers.add(changed);
+  return () => void watchers.delete(changed);
+}
 
-/** Remembers that the posting was opened from its card (the newest last, the oldest dropped past OPENED_MAX) */
+/** The posting's page was opened from here, in this browser */
+export const wasOpened = (profileId: string, jobId: string): boolean => openedHere.has(`${profileId}|${jobId}`) || opened(profileId).has(jobId);
+
+/** Remembers that the posting's page was opened from here (the newest last, the oldest dropped past OPENED_MAX) */
 export function markOpened(profileId: string, jobId: string) {
+  openedHere.add(`${profileId}|${jobId}`);
   const ids = [...opened(profileId)].filter((id) => id !== jobId);
   ids.push(jobId);
   try {
     localStorage.setItem(openedKey(profileId), JSON.stringify(ids.slice(-OPENED_MAX)));
   } catch {
-    // storage blocked: the card remembers it until the page closes
+    // storage blocked: remembered until the page closes
   }
+  for (const changed of watchers) changed();
 }

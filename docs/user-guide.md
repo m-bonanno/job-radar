@@ -180,6 +180,13 @@ postings are left («3 annunci con questi filtri»), how many more the same filt
 that narrow the list («Tipo di lavoro», «Zona», «Distanza massima», «Come si lavora», «Paese», «Lingue»); «Punteggio
 minimo» and the doubtful postings stay as they are.
 
+**A posting opens beside the list** (#313) where there is room for both: the cards on the left, the posting on the
+right, the first one already open. A press anywhere on a card opens it, and each of the two scrolls on its own. Save it,
+hide it or say you applied, and the next one opens by itself. On a phone, or in a narrow window, it opens in a sheet over
+the list: «×», the browser's «Indietro» or a drag down closes it, and the list is where you left it. Each posting has an
+address of its own, so a reload or a bookmark opens it again. From the keyboard, Enter on a card's title goes to the
+posting and Esc back to its card.
+
 **When nothing is left to see**, the page says so in one sentence with what is hidden («Nessun annuncio adatto per ora:
 12 hanno un punteggio più basso e 2 sembrano poco affidabili.») and when the next search runs, with «Mostrali».
 
@@ -215,85 +222,100 @@ every list, the archive's too; only «Da vedere» has one more, «Su Telegram»,
 shows how many postings it would keep; on a phone they scroll sideways. From the keyboard they are one stop: Tab reaches
 them, the arrows move among them.
 
-**A card** has three bands, always in the same order (#248). First what decides: the title (two lines at most; the
-whole of it is in «Dettagli»), its age, then on a line of its own **one status tag**, the one that stops you first:
-in «Scaduti» why it is there («Chiuso il 3 dic», «Scaduto»), «Forse scaduto» (followed by the last day to apply,
-when the posting states one: a search can miss a posting still open), the last day to apply («Candidati
-entro il 24 dic» in amber, «Ultimo giorno per candidarti» filled in amber, «Termine passato: 1 dic»), else «Nuovo»
-(in amber) for a posting new since your last visit. A posting no longer open, or maybe not, has a neutral outline:
-never red. Under it the employer, the place, how far and how long, and the pay. Then why: the AI's first reason and
-first warning. Then what to do: the buttons, the stars and «Dettagli». The title itself opens and closes «Dettagli»,
-like «Dettagli»; «Apri annuncio» is the way out to the posting, the same button on every card. Every
-part of a card with a tooltip has a dotted underline.
+**A card** says what it takes to choose, always in the same order (#248). First what decides: the title (two lines at
+most; the whole of it is in the open posting), its age, then on a line of its own **one status tag**, the one that
+stops you first: in «Scaduti» why it is there («Chiuso il 3 dic», «Scaduto»), «Forse scaduto» (followed by the last
+day to apply, when the posting states one: a search can miss a posting still open), the last day to apply («Candidati
+entro il 24 dic» in amber, «Ultimo giorno per candidarti» filled in amber, «Termine passato: 1 dic»), else «Nuovo» (in
+amber) for a posting new since your last visit. A posting no longer open, or maybe not, has a neutral outline: never
+red. In «Candidature» the tag says where the application stands: «Inviata 3 giorni fa», «Colloquio fissato», or in
+amber «Da sollecitare: inviata 9 giorni fa». Under it the employer, the place, how far and how long; the take-home
+pay, the contract and the hours. Then why: the AI's first reason and first warning. Last the buttons and the stars, to
+decide without opening it: beside the open posting they are icons that show with the pointer or the keyboard on the
+card (always on a touch screen), in a narrow window they are written out.
+
+**The open posting** (#313) has the rest, what decides first: the score, the whole title, who hires and where, then
+side by side the pay and the contract with its hours («L'annuncio non lo dice» when it doesn't), and the way from
+home. Under them the buttons and the stars, which stay in sight while you read (on a phone the buttons are at the
+bottom of the screen and the stars after the reasons). Then «Perché 82 su 100», with all the reasons and what to watch
+out for, and «Testo dell'annuncio», the posting's own words. The rest opens when you need it:
+
+- **Tutti i dati**: every fact, the last day to apply when the posting states one (whatever its tag says), the roles the
+  AI matched, the distance in words, the minutes by car and by bike, and where the posting comes from;
+- **Azienda**: [who the employer is](#who-the-employer-is-azienda), with the trust in figures («affidabilità 55 su 100»);
+- **Come arrivare**: [the trip to work](#come-arrivare-the-trip-to-work) and «Posizione sbagliata?»;
+- **Candidatura: contatti e lettera**: who to write to, and the cover letter;
+- **CV per questo annuncio** and **Preparati al colloquio**, once the posting is saved or applied for.
+
+At the end the actions needed less often: «Manda su Telegram», «Mappa», «Segna come scaduto». Whatever has an explanation
+in a tooltip has a dotted underline.
 
 The fit in words is in the score column, and under it, when there is something to say, the trust: «Affidabile»
 (green) or «Sospetto» (red), said once, there. «Da verificare» isn't shown on the card (most postings are), and «Azienda
 non indicata» is on the company line, below. The distance is short, «12 km», with «~12 km» when the workplace is a
-guess (the town's or the district's centre): its tooltip says to where and that the road is longer. After it comes
-one time to get there: by bus (or on foot) when the profile goes by bus, else by car («circa 20 min»), else by bike;
-«Dettagli» lists them all, with the distance in words. The pay reads «circa 1.420 € netti al mese · 24.000 € lordi
-l'anno stima»: the take-home estimate when there is one, then the yearly gross, with «stima» once when the gross is
-estimated from the national agreement (CCNL), and none of it when the posting states a net figure; each part
-explains itself in its tooltip and in «Dettagli», with the contract and the hours after it.
+guess (the town's or the district's centre): in the open posting its tooltip says to where and that the road is longer.
+After it comes one time to get there: by bus (or on foot) when the profile goes by bus, else by car («circa 20 min in
+auto»), else by bike; «Tutti i dati» lists them all. The pay on the card is the take-home estimate when there is one,
+«circa 1.420 € netti al mese», with «stima» when it comes from the national agreement (CCNL) and not from the posting;
+the open posting adds the yearly gross, «24.000 € lordi l'anno», and how each was worked out in its tooltip.
 
-The source is in «Dettagli», on one line: «Fonte: freehire · trovato 3 h fa · freehire lo mostrava ancora 2 h fa ·
+The source is in «Tutti i dati», on one line: «Fonte: freehire · trovato 3 h fa · freehire lo mostrava ancora 2 h fa ·
 arrivato su Telegram». Adzuna and ClicLavoro Veneto, whose terms ask for a link back wherever their postings appear,
-keep it on the card too, next to the age. The roles the AI matched and the experience asked are in «Dettagli» too.
+have it on the card too, next to the age.
 
-A posting published for someone else says through whom (#232): «Azienda non indicata · tramite l'agenzia
-Orizzonti ApL» for an employment agency (a known one or one in the ministry's Albo, any section: temp staffing,
-search and selection…; the employer's name in place of «Azienda non indicata» when the posting gives it, and what
-it says about an employer it doesn't name in brackets: «Azienda non indicata («studio professionale») · tramite
-l'agenzia Orizzonti ApL», cut short on the card and whole in its tooltip), whose tooltip says to ask which business
-the job is for and who hires, the agency or the business itself: a temp agency hires and sends you there, a
-headhunter's client hires you directly, and the Albo snapshot doesn't say which kind it is («Dettagli» says it too);
-«tramite Atlas» for another publisher (a job site). A staffing agency of the known ones (or calling itself «agenzia
-per il lavoro» or «ApL») that signs the posting is never taken for the employer, even when the AI reads it so: it
-reads «Azienda non indicata · tramite l'agenzia …», isn't counted by «Nome azienda», its office and website
-aren't looked up as the employer's, and the AI judges the posting as any agency's. The exception is the agency's own
-staff: a title such as «Recruiter», «Consulente di filiale», «Selezionatore/trice del personale» or «Stage in ricerca
-e selezione» names the agency as the employer (not «Selezione personale per nuova apertura - Addetti/e vendita» or
-«Recruiting day»: those are for a client). Another business named in an agency's posting is its client («Bar Tempi
-Moderni · tramite l'agenzia Adecco»), even when its name has a word of an agency's. Other names of the Albo (CAFs,
-trade unions, schools) stay the employer of their own postings. Whenever the posting doesn't name the employer,
-«Azienda non indicata» is said on this line, once; for a posting from someone who isn't an authorised agency or a
-public body, its tooltip says to ask for the company's name before sending the CV, and screen readers hear it on the
-line itself. The place opens Google Maps where the work is (#232): the workplace's address when known, else the district
-and town, with the employer's name when the posting names it; never the office of the agency that published it (the
-same for «Mappa» in «Dettagli» and on Telegram). After the place, fixed tags say how and where the job is done, when known: «Da remoto», «Ibrido» or «In
-sede» (what the posting says; a job the source lists as remote is «Da remoto» even when the posting names an office,
-unless it says hybrid), «Italia» or «Estero · Spagna» (a foreign country the place names, anywhere; for a remote job
-also «Italia», «Europa» or «Tutto il mondo»: an Italian town needs no tag), the languages the posting asks for, as the
-local AI reads them («Inglese ottimo», «Francese richiesto», «Tedesco gradito»: the required ones first, two at most;
-Italian only on a posting written in another language), and «Annuncio in inglese» (or in German, French or Spanish)
-when the posting is written in a language it doesn't already ask for, a hint that the job needs it. Each explains
-itself on hover, with the level («ottimo (C1-C2, fluente)»); «Dettagli» lists them as «Dove», «Paese», «Lingue
-richieste» and «Lingua dell'annuncio».
+A posting published for someone else says through whom (#232): «Azienda non indicata · tramite l'agenzia Orizzonti
+ApL» for an employment agency (a known one or one in the ministry's Albo, any section: temp staffing, search and
+selection…; the employer's name in place of «Azienda non indicata» when the posting gives it, and what it says about
+an employer it doesn't name in brackets: «Azienda non indicata («studio professionale») · tramite l'agenzia Orizzonti
+ApL», cut short there and whole in its tooltip in the open posting), whose tooltip says to ask which business the job
+is for and who hires, the agency or the business itself: a temp agency hires and sends you there, a headhunter's
+client hires you directly, and the Albo snapshot doesn't say which kind it is («Azienda» says it too); «tramite Atlas»
+for another publisher (a job site). A staffing agency of the known ones (or calling itself «agenzia per il lavoro» or
+«ApL») that signs the posting is never taken for the employer, even when the AI reads it so: it reads «Azienda non
+indicata · tramite l'agenzia …», isn't counted by «Nome azienda», its office and website aren't looked up as the
+employer's, and the AI judges the posting as any agency's. The exception is the agency's own staff: a title such as
+«Recruiter», «Consulente di filiale», «Selezionatore/trice del personale» or «Stage in ricerca e selezione» names the
+agency as the employer (not «Selezione personale per nuova apertura - Addetti/e vendita» or «Recruiting day»: those
+are for a client). Another business named in an agency's posting is its client («Bar Tempi Moderni · tramite l'agenzia
+Adecco»), even when its name has a word of an agency's. Other names of the Albo (CAFs, trade unions, schools) stay the
+employer of their own postings. Whenever the posting doesn't name the employer, «Azienda non indicata» is said on this
+line, once; for a posting from someone who isn't an authorised agency or a public body, its tooltip in the open
+posting says to ask for the company's name before sending the CV, and screen readers hear it on the line itself. In
+the open posting the place opens Google Maps where the work is (#232): the workplace's address when known, else the
+district and town, with the employer's name when the posting names it; never the office of the agency that published
+it (the same for «Mappa» at its end and on Telegram). After the place, fixed tags say how and where the job is done,
+when known: «Da remoto», «Ibrido» or «In sede» (what the posting says; a job the source lists as remote is «Da remoto»
+even when the posting names an office, unless it says hybrid), «Italia» or «Estero · Spagna» (a foreign country the
+place names, anywhere; for a remote job also «Italia», «Europa» or «Tutto il mondo»: an Italian town needs no tag),
+the languages the posting asks for, as the local AI reads them («Inglese ottimo», «Francese richiesto», «Tedesco
+gradito»: the required ones first, two at most; Italian only on a posting written in another language), and «Annuncio
+in inglese» (or in German, French or Spanish) when the posting is written in a language it doesn't already ask for, a
+hint that the job needs it. Each explains itself on hover in the open posting, with the level («ottimo (C1-C2,
+fluente)»); «Tutti i dati» lists them as «Dove», «Paese», «Lingue richieste» and «Lingua dell'annuncio».
 
-Its buttons: «Apri annuncio», then «Salva» and «Non mi interessa» for a posting still to look at; «Ho inviato la
+**The buttons** are the same on a card and in the open posting: «Apri sul sito», the one way out to the posting's page
+(«Sito» where there is less room), then «Salva» and «Non mi interessa» for a posting still to look at; «Ho inviato la
 candidatura» and «Togli dai salvati» for a saved one; «Non era una candidatura» on an application, which puts it
 back among the postings (the way an application ends is «A che punto è» → «Non è andata»); «Ripristina» in the
-archive. They read the same on a phone. Once a posting still to look at was opened from its card, a line over the
-buttons asks «Hai mandato il CV?», with «Ho inviato la candidatura» (as under a Telegram alert) and «Non c'è più:
-segna come scaduto» (on a saved one, just the second). The card remembers it in this browser, after a reload too,
-and the line stays in place while «Dettagli» is open. The stars share the line of the buttons. «Dettagli» (or the
-title) opens the rest across the whole card, and «Chiudi dettagli» at their end folds them and brings the card's
-head back into view. Every move between lists (saved, applied, hidden, expired, put back) is said at the
+archive. Once the page of a posting still to look at was opened from here, a line by the buttons of the open posting, or
+else on its card, asks «Hai mandato il CV?», with «Ho inviato la candidatura» (as under a Telegram alert) and «Non c'è
+più: segna come scaduto» (on a saved one, just the second). This browser remembers it, after a reload too.
+Every move between lists (saved, applied, hidden, expired, put back) is said at the
 bottom of the screen, in the colours of the theme, with where the posting is now, and «Annulla» puts it back where it
 was for 8 seconds (longer while the pointer or the focus is on it); if that fails, the message stays and says to try
 again. «Chiudi» (×) closes it. An action made from the keyboard puts the focus on «Annulla»; Esc closes the message
 and goes back to the list.
 
-**A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come
-scaduto» moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns
-nothing from it, unlike «Non mi interessa». The button is in Dettagli, and on the line over the buttons once the
-posting was opened from its card (then not a second time in Dettagli); an application keeps its own state. For a while «Annulla» puts it back where it was;
-later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
+**A posting that is no longer open** (the site says the offer has expired, or the page is gone): «Segna come scaduto»
+moves it to the archive's «Scaduti», out of «Da vedere» or «Salvati». It is not a rating: the AI learns nothing from
+it, unlike «Non mi interessa». The button is at the end of the open posting, or on the line by its buttons once the
+posting's page was opened from here; an application keeps its own state. For a while «Annulla» puts it back where it
+was; later, «Ripristina» in the archive puts it back in «Da vedere». Under a Telegram alert the buttons become
 «Scaduto (ripristina)». Added again with «Aggiungi», it counts as open again.
 
 **Postings that came through another site.** freehire also takes postings from sites that only gather other
-sites' postings, such as WhatJobs: then «Apri annuncio» leads there, not to the employer, and the offer there may
-read differently or be gone. «Dettagli» says so («Fonte: freehire, da WhatJobs») and suggests looking for it on the
+sites' postings, such as WhatJobs: then «Apri sul sito» leads there, not to the employer, and the offer there may
+read differently or be gone. «Tutti i dati» says so («Fonte: freehire, da WhatJobs») and suggests looking for it on the
 employer's own site. To stop getting them, open «Come funziona e opzioni» under freehire in Impostazioni → Fonti degli
 annunci and switch on «Solo annunci dalle pagine delle aziende»: fewer postings (EURES's go too), from the next searches
 on.
@@ -308,32 +330,32 @@ it is not a rating, and an application keeps its state. A posting you take out o
 again by hand) is not moved there again, even one you had marked yourself; one freehire no longer shows at all
 stays where it is.
 
-**Still there?** The source line in «Dettagli» says when its site last listed it: «freehire lo mostrava ancora 2 h
+**Still there?** The source line in «Tutti i dati» says when its site last listed it: «freehire lo mostrava ancora 2 h
 fa». Adzuna's postings are asked about too, but only the ones in «Salvati» (at most 10 a day, from Adzuna's free
 searches): Adzuna gathers postings from other sites and drops them when the original goes, often within days. One
-its site no longer finds has the status tag «Forse scaduto» (the tooltip says since when), and the line over its
+its site no longer finds has the status tag «Forse scaduto» (the tooltip says since when), and the line by its
 buttons says what to do: «Forse non è più aperto: aprilo per controllare, e se non c'è più premi «Segna come
 scaduto».», with the button. It stays where it is until you open it and decide, because a search can miss a
 posting still open.
 
-**«Ti piace?»** Every card has 1 to 5 stars, before «Dettagli», named «Ti piace?» on a computer (on a phone the
-stars are a finger's size and the name is for screen readers only; arrow keys move between them). After the stars,
-«Perché? (facoltativo)» opens on a line of its own under the buttons and offers a few chips that fit them («Troppo
-lontano», «Stipendio basso», «Orari / turni», «Non è il mio lavoro», «Contratto», «Azienda», «Mi piace il ruolo»,
-«Vicino a casa», «Buono stipendio») and a short note; once closed, the line shows the reasons picked (as many as fit,
-all of them on hover). Nothing is required, and the panel never blocks the list. Stars don't save a posting: after 4 or 5 stars on one still in «Da
-vedere», the panel offers «Salva» too. One panel is open at a time: rating another card, or moving to it with the
-keyboard, closes the one before. «Togli il voto» takes the stars back. «Non mi interessa» counts as a
-mild «no», and its message offers the same chips, unless the posting already has a reason (picked with its stars, or
-a note): then it says «Motivo già dato: …», with «Cambia» to show the chips. Every few ratings the local AI sums up what you like and dislike
-(Profilo, «Cosa l'AI ha imparato dai tuoi voti») and uses it, with the rated postings most like each new one (by what they
-say with the optional «Confronto tra annunci» model of Modello AI, else by title and role), to move the scores of the
-postings that fit by a few points: it never hides a posting, never outweighs a hard requirement or a suspicious
-posting, and lifts the postings already at the top less. A card whose score the ratings moved says so: the points
-under the score («+6 dai voti», «−3 dai voti»), and why at the end of the reasons, after a small heart («Dai tuoi
-voti: …»; the star is only the one you give); Telegram doesn't. The stars can also be given from Telegram, under each alert («1☆» to «5☆»; the
-AI's score there is the line with 🎯): it is the same rating, and the card and the message always show the same
-stars.
+**«Ti piace?»** Every posting has 1 to 5 stars, on its card and by the buttons of the open one, a finger's size on a
+phone; arrow keys move between them. After the stars, «Perché? (facoltativo)» opens on a line of its own under the
+buttons, in the open posting when that is beside the list, and offers a few chips that fit them («Troppo lontano»,
+«Stipendio basso», «Orari / turni», «Non è il mio lavoro», «Contratto», «Azienda», «Mi piace il ruolo», «Vicino a
+casa», «Buono stipendio») and a short note; once closed, the line shows the reasons picked (as many as fit, all of
+them on hover). Nothing is required, and the panel never blocks the list. Stars don't save a posting: after 4 or 5
+stars on one still in «Da vedere», the panel offers «Salva» too. One panel is open at a time: rating another card, or
+moving to it with the keyboard, closes the one before. «Togli il voto» takes the stars back. «Non mi interessa» counts
+as a mild «no», and its message offers the same chips, unless the posting already has a reason (picked with its stars,
+or a note): then it says «Motivo già dato: …», with «Cambia» to show the chips. Every few ratings the local AI sums up
+what you like and dislike (Profilo, «Cosa l'AI ha imparato dai tuoi voti») and uses it, with the rated postings most
+like each new one (by what they say with the optional «Confronto tra annunci» model of Modello AI, else by title and
+role), to move the scores of the postings that fit by a few points: it never hides a posting, never outweighs a hard
+requirement or a suspicious posting, and lifts the postings already at the top less. A card whose score the ratings
+moved says so: the points under the score («+6 dai voti», «−3 dai voti»), and why at the end of the reasons, after a
+small heart («Dai tuoi voti: …»; the star is only the one you give); Telegram doesn't. The stars can also be given
+from Telegram, under each alert («1☆» to «5☆»; the AI's score there is the line with 🎯): it is the same rating, and
+the card and the message always show the same stars.
 
 - **Fit**: a score 0-100 shown in words: «Molto adatto» (75+), «Adatto» (50-74), «Poco adatto» (below 50), with the
   reasons it fits (green) and what to watch out for (amber). Each theme draws the score its own way (a folder's tab, a
@@ -344,60 +366,56 @@ stars.
   reminder to ask for the name before sending the CV. **«Sospetto»** postings (a fee to pay, commission-only pay,
   text aimed at the AI, a publisher collecting CVs) are hidden and never sent. On the card it has one place: under
   the score, «Affidabile» or «Sospetto»; «Azienda non indicata» on the company line; «Da verificare» only as
-  «Affidabilità 55/100» in «Dettagli». How these are decided: [Scoring](scoring.md).
+  «affidabilità 55 su 100» beside «Azienda» in the open posting. How these are decided: [Scoring](scoring.md).
 - **Pay**: as written, or estimated from the CCNL minimums (marked «stima»), also as net monthly pay. Contract and
   hours follow it on the card; the collective agreement (CCNL), experience and perks read from the posting are in
-  «Dettagli».
-- **Pay below the minimum** (#266): a written pay lower than the national agreement allows gets a red «sotto il
-  minimo» on the card, and «Dettagli» writes out why: what the posting offers, the CCNL, its level and its minimum
-  (scaled to the weekly hours), the tables' date, and a sentence on what a CCNL is. The CCNL and level are the
-  posting's; without a level, the lowest of that CCNL; without a CCNL, or with words that name none such as «CCNL di
-  categoria», the one usual for the role, and then it says «Probabilmente». So a doubt never flags: a figure not said to be gross is compared with the minimum's take-home,
-  a 3% margin covers rounding, and traineeships, apprenticeships, self-employment and a part-time without its hours
-  are left out. A written pay below the profile's «Netto minimo» gets an amber «sotto il tuo minimo», with both
-  figures in «Dettagli», and goes after the others in «Più adatti prima» (never hidden; the postings without a
-  written pay stay where they are).
+  «Tutti i dati».
+- **Pay below the minimum** (#266): a written pay lower than the national agreement allows gets a red «sotto il minimo»
+  on the card, and «Tutti i dati» writes out why: what the posting offers, the CCNL, its level and its minimum (scaled
+  to the weekly hours), the tables' date, and a sentence on what a CCNL is. The CCNL and level are the posting's;
+  without a level, the lowest of that CCNL; without a CCNL, or with words that name none such as «CCNL di categoria»,
+  the one usual for the role, and then it says «Probabilmente». So a doubt never flags: a figure not said to be gross is
+  compared with the minimum's take-home, a 3% margin covers rounding, and traineeships, apprenticeships, self-employment
+  and a part-time without its hours are left out. A written pay below the profile's «Netto minimo» gets an amber «sotto
+  il tuo minimo», with both figures in «Tutti i dati», and goes after the others in «Più adatti prima» (never hidden;
+  the postings without a written pay stay where they are).
 - **Quanto ti resta** (#267): the take-home less the cost of getting there, by the trip the card shows (the monthly
   pass by bus or train, the road km by car at the profile's cost a km, nothing on foot or by bike), there and back 5
-  days a week, and the hours a month it takes. In «Dettagli» always («Quanto ti resta», «Tempo di viaggio», how it
-  was worked out in the tooltip); on the card, after the pay, when the trip takes 8% of the take-home or 30 hours a
-  month («circa 970 € tolto il viaggio»). Not for remote work. Worked out in the browser from what is already there.
+  days a week, and the hours a month it takes. In «Tutti i dati» always («Quanto ti resta», «Tempo di viaggio», how it
+  was worked out in the tooltip); on the card and under the pay of the open posting, when the trip takes 8% of the
+  take-home or 30 hours a month («circa 970 € tolto il viaggio»). Not for remote work. Worked out in the browser from
+  what is already there.
 - **What the posting asks** (#265): licences, certificates and availability read from its words (a clause that only
   welcomes it, «gradita la patente C», makes it «un di più»; one saying it isn't needed is skipped). With «Cosa hai»
-  filled in, a must the profile lacks gets an amber tag on the card («Patente C: non ce l'hai»), and «Dettagli» has a
+  filled in, a must the profile lacks gets an amber tag on the card («Patente C: non ce l'hai»), and «Tutti i dati» has a
   «Requisiti» row: each one with «ce l'hai» or «non ce l'hai». A hard one (licences C, CE, D, CQC, ADR, OSS, ASA)
   also caps the score: [Scoring](scoring.md).
 
-**The details** (one click away), in reading order: all the reasons, the facts (with the roles the AI matched, the
-last day to apply when the posting states one, whatever its tag says, the distance from home in words and the
-minutes by car and by bike), the source line, «Testo dell'annuncio» (the
-posting's own words), the «Azienda» box (who the employer is, below), «Come arrivare» (below), the application;
-then the secondary actions (send it on Telegram again, …).
+**Applications.** «Ho inviato la candidatura» moves a posting to «Candidature», where the open posting starts with the
+day it was sent, where it stands (sent, an answer, interview, offer, no) and notes. When one waits for an answer
+longer than the profile's follow-up days (7 unless changed), the page suggests following it up and, with Telegram
+alerts on, one reminder goes to the chat (daytime only). Under the suggestion, «Ho sollecitato» waits the follow-up
+days again and «Ricordamelo tra 4 giorni» waits four days, like the same button on Telegram; either way Telegram's
+reminder waits too, and the card stays where it is until the next visit. **Cover letters** are written by the local AI
+from the CV, formal or friendly, short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over
+your own corrections asks first, under the button («Sì, riscrivi»).
 
-**Applications.** «Ho inviato la candidatura» moves a posting to «Candidature»: the day it was sent, where it
-stands (sent, an answer, interview, offer, no) and notes. When one waits for an answer longer than the profile's
-follow-up days (7 unless changed), the page suggests following it up and, with Telegram alerts on, one reminder
-goes to the chat (daytime only). Under the suggestion, «Ho sollecitato» waits the follow-up days again and
-«Ricordamelo tra 4 giorni» waits four days, like the same button on Telegram; either way Telegram's reminder waits
-too, and the card stays where it is until the next visit. **Cover letters** are written by the local AI from the CV,
-formal or friendly, short or detailed, and can be edited; facts come only from the CV. «Riscrivi» over your own
-corrections asks first, under the button («Sì, riscrivi»).
+**Preparati al colloquio** (#268), a part of the open posting in «Salvati» and «Candidature», with a way to it beside
+where the application stands (a button once the stage is «risposta» or «colloquio», a link before): the interview's
+day and time, and the way there for that time, 10 minutes early (with buses and trains on; else a link to the map from
+home); what to bring (the CV in two copies, an ID, the codice fiscale, the permesso di soggiorno when it applies, the
+licences and certificates the posting asks for and «Cosa hai» has, or «se ce l'hai» while it is empty); 5-8 questions
+they will likely ask with a note on how to answer from the CV, and 2-3 to ask them, written on request by the
+profile's AI («Scrivi le domande con l'AI»: nothing the CV doesn't say; kept with the job); what the contract must
+give: the CCNL and level the posting names, else the usual ones for the role (said so), the minimum pay for the hours,
+net and how many months, the tables' date, what the law gives everyone (4 weeks of paid holidays, at most 40 hours a
+week) and what to ask. A CCNL the posting names and Job Radar has no tables for is only named: no minimum pay, since
+the usual contract's would be another job's. Without any AI the page has everything but the questions. «Stampa» prints
+the sheet alone; «Manda su Telegram» sends it to the profile's chat (where its alerts go).
 
-**Preparati al colloquio** (#268), in «Dettagli» of a posting in «Salvati» or «Candidature», and on the
-application's line (a button once the stage is «risposta» or «colloquio», a link before): the interview's day and
-time, and the way there for that time, 10 minutes early (with buses and trains on; else a link to the map from
-home); what to bring (the CV in two copies, an ID, the codice fiscale, the permesso di soggiorno when it applies,
-the licences and certificates the posting asks for and «Cosa hai» has, or «se ce l'hai» while it is empty); 5-8
-questions they will likely ask with a note on how to answer from the CV, and 2-3 to ask them, written on request by
-the profile's AI («Scrivi le domande con l'AI»: nothing the CV doesn't say; kept with the job); what the contract
-must give: the CCNL and level the posting names, else the usual ones for the role (said so), the minimum pay for the
-hours, net and how many months, the tables' date, what the law gives everyone (4 weeks of paid holidays, at most 40
-hours a week) and what to ask. A CCNL the posting names and Job Radar has no tables for is only named: no minimum pay,
-since the usual contract's would be another job's. Without any AI the page has everything but the questions. «Stampa»
-prints the sheet alone; «Manda su Telegram» sends it to the profile's chat (where its alerts go).
-
-Leaving a section or switching profile with edits not
-saved yet (the profile, a letter) asks in a small window of the page: «Sì, esci senza salvare» or «Resta».
+Leaving a section, opening another posting or switching profile with something not saved yet (the profile, a letter, an
+application's notes, a wrong place being reported, an address or the interview's time) asks in a small window of the page:
+«Sì, esci senza salvare» or «Resta».
 
 **Postings found elsewhere** («Aggiungi», by the search): paste the text and/or a link from any site (Subito, Indeed,
 a Facebook group, a newspaper). The link is read once, like opening it; a site that refuses automated reads is not
@@ -421,7 +439,7 @@ not «Sospetto») also, with an optional [Brave Search](https://brave.com/search
 it summed up in one sentence, so the searches go to employers worth applying to.
 
 - Companies found before the key was set can be searched again from Impostazioni (at most 900 searches a month,
-  spread over the weeks). In a card's details, the «Azienda» box says when the company was searched that way, with
+  spread over the weeks). In the open posting «Azienda» says when the company was searched that way, with
   Brave's logo and «Powered by Brave», the attribution Brave's API terms describe (the logo is a trademark of Brave
   Software).
 - The website and Wikipedia are read again every 30 days, and the summary follows them; Brave is asked again only
@@ -452,18 +470,19 @@ Dove → «Come ti sposti»).
   at the place's centre.
 - An employer OpenStreetMap doesn't know is placed at the address its own website writes (with postcode and town),
   when the posting names the website and the address is near the job's town: «Sede: … · letta sul sito
-  dell'azienda», and in «Dettagli» «Indirizzo sul sito dell'azienda».
+  dell'azienda», and in «Azienda» «Indirizzo sul sito dell'azienda».
 - «Sede:» says where the workplace was found; you can type the address yourself when you know it.
 - «Apri in Google Maps» opens Google Maps in the browser with home and destination: only if you press it.
 
 ### «Posizione sbagliata?»
 
-When a workplace, its km or its time to get there look wrong, say so: «Posizione sbagliata?» in Dettagli, under
-«Come arrivare» (with or without timetables). Tick what is wrong (the place, the km, the time), write the right address if you know it, and anything
-else in a line. The address is looked up on OpenStreetMap and becomes the job's workplace at once, as «Scrivi
-l'indirizzo giusto». The report stays on this computer, with what the card showed then, for whoever manages Job
-Radar (Stato → «Segnalazioni «Posizione sbagliata?»»): with sign-in at home too, they see it with the posting's title, the
-workplace and the km, and the form says so. Reporting the same job again adds to the report still open.
+When a workplace, its km or its time to get there look wrong, say so: «Posizione sbagliata?» in the open posting,
+under «Come arrivare» (with or without timetables). Tick what is wrong (the place, the km, the time), write the right
+address if you know it, and anything else in a line. The address is looked up on OpenStreetMap and becomes the job's
+workplace at once, as «Scrivi l'indirizzo giusto». The report stays on this computer, with what the card showed then,
+for whoever manages Job Radar (Stato → «Segnalazioni «Posizione sbagliata?»»): with sign-in at home too, they see it
+with the posting's title, the workplace and the km, and the form says so. Reporting the same job again adds to the
+report still open.
 
 ## Profilo
 
@@ -558,7 +577,7 @@ room.
   templates (one column, or a side column with contacts, languages and licences), five colours, headings in Italian
   or English. «Stampa o salva in PDF» opens the browser's print window with the sheet alone: «Salva come PDF» makes
   the file, on this computer. It saves on its own, apart from the profile's «Salva». Without any AI everything but
-  «Compila dal CV» works. **CV per questo annuncio**, in «Dettagli» of a saved posting or an application: the
+  «Compila dal CV» works. **CV per questo annuncio**, a part of the open posting once it is saved or applied for: the
   profile's AI puts first the experiences and lines that matter most for that posting, and the page lists what
   moved; it only changes the order (nothing added, nothing rewritten), and it isn't saved.
 - **Elimina il profilo** (folded at the bottom of «Chi sei»): [what it deletes](privacy.md#retention-and-deletion).
@@ -582,32 +601,32 @@ room.
   short question about your taste is asked again, never the whole scoring, and no Telegram alert goes out for it).
   «Mai» turns it off: the ratings stop changing the scores.
 - **AI che dà i punteggi** (in «AI e voti»): «Quale AI usa» and «Rivaluta gli annunci» (the postings still to see,
-  from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores). «Quale AI usa» is the AI on this computer
-  unless you choose otherwise: «Usa un'AI su internet…» asks «Quale AI su internet»: Claude (Anthropic, an American
-  company) or DeepSeek (a Chinese company, servers in China; the warning adds that in January 2025 the Garante per la
-  protezione dei dati personali ordered it to stop processing the data of people in Italy). It explains that the CV,
-  the profile and the postings then go to that company, asks for a model (with what a month of scoring would cost;
-  DeepSeek's is half price in the afternoon, evening and weekend, and the estimate counts it), your own API key (from
-  [console.anthropic.com](https://console.anthropic.com/settings/keys) or
-  [platform.deepseek.com](https://platform.deepseek.com/api_keys), with credit you top up there) and a tick on
-  «Ho capito». The key is checked with its company before it is saved and is never shown again, only its last 4
-  characters. «Passa a DeepSeek…» (or «Passa a Claude…») changes AI, with a new key and the same warning. From then
-  on the profile's new postings are judged by the AI chosen; «Rivaluta gli annunci» has the
-  current ones judged again. The section shows how many requests went and what they cost; if the key or the credit stops
-  working it says so (in Stato too) and the profile's postings wait. With your own key, «Massimo al mese ($)» sets the
-  most it may cost in a month (empty: no limit; «Togli il massimo» removes it): at it the new postings wait until the
-  1st of the month, or until you raise it. It is Job Radar's own count from the list prices, so the note under it says
-  where the company's own cap is (Anthropic's console; DeepSeek is paid in advance). For DeepSeek it also shows the
-  credit left on the key, as DeepSeek says, and warns when it is about to finish. «Torna all'AI di questo computer» deletes the
-  key. Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and
-  the key were the previous person's.
+  from the last 21 days, and the saved ones go back to the AI; the archive keeps its scores). «Quale AI usa» is the AI
+  on this computer unless you choose otherwise: «Usa un'AI su internet…» asks «Quale AI su internet»: Claude
+  (Anthropic, an American company) or DeepSeek (a Chinese company, servers in China; the warning adds that in January
+  2025 the Garante per la protezione dei dati personali ordered it to stop processing the data of people in Italy). It
+  explains that the CV, the profile and the postings then go to that company, asks for a model (with what a month of
+  scoring would cost; DeepSeek's is half price in the afternoon, evening and weekend, and the estimate counts it),
+  your own API key (from [console.anthropic.com](https://console.anthropic.com/settings/keys) or
+  [platform.deepseek.com](https://platform.deepseek.com/api_keys), with credit you top up there) and a tick on «Ho
+  capito». The key is checked with its company before it is saved and is never shown again, only its last 4
+  characters. «Passa a DeepSeek…» (or «Passa a Claude…») changes AI, with a new key and the same warning. From then on
+  the profile's new postings are judged by the AI chosen; «Rivaluta gli annunci» has the current ones judged again.
+  The section shows how many requests went and what they cost; if the key or the credit stops working it says so (in
+  Stato too) and the profile's postings wait. With your own key, «Massimo al mese ($)» sets the most it may cost in a
+  month (empty: no limit; «Togli il massimo» removes it): at it the new postings wait until the 1st of the month, or
+  until you raise it. It is Job Radar's own count from the list prices, so the note under it says where the company's
+  own cap is (Anthropic's console; DeepSeek is paid in advance). For DeepSeek it also shows the credit left on the
+  key, as DeepSeek says, and warns when it is about to finish. «Torna all'AI di questo computer» deletes the key.
+  Giving the profile to another person in Persone puts it back on the AI on this computer too: the choice and the key
+  were the previous person's.
 - **The household's key**, for Claude or for DeepSeek: when an admin set one for the company chosen in Impostazioni →
-  «AI su internet» and lets the profile use it, the form asks «Con quale chiave»: «La chiave di casa» (nothing to paste; the same warning and «Ho capito») or «Una
-  chiave tua». Its requests are paid with the admin's credit, and the admin sees them in Stato; the monthly limit is
-  the admin's (shown, not changed, in Profilo). «Usa una chiave tua»
-  and «Usa la chiave di casa» switch between the two: going to the household's deletes your own key from this
-  computer (it asks first), so going back means pasting it again. «Torna all'AI di questo computer» leaves the
-  household's key where it is.
+  «AI su internet» and lets the profile use it, the form asks «Con quale chiave»: «La chiave di casa» (nothing to
+  paste; the same warning and «Ho capito») or «Una chiave tua». Its requests are paid with the admin's credit, and the
+  admin sees them in Stato; the monthly limit is the admin's (shown, not changed, in Profilo). «Usa una chiave tua»
+  and «Usa la chiave di casa» switch between the two: going to the household's deletes your own key from this computer
+  (it asks first), so going back means pasting it again. «Torna all'AI di questo computer» leaves the household's key
+  where it is.
 
 **Filters** apply before the AI: accepted and excluded areas, words to avoid, remote jobs abroad, duplicates across
 sources (the same title, company and town however each site writes the province or the legal form, «Rossi S.r.l.»
@@ -619,8 +638,9 @@ posting is listed and sent once).
 - **Where**: in a private chat with the install's bot. Profilo → Avvisi → «Collega Telegram» makes a link (one use,
   valid for an hour), shown as a QR code to scan with the phone's camera (made in the page: the link goes nowhere
   else), with «Apri Telegram e premi «Avvia»» and «Copia il link» for Telegram on the computer. Once «Avvia» is
-  pressed in the chat, that chat becomes the profile's and the alerts are on. A chat serves one profile at a time. «Scollega» in Profilo (at once, after a question), or /stop in the chat, stops it. A channel is the other
-  way («Usa un canale invece della chat privata»), e.g. one shared by a family.
+  pressed in the chat, that chat becomes the profile's and the alerts are on. A chat serves one profile at a time.
+  «Scollega» in Profilo (at once, after a question), or /stop in the chat, stops it. A channel is the other way («Usa
+  un canale invece della chat privata»), e.g. one shared by a family.
 - **Alerts**: one message per posting with buttons «Salva», «Non mi interessa» and «Ho inviato la candidatura», and
   a row of five stars to rate it («Ti piace?»: pressing the stars given again takes them back; the reasons are
   given on the card), or
@@ -633,16 +653,16 @@ posting is listed and sent once).
   rules, at most 8, the nearest to home first (else the newest), and says how many more wait in «Da vedere»; it says
   so when there are none. Without an hour chosen nothing about postings arrives, and Avvisi says so in one line
   («Senza AI arriva solo il riepilogo del giorno»). The Monday summary leaves out «adatti».
-- **Something arrives every day**: with a message per posting (and an AI), a line at 20:00 when nothing was sent; after the
-  computer was off for more than 6 hours a message says from when to when. A whole day of silence means the radar
-  is stopped.
+- **Something arrives every day**: with a message per posting (and an AI), a line at 20:00 when nothing was sent;
+  after the computer was off for more than 6 hours a message says from when to when. A whole day of silence means the
+  radar is stopped.
 - **Technical problems** (a source or the AI not working, backups, disk space) go to a chat of their own, «Avvisi
   tecnici» in Impostazioni → Telegram, usually the private chat with the bot of whoever manages Job Radar; without one
   they show only on Stato. The channel with the postings hears only when alerts stop (not while the AI is still to
   install: there were no alerts yet): «Il radar è fermo da 26 ore:
   chi gestisce Job Radar è stato avvisato.»
-- **«Manda su Telegram»** in a card's Dettagli sends that posting now; it shows only when the profile can get
-  messages (a bot, and its chat or the channel). A card already sent has a small arrow, «Arrivato su Telegram».
+- **«Manda su Telegram»** at the end of the open posting sends that posting now; it shows only when the profile can get
+  messages (a bot, and its chat or the channel). One already sent says «arrivato su Telegram» in «Tutti i dati».
 - **«Messaggi essenziali»** (on by default for new profiles) sends only title, company, place, pay, score and link;
   full messages add the distance, the bus times and the AI's reasons ([Privacy](privacy.md)).
 - Setting it up: [Install → Telegram](install.md#with-docker-install).

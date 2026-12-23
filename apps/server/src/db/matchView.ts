@@ -269,7 +269,7 @@ export function bestScored(profileId: string, since: string, minScore: number, t
   );
 }
 
-/** One match; with `withDescription` also the job's full description (the "Dettagli" panel) */
+/** One match; with `withDescription` also the job's full description (the open posting) */
 export function getMatch(jobId: string, profileId: string, withDescription = false): MatchView | undefined {
   const row = db.prepare(
     `SELECT m.*, ${JOB_COLS}, j.description, ${COMPANY_COLS}, ${RATING_COLS},

@@ -197,7 +197,7 @@ describe('the page around the parts', () => {
     assert.match(view, /cvDirty \? \['il-tuo-cv'\]/);
     assert.match(view, /tasteDirty \? \['gusti'\]/);
     assert.match(app, /section && profileTabOf\(section\)\)/);
-    assert.match(app, /formOf\(hash\) === formOf\(was\)/);
+    assert.match(app, /formOf\(hash\) === formOf\(left\)/);
   });
 });
 

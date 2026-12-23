@@ -139,7 +139,7 @@ Wrong workplaces, km and bus times are measured and collected (#110, `placeRepor
   map yet, looked up and not found, or found
   far from the posting's area; then, overlapping, the text the AI hasn't read for an address yet, and the job sources
   of those postings. «Copia i numeri» gives the numbers alone, in English, for the issue.
-- **«Posizione sbagliata?»** (in a card's «Dettagli») stores a `place_reports` row with what the card showed:
+- **«Posizione sbagliata?»** (under «Come arrivare» in the open posting) stores a `place_reports` row with what the card showed:
   the workplace (`workplaceOf`, from what is stored: no lookup, nothing written) and its lookup version, the stored
   km and minutes, how home was placed. The right address, if given, is saved as the job's workplace by its own
   call, after the report. Each case is meant to be grouped by cause and fixed with a test on invented places.

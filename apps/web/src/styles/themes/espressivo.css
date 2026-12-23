@@ -46,6 +46,7 @@
   .card { border-radius: 8px; grid-template-columns: 96px minmax(0, 1fr); }
   .cards > .card:first-child, .cards > :not(.card) + .card { border-start-start-radius: 28px; border-start-end-radius: 28px; }
   .cards > .card:last-child, .cards > .card:has(+ :not(.card)) { border-end-start-radius: 28px; border-end-end-radius: 28px; }
+  @media (min-width: 60em) { .posting { border-radius: 28px; } }
   /* The shape says how well it fits: a flower, a clover, a dot; a spiky star for a suspicious one */
   .card > .score { border-right: 0; padding-right: 0; }
   .score:not(.muted) .score-bar { display: none; }
