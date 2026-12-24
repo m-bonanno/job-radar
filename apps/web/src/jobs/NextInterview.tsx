@@ -144,9 +144,10 @@ export function NextInterview({ m, telegram, busy, onChange, onAnswer }: {
 }) {
   const i = m.application?.interview ?? null;
   // Still open, with what is typed there, when «A che punto è» went elsewhere and came back
-  const [editing, setEditing] = useState(() => i !== null && typing.has(interviewForm(m)));
+  const typed = typing.has(interviewForm(m));
+  const [editing, setEditing] = useState(i !== null && typed);
   // The day it had when «Cambia» was pressed: a calendar may still have it
-  const [before, setBefore] = useState<string>();
+  const [before, setBefore] = useState(editing ? i?.at : undefined);
   const moved = before !== undefined && before !== i?.at && <Hint>Se l&apos;avevi già messo nel calendario, togli il giorno vecchio.</Hint>;
   // Saved or given up: the focus goes to what opens the form again
   const opener = useReturnFocus(editing || i === null);
@@ -154,8 +155,7 @@ export function NextInterview({ m, telegram, busy, onChange, onAnswer }: {
     return (
       <>
         {/* Its day taken away, it starts again empty, from «Giorno». Come back with its words, it leaves the focus alone */}
-        <InterviewForm key={i ? 'change' : 'new'} m={m} was={i} telegram={telegram}
-          autoFocus={before !== undefined || (editing && !typing.has(interviewForm(m)))}
+        <InterviewForm key={i ? 'change' : 'new'} m={m} was={i} telegram={telegram} autoFocus={(editing || before !== undefined) && !typed}
           onChange={onChange} onClose={i ? () => setEditing(false) : undefined} />
         {moved}
       </>
