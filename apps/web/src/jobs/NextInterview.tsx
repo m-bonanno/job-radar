@@ -6,7 +6,7 @@ import {
   knownWorkplace, longDay, REMINDERS, remindersLeft,
 } from '../../../../shared/interview.ts';
 import { APP_STAGE_LABEL } from '../../../../shared/rules.ts';
-import { api, type Interview, type InterviewMode, type Match } from '../api.ts';
+import { api, type Interview, type Match } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { Group, Hint, Notice, Row, Strong, Words } from '../components/Section.tsx';
 import { Segmented } from '../components/Segmented.tsx';
@@ -14,19 +14,16 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { setDirty, useDirty } from '../lib/dirty.ts';
+import { canSave, type TypedInterview } from '../lib/interview.ts';
 import { WORKPLACE_SOURCE } from '../lib/transit.ts';
 import type { StateChange } from './CardActions.tsx';
 
-interface Typed {
-  day: string; time: string; mode: InterviewMode;
-  // Each way keeps its own: an address is never a call's link
-  place: string; online: string; phone: string;
-}
-
 /** The form of a posting, one at a time: the name of what is typed there and not saved yet */
-export const interviewForm = (m: Match) => `interview:${m.profileId}:${m.jobId}`;
+const interviewForm = (m: Match) => `interview:${m.profileId}:${m.jobId}`;
 /** What is typed, by form: a new «A che punto è» moves it to another part of the posting */
-const typing = new Map<string, Typed>();
+const typing = new Map<string, TypedInterview>();
+/** An interview typed for a posting and still to save */
+export const interviewToSave = (m: Match): boolean => canSave(typing.get(interviewForm(m)));
 
 /**
  * When the next interview is, how it is held and where (#377). Saved, a posting of Salvati is among the applications.
@@ -41,26 +38,26 @@ export function InterviewForm({ m, was = null, telegram, autoFocus, onChange, on
   onClose?: () => void;
 }) {
   const ahead = was && !interviewOver(was);
-  const [start] = useState<Typed>({
+  const [start] = useState<TypedInterview>({
     day: ahead ? dayIn(Date.parse(was.at), was.zone) : '', time: ahead ? clockOf(was) : '', mode: was?.mode ?? 'place',
     place: was?.mode === 'place' ? was.where : '', online: was?.mode === 'online' ? was.where : '', phone: '',
   });
   const owner = interviewForm(m);
   const [typed, setTyped] = useState(() => typing.get(owner) ?? start);
-  const type = (patch: Partial<Typed>) => setTyped({ ...typed, ...patch });
+  const type = (patch: Partial<TypedInterview>) => setTyped({ ...typed, ...patch });
   const { day, time, mode } = typed;
-  const edited = Object.entries(start).some(([k, v]) => typed[k as keyof Typed] !== v);
+  const edited = Object.entries(start).some(([k, v]) => typed[k as keyof TypedInterview] !== v);
   useDirty(owner, edited);
+  const save = useAction();
   useEffect(() => {
-    if (!edited) return;
+    // Not while it is being saved: what takes the form's place would open it again
+    if (!edited || save.busy) return;
     typing.set(owner, typed);
     return () => {
       typing.delete(owner);
     };
-  }, [owner, typed, edited]);
-  const save = useAction();
+  }, [owner, typed, edited, save.busy]);
   const send = (at: string) => save.run(async () => {
-    typing.delete(owner);
     const next = await api.setInterview(m, { at, mode, where: typed[mode] });
     // Before the list it goes to opens: nothing is lost
     setDirty(owner, false);
@@ -73,7 +70,7 @@ export function InterviewForm({ m, was = null, telegram, autoFocus, onChange, on
     <Stack className="no-print" render={<form noValidate onSubmit={(e) => {
       e.preventDefault();
       // As typed: whose clock it is, the server knows
-      if (day && time) void send(`${day}T${time}`);
+      if (canSave(typed)) void send(`${day}T${time}`);
       else void save.run(() => Promise.reject(new Error('Scrivi giorno e ora del colloquio.')));
     }} />}>
       <Group label="Quando è il colloquio?"
@@ -89,7 +86,7 @@ export function InterviewForm({ m, was = null, telegram, autoFocus, onChange, on
             description={`${known ? `Lascialo vuoto se è dove si lavora: ${known} (${WORKPLACE_SOURCE[m.workSource]}). ` : ''}L'indirizzo si cerca su OpenStreetMap solo per calcolare il percorso con i mezzi.`} />
         )}
         {mode === 'online' && (
-          <Textfield fullWidth label="Link della chiamata, se ce l'hai già" value={typed.online} maxLength={1000} placeholder="https://…" onValueChange={(v) => type({ online: v })} />
+          <Textfield fullWidth label="Link della chiamata, se ce l'hai già" value={typed.online} placeholder="https://…" onValueChange={(v) => type({ online: v })} />
         )}
         <Row>
           <Button type="submit" variant="primary" disabled={save.busy}>Salva il colloquio</Button>
@@ -146,7 +143,8 @@ export function NextInterview({ m, telegram, busy, onChange, onAnswer }: {
   onAnswer: (answer: 'offer' | 'no' | 'waiting') => void;
 }) {
   const i = m.application?.interview ?? null;
-  const [editing, setEditing] = useState(false);
+  // Still open, with what is typed there, when «A che punto è» went elsewhere and came back
+  const [editing, setEditing] = useState(() => i !== null && typing.has(interviewForm(m)));
   // The day it had when «Cambia» was pressed: a calendar may still have it
   const [before, setBefore] = useState<string>();
   const moved = before !== undefined && before !== i?.at && <Hint>Se l&apos;avevi già messo nel calendario, togli il giorno vecchio.</Hint>;
@@ -155,8 +153,9 @@ export function NextInterview({ m, telegram, busy, onChange, onAnswer }: {
   if (!i || editing) {
     return (
       <>
-        {/* Its day taken away, it starts again empty, from «Giorno» */}
-        <InterviewForm key={i ? 'change' : 'new'} m={m} was={i} telegram={telegram} autoFocus={editing || before !== undefined}
+        {/* Its day taken away, it starts again empty, from «Giorno». Come back with its words, it leaves the focus alone */}
+        <InterviewForm key={i ? 'change' : 'new'} m={m} was={i} telegram={telegram}
+          autoFocus={before !== undefined || (editing && !typing.has(interviewForm(m)))}
           onChange={onChange} onClose={i ? () => setEditing(false) : undefined} />
         {moved}
       </>

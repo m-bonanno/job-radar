@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { load, type CheerioAPI } from 'cheerio';
 import { fullWhen, interviewAhead, interviewPlace, remindersLeft } from '../../../shared/interview.ts';
 import type { Interview, Match, Profile } from '../src/api.ts';
-import { daysAgo, notesToSave, shortWhen, tripAsk } from '../src/lib/interview.ts';
+import { canSave, daysAgo, notesToSave, shortWhen, tripAsk } from '../src/lib/interview.ts';
 import { applicationTag, cardClock, filterMatches } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
 import { field, group, menu, render, seen } from './render.ts';
@@ -53,6 +53,12 @@ describe('the day and time of an interview', () => {
     assert.equal(left('2026-12-08T16:59:00Z'), 'la sera prima e 2 ore prima');
     assert.equal(left('2026-12-08T17:00:00Z'), '2 ore prima');
     assert.equal(left('2026-12-09T07:00:00Z'), '');
+  });
+
+  it('holds «Preparati al colloquio» back only when what is typed can be saved', () => {
+    assert.equal(canSave({ day: '2026-12-09', time: '10:00' }), true);
+    // The way or the address alone, or a day whose time they will say: nothing to save yet
+    for (const typed of [undefined, { day: '', time: '' }, { day: '2026-12-09', time: '' }, { day: '', time: '10:00' }]) assert.equal(canSave(typed), false);
   });
 
   it('keeps in the notes being written the interview that went there meanwhile', () => {
@@ -149,13 +155,15 @@ describe('the interview in the open application', () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('./markup.ts');
     const { InterviewForm } = await import('../src/jobs/NextInterview.tsx');
-    const start = (was: Partial<Interview>) => {
+    const form = (was: Partial<Interview>) => {
       const m = applied(was);
-      const $ = load(renderToStaticMarkup(createElement(InterviewForm, { m, was: m.application!.interview, telegram: false, onChange: () => undefined })));
-      return ['Giorno', 'Ora', 'Dove'].map((label) => field($, label).input.attr('value'));
+      return load(renderToStaticMarkup(createElement(InterviewForm, { m, was: m.application!.interview, telegram: false, onChange: () => undefined })));
     };
+    const start = (was: Partial<Interview>) => ['Giorno', 'Ora', 'Dove'].map((label) => field(form(was), label).input.attr('value'));
     assert.deepEqual(start({ at: at(3).replace('T09:00', 'T23:30'), where: 'Via Nuova 5' }), [at(4).slice(0, 10), '00:30', 'Via Nuova 5']);
     assert.deepEqual(start({ at: at(-2), where: 'Via Nuova 5' }), ['', '', 'Via Nuova 5']);
+    const link = field(form({ at: at(3), mode: 'online' }), 'Link della chiamata, se ce l\'hai già').input;
+    assert.deepEqual([link.length, link.attr('maxlength')], [1, undefined], 'a long invitation is never cut without a word');
   });
 
   it('with a day: when and where, the two calendars\' menu, what to change', async () => {

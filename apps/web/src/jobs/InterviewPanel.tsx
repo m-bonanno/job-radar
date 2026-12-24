@@ -12,12 +12,11 @@ import { StatusText } from '../components/Status.tsx';
 import { Bullets, Steps } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
-import { hasUnsaved } from '../lib/dirty.ts';
 import { EARLY_MIN, tripAsk } from '../lib/interview.ts';
 import { hhmm } from '../lib/transit.ts';
 import type { StateChange } from './CardActions.tsx';
 import { TripSection } from './Commute.tsx';
-import { CallLink, InterviewForm, interviewForm, interviewWhere } from './NextInterview.tsx';
+import { CallLink, InterviewForm, interviewToSave, interviewWhere } from './NextInterview.tsx';
 
 interface PanelProps {
   m: Match;
@@ -57,9 +56,11 @@ function Sheet(props: PanelProps & { onPrint: () => void }) {
   const home = profile.home?.address;
   /** The sheet leaves (printed, on Telegram) with the day that is saved, not with one only typed */
   const leaves = (sheet: () => Promise<string | void> | void) => send.run(async () => {
-    if (hasUnsaved(interviewForm(m))) throw new Error('Salva prima il colloquio.');
+    if (interviewToSave(m)) throw new Error('Salva prima il colloquio.');
     return sheet();
   });
+  // Saved: «Salva prima il colloquio.» is no longer so
+  useEffect(send.clear, [send.clear, i?.at, i?.mode, i?.where]);
 
   return (
     <>
@@ -110,7 +111,7 @@ function Sheet(props: PanelProps & { onPrint: () => void }) {
       <SheetPart title="Cosa deve darti il contratto"><Bullets items={contractLines(m)} /></SheetPart>
 
       <Row className="no-print">
-        <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={() => leaves(onPrint)}>Stampa</Button>
+        <Button variant="secondary" addon={<Icon d={ICON.file} />} disabled={send.busy} onClick={() => leaves(onPrint)}>Stampa</Button>
         {telegram && (
           <Button variant="secondary" addon={<Icon d={ICON.send} />} disabled={send.busy}
             onClick={() => leaves(async () => {

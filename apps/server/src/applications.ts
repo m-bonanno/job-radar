@@ -32,8 +32,8 @@ export function applicationUpdate(body: unknown): Pick<Application, 'at' | 'stag
 }
 
 const NOTES_MAX = 4000;
-/** Long enough for the links of video calls, with their keys */
-const WHERE_MAX = 1000;
+/** Long enough for a whole invitation to a video call, its links made longer by Outlook */
+const WHERE_MAX = 2000;
 
 /** «2026-12-09T10:00» by our clock, whatever the browser's: the moment; null if there is no such day or time */
 function typedMoment(typed: unknown): Date | null {
@@ -57,7 +57,7 @@ export function interviewInput(body: unknown, now = Date.now()): InterviewInput 
   if (!INTERVIEW_MODES.includes(b.mode as InterviewMode)) return 'Scegli come si fa il colloquio';
   // One line, without what could pass for something else in a message or a file, or cut a link in two
   const where = typeof b.where === 'string' ? b.where.replace(/\p{Cf}+/gu, '').replace(/[\p{Cc}\s]+/gu, ' ').trim() : '';
-  if (where.length > WHERE_MAX) return `Troppo lungo (massimo ${WHERE_MAX} caratteri)`;
+  if (where.length > WHERE_MAX) return `Testo troppo lungo (massimo ${WHERE_MAX} caratteri): lascia solo l'indirizzo o il link`;
   return { at: at.toISOString(), mode: b.mode as InterviewMode, where: b.mode === 'phone' ? '' : where };
 }
 

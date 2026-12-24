@@ -3,7 +3,7 @@
 
 import { clockOf, dayIn, daysAway, nearDay, shortDate } from '../../../../shared/interview.ts';
 import { parseHHMM } from '../../../../shared/rules.ts';
-import type { Interview, Profile, TransitDay } from '../../../../shared/types.ts';
+import type { Interview, InterviewMode, Profile, TransitDay } from '../../../../shared/types.ts';
 
 type When = Pick<Interview, 'at' | 'zone'>;
 
@@ -19,6 +19,16 @@ export function daysAgo(i: When, now = Date.now()): string {
   const days = -daysAway(i, now);
   return days <= 0 ? 'oggi' : days === 1 ? 'ieri' : `${days} giorni fa`;
 }
+
+/** What is typed in the form of an interview */
+export interface TypedInterview {
+  day: string; time: string; mode: InterviewMode;
+  // Each way keeps its own: an address is never a call's link
+  place: string; online: string; phone: string;
+}
+
+/** Whether what is typed can be saved: not without a day and a time */
+export const canSave = (typed?: Pick<TypedInterview, 'day' | 'time'>): boolean => Boolean(typed?.day && typed.time);
 
 /**
  * The notes to save: what was typed, and after it what the server added (a past interview) since «Modifica la nota» was
