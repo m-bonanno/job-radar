@@ -28,7 +28,8 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const action = useAction(12000);
+  // In «Primi passi» its result stays: going away, it moved «Avanti» up under the pointer
+  const action = useAction(first ? undefined : 12_000);
   // A CV removed takes its button with it: the focus goes to the next CV's, else the one before, else «Aggiungi»
   // once the list is drawn again (#166)
   const refocus = useRef<{ key: string | undefined } | null>(null);

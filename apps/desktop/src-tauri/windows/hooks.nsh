@@ -1,5 +1,13 @@
 ; The Windows installer's own steps (tauri.conf.json, bundle > windows > nsis > installerHooks).
 
+; The page's files have a new name in each release, and the installer only writes over what it knows: without this every
+; update would leave the old ones behind. First the app is closed (the installer's own step, which asks; it does it again
+; after this and finds nothing open), so a person who says no keeps the app they had.
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  RMDir /r "$INSTDIR\server"
+!macroend
+
 ; The app's Node was node.exe up to 0.53.0, job-radar-node.exe since. An update («Aggiorna ora», or a new installer
 ; run over the old one without uninstalling it first) leaves the old files in place, and the uninstaller only knows
 ; the new names: the old Node goes here, after the new one is in place.

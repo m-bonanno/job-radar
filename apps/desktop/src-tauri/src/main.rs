@@ -26,6 +26,7 @@ use tauri::ipc::CapabilityBuilder;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::window::Color;
 use tauri::{
     AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent, Wry,
 };
@@ -95,6 +96,8 @@ const WINDOW: &str = "main";
 /// app's own page (splash/, tauri.conf.json's frontendDist), closed once the page's window is made or the start fails
 const STARTING: &str = "starting";
 const STARTING_SIZE: (f64, f64) = (360.0, 220.0);
+/// Its page's own background (splash/index.html): on Windows the window is there a second before the page, white otherwise
+const STARTING_COLOR: Color = Color(0x0e, 0x24, 0x33, 0xff);
 /// Its size the first time it opens, and the smallest it gets (the page fits a phone's screen too)
 const WINDOW_SIZE: (f64, f64) = (1200.0, 800.0);
 const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
@@ -834,6 +837,8 @@ fn build_window(app: &AppHandle, page: Url, start: Url) -> tauri::Result<Webview
         .title("Job Radar")
         .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
         .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
+        // On a small laptop the first size would end behind the system's bar
+        .prevent_overflow()
         .center()
         .on_navigation(move |url| match link_kind(url, &here) {
             Link::Page => true,
@@ -910,6 +915,7 @@ fn show_starting(app: &AppHandle) {
         let mut builder = WebviewWindowBuilder::new(&app, STARTING, WebviewUrl::App("index.html".into()))
             .title("Job Radar")
             .inner_size(STARTING_SIZE.0, STARTING_SIZE.1)
+            .background_color(STARTING_COLOR)
             .resizable(false)
             .maximizable(false)
             .minimizable(false)

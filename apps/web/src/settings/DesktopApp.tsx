@@ -9,6 +9,7 @@ import { StatusText } from '../components/Status.tsx';
 import { Toggle } from '../components/Toggle.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { backIn } from '../lib/auth.ts';
+import { desktopOf } from '../lib/desktopWindow.ts';
 import { useDirty } from '../lib/dirty.ts';
 import type { Go } from '../lib/sections.ts';
 import { CLOSE_PHONE } from '../lib/settingsPage.ts';
@@ -99,7 +100,10 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
   const [shown, setShown] = useState(false);
   // Closing it is asked first: the phone can't come in again until it is opened here (#248)
   const [closing, setClosing] = useState(false);
-  const change = useAction();
+  // Its good result says it is starting again: gone once it has
+  const change = useAction(10_000);
+  // Windows' firewall asks about the app's Node by Node's own name, and a «no» leaves the phone out without a word
+  const firewall = typeof document !== 'undefined' && desktopOf(document.documentElement) === 'windows';
   useDirty(useId(), password !== '');
   const send = (on: boolean, chosen?: string) => void change.run(async () => {
     await api.desktopPhone(on, chosen);
@@ -133,7 +137,13 @@ export function PhoneAccess(props: { desktop: DesktopApp }) {
           </Button>
         )}
       </Row>
-      <Hint>Job Radar si riavvia per qualche secondo.</Hint>
+      <Hint>
+        Job Radar si riavvia per qualche secondo.
+        {firewall && !phone && <> Poi Windows chiede il permesso per «Node.js JavaScript Runtime», il motore di Job
+          Radar: premi «Consenti».</>}
+        {firewall && phone && <> Se il telefono non si collega, forse Windows lo blocca: cerca «Consenti app attraverso
+          Windows Firewall» nel menu Start, premi «Modifica impostazioni» e spunta «job-radar-node.exe».</>}
+      </Hint>
       <StatusText msg={change.msg} />
       <ConfirmDialog {...CLOSE_PHONE} open={closing}
         onCancel={() => setClosing(false)}

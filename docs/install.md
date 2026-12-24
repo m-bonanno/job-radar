@@ -18,9 +18,15 @@ Take the file for your system from the [latest release](https://github.com/m-bon
 | Ubuntu, Debian, Mint, Pop!_OS | `Job-Radar-X.Y.Z-Linux.deb` | `sudo apt install ./Job-Radar-X.Y.Z-Linux.deb` |
 | Other Linux (x86-64) | `Job-Radar-X.Y.Z-Linux.AppImage` | `chmod +x` the file, then open it |
 
-The app isn't signed yet, so the system stops it the first time. On Windows: «Ulteriori informazioni» → «Esegui
-comunque». On a Mac: System Settings → Privacy & Security → «Apri comunque». It was tried on Linux and on a Mac,
-not yet on Windows: [tell us how it went](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml).
+The app isn't signed yet, so it is stopped the first time:
+
+- **Windows, in Edge**: «non viene scaricato di frequente». Move over the file in the list of downloads, then «…» →
+  «Mantieni» → the arrow beside «Elimina» → «Conserva comunque».
+- **Windows, when it opens**: if a blue window appears, «Ulteriori informazioni» → «Esegui comunque».
+- **Mac**: System Settings → Privacy & Security → «Apri comunque».
+
+It was tried on Linux, on a Mac and on a clean Windows 11, not yet on people's Windows computers:
+[tell us how it went](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml).
 
 **The first time** it asks for a name, a town and the jobs to look for. Then «Primi passi» goes through the rest,
 and every step can wait:
@@ -173,7 +179,8 @@ The computer's Tailscale name ends up in public lists of certificates: choose on
 **On the same Wi-Fi**, in the desktop app: Impostazioni → Dal telefono → «Apri al telefono», with a password of at
 least 10 characters. With Docker: `HOST=0.0.0.0` and `UI_PASSWORD` in the `.env` file, then `./scripts/start.sh`.
 Impostazioni shows the address to open. It is plain HTTP: whoever is on the same Wi-Fi can read the password and
-the postings.
+the postings. Windows asks about «Node.js JavaScript Runtime», the app's engine: press «Consenti» (after a «no»,
+tick `job-radar-node.exe` in «Consenti app attraverso Windows Firewall»).
 
 Never open a port on the router for Job Radar.
 
