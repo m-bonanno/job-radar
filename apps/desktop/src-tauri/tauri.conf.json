@@ -51,6 +51,7 @@
         ],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "sidebarImage": "windows/sidebar.bmp",
         "headerImage": "windows/header.bmp",
         "installerHooks": "windows/hooks.nsh"
