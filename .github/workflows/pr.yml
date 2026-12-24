@@ -36,6 +36,19 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$TITLE" | npx --no-install commitlint
+      # The expression is the one Conventional Branch publishes (https://conventionalbranch.org/spec.json, 1.1.0).
+      # From a fork it only warns: renaming the branch of an open pull request closes it
+      - name: Branch follows Conventional Branch
+        if: ${{ !cancelled() && github.actor != 'dependabot[bot]' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          valid='^(main|master|develop|(feature|feat|bugfix|fix|hotfix|release|chore|ai|copilot|cursor|claude|codex)/[a-z0-9]+(\.[a-z0-9]+)*(-[a-z0-9]+(\.[a-z0-9]+)*)*)$'
+          [[ "$BRANCH" =~ $valid ]] && exit 0
+          level=error; [ "$FORK" = true ] && level=warning
+          echo "::$level::The branch «$BRANCH» doesn't follow https://conventionalbranch.org: name it like feat/12-status-count, fix/…, hotfix/… or chore/…"
+          [ "$level" = warning ]
       - name: Linked issue
         env:
           BODY: ${{ github.event.pull_request.body }}
