@@ -10,7 +10,7 @@ import { match } from './fixtures.ts';
 
 const AT = '2026-12-01T10:00:00.000Z';
 const NOW = Date.parse('2026-12-25T12:00:00.000Z');
-const posting = (m: Partial<Match>) => ({ ...match({ firstSeenAt: '2026-12-01T09:00:00.000Z', profileId: 'demo', ...m }), description: 'Agenda e telefono', letter: null });
+const posting = (m: Partial<Match>) => ({ ...match({ firstSeenAt: '2026-12-01T09:00:00.000Z', profileId: 'demo', ...m }), description: 'Agenda, telefono e magazzino', letter: null });
 const recording = (): Recording => ({
   at: AT,
   answers: {
@@ -22,8 +22,8 @@ const recording = (): Recording => ({
 });
 const start = () => demoServer(recording(), 'https://demo.example/annuncio.html', NOW);
 const list = (ask: ReturnType<typeof start>) => (ask('GET', '/api/matches?profile=demo').answer as ApiReply<'GET /api/matches'>).matches;
-const archive = (ask: ReturnType<typeof start>, q = '') =>
-  ask('GET', `/api/matches/archive?profile=demo&bucket=hidden&sort=score&q=${q}&offset=0&limit=50`).answer as ApiReply<'GET /api/matches/archive'>;
+const archive = (ask: ReturnType<typeof start>, q = '', from = 'hidden') =>
+  ask('GET', `/api/matches/archive?profile=demo&bucket=${from}&sort=score&q=${q}&offset=0&limit=50`).answer as ApiReply<'GET /api/matches/archive'>;
 
 describe('the demo in the browser', () => {
   it('keeps the postings as recent as when they were recorded', () => {
@@ -44,6 +44,13 @@ describe('the demo in the browser', () => {
     assert.equal(archive(ask).total, 1);
     assert.equal(archive(ask, 'segretario').total, 0);
     assert.equal(list(start()).length, 2);
+  });
+
+  it('searches every list as the app does, the title first and then the text', () => {
+    const found = (q: string) => archive(start(), q, 'inbox').matches.map((m) => m.jobId);
+    assert.deepEqual(found('magazzino'), ['b', 'a:1']);
+    assert.deepEqual(found('segretaria'), ['a:1']);
+    assert.deepEqual(found('patente'), []);
   });
 
   it('puts back a hidden posting without the low rating hiding gave it', () => {

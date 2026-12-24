@@ -1,7 +1,7 @@
 import { matchesCsv } from '../../server/src/export.ts';
 import type { ApiBody, ApiError, ApiReply, ApiRoute } from '../../../shared/api.ts';
-import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, SNOOZE_DAYS } from '../../../shared/rules.ts';
-import type { ArchiveBucket, Career, CvDoc, ListSort, Match, NotificationList, Profile, QuickFilter, Status } from '../../../shared/types.ts';
+import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, searcher, SNOOZE_DAYS } from '../../../shared/rules.ts';
+import type { ArchiveBucket, Bucket, Career, CvDoc, ListSort, Match, NotificationList, Profile, QuickFilter, Status } from '../../../shared/types.ts';
 import { bucket, filterMatches, listedWhole, placeOf, quickCounts, type Filters } from '../src/lib/matches.ts';
 
 // The server of the demo on the project's page: the answers of `npm run demo` (apps/server/demo/record.ts), given in the
@@ -76,14 +76,16 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
     'GET /api/matches': () => ({ ...recorded<ApiReply<'GET /api/matches'>>('/api/matches?profile=demo'), matches: all().filter((m) => listedWhole(m)) }),
     'GET /api/matches/archive': ({ query }) => {
       const text = (name: string) => query.get(name) ?? '';
-      const words = text('q').trim().toLowerCase();
+      const words = text('q').trim();
+      const find = searcher(words);
+      const rank = new Map([...jobs.values()].map((m) => [m.jobId, words ? find(m, m.description) : 1]));
       const f = {
-        bucket: text('bucket') as ArchiveBucket, sort: text('sort') as ListSort, since: null, minScore: 0, minNet: profile.minNetMonthly, track: text('track') || 'all',
+        bucket: text('bucket') as Bucket, sort: text('sort') as ListSort, since: null, minScore: 0, minNet: profile.minNetMonthly, track: text('track') || 'all',
         place: text('place') || 'all', hideFluff: false, maxKm: Number(text('maxKm')), mode: text('mode') || 'all', country: text('country') || 'all',
         lang: text('lang') || 'all', quick: text('quick').split(',').filter(Boolean) as QuickFilter[],
       } as Filters;
-      const found = [...jobs.values()].filter((m) => [m.title, m.company, m.location, m.description].join(' ').toLowerCase().includes(words)).map(inList);
-      const { list } = filterMatches(found, f);
+      const found = all().filter((m) => rank.get(m.jobId)! > 0);
+      const list = filterMatches(found, f).list.sort((a, b) => rank.get(b.jobId)! - rank.get(a.jobId)!);
       const places = new Map<string, number>();
       for (const m of all().filter((m) => bucket(m) === f.bucket)) places.set(placeOf(m), (places.get(placeOf(m)) ?? 0) + 1);
       const from = Number(text('offset'));
