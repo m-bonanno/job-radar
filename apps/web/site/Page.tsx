@@ -151,7 +151,7 @@ export function Page({ release, system }: { release: Release | null; system: Sys
                   <Steps size="m" steps={[
                     `Scarica il file e aprilo. Windows e Mac all'inizio lo bloccano: è normale${system === 'phone' ? '.' : ', qui sotto c\'è cosa premere.'}`,
                     'Scrivi un nome, la tua città e i lavori che cerchi, poi aggiungi il CV in PDF.',
-                    'Per i punteggi serve l\'AI: Job Radar ti dice come installare Ollama, un programma gratuito, e poi scarica il modello, circa 7 GB.',
+                    'Per i punteggi serve l\'AI: Job Radar propone quella adatta al tuo computer e la scarichi da lì, da 3 a 7 GB.',
                   ]} />
                 </Stack>
               </Grid.Item>

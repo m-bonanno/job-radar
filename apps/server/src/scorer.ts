@@ -6,6 +6,7 @@ import { CloudBusyError, CloudChangedError, CloudKeyError, LlmTransientError } f
 import { askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, limitReached, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
+import { engineAnswering } from './engine.ts';
 import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
 import { currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
@@ -30,6 +31,7 @@ export async function llmHealthy(): Promise<boolean> {
     const models = await ollamaModels();
     return models !== null && ollamaHas(models, currentModel());
   }
+  await engineAnswering();
   try {
     const signal = AbortSignal.timeout(3000);
     // llama-server has /health (503 while loading a model); servers without it (404) are checked by their model list
@@ -620,8 +622,8 @@ async function complete<T>(request: LlmRequest): Promise<T> {
       res = await fetch(ollama ? `${llmOrigin()}/api/chat` : `${config.llm.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...llmHeaders() },
-        // From now: the time spent waiting in the queue doesn't count
-        signal: AbortSignal.timeout(180_000),
+        // From now: the time spent waiting in the queue doesn't count. Without a graphics card a long answer takes minutes
+        signal: AbortSignal.timeout(600_000),
         // The cache mark is for the AI on the internet: the local server gets the request as before (Ollama's
         // request names its own fields)
         body: JSON.stringify(ollama ? ollamaRequest(request) : { ...request, cachePrefix: undefined }),

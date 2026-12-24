@@ -10,13 +10,16 @@ import { pipeline } from 'node:stream/promises';
 import type { AiSetup, ModelChoice, ModelsState } from '../../../shared/types.ts';
 import { config } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
+import { engineCard, engineInUse, engineRescan, engineShipped, engineUnload, startEngine } from './engine.ts';
 import { broadcast } from './events.ts';
-import { llmServer, ollamaAnswered, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull } from './llmServer.ts';
+import {
+  forgetOllama, llmServer, ollamaAnswered, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull,
+} from './llmServer.ts';
 import { log } from './log.ts';
 
 // AI models chosen and downloaded from the app (Impostazioni → Modello AI). With llama-server, files go to models/,
-// which the llm container serves in router mode (deploy/llm-router.sh): every GGUF there is usable by its file name;
-// downloads come from Hugging Face. With Ollama (llmServer.ts), Ollama downloads them from its own library and
+// which the llm container (deploy/llm-router.sh) or the desktop app's own AI (engine.ts) serves in router mode: every
+// GGUF there is usable by its file name; downloads come from Hugging Face. With Ollama (llmServer.ts), Ollama downloads them from its own library and
 // keeps them. Nothing personal is sent either way. Besides the AI, the optional comparing model (COMPARER).
 
 interface ModelFile {
@@ -54,7 +57,7 @@ export const CATALOG: CatalogEntry[] = [
     description: 'Per schede video da 4 GB o per computer senza scheda video (più lento). Giudizi meno precisi.',
   },
   {
-    id: 'Qwen3.5-9B-Q5_K_M', repo: 'unsloth/Qwen3.5-9B-GGUF', label: 'Consigliato (Qwen3.5 9B)', sizeGb: 6.6,
+    id: 'Qwen3.5-9B-Q5_K_M', repo: 'unsloth/Qwen3.5-9B-GGUF', label: 'Equilibrato (Qwen3.5 9B)', sizeGb: 6.6,
     revision: '3885219b6810b007914f3a7950a8d1b469d598a5',
     files: [{ file: 'Qwen3.5-9B-Q5_K_M.gguf', bytes: 6577841376, sha256: 'dc2a39aef291f91a9116ad214058da0d86eb648743a124bd8c333787c4b9c91c' }],
     ollama: { name: 'qwen3.5:9b-q4_K_M', sizeGb: 6.6 },
@@ -65,7 +68,7 @@ export const CATALOG: CatalogEntry[] = [
     revision: '3885219b6810b007914f3a7950a8d1b469d598a5',
     files: [{ file: 'Qwen3.5-9B-Q8_0.gguf', bytes: 9527502048, sha256: '809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4' }],
     ollama: { name: 'qwen3.5:9b-q8_0', sizeGb: 10 },
-    description: 'Per schede video da 12 GB. Un po\' più accurato del consigliato.',
+    description: 'Per schede video da 12 GB. Un po\' più accurato di «Equilibrato».',
   },
   {
     id: 'Qwen3.5-27B-Q4_K_M', repo: 'unsloth/Qwen3.5-27B-GGUF', label: 'Grande (Qwen3.5 27B)', sizeGb: 16.7,
@@ -93,7 +96,7 @@ export const CATALOG: CatalogEntry[] = [
       },
     ],
     ollama: null,
-    description: 'Per schede video da 16 GB e computer con almeno 32 GB di memoria. Più lento del consigliato, e a volte segnala '
+    description: 'Per schede video da 16 GB e computer con almeno 32 GB di memoria. Più lento di «Equilibrato», e a volte segnala '
       + 'problemi che l\'annuncio non ha.',
   },
 ];
@@ -184,8 +187,32 @@ export function currentModel(): string {
   return preferred.map(idOf).find((id) => list.includes(id)) ?? (ollamaInUse() ? undefined : list[0]) ?? config.llm.model;
 }
 
-/** Ask the llm container to scan the folder again (it restarts llama-server) */
-function rescan(): void {
+/** Job Radar's own AI started, where the app ships one, unless the person's is Ollama (it has answered here) */
+export async function startOwnAi(): Promise<void> {
+  if (!ollamaAnswered()) await startEngine(() => installed().length > 0);
+}
+
+/** «Usa l'AI di Job Radar», with Ollama off: from now on Ollama isn't asked any more */
+export async function useOwnAi(): Promise<string | undefined> {
+  if (!engineShipped()) return 'Qui l\'AI funziona solo con Ollama';
+  if (engineInUse()) return undefined;
+  forgetOllama();
+  await startOwnAi();
+  log('[models] using Job Radar\'s own AI instead of Ollama');
+  broadcast('status', {});
+  return undefined;
+}
+
+/**
+ * The model proposed first: the catalog's recommended one, or the light one where Job Radar's own AI finds no graphics
+ * card that holds it (an 8 GB card says a little less)
+ */
+const proposed = async (): Promise<string> =>
+  (engineInUse() && (await engineCard()) < 7500 ? CATALOG[0]! : CATALOG.find((c) => c.recommended)!).id;
+
+/** Ask the llm container to scan the folder again (it restarts llama-server), or Job Radar's own AI */
+async function rescan(): Promise<void> {
+  if (engineInUse()) return engineRescan();
   const path = RESCAN();
   if (existsSync(path)) {
     const now = new Date();
@@ -254,14 +281,16 @@ export async function modelsState(): Promise<ModelsState> {
     if (!listed) {
       return {
         server: 'ollama', off: true, answered: ollamaAnswered(), os, models: [], current: null, comparer: null, download: dl, freeGb: null,
+        ownAi: engineShipped(),
       };
     }
     for (const m of listed) sizes.set(m.name, m.size);
   }
   const list = aiModels();
+  const first = await proposed();
   const models: ModelChoice[] = catalog().map((c) => ({
     id: idOf(c), label: c.label, description: c.description, sizeGb: (ollama && c.ollama ? c.ollama : c).sizeGb,
-    installed: list.includes(idOf(c)), ...(c.recommended && { recommended: true }),
+    installed: list.includes(idOf(c)), ...(c.id === first && { recommended: true }),
   }));
   for (const id of list) {
     if (models.some((m) => m.id === id)) continue;
@@ -277,7 +306,10 @@ export async function modelsState(): Promise<ModelsState> {
     id: comparerId(), label: COMPARER.label, description: COMPARER.description,
     sizeGb: ollama ? COMPARER.ollama.sizeGb : COMPARER.sizeGb, installed: comparerInstalled(),
   };
-  return { server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, comparer, download: dl, freeGb: freeGb() };
+  return {
+    server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, comparer, download: dl, freeGb: freeGb(),
+    ownAi: engineShipped(),
+  };
 }
 
 export async function selectModel(id: unknown): Promise<string | undefined> {
@@ -286,6 +318,8 @@ export async function selectModel(id: unknown): Promise<string | undefined> {
   if (typeof id !== 'string' || !aiModels().includes(id)) return 'Modello non installato';
   setSetting(setting(), id);
   log(`[models] using ${id}`);
+  // A file copied into the folder by hand: the engine may not know it yet, or not be running at all
+  if (engineInUse()) void engineRescan();
   // The open pages ask again whether the AI is ready («Primi passi» counts it)
   broadcast('status', {});
   return undefined;
@@ -305,9 +339,10 @@ export async function removeModel(id: unknown): Promise<string | undefined> {
     }
     await ollamaModels();
   } else {
+    await engineUnload(id);
     if (existsSync(fileOf(id))) unlinkSync(fileOf(id));
     else rmSync(folderOf(id), { recursive: true });
-    rescan();
+    void rescan();
   }
   log(`[models] removed ${id}`);
   return undefined;
@@ -412,7 +447,8 @@ async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Pr
     log(`[models] downloaded ${entry.id}`);
     // The first model is used right away; later ones only when chosen with "Usa questo"
     if (firstModel) setSetting('llm:model', entry.id);
-    rescan();
+    // Said to be ready once it is: Job Radar's own AI starts with its first model
+    await rescan();
     download = null;
   } catch (err) {
     const cancelled = signal.aborted;

@@ -14,6 +14,7 @@ under each table and the «Meaning» column are written by hand, and the script 
 | Deleted profiles | `private/.deleted/` | A deleted profile's JSON and CVs, for 30 days ([Privacy](privacy.md#retention-and-deletion)) |
 | Imported profile files | `private/.imported/` | The files of `private/profiles/` after the import, for 30 days |
 | Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
+| The desktop app's AI | `data/ai-engine.json` | The process, port and key of the one running, so that the next start stops one left behind (`engine.ts`) |
 | Database copies | `data/backups/` | One a day (the last 7) and one before each new version or schema change (the last 3): [Install → Backups](install.md#backups-and-moving) |
 | A damaged database | `data/job-radar-damaged-<when>.db` | The file a copy replaced when the desktop app put one back after a failed start (#163), with its `-wal`; kept, never removed by the app |
 | CV copies | `data/backups/profiles-YYYY-MM-DD/` | The profiles' CVs, once a day, the last 7 (the profiles are in the database copies) |
@@ -73,7 +74,7 @@ One row per key, value as text. The keys fall into a few families:
 | `jooble:cooldown`, `linkedin:cooldown`, `cliclavoro:cooldown` | A source's pause after it asked to slow down: survives restarts |
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
 | `scorer:samples`, `scorer:retriedOn` | How long the last scorings took, for the progress bar's estimate; the day failed scores were last tried again (`pipeline.ts`) |
-| `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama (`models.ts`, `llmServer.ts`) |
+| `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama, and the desktop app keeps it instead of its own AI (`models.ts`, `llmServer.ts`) |
 | `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
 | `transit:feeds`, `transit:feeds:checkedAt` | Impostazioni → «Autobus» (`transit/feedImport.ts`): the chosen feeds (company, area, licence, the Mobility Database's address, and the ETag and date of the copy kept in `data/transit/feeds/`), and when they were last asked for |

@@ -1,10 +1,11 @@
 import { config } from './config.ts';
 import { getSetting, setSetting } from './db.ts';
+import { engineInUse } from './engine.ts';
 import type { LlmRequest } from './scorer.ts';
 
-// Which AI server answers at LLM_BASE_URL, and Ollama's own API. llama.cpp's llama-server (the Docker install) and
-// other OpenAI-compatible servers get OpenAI chat completions. Ollama (on a Mac, and the installer's AI: #113) is
-// recognised by its /api/version and gets its own /api/chat: only there can a request set the context the prompts
+// Which AI server answers at LLM_BASE_URL, and Ollama's own API. llama.cpp's llama-server (the Docker install, and the
+// desktop app's own: engine.ts) and other OpenAI-compatible servers get OpenAI chat completions. Ollama (Docker on a
+// Mac, and desktop apps set up before they had an AI of their own) is recognised by its /api/version and gets its own /api/chat: only there can a request set the context the prompts
 // need (Ollama's default, 4096 tokens, would cut them without saying so) and switch thinking off.
 
 export type LlmServer = 'openai' | 'ollama';
@@ -27,6 +28,7 @@ let checkedAt = -Infinity;
 
 /** The server last seen at LLM_BASE_URL; never seen, Ollama's own port says Ollama */
 function lastSeen(): LlmServer {
+  if (engineInUse()) return 'openai';
   known ??= (getSetting(SEEN) as LlmServer | undefined) ?? (new URL(llmOrigin()).port === '11434' ? 'ollama' : 'openai');
   return known;
 }
@@ -36,13 +38,16 @@ export const ollamaInUse = (): boolean => lastSeen() === 'ollama';
 /** Ollama has answered here before (the setting is written only on a real answer): installed, maybe just not open */
 export const ollamaAnswered = (): boolean => getSetting(SEEN) === 'ollama';
 
+/** The person goes from Ollama to Job Radar's own AI (models.ts useOwnAi) */
+export const forgetOllama = (): void => setSetting(SEEN, 'openai');
+
 /**
  * Which server answers at LLM_BASE_URL, asked at most once a minute while it answers. Only a clear answer counts:
  * Ollama's version, or a page llama-server doesn't have (404) or keeps behind its key (401, 403). While the server is
  * down, or a proxy in front of it answers 502, the last one seen stays and the next call asks again.
  */
 export async function llmServer(): Promise<LlmServer> {
-  if (Date.now() - checkedAt < RECHECK_MS) return lastSeen();
+  if (engineInUse() || Date.now() - checkedAt < RECHECK_MS) return lastSeen();
   try {
     const res = await fetch(`${llmOrigin()}/api/version`, { headers: llmHeaders(), signal: AbortSignal.timeout(3000) });
     const body = res.ok ? ((await res.json().catch(() => undefined)) as { version?: unknown } | undefined) : undefined;

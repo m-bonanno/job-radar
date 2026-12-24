@@ -755,7 +755,7 @@ export interface ModelChoice {
   /** Download size, GB */
   sizeGb: number;
   installed: boolean;
-  /** Recommended in the catalog */
+  /** Proposed first: the catalog's recommended one, or the light one on a computer without a card for it */
   recommended?: boolean;
   /** Not in the catalog: a GGUF file found in the models folder, or a model downloaded by hand in Ollama */
   custom?: boolean;
@@ -785,6 +785,8 @@ export interface ModelsState {
   download: { id: string; received: number; total: number; error?: string } | null;
   /** Free space in the models folder, GB (null with Ollama, which keeps its models in its own folder) */
   freeGb: number | null;
+  /** The app ships an AI of its own (the desktop app: engine.ts), to go to from an Ollama that is off */
+  ownAi: boolean;
 }
 
 // ---- Settings (keys from the UI) --------------------------------------------------------------

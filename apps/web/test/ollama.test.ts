@@ -10,16 +10,18 @@ import { folded } from './render.ts';
 // runs on (lib/ollama.ts), and the guide rendered to HTML (tsx-loader.ts)
 register('./tsx-loader.ts', import.meta.url);
 
-async function guide(os: ModelsState['os'], more: Partial<Pick<ModelsState, 'answered' | 'download'>> = {}) {
+async function guide(os: ModelsState['os'], more: Partial<Pick<ModelsState, 'answered' | 'download' | 'ownAi'>> = {}) {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('./markup.ts');
   const { OllamaGuide } = await import('../src/status/ModelSettings.tsx');
-  const state = { os, answered: false, download: null, ...more };
-  return load(renderToStaticMarkup(createElement(OllamaGuide, { state, retry: () => undefined, cancel: () => undefined, busy: false })));
+  const state = { os, answered: false, download: null, ownAi: false, ...more };
+  return load(renderToStaticMarkup(createElement(OllamaGuide, {
+    state, retry: () => undefined, cancel: () => undefined, own: () => undefined, busy: false,
+  })));
 }
 
 const off = (s: Partial<ModelsState> = {}): ModelsState => ({
-  server: 'ollama', off: true, answered: false, os: 'linux', models: [], current: null, comparer: null, download: null, freeGb: null, ...s,
+  server: 'ollama', off: true, answered: false, os: 'linux', models: [], current: null, comparer: null, download: null, freeGb: null, ownAi: false, ...s,
 });
 
 describe('the steps to install Ollama', () => {
@@ -84,6 +86,15 @@ describe('the guide on the page', () => {
     assert.match($.text(), /installato ma ora non risponde/);
     assert.match($('ol').first().text(), /menu Start/);
     assert.match(folded($, 'Non è più installato?').panel.find('ol').text(), /OllamaSetup\.exe/);
+  });
+
+  it('offers Job Radar\'s own AI where the app has one', async () => {
+    const buttons = async (ownAi: boolean) => {
+      const $ = await guide('windows', { answered: true, ownAi });
+      return $('button[data-variant]').map((_, b) => $(b).text()).get();
+    };
+    assert.deepEqual(await buttons(true), ['Riprova', "Usa l'AI di Job Radar"]);
+    assert.deepEqual(await buttons(false), ['Riprova']);
   });
 
   it('can stop a download that was running', async () => {

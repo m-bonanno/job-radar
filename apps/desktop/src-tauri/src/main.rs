@@ -75,9 +75,10 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 /// Above this size the server's log starts afresh, the old one kept as server.log.1
 const LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
 /// The person's environment doesn't reach the server for these: the .env in the app-data folder decides
-const NOT_INHERITED: [&str; 14] = [
+const NOT_INHERITED: [&str; 15] = [
     "PORT", "HOST", "NODE_ENV", "NODE_OPTIONS", "WEB_DIST", "DATA_DIR", "PRIVATE_DIR", "MODELS_DIR", "APP_VERSION",
     "JOB_RADAR_HOME", "JOB_RADAR_PACKAGE", "JOB_RADAR_UPDATER", "JOB_RADAR_LOCAL_TOKEN", "JOB_RADAR_RESTORE",
+    "JOB_RADAR_AI",
 ];
 /// The project's releases, for «Scarica la versione precedente», and its new issue with the bug form, for «Segnala il
 /// problema» (#163): pages opened in the browser when the person presses the button

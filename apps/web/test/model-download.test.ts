@@ -49,15 +49,15 @@ describe('the bar of a download', () => {
 
 describe('the end of a download', () => {
   const state = (s: Partial<ModelsState>): ModelsState => ({
-    server: 'llama', off: false, answered: true, os: null, current: null, comparer: null, download: null, freeGb: 50,
-    models: [{ id: 'q9', label: 'Consigliato', description: '', sizeGb: 6.6, installed: false }], ...s,
+    server: 'llama', off: false, answered: true, os: null, current: null, comparer: null, download: null, freeGb: 50, ownAi: false,
+    models: [{ id: 'q9', label: 'Equilibrato', description: '', sizeGb: 6.6, installed: false }], ...s,
   });
   const during = state({ download: { id: 'q9', received: GB, total: 6.6 * GB } });
-  const installed = [{ id: 'q9', label: 'Consigliato', description: '', sizeGb: 6.6, installed: true }];
+  const installed = [{ id: 'q9', label: 'Equilibrato', description: '', sizeGb: 6.6, installed: true }];
 
   it('says the model is ready, and in use when it was chosen by itself', () => {
-    assert.equal(downloadDone(during, state({ models: installed, current: 'q9' })), "Consigliato è pronto: l'AI inizia a valutare gli annunci.");
-    assert.equal(downloadDone(during, state({ models: installed, current: 'other' })), 'Consigliato è scaricato: premi «Usa questo» per usarlo.');
+    assert.equal(downloadDone(during, state({ models: installed, current: 'q9' })), "Equilibrato è pronto: l'AI inizia a valutare gli annunci.");
+    assert.equal(downloadDone(during, state({ models: installed, current: 'other' })), 'Equilibrato è scaricato: premi «Usa questo» per usarlo.');
   });
 
   it('says nothing while it goes on, after a failure or a cancel', () => {
@@ -72,7 +72,7 @@ describe('the models offered', () => {
     ({ id, label: id, description: '', sizeGb: 1, installed: false, ...extra }) as ModelChoice;
 
   it('are named by what they are for, with the model itself muted', () => {
-    assert.deepEqual(modelName('Consigliato (Qwen3.5 9B)'), { name: 'Consigliato', detail: 'Qwen3.5 9B' });
+    assert.deepEqual(modelName('Equilibrato (Qwen3.5 9B)'), { name: 'Equilibrato', detail: 'Qwen3.5 9B' });
     assert.deepEqual(modelName('Preciso (Qwen3.5 9B, alta qualità)'), { name: 'Preciso', detail: 'Qwen3.5 9B, alta qualità' });
     assert.deepEqual(modelName('qwen3:8b'), { name: 'qwen3:8b', detail: null });
   });

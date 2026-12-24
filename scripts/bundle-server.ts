@@ -44,6 +44,8 @@ const banner = [
   // Stato → «Aggiornamenti» points to the releases page: a new version is a new download
   "process.env.JOB_RADAR_PACKAGE ||= 'bundle';",
   "process.env.WEB_DIST ||= webPath(new URL('./web', import.meta.url));",
+  // The desktop app's own AI, beside it (scripts/build-desktop.ts): used only where it is there (config.ts)
+  "process.env.JOB_RADAR_AI ||= webPath(new URL(`./ai/job-radar-ai${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url));",
   'if (!process.env.JOB_RADAR_HOME?.trim()) {',
   "  console.error('JOB_RADAR_HOME is not set: the folder for .env, data/, private/ and models/');",
   '  process.exit(1);',

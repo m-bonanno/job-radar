@@ -129,6 +129,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `db/settings.ts` | The `settings` table, with the registry of per-profile keys and per-period counters |
 | `db/backups.ts`, `db/prune.ts`, `db/clock.ts` | Daily database copy; daily clean-up; times as stored |
 | `scorer.ts` | The LLM client (OpenAI-compatible, JSON-schema output), the scoring prompt, `PROMPT_VERSION`, the queues, which AI a request goes to (`withProfileLlm`), the profiles with none (`withoutAi`), the taste question (`askTaste`) and its bounds (`applyTaste`) |
+| `engine.ts` | The desktop app's own AI (#370): `llama-server` started, watched and stopped by this server; the computer's graphics card |
 | `llmServer.ts` | Which AI server answers (Ollama by its `/api/version`, else OpenAI-compatible), and Ollama's own API: chat with the context set and thinking off; its models listed, downloaded and deleted |
 | `cloudAi.ts` | A profile's AI on the internet (Claude or DeepSeek): where its requests go, whether they can go now (paused after a key error, or at the monthly spending limit), the calls and their cost, DeepSeek's credit (read and kept in memory) |
 | `aiSpend.ts` | What the AI on the internet costs, told to whoever manages Job Radar: a profile at 80% of its monthly limit and at it, a DeepSeek key with little credit (Stato's problems, and the technical warnings chat once each) |
@@ -331,7 +332,7 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
   packages in one file, `dist/server/job-radar.mjs`, with its PDF reader beside it in `pdf-worker.mjs` and the web
   page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder),
-  `build-desktop.ts` (`npm run build:desktop`: the desktop app with that server and a copy of Node) and
+  `build-desktop.ts` (`npm run build:desktop`: the desktop app with that server, a copy of Node and llama.cpp) and
   `release-version.ts` (the release both write into what they build).
 - `apps/desktop/`: the desktop app (#113), not an npm workspace. `src-tauri/src/main.rs` is a Tauri shell whose
   only page of its own is `splash/index.html`, the small «Si sta avviando…» window (`show_starting`): it starts the one-file server with `JOB_RADAR_PACKAGE=desktop` and the app-data folder as
@@ -354,9 +355,11 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   it on three systems (`.github/workflows/desktop.yml`), for pull requests and for each release, whose page gets the
   installers and, signed with the project's key, `latest.json`; [Install](install.md#the-desktop-app) says how to
   install and build it.
+  Its AI is llama.cpp's own build for the system, pinned by version and sha256 in `build-desktop.ts`, which keeps only
+  what `llama-server` needs, in `server/ai`, and starts it once to see that nothing is missing.
   The Node it runs is `job-radar-node` (`externalBin` in `tauri.conf.json`, which `build-desktop.ts` reads;
   `NODE_BINARY` in `main.rs`, whose test checks the two agree): the `.deb` puts it in `/usr/bin`, where `node` would
-  clash with the system's Node. The Windows installer closes the app, then deletes the page's files of the version before
+  clash with the system's Node. The Windows installer closes the app and its AI, then deletes the page's files of the version before
   and the `node.exe` of 0.53.0, which an update would leave behind (`src-tauri/windows/hooks.nsh`); CI installs it
   over the current release on a Windows machine and opens it (`scripts/try-windows.ts`). The installer's pictures
   are `windows/sidebar.bmp` and `header.bmp`, drawn from `icons/icon.png` at the sizes Tauri asks for. Every icon comes from `apps/web/public/icon.svg`, in Corallo's coral and black. On a Mac the app is signed ad hoc without the hardened runtime

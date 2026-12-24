@@ -4,7 +4,7 @@ import type { Person } from '../../../../shared/types.ts';
 import { braveUsage } from '../about.ts';
 import { companyRefreshPlan, startCompanyRefresh } from '../companyRefresh.ts';
 import { broadcast } from '../events.ts';
-import { cancelDownload, modelsState, OLLAMA_DOWN, removeModel, selectModel, startDownload } from '../models.ts';
+import { cancelDownload, modelsState, OLLAMA_DOWN, removeModel, selectModel, startDownload, useOwnAi } from '../models.ts';
 import { pushActivity, reschedule, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import { listProfiles } from '../profiles.ts';
 import { appSettings, settingsError, telegramChatId, tokenToCheck, updateSettings } from '../settings.ts';
@@ -81,4 +81,5 @@ export function settingsRoutes(app: FastifyInstance): void {
   });
   app.post<ServerRoute<'POST /api/models/remove'>>('/api/models/remove', async (req, reply) =>
     models(reply, await removeModel(req.body?.id)));
+  app.post<ServerRoute<'POST /api/models/own'>>('/api/models/own', async (_req, reply) => models(reply, await useOwnAi()));
 }

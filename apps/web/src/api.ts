@@ -85,6 +85,7 @@ export const api = {
   cancelDownload: () => call('POST /api/models/cancel'),
   selectModel: (id: string) => call('POST /api/models/select', { body: { id } }),
   removeModel: (id: string) => call('POST /api/models/remove', { body: { id } }),
+  useOwnAi: () => call('POST /api/models/own'),
   transitFeeds: () => call('GET /api/transit/feeds'),
   transitCatalog: () => call('GET /api/transit/catalog'),
   chooseTransitFeeds: (ids: string[]) => call('PUT /api/transit/feeds', { body: { ids } }),

@@ -14,7 +14,7 @@ Take the file for your system from the [latest release](https://github.com/m-bon
 | System | File | Installing |
 |---|---|---|
 | Windows 10 or 11 | `Job-Radar-X.Y.Z-Windows.exe` | Open it; it needs no administrator rights |
-| Mac with Apple Silicon (M1 or later), macOS 11 or later (14 for Ollama) | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications |
+| Mac with Apple Silicon (M1 or later), macOS 11 or later (13.3 for its AI) | `Job-Radar-X.Y.Z-Mac.dmg` | Open it and drag Job Radar into Applications |
 | Ubuntu, Debian, Mint, Pop!_OS | `Job-Radar-X.Y.Z-Linux.deb` | `sudo apt install ./Job-Radar-X.Y.Z-Linux.deb` |
 | Other Linux (x86-64) | `Job-Radar-X.Y.Z-Linux.AppImage` | `chmod +x` the file, then open it |
 
@@ -32,8 +32,9 @@ It was tried on Linux, on a Mac and on a clean Windows 11, not yet on people's W
 and every step can wait:
 
 1. **The CV**, a PDF. It stays on this computer.
-2. **The AI.** Install [Ollama](https://ollama.com), which is free, then download the model (about 7 GB). A
-   graphics card makes it much faster; there are [other ways without one](#without-a-graphics-card).
+2. **The AI** is in the app: only its model is to be downloaded, the one the app proposes for this computer (7 GB with
+   an 8 GB graphics card, else 3 GB). Without a card a posting takes a minute or more; there are
+   [other ways](#without-a-graphics-card).
 3. **The sources.** freehire is on from the start. Add Jooble: its free key comes by email, and with freehire alone some
    searches find nothing.
 4. **The home address** and **Telegram**, both optional.
@@ -47,6 +48,9 @@ and every step can wait:
 - Only its window opens without a password: a browser on the same computer needs `UI_PASSWORD`
   ([Security](../SECURITY.md)).
 - `Ctrl +`, `Ctrl −` and `Ctrl 0` change the size of the text (`Cmd` on a Mac).
+- **Another AI**: set `LLM_BASE_URL` in the `.env`, for example `http://127.0.0.1:11434` for Ollama. Whoever set the app up
+  with Ollama keeps it.
+- On Linux the graphics card needs `libvulkan1`; without it the AI runs on the processor.
 - If it can't start, its message says why and what to do, such as going back to a copy of the database.
 
 **Where your files are** (Impostazioni → App sul computer → «Apri la cartella dei dati»):
@@ -59,8 +63,8 @@ and every step can wait:
 
 **Uninstalling.** On Windows: Settings → Apps. On a Mac and on Linux untick «Avvia con il computer» first, then
 move the app to the Bin, run `sudo apt remove job-radar` or delete the AppImage. Your files stay, and they are
-personal (CVs, the home's position, the Telegram token): to remove them too, delete the folders above. Ollama is a
-program of its own, uninstalled apart.
+personal (CVs, the home's position, the Telegram token): to remove them too, delete the folders above. Ollama, if
+you use it, is a program of its own, uninstalled apart.
 
 **Building it** takes Rust 1.95 or later, Node 24.7 or later and `npm ci --prefix apps/desktop`; on Linux also
 `sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`. Then `npm
@@ -149,7 +153,7 @@ went](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml).
 
 1. Install [Ollama](https://ollama.com), and Docker Desktop 4.34 or later with «Enable host networking» on.
 2. In the `.env` file: `LLM_BASE_URL=http://host.docker.internal:11434`.
-3. `PROFILE=none ./scripts/start.sh`, then download «Consigliato» in Impostazioni → Modello AI.
+3. `PROFILE=none ./scripts/start.sh`, then download «Equilibrato» in Impostazioni → Modello AI.
 
 ## Without Docker
 

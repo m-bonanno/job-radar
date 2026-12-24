@@ -12,6 +12,12 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
   refused, as long as about 1.5 GB of the card are free. It listens on `127.0.0.1:8080`, wants `LLM_API_KEY`, and
   unloads the model after 5 idle minutes. Any OpenAI-compatible server works too (LM Studio): `LLM_BASE_URL`,
   `LLM_MODEL`, and `LLM_API_KEY` if it wants a token ([Install](install.md#docker-details)).
+- **The desktop app's own AI** (`engine.ts`, #370): the same `llama-server` and options, shipped in the app and run by
+  its server, on the graphics card through Vulkan (Metal on a Mac) or on the processor. It starts once there is a
+  model, on a free port with a new key each time, with a lower priority than the rest of the computer; it is started
+  again if it stops, and goes when the app goes. The model proposed is «Equilibrato» with a card of 8 GB, else
+  «Leggero» (`engineCard`; a card that borrows the computer's memory doesn't count, but on a Mac). With `LLM_BASE_URL`
+  set it stays off, and where Ollama has answered before, until the person presses «Usa l'AI di Job Radar».
 - **Ollama** (`llmServer.ts`): when `LLM_BASE_URL` points at it (`http://127.0.0.1:11434`, with or without `/v1`),
   the app recognises it by its `/api/version` and uses Ollama's own `/api/chat`.
   - The server is asked again at most once a minute while it answers. The last answer is kept in the settings, so
@@ -28,15 +34,16 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
     «Riprova», and «Annulla il download» for a download that was running. «Scarica», «Usa questo» and «Togli»
     answer 503.
 - **Models** (Impostazioni → Modello AI, `models.ts`): Qwen3.5 and Qwen 4 only, as the prompt relies on their chat
-  template with thinking switched off. «Leggero» (4B), «Consigliato» (9B Q5), «Preciso» (9B Q8), «Grande» (27B) and
+  template with thinking switched off. «Leggero» (4B), «Equilibrato» (9B Q5, the
+  recommended one), «Preciso» (9B Q8), «Grande» (27B) and
   «Molto grande» (Qwen 4 35B), downloaded from Hugging Face, pinned to a revision and checked by size and sha256.
   - **Qwen 4 35B** (#339) comes in three files, kept in a folder with its name. It wants a 16 GB card and 32 GB of
     memory, about 20 GB of them for itself. In `npm run eval` it does worse than
-    «Consigliato»: 58 to 60 scores right out of 60 (they change with how much of it is on the card), 4.6 seconds a
+    «Equilibrato»: 58 to 60 scores right out of 60 (they change with how much of it is on the card), 4.6 seconds a
     posting against 2.5, more warnings about things the posting doesn't ask for. So it is offered, never recommended.
 - **With Ollama,** the Qwen3.5 models from Ollama's library
   (`qwen3.5:4b-q4_K_M`, `qwen3.5:9b-q4_K_M`, `qwen3.5:9b-q8_0`, `qwen3.5:27b-q4_K_M`), which Ollama checks itself.
-  Its library has no Q5, so «Consigliato» is Q4 there; the eval's numbers are for llama-server's files.
+  Its library has no Q5, so «Equilibrato» is Q4 there; the eval's numbers are for llama-server's files.
 - **The comparing model** (`COMPARER` in `models.ts`, optional, #104): Qwen3-Embedding 0.6B (Q8_0, 0.6 GB, Apache-2.0),
   offered apart in Modello AI («Confronto tra annunci»), downloaded the same way (`qwen3-embedding:0.6b` with
   Ollama), never chosen as the AI. It only turns postings into numbers, to pick the taste question's examples (below).
@@ -55,6 +62,13 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
   «Salvati» and found in the last 21 days get one more try, so one that keeps failing stops once it is old.
 - **The model behind a score:** `matches.model` keeps it next to `prompt_v`, so scores from different models can be
   told apart.
+
+## Without a graphics card
+
+Measured on four cores of an i7-12700KF with «Leggero»: 66 seconds the first posting, 43 the next ones (the prompt's
+fixed part stays in memory), 2.2 GB of memory. In `npm run eval` it gets the fit right in 97% of the 60 postings and
+catches 6 of the 7 scams, «Equilibrato» all of them. Qwen3.5 2B, tried too, misses half of the requirements that rule
+a job out: not offered. A request to an AI on this computer waits up to 10 minutes.
 
 ## Without any AI
 

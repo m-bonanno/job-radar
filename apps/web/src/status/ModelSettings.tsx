@@ -26,12 +26,13 @@ const installList = (os: ModelsState['os'], last: string) => <Steps steps={[...o
 
 /**
  * Ollama doesn't answer, on the computer Job Radar runs on: how to open it when it answered here before, else how to
- * install it; then «Riprova». A download that was running can still be stopped.
+ * install it; then «Riprova». A download that was running can still be stopped. The desktop app has an AI of its own now
+ * (#370): whoever set it up with Ollama can go to that one instead (`own`).
  */
 export function OllamaGuide(props: {
-  state: Pick<ModelsState, 'os' | 'answered' | 'download'>; retry: () => void; cancel: () => void; busy: boolean;
+  state: Pick<ModelsState, 'os' | 'answered' | 'download' | 'ownAi'>; retry: () => void; cancel: () => void; own: () => void; busy: boolean;
 }) {
-  const { os, answered, download } = props.state;
+  const { os, answered, download, ownAi } = props.state;
   return (
     <Stack rowGap="m">
       <Words color="var(--bad)">Ollama non risponde.</Words>
@@ -53,8 +54,14 @@ export function OllamaGuide(props: {
           {installList(os, 'Torna qui e premi «Riprova», poi scarica il modello consigliato.')}
         </>
       )}
+      {ownAi && (
+        <Hint>
+          Oppure fai a meno di Ollama: ora Job Radar ha un'AI sua, già installata. C'è solo il modello da scaricare di nuovo.
+        </Hint>
+      )}
       <Row>
         <Button variant="secondary" disabled={props.busy} onClick={props.retry}>Riprova</Button>
+        {ownAi && <Button variant="secondary" disabled={props.busy} onClick={props.own}>Usa l'AI di Job Radar</Button>}
         {download && !download.error && (
           <Button variant="flat" disabled={props.busy} onClick={props.cancel}>Annulla il download</Button>
         )}
@@ -65,7 +72,8 @@ export function OllamaGuide(props: {
 
 /**
  * The local AI model: which one is used, and others to download (from Hugging Face into the models folder served by
- * the llm container, or by Ollama from its library). Polls while a download runs. With Ollama off, how to install it.
+ * the llm container or the desktop app's own AI, or by Ollama from its library). Polls while a download runs. With Ollama
+ * off, how to install it.
  */
 export function ModelSettings() {
   const [state, setState] = useState<ModelsState>();
@@ -158,7 +166,8 @@ export function ModelSettings() {
   if (state.off) {
     return (
       <>
-        <OllamaGuide state={state} retry={retry} cancel={() => act(api.cancelDownload)} busy={action.busy} />
+        <OllamaGuide state={state} retry={retry} cancel={() => act(api.cancelDownload)}
+          own={() => act(api.useOwnAi, 'Fatto: da ora Job Radar usa la sua AI.')} busy={action.busy} />
         <StatusText msg={action.msg} />
       </>
     );
@@ -204,6 +213,7 @@ export function ModelSettings() {
             <Text weight="semibold">{name}</Text>
             {detail && <Text size="s" tone="muted">{detail}</Text>}
             {inUse && <Chip variant="primary">in uso</Chip>}
+            {m.recommended && !inUse && !first && <Chip variant="secondary">consigliato</Chip>}
           </Row>
           <Hint>{m.description} {gb(m.sizeGb)}.</Hint>
         </Item>
@@ -240,8 +250,8 @@ export function ModelSettings() {
   return (
     <>
       <Hint>
-        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}. Se ogni annuncio
-        richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.
+        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}.
+        {!first && ' Se ogni annuncio richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.'}
         {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
       </Hint>
       {state.current === null && !first && (
@@ -252,7 +262,8 @@ export function ModelSettings() {
         <>
           {list(row(first, true, true))}
           <Hint>
-            Non sai quale scegliere? Scarica questo; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».
+            Non sai quale scegliere? Scarica questo{others.some((m) => m.sizeGb < first.sizeGb)
+              ? '; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».' : ': è quello adatto a questo computer.'}
           </Hint>
           <Folded title="Altri modelli" open={otherDownloading}>
             {list(others.map((m) => row(m, true)))}
