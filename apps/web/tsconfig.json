@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "vite.config.ts", "../../shared"]
+  "include": ["src", "site", "test", "vite.config.ts", "vite.site.config.ts", "../../shared"]
 }

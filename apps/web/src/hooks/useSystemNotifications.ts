@@ -39,7 +39,7 @@ export function useSystemNotifications(
   const show = useCallback((m: Pick<SystemMessage, 'tag' | 'body' | 'go'>): boolean => {
     try {
       // The app's own icon in a browser; the desktop app's notifications carry the app's
-      const n = new Notification(SYSTEM_TITLE, desktop ? { body: m.body, tag: m.tag } : { body: m.body, tag: m.tag, icon: '/icon-192.png' });
+      const n = new Notification(SYSTEM_TITLE, desktop ? { body: m.body, tag: m.tag } : { body: m.body, tag: m.tag, icon: 'icon-192.png' });
       n.onclick = () => {
         window.focus();
         if (m.go) goRef.current(m.go);

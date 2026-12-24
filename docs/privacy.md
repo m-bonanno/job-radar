@@ -7,6 +7,9 @@ lists **every** request that leaves the computer; a change that adds one updates
 are worked out on this computer. Only two things, both off until you turn them on, change this: [an AI on the
 internet](#an-ai-on-the-internet) and [Telegram](#telegram).
 
+**The project's page and its demo** are plain files on GitHub Pages: no cookies, no statistics. GitHub sees the visit, as
+any website does; what you do in the demo stays in your browser.
+
 ## What leaves your computer
 
 | Who | What they receive | When |

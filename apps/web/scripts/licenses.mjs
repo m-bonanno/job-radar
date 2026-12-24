@@ -1,4 +1,4 @@
-// After the build: dist/licenses.txt with the licence of every library shipped in the web page (the bundle
+// After a build: licenses.txt in dist/, or in the folder given, with the licence of every library shipped in the web page (the bundle
 // drops their comments). Linked from the page footer. The server's libraries keep their own files in
 // node_modules, and the map data credits are in the footer too.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -79,5 +79,6 @@ const out = [
   'next to a company looked up with Brave Search, to say so.',
   '',
 ];
-writeFileSync(resolve(web, 'dist/licenses.txt'), `${out.join('\n')}\n`);
-console.log(`dist/licenses.txt: ${seen.size} libraries`);
+const file = resolve(process.argv[2] ?? resolve(web, 'dist'), 'licenses.txt');
+writeFileSync(file, `${out.join('\n')}\n`);
+console.log(`${file}: ${seen.size} libraries`);

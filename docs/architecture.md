@@ -182,7 +182,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `text.ts`, `log.ts`, `healthcheck.ts` | Text helpers (no side effects); logging; Docker's health check |
 
 `apps/server/eval/` holds the scoring eval and the examples eval ([Scoring](scoring.md#the-eval)); `apps/server/demo/`
-the demo on invented data.
+the demo on invented data (`run.ts`) and its answers as one file for the project's page (`record.ts`).
 
 ### `apps/web/src`
 
@@ -203,7 +203,18 @@ the demo on invented data.
 | `lib/` | Logic kept out of the components so it can be tested: lists, filters, the search over them (`search.ts`), the status icon (`statusIcon.ts`: its look, name and ring, what is read out), which posting is open (`openPosting.ts`, #313), ratings, whether a posting is still open (`expiry.ts`), the home point, place reports, «Primi passi» (`onboarding.ts`: the steps, the box; `firstSteps.ts`: the guide), the new profile's form (`newProfile.ts`), the steps to install Ollama (`ollama.ts`), what the pay leaves once the trip to work is paid for (`tripCost.ts`, #267), the bell's rows (`notifications.ts`: where each leads, its note) and which become the computer's notifications (`systemNotifications.ts`), Stato's «Aggiornamenti» (`updates.ts`) and its other lines, each problem in one of them only (`statusPage.ts`), the index of Impostazioni, with how each subject is going (`managePage.ts`), its words that need more than a label (`settingsPage.ts`: where a key is set, what removing it costs, how each source is going, the bot's name, the phone's access, removing or promoting a person), the privacy hints that follow the profile's AI (`privacyHints.ts`), a card's fixed tags and the place next to them (`workTags.ts`), the interview's day and time and the trip asked for it (`interview.ts`), the CV form's helpers (`cvForm.ts`), «Cosa hai» against what a posting asks (`requirements.ts`: the «Requisiti» row, the card's amber tag), «Autobus» (`transitFeeds.ts`), the desktop app's window (`desktopWindow.ts`), where the focus goes when a card, a chip, a suggestion or a CV leaves the screen (`a11y.ts`), sign-in, formatting, theme, the addresses of the pages, the lists, the posting open in them and the subjects of Impostazioni (`nav.ts`), Profilo's index (`profileTabs.ts`: which section is in which part, how each part is going, and its address, `#profilo/dove`) and its form (`profileForm.ts`: the bar at the bottom after a save, what keeps «Salva» from working, the plain words for the bus hours, the Telegram threshold, how often the AI learns and the languages «Lingua degli annunci» leaves out) |
 | `styles/` | Plain CSS: `index.css` (the order of the layers and the files below), `boundary.css` and `viraui-theme.css` («ViraUI», below), `tokens.css` (colours, type, spacing and the layout's sizes: `--header-h`, `--content-w`, `--column-w`, `--pill-h`), `base.css`, `app.css` (what more than one page uses), then a sheet for each part of the app: `shell.css` (the header, the desktop app's window), `jobs.css`, `profile.css`, `manage.css` (Impostazioni and Stato, and the index Profilo has too), `start.css` («Primi passi», «Chi sei?»); the widths at which the page changes shape are in em, as ViraUI's: larger letters get the narrow screen's shape sooner (#322); `themes/`, one sheet for each of the eight themes («Themes», below) |
 
-Its tests are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
+### `apps/web/site`
+
+[The project's page](https://m-bonanno.github.io/job-radar/), on GitHub Pages: `npm run build:site` makes it
+(`vite.site.config.ts`), `pages.yml` publishes it after each release.
+
+| Path | What |
+|---|---|
+| `Page.tsx`, `installers.ts` | The presentation, and the latest release's file for the visitor's system |
+| `demo.tsx`, `server.ts` | The app itself, whose calls to `/api` are answered in the browser from the recorded answers. A new route the demo should do goes in `server.ts`; the others say they need the app |
+| `annuncio.tsx` | Where an invented posting's link leads |
+
+The tests of both are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test
 stubs the browser global it needs, and `tsx-loader.ts` renders a component to HTML (`manage-actions.test.ts` also presses
 what one draws, with stand-ins for React's hooks).
 

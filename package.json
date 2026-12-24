@@ -12,6 +12,7 @@
     "dev:server": "npm run dev -w apps/server",
     "dev:web": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
+    "build:site": "npm run build:site -w apps/web",
     "start": "npm start -w apps/server",
     "typecheck": "npm run typecheck --workspaces",
     "transit:import": "npm run transit:import -w apps/server --",

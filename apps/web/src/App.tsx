@@ -378,7 +378,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
       <header className="topbar" data-tauri-drag-region="">
        <Stack direction="row" vAlign="center" columnGap="m" maxWidth="var(--content-w)" className="topbar-inner" data-tauri-drag-region="deep">
         <Stack direction="row" vAlign="center" columnGap="s" className="brand">
-          <img className="logo" src="/icon.svg" alt="" />
+          <img className="logo" src="icon.svg" alt="" />
           <Title size="6" lineHeight="s" whiteSpace="nowrap" render={<h1 />}>Job Radar</Title>
         </Stack>
         <MainNav current={creating || isManage(tab) ? null : tab === 'jobs' ? list : 'profile'} counts={counts}
@@ -497,7 +497,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
         <Text size="s" tone="muted" align="center" vPadding={['l', 0]} render={<footer />}>
           Job Radar {/^\d/.test(status.version) ? `v${status.version}` : status.version} · Dati delle mappe ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
-          {' · '}<a href="/licenses.txt" target="_blank" rel="noreferrer">Licenze</a>
+          {' · '}<a href="licenses.txt" target="_blank" rel="noreferrer">Licenze</a>
           {status.sources.filter((s) => s.enabled && attributionOf(s.id)).map((s) => (
             <span key={s.id}> · <a href={attributionOf(s.id)!.url} target="_blank" rel="noreferrer">{attributionOf(s.id)!.text}</a></span>
           ))}

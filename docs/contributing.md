@@ -10,6 +10,7 @@ For whoever changes the code. The way from an issue to a merged pull request is 
 npm run demo          # invented data on :4320: no keys, no AI, no searches
 npm run dev:server    # the real server on :4317
 npm run dev:web       # the page with Vite on :5173
+npm run build:site    # the project's page and its demo, in apps/web/dist-site
 ```
 
 - The demo's scores and first letter are written by hand (`apps/server/demo/`). `LLM_MODEL=local npm run demo`
@@ -60,6 +61,7 @@ already says.
 | Installing, `.env`, Docker, backups | [Install](install.md) |
 | The desktop app (`apps/desktop`, `scripts/build-desktop.ts`) | [Install](install.md#the-desktop-app), [Architecture](architecture.md) |
 | A module, a loop or a folder | [Architecture](architecture.md) |
+| The project's page (`apps/web/site`) | [Architecture](architecture.md#appswebsite) |
 | Timetables, routing, where the work is | [Transit](transit.md) |
 
 Before a release, `npm run averages:update` brings «La mia carriera» the last months' prices (Eurostat, no key).
@@ -68,10 +70,11 @@ Before a release, `npm run averages:update` brings «La mia carriera» the last 
 
 The maintainer makes them by hand (#143): Actions → Release → «Run workflow» on `main`. semantic-release reads the
 commits since the last one (`fix` → patch, `feat` → minor), creates the tag and a draft GitHub release. The same run
-publishes the Docker image, attaches the desktop installers and, once they are there, publishes the release. The app
-shows the latest tag as its version.
+publishes the Docker image, attaches the desktop installers and, once they are there, publishes the release and [the
+project's page](https://m-bonanno.github.io/job-radar/). The app shows the latest tag as its version.
 
 - If one system's installer fails, the release comes out without it: run its job again to add it.
+- The page alone: Actions → Project page → «Run workflow» on `main`.
 - If the run stops before the installers are attached, the release stays a draft, which only maintainers see: run the
   failed jobs again.
 - The installers are signed with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets;

@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { ApiReply } from '../../../shared/api.ts';
+import type { Match, Profile } from '../../../shared/types.ts';
+import { fileOf, phoneNow, systemOf } from '../site/installers.ts';
+import { demoServer, type Recording } from '../site/server.ts';
+import { match } from './fixtures.ts';
+
+// The project's page (site/): the demo's server in the browser, and which installer «Scarica» offers
+
+const AT = '2026-12-01T10:00:00.000Z';
+const NOW = Date.parse('2026-12-25T12:00:00.000Z');
+const posting = (m: Partial<Match>) => ({ ...match({ firstSeenAt: '2026-12-01T09:00:00.000Z', profileId: 'demo', ...m }), description: 'Agenda e telefono', letter: null });
+const recording = (): Recording => ({
+  at: AT,
+  answers: {
+    '/api/profiles': [{ id: 'demo', name: 'Alex Prova', notify: {} }] as unknown as Profile[],
+    '/api/matches?profile=demo': { matches: [], pending: [] },
+    '/api/matches/demo/a%3A1': posting({ jobId: 'a:1', url: 'https://annunci.example/uno' }),
+    '/api/matches/demo/b': posting({ jobId: 'b', title: 'Magazziniere/a' }),
+  },
+});
+const start = () => demoServer(recording(), 'https://demo.example/annuncio.html', NOW);
+const list = (ask: ReturnType<typeof start>) => (ask('GET', '/api/matches?profile=demo').answer as ApiReply<'GET /api/matches'>).matches;
+const archive = (ask: ReturnType<typeof start>, q = '') =>
+  ask('GET', `/api/matches/archive?profile=demo&bucket=hidden&sort=score&q=${q}&offset=0&limit=50`).answer as ApiReply<'GET /api/matches/archive'>;
+
+describe('the demo in the browser', () => {
+  it('keeps the postings as recent as when they were recorded', () => {
+    assert.equal(list(start())[0]!.firstSeenAt, '2026-12-25T11:00:00.000Z');
+  });
+
+  it('opens its own page instead of an invented address', () => {
+    assert.equal((start()('GET', '/api/matches/demo/a%3A1').answer as Match).url, 'https://demo.example/annuncio.html#uno');
+  });
+
+  it('remembers what one does with a posting, until it starts again', () => {
+    const ask = start();
+    const sent = ask('PATCH', '/api/matches/demo/a%3A1', { userState: 'applied' }).answer as Match;
+    assert.equal(sent.application?.stage, 'sent');
+    ask('PATCH', '/api/matches/demo/b', { userState: 'hidden' });
+    assert.deepEqual(list(ask).map((m) => m.jobId), ['a:1']);
+    assert.equal(list(ask)[0]!.userState, 'applied');
+    assert.equal(archive(ask).total, 1);
+    assert.equal(archive(ask, 'segretario').total, 0);
+    assert.equal(list(start()).length, 2);
+  });
+
+  it('puts back a hidden posting without the low rating hiding gave it', () => {
+    const ask = start();
+    assert.equal((ask('PATCH', '/api/matches/demo/b', { userState: 'hidden' }).answer as Match).rating?.stars, null);
+    assert.equal((ask('PATCH', '/api/matches/demo/b', { userState: 'new' }).answer as Match).rating, null);
+  });
+
+  it('says what needs a computer instead of pretending', () => {
+    const ask = start();
+    for (const [method, path] of [['POST', '/api/poll'], ['POST', '/api/matches/demo/b/letter'], ['GET', '/api/areas?q=ber']] as const) {
+      const { status, answer } = ask(method, path, {});
+      assert.equal(status, 409);
+      assert.match((answer as { error: string }).error, /Job Radar sul tuo computer/);
+    }
+  });
+});
+
+describe('«Scarica»', () => {
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605';
+
+  it('knows the visitor\'s system', () => {
+    assert.equal(systemOf(windows), 'windows');
+    assert.equal(systemOf(mac), 'mac');
+    assert.equal(systemOf('Mozilla/5.0 (X11; Linux x86_64) Firefox/140'), 'linux');
+    assert.equal(systemOf('something else'), null);
+  });
+
+  it('tells a phone or a tablet from a computer', () => {
+    assert.equal(phoneNow({ userAgent: 'Mozilla/5.0 (Linux; Android 16) Mobile', maxTouchPoints: 5 }), true);
+    assert.equal(phoneNow({ userAgent: mac, maxTouchPoints: 5 }), true);
+    assert.equal(phoneNow({ userAgent: mac, maxTouchPoints: 0 }), false);
+    assert.equal(phoneNow({ userAgent: windows, maxTouchPoints: 10 }), false);
+  });
+
+  it('links the file itself, or the release when it isn\'t there', () => {
+    const release = { tagName: 'v1.2.3', assets: [{ name: 'Job-Radar-1.2.3-Windows.exe', size: 29_400_000, url: 'https://files.example/w.exe' }] };
+    assert.deepEqual(fileOf(release, '-Windows.exe'), { href: 'https://files.example/w.exe', size: '29 MB' });
+    assert.deepEqual(fileOf(release, '-Mac.dmg'), { href: 'https://github.com/m-bonanno/job-radar/releases/latest', size: null });
+    assert.equal(fileOf(null, '-Mac.dmg').size, null);
+  });
+});

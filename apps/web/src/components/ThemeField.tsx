@@ -12,7 +12,7 @@ const MODE_OPTIONS: SegmentedOption<Mode>[] = (Object.keys(MODES) as Mode[]).map
 function ThemeSample({ theme }: { theme: Theme }) {
   return (
     <div className="theme-sample" data-theme={theme} aria-hidden="true">
-      <div className="topbar"><img className="logo" src="/icon.svg" alt="" /></div>
+      <div className="topbar"><img className="logo" src="icon.svg" alt="" /></div>
       <Stack hPadding="m">
         <CardBox>
           <ScoreBox look="high" score={92}><ScoreNumber>92</ScoreNumber></ScoreBox>

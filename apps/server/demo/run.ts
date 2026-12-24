@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '../../..');
 // DEMO_DIR: another scratch folder (a sandboxed Chrome may only write in some folders)
 const DIR = process.env.DEMO_DIR ? resolve(process.env.DEMO_DIR) : resolve(tmpdir(), 'job-radar-demo');
-const PORT = '4320';
+const PORT = process.env.DEMO_PORT || '4320';
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(resolve(DIR, 'data'), { recursive: true });
 mkdirSync(resolve(DIR, 'private'), { recursive: true });

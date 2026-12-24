@@ -28,7 +28,7 @@ export function Root() {
   if (state === undefined) {
     return (
       <Stack hAlign="safe center" vAlign="safe center" className="sign-in loading" render={<main aria-busy="true" />}>
-        <img className="logo" src="/icon.svg" alt="Job Radar" />
+        <img className="logo" src="icon.svg" alt="Job Radar" />
       </Stack>
     );
   }
