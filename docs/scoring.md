@@ -63,6 +63,16 @@ the fixed rules on top of its answer, and the eval that keeps the judgement from
 - **The model behind a score:** `matches.model` keeps it next to `prompt_v`, so scores from different models can be
   told apart.
 
+## The time it takes
+
+A model just chosen is timed before the postings that wait (`trial.ts`, #370): it reads and judges two invented
+postings, and the second one's time counts, since the first loads the model. Real postings then take its place
+(`speed.ts`: the median of the last ones). Modello AI and Stato show it, and over three minutes what can be done.
+
+With the desktop app's own AI the same times choose between the graphics card and the processor alone: tried when the
+card fails (an old driver), or takes over a minute and only borrows the computer's memory. The faster one is kept for
+that model.
+
 ## Without a graphics card
 
 Measured on four cores of an i7-12700KF with «Leggero»: 66 seconds the first posting, 43 the next ones (the prompt's
@@ -73,7 +83,8 @@ a job out: not offered. A request to an AI on this computer waits up to 10 minut
 ## Without any AI
 
 A profile has no AI at all when nothing is installed on this computer (`aiSetup()` in `models.ts`: Ollama never
-answered here, or there is no model to evaluate with) and it chose no AI on the internet (`withoutAi` in `scorer.ts`,
+answered here, or there is no model to evaluate with) or the AI was turned off («Vai avanti senza punteggi» in
+Modello AI, until a model is chosen again), and it chose no AI on the internet (`withoutAi` in `scorer.ts`,
 #225). Its matches stay `pending`, as for an AI that is down: the scorer skips them, so they get no facts, score,
 reasons or trust, and no alert of their own: with a daily summary chosen, `sendDigest` (`bot.ts`) lists the ones of
 the last 24 hours once a day, the nearest or the newest first (`unscoredCandidates`, at most `DIGEST_NO_AI_MAX`).

@@ -3,6 +3,7 @@ import { isPrivateChat, UI_PASSWORD_MIN } from '../../../../shared/rules.ts';
 import type { Activity, AiSetup, Profile, SourceHealth, SourceStatus, Status, StatusProblem } from '../api.ts';
 import { SOURCE_LABEL } from './constants.ts';
 import { clock, plural, timeAgo } from './format.ts';
+import { isSlow, speedText } from './modelDownload.ts';
 import type { SectionId, SectionTab } from './sections.ts';
 import { newerVersion } from './updates.ts';
 
@@ -33,6 +34,7 @@ const AI_TEXT: Record<Exclude<AiState, 'setup'>, StatusLine> = {
   down: { tone: 'bad', text: 'Non risponde: riprovo da solo' },
   working: { tone: 'mid', text: 'Sta valutando gli annunci' },
   ready: { tone: 'good', text: 'Pronta' },
+  off: { tone: '', text: 'Spenta: gli annunci arrivano senza punteggio' },
 };
 
 /**
@@ -48,7 +50,7 @@ export function aiLine(state: AiState, problems: readonly StatusProblem[], now: 
  * «Adesso»: what is going on. Not what is said above it: the AI out of reach for long or still to install, no source on
  */
 export function nowLines(a: Activity, live: boolean, state: AiState, problems: readonly StatusProblem[]): ActivityLine[] {
-  const told = state === 'setup' || (state === 'down' && broken(problems, 'modello'));
+  const told = state === 'setup' || (state === 'off' && a.queue.phase === 'llm-down') || (state === 'down' && broken(problems, 'modello'));
   return activityLines(told ? { ...a, queue: { ...a.queue, phase: 'idle' } } : a, live, SOURCE_LABEL, clock).filter((l) => l.id !== 'nosource');
 }
 
@@ -93,7 +95,7 @@ export function sourcesLine(sources: readonly SourceStatus[], problems: readonly
 }
 
 /** The AI to install: what is missing, and the button to where it is done */
-const STEP: Record<AiSetup, Pick<StatusLine, 'text' | 'action'>> = {
+const STEP: Record<Exclude<AiSetup, 'off'>, Pick<StatusLine, 'text' | 'action'>> = {
   'no-ollama': {
     text: 'Manca Ollama, il programma gratuito che fa funzionare l\'AI su questo computer (o non è aperto): senza AI gli annunci si '
       + 'trovano ma non si valutano.',
@@ -116,7 +118,7 @@ export function steps(
   unused?: Pick<SourceStatus, 'label' | 'health'>,
 ): StatusLine[] {
   const list: StatusLine[] = [];
-  if (state === 'setup' && setup) list.push({ tone: 'mid', ...STEP[setup] });
+  if (state === 'setup' && setup && setup !== 'off') list.push({ tone: 'mid', ...STEP[setup] });
   if (!sourcesOn) {
     const why = unused ? `${unused.label} è ${unused.health.label.replace(/^./, (c) => c.toLowerCase())}` : 'Nessuna fonte di annunci è accesa';
     list.push({
@@ -168,17 +170,14 @@ export function stepsLeft(
   return { blocking, todo: update ? [...blocking, update] : blocking };
 }
 
-/** Over this, the AI is slow enough to suggest a lighter model (the advice in Modello AI says «più di un minuto») */
-export const SLOW_MS = 60_000;
-
-/** The AI's speed in «Stato»: slow over a minute a posting, with the way to a lighter model (#248) */
-export function speedLine(msPerPosting: number | null): StatusLine {
+/** The AI on this computer in «Stato»: its speed, with the way to do something about it when it is slow (#248, #370) */
+export function speedLine({ msPerPosting, measuring }: Pick<Status['llm'], 'msPerPosting' | 'measuring'>): StatusLine {
+  if (measuring) return { tone: '', text: 'Sto misurando la velocità con un annuncio inventato.' };
   if (msPerPosting === null) return { tone: '', text: 'La velocità si vede dopo i primi annunci.' };
-  const seconds = Math.max(1, Math.round(msPerPosting / 1000));
-  if (msPerPosting <= SLOW_MS) return { tone: '', text: `Circa ${seconds} secondi per annuncio.` };
+  if (!isSlow(msPerPosting)) return { tone: '', text: `Circa ${speedText(msPerPosting)} per annuncio.` };
   return {
-    tone: 'mid', text: `Lento: circa ${seconds} secondi per annuncio.`,
-    action: { label: 'Prova un modello più leggero', tab: 'settings', section: 'modello' },
+    tone: 'mid', text: `Lenta: circa ${speedText(msPerPosting)} per annuncio.`,
+    action: { label: 'Che cosa puoi fare', tab: 'settings', section: 'modello' },
   };
 }
 

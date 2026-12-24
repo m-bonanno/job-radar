@@ -34,7 +34,7 @@ export function manageIndex(s: Status | undefined, activity: Activity | undefine
             : paused ? { tone: 'mid', text: plural(paused, 'fonte in pausa', 'fonti in pausa') } : { tone: 'good', text: 'Tutto funziona' },
     fonti: failing ? { tone: 'bad', text: plural(failing, 'non funziona', 'non funzionano') }
       : sourcesCount(s.sources) ?? { tone: 'mid', text: s.sources.some(isOn) ? '1 accesa, ma non cerca' : 'Nessuna accesa' },
-    modello: ai === 'setup' ? { tone: 'mid', text: 'Da installare' } : ai === 'down' ? { tone: 'bad', text: 'Non risponde' } : { tone: 'good', text: 'Pronto' },
+    modello: ai === 'setup' ? { tone: 'mid', text: 'Da installare' } : ai === 'off' ? { tone: '', text: 'Spenta' } : ai === 'down' ? { tone: 'bad', text: 'Non risponde' } : { tone: 'good', text: 'Pronto' },
     'ai-internet': s.cloudAi.length ? { tone: 'good', text: `Per ${plural(s.cloudAi.length, 'profilo', 'profili')}` } : { tone: '', text: 'Non usata' },
     telegram: s.telegram.token ? { tone: 'good', text: 'Bot collegato' } : { tone: '', text: 'Non collegato' },
     aziende: { tone: '', text: s.usage.brave ? 'Con Brave Search' : 'Sito e Wikipedia' },

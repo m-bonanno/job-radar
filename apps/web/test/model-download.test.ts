@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load } from 'cheerio';
-import { downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../src/lib/modelDownload.ts';
+import { downloadDone, firstModel, isSlow, lighterModel, modelName, nextSpeed, speedText, timeLeftText } from '../src/lib/modelDownload.ts';
 import type { ModelChoice, ModelsState } from '../src/api.ts';
 
 // Impostazioni → Modello AI while a model downloads: how long it still takes, and what is said at the end (#159); its
@@ -49,7 +49,7 @@ describe('the bar of a download', () => {
 
 describe('the end of a download', () => {
   const state = (s: Partial<ModelsState>): ModelsState => ({
-    server: 'llama', off: false, answered: true, os: null, current: null, comparer: null, download: null, freeGb: 50, ownAi: false,
+    server: 'llama', off: false, answered: true, os: null, current: null, aiOff: false, comparer: null, download: null, freeGb: 50, ownAi: false,
     models: [{ id: 'q9', label: 'Equilibrato', description: '', sizeGb: 6.6, installed: false }], ...s,
   });
   const during = state({ download: { id: 'q9', received: GB, total: 6.6 * GB } });
@@ -82,5 +82,40 @@ describe('the models offered', () => {
     assert.equal(firstModel(list)?.id, 'rec');
     assert.equal(firstModel([model('a'), model('b')])?.id, 'a');
     assert.equal(firstModel([model('light', { installed: true }), model('rec', { recommended: true })]), undefined);
+  });
+});
+
+describe('the AI\'s time on this computer (#370)', () => {
+  const model = (id: string, sizeGb: number, extra: Partial<ModelChoice> = {}): ModelChoice =>
+    ({ id, label: `${id} (Qwen)`, description: '', sizeGb, installed: false, ...extra });
+  const offered = [model('Leggero', 2.7), model('Equilibrato', 6.6, { installed: true }), model('a-mano', 0.5, { custom: true, installed: true })];
+
+  it('is said in seconds, then in minutes, and is slow over three of them', () => {
+    assert.deepEqual([400, 1000, 8400, 89_000, 100_000, 250_000].map(speedText), ['1 secondo', '1 secondo', '8 secondi', '89 secondi', '2 minuti', '4 minuti']);
+    assert.deepEqual([null, 180_000, 181_000].map(isSlow), [false, false, true]);
+  });
+
+  it('sends to the lightest model first, unless it is the one in use or lighter still', () => {
+    assert.equal(lighterModel(offered, 'Equilibrato')?.id, 'Leggero');
+    assert.equal(lighterModel(offered, 'Leggero'), undefined);
+    assert.equal(lighterModel(offered, 'a-mano'), undefined);
+    assert.equal(lighterModel(offered, null), undefined);
+  });
+
+  it('shows what can be done: the lighter model alone, then the internet and no scores', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('./markup.ts');
+    const { SlowAi } = await import('../src/status/ModelSettings.tsx');
+    const none = () => undefined;
+    const notice = (lighter?: ModelChoice) => load(renderToStaticMarkup(createElement(SlowAi, {
+      msPerPosting: 250_000, lighter, busy: false, onLighter: none, onOff: none, go: none,
+    })));
+    let $ = notice(offered[0]);
+    assert.equal($('h3').text(), 'È lenta: circa 4 minuti per annuncio');
+    assert.deepEqual($('button, a').map((_, b) => $(b).text()).get(), ['Scarica «Leggero» · 2,7 GB']);
+    assert.equal(notice({ ...offered[0]!, installed: true })('button').text(), 'Usa «Leggero»');
+    $ = notice();
+    assert.deepEqual($('button, a').map((_, b) => $(b).text()).get(), ["Usa un'AI su internet", 'Vai avanti senza punteggi']);
+    assert.equal($('a').attr('href'), '#profilo/ai');
   });
 });

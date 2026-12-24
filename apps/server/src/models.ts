@@ -16,6 +16,7 @@ import {
   forgetOllama, llmServer, ollamaAnswered, ollamaDelete, ollamaInUse, ollamaModelNames, ollamaModels, ollamaPull,
 } from './llmServer.ts';
 import { log } from './log.ts';
+import { onProcessor } from './speed.ts';
 
 // AI models chosen and downloaded from the app (Impostazioni → Modello AI). With llama-server, files go to models/,
 // which the llm container (deploy/llm-router.sh) or the desktop app's own AI (engine.ts) serves in router mode: every
@@ -118,6 +119,16 @@ export const COMPARER: CatalogEntry & { ollama: object } = {
 
 /** The model chosen in the app, one for each kind of server: going back to the other finds its choice still there */
 const setting = () => (ollamaInUse() ? 'llm:model:ollama' : 'llm:model');
+/** «Senza punteggi» (#370): the AI on this computer does nothing until a model is chosen again */
+const OFF = 'llm:off';
+export const aiOff = (): boolean => getSetting(OFF) === '1';
+
+/** The model the AI goes on with from now, on again if it was off */
+function use(id: string): void {
+  setSetting(setting(), id);
+  setSetting(OFF, '0');
+}
+
 const RESCAN = () => resolve(config.modelsDir, '.rescan');
 const fileOf = (id: string) => resolve(config.modelsDir, `${id}.gguf`);
 /** A model in several parts: they are in a folder with its name */
@@ -189,7 +200,7 @@ export function currentModel(): string {
 
 /** Job Radar's own AI started, where the app ships one, unless the person's is Ollama (it has answered here) */
 export async function startOwnAi(): Promise<void> {
-  if (!ollamaAnswered()) await startEngine(() => installed().length > 0);
+  if (!ollamaAnswered()) await startEngine(() => installed().length > 0, onProcessor(currentModel()));
 }
 
 /** «Usa l'AI di Job Radar», with Ollama off: from now on Ollama isn't asked any more */
@@ -257,11 +268,12 @@ async function refresh(): Promise<boolean> {
 
 /**
  * What is still to install before the AI can work, told apart from a breakdown: Ollama has never answered here, or
- * there is no model to evaluate with (none in Ollama, no GGUF in models/). Null once set up, also while the AI is
+ * there is no model to evaluate with (none in Ollama, no GGUF in models/), or it is off on purpose. Null once set up, also while the AI is
  * down (Ollama closed after it answered once, the llm container stopped), and with LLM_MODEL in .env (a server of
  * one's own: its model is not ours to list).
  */
 export async function aiSetup(): Promise<AiSetup | null> {
+  if (aiOff()) return 'off';
   if (config.llm.model !== 'local') return null;
   if ((await llmServer()) === 'ollama' && (await ollamaModels()) === null) return ollamaAnswered() ? null : 'no-ollama';
   return aiModels().length > 0 ? null : 'no-model';
@@ -280,7 +292,7 @@ export async function modelsState(): Promise<ModelsState> {
     const listed = await ollamaModels();
     if (!listed) {
       return {
-        server: 'ollama', off: true, answered: ollamaAnswered(), os, models: [], current: null, comparer: null, download: dl, freeGb: null,
+        server: 'ollama', off: true, answered: ollamaAnswered(), os, models: [], current: null, aiOff: aiOff(), comparer: null, download: dl, freeGb: null,
         ownAi: engineShipped(),
       };
     }
@@ -299,15 +311,15 @@ export async function modelsState(): Promise<ModelsState> {
       description: ollama ? 'Scaricato a mano in Ollama.' : 'Aggiunto a mano nella cartella dei modelli.',
     });
   }
-  // None: nothing installed, or with Ollama only models of its own, none chosen
+  // None: nothing installed, with Ollama only models of its own and none chosen, or the AI is off
   const model = currentModel();
-  const current = list.includes(model) || config.llm.model !== 'local' ? model : null;
+  const current = !aiOff() && (list.includes(model) || config.llm.model !== 'local') ? model : null;
   const comparer: ModelChoice = {
     id: comparerId(), label: COMPARER.label, description: COMPARER.description,
     sizeGb: ollama ? COMPARER.ollama.sizeGb : COMPARER.sizeGb, installed: comparerInstalled(),
   };
   return {
-    server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, comparer, download: dl, freeGb: freeGb(),
+    server: ollama ? 'ollama' : 'llama', off: false, answered: ollama, os, models, current, aiOff: aiOff(), comparer, download: dl, freeGb: freeGb(),
     ownAi: engineShipped(),
   };
 }
@@ -316,7 +328,7 @@ export async function selectModel(id: unknown): Promise<string | undefined> {
   if (!(await refresh())) return OLLAMA_DOWN;
   if (id === comparerId()) return 'Questo modello serve solo a confrontare gli annunci: non può valutarli';
   if (typeof id !== 'string' || !aiModels().includes(id)) return 'Modello non installato';
-  setSetting(setting(), id);
+  use(id);
   log(`[models] using ${id}`);
   // A file copied into the folder by hand: the engine may not know it yet, or not be running at all
   if (engineInUse()) void engineRescan();
@@ -325,10 +337,17 @@ export async function selectModel(id: unknown): Promise<string | undefined> {
   return undefined;
 }
 
+/** «Vai avanti senza punteggi»: the models stay, and choosing one turns the AI on again */
+export function turnAiOff(): void {
+  setSetting(OFF, '1');
+  log('[models] the AI is off: postings come without a score');
+  broadcast('status', {});
+}
+
 export async function removeModel(id: unknown): Promise<string | undefined> {
   if (!(await refresh())) return OLLAMA_DOWN;
   if (typeof id !== 'string' || !installed().includes(id)) return 'Modello non installato';
-  if (id === currentModel() && aiModels().length > 1) return 'Prima scegli un altro modello da usare';
+  if (!aiOff() && id === currentModel() && aiModels().length > 1) return 'Prima scegli un altro modello da usare';
   // Ollama's library is shared with other programs: only the catalog's models are deleted from here
   if (ollamaInUse() && ![...CATALOG, COMPARER].some((c) => c.ollama?.name === id)) return 'Questo modello si elimina da Ollama, non da qui';
   if (ollamaInUse()) {
@@ -381,7 +400,7 @@ async function pull(name: string, entry: CatalogEntry, state: NonNullable<typeof
     }, state.abort.signal);
     await ollamaModels();
     log(`[models] Ollama downloaded ${name}`);
-    if (firstModel) setSetting('llm:model:ollama', name);
+    if (firstModel) use(name);
     download = null;
   } catch (err) {
     // Ollama keeps what it got, cancelled or not: a later download goes on from there (llmServer.ts ollamaPull)
@@ -446,7 +465,7 @@ async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Pr
     } else await fetchFile(entry, entry.files[0]!, fileOf(entry.id), signal, got);
     log(`[models] downloaded ${entry.id}`);
     // The first model is used right away; later ones only when chosen with "Usa questo"
-    if (firstModel) setSetting('llm:model', entry.id);
+    if (firstModel) use(entry.id);
     // Said to be ready once it is: Job Radar's own AI starts with its first model
     await rescan();
     download = null;

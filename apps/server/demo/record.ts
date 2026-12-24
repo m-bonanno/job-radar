@@ -49,6 +49,7 @@ function asInUse(answers: Record<string, unknown>): void {
   // One posting was sent there; the token stays empty, so nothing can be
   status.telegram = { configured: true, token: true };
   Object.assign(status.update, { enabled: true, latest: status.version, checkedAt: from(-60) });
+  Object.assign(status.llm, { msPerPosting: 7000, measuring: false });
   const settings = answers['/api/settings'] as AppSettings;
   settings.freehire.enabled = true;
   settings.jooble.source = 'app';

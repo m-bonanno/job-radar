@@ -10,7 +10,7 @@ import { backupInfo, fitsBySource, pendingCount, recap, sourceStatuses } from '.
 import { desktopApp } from './desktop.ts';
 import { currentProblems, sourceHealth } from './health.ts';
 import { aiSetup, currentModel, modelLabel } from './models.ts';
-import { currentActivity, isRunning, msPerPosting, nextRunAt, scorerState, sources } from './pipeline.ts';
+import { currentActivity, isRunning, nextRunAt, scorerState, sources } from './pipeline.ts';
 import { llmHealthy, withoutAi } from './scorer.ts';
 import { cloudAiStatus } from './cloudAi.ts';
 import { listProfiles } from './profiles.ts';
@@ -19,6 +19,8 @@ import { adzuna, adzunaUsage } from './sources/adzuna.ts';
 import { telegramConfigured } from './telegram.ts';
 import { dayStart, localDay, localMidnight, nextDay, weekResetAt } from './time.ts';
 import { loadNetwork } from './transit/timetable.ts';
+import { msPerPosting } from './speed.ts';
+import { modelOnTrial } from './trial.ts';
 import { updateStatus } from './updates.ts';
 
 /** Everything «Stato» shows: version, AI, queue, quotas, recent numbers, Telegram, sources, problems, backups, updates */
@@ -35,7 +37,7 @@ export async function currentStatus(): Promise<Status> {
     version: VERSION,
     llm: {
       healthy: await llmHealthy(), state: scorerState, model: setup || model === 'local' ? null : modelLabel(model),
-      msPerPosting: msPerPosting(), setup, noAi: withoutAi(listProfiles().map((p) => p.id), setup),
+      msPerPosting: msPerPosting(model), measuring: modelOnTrial(), setup, noAi: withoutAi(listProfiles().map((p) => p.id), setup),
     },
     pending: pendingCount(),
     usage: {

@@ -75,6 +75,7 @@ One row per key, value as text. The keys fall into a few families:
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
 | `scorer:samples`, `scorer:retriedOn` | How long the last scorings took, for the progress bar's estimate; the day failed scores were last tried again (`pipeline.ts`) |
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama, and the desktop app keeps it instead of its own AI (`models.ts`, `llmServer.ts`) |
+| `llm:speed`, `llm:off` | How long the last postings took with the model in use, and whether it goes on the processor alone (`speed.ts`); the AI turned off with «Vai avanti senza punteggi» (`models.ts`) |
 | `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
 | `transit:feeds`, `transit:feeds:checkedAt` | Impostazioni → «Autobus» (`transit/feedImport.ts`): the chosen feeds (company, area, licence, the Mobility Database's address, and the ETag and date of the copy kept in `data/transit/feeds/`), and when they were last asked for |

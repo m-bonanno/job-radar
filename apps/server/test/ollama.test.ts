@@ -318,7 +318,7 @@ describe('Ollama as the AI server', () => {
       const state = r.json<ModelsState>();
       // It answered before (the tests above): installed, now closed
       assert.deepEqual({ ...state, os: undefined }, {
-        server: 'ollama', off: true, answered: true, os: undefined, models: [], current: null, comparer: null, download: null, freeGb: null,
+        server: 'ollama', off: true, answered: true, os: undefined, models: [], current: null, aiOff: false, comparer: null, download: null, freeGb: null,
         ownAi: false,
       });
       assert.ok([null, 'windows', 'mac', 'linux'].includes(state.os));

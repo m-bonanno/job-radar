@@ -87,7 +87,7 @@ describe('«Primi passi»', () => {
     assert.deepEqual(buttons($), ['Salta per ora']);
     $ = await screen('model');
     assert.equal($('h2').text(), "L'AI che valuta gli annunci");
-    assert.match($.text(), /Leggero/);
+    assert.match($.text(), /Usa un'AI su internet/);
     assert.deepEqual(buttons($), ['Indietro', 'Avanti'], 'the AI is installed');
     assert.ok(nav($).find('button[data-variant=primary]').length);
     assert.deepEqual(buttons(await screen('cv', { steps: undefined })), ['Avanti'], 'not known yet');

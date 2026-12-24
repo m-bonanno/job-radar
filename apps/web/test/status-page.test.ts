@@ -43,6 +43,7 @@ describe('«Da completare» at the top of Stato', () => {
     assert.deepEqual(steps('setup', 'no-model', true)[0]!.action, { label: 'Scarica il modello', tab: 'settings', section: 'modello' });
     assert.equal(both[1]!.text, 'Nessuna fonte di annunci è accesa, quindi Job Radar non cerca niente.');
     assert.deepEqual(steps('ready', null, true), []);
+    assert.deepEqual(steps('off', 'off', true), [], 'off on purpose: nothing to install');
     // Down after it was installed is a problem («Cosa non funziona»), not a step
     assert.deepEqual(steps('down', null, true), []);
   });
@@ -116,12 +117,15 @@ describe('going back to a backup (#248)', () => {
 });
 
 describe('the AI\'s speed in Stato (#248)', () => {
-  it('is a plain line until it takes over a minute a posting, then amber with the way to a lighter model', () => {
-    assert.deepEqual(speedLine(null), { tone: '', text: 'La velocità si vede dopo i primi annunci.' });
-    assert.deepEqual(speedLine(42_000), { tone: '', text: 'Circa 42 secondi per annuncio.' });
-    assert.deepEqual(speedLine(75_000), {
-      tone: 'mid', text: 'Lento: circa 75 secondi per annuncio.',
-      action: { label: 'Prova un modello più leggero', tab: 'settings', section: 'modello' },
+  const line = (msPerPosting: number | null, measuring = false) => speedLine({ msPerPosting, measuring });
+  it('is a plain line until it takes over three minutes a posting, then amber with the way to what can be done (#370)', () => {
+    assert.deepEqual(line(null), { tone: '', text: 'La velocità si vede dopo i primi annunci.' });
+    assert.deepEqual(line(null, true), { tone: '', text: 'Sto misurando la velocità con un annuncio inventato.' });
+    assert.deepEqual(line(42_000), { tone: '', text: 'Circa 42 secondi per annuncio.' });
+    assert.deepEqual(line(180_000), { tone: '', text: 'Circa 3 minuti per annuncio.' });
+    assert.deepEqual(line(250_000), {
+      tone: 'mid', text: 'Lenta: circa 4 minuti per annuncio.',
+      action: { label: 'Che cosa puoi fare', tab: 'settings', section: 'modello' },
     });
   });
 });
@@ -188,7 +192,7 @@ describe('each problem once in Stato (#311)', () => {
   const activity = (more: object = {}) =>
     ({ at: 1, queue: idle, waiting: [], searching: [], nextSearchAt: '2026-12-07T12:00:00Z', companies: null, transit: null, ...more });
   const recap = { found: 23, filtered: 9, evaluated: 14, good: 3, sent: 1 };
-  const llm = { healthy: true, state: 'idle', model: 'Qwen3.5 9B', msPerPosting: 42_000, setup: null, noAi: [] };
+  const llm = { healthy: true, state: 'idle', model: 'Qwen3.5 9B', msPerPosting: 42_000, measuring: false, setup: null, noAi: [] };
   const update = { enabled: true, latest: null, newer: false, devBuild: false, checkedAt: null, error: null, how: 'guide', howUrl: 'https://example.org/', install: null };
   const newer = { ...update, newer: true, latest: { version: '0.70.0', url: 'https://example.org/', publishedAt: '2026-11-01T10:00:00Z' } };
   /** An install where all is well: freehire and Jooble on, the others off or without their key */

@@ -103,10 +103,9 @@ export function FirstSteps(props: {
         {current.id === 'cv' && <CvFiles profile={profile} onChange={onSaved} first />}
         {current.id === 'model' && (
           <>
-            <ModelSettings />
+            <ModelSettings llm={status?.llm} go={go} />
             <Hint>
-              Senza una scheda video l&apos;AI su questo computer è lenta: il modello che fa prima è «Leggero». Oppure
-              usa un&apos;AI su internet per questo profilo, Claude o DeepSeek (a pagamento, con una chiave).{' '}
+              Oppure usa un&apos;AI su internet per questo profilo, Claude o DeepSeek: si paga, con una chiave tua.{' '}
               <PageLink tab="profile" section="avanzate" go={go}>Usa un'AI su internet</PageLink>
             </Hint>
           </>

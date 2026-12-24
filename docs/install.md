@@ -33,8 +33,8 @@ and every step can wait:
 
 1. **The CV**, a PDF. It stays on this computer.
 2. **The AI** is in the app: only its model is to be downloaded, the one the app proposes for this computer (7 GB with
-   an 8 GB graphics card, else 3 GB). Without a card a posting takes a minute or more; there are
-   [other ways](#without-a-graphics-card).
+   an 8 GB graphics card, else 3 GB). Then it times an invented posting and says how long one takes here; over three
+   minutes, also [what you can do](#without-a-graphics-card).
 3. **The sources.** freehire is on from the start. Add Jooble: its free key comes by email, and with freehire alone some
    searches find nothing.
 4. **The home address** and **Telegram**, both optional.
@@ -84,7 +84,7 @@ It costs only the electricity. When there is nothing to do, the AI frees the gra
 
 ### Without a graphics card
 
-- **The «Leggero» model** runs on the processor, much more slowly.
+- **The «Leggero» model** runs on the processor, much more slowly: a minute a posting, or more.
 - **An AI on the internet**, Claude or DeepSeek, paid by use with your own key: Profilo → AI e voti → «Quale AI
   usa». First read [what it receives](privacy.md#an-ai-on-the-internet).
 - **No AI at all**: Job Radar still searches, applies your rules and follows your applications, but gives no

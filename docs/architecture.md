@@ -107,6 +107,7 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `config.ts` | `.env` and defaults; where the files are (`JOB_RADAR_HOME`, else the repository); the version (from `APP_VERSION` or the latest git tag) |
 | `pipeline.ts` | Polling, the scorer loop, alerts, daily maintenance, what the status icon says |
 | `progress.ts` | The AI's rounds, for the progress bar (pure) |
+| `trial.ts`, `speed.ts` | How long the AI on this computer takes for a posting (#370): timed on an invented one, then on the real ones; the graphics card or the processor alone ([Scoring](scoring.md#the-time-it-takes)) |
 | `status.ts` | What «Stato» shows |
 | `health.ts` | Problems for Stato (in plain words, with the raw error and the button to where each is fixed), Telegram warnings, the off period, weekly summary |
 | `notifications.ts` | The bell's rows (#262; kept by `db/notifications.ts`): a posting scored from the alert score (counted once, `matches.bell_at`), an application due a follow-up, a new version, a problem starting and ending (from `health.ts`'s round) |

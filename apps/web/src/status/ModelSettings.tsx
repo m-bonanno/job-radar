@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Chip, Stack, Surface, Text, Title } from '@viraui/react';
-import { api, type ModelChoice, type ModelsState } from '../api.ts';
+import { Button, ButtonLink, Chip, Stack, Surface, Text, Title } from '@viraui/react';
+import { api, type ModelChoice, type ModelsState, type Status } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { DownloadBar } from '../components/DownloadBar.tsx';
 import { Folded } from '../components/Folded.tsx';
-import { Hint, Item, Row, Words } from '../components/Section.tsx';
+import { Hint, Item, Notice, Row, Strong, Words } from '../components/Section.tsx';
+import { inPage } from '../components/SectionNav.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { Command, Steps } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { type DownloadSample, downloadDone, firstModel, modelName, nextSpeed, timeLeftText } from '../lib/modelDownload.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import {
+  type DownloadSample, downloadDone, firstModel, isSlow, lighterModel, modelName, nextSpeed, speedText, timeLeftText,
+} from '../lib/modelDownload.ts';
+import { sectionHash } from '../lib/nav.ts';
 import { type InstallStep, OLLAMA_DOWNLOAD, ollamaSteps, openStep, retryMessage } from '../lib/ollama.ts';
+import type { Go } from '../lib/sections.ts';
 
 const gb = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })} GB`;
 
@@ -71,11 +77,52 @@ export function OllamaGuide(props: {
 }
 
 /**
- * The local AI model: which one is used, and others to download (from Hugging Face into the models folder served by
- * the llm container or the desktop app's own AI, or by Ollama from its library). Polls while a download runs. With Ollama
- * off, how to install it.
+ * The AI takes over three minutes a posting on this computer (#370): the lightest model first, if it isn't the one in
+ * use already; then an AI on the internet, or no scores at all
  */
-export function ModelSettings() {
+export function SlowAi({ msPerPosting, lighter, busy, onLighter, onOff, go }: {
+  msPerPosting: number; lighter: ModelChoice | undefined; busy: boolean; onLighter: (m: ModelChoice) => void; onOff: () => void; go: Go;
+}) {
+  const title = `È lenta: circa ${speedText(msPerPosting)} per annuncio`;
+  if (lighter) {
+    const { name } = modelName(lighter.label);
+    return (
+      <Notice tone="attention" title={title}>
+        <Words>Su questo computer «{name}» fa prima, con giudizi un po' meno precisi.</Words>
+        <Row>
+          <Button variant="secondary" disabled={busy} onClick={() => onLighter(lighter)}>
+            {lighter.installed ? `Usa «${name}»` : `Scarica «${name}» · ${gb(lighter.sizeGb)}`}
+          </Button>
+        </Row>
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="attention" title={title}>
+      <Words>Gli annunci si valutano lo stesso, uno alla volta. Se non ti basta:</Words>
+      <Words><Strong>AI su internet</Strong>: ci mette pochi secondi. Si paga, con una chiave tua, e il CV esce da questo computer.</Words>
+      <Words>
+        <Strong>Senza punteggi</Strong>: vedi tutti gli annunci trovati, anche quelli poco adatti. Su Telegram arriva solo il
+        riepilogo del giorno, da scegliere negli Avvisi del profilo.
+      </Words>
+      <Row>
+        <ButtonLink variant="secondary" href={sectionHash('profile', 'avanzate')} onClick={(e) => {
+          if (!inPage(e)) return;
+          e.preventDefault();
+          go('profile', 'avanzate');
+        }}>Usa un'AI su internet</ButtonLink>
+        <Button variant="secondary" disabled={busy} onClick={onOff}>Vai avanti senza punteggi</Button>
+      </Row>
+    </Notice>
+  );
+}
+
+/**
+ * The local AI model: which one is used, how long it takes here, and others to download (from Hugging Face into the
+ * models folder served by the llm container or the desktop app's own AI, or by Ollama from its library). Polls while a
+ * download runs. With Ollama off, how to install it. `llm`: how the AI is, from the status.
+ */
+export function ModelSettings({ llm, go }: { llm: Status['llm'] | undefined; go: Go }) {
   const [state, setState] = useState<ModelsState>();
   const [error, setError] = useState<string>();
   // «Togli» asks first: the file is gigabytes, downloaded again only on purpose
@@ -161,6 +208,13 @@ export function ModelSettings() {
     return said.text;
   });
 
+  const inUse = state?.models.find((m) => m.id === state.current);
+  // The status may still be about the model chosen before
+  const pace = inUse && llm?.model === inUse.label ? llm : undefined;
+  const slow = pace && !pace.measuring && isSlow(pace.msPerPosting) ? pace.msPerPosting : null;
+  // What to do about it goes once it is done, with the button that was pressed
+  const intro = useReturnFocus<HTMLSpanElement>(slow !== null);
+
   if (error) return <Words color="var(--bad)">{error}</Words>;
   if (!state) return <Hint>Caricamento…</Hint>;
   if (state.off) {
@@ -180,18 +234,18 @@ export function ModelSettings() {
    * button
    */
   const row = (m: ModelChoice, ai: boolean, first = false) => {
-    const inUse = ai ? m.id === state.current : m.installed;
+    const used = ai ? m.id === state.current : m.installed;
     const thisDl = dl?.id === m.id ? dl : null;
     const { name, detail } = modelName(m.label);
     const running = thisDl && !thisDl.error;
     const actions = m.installed ? (
       <>
-        {ai && !inUse && (
+        {ai && !used && (
           <Button size="s" variant="secondary" disabled={action.busy}
             onClick={() => act(() => api.selectModel(m.id), `Ora l'AI usa ${m.label}.`, m.id)}>Usa questo</Button>
         )}
         {/* Ollama's own models are shared with other programs: deleted from Ollama, not from here */}
-        {(!ai || !inUse) && !(state.server === 'ollama' && m.custom) && (
+        {(!ai || !used) && !(state.server === 'ollama' && m.custom) && (
           <Button size="s" variant="secondary" disabled={action.busy} aria-label={`Togli: ${name}`} onClick={() => setRemoving(m.id)}>Togli</Button>
         )}
       </>
@@ -207,15 +261,21 @@ export function ModelSettings() {
     );
     return (
       <Stack key={m.id} rowGap="m"
-        render={<Surface border="all" radius="m" color={inUse ? 'primary' : undefined} hPadding="m" vPadding="m" render={<li />} />}>
+        render={<Surface border="all" radius="m" color={used ? 'primary' : undefined} hPadding="m" vPadding="m" render={<li />} />}>
         <Item actions={actions}>
           <Row>
             <Text weight="semibold">{name}</Text>
             {detail && <Text size="s" tone="muted">{detail}</Text>}
-            {inUse && <Chip variant="primary">in uso</Chip>}
-            {m.recommended && !inUse && !first && <Chip variant="secondary">consigliato</Chip>}
+            {used && <Chip variant="primary">in uso</Chip>}
+            {m.recommended && !used && !first && <Chip variant="secondary">consigliato</Chip>}
           </Row>
           <Hint>{m.description} {gb(m.sizeGb)}.</Hint>
+          {ai && used && pace && (
+            <Hint role="status">
+              {pace.measuring ? 'Sto misurando quanto ci mette questo computer, con un annuncio inventato. Può volerci qualche minuto.'
+                : pace.msPerPosting !== null && `Su questo computer: circa ${speedText(pace.msPerPosting)} per annuncio.`}
+            </Hint>
+          )}
         </Item>
         {running && (
           <>
@@ -249,12 +309,21 @@ export function ModelSettings() {
 
   return (
     <>
-      <Hint>
+      <Hint ref={intro} tabIndex={-1}>
         L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}.
-        {!first && ' Se ogni annuncio richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.'}
         {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
       </Hint>
-      {state.current === null && !first && (
+      {state.aiOff && (
+        <Words role="status">
+          L'AI è spenta: gli annunci arrivano senza punteggio.{!first && ' Per riaccenderla, premi «Usa questo» su un modello.'}
+        </Words>
+      )}
+      {slow !== null && (
+        <SlowAi msPerPosting={slow} lighter={lighterModel(state.models, state.current)} busy={action.busy || Boolean(downloading)} go={go}
+          onLighter={(m) => void act(() => (m.installed ? api.selectModel(m.id) : api.downloadModel(m.id)), m.installed ? `Ora l'AI usa ${m.label}.` : undefined, m.id)}
+          onOff={() => void act(api.turnAiOff)} />
+      )}
+      {state.current === null && !first && !state.aiOff && (
         <Words color="var(--bad)">Nessun modello scelto: premi «Usa questo» su uno dei tuoi.</Words>
       )}
       {finished && <Words color="var(--good)" role="status">{finished}</Words>}
@@ -262,8 +331,8 @@ export function ModelSettings() {
         <>
           {list(row(first, true, true))}
           <Hint>
-            Non sai quale scegliere? Scarica questo{others.some((m) => m.sizeGb < first.sizeGb)
-              ? '; se poi ogni annuncio richiede più di un minuto, passa a «Leggero».' : ': è quello adatto a questo computer.'}
+            Non sai quale scegliere? Scarica questo: poi Job Radar misura quanto ci mette su questo computer e, se è lento, ti
+            dice che cosa puoi fare.
           </Hint>
           <Folded title="Altri modelli" open={otherDownloading}>
             {list(others.map((m) => row(m, true)))}

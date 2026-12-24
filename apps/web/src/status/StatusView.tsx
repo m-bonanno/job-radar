@@ -144,7 +144,7 @@ export function StatusView(props: {
   const telegram = telegramLine(status.telegram, profile);
   const lastSearch = status.sources.filter((s) => s.enabled && s.lastRunAt).map((s) => s.lastRunAt!).sort().at(-1) ?? null;
   const facts = allGoodFacts(lastSearch, ai, telegram.tone === 'good' && notify?.telegram !== false);
-  const speed = speedLine(status.llm.msPerPosting);
+  const speed = speedLine(status.llm);
 
   return (
     // «controlla in Stato» (App) goes to what says how the AI is: its section, or what is over it
@@ -202,11 +202,11 @@ export function StatusView(props: {
 
           {ai !== 'setup' && (
             <Section id={aiNow ? 'ai' : undefined} title="AI" level={3}
-              action={!speed.action && <Button size="s" variant="secondary" onClick={() => go('settings', 'modello')}>Cambia modello</Button>}>
+              action={!speed.action && <Button size="s" variant="secondary" onClick={() => go('settings', 'modello')}>{ai === 'off' ? 'Riaccendi' : 'Cambia modello'}</Button>}>
               {aiNow && <Line line={aiNow} go={go} />}
               {status.llm.model && <Words>Modello: {status.llm.model}</Words>}
-              {/* Slow (over a minute a posting): said in amber, with the way to a lighter model (#248) */}
-              {speed.action ? <Line line={speed} go={go} /> : <Hint>{speed.text}</Hint>}
+              {/* Slow: said in amber, with the way to what can be done about it (#248) */}
+              {ai !== 'off' && (speed.action ? <Line line={speed} go={go} /> : <Hint>{speed.text}</Hint>)}
             </Section>
           )}
           {status.cloudAi.length > 0 && (
