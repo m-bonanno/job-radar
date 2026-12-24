@@ -1,5 +1,5 @@
-import * as cheerio from 'cheerio';
 import { haversineKm } from '../geo.ts';
+import { loadPage } from '../net.ts';
 import { normalize } from '../text.ts';
 import type { Profile, RawJob } from '../types.ts';
 
@@ -74,7 +74,7 @@ function asDay(text: string): string | undefined {
 
 /** A listing page: its offers, and how many it showed (12 on a full page) */
 export function parseListing(html: string): { jobs: RawJob[]; shown: number } {
-  const $ = cheerio.load(html);
+  const $ = loadPage(html);
   const items = $('.risultati .risultato');
   const jobs: RawJob[] = [];
   items.each((_, el) => {
@@ -102,10 +102,10 @@ export const isListing = (html: string) => /Risultati trovati/i.test(html);
  * closed offers, with that notice), undefined when it isn't an offer's page (then nothing is concluded)
  */
 export function offerState(html: string): 'open' | 'closed' | undefined {
-  const $ = cheerio.load(html);
-  const page = $('.dettaglio');
-  if (page.find('.row.border-bottom').length === 0) return undefined;
-  return /chiusa|scaduta/i.test(page.find('.alert').text()) ? 'closed' : 'open';
+  const $ = loadPage(html);
+  // Searched from the whole page: .find() from many .dettaglio takes a time that grows with their square (GHSA-42h4-gpjh-8xhf)
+  if ($('.dettaglio .row.border-bottom').length === 0) return undefined;
+  return /chiusa|scaduta/i.test($('.dettaglio .alert').text()) ? 'closed' : 'open';
 }
 
 /** Fields of an offer's page already known from the listing, or of no use to the AI */
@@ -116,7 +116,7 @@ const KNOWN = new Set(['rif', 'codice offerta di lavoro', 'descrizione qualifica
  * handles it…); undefined when the page has none (an offer no longer shown)
  */
 export function parseOffer(html: string): string | undefined {
-  const $ = cheerio.load(html);
+  const $ = loadPage(html);
   let description = '';
   const fields: string[] = [];
   $('.dettaglio .row.border-bottom').each((_, el) => {

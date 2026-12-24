@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { isListing, offerState, parseListing, parseOffer, provincesFor } from '../src/sources/cliclavoro-map.ts';
-import { cliclavoro } from '../src/sources/cliclavoro.ts';
+import { cliclavoro, cliclavoroOfferState, UnexpectedPageError } from '../src/sources/cliclavoro.ts';
 import { sourceHealth } from '../src/health.ts';
 import { createProfile } from '../src/profiles.ts';
 import { cliclavoroEnabled, updateSettings } from '../src/settings.ts';
@@ -76,6 +76,27 @@ describe('an offer\'s page', () => {
     assert.deepEqual(attributionOf('cliclavoro'), {
       text: 'Fonte: Regione del Veneto, www.cliclavoroveneto.it', url: 'https://www.cliclavoroveneto.it',
     });
+  });
+});
+
+describe('a page built to keep the server busy', () => {
+  it('is refused, nested without end', () => {
+    for (const read of [parseListing, offerState, parseOffer]) {
+      assert.throws(() => read('<div class="risultato">'.repeat(20_000)), /too long to search/);
+    }
+  });
+
+  it('refused, concludes nothing about its offer, like a page in another shape: the others are still read', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('<div>'.repeat(20_000)));
+    await assert.rejects(cliclavoroOfferState('900101'), UnexpectedPageError);
+  });
+
+  it('is read at once, with thousands of offers deep inside', () => {
+    const offers = '<i class="dettaglio"><span></span></i>'.repeat(5000);
+    const start = performance.now();
+    assert.equal(offerState(`${'<div>'.repeat(1900)}${offers}<i class="dettaglio"><b class="row border-bottom"></b></i>`), 'open');
+    // Under 0.1 s; searched from each of them (GHSA-42h4-gpjh-8xhf) it takes 20
+    assert.ok(performance.now() - start < 2000);
   });
 });
 

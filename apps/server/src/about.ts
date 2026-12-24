@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import type { CompanyInfo } from '../../../shared/types.ts';
 import { USER_AGENT } from './config.ts';
 import { counterKey, getSetting, setSetting } from './db.ts';
@@ -171,7 +170,7 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
   setSetting(braveMonthKey(), String(used + 1));
   setSetting(braveWeekKey(), String(week + 1));
   const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
-  const text = (html: string) => cheerio.load(`<p>${html}</p>`).text();
+  const text = (html: string) => loadPage(`<p>${html}</p>`).text();
   const found = results
     .map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }))
     // Job sites and job pages only repeat the postings (and their guesses about who posted them), and they always
