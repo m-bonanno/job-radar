@@ -2,7 +2,7 @@
 //
 // Job Radar with invented data: a fictional candidate and the invented postings of the eval set, already
 // scored (demo/scores.json), in a scratch folder. Nothing real is read or sent: no sources, no Telegram, no
-// maps. Builds the page, then opens on http://127.0.0.1:4320. scripts/screenshots.sh takes the README images from it.
+// maps. Builds the page, then opens on http://127.0.0.1:4320. scripts/screenshots.sh takes the pictures from it.
 // LLM_MODEL=local npm run demo: the pages as on a computer with no AI yet.
 
 import { spawn } from 'node:child_process';

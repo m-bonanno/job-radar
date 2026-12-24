@@ -6,50 +6,23 @@
 with your CV and tells you which ones deserve your time, and why. The AI runs **on your own computer**. Free and open
 source, for people looking for work in Italy: the interface is in Italian.
 
-**[Download](https://github.com/m-bonanno/job-radar/releases/latest)** · [Try the demo](https://m-bonanno.github.io/job-radar/demo.html) ·
+**[Try the demo](https://m-bonanno.github.io/job-radar/demo.html)** ·
+[Download](https://github.com/m-bonanno/job-radar/releases/latest) · [What it is, in Italian](https://m-bonanno.github.io/job-radar/) ·
 [Designed with ViraUI](#designed-with-viraui) · [Privacy](#privacy)
 
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/jobs.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/jobs-dark.png"><img src="docs/screenshots/jobs.png" width="100%" alt="The list of postings, the best matches first, and the open one beside it, with its pay, its contract and the reasons for its score">
-</picture></a><br>
-<sub>Click an image to enlarge it. The person, the postings and the Telegram chat are invented.</sub></p>
+<p><a href="https://m-bonanno.github.io/job-radar/demo.html"><img src="docs/screenshots/jobs.png" width="100%" alt="The list of postings, the best matches first, and the open one beside it, with its pay, its contract and the reasons for its score. Opens the demo"></a><br>
+<sub>Click the picture to try it: the real app in your browser, on invented data. Nothing to install.</sub></p>
 
-## How to read a posting
+## What it does
 
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/card.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/card-dark.png"><img src="docs/screenshots/card.png" width="100%" alt="An open posting, six of its parts numbered as in the list below">
-</picture></a></p>
-
-**1** how well it fits you · **2** whether to trust it · **3** who is hiring, and where · **4** pay, contract and
-distance from home · **5** why it fits, and what to watch out for · **6** your stars, which teach it what you like
-
-«stima» means the posting doesn't say the pay: Job Radar works it out from the national contract (CCNL).
-
-## Then it helps you apply
-
-It explains the pay, finds the bus or the train, writes the letter from your CV and reminds you to follow up. The best
-postings reach you on Telegram, and the whole app opens [on your phone](docs/install.md#from-a-phone).
-
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/pay.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pay-dark.png"><img src="docs/screenshots/pay.png" width="400" align="top" alt="The facts of a posting: gross and take-home pay, contract, hours, and how the pay was estimated">
-</picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/letter.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to and the letter written from the CV, to read again before sending it">
-</picture></a></p>
-
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/telegram.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/telegram-dark.png"><img src="docs/screenshots/telegram.png" width="400" align="top" alt="Three alerts on Telegram, each with its buttons and stars">
-</picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/mobile.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mobile-dark.png"><img src="docs/screenshots/mobile.png" width="400" align="top" alt="The list of postings on a phone">
-</picture></a></p>
-
-## Then it shows how your pay grew
-
-Write what each job paid: «La mia carriera» draws it over time, beside prices and the Italian average. From then on, an
-open posting says how much more, or less, it would bring you in a month. What you write stays on your computer.
-
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/career.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/career-dark.png"><img src="docs/screenshots/career.png" width="100%" alt="La mia carriera: years of work, how much the pay grew and how much beyond prices, the pay over time as a chart, and the list of what each job paid">
-</picture></a></p>
+- **Says how well a posting fits you, and why:** a score from 0 to 100 against your CV, what to watch out for, who is
+  hiring and whether to trust it. Your stars teach it what you like.
+- **Works out the pay,** gross and take-home. «stima» means the posting doesn't say it, and Job Radar estimates it from
+  the national contract (CCNL).
+- **Helps you apply:** the bus or the train to get there, the letter written from your CV, a reminder to follow up.
+- **Reaches you:** the best postings on Telegram, the whole app [on your phone](docs/install.md#from-a-phone).
+- **Shows how your pay grew:** [«La mia carriera»](https://m-bonanno.github.io/job-radar/demo.html#carriera) draws it beside
+  prices and the Italian average. What you write there stays on your computer.
 
 ## Designed with ViraUI
 
@@ -57,19 +30,9 @@ Job Radar's interface is built on **[ViraUI](https://viraui.dev)**, the free des
 **[Mattia Astorino](https://astorinomattia.com)**: its tokens for colours, letters and corners, forty of its
 React components, and its charts, which draw your pay over time in «La mia carriera». Thank you, Mattia.
 
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/viraui.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/viraui-dark.png"><img src="docs/screenshots/viraui.png" width="100%" alt="The same page in another theme, eight of ViraUI's components numbered as in the list below">
-</picture></a></p>
-
-**1** `ButtonLink` · **2** `IconButton` · **3** `Menu` · **4** `ToggleGroup` · **5** `Title` · **6** `Stack`, `Text` ·
-**7** `Button` · **8** `Accordion`. On a phone the open posting becomes a `Dialog.Sheet`.
-
 **One design system, eight looks.** Same page, same components: a theme is one CSS file that gives ViraUI's tokens
-other values and draws the score its own way. Try them in the [demo](https://m-bonanno.github.io/job-radar/demo.html), in Impostazioni → Aspetto.
-
-<p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/themes.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/themes-dark.png"><img src="docs/screenshots/themes.png" width="100%" alt="The list on a phone in the eight themes: Corallo, Cartelline, Stazione, Giornale, Radar, Tonale, Espressivo and Classico">
-</picture></a></p>
+other values and draws the score its own way.
+**[Try the eight of them](https://m-bonanno.github.io/job-radar/demo.html#impostazioni/aspetto)**.
 
 How the two fit together ([the details](docs/architecture.md#viraui)):
 
@@ -95,9 +58,6 @@ cd job-radar
 ```
 
 Then open http://127.0.0.1:4317.
-
-**You only want a look.** [The demo](https://m-bonanno.github.io/job-radar/demo.html) is the real app on invented data, in
-your browser: nothing to install.
 
 Updates, backups, Telegram, more people at home: [Install and run](docs/install.md).
 
