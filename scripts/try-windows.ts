@@ -18,7 +18,7 @@ const t0 = Date.now();
 const say = (s: string) => { const l = `[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`; console.log(l); appendFileSync(join(OUT, 'diario.txt'), l + '\n'); };
 let bad = 0;
 const check = (name: string, ok: unknown, more = '') => { if (!ok) bad++; say(`${ok ? 'ok ' : 'NO '} ${name}${more ? ` — ${more}` : ''}`); };
-const ps = (c: string) => { try { return execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8', timeout: 60000 }).trim(); } catch (e) { return `ERR ${(e as Error).message.slice(0, 300)}`; } };
+const ps = (c: string) => { try { return execFileSync('pwsh', ['-NoProfile', '-Command', c], { encoding: 'utf8', timeout: 60000 }).trim(); } catch (e) { return `ERR ${(e as Error).message.slice(0, 300)}`; } };
 const port = () => new Promise<boolean>((r) => { const s = createConnection(4317, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
 const until = async (f: () => unknown, ms: number, step = 250) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(step)) if (await f()) return true; return false; };
 let shots = 0;
@@ -36,8 +36,12 @@ async function page() {
       if (!t) return false;
       ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => { ws!.onopen = r; }); return true;
     } catch { return false; }
-  }, 60000);
-  if (!found) return null;
+  }, 25000);
+  if (!found) {
+    say(`aggancio: ${await fetch('http://127.0.0.1:9333/json/list').then((r) => r.text(), (e) => String(e.cause ?? e))}`);
+    say(`webview:\n${ps("Get-CimInstance Win32_Process | ? { $_.Name -like 'msedgewebview2*' } | % CommandLine | Select -First 2")}`);
+    return null;
+  }
   ws!.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') logs.push(`EXC ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`.slice(0, 500)); else if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) logs.push(`${m.params.type} ${m.params.args.map((a: any) => a.value ?? a.description).join(' ')}`.slice(0, 500)); else if (m.method === 'Log.entryAdded') logs.push(`${m.params.entry.level} ${m.params.entry.text} ${m.params.entry.url ?? ''}`.slice(0, 400)); };
   const send = (method: string, params = {}) => new Promise<any>((r) => { const id = ++n; const late = setTimeout(() => r({ error: 'late' }), 60000); wait.set(id, (v) => { clearTimeout(late); r(v); }); ws!.send(JSON.stringify({ id, method, params })); });
   const run = async (expression: string) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true }); return r.error ? `ERR ${JSON.stringify(r.error)}` : r.result.exceptionDetails ? `ERR ${r.result.exceptionDetails.exception?.description}` : r.result.result.value; };
@@ -62,6 +66,8 @@ function pdf(lines: string[]) {
   return Buffer.from(s, 'latin1').toString('base64');
 }
 
+// The app sets its own WebView2 arguments: the policy adds the port to them, whoever sets them
+ps(`New-Item 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments' -Force | New-ItemProperty -Name 'job-radar.exe' -Value '--remote-debugging-port=9333 --remote-allow-origins=*' -Force`);
 const open = (args: string[] = []) => spawn(EXE, args, { detached: true, stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333 --remote-allow-origins=*' } }).unref();
 
 say(`Windows: ${ps('(Get-CimInstance Win32_OperatingSystem).Caption + " " + (Get-CimInstance Win32_OperatingSystem).Version')}`);
@@ -82,7 +88,8 @@ let p = await page();
 check('la finestra mostra la pagina', p, `${((Date.now() - at) / 1000).toFixed(1)} s`);
 await sleep(2500); screen('aperta');
 say(`processi:\n${running()}`);
-say(`avvio con il computer: ${ps(`Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run | Out-String`)}`);
+const run = () => ps(`'HKCU','HKLM' | % { "$_ " + (Get-ItemProperty "$($_):\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -ErrorAction SilentlyContinue).'Job Radar' + (Get-ItemProperty "$($_):\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -ErrorAction SilentlyContinue).'job-radar' }`);
+say(`avvio con il computer: ${run()}`);
 
 if (p && what === 'fresh') {
   say(`marca: ${await p.run('document.documentElement.dataset.desktop')} · ${await p.run('innerWidth+"x"+innerHeight+" @"+devicePixelRatio+" "+document.fonts.size+" font"')}`);
@@ -138,6 +145,6 @@ writeFileSync(join(OUT, 'dati.txt'), `${HOME}\n${tree(HOME, 3)}\n${LOCAL}\n${tre
 if (existsSync(LOG)) writeFileSync(join(OUT, 'server.log'), readFileSync(LOG));
 const un = join(DIR, 'uninstall.exe');
 check('c\'è il disinstallatore', existsSync(un));
-if (existsSync(un)) { execFileSync(un, ['/S'], { timeout: 60000 }); check('disinstallato', await until(() => !existsSync(EXE), 40000)); await sleep(2000); say(`resta nella cartella dell'app: ${existsSync(DIR) ? tree(DIR, 2) : 'niente'}`); check('i dati restano', existsSync(join(HOME, 'data'))); say(`avvio con il computer dopo: ${ps(`(Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).'Job Radar'`)}`); }
+if (existsSync(un)) { execFileSync(un, ['/S'], { timeout: 60000 }); check('disinstallato', await until(() => !existsSync(EXE), 40000)); await sleep(2000); say(`resta nella cartella dell'app: ${existsSync(DIR) ? tree(DIR, 2) : 'niente'}`); check('i dati restano', existsSync(join(HOME, 'data'))); say(`avvio con il computer dopo: ${run()}`); }
 say(`${bad} controlli non passati`);
 process.exit(0);
