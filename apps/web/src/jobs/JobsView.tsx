@@ -537,7 +537,8 @@ export function JobsView(props: {
   // Nothing in the list and no filter chosen here: the empty state says what Job Radar is doing, and what is hidden
   const empty = known && !narrowed && list.length === 0 && pending.length === 0;
   // What the filters chosen here leave of the list, and how many more they would find among the hidden ones
-  const found = known && narrowed ? (inArchive ? archived.total : list.length) : null;
+  const left = known ? (inArchive ? archived.total : list.length) : undefined;
+  const found = narrowed && left !== undefined ? left : null;
   const missed = found === null || !own ? 0 : hiddenOf(own);
   const counts = tabCounts(matches, followUpDays, now);
 
@@ -596,7 +597,7 @@ export function JobsView(props: {
   const headline = props.loaded ? listHeadline(view, { shown: toSee, great: summary.great, ...counts }, !wide) : listLabel(view);
   const toolbar = (
     <JobsToolbar view={view} filters={active} defaults={DEFAULT_FILTERS} onFilters={setFilters}
-      profile={profile} places={places} inbox={current === 'inbox'} noAi={noAi}>
+      profile={profile} places={places} left={left} inbox={current === 'inbox'} noAi={noAi}>
       <AddJobButton open={adding} onToggle={() => setAdding((a) => !a)} ref={addButton} />
     </JobsToolbar>
   );
