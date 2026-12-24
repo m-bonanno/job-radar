@@ -160,6 +160,12 @@ const namesTown = (words: string[], towns: string[], province: string, near: boo
 const HOUSE_NUMBER = /[\s,]*\b(n[r.°]*\s*)?\d{1,4}(\s?\/\s?\w+|\s?-\s?\d{1,4}|\s?[a-z])?\b(?!.*\b\d{1,4}\b)|[\s,]*\bs\.?n\.?c?\b\.?/i;
 
 /**
+ * The street of a typed address, up to its number or a comma, else one word: never the town, though many have the name of
+ * one («Corso Lodi 20», in Milan, finds a stop in Lodi)
+ */
+const TYPED_STREET = /\b(via|v\.|viale|v\.le|corso|c\.so|piazza(le)?|p\.(zz?a|le)|largo|l\.go|vicolo|strada)\s+([^\d,;()–-]+(?=[\d,;()–-])|\S+)/i;
+
+/**
  * An address typed by the user: in the town it names, else in the job's, which people often leave out; with its number,
  * else only its street. The map answers a street alone with the first of that name in Italy, and a town it doesn't
  * find there with one of its province, or with something else («Via Garibaldi, Rho»: a metro line in Milan): so an
@@ -179,7 +185,8 @@ export async function geocodeManual(typed: string, row: Pick<WorkplaceRow, 'loca
       || (close && parts(DISTRICT_PARTS).some((district) => mentionsPlace(words.join(' '), district)));
     /** What was typed besides the street, and of it the words that may be a town */
     const said = normalize(typed).split(' ');
-    for (const word of normalize(hit.address?.road).split(' ')) if (said.includes(word)) said.splice(said.indexOf(word), 1);
+    const street = normalize(`${TYPED_STREET.exec(typed)?.[0] ?? ''} ${hit.address?.road ?? ''}`);
+    for (const word of new Set(street.split(' '))) if (said.includes(word)) said.splice(said.indexOf(word), 1);
     const places = said.filter((word) => word.length > 3 && !STREET.test(word) && !mentionsPlace(hit.name ?? '', word));
     const named = isIn(said);
     return [{

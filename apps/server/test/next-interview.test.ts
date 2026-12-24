@@ -39,7 +39,9 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
   'Via San Giovanni 3': [[45.53, 9.23, { road: 'Via San Giovanni', city: 'Sesto San Giovanni' }]],
   'Via L. Da Vinci 3': [[42.35, 13.4, { road: 'Via Leonardo Da Vinci', city: 'L\'Aquila' }]],
   'Via Manzoni 5, Ponte San Giovanni': [[43.09, 12.45, { road: 'Via Alessandro Manzoni', town: 'Ponte San Giovanni', city: 'Perugia' }]],
-  // Something else: a metro line
+  // Something else: a stop in the town the street is named after (XX is 20), a metro line
+  'Corso Lodi 20': [[45.31, 9.5, { road: 'Via venti Settembre', city: 'Lodi', county: 'Lodi' }, 'XX Settembre 26 - Corso Roma']],
+  'Corso Lodi 20, Milano': [[45.44, 9.21, { road: 'Corso Lodi', city: 'Milano', county: 'Milano' }, 'Corso Lodi']],
   'Via Garibaldi, Milano': [[45.534, 9.194, { road: 'Via Giuseppe Garibaldi', town: 'Bresso', municipality: 'Zona Omogenea Milano Nord', county: 'Milano' }]],
   'Via Garibaldi, Rho': [[45.49, 9.12, { road: 'Via Giampietrino', suburb: 'Bovisa', city: 'Milano', postcode: '20156' }, 'Linea M1 (ramo Rho Fieramilano)']],
   // A town that is also a province: the villages around it whose number is on the map, and the street without its number
@@ -877,7 +879,7 @@ describe('an address typed by hand, on the map', () => {
     const p = profile('sara');
     for (const [address, location, lat] of [
       ['Via Garibaldi 5', 'Rho (MI)', 45.53], ['Via Garibaldi 5', null, undefined], ['Via Garibaldi, Rho', 'Rho (MI)', undefined],
-      ['Via Milano 12', null, undefined], ['Via San Giovanni 3', null, undefined], ['Via L. Da Vinci 3', null, undefined],
+      ['Corso Lodi 20', 'Milano', 45.44], ['Via Milano 12', null, undefined], ['Via San Giovanni 3', null, undefined], ['Via L. Da Vinci 3', null, undefined],
       ['Via Manzoni 5', 'Ponte San Giovanni', 43.09], ['Via Settevalli 11, 06129', 'Rho (MI)', 43.1],
       ['Via Roma 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12, Viterbo', 'Rho (MI)', 42.42], ['Via Roma 12 Bergamo', 'Treviglio', undefined],
       ['Via Roma n° 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12-14, Viterbo', 'Viterbo', 42.42],
