@@ -434,6 +434,9 @@ describe('«Colloquio fissato» on Telegram asks when', () => {
     await choose('10:00', later);
     assert.deepEqual(appOf(job, 'ivo').interview, shown());
     assert.equal(appOf(job, 'ivo').notes, 'Colloquio: mercoledì 2 dicembre alle 15:30, online.');
+    // How it is held, said before it started and read later: the same interview
+    await press(phone, Date.parse('2026-12-09T09:10:00Z'), 8);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown({ mode: 'phone' }));
     // On the way out, less than an hour after its start: another one already
     saveNextInterview(job, 'ivo', next({ where: 'Via Prova 1' }), later);
     const out = Date.parse('2026-12-09T09:40:00Z');
@@ -541,7 +544,8 @@ describe('«Colloquio fissato» on Telegram asks when', () => {
     })).map((q) => q.id).join(' ');
     assert.deepEqual(['c c', 'x w', 'x l', 'c x c', 'r c x'].map(run), ['c', 'w', 'l', 'c', 'x']);
     // Stars and the state of a posting: each change of mind in its order, whatever else is pressed there
-    assert.deepEqual(['4 4', '4 5 4', '4 c 4', 's h', 'x x@8', 'x x/2'].map(run), ['4', '4 5 4', 'c 4', 's h', 'x x@8', 'x x/2']);
+    assert.deepEqual(['4 4', '4 5 4', '4 c 4', '4 s 4', 's h'].map(run), ['4', '4 5 4', 'c 4', 's 4', 's h']);
+    assert.deepEqual(['x x@8', 'x x/2'].map(run), ['x x@8', 'x x/2'], 'each message, and each chat, on its own');
     assert.equal(pressesToRun([{ id: 'q' }]).length, 1, 'one that says nothing gets its answer too');
   });
 });

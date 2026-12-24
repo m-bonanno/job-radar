@@ -283,13 +283,15 @@ export async function onCommand(chatId: number, text: string, now = Date.now()):
 
 /**
  * Of the presses read in one go, those to run: with the computer off a button shows nothing, so one presses it again (a
- * star given twice would be taken back) or, under a reminder, puts the answer right: its last one counts
+ * star given twice would be taken back) or, under a reminder, puts the answer right: its last one counts. A message's
+ * stars, answers and other buttons are looked at apart
  */
 export function pressesToRun(presses: CallbackQuery[]): CallbackQuery[] {
   const next = new Map<string, string | undefined>();
   return presses.toReversed().filter(({ data, message }) => {
     const answer = /^jr:[rcxlow]:/.test(data ?? '');
-    const row = `${message?.chat.id}:${message?.message_id}:${answer}`;
+    const star = /^jr:[1-5]:/.test(data ?? '');
+    const row = [message?.chat.id, message?.message_id, answer, star].join();
     const counts = !next.has(row) || (!answer && next.get(row) !== data);
     next.set(row, data);
     return counts;

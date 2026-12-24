@@ -93,7 +93,8 @@ export function whenPressed(jobId: string, profile: Profile, ref: string, action
 } {
   const m = getMatch(jobId, profile.id);
   if (m?.userState !== 'applied' || m.application?.stage !== 'interview') return { said: goneOn(m) };
-  const was = nextInterview(m, now);
+  // How it is held may have been said before it started, with the computer off until then
+  const was = action === 'm' ? interviewAhead(m, now)?.interview : nextInterview(m, now);
   const again = (said?: string) => ({ said, message: askDay(m, profile, ref, now) });
   if (action === 'b') return again();
   if (action === 'd') {
