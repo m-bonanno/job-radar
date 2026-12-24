@@ -250,8 +250,8 @@ export function ModelSettings() {
   return (
     <>
       <Hint>
-        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}. Se ogni annuncio
-        richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.
+        L'AI che valuta gli annunci gira su questo computer{state.server === 'ollama' && ', con Ollama'}.
+        {!first && ' Se ogni annuncio richiede più di un minuto (lo dice Stato), scegli «Leggero»; se va veloce, puoi provarne uno più preciso.'}
         {state.freeGb !== null && ` Spazio libero: ${gb(state.freeGb)}.`}
       </Hint>
       {state.current === null && !first && (

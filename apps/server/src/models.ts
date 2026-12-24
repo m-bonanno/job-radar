@@ -68,7 +68,7 @@ export const CATALOG: CatalogEntry[] = [
     revision: '3885219b6810b007914f3a7950a8d1b469d598a5',
     files: [{ file: 'Qwen3.5-9B-Q8_0.gguf', bytes: 9527502048, sha256: '809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4' }],
     ollama: { name: 'qwen3.5:9b-q8_0', sizeGb: 10 },
-    description: 'Per schede video da 12 GB. Un po\' più accurato del consigliato.',
+    description: 'Per schede video da 12 GB. Un po\' più accurato di «Equilibrato».',
   },
   {
     id: 'Qwen3.5-27B-Q4_K_M', repo: 'unsloth/Qwen3.5-27B-GGUF', label: 'Grande (Qwen3.5 27B)', sizeGb: 16.7,
@@ -96,7 +96,7 @@ export const CATALOG: CatalogEntry[] = [
       },
     ],
     ollama: null,
-    description: 'Per schede video da 16 GB e computer con almeno 32 GB di memoria. Più lento del consigliato, e a volte segnala '
+    description: 'Per schede video da 16 GB e computer con almeno 32 GB di memoria. Più lento di «Equilibrato», e a volte segnala '
       + 'problemi che l\'annuncio non ha.',
   },
 ];
