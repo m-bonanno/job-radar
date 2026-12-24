@@ -50,7 +50,7 @@ async function page() {
   const text = () => run(`document.body.innerText.replace(/\\n+/g,' | ').slice(0,900)`);
   // A click on what reads so, as a person finds it
   const press = (words: string) => run(`(()=>{const e=[...document.querySelectorAll('button,a,[role=tab],[role=menuitem]')].find(b=>b.offsetParent&&(b.innerText||b.getAttribute('aria-label')||'').trim().startsWith(${JSON.stringify(words)}));if(!e)return false;e.click();return true})()`);
-  const type = async (label: string, value: string) => { const ok = await run(`(()=>{const l=[...document.querySelectorAll('label')].find(x=>x.innerText.trim().startsWith(${JSON.stringify(label)}));const i=l&&(l.control||document.getElementById(l.htmlFor)||l.parentElement.querySelector('input'))||document.querySelector('input[aria-label^='+${JSON.stringify(JSON.stringify(label))}+']');if(!i)return false;i.focus();return true})()`); if (ok === true) await send('Input.insertText', { text: value }); return ok; };
+  const type = async (label: string, value: string) => { const ok = await run(`(()=>{const want=${JSON.stringify(label)};const l=[...document.querySelectorAll('label')].find(x=>x.innerText.trim().startsWith(want));const i=l&&(l.control||l.parentElement.querySelector('input'))||[...document.querySelectorAll('input,textarea')].find(x=>x.offsetParent&&[x.placeholder,x.getAttribute('aria-label')].some(t=>(t||'').startsWith(want)));if(!i)return false;i.focus();return true})()`); if (ok === true) await send('Input.insertText', { text: value }); return ok; };
   const enter = async () => { for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(t === 'keyDown' ? { text: '\r' } : {}) }); };
   const call = (method: string, path: string, body?: unknown) => run(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},${body === undefined ? '' : `headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}`}}).then(async r=>r.status+' '+(await r.text()).slice(0,1500))`);
   return { send, run, shot, text, press, type, enter, call, logs, close: () => ws!.close() };
@@ -96,7 +96,7 @@ if (p && what === 'fresh') {
   await p.shot('benvenuto'); say(`testo: ${await p.text()}`);
   check('nome', await p.type('Nome di chi', "Nicolò D'Àmico") === true);
   check('paese', await p.type('Città o paese', 'Bologna') === true);
-  check('lavoro', await p.type('Lavori da cercare', 'impiegato') === true); await p.enter(); await sleep(300);
+  check('lavoro', await p.type('es. segreteria', 'impiegato') === true); await p.enter(); await sleep(300);
   await p.shot('modulo');
   say(`crea: ${await p.run(`(()=>{const b=document.querySelector('button[type=submit]');b.click();return b.innerText})()`)}`);
   await sleep(4000); await p.shot('primi-passi-1'); say(`testo: ${await p.text()}`);
@@ -108,6 +108,9 @@ if (p && what === 'fresh') {
   for (let i = 2; i < 7; i++) { const ok = await p.press('Avanti') === true || await p.press('Salta') === true; await sleep(1500); await p.shot(`primi-passi-${i}`); say(`passo ${i} (${ok}): ${(await p.text()).slice(0, 700)}`); if (!ok) break; }
   await p.press('Vai agli annunci'); await sleep(1500); await p.shot('annunci'); say(`testo: ${await p.text()}`);
   // A posting added by hand, no AI: rules, pay, list
+  await p.press('Aggiungi'); await sleep(1200); await p.shot('aggiungi');
+  say(`campi: ${await p.run(`[...document.querySelectorAll('input,textarea')].filter(x=>x.offsetParent).map(x=>x.tagName+':'+(x.placeholder||x.getAttribute('aria-label')||x.name)).join(' | ')`)}`);
+  await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(600);
   say(`stato: ${(await p.call('GET', '/api/status')).slice(0, 1500)}`);
   for (const [tab, name] of [['Impostazioni', 'impostazioni'], ['Stato', 'stato'], ['Profilo', 'profilo']]) { say(`${tab}: ${await p.press(tab)}`); await sleep(1500); await p.shot(name); }
   screen('uso');

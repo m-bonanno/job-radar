@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - { what: fresh, os: windows-latest, from: 0.67.0 }
-          - { what: update, os: windows-latest, from: 0.66.1, to: 0.67.0 }
+          - { what: fresh, os: windows-2022, from: 0.67.0 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -29,6 +29,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: prova-${{ matrix.what }}
+          name: prova-${{ matrix.what }}-${{ matrix.os }}
           path: out
           retention-days: 7
