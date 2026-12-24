@@ -167,7 +167,7 @@ export function ModelSettings() {
     return (
       <>
         <OllamaGuide state={state} retry={retry} cancel={() => act(api.cancelDownload)}
-          own={() => act(api.useOwnAi)} busy={action.busy} />
+          own={() => act(api.useOwnAi, 'Fatto: da ora Job Radar usa la sua AI.')} busy={action.busy} />
         <StatusText msg={action.msg} />
       </>
     );
