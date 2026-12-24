@@ -1,7 +1,8 @@
 /*
  * The order of every stylesheet, set once (#289): the app's CSS sits between ViraUI's page reset and its components, and
  * the theme chosen on this device over all of them.
- * main.tsx imports this file first: the first @layer statement on the page decides the order.
+ * main.tsx imports this file first: the first @layer statement on the page decides the order. The project's page, whose
+ * CSS is in more files, has this line in its HTML too (vite.site.config.ts).
  */
 @layer viraui.preflight, viraui.app, viraui.components, viraui.overrides, themes;
 

@@ -9,6 +9,7 @@ import react from '@vitejs/plugin-react';
 
 const here = import.meta.dirname;
 const out = resolve(here, 'dist-site');
+const layers = readFileSync(resolve(here, 'src/styles/index.css'), 'utf8').match(/^@layer .+;$/m)![0];
 
 export default defineConfig({
   root: resolve(here, 'site'),
@@ -28,6 +29,12 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      // The order of the layers (index.css), in each page before its stylesheets: with several pages the CSS is split, and
+      // the first file is a component's, which leaves the app's layer last, over all (menus opened behind their window)
+      name: 'layer-order',
+      transformIndexHtml: () => [{ tag: 'style', injectTo: 'head-prepend' as const, children: layers }],
+    },
     {
       name: 'site-files',
       apply: 'build',
