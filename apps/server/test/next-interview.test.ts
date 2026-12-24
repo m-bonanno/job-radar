@@ -563,7 +563,7 @@ describe('the person\'s own calendar', () => {
     const file = (now: number) => interviewIcs(match, { ...match.application!.interview!, where: long }, now);
     const folded = file(WRITTEN).split('\r\n');
     assert.ok(folded.every((l) => Buffer.byteLength(l) <= 75) && folded.some((l) => l.startsWith(' ')));
-    assert.ok(file(WRITTEN).replaceAll('\r\n ', '').includes(`LOCATION:${long.replace(/[,;]/g, '\\$&')}\r\n`));
+    assert.ok(file(WRITTEN).replaceAll('\r\n ', '').includes(`LOCATION:${long.replace(/[\\,;]/g, '\\$&')}\r\n`));
     // Opened again later, it takes the place of the event already there
     const [uid, order] = [/^UID:.+$/m, /^SEQUENCE:(\d+)$/m];
     assert.equal(uid.exec(file(WRITTEN))![0], uid.exec(file(WRITTEN + 60_000))![0]);
