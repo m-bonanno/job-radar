@@ -96,7 +96,13 @@ export class UnexpectedPageError extends Error {}
 
 /** Whether an offer is still open, from its page (expiry.ts, once a day for the offers still to look at) */
 export async function cliclavoroOfferState(rif: string): Promise<'open' | 'closed'> {
-  const state = offerState(await get(new URL(offerUrl(rif)).pathname));
+  const html = await get(new URL(offerUrl(rif)).pathname);
+  let state;
+  try {
+    state = offerState(html);
+  } catch {
+    // Refused by loadPage: a page in another shape too, not the site out of reach
+  }
   if (!state) throw new UnexpectedPageError('la pagina dell\'offerta non ha la forma attesa');
   return state;
 }

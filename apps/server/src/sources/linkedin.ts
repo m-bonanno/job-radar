@@ -1,7 +1,7 @@
-import * as cheerio from 'cheerio';
 import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
 import { getSetting, setSetting } from '../db.ts';
+import { loadPage } from '../net.ts';
 import { BROWSER_UA, HttpError, SourcePausedError, throttle } from './http.ts';
 import { linkedinEnabled } from '../settings.ts';
 import type { RemoteArea } from '../../../../shared/types.ts';
@@ -98,7 +98,7 @@ export const linkedin: Source = {
     if (detailsAt.length >= DETAILS_PER_HOUR) throw new SourcePausedError(detailsAt[0]! + 3_600_000, 'detail limit');
     detailsAt.push(Date.now());
     const html = await get(`${POSTING}/${sourceId}`);
-    const $ = cheerio.load(html);
+    const $ = loadPage(html);
     const description = $('.show-more-less-html__markup').text().replace(/\s+\n/g, '\n').trim();
     if (!description && LOOKS_BLOCKED.test(html)) throw block('challenge page');
     // No succeeded() here: posting pages often still open while searches are refused, and resetting
@@ -128,7 +128,7 @@ async function searchPage(query: string, where: string, radiusKm: number, start:
   if (remote) params.set('f_WT', '2');
   else params.set('distance', String(Math.max(5, Math.round(radiusKm / 1.609)))); // miles
   const html = await get(`${SEARCH}?${params}`);
-  const $ = cheerio.load(html);
+  const $ = loadPage(html);
   if ($('div.base-card').length === 0 && LOOKS_BLOCKED.test(html)) throw block('challenge page');
   succeeded();
   let found = 0;
