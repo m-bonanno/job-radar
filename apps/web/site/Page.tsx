@@ -13,7 +13,7 @@ import { fileOf, REPO, SYSTEMS, type Release, type System } from './installers.t
 interface Shot { src: string; ratio: string; alt: string; boxed?: boolean }
 
 const JOBS: Shot = {
-  src: jobs, ratio: '2000 / 1484',
+  src: jobs, ratio: '2000 / 1538',
   alt: 'L\'elenco degli annunci, i più adatti per primi, e accanto quello aperto, con lo stipendio, il contratto e i motivi del punteggio',
 };
 const MOBILE: Shot = { src: mobile, ratio: '780 / 1720', alt: 'L\'elenco degli annunci sul telefono, i più adatti per primi' };

@@ -45,8 +45,8 @@ THEMES='Corallo Cartelline Stazione Giornale Radar Tonale Espressivo Classico'
 # The windows are as narrow as their layout allows: the README shows them at most 840 pixels wide, a phone 330
 shots() {
   s=$([ "$1" = dark ] && echo -dark || true)
-  # As tall as whole lines in both columns
-  shot "jobs$s.png" "$APP&theme=$1#annunci" 1000,742 '.posting'
+  # This tall, neither column is cut through a line of text
+  shot "jobs$s.png" "$APP&theme=$1#annunci" 1000,769 '.posting'
   # The open posting, its parts numbered as in the README's legend («How to read a posting»): change them together. The
   # window's height cuts it under its text
   shot "card$s.png" "$APP&theme=$1#annunci/$OTHER" 1080,814 '.posting' clip \
