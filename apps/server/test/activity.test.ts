@@ -90,7 +90,7 @@ describe('activity line', () => {
     const off = (phase: ActivityQueue['phase']) => activityLines(
       activity({ queue: queue({ phase, ready: 2, total: 2 }), nextSearchAt: '2026-12-02T15:40:00.000Z' }), true, labels, clock, 'off',
     ).map((l) => l.id);
-    assert.deepEqual(off('llm-down'), []);
+    assert.deepEqual(off('llm-down'), ['idle'], 'up to date, with the next search');
     assert.deepEqual(off('working'), ['queue']);
   });
 
