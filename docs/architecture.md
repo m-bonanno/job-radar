@@ -316,7 +316,7 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
 
 - `deploy/`: `llm-router.sh` and `llm-presets.ini` (settings for single models) for the AI container; the systemd user
   units and `install.sh` are no longer maintained.
-- `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `screenshots.sh`, `check-safety.mjs`
+- `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `try-windows.ts` (CI's check of the Windows installer), `screenshots.sh`, `check-safety.mjs`
   (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
   packages in one file, `dist/server/job-radar.mjs`, with its PDF reader beside it in `pdf-worker.mjs` and the web
   page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder),
@@ -345,8 +345,9 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   install and build it.
   The Node it runs is `job-radar-node` (`externalBin` in `tauri.conf.json`, which `build-desktop.ts` reads;
   `NODE_BINARY` in `main.rs`, whose test checks the two agree): the `.deb` puts it in `/usr/bin`, where `node` would
-  clash with the system's Node. The Windows installer deletes the `node.exe` of 0.53.0, which an update would leave
-  behind (`src-tauri/windows/hooks.nsh`). On a Mac the app is signed ad hoc without the hardened runtime
+  clash with the system's Node. The Windows installer closes the app, then deletes the page's files of the version before
+  and the `node.exe` of 0.53.0, which an update would leave behind (`src-tauri/windows/hooks.nsh`); CI installs it
+  over the current release on a Windows machine and opens it (`scripts/try-windows.ts`). On a Mac the app is signed ad hoc without the hardened runtime
   (`hardenedRuntime: false`): Tauri signs that Node again, which drops Node's own entitlements, and under the hardened
   runtime V8 can't reserve its memory. A Developer ID with notarization would need the hardened runtime back, with an
   entitlements file allowing JIT (`com.apple.security.cs.allow-jit`, `allow-unsigned-executable-memory`).
