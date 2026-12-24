@@ -1,4 +1,5 @@
 import type { ModelChoice, ModelsState } from '../api.ts';
+import { plural } from './format.ts';
 
 /** How far a download was at a moment (Impostazioni → Modello AI asks every 2 seconds) */
 export interface DownloadSample {
@@ -27,6 +28,20 @@ export function timeLeftText(received: number, total: number, speed: number | nu
   const h = Math.floor(minutes / 60);
   const m = Math.round((minutes % 60) / 10) * 10;
   return m === 0 || m === 60 ? `circa ${m === 60 ? h + 1 : h} h` : `circa ${h} h ${m} min`;
+}
+
+/** Over three minutes a posting the AI is slow: Modello AI says what can be done about it (#370) */
+export const isSlow = (msPerPosting: number | null): msPerPosting is number => msPerPosting !== null && msPerPosting > 180_000;
+
+/** «8 secondi», «4 minuti» */
+export const speedText = (ms: number): string =>
+  (ms < 90_000 ? plural(Math.max(1, Math.round(ms / 1000)), 'secondo', 'secondi') : `${Math.round(ms / 60_000)} minuti`);
+
+/** The smallest model offered, when it is smaller than the one in use: the first thing to try when that is slow */
+export function lighterModel(models: readonly ModelChoice[], current: string | null): ModelChoice | undefined {
+  const now = models.find((m) => m.id === current);
+  const [lightest] = models.filter((m) => !m.custom).toSorted((a, b) => a.sizeGb - b.sizeGb);
+  return now && lightest && lightest.sizeGb < now.sizeGb ? lightest : undefined;
 }
 
 /** Said once a download is over: the model ready and used, ready to choose, or the comparing model at work */

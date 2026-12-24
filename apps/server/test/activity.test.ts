@@ -86,6 +86,14 @@ describe('activity line', () => {
     assert.equal(activityLine(activity({ queue: queue({ phase: 'working', ready: 2, total: 2 }) }), true, labels, clock, 'no-model')!.id, 'queue');
   });
 
+  it('says nothing of an AI turned off on purpose, but what an AI on the internet does (#370)', () => {
+    const off = (phase: ActivityQueue['phase']) => activityLines(
+      activity({ queue: queue({ phase, ready: 2, total: 2 }), nextSearchAt: '2026-12-02T15:40:00.000Z' }), true, labels, clock, 'off',
+    ).map((l) => l.id);
+    assert.deepEqual(off('llm-down'), ['idle'], 'up to date, with the next search');
+    assert.deepEqual(off('working'), ['queue']);
+  });
+
   it('never says all is up to date when every source is off: nothing would happen by itself', () => {
     const off = line({ nextSearchAt: null })!;
     assert.deepEqual([off.id, off.tone, off.text], ['nosource', 'setup', 'Nessuna fonte accesa: non cerco annunci']);
@@ -156,6 +164,8 @@ describe('aiState', () => {
     assert.equal(aiState('llm-down', false, 'no-ollama'), 'setup');
     assert.equal(aiState(undefined, false, 'no-model'), 'setup');
     assert.equal(aiState('working', true, 'no-model'), 'working');
+    assert.equal(aiState('llm-down', false, 'off'), 'off');
+    assert.equal(aiState('working', false, 'off'), 'off', 'what works is an AI on the internet');
     assert.equal(aiState('llm-down', false, null), 'down');
   });
 

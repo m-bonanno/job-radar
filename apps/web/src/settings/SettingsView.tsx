@@ -156,7 +156,7 @@ export function SettingsView(props: {
 
   switch (section) {
     case 'modello':
-      return <Section id="modello" title="Modello AI"><ModelSettings /></Section>;
+      return <Section id="modello" title="Modello AI"><ModelSettings llm={status?.llm} go={go} /></Section>;
 
     case 'fonti':
       return <SourcesSettings settings={settings} sources={status!.sources} update={update} onRefresh={onChanged} />;

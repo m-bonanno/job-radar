@@ -8,7 +8,7 @@ import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { engineAnswering } from './engine.ts';
 import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
-import { currentModel } from './models.ts';
+import { aiOff, currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
 import { talksToTheRater } from './rater.ts';
 import { localDay } from './time.ts';
@@ -26,6 +26,7 @@ import { FROM_SHIFTS, haveIt, REQUIREMENT_IDS, requirementInfo, type Requirement
 export { llmHeaders } from './llmServer.ts';
 
 export async function llmHealthy(): Promise<boolean> {
+  if (aiOff()) return false;
   // Ollama loads a model at its first request: it is ready when it has the one chosen
   if ((await llmServer()) === 'ollama') {
     const models = await ollamaModels();
@@ -438,6 +439,8 @@ interface LlmCall {
   attempt?: number;
   /** The AI on the internet of the profile the work is for (none: the AI on this computer) */
   cloud?: CloudRoute;
+  /** Adds up how long the AI on this computer worked on the requests, ms, without their wait in the queue */
+  spent?: { ms: number };
 }
 
 /** How the LLM requests made inside withLlm() are sent; outside any, they are background work */
@@ -610,11 +613,16 @@ export const sendEveryRequestTo = (route: CloudRoute | undefined): void => {
   everyRequest = route;
 };
 
+/** Without a graphics card a long answer takes minutes */
+export const LLM_TIMEOUT_MS = 600_000;
+
 async function complete<T>(request: LlmRequest): Promise<T> {
   const call = llmCall.getStore();
   const cloud = call?.cloud ?? everyRequest;
   if (cloud) return completeCloud<T>(cloud, request, call?.priority ?? 'background');
+  if (aiOff()) throw new LlmTransientError("l'AI su questo computer è spenta");
   const release = await queue.acquire(call?.priority ?? 'background');
+  const sentAt = Date.now();
   try {
     const ollama = (await llmServer()) === 'ollama';
     let res: Response;
@@ -622,8 +630,8 @@ async function complete<T>(request: LlmRequest): Promise<T> {
       res = await fetch(ollama ? `${llmOrigin()}/api/chat` : `${config.llm.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...llmHeaders() },
-        // From now: the time spent waiting in the queue doesn't count. Without a graphics card a long answer takes minutes
-        signal: AbortSignal.timeout(600_000),
+        // From now: the time spent waiting in the queue doesn't count
+        signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
         // The cache mark is for the AI on the internet: the local server gets the request as before (Ollama's
         // request names its own fields)
         body: JSON.stringify(ollama ? ollamaRequest(request) : { ...request, cachePrefix: undefined }),
@@ -648,6 +656,7 @@ async function complete<T>(request: LlmRequest): Promise<T> {
     const choice = ollama ? ollamaChoice(data) : data?.choices?.[0];
     return parseAnswer<T>(choice?.message?.content, choice?.finish_reason === 'length');
   } finally {
+    if (call?.spent) call.spent.ms += Date.now() - sentAt;
     release();
   }
 }

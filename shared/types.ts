@@ -775,8 +775,10 @@ export interface ModelsState {
    */
   os: 'windows' | 'mac' | 'linux' | null;
   models: ModelChoice[];
-  /** Model the scorer uses (id), null when none is chosen or installed */
+  /** Model the scorer uses (id), null when none is chosen or installed, or the AI is off */
   current: string | null;
+  /** «Vai avanti senza punteggi»: the AI on this computer is off until a model is chosen again */
+  aiOff: boolean;
   /**
    * The small model that compares postings by what they say, to pick the rated ones most like a new posting (#104);
    * optional, never chosen as the AI. Null while Ollama doesn't answer.
@@ -911,9 +913,10 @@ export type ScorerState = 'idle' | 'scoring' | 'llm-down';
 
 /**
  * The AI isn't set up yet, which is not a breakdown: Ollama never answered here ('no-ollama': not installed, or never
- * opened), or the AI server answers without a model to evaluate with ('no-model')
+ * opened), the AI server answers without a model to evaluate with ('no-model'), or the person chose to go on without
+ * scores ('off')
  */
-export type AiSetup = 'no-ollama' | 'no-model';
+export type AiSetup = 'no-ollama' | 'no-model' | 'off';
 
 /** A source a manual search did not start, and why (Italian, shown in the UI) */
 export interface PollSkip {
@@ -942,11 +945,12 @@ export interface Status {
   version: string;
   /**
    * model: the model's name (catalog label or file), null when none is set up; msPerPosting: median time per
-   * posting, null before 3; setup: what is still to install before the AI can work (null: installed, though it
-   * may be down); noAi: the profiles with no AI at all (#225), nothing installed here and no AI on the internet
-   * chosen, whose postings are listed without a score (a signed-in person learns only about their own)
+   * posting of the AI on this computer, null while not known; measuring: it is being timed on an invented posting;
+   * setup: what is still to install before the AI can work (null: installed, though it may be down); noAi: the
+   * profiles with no AI at all (#225), nothing installed here and no AI on the internet chosen, whose postings are
+   * listed without a score (a signed-in person learns only about their own)
    */
-  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null; setup: AiSetup | null; noAi: string[] };
+  llm: { healthy: boolean; state: ScorerState; model: string | null; msPerPosting: number | null; measuring: boolean; setup: AiSetup | null; noAi: string[] };
   pending: number;
   /**
    * Limited free services: used and maximum (Brave this month, with this week's share; Adzuna today); null

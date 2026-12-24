@@ -808,7 +808,7 @@ function NoAiNote({ sort, manage, go }: { sort: Sort; manage: boolean; go?: Go }
       {noAiText(sort)}{' '}
       {go && manage && (
         <>
-          <PageLink tab="settings" section="modello" go={go}>Installa l'AI</PageLink>
+          <PageLink tab="settings" section="modello" go={go}>Attiva l'AI</PageLink>
           {' o '}
           <PageLink tab="profile" section="avanzate" go={go}>usane una su internet</PageLink>.
         </>

@@ -19,6 +19,8 @@ let inUse = false;
 let child: ChildProcess | undefined;
 let again: NodeJS.Timeout | undefined;
 let starting = false;
+/** Without the graphics card: speed.ts has it slower than the processor, or not working, with the model in use */
+let processor = false;
 /** Over once the engine started last answers, or won't */
 let answering: Promise<void> = Promise.resolve();
 /** Stops in a row soon after a start */
@@ -54,6 +56,7 @@ const options = (port: number): string[] => [
   '--models-preset', resolve(dirname(config.llm.engine!), 'llm-presets.ini'),
   '--host', '127.0.0.1', '--port', String(port), '--fit-target', '512', '-c', '8192', '-np', '1', '--jinja',
   '--sleep-idle-seconds', '300', '--no-webui', '--no-slots', '--cors-origins', `http://127.0.0.1:${config.port}`, '--no-cors-credentials',
+  ...(processor ? ['--device', 'none'] : []),
 ];
 
 async function freePort(): Promise<number> {
@@ -139,11 +142,12 @@ async function stopLeftover(): Promise<void> {
 
 /**
  * Makes Job Radar's own AI the one in use, when this install has it: started now if `models` says there is one, else
- * by engineRescan() once one is downloaded
+ * by engineRescan() once one is downloaded. `onProcessor`: as engineOnProcessor() left it
  */
-export async function startEngine(models: () => boolean): Promise<void> {
+export async function startEngine(models: () => boolean, onProcessor = false): Promise<void> {
   if (!config.llm.engine || inUse) return;
   inUse = true;
+  processor = onProcessor;
   modelsThere = models;
   await stopLeftover();
   config.llm.apiKey = randomBytes(32).toString('hex');
@@ -154,6 +158,18 @@ export async function startEngine(models: () => boolean): Promise<void> {
   if (models()) await launch();
 }
 
+/** With the processor alone, or with the graphics card too: another choice starts the engine again. Over once it answers */
+export async function engineOnProcessor(only: boolean): Promise<void> {
+  if (processor === only) return;
+  processor = only;
+  // Starting now or in a moment: with the other choice perhaps, so again
+  await answering;
+  clearTimeout(again);
+  stop();
+  await launch();
+  return answering;
+}
+
 /** The models folder changed: the engine reads it again, or starts with its first model. Over once it knows it */
 export async function engineRescan(): Promise<void> {
   if (!child) {
@@ -161,9 +177,10 @@ export async function engineRescan(): Promise<void> {
     return answering;
   }
   await answering;
+  const asked = child;
   const read = await fetch(`${origin()}/models?reload=1`, { headers: key(), signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
   // It starts again by itself, and reads the folder then
-  if (!read) child?.kill('SIGKILL');
+  if (!read && child === asked) child?.kill('SIGKILL');
 }
 
 /** Has the engine let go of a model before its file is deleted: Windows doesn't delete a file in use */
@@ -185,9 +202,15 @@ export function cardMemory(text: string): number {
   return Math.max(0, ...cards.map((m) => Number(m[2])));
 }
 
-let card: Promise<number> | undefined;
-/** The memory of this computer's graphics card for the engine, MiB, asked once (0: none) */
-export const engineCard = (): Promise<number> => (card ??= new Promise<number>((done) => {
+let devices: Promise<string> | undefined;
+/** What the engine says of this computer's graphics cards, asked once */
+const cards = (): Promise<string> => (devices ??= new Promise<string>((done) => {
   execFile(config.llm.engine!, ['-v', '--list-devices'], { cwd: config.dataDir, env: environment(), timeout: 20_000, windowsHide: true },
-    (_err, out, errors) => done(cardMemory(`${errors}\n${out}`)));
-}).catch(() => 0));
+    (_err, out, errors) => done(`${errors}\n${out}`));
+}).catch(() => ''));
+
+/** The memory of this computer's graphics card for the engine, MiB (0: none) */
+export const engineCard = async (): Promise<number> => cardMemory(await cards());
+
+/** The engine has a graphics card to use, one that borrows the computer's memory included */
+export const engineSeesCard = async (): Promise<boolean> => /^\s+\w+: .+ \(\d+ MiB, \d+ MiB free\)/m.test(await cards());

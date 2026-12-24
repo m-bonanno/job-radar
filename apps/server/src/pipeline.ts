@@ -5,7 +5,7 @@ import {
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
   saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
 } from './db.ts';
-import { addSample, estimateMs, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
+import { addSample, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
 import { transitImportProgress } from './transit/feedImport.ts';
 import type { Activity, JobFacts } from '../../../shared/types.ts';
@@ -34,6 +34,8 @@ import { adzuna } from './sources/adzuna.ts';
 import { chatOf, sendTelegram, telegramReady } from './telegram.ts';
 import { alertWanted, sendJobAlert } from './bot.ts';
 import { SourcePausedError } from './sources/http.ts';
+import { noteSpeed } from './speed.ts';
+import { trialDue, tryModel } from './trial.ts';
 import type { JobRow, PendingMatch } from './db.ts';
 import type { PollSkip, Profile, Score, Source, SourceId } from './types.ts';
 import { log } from './log.ts';
@@ -223,9 +225,6 @@ function nextSearchAt(): string | null {
   const times = sources.map((s) => nextRunAt(s, rows.get(s.id)?.last_run_at)).filter((t) => t !== null).sort();
   return times[0] ?? null;
 }
-
-/** Median time the AI takes per posting lately, null before 3 */
-export const msPerPosting = () => estimateMs(samples, 1);
 
 export function currentActivity(): Activity {
   const q = queueSnapshot(SOON_MS);
@@ -426,6 +425,11 @@ export async function runScorer(): Promise<never> {
     pushActivity();
     // The profiles whose AI can't answer now wait: the local one is down, or their key on the internet failed
     const localUp = await llmHealthy();
+    if (localUp && trialDue()) {
+      scorerState = 'scoring';
+      await tryModel();
+      continue;
+    }
     const next = nextPendingMatch(profilesWaitingForAi(localUp));
     if (!next) {
       // Postings of profiles that use the AI on this computer wait for it
@@ -448,6 +452,7 @@ export async function runScorer(): Promise<never> {
     downSince = null;
     const { job, profileId } = next;
     const startedAt = Date.now();
+    const model = currentModel();
     // Put back to wait for its source: nothing to count or show yet
     if ((await processMatch(next, scorerDeps)) === 'deferred') continue;
     const after = getMatch(job.id, profileId);
@@ -457,6 +462,7 @@ export async function runScorer(): Promise<never> {
       if (after.status === 'scored') {
         samples = addSample(samples, Date.now() - startedAt);
         setSetting(SAMPLES_KEY, JSON.stringify(samples));
+        if (!usesCloud(profileId)) noteSpeed(model, Date.now() - startedAt);
       }
     }
     broadcast('match', after);

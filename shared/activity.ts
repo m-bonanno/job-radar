@@ -111,13 +111,14 @@ export function activityLines(
   const searching = a.searching.length ? sitesText(a.searching, labels) : '';
 
   // Working means it was installed since the status was read: the live queue wins
-  if (setup && q.phase !== 'working') {
+  if (setup && setup !== 'off' && q.phase !== 'working') {
     const waits = q.ready > 0 ? `: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}` : '';
     lines.push(manage
       ? line('setup', 'setup', `AI da installare${waits}`, 'AI da installare')
       : line('setup', 'setup', `L'AI non è ancora pronta: la installa ${ASK}`, 'AI non ancora pronta'));
   } else if (q.phase === 'llm-down') {
-    lines.push(line('queue', 'bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
+    // Off on purpose it isn't expected to answer
+    if (setup !== 'off') lines.push(line('queue', 'bad', `L'AI non risponde: ${q.ready === 1 ? '1 annuncio aspetta' : `${q.ready} annunci aspettano`}. Riprovo da solo.`,
       "L'AI non risponde: riprovo da solo", percent));
   } else if (q.phase === 'working') {
     if (!bar) {
@@ -167,7 +168,7 @@ export function activityLine(
   return activityLines(a, connected, labels, clock, setup, manage).find((l) => l.tone !== 'paused') ?? idleLine(a, clock, manage);
 }
 
-export type AiState = 'setup' | 'down' | 'working' | 'ready';
+export type AiState = 'setup' | 'off' | 'down' | 'working' | 'ready';
 
 /**
  * The AI on this computer as the person reading needs it (#248). What is still to install (the status's llm.setup,
@@ -181,10 +182,12 @@ export function aiNeeded(llm: { setup: AiSetup | null; noAi: readonly string[]; 
 }
 
 /**
- * The AI as «Stato» and its tab show it: still to install, not answering, evaluating postings or ready. `phase` is
- * the live queue (pushed as it changes), `healthy` and `setup` the last check of the status.
+ * The AI on this computer as «Stato» and its tab show it: still to install, off on purpose (what works then is an AI on
+ * the internet), not answering, evaluating postings or ready. `phase` is the live queue (pushed as it changes),
+ * `healthy` and `setup` the last check of the status.
  */
 export function aiState(phase: ActivityQueue['phase'] | undefined, healthy: boolean, setup: AiSetup | null = null): AiState {
+  if (setup === 'off') return 'off';
   if (setup && phase !== 'working') return 'setup';
   if (phase === 'llm-down' || !healthy) return 'down';
   return phase === 'working' ? 'working' : 'ready';

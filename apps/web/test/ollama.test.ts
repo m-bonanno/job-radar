@@ -21,7 +21,7 @@ async function guide(os: ModelsState['os'], more: Partial<Pick<ModelsState, 'ans
 }
 
 const off = (s: Partial<ModelsState> = {}): ModelsState => ({
-  server: 'ollama', off: true, answered: false, os: 'linux', models: [], current: null, comparer: null, download: null, freeGb: null, ownAi: false, ...s,
+  server: 'ollama', off: true, answered: false, os: 'linux', models: [], current: null, aiOff: false, comparer: null, download: null, freeGb: null, ownAi: false, ...s,
 });
 
 describe('the steps to install Ollama', () => {

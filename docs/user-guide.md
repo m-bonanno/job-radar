@@ -141,8 +141,9 @@ is still to do, the last backup and the updates.
 
 **Impostazioni** has one subject a page:
 
-- **Modello AI**: choose «Leggero» if a posting takes more than a minute. «Confronto tra annunci» is a small extra
-  model that finds the postings you rated most like a new one.
+- **Modello AI**: the model, and how long a posting takes on this computer. Over three minutes it offers a lighter
+  one, else an AI on the internet or no scores at all. «Confronto tra annunci» is a small extra model that finds the
+  postings you rated most like a new one.
 - **Fonti degli annunci**: the job sites, each with its switch, its key and how it is going. LinkedIn is off,
   because its terms don't allow automated reading: turning it on is up to you.
 - **Telegram**: the bot, and «Avvisi tecnici», the chat that hears when something breaks.

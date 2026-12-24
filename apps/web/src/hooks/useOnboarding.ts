@@ -38,6 +38,8 @@ export function useOnboarding(profile: Profile | undefined, status: Status | und
   if (!profile || !status || ai === undefined) return undefined;
   return onboardingSteps({
     ...ai,
+    // Off on purpose: nothing to install
+    model: ai.model || status.llm.setup === 'off',
     cloudAi: Boolean(cloud),
     source: status.sources.some((s) => s.enabled),
     cv: profile.cvFiles.length > 0,
