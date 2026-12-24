@@ -201,6 +201,16 @@ describe('the interview in the open application', () => {
     assert.ok(!buttons($).includes('Non è andata') && buttons($).includes('Ho un altro colloquio'));
   });
 
+  it('promises the way there only with bus timetables', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('./markup.ts');
+    const { InterviewPanel } = await import('../src/jobs/InterviewPanel.tsx');
+    for (const bus of [true, false]) {
+      const html = renderToStaticMarkup(createElement(InterviewPanel, { m: applied(null), profile, interview: null, bus, telegram: false, onChange: () => undefined }));
+      assert.match(html, bus ? /qui sopra, nella candidatura: ti dico come arrivare in tempo\./ : /qui sopra, nella candidatura\./);
+    }
+  });
+
   it('is written from «Preparati al colloquio» on a saved posting too, which then goes among the applications', async () => {
     const $ = await open(match({ userState: 'saved' }));
     assert.equal(form($).length, 1);

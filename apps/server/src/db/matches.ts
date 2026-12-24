@@ -218,14 +218,8 @@ export function markReminded(jobId: string, profileId: string): void {
   db.prepare('UPDATE matches SET app_reminded_at = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ?').run(now(), jobId, profileId);
 }
 
-/** "Ricordamelo più avanti": one more reminder in `days` days */
-export function snoozeReminder(jobId: string, profileId: string, days: number): void {
-  db.prepare('UPDATE matches SET app_remind_after = ? WHERE job_id = ? AND profile_id = ?')
-    .run(new Date(Date.now() + days * 86_400_000).toISOString(), jobId, profileId);
-}
-
 /**
- * A follow-up put off from Candidature («Ho sollecitato», «Ricordamelo tra 4 giorni»): no nudge for `days` days, and
+ * A follow-up put off («Ho sollecitato», «Ricordamelo tra 4 giorni», on Telegram too): no nudge for `days` days, and
  * Telegram's first reminder counts as given, so it comes only then too. False: no application waiting for an answer.
  */
 export function putOffFollowUp(jobId: string, profileId: string, days: number): boolean {

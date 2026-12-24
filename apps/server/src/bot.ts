@@ -3,8 +3,8 @@ import { DIGEST_NO_AI_MAX, reasonsFor, RESEND_MAX, SNOOZE_DAYS, STAR_LABEL, STAR
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { anotherInterview, followUpDays, sendFollowUps, sendInterviewNews } from './applications.ts';
 import {
-  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, removeRating, saveRating,
-  setAppStage, setSetting, setUserState, snoozeReminder, unscoredCandidates, waitAfterInterview,
+  alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, putOffFollowUp, removeRating,
+  saveRating, setAppStage, setSetting, setUserState, unscoredCandidates, waitAfterInterview,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { buttonRef, refFits } from './refs.ts';
@@ -241,6 +241,7 @@ export async function onButton(q: CallbackQuery, now = Date.now()): Promise<void
     const before = getMatch(at.jobId, at.profileId);
     const was = before?.application?.stage ?? '';
     const old = action === 'w' ? !waitAfterInterview(at.jobId, at.profileId, Math.max(1, followUpDays(getProfile(at.profileId)!)))
+      : action === 'l' ? !putOffFollowUp(at.jobId, at.profileId, SNOOZE_DAYS)
       : stage !== undefined && (before?.userState !== 'applied'
         || (action === 'r' && ['interview', 'offer'].includes(was)) || (action === 'c' && was === 'offer'));
     // The stage it already has changes nothing: an interview still without an answer keeps its question until the next is dated
@@ -248,7 +249,6 @@ export async function onButton(q: CallbackQuery, now = Date.now()): Promise<void
       setAppStage(at.jobId, at.profileId, stage);
       if (action === 'c') anotherInterview(at.jobId, at.profileId, now);
     }
-    if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
     const m = getMatch(at.jobId, at.profileId);
     if (state || stage || action === 'w') {
       forgetAnswered(m);
