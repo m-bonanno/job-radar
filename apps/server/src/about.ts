@@ -4,10 +4,11 @@ import { counterKey, getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
 import { mentionsPlace } from './text.ts';
 import { localDay, weekInMonth, weeklyShare } from './time.ts';
-import { loadPage, readCapped, safeFetch } from './net.ts';
+import { readCapped, safeFetch } from './net.ts';
+import { readPage } from './pages.ts';
 import { askJson } from './scorer.ts';
 import { braveDue, braveKey } from './settings.ts';
-import { companyDomain, isNotCompanySite, siteAddresses, titleMatches } from './site.ts';
+import { companyDomain, isNotCompanySite, titleMatches } from './site.ts';
 
 export { companyDomain };
 
@@ -32,7 +33,11 @@ export interface Employer {
 
 // ---- the company's website ---------------------------------------------------------------
 
+/** Sites that answered with a page that can't be read: not opened again until a restart, even when the lookup isn't kept */
+const unreadable = new Set<string>();
+
 async function readSite(domain: string): Promise<CompanyInfo['site']> {
+  if (unreadable.has(domain)) return undefined;
   for (const url of [`https://${domain}/`, `https://www.${domain}/`]) {
     try {
       const res = await safeFetch(url, {
@@ -44,22 +49,15 @@ async function readSite(domain: string): Promise<CompanyInfo['site']> {
         await res.body?.cancel().catch(() => undefined);
         continue;
       }
-      const $ = loadPage(await readCapped(res, 1_000_000));
-      const meta = (name: string) => $(`meta[name="${name}"], meta[property="${name}"]`).attr('content')?.trim();
-      $('script, style, noscript, svg, iframe').remove();
-      // The address is mostly in the footer, one line per element: read before the footer goes
-      $('br').replaceWith('\n');
-      $('p, li, div, span, h1, h2, h3, h4, h5, h6, tr, td, address, section, article').append('\n');
-      const addresses = siteAddresses($('body').text());
-      $('nav, header, footer, form').remove();
-      const text = $('main').first().text() || $('body').text();
-      return {
-        url: res.url || url,
-        title: clip($('title').first().text().trim(), 160) || undefined,
-        description: clip(meta('description') ?? meta('og:description') ?? '', 400) || undefined,
-        text: clip(text.replace(/\s+/g, ' ').trim(), 1500) || undefined,
-        addresses,
-      };
+      const html = await readCapped(res, 1_000_000);
+      try {
+        return { url: res.url || url, ...await readPage('site', html) };
+      } catch (err) {
+        // The page came: at www. it would be the same
+        log('[about]', domain, err instanceof Error ? err.message : err);
+        unreadable.add(domain);
+        return undefined;
+      }
     } catch {
       // not reachable this way: try the next
     }
@@ -170,9 +168,7 @@ async function braveSearchNow(company: string, town: string): Promise<CompanyInf
   setSetting(braveMonthKey(), String(used + 1));
   setSetting(braveWeekKey(), String(week + 1));
   const results = ((await res.json()) as { web?: { results?: { title: string; url: string; description?: string }[] } }).web?.results ?? [];
-  const text = (html: string) => loadPage(`<p>${html}</p>`).text();
-  const found = results
-    .map((r) => ({ title: clip(text(r.title), 160), url: r.url, snippet: clip(text(r.description ?? ''), 300) }))
+  const found = (await readPage('results', results))
     // Job sites and job pages only repeat the postings (and their guesses about who posted them), and they always
     // name the town, so they would pass the check below where a homepage often doesn't: not about the company
     .filter((r) => !isNotCompanySite(new URL(r.url).hostname) && !looksLikePosting(r))

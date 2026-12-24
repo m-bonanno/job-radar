@@ -1,10 +1,12 @@
 import { config, USER_AGENT } from '../config.ts';
 import { getSetting, setSetting } from '../db.ts';
 import { log } from '../log.ts';
+import { readCapped } from '../net.ts';
+import { readPage } from '../pages.ts';
 import { listProfiles } from '../profiles.ts';
 import { cliclavoroEnabled } from '../settings.ts';
 import type { RawJob, Source } from '../types.ts';
-import { CLICLAVORO_HOST, isListing, offerState, offerUrl, parseListing, parseOffer, provincesFor } from './cliclavoro-map.ts';
+import { CLICLAVORO_HOST, isListing, offerUrl, provincesFor } from './cliclavoro-map.ts';
 import { HttpError, SourcePausedError, throttle } from './http.ts';
 
 // ClicLavoro Veneto (#117): the offers of the Veneto job centres, from the public HTML page the regional portal
@@ -49,7 +51,7 @@ async function get(path: string): Promise<string> {
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
   if ([403, 429, 503].includes(res.status)) throw block(`HTTP ${res.status}`);
   if (!res.ok) throw new HttpError(res.status, url);
-  return res.text();
+  return readCapped(res, 3_000_000);
 }
 
 /** Some profile lives near Veneto: otherwise the source has nothing to search (and isn't shown as finding nothing) */
@@ -76,7 +78,7 @@ export const cliclavoro: Source = {
           cooldown.lastMs = 0;
           saveCooldown();
         }
-        const { jobs: found, shown } = parseListing(html);
+        const { jobs: found, shown } = await readPage('cliclavoroListing', html);
         jobs.push(...found);
         if (shown < PAGE_SIZE) break;
       }
@@ -87,7 +89,7 @@ export const cliclavoro: Source = {
   // The listing has only the title, town and date: the whole offer is on its own page
   async details(sourceId) {
     if (!/^\d+$/.test(sourceId)) return undefined;
-    return parseOffer(await get(new URL(offerUrl(sourceId)).pathname));
+    return readPage('cliclavoroOffer', await get(new URL(offerUrl(sourceId)).pathname));
   },
 };
 
@@ -99,9 +101,9 @@ export async function cliclavoroOfferState(rif: string): Promise<'open' | 'close
   const html = await get(new URL(offerUrl(rif)).pathname);
   let state;
   try {
-    state = offerState(html);
+    state = await readPage('cliclavoroState', html);
   } catch {
-    // Refused by loadPage: a page in another shape too, not the site out of reach
+    // Not readable: a page in another shape too, not the site out of reach
   }
   if (!state) throw new UnexpectedPageError('la pagina dell\'offerta non ha la forma attesa');
   return state;

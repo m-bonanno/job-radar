@@ -1,6 +1,6 @@
 import {
   CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
-  hidesEmployers, unnamedRuleMatches,
+  hidesEmployers, MAX_TEXT, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
   saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
@@ -544,7 +544,7 @@ export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise
     // A source turned off isn't asked for anything: its jobs are judged on what is stored
     if (!early && source?.details && source.enabled() && detailsWanted) {
       try {
-        const full = await source.details(job.source_id);
+        const full = (await source.details(job.source_id))?.slice(0, MAX_TEXT);
         recordDetailsAttempt(job.id, true);
         if (full) {
           job.description = full;

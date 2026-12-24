@@ -10,6 +10,9 @@ export function normalize(text: string | undefined): string {
     .trim();
 }
 
+/** A text from outside with at most 30 marks on a letter: no language needs as many («Stream-Safe Text Format», UAX #15) */
+export const fewMarks = (text: string): string => text.replace(/(\p{M}{30})\p{M}+/gu, '$1');
+
 /** A street word in a normalized text ("via", "piazza", "loc", "zona industriale"…) */
 export const STREET = /(?:^| )(via|viale|piazza|piazzale|strada|str|corso|largo|vicolo|localita|loc|frazione|fraz|vocabolo|voc|contrada|borgo|zona industriale)(?: |$)/;
 // Common phrases that use those words without being an address ("contatti via email", "largo consumo")

@@ -291,6 +291,15 @@ export function parseCoords(text: string): { lat: number; lon: number } | string
   return checkCoords(Number(m[1]), Number(m[2]));
 }
 
+/** Straight-line distance in km (haversine) */
+export function haversineKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
 /** Under the home address: what a lookup that didn't find the house means for the distances (null: nothing to say) */
 export function homePrecisionNote(home: { precision?: HomePrecision; pinned?: boolean; lat?: number } | undefined): string | null {
   if (!home || home.pinned) return null;

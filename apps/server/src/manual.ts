@@ -5,9 +5,10 @@ import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, setUserStat
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { BlockedUrlError, readCapped, RefusedHostError, safeFetch } from './net.ts';
+import { readPage } from './pages.ts';
 import { wakeScorer } from './pipeline.ts';
 import { askJson } from './scorer.ts';
-import { readJobPage, type PageJob } from './sources/page.ts';
+import type { PageJob } from './sources/page.ts';
 import type { Profile, RawJob } from './types.ts';
 import { distancesFor, neverRead } from './workplace.ts';
 
@@ -40,7 +41,7 @@ async function fetchPage(url: string): Promise<{ page?: PageJob; why?: string }>
     });
     if (!res.ok) return { why: `Il sito (${new URL(url).hostname}) non si lascia leggere in automatico` };
     if (!(res.headers.get('content-type') ?? '').includes('html')) return { why: 'Il link non porta a una pagina web' };
-    return { page: readJobPage(await readCapped(res, 2_000_000)) };
+    return { page: await readPage('job', await readCapped(res, 2_000_000)) };
   } catch (err) {
     log('[manual] page:', err instanceof Error ? err.message : err);
     if (err instanceof RefusedHostError) return { why: 'Le pagine di LinkedIn, Jooble, freehire e Adzuna non si leggono in automatico' };
