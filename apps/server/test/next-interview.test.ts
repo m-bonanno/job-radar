@@ -8,14 +8,14 @@ import type { InterviewInput } from '../src/db.ts';
 process.env.TZ = 'Europe/Rome';
 const sent: { method: string; body: Record<string, unknown> }[] = [];
 let telegramDown = false;
-/** What was asked to the map, which places any address in Milan, but Via Garibaldi with no town far away */
+/** What was asked to the map, which places any address in Milan, but a street with no town far away */
 const mapped: string[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   if (String(url).startsWith('https://nominatim.openstreetmap.org/')) {
     const q = new URL(String(url)).searchParams.get('q')!;
     mapped.push(q);
-    return new Response(JSON.stringify([{ lat: q === 'Via Garibaldi 5' ? '38.11' : '45.46', lon: '9.19', display_name: 'Milano', address: {} }]));
+    return new Response(JSON.stringify([{ lat: ['Via Garibaldi 5', 'Via Rhodense 5'].includes(q) ? '38.11' : '45.46', lon: '9.19', display_name: 'Milano', address: {} }]));
   }
   const m = /^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)$/.exec(String(url));
   if (!m || telegramDown) throw new Error(`no network in tests: ${String(url)}`);
@@ -341,7 +341,9 @@ describe('what is kept of an interview', () => {
     }
     assert.match(String(input({ at: '2026-01-09T10:00' })), /controlla l'anno/);
     assert.match(String(input({ mode: 'zoom' })), /come si fa/);
-    assert.match(String(input({ mode: 'online', where: 'x'.repeat(1001) })), /Troppo lungo/);
+    // A whole Teams invitation, with Outlook's own addresses, is about 1400
+    assert.equal((input({ mode: 'online', where: 'x'.repeat(2000) }) as InterviewInput).where.length, 2000);
+    assert.match(String(input({ mode: 'online', where: 'x'.repeat(2001) })), /troppo lungo/);
     assert.equal(input({ at: '' }), null);
     assert.deepEqual(input({ where: ' Via Prova 1\r\n\u202eATTENDEE:x ' }), next({ where: 'Via Prova 1 ATTENDEE:x' }));
     assert.deepEqual(input({ mode: 'phone', where: 'Via Prova 1' }), next({ mode: 'phone' }));
@@ -516,11 +518,13 @@ describe('an interview somewhere else', () => {
     // Another day keeps the point, another address doesn't
     saveNextInterview(job, 'rita', next({ where, at: '2026-12-10T09:00:00.000Z' }), WRITTEN);
     assert.ok(db.storedInterview(job, 'rita')?.point);
-    saveNextInterview(job, 'rita', next({ where: 'Via Garibaldi 5' }), WRITTEN);
-    assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
-    // Without its town, near the posting's
-    assert.equal(((await call('GET', url)).json() as RouteResult).workplace?.lat, 45.46);
-    assert.equal(mapped.at(-1), 'Via Garibaldi 5, Rho');
+    // Without its town, near the posting's: Rhodense isn't Rho
+    for (const street of ['Via Garibaldi 5', 'Via Rhodense 5']) {
+      saveNextInterview(job, 'rita', next({ where: street }), WRITTEN);
+      assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
+      assert.equal(((await call('GET', url)).json() as RouteResult).workplace?.lat, 45.46);
+      assert.equal(mapped.at(-1), `${street}, Rho`);
+    }
     const tables = (db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
     for (const t of tables.filter((name) => name !== 'matches')) assert.ok(!JSON.stringify(db.db.prepare(`SELECT * FROM ${t}`).all()).includes('Agenzia'), t);
   });

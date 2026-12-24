@@ -3,7 +3,7 @@
 
 import { clockOf, dayIn, daysAway, nearDay, REMIND_EVE_HOUR, REMIND_HOURS_BEFORE } from '../../../../shared/interview.ts';
 import { parseHHMM } from '../../../../shared/rules.ts';
-import type { Interview, Profile, TransitDay } from '../../../../shared/types.ts';
+import type { Interview, InterviewMode, Profile, TransitDay } from '../../../../shared/types.ts';
 
 type When = Pick<Interview, 'at' | 'zone'>;
 
@@ -30,6 +30,16 @@ export function remindersLeft(i: When, now = Date.now()): string {
   const soon = Date.parse(i.at) - now > REMIND_HOURS_BEFORE * 60 * 60_000;
   return [eve && REMINDERS[0], soon && REMINDERS[1]].filter(Boolean).join(' e ');
 }
+
+/** What is typed in the form of an interview */
+export interface TypedInterview {
+  day: string; time: string; mode: InterviewMode;
+  // Each way keeps its own: an address is never a call's link
+  place: string; online: string; phone: string;
+}
+
+/** Whether what is typed can be saved: not without a day and a time */
+export const canSave = (typed?: Pick<TypedInterview, 'day' | 'time'>): boolean => Boolean(typed?.day && typed.time);
 
 /**
  * The notes to save: what was typed, and after it what the server added (a past interview) since «Modifica la nota» was

@@ -18,7 +18,7 @@ import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { loadPage, readCapped, RefusedHostError, safeFetch } from './net.ts';
-import { mayHaveStreet, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
+import { mayHaveStreet, mentionsPlace, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
@@ -128,7 +128,7 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
 async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: MapPriority = 'background'): Promise<Coords | null> {
   const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
   const queries = [address];
-  if (town && !normalize(address).includes(normalize(town))) queries.push(`${address}, ${town}`);
+  if (town && !mentionsPlace(address, town)) queries.push(`${address}, ${town}`);
   for (const q of queries) {
     const c = coordsOf((await nominatim(q, 1, undefined, priority))[0]);
     if (c && (!near || haversineKm(c, near) <= 25)) return c;
