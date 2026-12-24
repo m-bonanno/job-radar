@@ -1,5 +1,5 @@
 import { nextInList } from './a11y.ts';
-import type { Bucket } from './matches.ts';
+import type { Bucket } from '../api.ts';
 import { jobFromHash, listHash, pageOf, type JobList } from './nav.ts';
 
 /**

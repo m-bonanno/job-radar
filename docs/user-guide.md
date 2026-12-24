@@ -7,7 +7,8 @@ the ones you see. «Primi passi» takes a new profile through the setup, one thi
 
 - **Da vedere, Salvati, Candidature, Archivio**: the lists of postings.
 - **Profilo**: who is looking for work, and for what. The name beside it switches to another profile.
-- **The lens** (Ctrl+K): looks in every list at once, by title, company and place.
+- **The lens** (Ctrl+K): looks in every list at once: title, company, place and the text of the posting. The
+  start of a word is enough.
 - **The icon by the bell**: what Job Radar is doing, and when it searches next. Amber: there is a step for you. Red:
   something doesn't work.
 - **The bell**: what happened while you were away. «Notifiche sul computer» shows it on the desktop too.
@@ -25,7 +26,8 @@ The page updates by itself. On a phone the lists and Profilo are at the bottom o
 | **Candidature** | Where you applied, the ones to follow up first |
 | **Archivio** | What you hid, what expired, what is older than 21 days, and what the profile's rules left out, with the reason |
 
-Poor fits and doubtful postings stay hidden, and a link under the title shows them.
+Poor fits and doubtful postings stay hidden: the buttons under the title show them, and hide them again. The title
+counts what the header counts, without them.
 
 **How to read a posting**
 

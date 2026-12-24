@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { agencyAsk, agencyHint, assumedShift, cleanPlace, companyParts, companyText, DEFAULT_COMMUTE, employerOf, isAgencyPublisher, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
+import { agencyAsk, agencyHint, assumedShift, cleanPlace, companyParts, companyText, DEFAULT_COMMUTE, employerOf, isAgencyPublisher, isExcerptText, isPartTime, jobMapsUrl, looksLikeDescription, JOB_ROLES, parseHHMM, OWN_TOWN_FAR_KM, personalize, ROLE_RENAMES, searcher, showDistance, travelMinutes, usesTransit, usesTravel } from '../../../shared/rules.ts';
 import type { JobFacts } from '../../../shared/types.ts';
 import { talksToTheRater } from '../src/rater.ts';
 import {
@@ -8,6 +8,29 @@ import {
   mayHideEmployer,
   namesEmployer, TRUST_LABEL, TRUST_MIN, trustLevelOf,
 } from '../../../shared/rules.ts';
+
+describe('the words of the header\'s search (#336)', () => {
+  const job = { title: 'Magazziniere carrellista', company: 'Agenzia Orizzonti', employer: 'Ferramenta Colombo', employerAbout: 'ingrosso di utensili', location: 'Cantù (CO)' };
+  const text = 'Attività di carico, uso di Excel. Through the team at Rho.';
+  const rank = (typed: string, m: Partial<typeof job> = {}) => searcher(typed)({ ...job, ...m }, text);
+
+  it('looks in the title, who publishes, who hires and the place, with a part of a word or its root', () => {
+    for (const typed of ['magazzino', 'magazz', 'MAGAZZINIERA', 'orizzonti', ' colombo ', 'utensile', 'cantu', 'Cantù', 'carrellista magazziniere']) {
+      assert.equal(rank(typed), 2, typed);
+    }
+    assert.equal(rank('impiegata amministrativa', { title: 'Impiegato/a amministrativo/a' }), 2);
+    assert.equal(rank('office', { title: 'Backoffice' }), 2);
+    // A short word stays whole: «Crema» isn't «Cremona»
+    assert.equal(rank('crema', { location: 'Cremona' }), 0);
+  });
+
+  it('then in the text, only from the start of a word, with or without its accents', () => {
+    for (const typed of ['excel', 'EXC', 'attivita', 'attività', 'magazziniere excel', 'rho']) assert.equal(rank(typed), 1, typed);
+    for (const typed of ['ough', 'xcel', 'excel patente', '', ' ', '++']) assert.equal(rank(typed), 0, typed);
+    assert.equal(searcher('excel')(job), 0, 'no text to look in');
+    assert.equal(searcher('rho')(job, 'Through the team'), 0);
+  });
+});
 
 describe('roles', () => {
   it('renames every old feminine label to a current role', () => {

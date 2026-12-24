@@ -27,6 +27,7 @@ interface Seed {
   track?: string;
   km?: number | null;
   facts?: object;
+  description?: string;
   filter?: FilterResult;
 }
 
@@ -35,7 +36,7 @@ function seed(profile: string, s: Seed = {}): string {
   const n = ++serial;
   const job = db.upsertJob({
     source: 'freehire', sourceId: `${profile}-${n}`, title: s.title ?? `Impiegato/a ${n}`, company: s.company ?? `Azienda ${profile} ${n}`,
-    location: s.location ?? 'Borgonuovo (XX)', url: `https://example.com/${profile}/${n}`,
+    location: s.location ?? 'Borgonuovo (XX)', url: `https://example.com/${profile}/${n}`, description: s.description,
   }).row;
   db.db.prepare('UPDATE jobs SET first_seen_at = ?, facts = ? WHERE id = ?')
     .run(daysAgo(s.age ?? 0), s.facts ? JSON.stringify(s.facts) : null, job.id);
@@ -137,6 +138,29 @@ describe('job lists past 1000 postings', () => {
     assert.equal(page('filters', { bucket: 'filtered', track: 'retail' }).total, 1);
     // The zones of the whole list, most frequent first
     assert.deepEqual(page('filters', { bucket: 'filtered', track: 'retail' }).places, [['Collealto', 2], ['Valfonda', 1]]);
+  });
+
+  it('searches any list, the text too: what the title, the company or the place says first, then the newest', () => {
+    const text = 'Uso di Excel e del gestionale.';
+    const inText = seed('search', { title: 'Contabile', description: text, age: 1 });
+    const older = seed('search', { title: 'Tutor Excel', score: 10, trust: 10, age: 3 });
+    const waiting = seed('search', { title: 'Esperto/a Excel', status: 'pending', age: 2 });
+    seed('search', { title: 'Autista', description: 'Patente C.' });
+    const elsewhere = {
+      saved: seed('search', { state: 'saved', description: text }), applied: seed('search', { state: 'applied', description: text }),
+      hidden: seed('search', { state: 'hidden', description: text }), expired: seed('search', { state: 'expired', description: text }),
+      old: seed('search', { age: 30, description: text }), filtered: seed('search', { status: 'filtered', description: text }),
+    };
+    const found = (q: Partial<ArchiveQuery> & Pick<ArchiveQuery, 'bucket'>) => page('search', { sort: 'recent', query: 'excel', ...q });
+    // Nothing hides a posting here: a low score, one that looks unreliable, one still in valutazione
+    assert.deepEqual(ids(found({ bucket: 'inbox' }).matches), [waiting, older, inText]);
+    assert.deepEqual(ids(found({ bucket: 'inbox', limit: 1, offset: 2 }).matches), [inText]);
+    assert.equal(found({ bucket: 'inbox' }).total, 3);
+    for (const bucket of ['saved', 'applied', 'hidden', 'expired', 'old', 'filtered'] as const) {
+      assert.deepEqual(ids(found({ bucket }).matches), [elsewhere[bucket]], bucket);
+    }
+    // With the profile's «Netto minimo», which has a parameter of its own in the order
+    assert.equal(found({ bucket: 'inbox', sort: 'score', minNet: 1500 }).matches.at(-1)?.jobId, inText);
   });
 
   it('counts the places and the excluded words over every posting, archive included', () => {

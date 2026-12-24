@@ -4,7 +4,7 @@ import { Button, Dialog, Elevator, Grid, IconButton, Separator, SROnly, Stack, S
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { todaysPay, type PayNow } from '../../../../shared/career.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
-import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
+import { api, ApiFailure, type Activity, type ArchiveBucket, type Bucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Dots } from '../components/Dots.tsx';
 import { Blank, Item, Row, Strong } from '../components/Section.tsx';
 import { Segmented } from '../components/Segmented.tsx';
@@ -13,8 +13,8 @@ import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import { keyOf } from '../lib/lists.ts';
 import {
-  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, listHeadline, noAiText, placeOf, quickCounts, revealed,
-  sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filtered, type Filters, type ListItem, type Sort,
+  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, hiddenToggles, listHeadline, noAiText, placeOf, quickCounts, revealed,
+  sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Filtered, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';
@@ -222,9 +222,11 @@ export function JobsView(props: {
     props.onMatch,
   );
 
-  const summary = useMemo(
-    () => summarize(matches, filters.minScore, filters.hideFluff, now, noAi), [matches, filters.minScore, filters.hideFluff, now, noAi],
-  );
+  // The minimum score there was before the low ones were shown on request, for «Nascondi»: the last one not under the usual
+  const lastFloor = useRef(DEFAULT_FILTERS.minScore);
+  if (filters.minScore >= DEFAULT_FILTERS.minScore) lastFloor.current = filters.minScore;
+  const floor = lastFloor.current;
+  const summary = useMemo(() => summarize(matches, floor, true, now, noAi), [matches, floor, now, noAi]);
   const followUpDays = profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS;
 
   // Places that appear in the current list, for the zone filter (the archive's come with its pages)
@@ -278,9 +280,11 @@ export function JobsView(props: {
   const archivedList = useMemo(() => archived.matches.filter((m) => bucket(m, now) === current), [archived.matches, current, now]);
   const { list, pending, fresh } = own ?? { list: archivedList, pending: [], fresh: 0 };
   // «Da vedere» before anything is searched or narrowed: its title and the line under it stay still while the list below
-  // changes. The title counts as the header does, without what only stays because it was opened in this visit
+  // changes. The title counts as the header does, without what only stays because it was opened in this visit, nor what is
+  // shown on request: that is the number on its button
   const whole = useMemo<Filters>(() => ({ bucket: 'inbox', since: null, ...unnarrowed(filters), noAi, now }), [filters, noAi, now]);
-  const toSee = useMemo(() => filterMatches(matches, whole).list.length, [matches, whole]);
+  const toSee = useMemo(() => filterMatches(matches, { ...whole, minScore: floor, hideFluff: true }).list.length, [matches, whole, floor]);
+  const toggles = useMemo(() => hiddenToggles(matches, whole, floor), [matches, whole, floor]);
   const all = useMemo(() => filterMatches(matches, { ...whole, keep: kept }), [matches, whole, kept]);
   const sentLeft = useMemo(
     () => (ownFilters && current === 'inbox' ? filterMatches(matches, { ...ownFilters, sentOnly: true }).list.length : 0), [matches, ownFilters, current],
@@ -515,9 +519,16 @@ export function JobsView(props: {
     setQuick([]);
     refilter(unnarrowed);
   };
-  // What the default filters hide, shown on request (the «Filtri» badge then counts what was changed)
-  const showLow = () => refilter((f) => ({ ...f, minScore: 0 }));
-  const showFluff = () => refilter((f) => ({ ...f, hideFluff: false }));
+  // What the default filters hide, shown on request (the «Filtri» badge then counts what was changed) and hidden again
+  // from the same button, which keeps the focus
+  const toggle = (shown: boolean, change: Partial<ToolbarFilters>) => {
+    setFilters((f) => ({ ...f, ...change }));
+    if (!shown) return;
+    // Also the ones opened meanwhile, but the open one
+    setKept(opened());
+    // Nothing else in the list: the button goes with them
+    if (toSee === 0) heading.current?.focus();
+  };
   const showHidden = (h: Filtered) => refilter((f) => revealed(f, h));
   // The archive that doesn't answer says so, whatever is chosen
   const failed = inArchive && archived.failed;
@@ -535,26 +546,31 @@ export function JobsView(props: {
   const line: ReactNode[] = [];
   let more: ReactNode;
   if (view === 'inbox' && props.loaded && all.list.length + all.pending.length > 0) {
-    // On a narrow screen the header is enough: it names the profile when there is more than one
-    if (wide && all.list.length > 0) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
+    const { low, fluff } = toggles;
+    // On a narrow screen the header is enough: it names the profile when there is more than one. Not true of the ones
+    // shown on request
+    if (wide && all.list.length > 0 && !low.shown && !fluff.shown) line.push(`${noAi ? 'Trovati' : "Scelti dall'AI"} per ${profile.name}`);
     if (summary.today > 0) line.push(arrivedText(summary.today));
-    if (hiddenOf(all) > 0) {
-      const { hiddenByScore, hiddenFluff, hiddenBoth } = all;
+    const either = low.n + fluff.n > 0;
+    if (either || all.hiddenBoth > 0) {
+      const verb = (shown: boolean) => (shown ? 'Nascondi' : 'Mostra');
       more = (
         <Row>
-          {hiddenByScore > 0 && (
-            <Button size="s" variant="secondary" title={`Punteggio sotto ${active.minScore}, il minimo scelto nei filtri`} onClick={showLow}>
-              {`Mostra ${plural(hiddenByScore, 'meno adatto', 'meno adatti')}`}
+          {low.n > 0 && (
+            <Button size="s" variant="secondary" aria-expanded={low.shown} title={`Punteggio sotto ${floor}`}
+              onClick={() => toggle(low.shown, { minScore: low.shown ? floor : 0 })}>
+              {`${verb(low.shown)} ${plural(low.n, 'meno adatto', 'meno adatti')}`}
             </Button>
           )}
-          {hiddenFluff > 0 && (
-            <Button size="s" variant="secondary" title={`Affidabilità sotto ${TRUST_MIN} su 100`} onClick={showFluff}>
-              {`Mostra ${plural(hiddenFluff, 'poco affidabile', 'poco affidabili')}`}
+          {fluff.n > 0 && (
+            <Button size="s" variant="secondary" aria-expanded={fluff.shown} title={`Affidabilità sotto ${TRUST_MIN} su 100`}
+              onClick={() => toggle(fluff.shown, { hideFluff: fluff.shown })}>
+              {`${verb(fluff.shown)} ${plural(fluff.n, 'poco affidabile', 'poco affidabili')}`}
             </Button>
           )}
           {/* Under both filters: taking off one alone would add nothing */}
-          {hiddenByScore + hiddenFluff === 0 && (
-            <Button size="s" variant="secondary" onClick={() => showHidden(all)}>{`Mostra ${plural(hiddenBoth, 'nascosto', 'nascosti')}`}</Button>
+          {!either && (
+            <Button size="s" variant="secondary" onClick={() => showHidden(all)}>{`Mostra ${plural(all.hiddenBoth, 'nascosto', 'nascosti')}`}</Button>
           )}
         </Row>
       );
@@ -595,8 +611,9 @@ export function JobsView(props: {
             <Title size={wide ? '4' : '5'} lineHeight="s" wrap="balance" className="masthead-title" tabIndex={-1} ref={heading} render={<h2 />}>{headline}</Title>
             {(line.length > 0 || more) && (
               <Row columnGap="m" rowGap="m">
-                {line.length > 0 && <Dots>{line.map((part, i) => <Text key={i} size="s" tone="muted">{part}</Text>)}</Dots>}
+                {/* Before the words: a button stays under the pointer when a press makes it wider */}
                 {more}
+                {line.length > 0 && <Dots>{line.map((part, i) => <Text key={i} size="s" tone="muted">{part}</Text>)}</Dots>}
               </Row>
             )}
           </Stack>
