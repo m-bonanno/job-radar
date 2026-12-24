@@ -28,6 +28,8 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
   'Mozzate': [[45.68, 8.95, { town: 'Mozzate' }]],
   'Napoli': [[40.84, 14.25, { city: 'Napoli' }]],
   'Perugia': [[43.11, 12.39, { city: 'Perugia' }]],
+  'Sorrento': [[40.625, 14.374, { town: 'Sorrento' }]],
+  'Montecchio': [[42.66, 12.29, { city: 'Montecchio' }]],
   'Montecchio Maggiore': [[45.5, 11.41, { town: 'Montecchio Maggiore' }]],
   'Reggio Calabria': [[38.11, 15.65, { city: 'Reggio di Calabria' }]],
   'Via dell\'Agenzia 3, Milano': [[45.46, 9.19, { road: 'Via dell\'Agenzia', city: 'Milano' }]],
@@ -50,11 +52,21 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
   'Via Roma 12 Bergamo': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
   'Via Roma 12 Bergamo, Treviglio': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
   'Via Roma 1, Forlì': [[44.19, 12.13, { road: 'Via Roma', town: 'Forlimpopoli', village: 'Selbagnone', county: 'Forlì-Cesena' }]],
-  // Another town, with its province's name in its own
+  // Another town, with its province's or its region's name in its own
   'Via Orazio 10, Napoli': [
     [40.93, 14.21, { road: 'Via Quinto Orazio Flacco', village: 'Masseria Grande', town: 'Mugnano di Napoli', county: 'Napoli' }],
     [40.82, 14.22, { road: 'Via Orazio', suburb: 'Chiaia', city: 'Napoli', county: 'Napoli' }],
   ],
+  'Via Orazio 10, Napoli, Campania': [
+    [40.93, 14.19, { road: 'Via Orazio', neighbourhood: 'La Cupa', city: 'Giugliano in Campania', county: 'Napoli', state: 'Campania' }],
+    [40.82, 14.22, { road: 'Via Orazio', suburb: 'Chiaia', city: 'Napoli', county: 'Napoli', state: 'Campania' }],
+  ],
+  'Via Roma, Lodi': [[45.3, 9.41, { road: 'Via Roma', town: 'Lodi Vecchio', county: 'Lodi' }]],
+  // The floor taken for a town near there, and a street that is no staircase
+  'Corso Italia 100, Sorrento': [[40.626, 14.374, { road: 'Corso Italia', suburb: 'Marina Piccola', town: 'Sorrento', county: 'Napoli' }]],
+  'Corso Italia 100, piano, Sorrento': [[40.632, 14.411, { road: 'Corso Italia', suburb: 'Mortora', town: 'Piano di Sorrento', county: 'Napoli' }]],
+  'Corso Italia, 10 Piano di Sorrento': [[40.631, 14.408, { road: 'Corso Italia', town: 'Piano di Sorrento', county: 'Napoli' }]],
+  '20121 Milano, Piazza della Scala 5': [[45.467, 9.189, { road: 'Piazza della Scala', suburb: 'Municipio 1', city: 'Milano', postcode: '20121' }]],
   'Via dell\'Industria, Perugia': [[43.09, 12.45, { road: 'Via dell\'Industria', town: 'Ponte San Giovanni', city: 'Perugia', county: 'Perugia' }]],
   // The town by another name, cut short, or the name of a district too
   'Via Emilia 5, Reggio nell\'Emilia': [[44.7, 10.62, { road: 'Via Emilia all\'Angelo', city: 'Reggio Emilia' }]],
@@ -69,13 +81,21 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
     [43.85, 12.75, { road: 'Via Guglielmo Marconi', village: 'Montecchio' }],
   ],
   'Via Marconi 12, Montecchio, Montecchio Maggiore': [[45.49, 11.43, { road: 'Via Guglielmo Marconi', village: 'Alte Ceccato', town: 'Montecchio Maggiore', county: 'Vicenza' }]],
-  'Via Torino 40, Milano': [[45.46, 9.18, { road: 'Via Torino', suburb: 'Municipio 1', city: 'Milano', county: 'Milano' }]],
-  // A province: its point is 34 km from the chief town
+  'Via Torino 40, Milano': [
+    [45.48, 9.27, { road: 'Via Torino', suburb: 'Milano Due', village: 'Novegro', town: 'Segrate', county: 'Milano' }],
+    [45.46, 9.18, { road: 'Via Torino', suburb: 'Municipio 1', city: 'Milano', county: 'Milano' }],
+  ],
+  'Via delle Baleniere 5, Ostia': [[41.74, 12.28, { road: 'Via delle Baleniere', town: 'Lido di Ostia', city: 'Roma', county: 'Roma' }]],
+  // A province: its point is 6, 31 or 34 km from the chief town
+  'Lodi': [[45.26, 9.49, { county: 'Lodi' }]],
+  'Brescia': [[45.78, 10.43, { county: 'Brescia' }]],
+  'Piazza della Loggia 1, Brescia': [[45.54, 10.22, { road: 'Piazza della Loggia', quarter: 'Centro Storico Nord', city: 'Brescia', county: 'Brescia' }]],
   'Provincia di Cosenza, Calabria': [[39.6, 16.33, { county: 'Cosenza' }]],
   'Via Popilia 30, Cosenza': [[39.3, 16.26, { road: 'Via Popilia', city: 'Cosenza', county: 'Cosenza' }]],
   'Via Garibaldi, Montecchio': [[43.85, 12.76, { road: 'Via Giuseppe Garibaldi', village: 'Montecchio' }]],
   'Via Mazzini 7, San Donato': [[44.49, 11.37, { road: 'Via Giuseppe Mazzini', quarter: 'San Donato-San Vitale', city: 'Bologna' }]],
   'Corso Vercelli 10, Milano': [[45.47, 9.16, { road: 'Corso Vercelli', city: 'Milano' }]],
+  'Corso Vercelli, Milano': [[45.47, 9.16, { road: 'Corso Vercelli', city: 'Milano' }]],
   'Corso Vercelli 10, Milano, Torino': [[45.1, 7.69, { road: 'Corso Vercelli', suburb: 'Barriera di Milano', city: 'Torino' }]],
   'Via Bologna 5, Milano': [[45.59, 8.9, { road: 'Via Bologna', suburb: 'Oltrestazione', town: 'Legnano', county: 'Milano' }]],
   'Via Bologna 5, Milano, Torino': [[45.09, 7.7, { road: 'Via Bologna', suburb: 'Barriera di Milano', city: 'Torino' }]],
@@ -888,12 +908,17 @@ describe('an address typed by hand, on the map', () => {
       ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Marconi 3, Desenzano', 'Rho (MI)', undefined],
       ['Via Orazio 10, Napoli', 'Napoli', 40.82], ['Via Orazio 10', 'Napoli', 40.82], ['Via dell\'Industria snc', 'Perugia', 43.09],
       ['Via dell\'Industria snc, Perugia', 'Perugia', 43.09], ['Via Garibaldi 5, Massa', 'Rho (MI)', undefined],
-      ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Popilia 30, Cosenza', 'Provincia di Cosenza, Calabria', 39.3],
+      ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Torino 40, Milano', 'Milano', 45.46], ['Via Popilia 30, Cosenza', 'Provincia di Cosenza, Calabria', 39.3],
       ['Via Marconi 12, Montecchio', 'Montecchio Maggiore', 45.49], ['Via Garibaldi 3, Montecchio', 'Montecchio Maggiore', undefined],
       ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Corso Vercelli 10, Milano', 'Torino', 45.47],
       ['Via Bologna 5, Milano', 'Torino', undefined], ['Via Garibaldi, Milano', 'Milano', undefined], ['Viale Sarca 200, Bicocca', 'Milano', 45.52],
       ['Viale Sarca 200, Bicocca', 'Torino', undefined], ['Via Garibaldi 5, San Martino', 'Mozzate', 45.68], ['Via Garibaldi 5, San Martino', 'Verona', undefined],
-      ['Ospedale San Gerardo', 'Monza', 45.6],
+      ['Ospedale San Gerardo', 'Monza', 45.6], ['Via Orazio 10, Napoli, Campania', 'Napoli', 40.82], ['Via Roma 10, Lodi', 'Lodi', undefined],
+      ['Via delle Baleniere 5, Ostia', 'Rho (MI)', 41.74], ['Piazza della Loggia 1', 'Brescia', 45.54], ['Via Marconi 12', 'Montecchio', undefined],
+      ['Corso Vercelli 10 / Rho', 'Milano', undefined], ['20121 Milano, Piazza della Scala 5', 'Rho (MI)', 45.467],
+      ['Corso Italia 100, piano 2, Sorrento', 'Sorrento', 40.626], ['Corso Italia 100 al 2° piano', 'Sorrento', 40.626],
+      ['Corso Italia 100, scala B int. 4', 'Sorrento', 40.626], ['Corso Italia 100, Sorrento (piano terra)', 'Sorrento', 40.626],
+      ['Corso Italia, 10 Piano di Sorrento', 'Sorrento', 40.631],
     ] as const) assert.equal((await geocodeManual(address, { location }, p))?.lat, lat, `${address} · ${location}`);
   });
 });

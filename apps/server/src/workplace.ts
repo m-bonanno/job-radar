@@ -145,19 +145,26 @@ const DISTRICT_PARTS = ['hamlet', 'suburb', 'quarter', 'neighbourhood'];
 
 /**
  * Whether words name one of these towns: in full, its little words aside («Reggio Calabria» for Reggio di Calabria), or
- * spaced in another way («San Remo»). By a part of its name only a chief town («Ascoli») or one near the job («Ostia» for
- * Lido di Ostia), and never by its province's: «Napoli» isn't Mugnano di Napoli, nor «Lodi» Lodi Vecchio
+ * spaced in another way («San Remo»). By the beginning of its name only a chief town («Ascoli») or one near the job
+ * («San Donato»), if that isn't its province's name too: «Lodi» isn't Lodi Vecchio
  */
 const namesTown = (words: string[], towns: string[], province: string, near: boolean): boolean => towns.some((town) => {
   const typed = (word: string) => words.includes(word);
-  const name = town.split(' ').filter((word) => word.length > 3);
-  const own = name.filter((word) => !province.split(' ').includes(word));
-  return (name.length ? name : [town]).every(typed) || (own.length ? near && own.some(typed) : name.some(typed))
+  const ofProvince = (word: string) => province.split(' ').includes(word);
+  const name = town.split(' ').filter((word) => word.length > 3 && !/^(sant[ao]?|lido)$/.test(word));
+  if (!name.length) return typed(town);
+  return name.every(typed) || (typed(name[0]!) && (name.every(ofProvince) || (near && !ofProvince(name[0]!))))
     || (town.length > 4 && words.join('').includes(town.replaceAll(' ', '')));
 });
 
+/**
+ * What is inside the building, after its number or a comma («Via Scala 5» is a street): with it the map finds nothing, or
+ * a town near there (Piano di Sorrento)
+ */
+const INDOORS = /((?<=\d\s?\/?\w{0,3})|(?=\s*[,;(–-]))([\s,;(–-]*\b(al\s+)?(piano\s+(\d{1,2}|terra|rialzato)|(\d{1,2}\s?[°º^]?|[ivx]+|primo|secondo|terzo|quarto|quinto|ultimo)\s*piano(?!\s+(di|\d{1,2}|terra|rialzato)\b)|sc(ala|\.)\s*([a-z]|\d{1,2})|int(erno|\.)?\s*\d{1,3})\b[°º^]?\)?)+/gi;
+
 /** The house number of a typed address: the last one that isn't a postcode, or «snc» where there is none */
-const HOUSE_NUMBER = /[\s,]*\b(n[r.°]*\s*)?\d{1,4}(\s?\/\s?\w+|\s?-\s?\d{1,4}|\s?[a-z])?\b(?!.*\b\d{1,4}\b)|[\s,]*\bs\.?n\.?c?\b\.?/i;
+const HOUSE_NUMBER = /[\s,]*\b(n[r.°]*\s*)?\d{1,4}(\s?\/\s?(\d+|bis|ter|[a-z])|\s?-\s?\d{1,4}|\s?[a-z])?\b(?!.*\b\d{1,4}\b)|[\s,]*\bs\.?n\.?c?\b\.?/i;
 
 /**
  * The street of a typed address, up to its number or a comma, else one word: never the town, though many have the name of
@@ -171,16 +178,18 @@ const TYPED_STREET = /\b(via|v\.|viale|v\.le|corso|c\.so|piazza(le)?|p\.(zz?a|le
  * find there with one of its province, or with something else («Via Garibaldi, Rho»: a metro line in Milan): so an
  * answer is kept only in a place that was named. Null when not found
  */
-export async function geocodeManual(typed: string, row: Pick<WorkplaceRow, 'location'>, profile: Profile): Promise<Coords | null> {
+export async function geocodeManual(written: string, row: Pick<WorkplaceRow, 'location'>, profile: Profile): Promise<Coords | null> {
+  const typed = written.replace(INDOORS, '');
   const town = (row.location ?? '').split(/[,(·]/)[0]!.trim().replace(/^provincia di /i, '');
   const near = row.location ? await placeCoordsMaybe(row.location, profile, 'user') : null;
   /** The map's answers. Forty, the most it gives: of the Via Verdi of a province, the one in its chief town may be the eleventh */
   const ask = async (question: string) => (await nominatim(question, 40, undefined, 'user', true)).flatMap((hit) => {
     const at = coordsOf(hit);
     if (!at) return [];
-    const close = near !== null && haversineKm(at, near) <= 25;
+    const km = near ? haversineKm(at, near) : Infinity;
+    const close = km <= 25;
     const parts = (names: string[]) => names.map((name) => normalize(hit.address?.[name])).filter(Boolean);
-    /** Its district only near the job, and in full: «Milano» isn't Turin's «Barriera di Milano» */
+    /** Its district only near the job, and in full: «Milano» isn't Segrate's «Milano Due» */
     const isIn = (words: string[]) => namesTown(words, parts(TOWN_PARTS), normalize(hit.address?.county), close)
       || (close && parts(DISTRICT_PARTS).some((district) => mentionsPlace(words.join(' '), district)));
     /** What was typed besides the street, and of it the words that may be a town */
@@ -191,8 +200,8 @@ export async function geocodeManual(typed: string, row: Pick<WorkplaceRow, 'loca
     const named = isIn(said);
     return [{
       at, close, named,
-      /** In the job's town, with no other one typed */
-      inTown: close && isIn(normalize(town).split(' ')) && (named || !places.length),
+      /** In the job's town, with no other one typed. For «Brescia» or «Salerno» the map's point is their province's, up to 55 km away */
+      inTown: km <= 60 && isIn(normalize(town).split(' ')) && (named || !places.length),
       /** The job's town with its name cut short, not one far away: «Montecchio» for a job in Montecchio Maggiore */
       cutShort: !mentionsPlace(typed, town) && places.length > 0 && places.every((word) => mentionsPlace(town, word)),
     }];
