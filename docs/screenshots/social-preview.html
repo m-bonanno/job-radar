@@ -2,8 +2,7 @@
 <!--
   The social preview GitHub shows for the repository (Settings → Social preview, uploaded by hand), 1280 by 640.
   scripts/screenshots.sh draws it with Chrome into docs/screenshots/social-preview.png; it needs `npm ci` for the font.
-  Colours are the app's tokens (apps/web/src/styles/tokens.css): the header's petrol, amber and the dark theme's
-  text and muted. The mark is the app's own icon, apps/web/public/icon.svg; the rings around it are its radar,
+  Colours and letters are the theme Corallo's (apps/web/src/styles/themes/corallo.css), on its light background. The mark is the app's own icon, apps/web/public/icon.svg; the rings around it are its radar,
   with a few blips for the postings found.
 -->
 <html lang="en">
@@ -11,9 +10,9 @@
     <meta charset="utf-8" />
     <style>
       @font-face {
-        font-family: 'Geist Variable';
-        src: url('../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
-        font-weight: 100 900;
+        font-family: 'Oxanium Variable';
+        src: url('../../node_modules/@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2') format('woff2');
+        font-weight: 200 800;
       }
       html,
       body {
@@ -29,9 +28,9 @@
         gap: 72px;
         padding: 0 100px;
         box-sizing: border-box;
-        background: radial-gradient(circle at 17% 50%, #16374d 0, #0e2433 38%, #07111a 100%);
-        color: #e8edf1;
-        font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+        background: #f3f3f3;
+        color: #1f1f1f;
+        font-family: 'Oxanium Variable', ui-sans-serif, system-ui, sans-serif;
       }
       .radar {
         position: absolute;
@@ -44,7 +43,7 @@
         width: 240px;
         height: 240px;
         border-radius: 52px;
-        box-shadow: 0 18px 50px rgb(0 0 0 / 0.45), 0 0 0 10px rgb(242 169 59 / 0.12);
+        box-shadow: 0 18px 50px rgb(173 66 22 / 0.22), 0 0 0 10px rgb(255 127 80 / 0.16);
       }
       .text {
         position: relative;
@@ -52,8 +51,8 @@
       h1 {
         margin: 0;
         font-size: 124px;
-        font-weight: 600;
-        letter-spacing: -3px;
+        font-weight: 700;
+        letter-spacing: -2px;
         line-height: 1;
       }
       .tagline {
@@ -64,25 +63,25 @@
       }
       .tagline em {
         font-style: normal;
-        color: #f2a93b;
+        color: #ad4216;
       }
       .features {
         margin: 28px 0 0;
         font-size: 26px;
-        color: #a9b6c0;
+        color: #636363;
       }
     </style>
   </head>
   <body>
     <!-- Centred on the icon: 100px of padding + half of 240px -->
     <svg class="radar" width="1280" height="640" viewBox="0 0 1280 640" aria-hidden="true">
-      <g fill="none" stroke="#f2a93b">
-        <circle cx="220" cy="320" r="190" stroke-opacity="0.22" stroke-width="2" />
-        <circle cx="220" cy="320" r="280" stroke-opacity="0.14" stroke-width="2" />
-        <circle cx="220" cy="320" r="380" stroke-opacity="0.09" stroke-width="2" />
-        <circle cx="220" cy="320" r="490" stroke-opacity="0.05" stroke-width="2" />
+      <g fill="none" stroke="#e45920">
+        <circle cx="220" cy="320" r="190" stroke-opacity="0.4" stroke-width="2" />
+        <circle cx="220" cy="320" r="280" stroke-opacity="0.26" stroke-width="2" />
+        <circle cx="220" cy="320" r="380" stroke-opacity="0.16" stroke-width="2" />
+        <circle cx="220" cy="320" r="490" stroke-opacity="0.1" stroke-width="2" />
       </g>
-      <g fill="#f2a93b">
+      <g fill="#e45920">
         <circle cx="352" cy="183" r="7" />
         <circle cx="352" cy="183" r="16" fill-opacity="0.18" />
         <circle cx="38" cy="132" r="6" fill-opacity="0.7" />

@@ -1,4 +1,4 @@
-/* RADAR — the icon becomes the theme: petrol, circles, the lettering of an aircraft's instruments (B612, by Airbus) */
+/* RADAR — the app's first icon as a theme: petrol, circles, the lettering of an aircraft's instruments (B612, by Airbus) */
 @font-face { font-family: 'B612'; font-weight: 400; src: url('@fontsource/b612/files/b612-latin-400-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'B612'; font-weight: 700; src: url('@fontsource/b612/files/b612-latin-700-normal.woff2') format('woff2'); font-display: swap; }
 @scope ([data-theme='radar']) to (:scope :is([data-theme], .cv-page)) {

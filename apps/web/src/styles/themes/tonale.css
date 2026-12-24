@@ -1,4 +1,4 @@
-/* TONALE — Material as on today's Android: soft tonal fields and no lines, all tones worked out from the icon's petrol */
+/* TONALE — Material as on today's Android: soft tonal fields and no lines, all tones worked out from a petrol blue */
 @font-face { font-family: 'Roboto Flex Variable'; font-weight: 100 1000; font-stretch: 25% 151%; src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-wdth-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Roboto Flex Variable'; font-weight: 100 1000; font-stretch: 25% 151%; src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-ext-wdth-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+100-2FF, U+1E00-1E9F; }
 @scope ([data-theme='tonale']) to (:scope :is([data-theme], .cv-page)) {
