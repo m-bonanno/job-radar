@@ -263,6 +263,13 @@ export const unnarrowed = <F extends WorkFilters & { track: string; place: strin
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export const placeOf = (m: Match): string => placeName(m.location);
 
+/** How many choices of a filter are in sight before «Mostra tutto» */
+const FEW_CHOICES = 6;
+
+/** The choices of a filter in sight: the first ones and the one that is on; all of them when one alone would be left out */
+export const firstChoices = <T, O extends readonly [value: T, ...unknown[]]>(options: readonly O[], value: T): readonly O[] =>
+  (options.length <= FEW_CHOICES + 1 ? options : options.filter(([v], i) => i < FEW_CHOICES || v === value));
+
 export type Sort = ListSort;
 
 /** The filters a list starts with: the low scores and the doubtful postings hidden, nothing else */

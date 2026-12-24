@@ -247,7 +247,8 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   tab too. ViraUI draws every link: no colour or underline of ours.
 - **Switch, checkbox or toggle**: a `Switch` acts at once (Impostazioni, the bell); a choice that waits for «Salva»
   (Profilo) is a `Check` (`components/Check.tsx`: ViraUI's checkbox, named by its label alone, its explanation read after
-  it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others (the quick filters).
+  it); what narrows the list on screen is a `ToggleTextButton`, in a `ToggleGroup` with the others («Filtri», the quick
+  filters).
 - **Every page** has next to no styles of its own (#289): each part is a `Section` (a `Surface` with its `Title`; in
   the posting a `PostingPart` or a part of the `Accordion`; `Page` when it is the whole page, as the guide), what it says
   is `Words` or a `Hint` (no wider than 70 letters), what acts on it is at the end of its `Item`, fields that go
