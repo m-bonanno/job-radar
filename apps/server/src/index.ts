@@ -4,11 +4,13 @@ import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
 import { config, PACKAGE, SELF_UPDATE, VERSION } from './config.ts';
 import { desktopSaid } from './desktop.ts';
+import { onEngineReady } from './engine.ts';
 import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
 import { llmOrigin, llmServer, ollamaModels } from './llmServer.ts';
-import { pushActivity, refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning } from './pipeline.ts';
+import { startOwnAi } from './models.ts';
+import { pushActivity, refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning, wakeScorer } from './pipeline.ts';
 import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
@@ -40,6 +42,9 @@ if (PACKAGE === 'desktop') {
 
 // Profile files of older releases come into the database first (once)
 await importProfileFiles();
+// The desktop app's own AI: its address is known before anything asks for it
+onEngineReady(wakeScorer);
+await startOwnAi();
 const app = await buildApp();
 await app.listen({ host: config.host, port: config.port });
 log(`job-radar ${VERSION} listening on http://${config.host}:${config.port}`);

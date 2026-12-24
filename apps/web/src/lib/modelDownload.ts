@@ -47,7 +47,7 @@ export function downloadDone(before: ModelsState, now: ModelsState): string | nu
 
 /**
  * A model's label as two parts: the plain name, and the model's own name, shown muted (people choose by the first):
- * «Consigliato (Qwen3.5 9B)» → «Consigliato» + «Qwen3.5 9B»
+ * «Equilibrato (Qwen3.5 9B)» → «Equilibrato» + «Qwen3.5 9B»
  */
 export function modelName(label: string): { name: string; detail: string | null } {
   const m = /^(.+?)\s*\((.+)\)$/.exec(label);

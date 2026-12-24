@@ -319,6 +319,7 @@ describe('Ollama as the AI server', () => {
       // It answered before (the tests above): installed, now closed
       assert.deepEqual({ ...state, os: undefined }, {
         server: 'ollama', off: true, answered: true, os: undefined, models: [], current: null, comparer: null, download: null, freeGb: null,
+        ownAi: false,
       });
       assert.ok([null, 'windows', 'mac', 'linux'].includes(state.os));
       // The actions can't be done: they say why; «Annulla» has nothing to stop and shows the page as it is

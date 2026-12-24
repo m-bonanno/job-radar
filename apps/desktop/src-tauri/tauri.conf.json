@@ -43,6 +43,17 @@
     "license": "MIT",
     "licenseFile": "../../../LICENSE",
     "copyright": "Job Radar contributors, MIT licence",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libgomp1",
+          "libssl3"
+        ],
+        "recommends": [
+          "libvulkan1"
+        ]
+      }
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

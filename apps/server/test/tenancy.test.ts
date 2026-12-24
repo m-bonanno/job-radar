@@ -126,7 +126,7 @@ const OTHER_ROUTES: Record<string, string> = {
   'GET /api/settings': 'admins only', 'PUT /api/settings': 'admins only',
   'GET /api/companies/refresh': 'admins only', 'POST /api/companies/refresh': 'admins only',
   'GET /api/models': 'admins only', 'POST /api/models/download': 'admins only', 'POST /api/models/cancel': 'admins only',
-  'POST /api/models/select': 'admins only', 'POST /api/models/remove': 'admins only',
+  'POST /api/models/select': 'admins only', 'POST /api/models/remove': 'admins only', 'POST /api/models/own': 'admins only',
   'GET /api/telegram/chats': 'the channels and groups the household\'s bot was added to; private chats only one\'s own (visibleChats)',
   'GET /api/status': 'without Stato\'s technical parts for members (below)',
   'GET /api/notifications': 'each person\'s own rows: their profiles\', and the rows of none only for admins (audience in routes/notifications.ts)',

@@ -620,8 +620,8 @@ async function complete<T>(request: LlmRequest): Promise<T> {
       res = await fetch(ollama ? `${llmOrigin()}/api/chat` : `${config.llm.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...llmHeaders() },
-        // From now: the time spent waiting in the queue doesn't count
-        signal: AbortSignal.timeout(180_000),
+        // From now: the time spent waiting in the queue doesn't count. Without a graphics card a long answer takes minutes
+        signal: AbortSignal.timeout(600_000),
         // The cache mark is for the AI on the internet: the local server gets the request as before (Ollama's
         // request names its own fields)
         body: JSON.stringify(ollama ? ollamaRequest(request) : { ...request, cachePrefix: undefined }),

@@ -162,6 +162,7 @@ export interface ApiRoutes {
   'POST /api/models/cancel': { reply: ModelsState };
   'POST /api/models/select': { body: { id: string }; reply: ModelsState };
   'POST /api/models/remove': { body: { id: string }; reply: ModelsState };
+  'POST /api/models/own': { reply: ModelsState };
   /** Impostazioni → «Autobus»: the timetable in use, the feeds chosen and the last import */
   'GET /api/transit/feeds': { reply: TransitFeedsState };
   /**

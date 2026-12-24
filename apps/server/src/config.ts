@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { release } from 'node:os';
 import { resolve } from 'node:path';
 import type { AuthMode } from '../../../shared/types.ts';
 
@@ -68,8 +69,16 @@ export const SELF_UPDATE = PACKAGE === 'desktop' && env('JOB_RADAR_UPDATER') ===
  */
 const LOCAL_TOKEN = PACKAGE === 'desktop' ? env('JOB_RADAR_LOCAL_TOKEN') : undefined;
 
-/** The local AI when LLM_BASE_URL doesn't say: llama-server (the Docker install), or Ollama for the desktop app */
+/** The local AI when LLM_BASE_URL doesn't say: llama-server (the Docker install), or Ollama for a desktop app set up with it */
 const LLM_DEFAULT = PACKAGE === 'desktop' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:8080/v1';
+
+/**
+ * Job Radar's own AI (engine.ts), which the desktop app ships: the llama-server the one-file server finds beside itself
+ * (JOB_RADAR_AI, scripts/bundle-server.ts). Not with LLM_BASE_URL set (an AI server of one's own), and not on a Mac
+ * before macOS 13.3 (Darwin 22.4), where it doesn't open
+ */
+const engine = env('JOB_RADAR_AI');
+const oldMac = process.platform === 'darwin' && Number.parseFloat(release()) < 22.4;
 
 export const config = {
   host: env('HOST') ?? '127.0.0.1',
@@ -133,6 +142,7 @@ export const config = {
     apiKey: env('BRAVE_API_KEY'),
   },
   llm: {
+    engine: engine && !env('LLM_BASE_URL') && !oldMac && existsSync(engine) ? engine : undefined,
     baseUrl: (env('LLM_BASE_URL') ?? LLM_DEFAULT).replace(/\/$/, ''),
     model: env('LLM_MODEL') ?? 'local',
     // Sent as "Authorization: Bearer …" (llama-server --api-key, LM Studio, a token-protected server)

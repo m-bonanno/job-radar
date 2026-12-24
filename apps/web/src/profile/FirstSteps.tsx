@@ -105,7 +105,7 @@ export function FirstSteps(props: {
           <>
             <ModelSettings />
             <Hint>
-              Senza una scheda video l&apos;AI su questo computer è lenta: scegli «Leggero» tra gli altri modelli, oppure
+              Senza una scheda video l&apos;AI su questo computer è lenta: il modello che fa prima è «Leggero». Oppure
               usa un&apos;AI su internet per questo profilo, Claude o DeepSeek (a pagamento, con una chiave).{' '}
               <PageLink tab="profile" section="avanzate" go={go}>Usa un'AI su internet</PageLink>
             </Hint>
