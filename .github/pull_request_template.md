@@ -16,4 +16,5 @@ Closes #<!-- issue number -->
 - [ ] No new outbound request carrying user data; if a new service is called, `docs/privacy.md` says so
 - [ ] New dependencies: none, or explained below (they run on users' computers)
 - [ ] The docs page of what changed is updated (`docs/`); routes or migrations changed: `npm run docs` run
+- [ ] Nothing it made old is left: names and words searched for, the demo tried (`npm run build:site`), README and pictures
 - [ ] UI text in Italian and gender-neutral; code, comments and docs in English

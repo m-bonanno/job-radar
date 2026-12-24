@@ -11,7 +11,15 @@ import { bucket, filterMatches, listedWhole, placeOf, quickCounts, type Filters 
 export interface Recording { at: string; answers: Record<string, unknown> }
 
 interface Asked<K extends ApiRoute> { params: Record<string, string>; query: URLSearchParams; body: ApiBody<K> }
-type Routes = { [K in ApiRoute]?: (asked: Asked<K>) => ApiReply<K> };
+type Answer<K extends ApiRoute> = (asked: Asked<K>) => ApiReply<K>;
+/** What the pages read as it was recorded (record.ts has the same list) */
+type Recorded = `GET /api/${'auth' | 'settings' | 'models' | 'notifications' | 'companies/refresh' | 'transit/feeds' | 'place-reports' | 'household-ai'
+  | `profiles/:id/${'ai' | 'taste' | 'cv-doc' | 'photo' | 'has-from-cv'}`}`;
+/** What only the app on a computer can look up: «Nella demo questo non cambia» */
+type OnlyInApp = `GET /api/${'areas' | 'route' | 'transit/catalog' | 'telegram/chats' | 'users'}`;
+type Read = Extract<ApiRoute, `GET ${string}`>;
+/** A new route that reads something stops the types here, until it is given an answer or a place in the lists above */
+type Routes = { [K in ApiRoute]?: Answer<K> } & { [K in Exclude<Read, Recorded | OnlyInApp>]: Answer<K> };
 
 /** `status` 501: only here it can't be done, which the app says as a note and not as a failure (useAction.ts) */
 class Refused extends Error {

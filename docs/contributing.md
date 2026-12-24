@@ -14,8 +14,8 @@ npm run build:site    # the project's page and its demo, in apps/web/dist-site
 ```
 
 - The demo's scores and first letter are written by hand (`apps/server/demo/`). `LLM_MODEL=local npm run demo`
-  shows the pages as they are before the AI is installed. `scripts/screenshots.sh` takes the README's pictures and
-  the project's page's from it (`DEMO_PORT=4327` when another demo is on).
+  shows the pages as they are before the AI is installed. `scripts/screenshots.sh` takes the pictures of the README
+  and of the project's page from it (`DEMO_PORT=4327` when another demo is on).
 - A Docker install needs a rebuild after a change: `APP_VERSION=$(git describe --tags --abbrev=0) docker compose
   --profile llm up -d --build`.
 - Don't send Telegram messages or search the sources just to test: the alerts reach a real channel, and LinkedIn
@@ -46,8 +46,8 @@ The tests never open the real database, profiles or keys (`apps/server/test/setu
 
 ## Keeping the docs current
 
-A change updates its page in the same pull request. Keep it short: say once what neither the screen nor the code
-already says.
+A change updates its page in the same pull request, and whatever else it has made old: `git grep` the old name, words
+or number before opening it. Keep it short: say once what neither the screen nor the code already says.
 
 | Change | Update |
 |---|---|
@@ -61,8 +61,14 @@ already says.
 | Installing, `.env`, Docker, backups | [Install](install.md) |
 | The desktop app (`apps/desktop`, `scripts/build-desktop.ts`) | [Install](install.md#the-desktop-app), [Architecture](architecture.md) |
 | A module, a loop or a folder | [Architecture](architecture.md) |
+| Anything one can see | The demo on [the project's page](https://m-bonanno.github.io/job-radar/): `npm run build:site`, then try it there. A new route needs its answer in `apps/web/site/server.ts`, a new page's data in `apps/server/demo/` |
+| What «Da vedere», an open posting, the letter or an alert looks like | The pictures: `scripts/screenshots.sh` |
+| What the app does, needs or sends out | README.md, the project's page (`apps/web/site/Page.tsx`) |
 | The project's page (`apps/web/site`) | [Architecture](architecture.md#appswebsite) |
 | Timetables, routing, where the work is | [Transit](transit.md) |
+
+Outside the repository, the maintainer's to change: the description, the topics and the social preview on GitHub, their
+profile's README, the Telegram channel's picture, the project on LinkedIn.
 
 Before a release, `npm run averages:update` brings «La mia carriera» the last months' prices (Eurostat, no key).
 

@@ -1,11 +1,9 @@
-// node apps/server/demo/shot.ts <url> <out.png> <width,height> <selector> [clip|plain] [marks] [open]
+// node apps/server/demo/shot.ts <url> <out.png> <width,height> <selector> [clip|plain] [open]
 //
 // One screenshot for scripts/screenshots.sh, through Chrome's DevTools protocol (CHROME: its path): waits
 // until <selector> is on the page, then shoots the window or, with "clip", that element wherever it is (Chrome's own
 // --screenshot comes out blank once the page has scrolled); "plain" is the window at its own size, nothing added.
-// [marks]: selectors inside the element, separated by ";", that get the numbers 1, 2, 3… of the README's legend.
 // [open]: the words of a button pressed first, for a part of the page that is closed.
-// LOOK: the theme to open the app in (apps/web/src/lib/theme.ts); without it, the first one.
 // A new browser profile each time, next to <out.png> (a sandboxed Chrome may only write in some folders), deleted
 // after.
 
@@ -13,10 +11,10 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-const [url, out, size, selector, clip, marks = '', open = ''] = process.argv.slice(2);
+const [url, out, size, selector, clip, open = ''] = process.argv.slice(2);
 const [width, height] = (size ?? '').split(',').map(Number);
 if (!url || !out || !width || !height || !selector) {
-  console.error('Uso: node apps/server/demo/shot.ts <url> <file.png> <larghezza,altezza> <selettore> [clip|plain] [numeri] [da aprire]');
+  console.error('Uso: node apps/server/demo/shot.ts <url> <file.png> <larghezza,altezza> <selettore> [clip|plain] [da aprire]');
   process.exit(1);
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -83,10 +81,6 @@ try {
 
   // Twice the pixels: sharp once enlarged
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: clip === 'plain' ? 1 : 2, mobile: false });
-  if (process.env.LOOK) {
-    await send('Page.enable');
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('job-radar:look', '${process.env.LOOK}')` });
-  }
   await send('Page.navigate', { url });
   const sel = JSON.stringify(selector);
   let found = false;
@@ -106,32 +100,13 @@ try {
     await sleep(500);
   }
 
-  // The numbers, each on the left of its part's first line, in a blue the app doesn't have: not a part of it. A part right
-  // after other words moves a little to make room
-  await evaluate(`${JSON.stringify(marks.split(';').filter(Boolean))}.forEach((part, i) => {
-    const el = document.querySelector(${sel}).querySelector(part);
-    if (!el) throw new Error('nothing to number ' + (i + 1) + ': ' + part);
-    const before = el.previousElementSibling?.getBoundingClientRect();
-    if (before && before.bottom > el.getBoundingClientRect().top && before.right > el.getBoundingClientRect().left - 23) el.style.marginLeft = '26px';
-    const b = el.getBoundingClientRect();
-    const mark = document.body.appendChild(document.createElement('b'));
-    mark.textContent = i + 1;
-    mark.style.cssText = 'position: absolute; z-index: 99; width: 20px; height: 20px; border-radius: 50%; background: #0969da; '
-      + 'color: #fff; font: 700 12px/20px sans-serif; text-align: center; '
-      + 'left: ' + Math.max(b.left + scrollX - 23, 2) + 'px; top: ' + (b.top + scrollY + Math.min(b.height, 26) / 2 - 10) + 'px';
-  })`);
-
   const area = clip === 'clip'
     ? await evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
         const el = document.querySelector(${sel});
         const b = el.getBoundingClientRect();
-        // The first numbered part may be over the box (a folder's tab)
-        const top = Math.min(b.top, el.querySelector(${JSON.stringify(marks.split(';')[0] || '*')}).getBoundingClientRect().top);
-        // The numbers stick out on the left; above and below, less than the gap between two cards
-        const [padX, padY] = ${marks ? '[16, 8]' : '[1, 1]'};
         // The open posting scrolls in its pane (.reader): cut where that ends, the rest isn't drawn
-        const bottom = Math.min(b.bottom + padY, el.closest('.reader')?.getBoundingClientRect().bottom ?? Infinity);
-        return { x: b.left + scrollX - padX, y: top + scrollY - padY, width: b.width + 2 * padX, height: bottom - top + padY };
+        const bottom = Math.min(b.bottom + 1, el.closest('.reader')?.getBoundingClientRect().bottom ?? Infinity);
+        return { x: b.left + scrollX - 1, y: b.top + scrollY - 1, width: b.width + 2, height: bottom - b.top + 1 };
       })()`)
     : undefined;
   // A whole window gets a thin edge: its white top would melt into a white page
