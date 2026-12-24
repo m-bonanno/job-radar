@@ -136,20 +136,43 @@ async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>,
   return null;
 }
 
-/** An address typed by the user: as written, then with the job's town; null when not found */
-export async function geocodeManual(address: string, location: string | null): Promise<Coords | null> {
-  return geocodeWork(address, { location }, null, 'user');
+/** What the map calls the parts of an address: those that say the town, and those inside one */
+const TOWN_PARTS = ['postcode', 'city', 'town', 'village', 'municipality'];
+const DISTRICT_PARTS = ['hamlet', 'suburb', 'quarter', 'neighbourhood'];
+
+/** Whether an address says one of the places a hit is in, its street aside: «Via Milano 12» names no town, «Via Rho 3, Rho» does */
+function namesPlace(address: string, at: Record<string, string> = {}, parts: string[]): boolean {
+  const said = normalize(address).split(' ');
+  for (const word of normalize(at.road).split(' ')) if (said.includes(word)) said.splice(said.indexOf(word), 1);
+  const there = normalize(parts.map((part) => at[part] ?? '').join(' ')).split(' ');
+  return there.some((word) => word.length > 2 && said.includes(word));
 }
 
 /**
- * Where an interview is, when it isn't at the workplace (#377): its address as the person wrote it, asked to the map
- * once. First near the posting's town, which an invitation often leaves out: many towns have the same street
+ * An address typed by the user: near the job's town, which it may leave out, else in the town it names. Asked for a
+ * street alone, the map answers with the first of that name in Italy, or with something else («Via Garibaldi, Rho»: a
+ * metro line in Milan): only an answer in a place the question names is kept. Null when not found
  */
+export async function geocodeManual(address: string, row: Pick<WorkplaceRow, 'location'>, profile: Profile): Promise<Coords | null> {
+  const town = (row.location ?? '').split(/[,(·]/)[0]!.trim();
+  const near = row.location ? await placeCoordsMaybe(row.location, profile, 'user') : null;
+  let far: Coords | null = null;
+  for (const question of town ? [address, `${address}, ${town}`] : [address]) {
+    for (const hit of await nominatim(question, 10, undefined, 'user', true)) {
+      const at = coordsOf(hit);
+      const close = at && near && haversineKm(at, near) <= 25;
+      if (close && namesPlace(question, hit.address, [...TOWN_PARTS, ...DISTRICT_PARTS])) return at;
+      if (at && !close && namesPlace(question, hit.address, TOWN_PARTS)) far ??= at;
+    }
+  }
+  return far;
+}
+
+/** Where an interview is, when it isn't at the workplace (#377): its address as the person wrote it, asked to the map once */
 export async function interviewPoint(row: WorkplaceRow, profile: Profile, address: string): Promise<ResolvedWorkplace | null> {
   let at = storedInterview(row.job_id, profile.id)?.point ?? null;
   if (!at) {
-    const town = row.location ? await placeCoordsMaybe(row.location, profile, 'user') : null;
-    at = (town && await geocodeWork(address, row, town, 'user')) ?? await geocodeManual(address, row.location);
+    at = await geocodeManual(address, row, profile);
     if (at) setInterviewPoint(row.job_id, profile.id, address, at);
   }
   return at && { address, source: 'manual', approximate: false, ...at };

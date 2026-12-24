@@ -369,7 +369,7 @@ export function matchRoutes(app: FastifyInstance): void {
       } else {
         let coords;
         try {
-          coords = await geocodeManual(address, row.location);
+          coords = await geocodeManual(address, row, profile);
         } catch (err) {
           log('[workplace]', err instanceof Error ? err.message : err);
           return reply.code(502).send({ error: MAPS_DOWN });

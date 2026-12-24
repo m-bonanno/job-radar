@@ -8,14 +8,35 @@ import type { InterviewInput } from '../src/db.ts';
 process.env.TZ = 'Europe/Rome';
 const sent: { method: string; body: Record<string, unknown> }[] = [];
 let telegramDown = false;
-/** What was asked to the map, which places any address in Milan, but a street with no town far away */
+/** What was asked to the map, and the answers the real one gives: for a street alone, the first of that name in Italy */
 const mapped: string[] = [];
+const MAP: Record<string, [lat: number, lon: number, address: Record<string, string>][]> = {
+  'Rho  MI ': [[45.53, 9.05, { town: 'Rho' }]],
+  'Desenzano del Garda': [[45.47, 10.54, { town: 'Desenzano del Garda' }]],
+  'Ponte San Giovanni': [[43.09, 12.44, { suburb: 'Ponte San Giovanni', city: 'Perugia' }]],
+  'Forlì': [[44.22, 12.04, { city: 'Forlì' }]],
+  'Via dell\'Agenzia 3, Milano': [[45.46, 9.19, { road: 'Via dell\'Agenzia', city: 'Milano' }]],
+  'Via Settevalli 11, 06129': [[43.1, 12.37, { road: 'Via Settevalli', city: 'Perugia', postcode: '06129' }]],
+  'Via Garibaldi 5': [[45.58, 8.1, { road: 'Via Garibaldi', village: 'Ronco Biellese' }], [45.53, 9.33, { road: 'Via Giuseppe Garibaldi', town: 'Cernusco sul Naviglio' }]],
+  'Via Garibaldi 5, Rho': [[45.53, 9.04, { road: 'Via Giuseppe Garibaldi', town: 'Rho' }]],
+  // A metro line
+  'Via Garibaldi, Rho': [[45.49, 9.12, { road: 'Via Giampietrino', suburb: 'Bovisa', city: 'Milano', postcode: '20156' }]],
+  'Via Milano 12': [[44.82, 10.33, { road: 'Via Milano', city: 'Parma' }], [45.53, 9.05, { road: 'Via Milano', town: 'Rho' }]],
+  'Via Mazzini 7, San Donato': [[44.49, 11.37, { road: 'Via Giuseppe Mazzini', quarter: 'San Donato-San Vitale', city: 'Bologna' }]],
+  'Via Emilia 5, Reggio nell\'Emilia': [[44.7, 10.62, { road: 'Via Emilia all\'Angelo', city: 'Reggio Emilia' }]],
+  'Via Marconi 3, Desenzano': [[45.76, 9.8, { road: 'Via Guglielmo Marconi', village: 'Desenzano al Serio', town: 'Albino' }]],
+  'Via Marconi 3, Desenzano, Desenzano del Garda': [[45.47, 10.53, { road: 'Via Guglielmo Marconi', town: 'Desenzano del Garda' }]],
+  'Via Manzoni 5, Ponte San Giovanni': [[43.09, 12.45, { road: 'Via Alessandro Manzoni', suburb: 'Ponte San Giovanni', city: 'Perugia' }]],
+  'Via San Giovanni 3': [[45.53, 9.23, { road: 'Via San Giovanni', city: 'Sesto San Giovanni' }]],
+  'Via L. Da Vinci 3': [[42.35, 13.4, { road: 'Via Leonardo Da Vinci', city: 'L\'Aquila' }]],
+  'Via Roma 1, Forlì': [[44.19, 12.13, { road: 'Via Roma', town: 'Forlimpopoli', village: 'Selbagnone', county: 'Forlì-Cesena' }]],
+};
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   if (String(url).startsWith('https://nominatim.openstreetmap.org/')) {
     const q = new URL(String(url)).searchParams.get('q')!;
     mapped.push(q);
-    return new Response(JSON.stringify([{ lat: ['Via Garibaldi 5', 'Via Rhodense 5'].includes(q) ? '38.11' : '45.46', lon: '9.19', display_name: 'Milano', address: {} }]));
+    return new Response(JSON.stringify((MAP[q] ?? []).map(([lat, lon, address]) => ({ lat: String(lat), lon: String(lon), display_name: q, address }))));
   }
   const m = /^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)$/.exec(String(url));
   if (!m || telegramDown) throw new Error(`no network in tests: ${String(url)}`);
@@ -33,6 +54,7 @@ const { noteFollowUps } = await import('../src/notifications.ts');
 const { onButton, pressesToRun, runSchedules } = await import('../src/bot.ts');
 const { buttonRef } = await import('../src/refs.ts');
 const { interviewMessage } = await import('../src/interview.ts');
+const { geocodeManual } = await import('../src/workplace.ts');
 const { buildApp } = await import('../src/app.ts');
 const { callLink, callWords, googleCalendarUrl, interviewIcs } = await import('../../../shared/interview.ts');
 const { followUpDue } = await import('../../../shared/rules.ts');
@@ -547,9 +569,10 @@ describe('«Colloquio fissato» on Telegram asks when', () => {
     assert.deepEqual(appOf(job, 'sara'), waiting);
     db.setAppStage(job, 'sara', 'offer');
     assert.match(await fixedOn(job, 'sara', later), /andata avanti nel frattempo/);
+    assert.match(await press(`jr:l:${buttonRef(job, 'sara')}`, later), /andata avanti nel frattempo/, 'no reminder promised that will not come');
     assert.deepEqual([appOf(job, 'sara').stage, texts().length], ['offer', 0]);
     db.setUserState(job, 'sara', 'saved');
-    for (const button of ['r', 'c', 'x', 'o', 'w']) {
+    for (const button of ['r', 'c', 'x', 'o', 'w', 'l']) {
       assert.equal(await press(`jr:${button}:${buttonRef(job, 'sara')}`, later), 'Questo annuncio non è più tra le candidature', button);
       assert.deepEqual([db.getMatch(job, 'sara')!.userState, texts().length], ['saved', 0], button);
     }
@@ -728,15 +751,26 @@ describe('an interview somewhere else', () => {
     // Another day keeps the point, another address doesn't
     saveNextInterview(job, 'rita', next({ where, at: '2026-12-10T09:00:00.000Z' }), WRITTEN);
     assert.ok(db.storedInterview(job, 'rita')?.point);
-    // Without its town, near the posting's: Rhodense isn't Rho
-    for (const street of ['Via Garibaldi 5', 'Via Rhodense 5']) {
-      saveNextInterview(job, 'rita', next({ where: street }), WRITTEN);
-      assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
-      assert.equal(((await call('GET', url)).json() as RouteResult).workplace?.lat, 45.46);
-      assert.equal(mapped.at(-1), `${street}, Rho`);
-    }
+    saveNextInterview(job, 'rita', next({ where: 'Via Garibaldi, Rho' }), WRITTEN);
+    assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
+    const lost = (await call('GET', url)).json() as RouteResult;
+    assert.equal(lost.workplace, null);
+    assert.match(lost.outboundNote!, /Non trovo «Via Garibaldi, Rho» sulla mappa/);
     const tables = (db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
     for (const t of tables.filter((name) => name !== 'matches')) assert.ok(!JSON.stringify(db.db.prepare(`SELECT * FROM ${t}`).all()).includes('Agenzia'), t);
+  });
+});
+
+describe('an address typed by hand, on the map', () => {
+  it('is in the town it names, else in the posting\'s: never the first street of that name, nor something else', async () => {
+    const p = profile('sara');
+    for (const [address, location, lat] of [
+      ['Via Garibaldi 5', 'Rho (MI)', 45.53], ['Via Garibaldi 5', null, undefined], ['Via Garibaldi, Rho', 'Rho (MI)', undefined],
+      ['Via Milano 12', null, undefined], ['Via San Giovanni 3', null, undefined], ['Via L. Da Vinci 3', null, undefined],
+      ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Via Roma 1', 'Forlì', undefined],
+      ['Via Emilia 5, Reggio nell\'Emilia', 'Rho (MI)', 44.7], ['Via Settevalli 11, 06129', 'Rho (MI)', 43.1],
+      ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Manzoni 5', 'Ponte San Giovanni', 43.09],
+    ] as const) assert.equal((await geocodeManual(address, { location }, p))?.lat, lat, `${address} · ${location}`);
   });
 });
 
