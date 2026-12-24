@@ -7,7 +7,8 @@ are in Italian.
 
 1. **Open an issue** from a template, or say in a comment that you take one: those without an assignee are free.
    For anything bigger than a small fix, agree on it there before you write code.
-2. **Work on a branch of your fork**, named after the issue: `12-status-count`.
+2. **Work on a branch of your fork**, named as [Conventional Branch](https://conventionalbranch.org) says, with the issue:
+   `feat/12-status-count`, `fix/…`, or `chore/…` for docs, refactors, tests and tools.
 3. **Open a pull request** with `Closes #12`. Its title follows [Conventional
    Commits](https://www.conventionalcommits.org) in lower case (`fix: the status icon shows the right count`), because it
    becomes the commit and a line of the release notes.
