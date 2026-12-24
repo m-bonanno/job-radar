@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import type { Plugin } from 'vite';
+import site from '../vite.site.config.ts';
 
 // The rules of the stylesheets that keep the pages alike (#161), read as text in the page's order: one role per colour
 // (tokens.css: amber is what needs you, black (white in the dark) what is selected, red only «Sospetto» and errors) and
@@ -139,6 +141,13 @@ describe('ViraUI beside the app\'s CSS (#289)', () => {
     assert.match(index, /@layer viraui\.preflight, viraui\.app, viraui\.components, viraui\.overrides, themes;/);
     const sheets = readdirSync(new URL('../src/styles/', import.meta.url)).filter((file) => file.endsWith('.css') && !['index.css', 'viraui-theme.css'].includes(file));
     for (const file of sheets) assert.ok(index.includes(`@import './${file}' layer(viraui.app);`), file);
+  });
+
+  it('is said by each page of the site before its stylesheets, split in files that load in any order', () => {
+    const plugin = (site.plugins as Plugin[]).find((p) => p.name === 'layer-order');
+    assert.deepEqual((plugin?.transformIndexHtml as () => unknown)(), [{
+      tag: 'style', injectTo: 'head-prepend', children: '@layer viraui.preflight, viraui.app, viraui.components, viraui.overrides, themes;',
+    }]);
   });
 
   it('changes shape by the size of the letters, like ViraUI\'s own: no width or height in pixels (#322)', () => {
