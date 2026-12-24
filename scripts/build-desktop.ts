@@ -62,13 +62,16 @@ const node = join(TAURI, `${sidecar}-${target}${windows ? '.exe' : ''}`);
 copyFileSync(process.execPath, node);
 if (!windows) chmodSync(node, 0o755);
 
+// Emptied first: CI keeps target/ between builds, and an older version's installers would go out with the new ones
+const bundles = join(TAURI, 'target', process.argv.includes('--debug') ? 'debug' : 'release', 'bundle');
+rmSync(bundles, { recursive: true, force: true });
+
 // The version comes from the release; the rest from tauri.conf.json
 const signed = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY);
 console.log(signed ? 'Signed for «Aggiorna ora»' : 'Not signed: no TAURI_SIGNING_PRIVATE_KEY, so no packages for «Aggiorna ora»');
 const settings = { version, ...(signed && { bundle: { createUpdaterArtifacts: true } }) };
 run(process.execPath, [cli, 'build', '--config', JSON.stringify(settings), ...process.argv.slice(2)], DESKTOP);
 
-const bundles = join(TAURI, 'target', process.argv.includes('--debug') ? 'debug' : 'release', 'bundle');
 if (existsSync(bundles)) {
   for (const kind of readdirSync(bundles)) {
     for (const file of readdirSync(join(bundles, kind))) {
