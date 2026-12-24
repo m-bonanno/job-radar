@@ -58,7 +58,8 @@ Per-source details and what each one receives: `docs/sources.md` and `docs/priva
 
 ## Commits and releases
 
-- Conventional Commits enforced by commitlint (husky `commit-msg` hook): types feat, fix, hotfix, refactor, test, chore, docs, style, perf, ci, build, release, revert; **subject all lower case**; header ≤ 100 chars. End messages with the Co-Authored-By line.
+- [Conventional Commits](https://www.conventionalcommits.org) enforced by commitlint (husky `commit-msg` hook): types feat, fix, hotfix, refactor, test, chore, docs, style, perf, ci, build, release, revert; **subject all lower case**; header ≤ 100 chars. End messages with the Co-Authored-By line.
+- Branches follow [Conventional Branch](https://conventionalbranch.org), also for trials: `feat/12-status-count`, `fix/…`, `hotfix/…`, and `chore/…` for everything else (docs, refactors, tests, CI): it has no other types.
 - Avoid `!` / `BREAKING CHANGE` unless really intended: it bumps the major version.
 - Every push to `main` runs the checks of `.github/workflows/release.yml`; a release is made only by hand (#143): Actions → Release → «Run workflow» on `main` (or `gh workflow run release.yml --ref main`, only when the owner asks). semantic-release then tags `vX.Y.Z` and creates a draft GitHub release from every commit since the last one (feat → minor, fix → patch); the same run publishes the Docker image, attaches the desktop installers and then publishes the release (`desktop.yml`). `package.json` versions are not bumped; the app reads the latest git tag (`git fetch --tags` after a release, then restart).
 - Every issue and pull request has an assignee from the moment it is created or taken (`--assignee m-bonanno` for work done by Claude, agents included; `gh pr edit` fails on this repo, use `gh api -X POST repos/m-bonanno/job-radar/issues/<n>/assignees -f 'assignees[]=m-bonanno'`), and a pull request carries its issue's labels.
