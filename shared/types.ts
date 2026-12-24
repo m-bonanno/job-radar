@@ -624,6 +624,8 @@ export interface MatchList {
 
 /** The archive's lists: hidden by the user, marked as expired, older than INBOX_DAYS days, discarded by the filters */
 export type ArchiveBucket = 'hidden' | 'expired' | 'old' | 'filtered';
+/** Every list a posting can be in */
+export type Bucket = 'inbox' | 'saved' | 'applied' | ArchiveBucket;
 
 /** The lists' orders (SORT_LABEL in rules.ts); 'stars': your own stars of «Ti piace?», the most first */
 export type ListSort = 'score' | 'recent' | 'pay' | 'near' | 'stars';

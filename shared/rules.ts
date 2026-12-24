@@ -1,7 +1,7 @@
 // Thresholds and helpers shared by the server (filters, Telegram) and the web UI (labels, colours)
 
 import type {
-  AppStage, Application, ArchiveBucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, Language, ListSort, Match,
+  AppStage, Application, ArchiveBucket, Bucket, Commute, FilterKind, FilterResult, HomePrecision, JobFacts, Language, ListSort, Match,
   PostingLanguage, QuickFilter, RatingReason, Shift, TransitDay,
 } from './types.ts';
 import { ALBO_AGENCIES } from './agencies.ts';
@@ -66,6 +66,8 @@ export const UI_PASSWORD_MIN = 10;
 export const inboxCutoff = (now: number): string => new Date(now - INBOX_DAYS * 86_400_000).toISOString();
 /** The archive's lists, paged by the server */
 export const ARCHIVE_BUCKETS: readonly ArchiveBucket[] = ['hidden', 'expired', 'old', 'filtered'];
+/** Every list, in the order the header's search shows them */
+export const BUCKETS: readonly Bucket[] = ['inbox', 'saved', 'applied', ...ARCHIVE_BUCKETS];
 
 /** Town or district of a job: the first part of its location ("Rho, Lombardia, Italia" -> "Rho") */
 export function placeName(location: string | null): string {
@@ -84,11 +86,28 @@ export function cleanPlace(location: string | null | undefined): string | null {
   return parts.join(' · ') || null;
 }
 
-/** What the search box of the job list looks in, lower case */
-export function searchText(m: {
+/** Written with or without its accent, as people type it */
+const ACCENTED: Record<string, string> = { a: '[aàá]', e: '[eèé]', i: '[iìí]', o: '[oòó]', u: '[uùú]' };
+
+/**
+ * The header's search for the words typed, all of them in any order: 2 when the title, who publishes, who hires and the
+ * place have them, 1 when it takes the posting's text too, 0 when some is nowhere. A long word goes without its last
+ * vowel («magazzino» finds «Magazziniere», «impiegata» «Impiegato/a»); in the text only from the start of a word, or
+ * «Rho» would find «through»
+ */
+export function searcher(typed: string): (m: {
   title: string; company: string | null; employer: string | null; employerAbout: string | null; location: string | null;
-}): string {
-  return `${m.title} ${m.company ?? ''} ${m.employer ?? ''} ${m.employerAbout ?? ''} ${m.location ?? ''}`.toLowerCase();
+}, text?: string | null) => 0 | 1 | 2 {
+  const words = plain(typed).split(' ').filter(Boolean).map((w) => {
+    const root = w.length >= 6 ? w.replace(/[aeiou]$/, '') : w;
+    return { root, inText: new RegExp(`(?<![\\p{L}\\p{N}])${root.replace(/[aeiou]/g, (v) => ACCENTED[v]!)}`, 'iu') };
+  });
+  return (m, text) => {
+    const head = plain([m.title, m.company, m.employer, m.employerAbout, m.location].join(' '));
+    const missing = words.filter((w) => !head.includes(w.root));
+    if (missing.length === 0) return words.length > 0 ? 2 : 0;
+    return text && missing.every((w) => w.inText.test(text)) ? 1 : 0;
+  };
 }
 
 // ---- the quick filters ------------------------------------------------------------------------

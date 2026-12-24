@@ -1,6 +1,6 @@
 import type { ApiBody, ApiError, ApiReply, ApiRequest, ApiRoute } from '../../../shared/api.ts';
 import type {
-  ArchiveBucket, Career, CompanyRefreshScope, CvDoc, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
+  Bucket, Career, CompanyRefreshScope, CvDoc, DesktopFolder, LetterStyle, ListSort, Match, PlaceReportInput, Profile, QuickFilter, SettingsUpdate, SourceId,
   TasteSummary, TransitDay, UserState,
 } from '../../../shared/types.ts';
 import type { CloudProvider, ProfileAiChoice } from '../../../shared/cloudAi.ts';
@@ -110,9 +110,9 @@ export const api = {
     call('PUT /api/matches/:profileId/:jobId/letter', { params: job(m), body }),
   /** Saved jobs, applications and "Da vedere", whole */
   matches: (profile: string) => call('GET /api/matches', { query: { profile } }),
-  /** One page of an archive list with the list's filters (limit 0: only how many there are) */
+  /** One page of an archive list with the list's filters, or of a search in any list (limit 0: only how many there are) */
   archive: (profile: string, { query, quick, ...q }: {
-    bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number; query: string;
+    bucket: Bucket; sort: ListSort; track: string; place: string; maxKm: number; query: string;
     mode: string; country: string; lang: string; quick: readonly QuickFilter[]; offset: number; limit: number;
   }) => call('GET /api/matches/archive', { query: { profile, ...q, q: query, quick: quick.join(',') } }),
   /** One match with the full description */

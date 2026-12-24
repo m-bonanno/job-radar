@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Button, Dialog, IconButton, ScrollArea, SROnly, Stack, Surface, Text, Textfield } from '@viraui/react';
-import { cleanPlace, displayTitle } from '../../../../shared/rules.ts';
-import type { Match } from '../api.ts';
+import { cleanPlace, displayTitle, searcher } from '../../../../shared/rules.ts';
 import { useSearch } from '../hooks/useSearch.ts';
 import { cardCompany } from '../lib/matches.ts';
 import { postingHash } from '../lib/nav.ts';
@@ -11,6 +10,7 @@ import { Icon, ICON } from './Icon.tsx';
 import { inPage } from './SectionNav.tsx';
 
 const NAME = 'Cerca negli annunci';
+const DOWN = 'La ricerca non risponde.';
 /** What is over the page: another window, a question; not what opens beside a word or a button, on one of its sides */
 const OVER = '[role=dialog]:not([data-side])';
 /** The count is read out once the typing and the answers have settled */
@@ -18,27 +18,27 @@ const SAY_MS = 500;
 
 /**
  * What the header's search found (#336), a list after the other: each posting a link to where it is, so that the browser's
- * own keys and menus work on it. `ready`: the page has its lists
+ * own keys and menus work on it
  */
-export function SearchResults({ words, found, ready, onOpen }: {
+export function SearchResults({ words, found, onOpen }: {
   words: string;
   found: ReturnType<typeof useSearch>;
-  ready: boolean;
   onOpen: (hash: string) => void;
 }) {
-  const waiting = !ready || found.waiting;
+  const { waiting } = found;
+  const rank = useMemo(() => searcher(found.foundFor), [found.foundFor]);
   const nothing = words !== '' && !waiting && !found.failed && found.total === 0;
   const [said, setSaid] = useState('');
   useEffect(() => {
     setSaid('');
     if (!words || waiting) return;
-    const t = setTimeout(() => setSaid(found.total === 1 ? '1 annuncio trovato' : `${found.total} annunci trovati`), SAY_MS);
+    const t = setTimeout(() => setSaid(found.failed ? DOWN : found.total === 1 ? '1 annuncio trovato' : `${found.total} annunci trovati`), SAY_MS);
     return () => clearTimeout(t);
-  }, [words, waiting, found.total]);
+  }, [words, waiting, found.failed, found.total]);
   return (
     <Stack rowGap="l" hPadding="xs" vPadding="m">
       <SROnly role="status">{said}</SROnly>
-      {!words && <Text tone="muted" hPadding="s">Cerca in Da vedere, Salvati, Candidature e Archivio.</Text>}
+      {!words && <Text tone="muted" hPadding="s">Cerca in Da vedere, Salvati, Candidature e Archivio, anche nel testo degli annunci.</Text>}
       {nothing && <Text tone="muted" hPadding="s">Nessun annuncio con «{words}».</Text>}
       {found.groups.map((g) => (
         <Stack key={g.id} rowGap="s" render={<section aria-labelledby={`found-${g.id}`} />}>
@@ -60,7 +60,7 @@ export function SearchResults({ words, found, ready, onOpen }: {
                   )}>
                     <Text weight="semibold">{displayTitle(m.title)}</Text>
                     {/* A line never starts with the dot */}
-                    <Text size="s" tone="muted">{[who, via, cleanPlace(m.location)].filter(Boolean).join('\u00a0· ')}</Text>
+                    <Text size="s" tone="muted">{[who, via, cleanPlace(m.location), rank(m) === 0 && 'trovato nel testo'].filter(Boolean).join('\u00a0· ')}</Text>
                   </Stack>
                 </li>
               );
@@ -74,7 +74,7 @@ export function SearchResults({ words, found, ready, onOpen }: {
       {words && waiting && <Text tone="muted" hPadding="s">Cerco…</Text>}
       {words && found.failed && (
         <Stack direction="row" vAlign="center" columnGap="m" hPadding="s" wrap>
-          <Text>L'archivio non risponde.</Text>
+          <Text>{DOWN}</Text>
           <Button size="s" variant="secondary" onClick={found.retry}>Riprova</Button>
         </Stack>
       )}
@@ -83,12 +83,10 @@ export function SearchResults({ words, found, ready, onOpen }: {
 }
 
 /** What the window holds: gone with it, so the words are forgotten */
-function SearchPanel({ profileId, matches, ready, now, onOpen }: {
-  profileId: string; matches: readonly Match[]; ready: boolean; now: number; onOpen: (hash: string) => void;
-}) {
+function SearchPanel({ profileId, onOpen }: { profileId: string; onOpen: (hash: string) => void }) {
   const [typed, setTyped] = useState('');
   const words = searchWords(typed);
-  const found = useSearch(profileId, matches, words, now);
+  const found = useSearch(profileId, words);
   const box = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // The arrows go from the field to the results and back
@@ -106,12 +104,12 @@ function SearchPanel({ profileId, matches, ready, now, onOpen }: {
       <Stack direction="row" vAlign="center" columnGap="s">
         {/* Not type="search": there the first Esc empties the field in some browsers, instead of closing */}
         <Textfield ref={field} inputMode="search" enterKeyHint="search" autoComplete="off" autoFocus fullWidth startAddon={<Icon d={ICON.search} />}
-          aria-label={NAME} placeholder="Titolo, azienda, luogo…" value={typed} onValueChange={setTyped} />
+          aria-label={NAME} placeholder="Una parola, un'azienda, un luogo…" value={typed} onValueChange={setTyped} />
         <Dialog.Close render={<IconButton variant="flat" icon={<Icon d={ICON.x} />} aria-label="Chiudi la ricerca" />} />
       </Stack>
       {/* One height whatever is found: the field would move while typing */}
       <ScrollArea style={{ blockSize: '60dvh' }}>
-        <SearchResults words={words} found={found} ready={ready} onOpen={onOpen} />
+        <SearchResults words={words} found={found} onOpen={onOpen} />
       </ScrollArea>
     </Stack>
   );

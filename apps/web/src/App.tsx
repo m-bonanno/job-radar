@@ -388,7 +388,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
         <Stack direction="row" vAlign="center" columnGap="xs" minWidth="0" className="tools">
           {/* A newer Job Radar is out, for whoever manages it, with or without a profile (#261) */}
           {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
-          {profile && <SearchBox profileId={profile.id} matches={matches} ready={matchesFor === profile.id} now={now} onOpen={openFound} />}
+          {profile && <SearchBox profileId={profile.id} onOpen={openFound} />}
           {namesProfile && <ProfileMenu profiles={profiles!} profileId={profileId} onPick={setProfileId} onNew={inDemo() ? undefined : newProfile} />}
           {!SHOT.static && (
             <StatusButton activity={activity} live={live} setup={setup} trouble={trouble} status={status} now={now} open={manage ? {

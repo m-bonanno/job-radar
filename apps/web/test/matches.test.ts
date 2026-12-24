@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   applicationTag, arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenOf,
-  hiddenWords, inboxCount, isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts,
+  hiddenToggles, hiddenWords, inboxCount, isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts,
   travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
 import { keyOf, mergeList, reuse, upsert } from '../src/lib/lists.ts';
@@ -53,6 +53,25 @@ describe('filterMatches', () => {
     assert.equal(shown({ minScore: 0 }), 1 + r.hiddenByScore);
     assert.equal(shown({ hideFluff: false }), 1 + r.hiddenFluff);
     assert.equal(shown(revealed({ minScore: 50, hideFluff: true }, r)), 1 + hiddenOf(r));
+  });
+
+  it('hides again from the same button, with the number it showed; the title\'s and the button\'s make the list', () => {
+    const list = [
+      match({ jobId: 'good' }), match({ jobId: 'fair', score: 60 }), match({ jobId: 'low', score: 30 }), match({ jobId: 'lower', score: 10 }),
+      match({ jobId: 'doubtful', trust: 20 }), match({ jobId: 'both', score: 30, trust: 20 }),
+    ];
+    const toggles = (f: Parameters<typeof filters>[0], floor = 50) => hiddenToggles(list, filters(f), floor);
+    const { low, fluff } = toggles({});
+    assert.deepEqual([low, fluff], [{ n: 2, shown: false }, { n: 1, shown: false }]);
+    assert.deepEqual(toggles({ minScore: 0 }).low, { n: 2, shown: true });
+    assert.equal(filterMatches(list, filters({ minScore: 0 })).list.length, inboxCount(list, false) + low.n);
+    assert.deepEqual(toggles({ hideFluff: false }).fluff, { n: 1, shown: true });
+    // With the other ones shown, also those that are both: what the press takes away
+    const all = toggles({ minScore: 0, hideFluff: false });
+    assert.deepEqual([all.low.n, all.fluff.n], [3, 2]);
+    // Back to the minimum chosen before (the one under it goes too), or to the usual one from a lower one
+    assert.deepEqual([toggles({ minScore: 70 }, 70).low, toggles({ minScore: 0 }, 70).low], [{ n: 3, shown: false }, { n: 3, shown: true }]);
+    assert.deepEqual(toggles({ minScore: 20 }).low, { n: 2, shown: true });
   });
 
   it('«Mostrali» takes off only the filter that hides something (#310)', () => {

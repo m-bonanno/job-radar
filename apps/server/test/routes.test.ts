@@ -78,7 +78,7 @@ describe('the API', () => {
     assert.equal((await call('GET', '/api/matches/archive?profile=nobody&bucket=old')).statusCode, 404);
   });
 
-  it('searches the archive of the profile asked for alone, by title, company and place, never by the text (#336)', async () => {
+  it('searches the lists of the profile asked for alone, by title, company, place and text (#336)', async () => {
     const [one, two] = await Promise.all(['Uno', 'Due'].map(async (name) =>
       (await call('POST', '/api/profiles', { name: `Prova ${name}`, town: 'Rho', queries: ['magazziniere'] })).json<Profile>().id)) as [string, string];
     for (const [id, owner] of [['uno', one], ['due', two]] as const) {
@@ -90,7 +90,8 @@ describe('the API', () => {
     const found = async (q: string) => (await call('GET', `/api/matches/archive?profile=${one}&bucket=filtered&q=${q}&limit=8`)).json<ArchivePage>();
     const page = await found('magazziniere');
     assert.deepEqual([page.total, ...page.matches.map((m) => m.jobId)], [1, 'freehire:uno']);
-    assert.equal((await found('muletto')).total, 0);
+    assert.deepEqual((await found('muletto')).matches.map((m) => m.jobId), ['freehire:uno']);
+    assert.equal((await found('excel')).total, 0);
     for (const id of [one, two]) await call('DELETE', `/api/profiles/${id}`);
   });
 

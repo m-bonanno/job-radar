@@ -5,13 +5,11 @@ import {
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
 import { payRank, underMinNet } from '../../../../shared/pay.ts';
-import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
+import type { Activity, Bucket, ListSort, Match, Profile, QuickFilter } from '../api.ts';
 import { DEFAULT_MIN_SCORE } from './constants.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
 import { clipWords, clock, plural, timeAgo } from './format.ts';
 import { listLabel, type JobList } from './nav.ts';
-
-export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
 /**
  * What the default filters hide in «Da vedere», in words for its empty state (#248): «12 hanno un punteggio più
@@ -426,6 +424,17 @@ export const revealed = <F extends { minScore: number; hideFluff: boolean }>(f: 
   minScore: h.hiddenByScore + h.hiddenBoth > 0 ? 0 : f.minScore,
   hideFluff: f.hideFluff && h.hiddenFluff + h.hiddenBoth === 0,
 });
+
+/**
+ * The two buttons under the title of «Da vedere»: how many postings each shows, or, once it has (`shown`), hides again.
+ * `floor`: the minimum score to go back to. The same number both ways, also with some of them opened in this visit
+ */
+export function hiddenToggles(matches: Match[], f: Filters, floor: number): Record<'low' | 'fluff', { n: number; shown: boolean }> {
+  return {
+    low: { n: filterMatches(matches, { ...f, minScore: floor }).hiddenByScore, shown: f.minScore < floor },
+    fluff: { n: filterMatches(matches, { ...f, hideFluff: true }).hiddenFluff, shown: !f.hideFluff },
+  };
+}
 
 /**
  * How many jobs of the list each quick filter keeps, with the ones already on, but not the one it would turn off
