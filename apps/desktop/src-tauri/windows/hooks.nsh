@@ -13,4 +13,6 @@
 ; the new names: the old Node goes here, after the new one is in place.
 !macro NSIS_HOOK_POSTINSTALL
   Delete "$INSTDIR\node.exe"
+  ; Windows keeps a program's icon in memory: SHCNE_ASSOCCHANGED makes it read the new one, or the desktop shows the old
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x1000, p 0, p 0)'
 !macroend

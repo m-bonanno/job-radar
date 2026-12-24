@@ -97,7 +97,7 @@ const WINDOW: &str = "main";
 const STARTING: &str = "starting";
 const STARTING_SIZE: (f64, f64) = (360.0, 220.0);
 /// Its page's own background (splash/index.html): on Windows the window is there a second before the page, white otherwise
-const STARTING_COLOR: Color = Color(0x0e, 0x24, 0x33, 0xff);
+const STARTING_COLOR: Color = Color(0x11, 0x11, 0x11, 0xff);
 /// Its size the first time it opens, and the smallest it gets (the page fits a phone's screen too)
 const WINDOW_SIZE: (f64, f64) = (1200.0, 800.0);
 const WINDOW_MIN: (f64, f64) = (380.0, 480.0);
