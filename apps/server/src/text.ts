@@ -31,7 +31,7 @@ export const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/
 export const townOf = (location: string | null | undefined): string => normalize((location ?? '').split(/[,(·]/)[0] ?? '');
 
 /** Place names that are everyday words in a posting too ("in centro", "zona stazione"): never taken for the place */
-const COMMON_PLACE_WORDS = new Set([
+export const COMMON_PLACE_WORDS = new Set([
   'centro', 'centro storico', 'stazione', 'porta', 'borgo', 'villa', 'colle', 'monte', 'piano', 'ponte', 'pila', 'olmo',
   'casa', 'chiesa', 'castello', 'mercato', 'fiera', 'periferia', 'collina', 'lago', 'mare', 'campagna', 'zona industriale',
 ]);

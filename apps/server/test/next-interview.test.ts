@@ -86,6 +86,31 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
     [45.46, 9.18, { road: 'Via Torino', suburb: 'Municipio 1', city: 'Milano', county: 'Milano' }],
   ],
   'Via delle Baleniere 5, Ostia': [[41.74, 12.28, { road: 'Via delle Baleniere', town: 'Lido di Ostia', city: 'Roma', county: 'Roma' }]],
+  // Other towns with a word of the one typed, or of the job's; and a quarter that every town has
+  'Via Roma 5, Vittoria': [
+    [44.9, 10.6, { road: 'Via Roma', village: 'Santa Vittoria', town: 'Gualtieri', county: 'Reggio Emilia' }],
+    [36.95, 14.53, { road: 'Via Roma', town: 'Vittoria', county: 'Ragusa' }],
+  ],
+  'Piazza Dante 1, San Leo': [[43.9, 12.34, { road: 'Piazza Dante Alighieri', village: 'San Leo', county: 'Rimini' }, 'Municipio di San Leo']],
+  'Piazza Dante 1, S. Leo': [[43.9, 12.34, { road: 'Piazza Dante Alighieri', village: 'San Leo', county: 'Rimini' }, 'Municipio di San Leo']],
+  'Via Roma 5, Padova': [
+    [45.33, 11.64, { road: 'Via Roma', village: 'Vo', county: 'Padova' }],
+    [45.41, 11.88, { road: 'Via Roma', city: 'Padova', county: 'Padova' }],
+  ],
+  'Borgo Vercelli': [[45.36, 8.47, { village: 'Borgo Vercelli' }]],
+  'Via Roma 5, Borgo Vercelli': [[45.35, 8.05, { road: 'Via Roma', village: 'Borgo d\'Ale', county: 'Vercelli' }]],
+  'Nocera Superiore': [[40.74, 14.67, { town: 'Nocera Superiore' }]],
+  'Via Garibaldi 5, Nocera': [
+    [40.743, 14.64, { road: 'Via Giuseppe Garibaldi', quarter: 'Sant\'Anna', town: 'Nocera Inferiore', county: 'Salerno' }],
+    [40.749, 14.677, { road: 'Via Giuseppe Garibaldi', village: 'Materdomini', town: 'Nocera Superiore', county: 'Salerno' }],
+  ],
+  'San Donato Milanese': [[45.42, 9.27, { town: 'San Donato Milanese' }]],
+  'Via San Giuliano 5, San Donato Milanese': [
+    [45.407, 9.286, { road: 'Via Risorgimento', village: 'Civesio', town: 'San Giuliano Milanese', county: 'Milano' }],
+    [45.408, 9.27, { road: 'Via Emilia', village: 'Triulzo', town: 'San Donato Milanese', county: 'Milano' }],
+  ],
+  'Treviso': [[45.81, 12.21, { city: 'Treviso' }]],
+  'Via Roma 5, Treviso centro': [[45.78, 12.05, { road: 'Via Roma', quarter: 'Centro', suburb: 'Guarda', city: 'Montebelluna', county: 'Treviso' }]],
   // A province: its point is 6, 31 or 34 km from the chief town
   'Lodi': [[45.26, 9.49, { county: 'Lodi' }]],
   'Brescia': [[45.78, 10.43, { county: 'Brescia' }]],
@@ -908,7 +933,7 @@ describe('an address typed by hand, on the map', () => {
       ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Marconi 3, Desenzano', 'Rho (MI)', undefined],
       ['Via Orazio 10, Napoli', 'Napoli', 40.82], ['Via Orazio 10', 'Napoli', 40.82], ['Via dell\'Industria snc', 'Perugia', 43.09],
       ['Via dell\'Industria snc, Perugia', 'Perugia', 43.09], ['Via Garibaldi 5, Massa', 'Rho (MI)', undefined],
-      ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Torino 40, Milano', 'Milano', 45.46], ['Via Popilia 30, Cosenza', 'Provincia di Cosenza, Calabria', 39.3],
+      ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Torino 40, Milano', 'Rho (MI)', 45.46], ['Via Popilia 30, Cosenza', 'Provincia di Cosenza, Calabria', 39.3],
       ['Via Marconi 12, Montecchio', 'Montecchio Maggiore', 45.49], ['Via Garibaldi 3, Montecchio', 'Montecchio Maggiore', undefined],
       ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Corso Vercelli 10, Milano', 'Torino', 45.47],
       ['Via Bologna 5, Milano', 'Torino', undefined], ['Via Garibaldi, Milano', 'Milano', undefined], ['Viale Sarca 200, Bicocca', 'Milano', 45.52],
@@ -918,7 +943,13 @@ describe('an address typed by hand, on the map', () => {
       ['Corso Vercelli 10 / Rho', 'Milano', undefined], ['20121 Milano, Piazza della Scala 5', 'Rho (MI)', 45.467],
       ['Corso Italia 100, piano 2, Sorrento', 'Sorrento', 40.626], ['Corso Italia 100 al 2° piano', 'Sorrento', 40.626],
       ['Corso Italia 100, scala B int. 4', 'Sorrento', 40.626], ['Corso Italia 100, Sorrento (piano terra)', 'Sorrento', 40.626],
-      ['Corso Italia, 10 Piano di Sorrento', 'Sorrento', 40.631],
+      ['Corso Italia, 10 Piano di Sorrento', 'Sorrento', 40.631], ['Corso Italia 100, II° piano', 'Sorrento', 40.626],
+      ['Via Roma, 12 piano primo, Viterbo', 'Viterbo', 42.42],
+      ['Via Roma 5, Vittoria', 'Rho (MI)', 36.95], ['Piazza Dante 1, San Leo', 'Rho (MI)', 43.9], ['Piazza Dante 1, S. Leo', 'Rho (MI)', 43.9],
+      ['Via Roma 5, Padova', 'Rho (MI)', 45.41], ['Via Roma 5', 'Borgo Vercelli', undefined],
+      ['Via Garibaldi 5, San Martino', 'Rho (MI)', 45.68], ['Via San Giuliano 5', 'San Donato Milanese', 45.408],
+      ['Via Garibaldi 5, Nocera', 'Nocera Superiore', 40.749], ['Via Roma 5, Treviso centro', 'Treviso', undefined],
+      ['Via Roma 12/A1, Viterbo', 'Viterbo', 42.42], ['Via Roma 12/quater, Viterbo', 'Viterbo', 42.42],
     ] as const) assert.equal((await geocodeManual(address, { location }, p))?.lat, lat, `${address} · ${location}`);
   });
 });
