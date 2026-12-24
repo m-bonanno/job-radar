@@ -28,10 +28,10 @@ const inRows = <T>(all: T[], size: number): T[][] => Array.from({ length: Math.c
 const timesOf = (day: string, now: number): string[] =>
   Array.from({ length: 24 }, (_, i) => localAt(day, 8, i * 30).getTime()).filter((at) => at > now).map((at) => localTime(at));
 
-/** The interview an application has fixed, if it is still to come */
+/** The interview an application has fixed, until it starts: a day chosen from then on is another interview's */
 export function nextInterview(m: Match | undefined, now = Date.now()): Interview | null {
   const next = m && interviewAhead(m, now);
-  return next && !next.over ? next.interview : null;
+  return next && Date.parse(next.interview.at) > now ? next.interview : null;
 }
 
 const button = (ref: string) => (text: string, action: WhenAction, chosen = '') => ({ text, callback_data: `jr:${action}:${ref}${chosen && `:${chosen}`}` });

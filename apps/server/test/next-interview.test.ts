@@ -30,7 +30,7 @@ const db = await import('../src/db.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
 const { followUpDays, interviewDue, interviewInput, saveNextInterview, sendFollowUps, sendInterviewNews } = await import('../src/applications.ts');
 const { noteFollowUps } = await import('../src/notifications.ts');
-const { onButton, pressedAgain, runSchedules } = await import('../src/bot.ts');
+const { onButton, pressesToRun, runSchedules } = await import('../src/bot.ts');
 const { buttonRef } = await import('../src/refs.ts');
 const { interviewMessage } = await import('../src/interview.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -434,6 +434,15 @@ describe('«Colloquio fissato» on Telegram asks when', () => {
     await choose('10:00', later);
     assert.deepEqual(appOf(job, 'ivo').interview, shown());
     assert.equal(appOf(job, 'ivo').notes, 'Colloquio: mercoledì 2 dicembre alle 15:30, online.');
+    // On the way out, less than an hour after its start: another one already
+    saveNextInterview(job, 'ivo', next({ where: 'Via Prova 1' }), later);
+    const out = Date.parse('2026-12-09T09:40:00Z');
+    await fixedOn(job, 'ivo', out);
+    assert.doesNotMatch(String(last('sendMessage')?.text), /Resta segnato/);
+    await choose('mer 16 dic', out);
+    await choose('10:00', out);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown({ at: '2026-12-16T09:00:00.000Z' }));
+    assert.match(appOf(job, 'ivo').notes, /\nColloquio: mercoledì 9 dicembre alle 10:00, di persona\.$/);
   });
 
   it('in the profile\'s own chat; no reminder promised that will not come', async () => {
@@ -524,9 +533,16 @@ describe('«Colloquio fissato» on Telegram asks when', () => {
     }
   });
 
-  it('pressed again with the computer off it counts once; a change of mind counts', () => {
-    const press = (data: string, message_id = 7) => ({ id: 'q', data, message: { message_id, chat: { id: -100123 } } });
-    assert.deepEqual([press('c'), press('c'), press('x'), press('c'), press('c', 8)].map(pressedAgain()), [false, true, false, false, false]);
+  it('with the computer off, a button pressed again counts once, and of a reminder\'s answers the last', () => {
+    /** «4 5@8 5@8/9»: the buttons in the order they were pressed, each under its message and in its chat */
+    const run = (pressed: string) => pressesToRun(pressed.split(' ').map((id) => {
+      const [, action, message = 7, chat = 1] = /^(\w)(?:@(\d+))?(?:\/(\d+))?$/.exec(id)!;
+      return { id, data: `jr:${action}:12:ab12cd`, message: { message_id: Number(message), chat: { id: Number(chat) } } };
+    })).map((q) => q.id).join(' ');
+    assert.deepEqual(['c c', 'x w', 'x l', 'c x c', 'r c x'].map(run), ['c', 'w', 'l', 'c', 'x']);
+    // Stars and the state of a posting: each change of mind in its order, whatever else is pressed there
+    assert.deepEqual(['4 4', '4 5 4', '4 c 4', 's h', 'x x@8', 'x x/2'].map(run), ['4', '4 5 4', 'c 4', 's h', 'x x@8', 'x x/2']);
+    assert.equal(pressesToRun([{ id: 'q' }]).length, 1, 'one that says nothing gets its answer too');
   });
 });
 

@@ -282,16 +282,18 @@ export async function onCommand(chatId: number, text: string, now = Date.now()):
 }
 
 /**
- * Whether a press is the one before it on the same message, again: with the computer off a button shows nothing, so one
- * presses it more than once, and a star given twice would be taken back. For the presses read in one go
+ * Of the presses read in one go, those to run: with the computer off a button shows nothing, so one presses it again (a
+ * star given twice would be taken back) or, under a reminder, puts the answer right: its last one counts
  */
-export function pressedAgain(): (q: CallbackQuery) => boolean {
-  const last = new Map<number | undefined, string | undefined>();
-  return ({ data, message }) => {
-    const again = last.get(message?.message_id) === data;
-    last.set(message?.message_id, data);
-    return again;
-  };
+export function pressesToRun(presses: CallbackQuery[]): CallbackQuery[] {
+  const next = new Map<string, string | undefined>();
+  return presses.toReversed().filter(({ data, message }) => {
+    const answer = /^jr:[rcxlow]:/.test(data ?? '');
+    const row = `${message?.chat.id}:${message?.message_id}:${answer}`;
+    const counts = !next.has(row) || (!answer && next.get(row) !== data);
+    next.set(row, data);
+    return counts;
+  }).toReversed();
 }
 
 /** Why the buttons don't work right now (Italian, for the status), if they don't */
@@ -373,11 +375,11 @@ async function pollButtons(): Promise<never> {
         continue;
       }
       buttonsProblem = undefined;
-      const again = pressedAgain();
+      const toRun = new Set(pressesToRun((r.result ?? []).flatMap((u) => u.callback_query ?? [])));
       for (const u of r.result ?? []) {
         offset = u.update_id + 1;
         remember(u.my_chat_member?.chat ?? u.channel_post?.chat ?? u.message?.chat);
-        if (u.callback_query && !again(u.callback_query)) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
+        if (u.callback_query && toRun.has(u.callback_query)) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
         // In a private chat, /start <code> and /stop only: any other text is neither answered nor kept
         const m = u.message;
         if (m?.text && m.chat.type === 'private') await onCommand(m.chat.id, m.text).catch((err) => log('[telegram] command:', err));
