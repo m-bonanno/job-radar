@@ -347,7 +347,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   `NODE_BINARY` in `main.rs`, whose test checks the two agree): the `.deb` puts it in `/usr/bin`, where `node` would
   clash with the system's Node. The Windows installer closes the app, then deletes the page's files of the version before
   and the `node.exe` of 0.53.0, which an update would leave behind (`src-tauri/windows/hooks.nsh`); CI installs it
-  over the current release on a Windows machine and opens it (`scripts/try-windows.ts`). On a Mac the app is signed ad hoc without the hardened runtime
+  over the current release on a Windows machine and opens it (`scripts/try-windows.ts`). The installer's pictures
+  are `windows/sidebar.bmp` and `header.bmp`, drawn from `icons/icon.png` at the sizes Tauri asks for. On a Mac the app is signed ad hoc without the hardened runtime
   (`hardenedRuntime: false`): Tauri signs that Node again, which drops Node's own entitlements, and under the hardened
   runtime V8 can't reserve its memory. A Developer ID with notarization would need the hardened runtime back, with an
   entitlements file allowing JIT (`com.apple.security.cs.allow-jit`, `allow-unsigned-executable-memory`).

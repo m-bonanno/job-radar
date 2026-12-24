@@ -81,8 +81,8 @@ How the two fit together ([the details](docs/architecture.md#viraui)):
 
 **You are looking for a job.** [Download](https://github.com/m-bonanno/job-radar/releases/latest) the app for Windows 10 or 11,
 Linux or a Mac with Apple Silicon, open it and follow **Primi passi**. It isn't signed yet, so the first time you
-confirm: on Windows «Ulteriori informazioni» → «Esegui comunque», on a Mac System Settings → Privacy & Security →
-«Apri comunque». Nobody has tried it on Windows yet:
+confirm: on Windows [the browser and the system ask](docs/install.md#the-desktop-app), on a Mac System Settings →
+Privacy & Security → «Apri comunque». On Windows it was tried on a clean Windows 11, not yet on people's computers:
 [tell us how it went](https://github.com/m-bonanno/job-radar/issues/new?template=install.yml).
 
 **You set it up for someone else,** on a Linux computer that stays on. It needs git, Docker, 15 GB of disk and, better, a

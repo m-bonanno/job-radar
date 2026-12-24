@@ -1,7 +1,7 @@
 // CI check of the Windows installer (desktop.yml, on GitHub's Windows machine): what a person does, since the project's
 // own computers have no Windows. The release people have now is installed and opened; the new installer runs over it
 // while it is open; the new app opens its window on the page, quits, and is uninstalled, leaving the person's data.
-// No sources, no maps, no AI: nothing is searched. Pictures of the screen go to OUT, to look at.
+// No sources, no maps, no AI: nothing is searched. A picture of the open window goes to OUT, to look at.
 //   node scripts/try-windows.ts OLD_INSTALLER NEW_INSTALLER OUT
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,12 +42,12 @@ const answers = () => new Promise<boolean>((done) => {
 });
 const processes = () => powershell("(Get-Process -Name 'job-radar*' -ErrorAction SilentlyContinue).Name -join ' '");
 
-function picture(name: string) {
+function picture() {
   powershell(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $image = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
     [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
-    $image.Save('${join(out, `${name}.png`)}')`);
+    $image.Save('${join(out, 'open.png')}')`);
 }
 
 /** Runs JavaScript in the app's window, through WebView2's debugging port, once the window shows the page */
@@ -89,13 +89,11 @@ check('the new installer closed the open app', !processes());
 check('no files of the old version are left', !existsSync(left) && readdirSync(ASSETS).length);
 
 start();
-await sleep(700);
-picture('starting');
 check('the new version opens', await until(90, answers));
 const seen = `fetch('/api/profiles').then((r) => r.json()).then((p) => [document.documentElement.dataset.desktop, p[0]?.name].join(' '))`;
 check('on Windows, with the profile made before', await inWindow(seen) === 'windows Nicolò');
 await sleep(2000);
-picture('open');
+picture();
 await inWindow("fetch('/api/desktop/quit', { method: 'POST' }).then((r) => r.status)");
 check('it quits, its server too', await until(20, () => !processes()));
 

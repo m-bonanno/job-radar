@@ -837,6 +837,8 @@ fn build_window(app: &AppHandle, page: Url, start: Url) -> tauri::Result<Webview
         .title("Job Radar")
         .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
         .min_inner_size(WINDOW_MIN.0, WINDOW_MIN.1)
+        // On a small laptop the first size would end behind the system's bar
+        .prevent_overflow()
         .center()
         .on_navigation(move |url| match link_kind(url, &here) {
             Link::Page => true,
