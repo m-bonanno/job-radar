@@ -179,7 +179,8 @@ The computer's Tailscale name ends up in public lists of certificates: choose on
 **On the same Wi-Fi**, in the desktop app: Impostazioni → Dal telefono → «Apri al telefono», with a password of at
 least 10 characters. With Docker: `HOST=0.0.0.0` and `UI_PASSWORD` in the `.env` file, then `./scripts/start.sh`.
 Impostazioni shows the address to open. It is plain HTTP: whoever is on the same Wi-Fi can read the password and
-the postings.
+the postings. Windows asks about «Node.js JavaScript Runtime», the app's engine: press «Consenti» (after a «no»,
+tick `job-radar-node.exe` in «Consenti app attraverso Windows Firewall»).
 
 Never open a port on the router for Job Radar.
 

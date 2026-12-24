@@ -97,6 +97,19 @@ describe('«Dal telefono» in the desktop app', () => {
     assert.equal(CLOSE_PHONE.title, 'Chiudere l\'accesso dal telefono?');
     assert.match(CLOSE_PHONE.text, /Il telefono non potrà più aprire Job Radar finché non lo riapri/);
   });
+
+  it('on Windows says what its firewall asks, and where to allow it after a «no»', async () => {
+    assert.doesNotMatch((await phone(app(true))).text(), /Windows/);
+    Object.assign(globalThis, { document: { documentElement: { dataset: { desktop: 'windows' } } } });
+    try {
+      assert.match((await phone(app(true))).text(), /Windows chiede il permesso per «Node\.js JavaScript Runtime».*premi «Consenti»/s);
+      const open = (await phone(app(true, { phone: true, phonePassword: true }))).text();
+      assert.match(open, /«Consenti app attraverso\s+Windows Firewall».*«job-radar-node\.exe»/s);
+      assert.doesNotMatch(open, /Node\.js/);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
+  });
 });
 
 async function household(on: boolean) {
