@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { ServerResponse } from 'node:http';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { Interview, Match, Profile, RouteResult } from '../../../shared/types.ts';
 import type { InterviewInput } from '../src/db.ts';
@@ -8,44 +9,81 @@ import type { InterviewInput } from '../src/db.ts';
 process.env.TZ = 'Europe/Rome';
 const sent: { method: string; body: Record<string, unknown> }[] = [];
 let telegramDown = false;
-/** What was asked to the map, and the answers the real one gives: for a street alone, the first of that name in Italy */
+let tooMany = false;
+/** What was asked to the map, and what the real one answers (2026): the place, then the parts of its address */
 const mapped: string[] = [];
-const MAP: Record<string, [lat: number, lon: number, address: Record<string, string>][]> = {
+const MAP: Record<string, [lat: number, lon: number, address: Record<string, string>, name?: string][]> = {
   'Rho  MI ': [[45.53, 9.05, { town: 'Rho' }]],
   'Desenzano del Garda': [[45.47, 10.54, { town: 'Desenzano del Garda' }]],
-  'Ponte San Giovanni': [[43.09, 12.44, { suburb: 'Ponte San Giovanni', city: 'Perugia' }]],
+  'Ponte San Giovanni': [[43.09, 12.44, { town: 'Ponte San Giovanni', city: 'Perugia' }]],
   'Forlì': [[44.22, 12.04, { city: 'Forlì' }]],
+  'Viterbo': [[42.42, 12.1, { city: 'Viterbo' }]],
+  'Treviglio': [[45.52, 9.59, { town: 'Treviglio' }]],
+  'Torino': [[45.07, 7.68, { city: 'Torino' }]],
+  'Milano': [[45.46, 9.19, { city: 'Milano' }]],
+  'Monza': [[45.58, 9.27, { city: 'Monza' }]],
+  'Verona': [[45.44, 10.99, { city: 'Verona' }]],
+  'Mozzate': [[45.68, 8.95, { town: 'Mozzate' }]],
   'Via dell\'Agenzia 3, Milano': [[45.46, 9.19, { road: 'Via dell\'Agenzia', city: 'Milano' }]],
   'Via Settevalli 11, 06129': [[43.1, 12.37, { road: 'Via Settevalli', city: 'Perugia', postcode: '06129' }]],
+  // A street alone: the first of that name in Italy, or near but in another town
   'Via Garibaldi 5': [[45.58, 8.1, { road: 'Via Garibaldi', village: 'Ronco Biellese' }], [45.53, 9.33, { road: 'Via Giuseppe Garibaldi', town: 'Cernusco sul Naviglio' }]],
   'Via Garibaldi 5, Rho': [[45.53, 9.04, { road: 'Via Giuseppe Garibaldi', town: 'Rho' }]],
-  // A metro line
-  'Via Garibaldi, Rho': [[45.49, 9.12, { road: 'Via Giampietrino', suburb: 'Bovisa', city: 'Milano', postcode: '20156' }]],
   'Via Milano 12': [[44.82, 10.33, { road: 'Via Milano', city: 'Parma' }], [45.53, 9.05, { road: 'Via Milano', town: 'Rho' }]],
-  'Via Mazzini 7, San Donato': [[44.49, 11.37, { road: 'Via Giuseppe Mazzini', quarter: 'San Donato-San Vitale', city: 'Bologna' }]],
-  'Via Emilia 5, Reggio nell\'Emilia': [[44.7, 10.62, { road: 'Via Emilia all\'Angelo', city: 'Reggio Emilia' }]],
-  'Via Marconi 3, Desenzano': [[45.76, 9.8, { road: 'Via Guglielmo Marconi', village: 'Desenzano al Serio', town: 'Albino' }]],
-  'Via Marconi 3, Desenzano, Desenzano del Garda': [[45.47, 10.53, { road: 'Via Guglielmo Marconi', town: 'Desenzano del Garda' }]],
-  'Via Manzoni 5, Ponte San Giovanni': [[43.09, 12.45, { road: 'Via Alessandro Manzoni', suburb: 'Ponte San Giovanni', city: 'Perugia' }]],
   'Via San Giovanni 3': [[45.53, 9.23, { road: 'Via San Giovanni', city: 'Sesto San Giovanni' }]],
   'Via L. Da Vinci 3': [[42.35, 13.4, { road: 'Via Leonardo Da Vinci', city: 'L\'Aquila' }]],
+  'Via Manzoni 5, Ponte San Giovanni': [[43.09, 12.45, { road: 'Via Alessandro Manzoni', town: 'Ponte San Giovanni', city: 'Perugia' }]],
+  // Something else: a metro line
+  'Via Garibaldi, Milano': [[45.534, 9.194, { road: 'Via Giuseppe Garibaldi', town: 'Bresso', municipality: 'Zona Omogenea Milano Nord', county: 'Milano' }]],
+  'Via Garibaldi, Rho': [[45.49, 9.12, { road: 'Via Giampietrino', suburb: 'Bovisa', city: 'Milano', postcode: '20156' }, 'Linea M1 (ramo Rho Fieramilano)']],
+  // A town that is also a province: the villages around it whose number is on the map, and the street without its number
+  'Via Roma 12, Viterbo': [[42.418, 12.23, { road: 'Via Roma', village: 'Soriano nel Cimino', county: 'Viterbo' }, 'Biblioteca comunale']],
+  'Via Roma, Viterbo': [[42.42, 12.11, { road: 'Via Roma', village: 'La Quercia', city: 'Viterbo', county: 'Viterbo' }], [42.25, 11.76, { road: 'Via Roma', town: 'Tarquinia', county: 'Viterbo' }]],
+  'Via Roma 12 Bergamo': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
+  'Via Roma 12 Bergamo, Treviglio': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
   'Via Roma 1, Forlì': [[44.19, 12.13, { road: 'Via Roma', town: 'Forlimpopoli', village: 'Selbagnone', county: 'Forlì-Cesena' }]],
+  // The town by another name, cut short, or the name of a district too
+  'Via Emilia 5, Reggio nell\'Emilia': [[44.7, 10.62, { road: 'Via Emilia all\'Angelo', city: 'Reggio Emilia' }]],
+  'Via Roma 5, San Remo': [[43.82, 7.77, { road: 'Via Roma', suburb: 'La Pigna', town: 'Sanremo', county: 'Imperia' }]],
+  'Via Marconi 3, Desenzano': [[45.76, 9.8, { road: 'Via Guglielmo Marconi', village: 'Desenzano al Serio', town: 'Albino' }]],
+  'Via Marconi 3, Desenzano, Desenzano del Garda': [[45.47, 10.53, { road: 'Via Guglielmo Marconi', town: 'Desenzano del Garda' }]],
+  'Via Mazzini 7, San Donato': [[44.49, 11.37, { road: 'Via Giuseppe Mazzini', quarter: 'San Donato-San Vitale', city: 'Bologna' }]],
+  'Corso Vercelli 10, Milano': [[45.47, 9.16, { road: 'Corso Vercelli', city: 'Milano' }]],
+  'Corso Vercelli 10, Milano, Torino': [[45.1, 7.69, { road: 'Corso Vercelli', suburb: 'Barriera di Milano', city: 'Torino' }]],
+  'Via Bologna 5, Milano': [[45.59, 8.9, { road: 'Via Bologna', suburb: 'Oltrestazione', town: 'Legnano', county: 'Milano' }]],
+  'Via Bologna 5, Milano, Torino': [[45.09, 7.7, { road: 'Via Bologna', suburb: 'Barriera di Milano', city: 'Torino' }]],
+  'Viale Sarca 200, Bicocca': [[45.52, 9.21, { road: 'Viale Sarca', quarter: 'Bicocca', suburb: 'Municipio 9', city: 'Milano' }]],
+  'Via Garibaldi 5, San Martino': [
+    [43.74, 10.41, { road: 'Via Giuseppe Garibaldi', hamlet: 'San Martino', town: 'San Giuliano Terme' }],
+    [40.3, 15.05, { road: 'Via Giuseppe Garibaldi', village: 'San Martino', city: 'Laureana Cilento' }],
+    [45.68, 8.96, { road: 'Via Giuseppe Garibaldi', village: 'San Martino', town: 'Mozzate' }],
+  ],
+  // Not a street: a place with a name
+  'Ospedale San Gerardo, Monza': [[45.6, 9.26, { road: 'Via Giovanni Battista Pergolesi', suburb: 'Cazzaniga', city: 'Monza' }, 'Ospedale San Gerardo']],
 };
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   if (String(url).startsWith('https://nominatim.openstreetmap.org/')) {
     const q = new URL(String(url)).searchParams.get('q')!;
     mapped.push(q);
-    return new Response(JSON.stringify((MAP[q] ?? []).map(([lat, lon, address]) => ({ lat: String(lat), lon: String(lon), display_name: q, address }))));
+    return new Response(JSON.stringify((MAP[q] ?? []).map(([lat, lon, address, name = '']) => ({ lat: String(lat), lon: String(lon), name, display_name: q, address }))));
   }
   const m = /^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)$/.exec(String(url));
   if (!m || telegramDown) throw new Error(`no network in tests: ${String(url)}`);
   sent.push({ method: m[1]!, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+  if (tooMany) {
+    tooMany = false;
+    return new Response(JSON.stringify({ ok: false, error_code: 429, parameters: { retry_after: 15 } }), { headers: { 'Content-Type': 'application/json' } });
+  }
   return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { headers: { 'Content-Type': 'application/json' } });
 }) as typeof fetch;
-// Messages go out some seconds apart (telegram.ts): not in here
+// Messages go out some seconds apart (telegram.ts): not in here, where a test may change something in that pause
 const realTimeout = globalThis.setTimeout;
-globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
+let inThePause: (() => void) | undefined;
+globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(() => {
+  if (sent.length) inThePause?.();
+  fn();
+}, Math.min(ms ?? 0, 1))) as typeof setTimeout;
 
 const db = await import('../src/db.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
@@ -57,7 +95,8 @@ const { interviewMessage } = await import('../src/interview.ts');
 const { geocodeManual } = await import('../src/workplace.ts');
 const { buildApp } = await import('../src/app.ts');
 const { callLink, callWords, googleCalendarUrl, interviewIcs } = await import('../../../shared/interview.ts');
-const { followUpDue } = await import('../../../shared/rules.ts');
+const { followUpDue, SNOOZE_DAYS } = await import('../../../shared/rules.ts');
+const { addClient } = await import('../src/events.ts');
 db.setSetting('secret:telegram.token', '123:fake');
 db.setSetting('secret:telegram.chatId', '-100123');
 
@@ -71,6 +110,7 @@ after(async () => {
 beforeEach(() => {
   sent.length = 0;
   telegramDown = false;
+  inThePause = undefined;
 });
 
 const call = (method: 'GET' | 'PUT' | 'POST' | 'PATCH', url: string, body?: object) => app.inject({
@@ -250,23 +290,33 @@ describe('the reminders', () => {
     assert.equal(texts().filter((t) => t.includes('Via &lt;b&gt;Unica&lt;/b&gt; 9 &amp; figli')).length, 1);
   });
 
-  it('nothing of one taken away while the message before it leaves', async () => {
-    const p = profile('pia');
-    const jobs = [posting('pia'), posting('pia')];
-    for (const job of jobs) saveNextInterview(job, 'pia', next(), WRITTEN);
-    const telegram = globalThis.fetch;
-    globalThis.fetch = (async (url, init) => {
-      const [told] = bell('pia');
-      saveNextInterview(jobs.find((job) => job !== told!.jobId)!, 'pia', null, WRITTEN);
-      return telegram(url, init);
-    }) as typeof fetch;
-    try {
-      assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:03:00Z')), 1);
-    } finally {
-      globalThis.fetch = telegram;
+  it('as it is when its message leaves: not told if moved or taken away while it waited, told with a new place', async () => {
+    const eve = new Date('2026-12-08T17:03:00Z');
+    for (const [id, changed, told] of [
+      ['pia', null, 1], ['leo', next({ at: '2026-12-10T09:00:00.000Z' }), 1], ['lea', next({ where: 'Via Nuova 5' }), 2],
+    ] as const) {
+      const p = profile(id);
+      for (let n = 0; n < 2; n++) saveNextInterview(posting(id), id, next({ where: 'Via Vecchia 1' }), WRITTEN);
+      sent.length = 0;
+      let onItsWay = 0;
+      inThePause = () => {
+        inThePause = undefined;
+        onItsWay = bell(id).length;
+        saveNextInterview(db.interviewsToTell(id).find((i) => !i.interview.told)!.jobId, id, changed, eve.getTime());
+      };
+      assert.equal(await sendInterviewNews(p, eve), told, id);
+      assert.deepEqual([onItsWay, bell(id).length], [2, told], id);
+      assert.deepEqual(texts().map((text) => /Via \w+ \d/.exec(text)![0]), ['Via Vecchia 1', 'Via Nuova 5'].slice(0, told));
     }
-    assert.equal(texts().length, 1);
-    assert.equal(bell('pia').length, 1);
+    // Telegram asks to wait, and the place changes meanwhile
+    const p = profile('max');
+    const job = posting('max');
+    saveNextInterview(job, 'max', next({ where: 'Via Vecchia 1' }), WRITTEN);
+    sent.length = 0;
+    tooMany = true;
+    inThePause = () => saveNextInterview(job, 'max', next({ where: 'Via Nuova 5' }), eve.getTime());
+    assert.equal(await sendInterviewNews(p, eve), 1);
+    assert.match(texts().at(-1)!, /Via Nuova 5/);
   });
 
   it('Telegram not reached: tried again at the next round, one row in the bell; what to bring still said later', async () => {
@@ -628,6 +678,30 @@ describe('«Aspetto risposta» and the other answers', () => {
     assert.equal(followUpDays(p), 7);
   });
 
+  it('put off, on Telegram or on the page: told to the open pages, and not again before its day', async () => {
+    const p = profile('ines', { followUpDays: 7 });
+    const [first, second, third] = [posting('ines'), posting('ines'), posting('ines')] as const;
+    for (const [n, job] of [first, second, third].entries()) db.db.prepare('UPDATE matches SET applied_at = ? WHERE job_id = ? AND profile_id = ?').run(ago(10 - n), job, 'ines');
+    const inDays = (job: string) => Math.round((Date.parse(appOf(job, 'ines').remindAfter ?? '') - Date.now()) / day);
+    const noon = new Date(new Date().setHours(12, 0, 0, 0));
+    // The second while the message of the first leaves
+    sent.length = 0;
+    inThePause = () => {
+      inThePause = undefined;
+      db.putOffFollowUp(second, 'ines', SNOOZE_DAYS);
+    };
+    assert.equal(await sendFollowUps(p, noon), 2, 'the first and the third');
+    assert.deepEqual([texts().length, inDays(second)], [2, SNOOZE_DAYS]);
+    const events: string[] = [];
+    let close = () => {};
+    addClient({ writeHead() {}, write: (s: string) => events.push(s), on: (_: string, stop: () => void) => { close = stop; } } as unknown as ServerResponse);
+    assert.match(await press('l', first, 'ines'), /te lo ricordo tra 4 giorni/);
+    close();
+    assert.equal(inDays(first), SNOOZE_DAYS);
+    assert.ok(events.some((e) => e.startsWith('event: match\n') && e.includes(first)));
+    assert.equal(await sendFollowUps(p, noon), 0);
+  });
+
   it('answered on Telegram or on the page, or put away, it leaves the bell; its notes saved, it stays', async () => {
     const p = profile('rosa', { telegram: false });
     const asked = async () => {
@@ -767,9 +841,14 @@ describe('an address typed by hand, on the map', () => {
     for (const [address, location, lat] of [
       ['Via Garibaldi 5', 'Rho (MI)', 45.53], ['Via Garibaldi 5', null, undefined], ['Via Garibaldi, Rho', 'Rho (MI)', undefined],
       ['Via Milano 12', null, undefined], ['Via San Giovanni 3', null, undefined], ['Via L. Da Vinci 3', null, undefined],
-      ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Via Roma 1', 'Forlì', undefined],
-      ['Via Emilia 5, Reggio nell\'Emilia', 'Rho (MI)', 44.7], ['Via Settevalli 11, 06129', 'Rho (MI)', 43.1],
-      ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Manzoni 5', 'Ponte San Giovanni', 43.09],
+      ['Via Manzoni 5', 'Ponte San Giovanni', 43.09], ['Via Settevalli 11, 06129', 'Rho (MI)', 43.1],
+      ['Via Roma 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12, Viterbo', 'Rho (MI)', 42.42], ['Via Roma 12 Bergamo', 'Treviglio', undefined],
+      ['Via Roma 1', 'Forlì', undefined], ['Via Emilia 5, Reggio nell\'Emilia', 'Rho (MI)', 44.7], ['Via Roma 5, San Remo', 'Rho (MI)', 43.82],
+      ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Marconi 3, Desenzano', 'Rho (MI)', 45.76],
+      ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Corso Vercelli 10, Milano', 'Torino', 45.47],
+      ['Via Bologna 5, Milano', 'Torino', undefined], ['Via Garibaldi, Milano', 'Milano', undefined], ['Viale Sarca 200, Bicocca', 'Milano', 45.52],
+      ['Viale Sarca 200, Bicocca', 'Torino', undefined], ['Via Garibaldi 5, San Martino', 'Mozzate', 45.68], ['Via Garibaldi 5, San Martino', 'Verona', undefined],
+      ['Ospedale San Gerardo', 'Monza', 45.6],
     ] as const) assert.equal((await geocodeManual(address, { location }, p))?.lat, lat, `${address} · ${location}`);
   });
 });

@@ -136,36 +136,61 @@ async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>,
   return null;
 }
 
-/** What the map calls the parts of an address: those that say the town, and those inside one */
-const TOWN_PARTS = ['postcode', 'city', 'town', 'village', 'municipality'];
+/**
+ * What the map calls the parts of an address: those that say the town, and those inside one. Never the province, which
+ * has the name of its chief town: «Via Roma 12, Viterbo» finds every village around it whose number 12 is on the map
+ */
+const TOWN_PARTS = ['postcode', 'city', 'town', 'village'];
 const DISTRICT_PARTS = ['hamlet', 'suburb', 'quarter', 'neighbourhood'];
 
-/** Whether an address says one of the places a hit is in, its street aside: «Via Milano 12» names no town, «Via Rho 3, Rho» does */
-function namesPlace(address: string, at: Record<string, string> = {}, parts: string[]): boolean {
-  const said = normalize(address).split(' ');
-  for (const word of normalize(at.road).split(' ')) if (said.includes(word)) said.splice(said.indexOf(word), 1);
-  const there = normalize(parts.map((part) => at[part] ?? '').join(' ')).split(' ');
-  return there.some((word) => word.length > 2 && said.includes(word));
-}
+/** Whether words name one of these towns: by a word of its name («Reggio nell'Emilia»), or spaced in another way («San Remo») */
+const namesTown = (words: string[], towns: string[]): boolean => towns.some((town) =>
+  town.split(' ').some((word) => (word.length > 3 || word === town) && words.includes(word))
+  || (town.length > 4 && words.join('').includes(town.replaceAll(' ', ''))));
+
+/** The house number of a typed address: the last one that isn't a postcode */
+const HOUSE_NUMBER = /[\s,]*\bn?\.?\s*\d{1,4}(\s?\/\s?\w+|\s?[a-z])?\b(?!.*\b\d{1,4}\b)/i;
 
 /**
- * An address typed by the user: near the job's town, which it may leave out, else in the town it names. Asked for a
- * street alone, the map answers with the first of that name in Italy, or with something else («Via Garibaldi, Rho»: a
- * metro line in Milan): only an answer in a place the question names is kept. Null when not found
+ * An address typed by the user: in the town it names, else in the job's, which people often leave out; with its number,
+ * else only its street. The map answers a street alone with the first of that name in Italy, and a town it doesn't
+ * find there with one of its province, or with something else («Via Garibaldi, Rho»: a metro line in Milan): so an
+ * answer is kept only in a place that was named. Null when not found
  */
-export async function geocodeManual(address: string, row: Pick<WorkplaceRow, 'location'>, profile: Profile): Promise<Coords | null> {
+export async function geocodeManual(typed: string, row: Pick<WorkplaceRow, 'location'>, profile: Profile): Promise<Coords | null> {
   const town = (row.location ?? '').split(/[,(·]/)[0]!.trim();
   const near = row.location ? await placeCoordsMaybe(row.location, profile, 'user') : null;
-  let far: Coords | null = null;
-  for (const question of town ? [address, `${address}, ${town}`] : [address]) {
-    for (const hit of await nominatim(question, 10, undefined, 'user', true)) {
-      const at = coordsOf(hit);
-      const close = at && near && haversineKm(at, near) <= 25;
-      if (close && namesPlace(question, hit.address, [...TOWN_PARTS, ...DISTRICT_PARTS])) return at;
-      if (at && !close && namesPlace(question, hit.address, TOWN_PARTS)) far ??= at;
-    }
+  /** The map's answers. Forty, the most it gives: of the Via Verdi of a province, the one in its chief town may be the eleventh */
+  const ask = async (question: string) => (await nominatim(question, 40, undefined, 'user', true)).flatMap((hit) => {
+    const at = coordsOf(hit);
+    if (!at) return [];
+    const close = near !== null && haversineKm(at, near) <= 25;
+    const parts = (names: string[]) => names.map((name) => normalize(hit.address?.[name])).filter(Boolean);
+    /** Its district only near the job, and in full: «Milano» isn't Turin's «Barriera di Milano» */
+    const isIn = (words: string[]) => namesTown(words, parts(TOWN_PARTS))
+      || (close && parts(DISTRICT_PARTS).some((district) => mentionsPlace(words.join(' '), district)));
+    /** What was typed besides the street */
+    const said = normalize(typed).split(' ');
+    for (const word of normalize(hit.address?.road).split(' ')) if (said.includes(word)) said.splice(said.indexOf(word), 1);
+    const named = isIn(said);
+    /** In the job's town, with nothing typed that may be another one */
+    const inTown = close && isIn(normalize(town).split(' '))
+      && (named || said.every((word) => word.length < 4 || STREET.test(word) || mentionsPlace(hit.name ?? '', word)));
+    return [{ at, close, said, named, inTown }];
+  });
+  let doubtful: Coords | undefined;
+  for (const address of new Set([typed, typed.replace(HOUSE_NUMBER, '')])) {
+    const named = (await ask(address)).filter((hit) => hit.named);
+    // Far away only if it can be told which one: there are many «San Martino»
+    const found = named.find((hit) => hit.close) ?? (named.every((hit) => haversineKm(hit.at, named[0]!.at) <= 50) ? named[0] : undefined);
+    // And it may be the job's town with its name cut short («Desenzano»): asked in full first
+    if (found && (found.close || !namesTown(found.said, [normalize(town)]))) return found.at;
+    doubtful ??= found?.at;
+    if (!near || !town || mentionsPlace(typed, town)) continue;
+    const inTown = (await ask(`${address}, ${town}`)).find((hit) => hit.inTown);
+    if (inTown) return inTown.at;
   }
-  return far;
+  return doubtful ?? null;
 }
 
 /** Where an interview is, when it isn't at the workplace (#377): its address as the person wrote it, asked to the map once */

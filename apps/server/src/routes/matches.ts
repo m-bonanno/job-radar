@@ -328,7 +328,7 @@ export function matchRoutes(app: FastifyInstance): void {
           return { ...base, workplace: null, outboundNote: MAPS_DOWN };
         }
         if (!work) {
-          return { ...base, workplace: null, outboundNote: `Non trovo «${elsewhere}» sulla mappa: lascia solo via, numero civico e città.` };
+          return { ...base, workplace: null, outboundNote: `Non trovo «${elsewhere}» sulla mappa: lascia solo via, numero civico, CAP e città.` };
         }
       } else {
         // Someone is waiting: the map at its normal pace (not the background one), the AI before the scorer
@@ -374,7 +374,7 @@ export function matchRoutes(app: FastifyInstance): void {
           log('[workplace]', err instanceof Error ? err.message : err);
           return reply.code(502).send({ error: MAPS_DOWN });
         }
-        if (!coords) return reply.code(400).send({ error: 'Indirizzo non trovato: controlla via, numero civico e città' });
+        if (!coords) return reply.code(400).send({ error: 'Indirizzo non trovato: controlla via, numero civico, CAP e città' });
         setManualWorkplace(jobId, profileId, address, coords);
       }
       const fresh = getWorkplaceRow(jobId, profileId)!;

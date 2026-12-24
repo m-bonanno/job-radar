@@ -250,7 +250,7 @@ export async function onButton(q: CallbackQuery, now = Date.now()): Promise<void
       if (action === 'c') anotherInterview(at.jobId, at.profileId, now);
     }
     const m = getMatch(at.jobId, at.profileId);
-    if (state || stage || action === 'w') {
+    if (action !== 'i') {
       forgetAnswered(m);
       broadcast('match', m);
     }

@@ -87,18 +87,21 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)))
 
 const htmlText = (html: string) => ({ text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
 
-/** Send an HTML message to a channel (`chatId`, else the one in Impostazioni), with buttons if given; returns its id */
-export function sendTelegram(html: string, keyboard?: Keyboard, chatId?: string): Promise<number> {
+/**
+ * Send an HTML message to a channel (`chatId`, else the one in Impostazioni), with buttons if given; returns its id.
+ * A text given as a function is written when the message leaves: what it tells may change while it waits its turn
+ */
+export function sendTelegram(html: string | (() => string), keyboard?: Keyboard, chatId?: string): Promise<number> {
   const send = async (): Promise<number> => {
     await sleep(lastSentAt + RESEND_SPACING_S * 1000 - Date.now());
     try {
-      const params = { ...htmlText(html), ...(keyboard && { reply_markup: keyboard }) };
-      let r = await botCall<{ message_id: number }>('sendMessage', params, { chatId });
+      const params = () => ({ ...htmlText(typeof html === 'string' ? html : html()), ...(keyboard && { reply_markup: keyboard }) });
+      let r = await botCall<{ message_id: number }>('sendMessage', params(), { chatId });
       // Too many requests: Telegram says how long to wait; wait (up to a minute) and retry once
       const retryAfter = r.parameters?.retry_after;
       if (!r.ok && r.error_code === 429 && retryAfter !== undefined && retryAfter <= 60) {
         await sleep(retryAfter * 1000 + 500);
-        r = await botCall<{ message_id: number }>('sendMessage', params, { chatId });
+        r = await botCall<{ message_id: number }>('sendMessage', params(), { chatId });
       }
       if (!r.ok || !r.result) throw new Error(`Telegram: ${r.description ?? 'errore sconosciuto'}`);
       return r.result.message_id;
