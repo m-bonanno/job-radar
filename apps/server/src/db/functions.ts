@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
-  employerOf, hasAddress, isStaffingAgency, namesEmployer, passesWork, placeName, searchText, writesPay, type CountryFilter,
+  employerOf, hasAddress, isStaffingAgency, namesEmployer, passesWork, placeName, searcher, writesPay, type CountryFilter,
   type LanguageFilter, type ModeFilter,
 } from '../../../../shared/rules.ts';
 import { payRank, payView, underMinNet } from '../../../../shared/pay.ts';
@@ -41,9 +41,15 @@ export function workplaceOf(r: Record<string, unknown>): Pick<Match, 'workAddres
 /** The functions live in the connection, not in the file: registered each time a database is opened */
 export function registerFunctions(db: DatabaseSync): void {
   db.function('jr_place', { deterministic: true }, (location) => placeName(textOf(location)));
-  db.function('jr_search', { deterministic: true }, (title, company, location, facts) => searchText({
-    title: textOf(title) ?? '', company: textOf(company), location: textOf(location), ...employerIn(title, company, facts),
-  }));
+  // The words are the same for every row of a search
+  let search = { words: '', rank: searcher('') };
+  db.function('jr_search', { deterministic: true }, (title, company, location, facts, description, typed) => {
+    const words = textOf(typed) ?? '';
+    if (words !== search.words) search = { words, rank: searcher(words) };
+    return search.rank({
+      title: textOf(title) ?? '', company: textOf(company), location: textOf(location), ...employerIn(title, company, facts),
+    }, textOf(description));
+  });
   // The quick filters (and "same score: the posting that names its employer first")
   db.function('jr_named', { deterministic: true }, (title, company, facts) => (namesEmployer(employerIn(title, company, facts)) ? 1 : 0));
   db.function('jr_address', { deterministic: true }, (

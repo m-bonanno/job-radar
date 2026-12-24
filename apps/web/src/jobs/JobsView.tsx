@@ -4,7 +4,7 @@ import { Button, Dialog, Elevator, Grid, IconButton, Separator, SROnly, Stack, S
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { todaysPay, type PayNow } from '../../../../shared/career.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
-import { api, ApiFailure, type Activity, type ArchiveBucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
+import { api, ApiFailure, type Activity, type ArchiveBucket, type Bucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Dots } from '../components/Dots.tsx';
 import { Blank, Item, Row, Strong } from '../components/Section.tsx';
 import { Segmented } from '../components/Segmented.tsx';
@@ -14,7 +14,7 @@ import { plural } from '../lib/format.ts';
 import { keyOf } from '../lib/lists.ts';
 import {
   arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, hiddenToggles, listHeadline, noAiText, placeOf, quickCounts, revealed,
-  sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Bucket, type Filtered, type Filters, type ListItem, type Sort,
+  sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Filtered, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
 import { JobCard } from './JobCard.tsx';

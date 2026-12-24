@@ -6,7 +6,7 @@ import {
 import { payView } from '../../../../shared/pay.ts';
 import { listedApplyBy, listedClosedAt, listedOpenCheck } from './expiry.ts';
 import type {
-  AppStage, ArchiveBucket, Asked, ArchivePage, CompanyInfo, CoverLetter, InterviewPrep, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
+  AppStage, ArchiveBucket, Asked, ArchivePage, Bucket, CompanyInfo, CoverLetter, InterviewPrep, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
   OpenCheck, QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
@@ -70,9 +70,10 @@ export function listMatches(profileId: string, at = Date.now()): MatchView[] {
   );
 }
 
-/** One archive list in SQL, as the UI's bucket() files a match */
-function archiveWhere(bucket: ArchiveBucket, at: number): [string, SQLInputValue[]] {
-  if (bucket === 'hidden' || bucket === 'expired') return [`m.user_state = ?`, [bucket]];
+/** One list in SQL, as the UI's bucket() files a match */
+function bucketWhere(bucket: Bucket, at: number): [string, SQLInputValue[]] {
+  if (bucket === 'inbox') return [`m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at >= ?`, [inboxCutoff(at)]];
+  if (bucket !== 'filtered' && bucket !== 'old') return [`m.user_state = ?`, [bucket]];
   if (bucket === 'filtered') return [`m.user_state = 'new' AND m.status = 'filtered'`, []];
   return [`m.user_state = 'new' AND m.status <> 'filtered' AND j.first_seen_at < ?`, [inboxCutoff(at)]];
 }
@@ -90,7 +91,8 @@ export function archiveCounts(profileId: string, at = Date.now()): Record<Archiv
 }
 
 export interface ArchiveQuery {
-  bucket: ArchiveBucket;
+  /** The archive's, or any for the header's search */
+  bucket: Bucket;
   sort: ListSort;
   /** A track id, 'other', or 'all' / undefined for any */
   track?: string;
@@ -98,7 +100,7 @@ export interface ArchiveQuery {
   place?: string;
   /** Max distance from home in km, 0 = any (jobs with no known distance always pass) */
   maxKm?: number;
-  /** Words to look for, as the search box does */
+  /** Words to look for (searcher), in the posting's text too */
   query?: string;
   /** Quick filters on: only the jobs that pass all of them */
   quick?: readonly QuickFilter[];
@@ -120,6 +122,8 @@ const BY_SCORE = `CASE m.status WHEN 'scored' THEN 1000 + COALESCE(m.score, 0) W
 const PAY_RANK = 'jr_pay_rank(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time)';
 /** 1 when the posting's written pay leaves less than the profile's «Netto minimo» (the parameter), as the web's list */
 const UNDER_MIN_NET = 'jr_under_min_net(j.salary, j.facts, m.roles, j.title, j.contract, j.part_time, ?)';
+/** Where a posting has the words looked for (the parameter): searcher in shared/rules.ts */
+const SEARCH_RANK = 'jr_search(j.title, j.company, j.location, j.facts, j.description, ?)';
 const ARCHIVE_ORDER: Record<ListSort, string> = {
   score: BY_SCORE,
   recent: 'COALESCE(j.posted_at, j.first_seen_at) DESC, m.job_id',
@@ -138,11 +142,11 @@ const QUICK_SQL: Record<QuickFilter, string> = {
   unrated: "(m.status = 'scored' AND rt.stars IS NULL)",
 };
 
-/** One page of an archive list with the UI's filters, how many jobs the list has, and its places */
+/** One page of an archive list, or of a search in any list, with the UI's filters, how many jobs the list has, and its places */
 export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now()): ArchivePage {
   const from = `FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key
     LEFT JOIN companies b ON b.key = j.branch_key ${RATING_JOIN}`;
-  const [bucketSql, bucketParams] = archiveWhere(q.bucket, at);
+  const [bucketSql, bucketParams] = bucketWhere(q.bucket, at);
   const base = `m.profile_id = ? AND ${bucketSql}`;
   const baseParams: SQLInputValue[] = [profileId, ...bucketParams];
   const where = [base];
@@ -163,9 +167,9 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
     where.push('jr_work(j.facts, j.location, j.description, ?, ?, ?) = 1');
     params.push(q.work.mode, q.work.country, q.work.lang);
   }
-  const text = q.query?.trim().toLowerCase();
+  const text = q.query?.trim();
   if (text) {
-    where.push('instr(jr_search(j.title, j.company, j.location, j.facts), ?) > 0');
+    where.push(`${SEARCH_RANK} > 0`);
     params.push(text);
   }
   // The quick filters on that no other one turns off narrow the rows; the others («Con stelle», «Senza stelle») are
@@ -183,10 +187,11 @@ export function listArchive(profileId: string, q: ArchiveQuery, at = Date.now())
     .get(...params) as { n: number } & Record<QuickFilter, number>;
   // The page's ids first (a narrow sort), then their whole rows
   const floor = q.sort === 'score' && q.minNet ? q.minNet : null;
-  const order = `${floor ? `${UNDER_MIN_NET}, ` : ''}${ARCHIVE_ORDER[q.sort]}`;
+  // What the title, the company or the place says before what only the text does
+  const order = `${text ? `${SEARCH_RANK} DESC, ` : ''}${floor ? `${UNDER_MIN_NET}, ` : ''}${ARCHIVE_ORDER[q.sort]}`;
   const ids = q.limit > 0
     ? (db.prepare(`SELECT m.job_id ${from} WHERE ${filtered} AND ${listed} ORDER BY ${order} LIMIT ? OFFSET ?`)
-      .all(...params, ...(floor ? [floor] : []), q.limit, q.offset) as { job_id: string }[]).map((r) => r.job_id)
+      .all(...params, ...(text ? [text] : []), ...(floor ? [floor] : []), q.limit, q.offset) as { job_id: string }[]).map((r) => r.job_id)
     : [];
   const views = new Map(ids.length
     ? selectViews('m.profile_id = ? AND m.job_id IN (SELECT value FROM json_each(?))', '', [profileId, JSON.stringify(ids)])

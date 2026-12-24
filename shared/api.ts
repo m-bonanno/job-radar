@@ -1,5 +1,5 @@
 import type {
-  Activity, AppSettings, Application, AreaPlaces, ArchiveBucket, ArchivePage, AuthState, Career, CompanyRefreshPlan,
+  Activity, AppSettings, Application, AreaPlaces, ArchivePage, AuthState, Bucket, Career, CompanyRefreshPlan,
   CompanyRefreshScope, CoverLetter, CvDoc, CvExperience, CvForJob, CvPicture, DesktopFolder, InterviewPrep, Household, NotificationList, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PersonToPick, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
@@ -101,11 +101,11 @@ export interface ApiRoutes {
   // Jobs (routes/matches.ts)
   /** No profile: the first one */
   'GET /api/matches': { query: { profile?: string }; reply: MatchList };
-  /** One page of an archive list (limit 0: only the counts) */
+  /** One page of an archive list, or of what the header's search finds in any list (limit 0: only the counts) */
   'GET /api/matches/archive': {
     query: {
-      profile: string; bucket: ArchiveBucket; sort: ListSort; track: string; place: string; maxKm: number;
-      /** Words to look for */
+      profile: string; bucket: Bucket; sort: ListSort; track: string; place: string; maxKm: number;
+      /** Words to look for, in the posting's text too: the ones with them in the title, the company or the place come first */
       q: string;
       /** «Come si lavora» (#223): a ModeFilter; left out or unknown, any (the same for the next two) */
       mode?: string;

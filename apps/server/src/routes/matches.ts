@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import {
-  ARCHIVE_BUCKETS, assumedShift, COUNTRY_FILTERS, DEFAULT_COMMUTE, DEFAULT_FOLLOW_UP_DAYS, LANGUAGE_FILTERS, MODE_FILTERS, parseHHMM,
+  assumedShift, BUCKETS, COUNTRY_FILTERS, DEFAULT_COMMUTE, DEFAULT_FOLLOW_UP_DAYS, LANGUAGE_FILTERS, MODE_FILTERS, parseHHMM,
   PLACE_REPORT_LIMITS, QUICK_FILTERS, SNOOZE_DAYS, SORTS,
 } from '../../../../shared/rules.ts';
 import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
-import type { ArchiveBucket, PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
+import type { PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
 import { applicationUpdate } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
@@ -65,9 +65,10 @@ export function matchRoutes(app: FastifyInstance): void {
     const q = req.query;
     const profile = getProfile(q.profile ?? '');
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    if (!ARCHIVE_BUCKETS.includes(q.bucket as ArchiveBucket)) return reply.code(400).send({ error: 'Elenco non valido.' });
+    const bucket = BUCKETS.find((b) => b === q.bucket);
+    if (!bucket) return reply.code(400).send({ error: 'Elenco non valido.' });
     return listArchive(profile.id, {
-      bucket: q.bucket as ArchiveBucket,
+      bucket,
       sort: SORTS.find((s) => s === q.sort) ?? 'score',
       track: q.track?.slice(0, 100),
       place: q.place?.slice(0, 200),

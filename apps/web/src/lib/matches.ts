@@ -5,13 +5,11 @@ import {
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
 import { payRank, underMinNet } from '../../../../shared/pay.ts';
-import type { Activity, ListSort, Match, Profile, QuickFilter } from '../api.ts';
+import type { Activity, Bucket, ListSort, Match, Profile, QuickFilter } from '../api.ts';
 import { DEFAULT_MIN_SCORE } from './constants.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
 import { clipWords, clock, plural, timeAgo } from './format.ts';
 import { listLabel, type JobList } from './nav.ts';
-
-export type Bucket = 'inbox' | 'saved' | 'applied' | 'hidden' | 'expired' | 'filtered' | 'old';
 
 /**
  * What the default filters hide in «Da vedere», in words for its empty state (#248): «12 hanno un punteggio più
