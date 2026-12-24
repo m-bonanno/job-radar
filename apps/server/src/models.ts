@@ -211,8 +211,8 @@ const proposed = async (): Promise<string> =>
   (engineInUse() && (await engineCard()) < 7500 ? CATALOG[0]! : CATALOG.find((c) => c.recommended)!).id;
 
 /** Ask the llm container to scan the folder again (it restarts llama-server), or Job Radar's own AI */
-function rescan(): void {
-  if (engineInUse()) return void engineRescan();
+async function rescan(): Promise<void> {
+  if (engineInUse()) return engineRescan();
   const path = RESCAN();
   if (existsSync(path)) {
     const now = new Date();
@@ -342,7 +342,7 @@ export async function removeModel(id: unknown): Promise<string | undefined> {
     await engineUnload(id);
     if (existsSync(fileOf(id))) unlinkSync(fileOf(id));
     else rmSync(folderOf(id), { recursive: true });
-    rescan();
+    void rescan();
   }
   log(`[models] removed ${id}`);
   return undefined;
@@ -447,7 +447,8 @@ async function run(entry: CatalogEntry, state: NonNullable<typeof download>): Pr
     log(`[models] downloaded ${entry.id}`);
     // The first model is used right away; later ones only when chosen with "Usa questo"
     if (firstModel) setSetting('llm:model', entry.id);
-    rescan();
+    // Said to be ready once it is: Job Radar's own AI starts with its first model
+    await rescan();
     download = null;
   } catch (err) {
     const cancelled = signal.aborted;

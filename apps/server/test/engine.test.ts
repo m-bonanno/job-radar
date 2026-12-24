@@ -109,7 +109,11 @@ describe("Job Radar's own AI", () => {
     // Copied into the folder by hand, then chosen; twice at once starts one engine
     writeFileSync(join(config.modelsDir, 'Uno.gguf'), '');
     assert.deepEqual(await Promise.all([models.selectModel('Uno'), models.selectModel('Uno')]), [undefined, undefined]);
-    await until('it answers', () => ready === 1);
+    // Asked while it starts: not down, only a moment late
+    const { llmHealthy } = await import('../src/scorer.ts');
+    assert.equal(ready, 0);
+    assert.equal(await llmHealthy(), true);
+    assert.equal(ready, 1);
     assert.equal(starts().length, 1);
     const [start] = starts();
     assert.ok(start!.env!.includes('LLAMA_API_KEY') && start!.env!.includes('PATH'));

@@ -19,12 +19,18 @@ let inUse = false;
 let child: ChildProcess | undefined;
 let again: NodeJS.Timeout | undefined;
 let starting = false;
+/** Over once the engine started last answers, or won't */
+let answering: Promise<void> = Promise.resolve();
 /** Stops in a row soon after a start */
 let failures = 0;
 let modelsThere: () => boolean = () => false;
 let whenReady: () => void = () => undefined;
 
-/** Told each time the engine answers after a start: postings waiting for it needn't wait for the next look */
+/** Just started, it takes a moment to answer: whoever asks meanwhile waits for it, a few seconds at most, instead of finding it down */
+export const engineAnswering = (): Promise<void> =>
+  Promise.race([answering, new Promise<void>((done) => { setTimeout(done, 5000).unref(); })]);
+
+/** Told each time the engine answers after a start: postings waiting for it, and the open pages, needn't wait for the next look */
 export const onEngineReady = (tell: () => void): void => { whenReady = tell; };
 
 /** Job Radar's own AI is the one this server asks (running, or waiting for its first model) */
@@ -78,8 +84,8 @@ async function launch(): Promise<void> {
   // Asked twice at once (a model chosen as a download ends): one is enough, and a second would never be stopped
   if (starting) return;
   starting = true;
-  const port = await freePort().finally(() => { starting = false; });
-  config.llm.baseUrl = `http://127.0.0.1:${port}/v1`;
+  let answers: () => void = () => undefined;
+  answering = new Promise((done) => { answers = done; });
   const started = Date.now();
   let said = '';
   let engine: ChildProcess | undefined;
@@ -93,6 +99,8 @@ async function launch(): Promise<void> {
     again.unref();
   };
   try {
+    const port = await freePort();
+    config.llm.baseUrl = `http://127.0.0.1:${port}/v1`;
     // Not in its own folder: Windows couldn't replace that in an update
     engine = spawn(config.llm.engine!, options(port), { cwd: config.dataDir, env: environment(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     child = engine;
@@ -106,10 +114,13 @@ async function launch(): Promise<void> {
     // The computer stays usable while the AI works on the processor; the models it starts are like it
     setPriority(engine.pid, constants.priority.PRIORITY_BELOW_NORMAL);
     log(`[ai] started on 127.0.0.1:${port}`);
-    void tellReady(engine);
   } catch (err) {
     // Windows says so at once when an antivirus stops a program
     if (!engine?.pid) gone(err instanceof Error ? err.message : String(err));
+  } finally {
+    starting = false;
+    if (engine?.pid) void tellReady(engine).finally(answers);
+    else answers();
   }
 }
 
@@ -143,12 +154,13 @@ export async function startEngine(models: () => boolean): Promise<void> {
   if (models()) await launch();
 }
 
-/** The models folder changed: the engine reads it again, or starts with its first model */
+/** The models folder changed: the engine reads it again, or starts with its first model. Over once it knows it */
 export async function engineRescan(): Promise<void> {
   if (!child) {
     if (modelsThere() && !again) await launch();
-    return;
+    return answering;
   }
+  await answering;
   const read = await fetch(`${origin()}/models?reload=1`, { headers: key(), signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false);
   // It starts again by itself, and reads the folder then
   if (!read) child?.kill('SIGKILL');

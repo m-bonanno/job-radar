@@ -6,6 +6,7 @@ import { CloudBusyError, CloudChangedError, CloudKeyError, LlmTransientError } f
 import { askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, limitReached, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
+import { engineAnswering } from './engine.ts';
 import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels, ollamaRequest } from './llmServer.ts';
 import { currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
@@ -30,6 +31,7 @@ export async function llmHealthy(): Promise<boolean> {
     const models = await ollamaModels();
     return models !== null && ollamaHas(models, currentModel());
   }
+  await engineAnswering();
   try {
     const signal = AbortSignal.timeout(3000);
     // llama-server has /health (503 while loading a model); servers without it (404) are checked by their model list

@@ -5,6 +5,7 @@ import { startBot } from './bot.ts';
 import { config, PACKAGE, SELF_UPDATE, VERSION } from './config.ts';
 import { desktopSaid } from './desktop.ts';
 import { onEngineReady } from './engine.ts';
+import { broadcast } from './events.ts';
 import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
 import { log } from './log.ts';
@@ -43,7 +44,10 @@ if (PACKAGE === 'desktop') {
 // Profile files of older releases come into the database first (once)
 await importProfileFiles();
 // The desktop app's own AI: its address is known before anything asks for it
-onEngineReady(wakeScorer);
+onEngineReady(() => {
+  wakeScorer();
+  broadcast('status', {});
+});
 await startOwnAi();
 const app = await buildApp();
 await app.listen({ host: config.host, port: config.port });
