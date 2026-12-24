@@ -268,9 +268,9 @@ async function refresh(): Promise<boolean> {
 
 /**
  * What is still to install before the AI can work, told apart from a breakdown: Ollama has never answered here, or
- * there is no model to evaluate with (none in Ollama, no GGUF in models/), or it is off on purpose. Null once set up, also while the AI is
- * down (Ollama closed after it answered once, the llm container stopped), and with LLM_MODEL in .env (a server of
- * one's own: its model is not ours to list).
+ * there is no model to evaluate with (none in Ollama, no GGUF in models/), or it is off on purpose. Null once set up,
+ * also while the AI is down (Ollama closed after it answered once, the llm container stopped), and with LLM_MODEL in
+ * .env (a server of one's own: its model is not ours to list).
  */
 export async function aiSetup(): Promise<AiSetup | null> {
   if (aiOff()) return 'off';
