@@ -30,10 +30,12 @@ export interface Keyboard {
 
 /**
  * What a button press does: save, hide, applied, back to the list, nothing (just a reminder); the stars of «Ti
- * piace?» ('1' to '5'); on a follow-up reminder: they answered, interview, it went nowhere, remind me later; and on
- * the question after an interview: a job offered, still waiting for an answer
+ * piace?» ('1' to '5'); once applied to, and on a follow-up reminder: an interview; on that reminder: they answered, it
+ * went nowhere, remind me later; and on the question after an interview: a job offered, still waiting for an answer
  */
 export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l' | 'o' | 'w' | `${(typeof STARS)[number]}`;
+/** Under «Che giorno è il colloquio?» (interviewButtons.ts): back to the days, a day, a time, how it is held */
+export type WhenAction = 'b' | 'd' | 't' | 'm';
 
 /**
  * The «Ti piace?» row: five stars with their number (a screen reader says more than «stella bianca» five times),
@@ -55,7 +57,7 @@ export function jobKeyboard(ref: string, state: UserState, stars: number | null 
     case 'saved':
       return { inline_keyboard: [[b('✅ Salvato (togli)', 'n'), b('🙈 Non mi interessa', 'h')], [applied], rate] };
     case 'applied':
-      return { inline_keyboard: [[b('✅ Candidatura inviata', 'i')], rate] };
+      return { inline_keyboard: [[b('✅ Candidatura inviata', 'i'), b('🤝 Colloquio fissato', 'c')], rate] };
     case 'hidden':
       return { inline_keyboard: [[b('🙈 Nascosto (ripristina)', 'n')], rate] };
     case 'expired':

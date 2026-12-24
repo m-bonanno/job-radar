@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load, type CheerioAPI } from 'cheerio';
-import { fullWhen, interviewAhead, interviewPlace } from '../../../shared/interview.ts';
+import { fullWhen, interviewAhead, interviewPlace, remindersLeft } from '../../../shared/interview.ts';
 import type { Interview, Match, Profile } from '../src/api.ts';
-import { canSave, daysAgo, notesToSave, remindersLeft, shortWhen, tripAsk } from '../src/lib/interview.ts';
+import { canSave, daysAgo, notesToSave, shortWhen, tripAsk } from '../src/lib/interview.ts';
 import { applicationTag, cardClock, filterMatches } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
 import { field, group, menu, render, seen } from './render.ts';
@@ -199,6 +199,16 @@ describe('the interview in the open application', () => {
     assert.equal(menu($, 'A che punto è').chosen, 'Colloquio fatto');
     assert.match(seen($, '.posting-body'), /Se ne hai un altro, premi «Ho un altro colloquio»/);
     assert.ok(!buttons($).includes('Non è andata') && buttons($).includes('Ho un altro colloquio'));
+  });
+
+  it('promises the way there only with bus timetables', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('./markup.ts');
+    const { InterviewPanel } = await import('../src/jobs/InterviewPanel.tsx');
+    for (const bus of [true, false]) {
+      const html = renderToStaticMarkup(createElement(InterviewPanel, { m: applied(null), profile, interview: null, bus, telegram: false, onChange: () => undefined }));
+      assert.match(html, bus ? /qui sopra, nella candidatura: ti dico come arrivare in tempo\./ : /qui sopra, nella candidatura\./);
+    }
   });
 
   it('is written from «Preparati al colloquio» on a saved posting too, which then goes among the applications', async () => {

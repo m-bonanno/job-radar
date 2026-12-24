@@ -119,25 +119,35 @@ export function interviewDue(i: StoredInterview, now = new Date()): InterviewNew
 export async function sendInterviewNews(profile: Profile, now = new Date()): Promise<number> {
   const telegram = profile.notify.telegram && telegramReady(profile);
   let told = 0;
-  for (const { jobId, interview } of interviewsToTell(profile.id)) {
-    const news = interviewDue(interview, now);
-    const m = news && getMatch(jobId, profile.id);
-    if (!news || !m) continue;
-    noteInterview(m, interview, news, now);
+  for (const { jobId } of interviewsToTell(profile.id)) {
+    /** As it is now: it may change, or go, while the messages before it leave */
+    const read = () => {
+      const interview = interviewsToTell(profile.id).find((i) => i.jobId === jobId)?.interview;
+      const news = interview && interviewDue(interview, now);
+      const m = news && getMatch(jobId, profile.id);
+      return interview && news && m ? { interview, news, m } : null;
+    };
+    let due = read();
+    if (!due) continue;
+    noteInterview(due.m, due.interview, due.news, now);
     // «Com'è andato?» can wait for the day on Telegram, as the follow-ups do; not the others, whose time is the interview's
-    if (telegram && news === 'after' && !daytime(now)) continue;
+    if (telegram && due.news === 'after' && !daytime(now)) continue;
     if (telegram) {
-      const ref = news === 'after' ? buttonRef(jobId, profile.id) : undefined;
+      const ref = due.news === 'after' ? buttonRef(jobId, profile.id) : undefined;
       try {
-        await sendTelegram(interviewReminder(m, profile, interview, news, now.getTime()), ref ? interviewKeyboard(ref) : undefined, chatOf(profile));
+        await sendTelegram(() => {
+          due = read();
+          if (!due) throw new Error('changed or gone before its message left');
+          return interviewReminder(due.m, profile, due.interview, due.news, now.getTime());
+        }, ref ? interviewKeyboard(ref) : undefined, chatOf(profile));
       } catch (err) {
         log('[interview]', err instanceof Error ? err.message : err);
         continue; // tried again at the next round
       }
     }
     // The evening's, given late and shortly before the last one: it said the same
-    const last = news === 'eve' && Date.parse(interview.at) - now.getTime() < SOON_MS + HOUR;
-    markInterviewTold(jobId, profile.id, interview.at, last ? 'soon' : news);
+    const last = due.news === 'eve' && Date.parse(due.interview.at) - now.getTime() < SOON_MS + HOUR;
+    markInterviewTold(jobId, profile.id, due.interview.at, last ? 'soon' : due.news);
     told++;
   }
   return told;
@@ -151,26 +161,32 @@ export async function sendFollowUps(profile: Profile, now = new Date()): Promise
   if (!profile.notify.telegram || !telegramReady(profile) || days <= 0) return 0;
   if (!daytime(now)) return 0;
   let sent = 0;
-  for (const jobId of followUpsDue(profile.id, new Date(now.getTime() - days * 86_400_000).toISOString())) {
+  /** Read again as each message leaves: an application may be put off, answered or put away while those before it do */
+  const due = () => followUpsDue(profile.id, new Date(now.getTime() - days * 86_400_000).toISOString());
+  for (const jobId of due()) {
     const m = getMatch(jobId, profile.id);
     const since = waitingSince(m?.application ?? null);
     if (!m || !since) continue;
     const waited = daysSince(since, now.getTime());
     const interviewed = m.application!.stage === 'interview';
     const ref = buttonRef(jobId, profile.id);
+    const text = [
+      interviewed ? `⏰ <b>Nessuna risposta dopo il colloquio di ${waited} giorni fa</b>` : `⏰ <b>Candidatura senza risposta da ${waited} giorni</b>`,
+      `${esc(displayTitle(m.title))}${m.employer || m.publisher ? ` · ${esc(employerLabel(m))}` : ''}`,
+      '',
+      'Un breve messaggio o una telefonata per chiedere a che punto sono mostra interesse. Com\'è andata? Rispondi con i pulsanti.',
+      link(m.url, "📄 Apri l'annuncio"),
+    ].join('\n');
     try {
-      await sendTelegram([
-        interviewed ? `⏰ <b>Nessuna risposta dopo il colloquio di ${waited} giorni fa</b>` : `⏰ <b>Candidatura senza risposta da ${waited} giorni</b>`,
-        `${esc(displayTitle(m.title))}${m.employer || m.publisher ? ` · ${esc(employerLabel(m))}` : ''}`,
-        '',
-        'Un breve messaggio o una telefonata per chiedere a che punto sono mostra interesse. Com\'è andata? Rispondi con i pulsanti.',
-        link(m.url, "📄 Apri l'annuncio"),
-      ].join('\n'), ref ? followUpKeyboard(ref, interviewed) : undefined, chatOf(profile));
+      await sendTelegram(() => {
+        if (!due().includes(jobId)) throw new Error('put off or answered before its message left');
+        return text;
+      }, ref ? followUpKeyboard(ref, interviewed) : undefined, chatOf(profile));
       markReminded(jobId, profile.id);
       sent++;
     } catch (err) {
       log('[follow-up]', err instanceof Error ? err.message : err);
-      break; // Telegram unreachable: try again at the next round
+      if (due().includes(jobId)) break; // Telegram unreachable: try again at the next round
     }
   }
   return sent;

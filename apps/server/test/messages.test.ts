@@ -25,7 +25,7 @@ describe('jobKeyboard', () => {
     for (const state of ['new', 'saved', 'applied', 'hidden', 'expired'] as const) {
       for (const row of jobKeyboard('9999999999:ab12cd', state).inline_keyboard.flat()) {
         assert.ok(Buffer.byteLength(row.callback_data) <= 64, row.callback_data);
-        assert.match(row.callback_data, /^jr:[shani1-5]:9999999999:ab12cd$/);
+        assert.match(row.callback_data, /^jr:[shanic1-5]:9999999999:ab12cd$/);
       }
     }
   });
@@ -35,7 +35,7 @@ describe('jobKeyboard', () => {
     const stars = ['1', '2', '3', '4', '5'];
     assert.deepEqual(labels('new'), ['s', 'h', 'a', ...stars]);
     assert.deepEqual(labels('saved'), ['n', 'h', 'a', ...stars]);
-    assert.deepEqual(labels('applied'), ['i', ...stars]);
+    assert.deepEqual(labels('applied'), ['i', 'c', ...stars]);
     assert.deepEqual(labels('hidden'), ['n', ...stars]);
     assert.deepEqual(labels('expired'), ['n', ...stars]);
   });
