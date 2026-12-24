@@ -16,8 +16,26 @@ export interface Application {
   notes: string;
   /** When the follow-up reminder went to Telegram, if it did */
   remindedAt: string | null;
-  /** No follow-up nudge before then (ISO time): «Ho sollecitato» or «Ricordamelo tra 4 giorni», here or on Telegram */
+  /** No follow-up nudge before then (ISO time): «Ho sollecitato», «Ricordamelo tra 4 giorni» or «Aspetto risposta», here or on Telegram */
   remindAfter: string | null;
+  /** When and how the interview is (#377), once written; kept when the application moves on */
+  interview: Interview | null;
+}
+
+/** How an interview is held: somewhere, on a video call, on the phone */
+export type InterviewMode = 'place' | 'online' | 'phone';
+
+/** The next interview of an application: the last one, once it is over */
+export interface Interview {
+  /** When it starts (ISO time) */
+  at: string;
+  /** The time zone its day and time are told in: Job Radar's, which a browser may not be in */
+  zone: string;
+  mode: InterviewMode;
+  /** In person: its address when it isn't the workplace. Online: the call's link. '' when not said */
+  where: string;
+  /** Over, and waiting for an answer («Aspetto risposta») */
+  waiting: boolean;
 }
 
 export interface Track {
@@ -1405,10 +1423,10 @@ export interface OpenCheck {
 // ---- The bell in the header (#262) --------------------------------------------------------------------------------
 
 /**
- * What the bell tells: postings above the profile's alert score, an application to follow up, a newer version, a
- * problem (the last two for whoever manages Job Radar)
+ * What the bell tells: postings above the profile's alert score, an application to follow up, an interview coming or
+ * just past, a newer version, a problem (the last two for whoever manages Job Radar)
  */
-export type NotificationKind = 'postings' | 'follow-up' | 'update' | 'problem';
+export type NotificationKind = 'postings' | 'follow-up' | 'interview' | 'update' | 'problem';
 
 export interface AppNotification {
   id: number;
@@ -1417,7 +1435,7 @@ export interface AppNotification {
   profileId: string | null;
   /** Italian, in plain words: «3 annunci nuovi da 80 in su» */
   text: string;
-  /** The posting of a follow-up */
+  /** The posting of a follow-up or an interview */
   jobId: string | null;
   /** When it happened, or last grew («annunci nuovi» counts on until read) */
   at: string;

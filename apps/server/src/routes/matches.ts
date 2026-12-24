@@ -1,15 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import {
-  assumedShift, BUCKETS, COUNTRY_FILTERS, DEFAULT_COMMUTE, DEFAULT_FOLLOW_UP_DAYS, LANGUAGE_FILTERS, MODE_FILTERS, parseHHMM,
+  assumedShift, BUCKETS, COUNTRY_FILTERS, DEFAULT_COMMUTE, LANGUAGE_FILTERS, MODE_FILTERS, parseHHMM,
   PLACE_REPORT_LIMITS, QUICK_FILTERS, SNOOZE_DAYS, SORTS,
 } from '../../../../shared/rules.ts';
-import type { ExportQuery, ServerRoute } from '../../../../shared/api.ts';
+import type { ExportQuery, InterviewFileQuery, ServerRoute } from '../../../../shared/api.ts';
+import { interviewIcs } from '../../../../shared/interview.ts';
 import type { PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
-import { applicationUpdate } from '../applications.ts';
+import { anotherInterview, applicationUpdate, followUpDays, interviewInput, saveNextInterview } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
 import {
   exclusionCounts, getJob, languageExclusionCounts, getMatch, getWorkplaceRow, listArchive, listMatches, putOffFollowUp, removeRating, cvDocOf, saveInterview, saveLetter, saveRating,
-  seenPlaces, setApplication, setManualWorkplace, setUserState,
+  seenPlaces, setApplication, setManualWorkplace, setUserState, waitAfterInterview,
 } from '../db.ts';
 import { broadcast } from '../events.ts';
 import { matchesCsv } from '../export.ts';
@@ -19,6 +20,7 @@ import { interviewMessage, writeInterviewPrep } from '../interview.ts';
 import { cvForJob } from '../cvDoc.ts';
 import { chatOf, sendTelegram, telegramReady } from '../telegram.ts';
 import { log } from '../log.ts';
+import { forgetAnswered } from '../notifications.ts';
 import { errorText, failure, telegramPlain } from '../plainError.ts';
 import { reportPlace } from '../placeReports.ts';
 import { getProfile, listProfiles } from '../profiles.ts';
@@ -27,7 +29,7 @@ import { ratingInput, ratingsChanged, userStateChanged } from '../taste.ts';
 import { visibleProfiles } from '../tenancy.ts';
 import { loadNetwork } from '../transit/timetable.ts';
 import type { UserState } from '../types.ts';
-import { geocodeManual, itineraries, resolveWorkplace, updateBusMinutes, updateDistance } from '../workplace.ts';
+import { geocodeManual, interviewPoint, itineraries, resolveWorkplace, updateBusMinutes, updateDistance } from '../workplace.ts';
 
 /** Most jobs one archive request returns (the UI asks 50 at a time, or the ones it shows again after a change) */
 const ARCHIVE_MAX = 2000;
@@ -49,6 +51,17 @@ export function matchRoutes(app: FastifyInstance): void {
       .header('Content-Type', 'text/csv; charset=utf-8')
       .header('Content-Disposition', `attachment; filename="job-radar-${profile.id}-${date}.csv"`)
       .send(matchesCsv(listMatches(profile.id), states.length ? states : ['saved', 'applied']));
+  });
+
+  // The next interview as a file for the person's calendar (a download link, as the CSV)
+  app.get<{ Querystring: Partial<InterviewFileQuery> }>('/api/interview.ics', async (req, reply) => {
+    const match = getMatch(req.query.job ?? '', req.query.profile ?? '');
+    const interview = match?.application?.interview;
+    if (!interview) return reply.code(404).send({ error: 'Non trovato.' });
+    return reply
+      .header('Content-Type', 'text/calendar; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="colloquio.ics"')
+      .send(interviewIcs(match, interview));
   });
 
   // Saved jobs, applications and "Da vedere" whole; the archive page by page (below)
@@ -162,9 +175,8 @@ export function matchRoutes(app: FastifyInstance): void {
       if (!telegramReady(profile) || !chat) {
         return reply.code(400).send({ error: 'Telegram non è collegato: collegalo nel Profilo, in «Avvisi».' });
       }
-      const when = typeof req.body?.when === 'string' ? req.body.when.trim().slice(0, 80) : '';
       try {
-        await sendTelegram(interviewMessage(match, profile, when || undefined), undefined, chat);
+        await sendTelegram(interviewMessage(match, profile), undefined, chat);
         return { ok: true as const };
       } catch (err) {
         return reply.code(502).send(failure(telegramPlain(errorText(err)), err));
@@ -188,6 +200,7 @@ export function matchRoutes(app: FastifyInstance): void {
       // Hidden: a weak low rating (put back, or marked as expired: it no longer is)
       userStateChanged(getMatch(jobId, profileId));
       const match = getMatch(jobId, profileId);
+      forgetAnswered(match);
       broadcast('match', match);
       void syncButtons(jobId, profileId);
       return match;
@@ -236,25 +249,46 @@ export function matchRoutes(app: FastifyInstance): void {
       const { jobId, profileId } = req.params;
       const app = applicationUpdate(req.body);
       if (typeof app === 'string') return reply.code(400).send({ error: app });
+      const before = getMatch(jobId, profileId)?.application?.stage;
       if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
+      if (app.stage === 'interview' && before !== 'interview') anotherInterview(jobId, profileId);
       const match = getMatch(jobId, profileId);
+      forgetAnswered(match);
       broadcast('match', match);
       return match;
     },
   );
 
-  // «Ho sollecitato» / «Ricordamelo tra 4 giorni» under the nudge of an application waiting for an answer
+  // The next interview (#377): a saved posting becomes an application with it
+  app.put<ServerRoute<'PUT /api/matches/:profileId/:jobId/application/interview'>>(
+    '/api/matches/:profileId/:jobId/application/interview',
+    async (req, reply) => {
+      const { jobId, profileId } = req.params;
+      const next = interviewInput(req.body);
+      if (typeof next === 'string') return reply.code(400).send({ error: next });
+      if (!saveNextInterview(jobId, profileId, next)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
+      const match = getMatch(jobId, profileId);
+      broadcast('match', match);
+      void syncButtons(jobId, profileId);
+      return match;
+    },
+  );
+
+  // «Ho sollecitato» / «Ricordamelo tra 4 giorni» under the nudge of an application waiting for an answer, and «Aspetto
+  // risposta» after an interview
   app.post<ServerRoute<'POST /api/matches/:profileId/:jobId/follow-up'>>(
     '/api/matches/:profileId/:jobId/follow-up',
     async (req, reply) => {
       const { jobId, profileId } = req.params;
       const action = req.body?.action;
-      if (action !== 'done' && action !== 'later') return reply.code(400).send({ error: 'Richiesta non valida.' });
+      if (action !== 'done' && action !== 'later' && action !== 'waiting') return reply.code(400).send({ error: 'Richiesta non valida.' });
       const profile = getProfile(profileId);
       if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-      const days = action === 'later' ? SNOOZE_DAYS : Math.max(1, profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS);
-      if (!putOffFollowUp(jobId, profileId, days)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
+      const days = action === 'later' ? SNOOZE_DAYS : Math.max(1, followUpDays(profile));
+      const putOff = action === 'waiting' ? waitAfterInterview : putOffFollowUp;
+      if (!putOff(jobId, profileId, days)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
       const match = getMatch(jobId, profileId);
+      forgetAnswered(match);
       broadcast('match', match);
       return match;
     },
@@ -282,14 +316,30 @@ export function matchRoutes(app: FastifyInstance): void {
       if (!profile.home || profile.home.lat === undefined) {
         return { ...base, workplace: null, outboundNote: "Manca l'indirizzo di casa: scrivilo nel Profilo, sezione Dove." };
       }
-      // Someone is waiting: the map at its normal pace (not the background one), the AI before the scorer
-      const work = await resolveWorkplace(row, profile, 'user');
-      const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
-      if (!work) {
-        return { ...base, workplace: null, outboundNote: 'Non so dove si trova il posto di lavoro: scrivi l\'indirizzo qui sotto.' };
+      // The interview somewhere else (an agency's office): the posting's own distance and buses stay as they are
+      const interview = req.query.interview === '1' ? getMatch(row.job_id, profile.id)?.application?.interview : null;
+      const elsewhere = interview?.mode === 'place' ? interview.where : '';
+      let work;
+      if (elsewhere) {
+        try {
+          work = await interviewPoint(row, profile, elsewhere);
+        } catch (err) {
+          log('[interview] map:', errorText(err));
+          return { ...base, workplace: null, outboundNote: MAPS_DOWN };
+        }
+        if (!work) {
+          return { ...base, workplace: null, outboundNote: `Non trovo «${elsewhere}» sulla mappa: lascia solo via, numero civico e città.` };
+        }
+      } else {
+        // Someone is waiting: the map at its normal pace (not the background one), the AI before the scorer
+        work = await resolveWorkplace(row, profile, 'user');
+        const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;
+        if (!work) {
+          return { ...base, workplace: null, outboundNote: 'Non so dove si trova il posto di lavoro: scrivi l\'indirizzo qui sotto.' };
+        }
+        updateDistance(profile, fresh, work);
+        updateBusMinutes(profile, fresh, work);
       }
-      updateDistance(profile, fresh, work);
-      updateBusMinutes(profile, fresh, work);
       const { lat, lon, ...rest } = work;
       const workplace = { ...rest, lat, lon };
       const net = loadNetwork();

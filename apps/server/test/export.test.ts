@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { matchesCsv } from '../src/export.ts';
 import type { Match } from '../../../shared/types.ts';
+
+process.env.TZ = 'Europe/Rome';
+const { matchesCsv } = await import('../src/export.ts');
 
 const match = (m: Partial<Match>): Match => ({
   jobId: 'jooble:1', profileId: 'p', source: 'jooble', title: 'Segretaria', company: 'Rossi srl', location: 'Bologna',
@@ -22,14 +24,17 @@ describe('matchesCsv', () => {
     assert.match(lines(csv)[2]!, /^Candidatura inviata;/);
   });
 
-  it('adds the application date, stage and notes', () => {
+  it('adds the application date, stage, interview and notes', () => {
     const applied = match({
       userState: 'applied',
-      application: { at: '2026-11-25T10:00:00Z', stage: 'interview', notes: 'Colloquio lunedì', remindedAt: null, remindAfter: null },
+      application: {
+        at: '2026-11-25T10:00:00Z', stage: 'interview', notes: 'Chiedere del turno', remindedAt: null, remindAfter: null,
+        interview: { at: '2026-12-09T09:00:00.000Z', zone: 'Europe/Rome', mode: 'online', where: '', waiting: false },
+      },
     });
     const [header, row] = lines(matchesCsv([applied], ['applied']));
-    assert.match(header!, /;Candidatura inviata il;Stato candidatura;Note$/);
-    assert.match(row!, /;25\/11\/2026;Colloquio fissato;Colloquio lunedì$/);
+    assert.match(header!, /;Candidatura inviata il;Stato candidatura;Colloquio;Note$/);
+    assert.match(row!, /;25\/11\/2026;Colloquio fissato;0?9\/12\/2026 10:00;Chiedere del turno$/);
   });
 
   it('adds the stars given and why («Ti piace?»)', () => {

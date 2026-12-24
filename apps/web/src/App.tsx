@@ -29,8 +29,8 @@ import { ProfileMenu } from './components/ProfileMenu.tsx';
 import { focusPage, revealSection } from './lib/reveal.ts';
 import { pageTitle } from './lib/a11y.ts';
 import {
-  archiveFromHash, formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, statusTarget, statusTargetName, subjectFromHash, subjectHash,
-  TAB_LABEL, tabFromHash, troubleOf, type JobList, type Tab,
+  archiveFromHash, formOf, hashOf, isManage, jobFromHash, listFromHash, listHash, listLabel, pageOf, postingHash, statusTarget, statusTargetName, subjectFromHash,
+  subjectHash, TAB_LABEL, tabFromHash, troubleOf, type JobList, type Tab,
 } from './lib/nav.ts';
 import { inboxCount, tabCounts } from './lib/matches.ts';
 import { settingsIndex, type SectionId } from './lib/sections.ts';
@@ -290,18 +290,22 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
     else if (target.section) go(target.tab, target.section);
     else open(target.tab);
   };
-  // A row of the bell: its profile's list (that profile first, edits not saved yet asked about), or Stato
+  // A row of the bell: its profile's list (that profile first, edits not saved yet asked about) and its posting, or Stato
   const goFromBell = (to: NotificationGo) => {
     if ('tab' in to) {
       if (to.section) go(to.tab, to.section);
       else open(to.tab);
       return;
     }
+    const { view, jobId } = to;
+    const posting = jobId ? postingHash(view, jobId) : null;
     if (to.profileId !== profileId) whenSaved(() => {
       switchProfile(to.profileId);
-      showList(to.view);
+      showList(view);
+      if (posting) openFound(posting);
     }, ask);
-    else openList(to.view);
+    else if (posting) openFound(posting);
+    else openList(view);
   };
   // A posting found by the header's search. The address does it all (onHash, and JobsView for one its list doesn't show),
   // unsaved edits asked about included

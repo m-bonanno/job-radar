@@ -740,6 +740,15 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       `);
     },
   },
+  {
+    version: 32,
+    name: 'the next interview',
+    up: (db) => {
+      // #377: when an application's interview is and how, with what its reminders need (matches.ts, StoredInterview).
+      // Not `interview`, which holds the AI's questions
+      addColumn(db, 'matches', 'app_interview', 'TEXT');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

@@ -1,6 +1,6 @@
 import type {
   Activity, AppSettings, Application, AreaPlaces, ArchivePage, AuthState, Bucket, Career, CompanyRefreshPlan,
-  CompanyRefreshScope, CoverLetter, CvDoc, CvExperience, CvForJob, CvPicture, DesktopFolder, InterviewPrep, Household, NotificationList, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PersonToPick, PlaceCheck, PlaceReportInput,
+  CompanyRefreshScope, CoverLetter, CvDoc, CvExperience, CvForJob, CvPicture, DesktopFolder, Interview, InterviewPrep, Household, NotificationList, LetterStyle, ListSort, Match, MatchList, ModelsState, Person, PersonDetail, PersonToPick, PlaceCheck, PlaceReportInput,
   PollResult, PollSkip, Profile, RatingReason, Requirement, RouteResult, SettingsUpdate, SourceId, Status, Taste, TasteSummary, TelegramChat, TransitDay,
   TransitFeed, TransitFeedsState,
   UpdateInstall, UpdateStatus, UserRole, UserState,
@@ -133,14 +133,20 @@ export interface ApiRoutes {
   'POST /api/matches/:profileId/:jobId/cv': { reply: CvForJob };
   /** «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job */
   'POST /api/matches/:profileId/:jobId/interview': { reply: InterviewPrep };
-  /** «Preparati al colloquio» sent to the profile's Telegram chat; `when` as the person wrote it («martedì 9 alle 10:00») */
-  'POST /api/matches/:profileId/:jobId/interview/telegram': { body: { when?: string }; reply: { ok: true } };
+  /** «Preparati al colloquio» sent to the profile's Telegram chat */
+  'POST /api/matches/:profileId/:jobId/interview/telegram': { reply: { ok: true } };
   'PUT /api/matches/:profileId/:jobId/application': { body: Pick<Application, 'at' | 'stage' | 'notes'>; reply: Match };
   /**
-   * Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up
-   * days again) or «Ricordamelo tra 4 giorni» (later). Telegram's reminder waits as long.
+   * The next interview (#377): a saved posting becomes an application, and one that is past stays in the notes. `at` as
+   * it was typed, in Job Radar's time zone («2026-12-09T10:00»); '' takes it away
    */
-  'POST /api/matches/:profileId/:jobId/follow-up': { body: { action: 'done' | 'later' }; reply: Match };
+  'PUT /api/matches/:profileId/:jobId/application/interview': { body: Pick<Interview, 'at' | 'mode' | 'where'>; reply: Match };
+  /**
+   * Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up
+   * days again) or «Ricordamelo tra 4 giorni» (later); after an interview, «Aspetto risposta» (waiting: a nudge after
+   * the follow-up days). Telegram's reminder waits as long.
+   */
+  'POST /api/matches/:profileId/:jobId/follow-up': { body: { action: 'done' | 'later' | 'waiting' }; reply: Match };
   /** The workplace's address typed by the user ('' removes it) */
   'PUT /api/matches/:profileId/:jobId/workplace': { body: { address: string }; reply: Match };
   /**
@@ -148,8 +154,14 @@ export interface ApiRoutes {
    * to it). The right address, if given, is saved as the workplace with the call above.
    */
   'POST /api/matches/:profileId/:jobId/place-report': { body: PlaceReportInput; reply: { ok: true } };
-  /** Bus itineraries home → work and back; the day and times default to the profile's commute */
-  'GET /api/route': { query: { profile: string; job: string; day?: TransitDay; start?: string; end?: string }; reply: RouteResult };
+  /**
+   * Bus itineraries home → work and back; the day and times default to the profile's commute. interview=1: to the
+   * interview's own address, when it has one
+   */
+  'GET /api/route': {
+    query: { profile: string; job: string; day?: TransitDay; start?: string; end?: string; interview?: '1' };
+    reply: RouteResult;
+  };
 
   // Impostazioni (routes/settings.ts)
   'GET /api/settings': { reply: AppSettings };
@@ -299,6 +311,12 @@ export interface ExportQuery {
   profile: string;
   /** "saved,applied" (the default), or one of the two */
   states?: string;
+}
+
+/** GET /api/interview.ics: the next interview of a posting as a calendar file (a download link, not a JSON call) */
+export interface InterviewFileQuery {
+  profile: string;
+  job: string;
 }
 
 // ---- Live updates ---------------------------------------------------------------------------------------------

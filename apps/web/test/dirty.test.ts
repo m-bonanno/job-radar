@@ -19,6 +19,7 @@ describe('unsaved edits', () => {
     setDirty('letter', true);
     setDirty('profile', false);
     assert.equal(hasUnsaved(), true);
+    assert.deepEqual([hasUnsaved('letter'), hasUnsaved('profile')], [true, false]);
     setDirty('letter', false);
     assert.equal(hasUnsaved(), false);
   });

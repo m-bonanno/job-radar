@@ -1415,11 +1415,13 @@ mod tests {
         let kind = |url: &str| link_kind(&Url::parse(url).unwrap(), &page);
         assert_eq!(kind("http://127.0.0.1:4317/stato"), Link::Page);
         assert_eq!(kind("http://127.0.0.1:4317/api/export.csv?profile=p1&states=saved"), Link::Page);
+        assert_eq!(kind("http://127.0.0.1:4317/api/interview.ics?profile=p1&job=freehire%3A1"), Link::Page);
         assert_eq!(kind("about:blank"), Link::Page);
         assert_eq!(kind("http://127.0.0.1:11434/"), Link::Outside);
         assert_eq!(kind("http://localhost:4317/"), Link::Outside);
         assert_eq!(kind("https://127.0.0.1:4317/"), Link::Outside);
         assert_eq!(kind("https://www.google.com/maps/dir/?api=1&travelmode=transit"), Link::Outside);
+        assert_eq!(kind("https://calendar.google.com/calendar/render?action=TEMPLATE"), Link::Outside);
         assert_eq!(kind("https://t.me/BotFather"), Link::Outside);
         assert_eq!(kind("mailto:lavoro@example.com"), Link::Outside);
         assert_eq!(kind("javascript:alert(1)"), Link::Refused);

@@ -386,7 +386,8 @@ export async function sendWeekly(now = new Date()): Promise<void> {
     if (localHour(now) < (profile.notify.digestHour ?? 9) || getSetting(profileKey('weekly', profile.id)) === today) continue;
     const since = new Date(now.getTime() - 7 * 24 * HOUR).toISOString();
     const w = weekStats(profile.id, since, profile.notify.minScore, TRUST_MIN);
-    const due = followUpsDue(profile.id, new Date(now.getTime() - followUpDays(profile) * 24 * HOUR).toISOString()).length;
+    const days = followUpDays(profile);
+    const due = days > 0 ? followUpsDue(profile.id, new Date(now.getTime() - days * 24 * HOUR).toISOString()).length : 0;
     const stop = await stopped(now.getTime());
     // Without any AI (#225) no posting has a score: «adatti» would say 0 every week
     const noAi = withoutAi([profile.id], await aiSetup()).length > 0;

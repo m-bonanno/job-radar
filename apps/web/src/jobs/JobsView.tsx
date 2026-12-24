@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button, Dialog, Elevator, Grid, IconButton, Separator, SROnly, Stack, Surface, Text, Title, useBreakpoints } from '@viraui/react';
 import type { ExportQuery } from '../../../../shared/api.ts';
 import { todaysPay, type PayNow } from '../../../../shared/career.ts';
+import { interviewAhead } from '../../../../shared/interview.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, filtersWork, TRUST_MIN } from '../../../../shared/rules.ts';
 import { api, ApiFailure, type Activity, type ArchiveBucket, type Bucket, type Match, type Profile, type QuickFilter, type UserState } from '../api.ts';
 import { Dots } from '../components/Dots.tsx';
@@ -169,8 +170,12 @@ export function JobsView(props: {
     focusUndo.current = u !== null && keyboard.current;
   }, [onChange, keyboard]);
   const changeOpen = useCallback((m: Match, before?: UserState) => {
-    change(m, before);
+    // The day of an interview, written on a saved posting: it stays open, among the applications, and says so itself. With
+    // something else not saved in it (its letter) it waits where it is, as after any other move
+    const stays = before === 'saved' && interviewAhead(m) !== null && !hasUnsaved();
+    change(m, stays ? undefined : before);
     movedOpen.current = true;
+    if (stays) window.location.replace(postingHash('applied', m.jobId));
   }, [change]);
   // A rating saved (stars, or why it was hidden): the toast stays as it is, showing the chips of its own posting
   const rated = useCallback((m: Match) => {

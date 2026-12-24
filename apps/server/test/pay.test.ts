@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { belowMinimum, netYearly, normalizeLevel, parsePay, payView, writtenNetMonthly } from '../../../shared/pay.ts';
 import type { JobFacts } from '../../../shared/types.ts';
+
+// The minimums of that day: from February 2027 «Commercio» has others
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') });
 
 const facts = (f: Partial<JobFacts>): JobFacts => ({
   pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,

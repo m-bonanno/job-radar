@@ -1,0 +1,594 @@
+import assert from 'node:assert/strict';
+import { after, beforeEach, describe, it } from 'node:test';
+import type { Interview, Match, Profile, RouteResult } from '../../../shared/types.ts';
+import type { InterviewInput } from '../src/db.ts';
+
+// The next interview (#377): what is kept, when each reminder goes out, its words and buttons, and the calendar's file.
+// Telegram is a fake here: fetch is replaced and nothing is sent. Invented profiles and postings only.
+process.env.TZ = 'Europe/Rome';
+const sent: { method: string; body: Record<string, unknown> }[] = [];
+let telegramDown = false;
+/** What was asked to the map, which places any address in Milan, but Via Garibaldi with no town far away */
+const mapped: string[] = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+  if (String(url).startsWith('https://nominatim.openstreetmap.org/')) {
+    const q = new URL(String(url)).searchParams.get('q')!;
+    mapped.push(q);
+    return new Response(JSON.stringify([{ lat: q === 'Via Garibaldi 5' ? '38.11' : '45.46', lon: '9.19', display_name: 'Milano', address: {} }]));
+  }
+  const m = /^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)$/.exec(String(url));
+  if (!m || telegramDown) throw new Error(`no network in tests: ${String(url)}`);
+  sent.push({ method: m[1]!, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+  return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { headers: { 'Content-Type': 'application/json' } });
+}) as typeof fetch;
+// Messages go out some seconds apart (telegram.ts): not in here
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
+
+const db = await import('../src/db.ts');
+const { saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { followUpDays, interviewDue, interviewInput, saveNextInterview, sendFollowUps, sendInterviewNews } = await import('../src/applications.ts');
+const { noteFollowUps } = await import('../src/notifications.ts');
+const { onButton, runSchedules } = await import('../src/bot.ts');
+const { buttonRef } = await import('../src/refs.ts');
+const { interviewMessage } = await import('../src/interview.ts');
+const { buildApp } = await import('../src/app.ts');
+const { callLink, callWords, googleCalendarUrl, interviewIcs } = await import('../../../shared/interview.ts');
+const { followUpDue } = await import('../../../shared/rules.ts');
+db.setSetting('secret:telegram.token', '123:fake');
+db.setSetting('secret:telegram.chatId', '-100123');
+
+const app = await buildApp();
+await app.ready();
+after(async () => {
+  await app.close();
+  globalThis.fetch = realFetch;
+  globalThis.setTimeout = realTimeout;
+});
+beforeEach(() => {
+  sent.length = 0;
+  telegramDown = false;
+});
+
+const call = (method: 'GET' | 'PUT' | 'POST' | 'PATCH', url: string, body?: object) => app.inject({
+  method, url, remoteAddress: '127.0.0.1', headers: { host: '127.0.0.1:4317' }, ...(body && { payload: body }),
+});
+
+function profile(id: string, notify: Partial<Profile['notify']> = {}): Profile {
+  const p = validateProfile({
+    id, name: 'Alex Prova', location: { label: 'Rho', searchWhere: 'Rho', radiusKm: 15, allowedPlaces: ['Rho'], allowRemote: false },
+    tracks: [{ id: 'main', label: 'Ufficio', priority: 1, queries: ['segretario'] }], hours: ['full-time'], shiftsOk: false,
+    exclude: { keywords: [] }, languages: '', notes: '', cvFiles: [], notify: { telegram: true, minScore: 60, ...notify },
+  }, id);
+  if (typeof p === 'string') throw new Error(p);
+  p.home = { address: 'Via Inventata 1, Borgo Inventato', lat: 45.5, lon: 9.2 };
+  p.has = ['haccp'];
+  saveProfile(p);
+  return p;
+}
+
+let serial = 0;
+/** A posting of the profile, saved or applied to; its id */
+function posting(profileId: string, state: 'saved' | 'applied' | 'new' = 'applied'): string {
+  const { row } = db.upsertJob({
+    source: 'freehire', sourceId: `i${++serial}`, title: 'SEGRETARIO/A <STUDIO>', company: 'Studio & Prova', location: 'Rho (MI)', url: `https://example.com/${serial}`,
+    description: 'Serve attestato HACCP.',
+  });
+  db.createMatch(row.id, profileId, 'segretario', null);
+  db.setUserState(row.id, profileId, state);
+  return row.id;
+}
+const appOf = (jobId: string, profileId: string) => db.getMatch(jobId, profileId)!.application!;
+const bell = (profileId: string) => db.listNotifications({ profiles: [profileId], manage: false }).items.filter((n) => n.kind === 'interview');
+const texts = () => sent.filter((s) => s.method === 'sendMessage').map((s) => String(s.body.text));
+
+/** Wednesday 9 December 2026 at 10:00 in Italy, written on the 1st */
+const AT = '2026-12-09T09:00:00.000Z';
+const WRITTEN = Date.parse('2026-12-01T09:00:00Z');
+const next = (more: Partial<InterviewInput> = {}): InterviewInput => ({ at: AT, mode: 'place', where: '', ...more });
+/** As the page gets it */
+const shown = (more: Partial<Interview> = {}): Interview => ({ ...next(), zone: 'Europe/Rome', waiting: false, ...more });
+
+describe('when to remind of an interview', () => {
+  const due = (now: string, more: Partial<Parameters<typeof interviewDue>[0]> = {}) =>
+    interviewDue({ ...shown(), setAt: new Date(WRITTEN).toISOString(), told: null, ...more }, new Date(now));
+
+  it('the evening before from 18:00, two hours before, and the day after from 9', () => {
+    assert.equal(due('2026-12-08T16:59:59Z'), null);
+    assert.equal(due('2026-12-08T17:00:00Z'), 'eve');
+    assert.equal(due('2026-12-09T07:00:00Z'), 'soon');
+    assert.equal(due('2026-12-09T09:00:00Z'), null, 'started');
+    assert.equal(due('2026-12-10T07:59:59Z'), null);
+    assert.equal(due('2026-12-10T08:00:00Z'), 'after');
+    assert.equal(due('2026-12-10T21:00:00Z'), 'after', 'in the bell also for a computer on only in the evening');
+    assert.equal(due('2026-12-10T08:00:00Z', { at: '2026-12-09T14:00:00.000Z' }), 'after', 'the next day, not a day later');
+  });
+
+  it('with the computer off, when it is on again and until the next one takes its place', () => {
+    assert.equal(due('2026-12-09T06:59:59Z'), 'eve');
+    assert.equal(due('2026-12-09T08:59:59Z'), 'soon');
+    assert.equal(due('2026-12-28T10:00:00Z'), 'after');
+  });
+
+  it('each once, and none before the last one given', () => {
+    assert.equal(due('2026-12-08T17:05:00Z', { told: 'eve' }), null);
+    assert.equal(due('2026-12-09T06:59:00Z', { told: 'soon' }), null);
+    assert.equal(due('2026-12-09T07:05:00Z', { told: 'eve' }), 'soon');
+    assert.equal(due('2026-12-09T07:05:00Z', { told: 'soon' }), null);
+    assert.equal(due('2026-12-10T08:05:00Z', { told: 'after' }), null);
+  });
+
+  it('never one whose time had come before the day was written', () => {
+    assert.equal(due('2026-12-08T18:00:00Z', { setAt: '2026-12-08T17:30:00.000Z' }), null);
+    assert.equal(due('2026-12-09T07:00:00Z', { setAt: '2026-12-08T17:30:00.000Z' }), 'soon');
+    assert.equal(due('2026-12-09T08:00:00Z', { setAt: '2026-12-09T07:30:00.000Z' }), null);
+  });
+
+  it('early in the morning too, and by the clock of the day on the ones it changes', () => {
+    assert.equal(due('2026-12-09T04:29:00Z', { at: '2026-12-09T06:30:00.000Z', told: 'eve' }), null);
+    assert.equal(due('2026-12-09T04:30:00Z', { at: '2026-12-09T06:30:00.000Z', told: 'eve' }), 'soon');
+    // Sunday 25 October 2026 at 10:00: the evening before is still in summer time
+    const october = { at: '2026-10-25T09:00:00.000Z', setAt: '2026-10-01T09:00:00.000Z' };
+    assert.equal(due('2026-10-24T15:59:59Z', october), null);
+    assert.equal(due('2026-10-24T16:00:00Z', october), 'eve');
+    // Sunday 28 March 2027 at 10:00: the evening before still in winter time
+    const march = { at: '2027-03-28T08:00:00.000Z' };
+    assert.equal(due('2027-03-27T16:59:59Z', march), null);
+    assert.equal(due('2027-03-27T17:00:00Z', march), 'eve');
+  });
+
+  it('nothing once the person waits for an answer', () => {
+    assert.equal(due('2026-12-10T08:00:00Z', { waiting: true }), null);
+  });
+});
+
+describe('the reminders', () => {
+  it('on Telegram and in the bell, each once, with what to bring the first time and never the home address', async () => {
+    const p = profile('ana', { brief: false });
+    const job = posting('ana');
+    assert.ok(saveNextInterview(job, 'ana', next({ where: 'Via dell\'Agenzia 3, Milano' }), WRITTEN));
+    const eve = new Date('2026-12-08T17:03:00Z');
+    assert.equal(await sendInterviewNews(p, eve), 1);
+    assert.equal(await sendInterviewNews(p, eve), 0);
+    const [first] = texts();
+    assert.match(first!, /^🗓 <b>Colloquio domani, mercoledì 9 dicembre, alle 10:00<\/b>\nSegretario\/a &lt;studio&gt; · Studio &amp; Prova\n/);
+    assert.match(first!, /Dove: Via dell'Agenzia 3, Milano · <a href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;destination=Via\+dell/);
+    assert.match(first!, /<b>Cosa portare<\/b>[\s\S]*Attestato HACCP: la chiede l'annuncio/);
+    assert.ok(!/Inventata|Borgo/.test(first!));
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-09T07:01:00Z')), 1);
+    assert.match(texts()[1]!, /^🗓 <b>Colloquio oggi, mercoledì 9 dicembre, alle 10:00<\/b>/);
+    assert.ok(!texts()[1]!.includes('Cosa portare'), 'said the evening before');
+    assert.ok(sent.every((s) => !s.body.reply_markup), 'nothing to answer yet');
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-10T08:01:00Z')), 1);
+    assert.match(texts()[2]!, /^🤝 <b>Com'è andato il colloquio di mercoledì 9 dicembre\?<\/b>/);
+    const buttons = (sent.at(-1)!.body.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard.flat();
+    assert.deepEqual(buttons.map((b) => b.callback_data.split(':')[1]), ['o', 'x', 'w']);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-11T08:01:00Z')), 0);
+  });
+
+  it('in the bell one row at a time, the last one, with the day in full: it may be read later', async () => {
+    const p = profile('ivo', { telegram: false });
+    const job = posting('ivo');
+    saveNextInterview(job, 'ivo', next(), WRITTEN);
+    const row = async (at: string) => {
+      await sendInterviewNews(p, new Date(at));
+      return bell('ivo').map((n) => [n.jobId, n.read, n.text]);
+    };
+    const said = 'Colloquio mercoledì 9 dicembre alle 10:00: Segretario/a <studio> · Studio & Prova';
+    assert.deepEqual(await row('2026-12-08T17:03:00Z'), [[job, false, said]]);
+    db.readNotifications({ profiles: ['ivo'], manage: false }, undefined);
+    assert.deepEqual(await row('2026-12-08T17:08:00Z'), [[job, true, said]]);
+    assert.deepEqual(await row('2026-12-09T07:01:00Z'), [[job, false, said]], 'to read again');
+    assert.deepEqual(await row('2026-12-10T21:00:00Z'), [[job, false, 'Com\'è andato il colloquio di mercoledì 9 dicembre? Segretario/a <studio> · Studio & Prova']]);
+  });
+
+  it('how it went: at once in the bell, by day on Telegram', async () => {
+    const p = profile('ezio');
+    saveNextInterview(posting('ezio'), 'ezio', next(), WRITTEN);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-10T20:30:00Z')), 0);
+    assert.deepEqual([bell('ezio').length, sent.length], [1, 0]);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-11T08:30:00Z')), 1);
+    assert.deepEqual([bell('ezio').length, texts().length], [1, 1]);
+  });
+
+  it('the computer turned on shortly before the last one: said once', async () => {
+    const p = profile('gino');
+    saveNextInterview(posting('gino'), 'gino', next(), WRITTEN);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-09T06:28:00Z')), 1);
+    assert.match(texts()[0]!, /oggi[\s\S]*Cosa portare/);
+    // The rounds after it, five minutes apart
+    for (let t = Date.parse('2026-12-09T06:33:00Z'); t < Date.parse(AT); t += 5 * 60_000) assert.equal(await sendInterviewNews(p, new Date(t)), 0);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-10T08:03:00Z')), 1);
+  });
+
+  it('with «Messaggi essenziali», nothing of what the person has', async () => {
+    const p = profile('bea', { brief: true });
+    saveNextInterview(posting('bea'), 'bea', next(), WRITTEN);
+    await sendInterviewNews(p, new Date('2026-12-08T17:03:00Z'));
+    assert.match(texts()[0]!, /Attestato HACCP, se ce l'hai/);
+    assert.match(texts()[0]!, /Studio &amp; Prova · per Alex Prova\n/, 'more than one profile: a chat may be shared');
+  });
+
+  it('online or on the phone: the link to open, no way there and no papers', async () => {
+    const p = profile('cara');
+    saveNextInterview(posting('cara'), 'cara', next({ mode: 'online', where: 'Teams: https://teams.example.com/l/meet?a=1&b=2' }), WRITTEN);
+    await sendInterviewNews(p, new Date('2026-12-08T17:03:00Z'));
+    assert.match(texts()[0]!, /Dove: online · <a href="https:\/\/teams\.example\.com\/l\/meet\?a=1&amp;b=2">apri la chiamata<\/a> · Teams$/);
+    saveNextInterview(posting('cara'), 'cara', next({ mode: 'phone', at: '2026-12-10T09:00:00.000Z' }), WRITTEN);
+    await sendInterviewNews(p, new Date('2026-12-09T17:03:00Z'));
+    assert.match(texts()[1]!, /Dove: al telefono$/);
+  });
+
+  it('one round at a time: a slow one never sends twice', async () => {
+    profile('teo');
+    const where = 'Via <b>Unica</b> 9 & figli';
+    saveNextInterview(posting('teo'), 'teo', next({ where, at: new Date(Date.now() + 60 * 60_000).toISOString() }), Date.now() - 86_400_000);
+    await Promise.all([runSchedules(), runSchedules()]);
+    assert.equal(texts().filter((t) => t.includes('Via &lt;b&gt;Unica&lt;/b&gt; 9 &amp; figli')).length, 1);
+  });
+
+  it('Telegram not reached: tried again at the next round, one row in the bell; what to bring still said later', async () => {
+    const p = profile('dora');
+    const job = posting('dora');
+    saveNextInterview(job, 'dora', next(), WRITTEN);
+    telegramDown = true;
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:03:00Z')), 0);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:08:00Z')), 0);
+    telegramDown = false;
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-09T07:03:00Z')), 1);
+    assert.match(texts()[0]!, /oggi[\s\S]*Cosa portare/);
+    assert.equal(bell('dora').length, 1);
+  });
+
+  it('without Telegram, or with follow-ups off, the bell tells them all the same', async () => {
+    const p = profile('eva', { telegram: false, followUpDays: 0 });
+    saveNextInterview(posting('eva'), 'eva', next(), WRITTEN);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:03:00Z')), 1);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:08:00Z')), 0);
+    assert.equal(sent.length, 0);
+    assert.equal(bell('eva').length, 1);
+  });
+
+  it('start again for a new day, not for a new place; none once the application moved on', async () => {
+    const p = profile('fede');
+    const job = posting('fede');
+    saveNextInterview(job, 'fede', next(), WRITTEN);
+    const eve = new Date('2026-12-08T17:03:00Z');
+    await sendInterviewNews(p, eve);
+    saveNextInterview(job, 'fede', next({ where: 'Via Nuova 5' }), eve.getTime());
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:08:00Z')), 0);
+    // Online the evening before, then in person: the papers were not said yet
+    const online = posting('fede');
+    saveNextInterview(online, 'fede', next({ mode: 'online', at: '2026-12-09T08:00:00.000Z' }), WRITTEN);
+    await sendInterviewNews(p, eve);
+    saveNextInterview(online, 'fede', next({ at: '2026-12-09T08:00:00.000Z' }), eve.getTime());
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:08:00Z')), 0);
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-09T06:03:00Z')), 1);
+    assert.match(texts().at(-1)!, /Cosa portare/);
+    db.setAppStage(online, 'fede', 'no');
+    saveNextInterview(job, 'fede', next({ at: '2026-12-11T09:00:00.000Z' }), eve.getTime());
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-09T07:03:00Z')), 0, 'the old day');
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-10T17:03:00Z')), 1);
+    db.setAppStage(job, 'fede', 'no');
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-11T07:03:00Z')), 0);
+    assert.equal(appOf(job, 'fede').interview?.at, '2026-12-11T09:00:00.000Z', 'kept');
+    db.setAppStage(job, 'fede', 'interview');
+    db.setUserState(job, 'fede', 'saved');
+    assert.equal(await sendInterviewNews(p, new Date('2026-12-11T07:03:00Z')), 0, 'put back in Salvati');
+  });
+
+  it('go from the bell with the day they were about, not when only its place changes', async () => {
+    const p = profile('ugo', { telegram: false });
+    const job = posting('ugo');
+    const eve = new Date('2026-12-08T17:03:00Z');
+    saveNextInterview(job, 'ugo', next(), WRITTEN);
+    await sendInterviewNews(p, eve);
+    saveNextInterview(job, 'ugo', next({ where: 'Via Nuova 5' }), eve.getTime());
+    assert.equal(bell('ugo').length, 1);
+    saveNextInterview(job, 'ugo', next({ at: '2026-12-11T09:00:00.000Z' }), eve.getTime());
+    assert.equal(bell('ugo').length, 0);
+    // Put back as it was: told again
+    saveNextInterview(job, 'ugo', next(), WRITTEN);
+    await sendInterviewNews(p, eve);
+    assert.equal(bell('ugo').length, 1);
+    saveNextInterview(job, 'ugo', null, eve.getTime());
+    assert.equal(bell('ugo').length, 0);
+    assert.equal(appOf(job, 'ugo').notes, '', 'called off before its day: nothing to note');
+  });
+});
+
+describe('what is kept of an interview', () => {
+  it('a saved posting becomes an application; one still to decide on stays there', () => {
+    profile('gaia');
+    const job = posting('gaia', 'saved');
+    assert.ok(saveNextInterview(job, 'gaia', next({ mode: 'phone' }), WRITTEN));
+    const m = db.getMatch(job, 'gaia')!;
+    assert.equal(m.userState, 'applied');
+    db.setApplication(job, 'gaia', { at: '2026-11-20T08:00:00.000Z', stage: 'sent', notes: '' });
+    saveNextInterview(job, 'gaia', next({ mode: 'phone' }), WRITTEN);
+    assert.equal(appOf(job, 'gaia').at, '2026-11-20T08:00:00.000Z', 'the day it was sent stays');
+    assert.equal(m.application?.stage, 'interview');
+    assert.deepEqual(m.application?.interview, shown({ mode: 'phone' }));
+    assert.equal(saveNextInterview(posting('gaia', 'new'), 'gaia', next(), WRITTEN), false);
+  });
+
+  it('one past goes in the notes when the next is fixed, not when its day is only put right', () => {
+    profile('iris');
+    const job = posting('iris');
+    db.setApplication(job, 'iris', { at: new Date(WRITTEN).toISOString(), stage: 'sent', notes: 'Chiedere del turno' });
+    saveNextInterview(job, 'iris', next({ mode: 'online' }), WRITTEN);
+    const later = Date.parse('2026-12-12T09:00:00Z');
+    saveNextInterview(job, 'iris', next({ mode: 'online', at: '2026-12-08T09:00:00.000Z' }), later);
+    assert.equal(appOf(job, 'iris').notes, 'Chiedere del turno');
+    saveNextInterview(job, 'iris', next({ at: '2026-12-16T09:00:00.000Z' }), later);
+    assert.equal(appOf(job, 'iris').notes, 'Chiedere del turno\nColloquio: martedì 8 dicembre alle 10:00, online.');
+    // A second one, written after it took place too
+    db.setApplication(job, 'iris', { at: new Date(WRITTEN).toISOString(), stage: 'interview', notes: '' });
+    saveNextInterview(job, 'iris', next({ at: '2026-12-17T09:00:00.000Z' }), Date.parse('2026-12-18T09:00:00Z'));
+    assert.equal(appOf(job, 'iris').notes, 'Colloquio: mercoledì 16 dicembre alle 10:00, di persona.');
+    // Too long a note stays as it was
+    db.setApplication(job, 'iris', { at: new Date(WRITTEN).toISOString(), stage: 'interview', notes: 'x'.repeat(3990) });
+    saveNextInterview(job, 'iris', next({ at: '2026-12-23T09:00:00.000Z' }), Date.parse('2026-12-18T09:00:00Z'));
+    assert.equal(appOf(job, 'iris').notes.length, 3990);
+  });
+
+  it('refuses what is not a day, a way or a place, and keeps the place on one line', () => {
+    const input = (body: object) => interviewInput({ at: '2026-12-09T10:00', mode: 'place', ...body }, WRITTEN);
+    // A moment with its zone would be somebody else's clock; the days no month has roll over
+    for (const at of ['domani', AT, '2026-12-09', '2026-12-09T25:00', '2026-02-31T10:00', '2028-01-01T09:00', 5]) {
+      assert.match(String(input({ at })), /Scrivi giorno e ora/, String(at));
+    }
+    assert.match(String(input({ at: '2026-01-09T10:00' })), /controlla l'anno/);
+    assert.match(String(input({ mode: 'zoom' })), /come si fa/);
+    assert.match(String(input({ mode: 'online', where: 'x'.repeat(1001) })), /Troppo lungo/);
+    assert.equal(input({ at: '' }), null);
+    assert.deepEqual(input({ where: ' Via Prova 1\r\n\u202eATTENDEE:x ' }), next({ where: 'Via Prova 1 ATTENDEE:x' }));
+    assert.deepEqual(input({ mode: 'phone', where: 'Via Prova 1' }), next({ mode: 'phone' }));
+    assert.equal((input({ mode: 'online', where: 'https://zoom.us/j/123\u200b456' }) as InterviewInput).where, 'https://zoom.us/j/123456', 'a link stays whole');
+  });
+
+  it('takes the time as this computer\'s, whatever the browser\'s and on the days the clock changes', () => {
+    const at = (typed: string) => (interviewInput({ at: typed, mode: 'phone' }, Date.parse(`${typed.slice(0, 10)}T00:00:00Z`)) as InterviewInput).at;
+    assert.equal(at('2026-07-09T10:00'), '2026-07-09T08:00:00.000Z');
+    assert.equal(at('2027-03-28T10:30'), '2027-03-28T08:30:00.000Z');
+    assert.equal(at('2026-10-25T00:15'), '2026-10-24T22:15:00.000Z');
+    assert.equal(at('2026-10-25T01:15'), '2026-10-24T23:15:00.000Z');
+  });
+});
+
+describe('«Aspetto risposta» and the other answers', () => {
+  const day = 86_400_000;
+  const ago = (days: number) => new Date(Date.now() - days * day).toISOString();
+  /** As the page writes it, by the clock of this computer */
+  const typed = (at: string) => new Date(at).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T');
+  const press = async (action: string, jobId: string, profileId: string) => {
+    sent.length = 0;
+    await onButton({ id: 'q', data: `jr:${action}:${buttonRef(jobId, profileId)}`, message: { message_id: 7, chat: { id: -100123 } } });
+    return String(sent.find((s) => s.method === 'answerCallbackQuery')?.body.text);
+  };
+
+  it('waiting: a nudge after the profile\'s days, on the page, in the bell and on Telegram', async () => {
+    const p = profile('lia', { followUpDays: 7 });
+    const job = posting('lia');
+    saveNextInterview(job, 'lia', next({ at: ago(1) }));
+    assert.match(await press('w', job, 'lia'), /aspetti una risposta/);
+    assert.deepEqual(sent.at(-1)!.body.reply_markup, { inline_keyboard: [] }, 'answered: the buttons go');
+    const { interview, remindAfter } = appOf(job, 'lia');
+    assert.equal(interview?.waiting, true);
+    assert.equal(Math.round((Date.parse(remindAfter!) - Date.now()) / day), 7);
+    assert.equal(followUpDue(appOf(job, 'lia'), 7), null);
+    assert.equal(followUpDue(appOf(job, 'lia'), 7, Date.now() + 7 * day + 60_000), 8);
+    assert.equal(noteFollowUps(p), 0);
+    // A week later
+    db.db.prepare('UPDATE matches SET app_remind_after = ? WHERE job_id = ? AND profile_id = ?').run(ago(1), job, 'lia');
+    sent.length = 0;
+    // By day, whatever the hour of the test
+    assert.equal(await sendFollowUps(p, new Date(new Date().setHours(12, 0, 0, 0))), 1);
+    assert.match(texts()[0]!, /Nessuna risposta dopo il colloquio di \d giorn/);
+    const { inline_keyboard } = sent[0]!.body.reply_markup as { inline_keyboard: { text: string }[][] };
+    assert.deepEqual(inline_keyboard[0]!.map((b) => b.text), ['🎉 Proposta di lavoro']);
+    const [row] = db.listNotifications({ profiles: ['lia'], manage: false }).items;
+    assert.match(row!.text, /^Nessuna risposta dopo il colloquio di/);
+    assert.equal(followUpDays(p), 7);
+  });
+
+  it('answered on Telegram or on the page, or put away, it leaves the bell; its notes saved, it stays', async () => {
+    const p = profile('rosa', { telegram: false });
+    const asked = async () => {
+      const job = posting('rosa');
+      saveNextInterview(job, 'rosa', next(), WRITTEN);
+      await sendInterviewNews(p, new Date('2026-12-10T08:03:00Z'));
+      assert.equal(bell('rosa').length, 1);
+      return { job, url: `/api/matches/rosa/${encodeURIComponent(job)}` };
+    };
+    for (const button of ['o', 'x', 'w']) {
+      await press(button, (await asked()).job, 'rosa');
+      assert.equal(bell('rosa').length, 0, button);
+    }
+    const put = (url: string, stage: string) => call('PUT', `${url}/application`, { at: ago(30), stage, notes: 'Chiedere del turno' });
+    for (const answer of [
+      (url: string) => put(url, 'no'),
+      (url: string) => call('POST', `${url}/follow-up`, { action: 'waiting' }),
+      (url: string) => call('PATCH', url, { userState: 'hidden' }),
+    ]) {
+      const { url } = await asked();
+      assert.equal((await put(url, 'interview')).statusCode, 200);
+      assert.equal(bell('rosa').length, 1);
+      assert.equal((await answer(url)).statusCode, 200);
+      assert.equal(bell('rosa').length, 0, String(answer));
+    }
+  });
+
+  it('an old question never stops the reminders of a new day', async () => {
+    profile('mia');
+    const job = posting('mia');
+    saveNextInterview(job, 'mia', next({ at: new Date(Date.now() + 3 * day).toISOString() }));
+    for (const button of ['w', 'r']) assert.match(await press(button, job, 'mia'), /andata avanti nel frattempo/);
+    assert.equal(appOf(job, 'mia').interview?.waiting, false);
+    assert.equal(appOf(job, 'mia').stage, 'interview');
+  });
+
+  it('called for an interview again: the one before goes to the notes, and nothing is asked of it', async () => {
+    const p = profile('zoe');
+    const line = /^Colloquio: .+, di persona\.$/;
+    for (const again of ['page', 'telegram'] as const) {
+      const job = posting('zoe');
+      saveNextInterview(job, 'zoe', next({ at: ago(3) }));
+      const url = `/api/matches/zoe/${encodeURIComponent(job)}/application`;
+      const put = async (stage: string) =>
+        (await call('PUT', url, { at: ago(9), stage, notes: appOf(job, 'zoe').notes })).json() as Match;
+      assert.equal((await put('interview')).application?.interview?.waiting, false, 'its notes or date saved: the same one');
+      await put('no');
+      if (again === 'page') await put('interview');
+      else await press('c', job, 'zoe');
+      const { stage, interview, notes } = appOf(job, 'zoe');
+      assert.deepEqual([stage, interview], ['interview', null]);
+      assert.match(notes, line);
+    }
+    sent.length = 0;
+    assert.equal(await sendInterviewNews(p, new Date(new Date().setHours(12, 0, 0, 0))), 0);
+    // One still to come stays, with its reminders
+    const job = posting('zoe');
+    const at = new Date(Date.now() + 3 * day).toISOString();
+    saveNextInterview(job, 'zoe', next({ at }));
+    db.setAppStage(job, 'zoe', 'reply');
+    await press('c', job, 'zoe');
+    assert.equal(appOf(job, 'zoe').interview?.at, at);
+  });
+
+  it('counted among those waiting for an answer, and no longer the next one in «Manda su Telegram»', async () => {
+    const p = profile('vera');
+    const job = posting('vera');
+    const waiting = () => db.weekStats('vera', ago(7), 60, 45).waiting;
+    saveNextInterview(job, 'vera', next({ mode: 'online', at: new Date(Date.now() + day).toISOString() }));
+    const call = interviewMessage(db.getMatch(job, 'vera')!, p);
+    assert.ok(/Quando: .+\nDove: online/.test(call) && !call.includes('Cosa portare'), call);
+    assert.equal(waiting(), 0);
+    saveNextInterview(job, 'vera', next({ mode: 'online', at: ago(1) }));
+    const html = interviewMessage(db.getMatch(job, 'vera')!, p);
+    assert.ok(!html.includes('Quando:') && html.includes('Cosa portare'), html);
+    await press('w', job, 'vera');
+    assert.equal(waiting(), 1);
+  });
+
+  it('a job offered, or not: the stage of the application', async () => {
+    profile('nina');
+    const job = posting('nina');
+    saveNextInterview(job, 'nina', next({ at: ago(1) }));
+    assert.match(await press('o', job, 'nina'), /proposta di lavoro/);
+    assert.equal(appOf(job, 'nina').stage, 'offer');
+    assert.match(await press('x', job, 'nina'), /non è andata/);
+    assert.equal(appOf(job, 'nina').stage, 'no');
+  });
+
+  it('the page asks the same of the server', async () => {
+    profile('olga');
+    const job = posting('olga', 'saved');
+    const url = `/api/matches/olga/${encodeURIComponent(job)}`;
+    assert.equal((await call('PUT', `${url}/application/interview`, { at: 'x', mode: 'place' })).statusCode, 400);
+    const saved = await call('PUT', `${url}/application/interview`, { at: typed(ago(1)), mode: 'place', where: 'Via Prova 1' });
+    assert.equal(saved.statusCode, 200);
+    assert.equal((saved.json() as Match).userState, 'applied');
+    const waiting = (await call('POST', `${url}/follow-up`, { action: 'waiting' })).json() as Match;
+    assert.equal(waiting.application?.interview?.waiting, true);
+    const none = (await call('PUT', `${url}/application/interview`, { at: '' })).json() as Match;
+    assert.deepEqual([none.application?.stage, none.application?.interview], ['interview', null]);
+    assert.equal((await call('GET', `/api/interview.ics?profile=olga&job=${encodeURIComponent(job)}`)).statusCode, 404);
+    assert.equal((await call('PUT', '/api/matches/olga/none/application/interview', { at: typed(ago(1)), mode: 'phone' })).statusCode, 404);
+  });
+});
+
+describe('an interview somewhere else', () => {
+  it('its trip goes there, its address asked to the map once and gone with the profile; the posting\'s place stays', async () => {
+    profile('rita');
+    const job = posting('rita');
+    const url = `/api/route?profile=rita&job=${encodeURIComponent(job)}&day=saturday&start=09:50&end=11:00&interview=1`;
+    const where = 'Via dell\'Agenzia 3, Milano';
+    saveNextInterview(job, 'rita', next({ where }), WRITTEN);
+    for (let i = 0; i < 2; i++) {
+      const { workplace } = (await call('GET', url)).json() as RouteResult;
+      assert.deepEqual([workplace?.address, workplace?.source, workplace?.lat], [where, 'manual', 45.46]);
+    }
+    assert.deepEqual(mapped.filter((q) => q.includes('Agenzia')), [where]);
+    assert.deepEqual(db.getMatch(job, 'rita')!.application!.interview, shown({ where }), 'the page sees no point');
+    assert.equal(db.getMatch(job, 'rita')!.distanceKm, null);
+    // Another day keeps the point, another address doesn't
+    saveNextInterview(job, 'rita', next({ where, at: '2026-12-10T09:00:00.000Z' }), WRITTEN);
+    assert.ok(db.storedInterview(job, 'rita')?.point);
+    saveNextInterview(job, 'rita', next({ where: 'Via Garibaldi 5' }), WRITTEN);
+    assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
+    // Without its town, near the posting's
+    assert.equal(((await call('GET', url)).json() as RouteResult).workplace?.lat, 45.46);
+    assert.equal(mapped.at(-1), 'Via Garibaldi 5, Rho');
+    const tables = (db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
+    for (const t of tables.filter((name) => name !== 'matches')) assert.ok(!JSON.stringify(db.db.prepare(`SELECT * FROM ${t}`).all()).includes('Agenzia'), t);
+  });
+});
+
+describe('the person\'s own calendar', () => {
+  const m = () => {
+    profile('pia');
+    const job = posting('pia');
+    saveNextInterview(job, 'pia', next({ where: 'Via Prova 1, scala B; citofono «Rossi»' }), WRITTEN);
+    return db.getMatch(job, 'pia')!;
+  };
+
+  it('Google Calendar already filled in, an hour long', () => {
+    const match = m();
+    const url = new URL(googleCalendarUrl(match, match.application!.interview!));
+    assert.equal(url.origin + url.pathname, 'https://calendar.google.com/calendar/render');
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      action: 'TEMPLATE', text: 'Colloquio: Segretario/a <studio> · Studio & Prova', dates: '20261209T090000Z/20261209T100000Z',
+      location: 'Via Prova 1, scala B; citofono «Rossi»', details: `Di persona.\nAnnuncio: ${match.url}`,
+    });
+    assert.ok(!url.search.includes('+'));
+  });
+
+  it('a file every calendar reads: one event, its lines short, nothing typed able to add one', async () => {
+    const match = m();
+    const res = await call('GET', `/api/interview.ics?profile=pia&job=${encodeURIComponent(match.jobId)}`);
+    assert.equal(res.headers['content-type'], 'text/calendar; charset=utf-8');
+    assert.equal(res.headers['content-disposition'], 'attachment; filename="colloquio.ics"');
+    const lines = res.body.split('\r\n');
+    assert.equal(lines.pop(), '');
+    assert.ok(lines.every((l) => Buffer.byteLength(l) <= 75 && !/[\r\n]/.test(l)));
+    const whole = res.body.replaceAll('\r\n ', '').split('\r\n');
+    assert.deepEqual([whole[0], whole.at(-2)], ['BEGIN:VCALENDAR', 'END:VCALENDAR']);
+    assert.ok(whole.includes('DTSTART:20261209T090000Z') && whole.includes('DTEND:20261209T100000Z') && whole.includes('TRIGGER:-PT2H'));
+    assert.ok(whole.includes('LOCATION:Via Prova 1\\, scala B\\; citofono «Rossi»'));
+    assert.ok(whole.includes(`DESCRIPTION:Di persona.\\nAnnuncio: ${match.url}`));
+    // A place longer than a line, folded and never in the middle of a letter
+    const long = 'Via Prova 1, scala B; citofono «Rossi», al quarto piano perché lì c’è la selezione: più su, è già così';
+    const file = (now: number) => interviewIcs(match, { ...match.application!.interview!, where: long }, now);
+    const folded = file(WRITTEN).split('\r\n');
+    assert.ok(folded.every((l) => Buffer.byteLength(l) <= 75) && folded.some((l) => l.startsWith(' ')));
+    assert.ok(file(WRITTEN).replaceAll('\r\n ', '').includes(`LOCATION:${long.replace(/[,;]/g, '\\$&')}\r\n`));
+    // Opened again later, it takes the place of the event already there
+    const [uid, order] = [/^UID:.+$/m, /^SEQUENCE:(\d+)$/m];
+    assert.equal(uid.exec(file(WRITTEN))![0], uid.exec(file(WRITTEN + 60_000))![0]);
+    assert.ok(Number(order.exec(file(WRITTEN + 60_000))![1]) > Number(order.exec(file(WRITTEN))![1]));
+    const nasty = interviewIcs({ ...match, title: 'A\r\nATTENDEE:x\\' }, match.application!.interview!, WRITTEN);
+    assert.ok(!/^ATTENDEE/m.test(nasty));
+    assert.match(nasty.replaceAll('\r\n ', ''), /SUMMARY:Colloquio: A\\nATTENDEE:x\\\\ · /);
+  });
+
+  it('the link of a call, however it was pasted', () => {
+    assert.equal(callLink('https://meet.google.com/abc-defg-hij'), 'https://meet.google.com/abc-defg-hij');
+    assert.equal(callLink('Partecipa qui: https://zoom.us/j/1?pwd=x. A presto'), 'https://zoom.us/j/1?pwd=x');
+    assert.equal(callLink('meet.google.com/abc-defg-hij'), 'https://meet.google.com/abc-defg-hij');
+    for (const words of ['', 'Teams, mi mandano il link', 'javascript:alert(1)', 'https://']) assert.equal(callLink(words), null, words);
+  });
+
+  it('a whole invitation pasted: its call, not the help page before it, and its ID and code in sight', () => {
+    const teams = 'Microsoft Teams Serve aiuto?<https://aka.ms/JoinTeamsMeeting?omkt=it-IT> Partecipa ora<https://teams.microsoft.com/l/meetup-join/19%3a1> ID riunione: 123 456 Passcode: aB1';
+    assert.equal(callLink(teams), 'https://teams.microsoft.com/l/meetup-join/19%3a1');
+    assert.equal(callWords(teams), 'Microsoft Teams Serve aiuto? Partecipa ora ID riunione: 123 456 Passcode: aB1');
+    const outlook = 'https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2F';
+    assert.equal(callLink(`Serve aiuto?<${outlook}aka.ms%2FJoinTeamsMeeting> <${outlook}teams.microsoft.com%2Fl%2F1>`), `${outlook}teams.microsoft.com%2Fl%2F1`);
+    for (const link of ['https://zoom.us/j/1?pwd=x', 'meet.google.com/abc-defg-hij']) assert.equal(callWords(link), '');
+    assert.equal(callWords('Teams, mi mandano il link.'), 'Teams, mi mandano il link');
+    assert.equal(callWords('Su Zoom: https://zoom.us/j/1'), 'Su Zoom');
+    assert.equal(callLink('https://aka.ms/colloquio'), 'https://aka.ms/colloquio');
+  });
+});

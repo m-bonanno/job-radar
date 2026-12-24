@@ -1,9 +1,10 @@
+import { dayAndTime, howItWent, interviewAhead, whichJob } from '../../../shared/interview.ts';
 import { followUpText, postingsText, updateText } from '../../../shared/notifications.ts';
-import { DEFAULT_FOLLOW_UP_DAYS, daysSince, displayTitle, employerLabel, TRUST_MIN } from '../../../shared/rules.ts';
-import type { Match } from '../../../shared/types.ts';
+import { DEFAULT_FOLLOW_UP_DAYS, daysSince, displayTitle, employerLabel, TRUST_MIN, waitingSince } from '../../../shared/rules.ts';
+import type { Interview, Match } from '../../../shared/types.ts';
 import {
   addNotification, countPosting, endNotification, followUpsForBell, getMatch, getSetting, markBelled, markReminded, openProblems,
-  pruneNotifications, reopenProblem, setSetting,
+  pruneNotifications, removeInterviewRows, reopenProblem, setSetting, type InterviewNews,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { telegramReady } from './telegram.ts';
@@ -12,7 +13,8 @@ import { updateStatus } from './updates.ts';
 
 // The bell in the header (#262): what Job Radar tells inside the app, whether Telegram is on or not. The rows are
 // written here as things happen (db/notifications.ts keeps them): a posting scored above the profile's alert score,
-// an application due a follow-up, a newer version, a problem starting (and its end). Nothing leaves the computer.
+// an application due a follow-up, an interview coming or just past, a newer version, a problem starting (and its end).
+// Nothing leaves the computer.
 
 const DAY = 86_400_000;
 /** A posting first seen longer ago than this is no news, even when it is scored only now (a rescore, a long queue) */
@@ -53,8 +55,10 @@ export function noteFollowUps(profile: Profile, now = new Date()): number {
   let added = 0;
   for (const due of followUpsForBell(profile.id, new Date(now.getTime() - days * DAY).toISOString(), at)) {
     const m = getMatch(due.jobId, profile.id);
-    if (!m?.application) continue;
-    const text = followUpText(daysSince(m.application.at, now.getTime()), displayTitle(m.title), m.employer || m.publisher ? employerLabel(m) : null);
+    const since = waitingSince(m?.application ?? null);
+    if (!m || !since) continue;
+    const text = followUpText(daysSince(since, now.getTime()), displayTitle(m.title), m.employer || m.publisher ? employerLabel(m) : null,
+      m.application!.stage === 'interview');
     if (addNotification({ profileId: profile.id, kind: 'follow-up', key: `follow-up:${due.jobId}:${due.remindedAt ?? 'first'}`, text, target: due.jobId, at })) {
       added++;
     }
@@ -62,6 +66,28 @@ export function noteFollowUps(profile: Profile, now = new Date()): number {
   }
   if (added) broadcast('notifications', { profileId: profile.id });
   return added;
+}
+
+/**
+ * A reminder of an interview (applications.ts, interviewDue), in the place of the one before: one row per posting. Its
+ * day in full, without «domani»: it may be read later
+ */
+export function noteInterview(m: Match, i: Interview, news: InterviewNews, now = new Date()): void {
+  const text = `${news === 'after' ? howItWent(i) : `Colloquio ${dayAndTime(i)}:`} ${whichJob(m)}`;
+  const key = `interview:${m.jobId}:${i.at}:${news}`;
+  if (!addNotification({ profileId: m.profileId, kind: 'interview', key, text, target: m.jobId, at: now.toISOString() })) return;
+  removeInterviewRows(m.jobId, m.profileId, key);
+  broadcast('notifications', { profileId: m.profileId });
+}
+
+/** The reminders of an interview whose day changed go from the bell */
+export function forgetInterview(jobId: string, profileId: string): void {
+  if (removeInterviewRows(jobId, profileId)) broadcast('notifications', { profileId });
+}
+
+/** And those of one answered, or whose application moved on (`m`: as it is now) */
+export function forgetAnswered(m: Match | undefined): void {
+  if (m && !interviewAhead(m)) forgetInterview(m.jobId, m.profileId);
 }
 
 /** The last version the bell told about: its row may go (read long ago) while that version is still the newest */

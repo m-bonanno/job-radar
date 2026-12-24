@@ -23,7 +23,7 @@ The page updates by itself. On a phone the lists and Profilo are at the bottom o
 |---|---|
 | **Da vedere** | The last 21 days, with the new ones since your last visit on top |
 | **Salvati** | What you saved |
-| **Candidature** | Where you applied, the ones to follow up first |
+| **Candidature** | Where you applied: the next interviews first, then the ones to follow up |
 | **Archivio** | What you hid, what expired, what is older than 21 days, and what the profile's rules left out, with the reason |
 
 Poor fits and doubtful postings stay hidden: the buttons under the title show them, and hide them again. The title
@@ -63,6 +63,11 @@ counts what the header counts, without them.
 
 An application without an answer comes back after 7 days, on the page and on Telegram (Profilo → Avvisi changes the
 days).
+
+**An interview**: write its day and time in the application, or in «Preparati al colloquio» of a saved posting. Job
+Radar reminds you the evening before, from 18:00, and 2 hours before, in the bell and on Telegram; the day after it asks
+how it went. With the computer off nothing arrives until it is on again, so «Aggiungi al calendario» puts it on your
+phone too. Only the next interview is kept: a past one goes to the notes.
 
 **Without any AI** there are no scores. «Da vedere» lists every posting, the nearest first when the home is known,
 and Telegram brings one summary a day.

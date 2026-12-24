@@ -146,6 +146,24 @@ describe('the weekly summary', () => {
     assert.match(sent.at(-1)!.text, /\n⚠️ Il radar è fermo da 30 ore: chi gestisce Job Radar è stato avvisato\.$/);
     assert.equal(sent.length, before + 2);
   });
+
+  it('counts the applications to follow up, not for whoever turned the reminders off («Mai»)', async () => {
+    profile('anna', { followUpDays: 0 });
+    const { row } = db.upsertJob({ source: 'freehire', sourceId: 'w1', title: 'Segretario/a', url: 'https://example.com/w1' });
+    for (const id of ['anna', 'bruno']) {
+      db.createMatch(row.id, id, 'segretario', null);
+      db.setUserState(row.id, id, 'applied');
+    }
+    const before = sent.length;
+    // Some weeks after the application was sent
+    const day = new Date(monday().getTime() + 28 * 24 * HOUR);
+    lastOk(day.getTime() - HOUR);
+    await sendWeekly(day);
+    profile('anna', {});
+    const told = (chat: string) => since(before).find((m) => m.chat === chat)!.text;
+    assert.match(told(OWN_CHANNEL), /\n⏰ Da sollecitare: 1\n/);
+    assert.doesNotMatch(told(CHANNEL), /sollecitare/);
+  });
 });
 
 describe('the time Job Radar was off', () => {

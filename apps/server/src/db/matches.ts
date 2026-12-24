@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { filterText, inboxCutoff } from '../../../../shared/rules.ts';
-import type { AppStage, Application, CoverLetter, FilterResult, InterviewPrep } from '../../../../shared/types.ts';
+import type { AppStage, Application, CoverLetter, FilterResult, Interview, InterviewPrep } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
+import { TIME_ZONE } from '../time.ts';
 import type { MatchStatus, Score, SourceId, UserState } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
@@ -197,11 +198,17 @@ export function setApplication(jobId: string, profileId: string, app: Pick<Appli
   return Number(r.changes) > 0;
 }
 
+/**
+ * An application waiting for an answer (waitingSince, shared/rules.ts): sent, or after its interview, whose first
+ * reminder counts as given (waitAfterInterview): only `app_remind_after` brings one
+ */
+export const WAITING = `user_state = 'applied' AND (app_stage = 'sent' OR (app_stage = 'interview' AND json_extract(app_interview, '$.waiting')))`;
+
 /** Applications sent before `before` still waiting for an answer: never reminded, or put off until now */
 export function followUpsDue(profileId: string, before: string): string[] {
   return (db.prepare(
     `SELECT job_id FROM matches
-     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'
+     WHERE profile_id = ? AND ${WAITING}
        AND ((app_reminded_at IS NULL AND applied_at < ?) OR (app_remind_after IS NOT NULL AND app_remind_after < ?))
      ORDER BY applied_at LIMIT 5`,
   ).all(profileId, before, now()) as { job_id: string }[]).map((r) => r.job_id);
@@ -225,7 +232,7 @@ export function putOffFollowUp(jobId: string, profileId: string, days: number): 
   const at = new Date();
   const r = db.prepare(
     `UPDATE matches SET app_reminded_at = COALESCE(app_reminded_at, ?), app_remind_after = ?
-     WHERE job_id = ? AND profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'`,
+     WHERE job_id = ? AND profile_id = ? AND ${WAITING}`,
   ).run(at.toISOString(), new Date(at.getTime() + days * 86_400_000).toISOString(), jobId, profileId);
   return Number(r.changes) > 0;
 }
@@ -235,6 +242,92 @@ export function setAppStage(jobId: string, profileId: string, stage: AppStage): 
   const r = db.prepare(`UPDATE matches SET app_stage = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ? AND user_state = 'applied'`)
     .run(stage, jobId, profileId);
   return Number(r.changes) > 0;
+}
+
+// ---- the next interview (#377) ----
+
+/** What an interview's reminders say: the evening before, two hours before, how it went */
+export type InterviewNews = 'eve' | 'soon' | 'after';
+
+/** The next interview as kept (`app_interview`): what the page shows, and what its reminders need */
+export interface StoredInterview extends Interview {
+  /** When this day and time were written: a reminder due before then has nothing to say */
+  setAt: string;
+  /** The last reminder given */
+  told: InterviewNews | null;
+  /** Its own address on the map, once looked up (interviewPoint): kept here, it goes with the address and the profile */
+  point?: { lat: number; lon: number };
+}
+
+const interviewFrom = (json: string): StoredInterview => ({ ...JSON.parse(json) as Omit<StoredInterview, 'zone'>, zone: TIME_ZONE });
+
+export function storedInterview(jobId: string, profileId: string): StoredInterview | null {
+  const row = db.prepare('SELECT app_interview FROM matches WHERE job_id = ? AND profile_id = ?').get(jobId, profileId) as
+    { app_interview: string | null } | undefined;
+  return row?.app_interview ? interviewFrom(row.app_interview) : null;
+}
+
+/** What a person writes of an interview */
+export type InterviewInput = Pick<Interview, 'at' | 'mode' | 'where'>;
+
+/**
+ * The interview of a saved posting or an application (null: none any more), which is then an application with an
+ * interview fixed. The same day and time, held the same way, keep the reminders already given, else they start again; a
+ * new day ends the wait for an answer. False: the posting isn't there, or it is neither saved nor applied to.
+ */
+export function setNextInterview(jobId: string, profileId: string, next: InterviewInput | null, notes: string, at = now()): boolean {
+  const old = storedInterview(jobId, profileId);
+  const same = next !== null && old?.at === next.at;
+  const stored: Omit<StoredInterview, 'zone'> | null = next && {
+    ...next,
+    waiting: same && old.waiting,
+    ...(same && old.mode === next.mode ? { setAt: old.setAt, told: old.told } : { setAt: at, told: null }),
+    ...(old?.where === next.where && { point: old.point }),
+  };
+  const r = db.prepare(
+    `UPDATE matches SET app_interview = ?, app_stage = 'interview', user_state = 'applied', applied_at = COALESCE(applied_at, ?),
+       app_notes = ?, app_remind_after = CASE WHEN ? THEN app_remind_after END
+     WHERE job_id = ? AND profile_id = ? AND user_state IN ('saved', 'applied')`,
+  ).run(stored && JSON.stringify(stored), at, notes || null, Number(same), jobId, profileId);
+  return Number(r.changes) > 0;
+}
+
+/** The interviews a reminder may be due for: fixed, dated, and not answered about yet */
+export function interviewsToTell(profileId: string): { jobId: string; interview: StoredInterview }[] {
+  return (db.prepare(
+    `SELECT job_id, app_interview FROM matches
+     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'interview' AND app_interview IS NOT NULL
+       AND NOT json_extract(app_interview, '$.waiting') AND json_extract(app_interview, '$.told') IS NOT 'after'`,
+  ).all(profileId) as { job_id: string; app_interview: string }[])
+    .map((r) => ({ jobId: r.job_id, interview: interviewFrom(r.app_interview) }));
+}
+
+/** A reminder was given, for the interview at that moment (its day may have changed while the message left) */
+export function markInterviewTold(jobId: string, profileId: string, at: string, news: InterviewNews): void {
+  db.prepare(
+    `UPDATE matches SET app_interview = json_set(app_interview, '$.told', ?)
+     WHERE job_id = ? AND profile_id = ? AND json_extract(app_interview, '$.at') = ?`,
+  ).run(news, jobId, profileId, at);
+}
+
+/** Where the interview at `where` is on the map */
+export function setInterviewPoint(jobId: string, profileId: string, where: string, point: { lat: number; lon: number }): void {
+  db.prepare(
+    `UPDATE matches SET app_interview = json_set(app_interview, '$.point', json(?))
+     WHERE job_id = ? AND profile_id = ? AND json_extract(app_interview, '$.where') = ?`,
+  ).run(JSON.stringify(point), jobId, profileId, where);
+}
+
+/**
+ * «Aspetto risposta» after an interview: a nudge to follow it up in `days` days. False: no interview fixed, or its day
+ * is still to come (a button of an old question, once there is a new date)
+ */
+export function waitAfterInterview(jobId: string, profileId: string, days: number): boolean {
+  const r = db.prepare(
+    `UPDATE matches SET app_interview = json_set(app_interview, '$.waiting', json('true'))
+     WHERE job_id = ? AND profile_id = ? AND user_state = 'applied' AND app_stage = 'interview' AND json_extract(app_interview, '$.at') < ?`,
+  ).run(jobId, profileId, now());
+  return Number(r.changes) > 0 && putOffFollowUp(jobId, profileId, days);
 }
 
 /** Sent to Telegram: in its own message with buttons, or in a daily summary (buttons false) */

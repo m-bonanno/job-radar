@@ -122,8 +122,8 @@ export function Page({ release, system }: { release: Release | null; system: Sys
             <Bullets size="m" items={[
               <><Strong>I mestieri e le città che cerchi</Strong> vanno ai siti di annunci: freehire, e Jooble, Adzuna, LinkedIn o ClicLavoro Veneto se li accendi.</>,
               <><Strong>Gli indirizzi</Strong>, il tuo una volta sola, vanno a OpenStreetMap per trovarli sulla mappa.</>,
-              <><Strong>Gli annunci migliori</Strong> vanno alla tua chat Telegram, se la colleghi.</>,
-              <><Strong>Il CV e il profilo</Strong> escono solo se al posto dell&apos;AI sul computer ne scegli una su internet, Claude o DeepSeek: allora li legge lei, e si paga a consumo.</>,
+              <><Strong>Gli annunci migliori e i promemoria</Strong>, colloqui compresi, vanno alla tua chat Telegram, se la colleghi.</>,
+              <><Strong>Il CV e il profilo</Strong> escono solo se al posto dell&apos;AI sul computer ne scegli una su internet, Claude o DeepSeek: allora li legge lei, e si paga a consumo. Su Telegram ne va una parte solo se lo chiedi tu.</>,
             ]} />
             <Text render={<p />}>
               <Out href={`${REPO}/blob/main/docs/privacy.md`}>Tutto quello che esce, voce per voce (in inglese)</Out>. Il programma è open source:{' '}

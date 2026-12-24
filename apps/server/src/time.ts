@@ -67,11 +67,12 @@ export function weekInMonth(day: string): { start: string; days: number } {
   return { start: iso(start), days: Math.round((end - start) / 86_400_000) + 1 };
 }
 
-/** The day after a local day ("2026-12-31" → "2027-01-01") */
-export function nextDay(day: string): string {
+/** The day `days` after a local day, or before it ("2026-12-31", 1 → "2027-01-01") */
+export function dayPlus(day: string, days: number): string {
   const [y, m, d] = ymd(day);
-  return iso(Date.UTC(y, m - 1, d + 1));
+  return iso(Date.UTC(y, m - 1, d + days));
 }
+export const nextDay = (day: string): string => dayPlus(day, 1);
 
 /** How far TIME_ZONE's wall clock is ahead of UTC at a moment, in ms (+1 h in Italian winter, +2 h in summer) */
 function zoneOffset(ms: number): number {
@@ -83,14 +84,17 @@ function zoneOffset(ms: number): number {
   return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - ms;
 }
 
-/** The moment a local day begins: its midnight in TIME_ZONE, whatever the zone of this process */
-export function dayStart(day: string): Date {
+/** The moment the clock of TIME_ZONE shows an hour on a local day, whatever the zone of this process */
+export function localAt(day: string, hour: number, minute = 0): Date {
   const [y, m, d] = ymd(day);
-  const wall = Date.UTC(y, m - 1, d);
-  // Twice: the offset at the first guess can differ from the one at midnight on a daylight-saving day
+  const wall = Date.UTC(y, m - 1, d, hour, minute);
+  // Twice: the offset at the first guess can differ from the one at that hour on a daylight-saving day
   const first = wall - zoneOffset(wall);
   return new Date(wall - zoneOffset(first));
 }
+
+/** The moment a local day begins: its midnight */
+export const dayStart = (day: string): Date => localAt(day, 0);
 
 /** When a weekly share starts again: the midnight after the last day of the week of `day` (see weekInMonth) */
 export function weekResetAt(day: string): Date {

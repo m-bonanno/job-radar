@@ -10,7 +10,8 @@ export function setDirty(owner: string, dirty: boolean): void {
   else owners.delete(owner);
 }
 
-export const hasUnsaved = () => owners.size > 0;
+/** Anything on the page, or only the edits of `owner` */
+export const hasUnsaved = (owner?: string) => (owner ? owners.has(owner) : owners.size > 0);
 
 /** What the dialog asks before unsaved edits are lost */
 export const LEAVE = {

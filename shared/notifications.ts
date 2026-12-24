@@ -11,9 +11,11 @@ export const NOTIFICATION_MAX_DAYS = 90;
 export const postingsText = (count: number, minScore: number): string =>
   `${count} ${count === 1 ? 'annuncio nuovo' : 'annunci nuovi'} da ${minScore} in su`;
 
-/** «Candidatura senza risposta da 9 giorni: Segretario/a · Atlas» */
-export const followUpText = (days: number, title: string, employer: string | null): string =>
-  `Candidatura senza risposta da ${days} ${days === 1 ? 'giorno' : 'giorni'}: ${title}${employer ? ` · ${employer}` : ''}`;
+/** «Candidatura senza risposta da 9 giorni: Segretario/a · Atlas»; `interviewed`: the days are since the interview */
+export function followUpText(days: number, title: string, employer: string | null, interviewed = false): string {
+  const ago = `${days} ${days === 1 ? 'giorno' : 'giorni'}`;
+  return `${interviewed ? `Nessuna risposta dopo il colloquio di ${ago} fa` : `Candidatura senza risposta da ${ago}`}: ${title}${employer ? ` · ${employer}` : ''}`;
+}
 
 /** «È disponibile Job Radar v0.61.0» */
 export const updateText = (version: string): string => `È disponibile Job Radar ${version}`;

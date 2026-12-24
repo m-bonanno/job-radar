@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import type { ApiReply } from '../../../shared/api.ts';
 import type { Match, Profile } from '../../../shared/types.ts';
 import { fileOf, phoneNow, systemOf } from '../site/installers.ts';
@@ -10,6 +10,8 @@ import { match } from './fixtures.ts';
 
 const AT = '2026-12-01T10:00:00.000Z';
 const NOW = Date.parse('2026-12-25T12:00:00.000Z');
+// The visitor's day is that one too: later on, the postings would be too old for «Da vedere»
+mock.timers.enable({ apis: ['Date'], now: NOW });
 const posting = (m: Partial<Match>) => ({ ...match({ firstSeenAt: '2026-12-01T09:00:00.000Z', profileId: 'demo', ...m }), description: 'Agenda, telefono e magazzino', letter: null });
 const recording = (): Recording => ({
   at: AT,
@@ -57,6 +59,31 @@ describe('the demo in the browser', () => {
     const ask = start();
     assert.equal((ask('PATCH', '/api/matches/demo/b', { userState: 'hidden' }).answer as Match).rating?.stars, null);
     assert.equal((ask('PATCH', '/api/matches/demo/b', { userState: 'new' }).answer as Match).rating, null);
+  });
+
+  it('keeps an interview: some days ahead at ten on a working day, moved, past, waiting for an answer', () => {
+    const app = (m: unknown) => (m as Match).application;
+    const made = recording();
+    const interview = { at: '2026-12-03T14:20:00.000Z', zone: 'Asia/Tokyo', mode: 'place' as const, where: '', waiting: false };
+    made.answers['/api/matches/demo/b'] = posting({
+      jobId: 'b', userState: 'applied', application: { at: AT, stage: 'interview', notes: '', remindedAt: null, remindAfter: null, interview },
+    });
+    const ask = demoServer(made, '', NOW);
+    // Two days after the recording: two after Friday 25 December is a Sunday, and it goes to the Monday
+    const at = new Date(app(ask('GET', '/api/matches/demo/b').answer)!.interview!.at);
+    assert.deepEqual([at.getDate(), at.getHours(), at.getMinutes()], [28, 10, 0]);
+    const url = '/api/matches/demo/a%3A1';
+    ask('PATCH', url, { userState: 'saved' });
+    const next = { mode: 'phone', where: '' };
+    const saved = ask('PUT', `${url}/application/interview`, { at: '2026-12-22T10:00', ...next }).answer as Match;
+    const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    assert.deepEqual([saved.userState, app(saved)?.stage, app(saved)?.interview],
+      ['applied', 'interview', { ...next, at: new Date(2026, 11, 22, 10).toISOString(), zone, waiting: false }]);
+    const waiting = app(ask('POST', `${url}/follow-up`, { action: 'waiting' }).answer);
+    assert.equal(waiting?.interview?.waiting, true);
+    assert.ok(waiting?.remindAfter);
+    const none = app(ask('PUT', `${url}/application/interview`, { at: '' }).answer);
+    assert.deepEqual([none?.interview, none?.notes], [null, 'Colloquio: martedì 22 dicembre alle 10:00, al telefono.']);
   });
 
   it('says what needs a computer instead of pretending', () => {

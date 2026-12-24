@@ -6,7 +6,7 @@ import {
 import { payView } from '../../../../shared/pay.ts';
 import { listedApplyBy, listedClosedAt, listedOpenCheck } from './expiry.ts';
 import type {
-  AppStage, ArchiveBucket, Asked, ArchivePage, Bucket, CompanyInfo, CoverLetter, InterviewPrep, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
+  AppStage, ArchiveBucket, Asked, ArchivePage, Bucket, CompanyInfo, CoverLetter, Interview, InterviewPrep, FilterKind, JobFacts, ListSort, Match, PostingLanguage,
   OpenCheck, QuickFilter,
 } from '../../../../shared/types.ts';
 import { extractContacts } from '../../../../shared/contacts.ts';
@@ -14,6 +14,7 @@ import type { MatchStatus, SourceId, UserState } from '../types.ts';
 import { db } from './connection.ts';
 import { workplaceOf } from './functions.ts';
 import { ratingOfRow } from './ratings.ts';
+import { TIME_ZONE } from '../time.ts';
 import { countryOf, workModeOf } from '../workTags.ts';
 
 // A match as the UI shows it (Match: the job, its employer, the score, the state, the workplace), and the lists
@@ -298,6 +299,13 @@ export function getMatch(jobId: string, profileId: string, withDescription = fal
   return view;
 }
 
+/** The next interview without what only its reminders need (StoredInterview) */
+function interviewOf(stored: unknown): Interview | null {
+  if (typeof stored !== 'string') return null;
+  const { at, mode, where, waiting } = JSON.parse(stored) as Interview;
+  return { at, zone: TIME_ZONE, mode, where, waiting };
+}
+
 function toView(r: Record<string, unknown>): MatchView {
   const parse = (v: unknown): string[] => (typeof v === 'string' ? JSON.parse(v) : []);
   const facts = typeof r.facts === 'string' ? (JSON.parse(r.facts) as JobFacts) : null;
@@ -337,6 +345,7 @@ function toView(r: Record<string, unknown>): MatchView {
         notes: (r.app_notes as string | null) ?? '',
         remindedAt: (r.app_reminded_at as string | null) ?? null,
         remindAfter: (r.app_remind_after as string | null) ?? null,
+        interview: interviewOf(r.app_interview),
       }
       : null,
     notifiedAt: r.notified_at as string | null,

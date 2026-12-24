@@ -17,7 +17,9 @@ const row = (n: Partial<AppNotification>): AppNotification => ({
 describe('the bell', () => {
   it('leads each row to its page: the profile\'s list, or Stato for whoever manages Job Radar', () => {
     assert.deepEqual(notificationGo(row({})), { profileId: 'ana', view: 'inbox' });
-    assert.deepEqual(notificationGo(row({ kind: 'follow-up', jobId: 'j1' })), { profileId: 'ana', view: 'applied' });
+    for (const kind of ['follow-up', 'interview'] as const) {
+      assert.deepEqual(notificationGo(row({ kind, jobId: 'j1' })), { profileId: 'ana', view: 'applied', jobId: 'j1' });
+    }
     assert.deepEqual(notificationGo(row({ kind: 'update', profileId: null })), { tab: 'status', section: 'aggiornamenti' });
     assert.deepEqual(notificationGo(row({ kind: 'problem', profileId: null })), { tab: 'status' });
   });
@@ -35,7 +37,7 @@ describe('the bell', () => {
   });
 
   it('tells what it will list when empty, the versions and problems only to whoever manages Job Radar', () => {
-    assert.match(emptyText(false), /annunci nuovi più adatti e i promemoria delle candidature\.$/);
+    assert.match(emptyText(false), /annunci nuovi più adatti e i promemoria di candidature e colloqui\.$/);
     assert.match(emptyText(true), /le versioni nuove di Job Radar e i problemi\.$/);
   });
 

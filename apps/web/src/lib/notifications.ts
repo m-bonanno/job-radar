@@ -4,14 +4,14 @@
 import type { AppNotification, NotificationList, Profile } from '../../../../shared/types.ts';
 import { timeAgo } from './format.ts';
 
-/** Where a click on a row goes: a list of the profile's postings, or a section of Stato (whoever manages Job Radar) */
+/** Where a click on a row goes: a list of the profile's postings (one of them open), or a section of Stato (whoever manages Job Radar) */
 export type NotificationGo =
-  | { profileId: string; view: 'inbox' | 'applied' }
+  | { profileId: string; view: 'inbox' | 'applied'; jobId?: string | null }
   | { tab: 'status'; section?: 'aggiornamenti' };
 
 export function notificationGo(n: AppNotification): NotificationGo {
   if (n.kind === 'postings' && n.profileId) return { profileId: n.profileId, view: 'inbox' };
-  if (n.kind === 'follow-up' && n.profileId) return { profileId: n.profileId, view: 'applied' };
+  if ((n.kind === 'follow-up' || n.kind === 'interview') && n.profileId) return { profileId: n.profileId, view: 'applied', jobId: n.jobId };
   if (n.kind === 'update') return { tab: 'status', section: 'aggiornamenti' };
   return { tab: 'status' };
 }
@@ -30,5 +30,5 @@ export function rowNote(n: AppNotification, profiles: readonly Pick<Profile, 'id
 
 /** With no rows: what the bell will tell, so its use is clear from the start */
 export const emptyText = (manage: boolean): string =>
-  `Niente di nuovo. Qui arrivano gli annunci nuovi più adatti e i promemoria delle candidature${
+  `Niente di nuovo. Qui arrivano gli annunci nuovi più adatti e i promemoria di candidature e colloqui${
     manage ? ', le versioni nuove di Job Radar e i problemi' : ''}.`;
