@@ -4,7 +4,7 @@ import { isPrivateChat, parseCoords, PROFILE_LIMITS as LIMITS } from '../../../.
 import { SOURCES } from '../../../../shared/sources.ts';
 import { api, type Profile, type Status } from '../api.ts';
 import { PageLink } from '../components/PageLink.tsx';
-import { Hint, Page, Row, Words } from '../components/Section.tsx';
+import { Hint, Notice, Page, Row, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useCloudAi } from '../hooks/useCloudAi.ts';
@@ -16,6 +16,8 @@ import {
 } from '../lib/firstSteps.ts';
 import { missingText, openRequired, progressText, SETUP_TITLE, type Step } from '../lib/onboarding.ts';
 import type { Go } from '../lib/sections.ts';
+import { REMOVE } from '../lib/settingsPage.ts';
+import { SecretField, type InGuide } from '../settings/SecretField.tsx';
 import { ModelSettings } from '../status/ModelSettings.tsx';
 import { CvFiles } from './CvFiles.tsx';
 import { CoordsField } from './HomePoint.tsx';
@@ -68,6 +70,8 @@ export function FirstSteps(props: {
   const done = pending || setup?.find((s) => s.id === current.id)?.done;
   // «Accendi freehire» goes once its source is on: the keyboard, left on nothing, is on «Avanti»
   const forward = useReturnFocus(current.id === 'source' && done === false);
+  // And Jooble's key, once saved
+  const keyed = useReturnFocus(current.id === 'source' && noJoobleKey(status));
   // Everything needed is done: the way out is the strong button, the optional step left isn't
   const ready = setup !== undefined && !openRequired(setup).length;
   // Each screen starts at the top (the AI's is long), with the focus on its title, so a screen reader says it and the
@@ -107,7 +111,7 @@ export function FirstSteps(props: {
             </Hint>
           </>
         )}
-        {current.id === 'source' && <SourceStep status={status} go={go} onOn={onRefresh} />}
+        {current.id === 'source' && <SourceStep status={status} go={go} onOn={onRefresh} guide={{ flush, onPending: setPending }} />}
         {current.id === 'home' && <HomeStep profile={profile} onSaved={onSaved} flush={flush} onPending={setPending} />}
         {current.id === 'telegram' && <TelegramStep profile={profile} status={status} manage={manage} done={done === true} go={go} />}
         {current.id === 'done' && <GettingStarted steps={setup} go={go} inGuide onGuide={onStep} />}
@@ -116,7 +120,10 @@ export function FirstSteps(props: {
       <Row hAlign="safe end">
         {index > 0 && <Button variant="flat" onClick={() => onStep(steps[index - 1]!.id)}>Indietro</Button>}
         {last ? <Button variant={ready || !setup ? 'primary' : 'secondary'} onClick={onClose}>Vai agli annunci</Button> : (
-          <Button variant={done === false ? 'flat' : 'primary'} disabled={moving} onClick={() => void next()} ref={forward}>
+          <Button variant={done === false ? 'flat' : 'primary'} disabled={moving} onClick={() => void next()} ref={(b) => {
+            forward.current = b;
+            keyed.current = b;
+          }}>
             {moving ? 'Salvo…' : forwardText(done)}
           </Button>
         )}
@@ -222,11 +229,15 @@ function HomeStep({ profile, onSaved, flush, onPending }: {
   );
 }
 
+/** Jooble waits for its key: not one whose key is there and that was switched off */
+const noJoobleKey = (status: Status | undefined) => status?.sources.some((s) => s.id === 'jooble' && s.health.state === 'nokey') ?? false;
+
 /**
  * The sources (for whoever manages Job Radar): which are on, read from the status. With none, the one that asks for no
- * key is turned on here (#315); the others' switches and keys stay in Impostazioni → Fonti, one button away
+ * key is turned on here (#315). Jooble's key is asked for here too: with freehire alone, on from the start, a person may
+ * find no posting at all. The others' switches and keys stay in Impostazioni → Fonti, one button away
  */
-function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; onOn: () => Promise<void> }) {
+function SourceStep({ status, go, onOn, guide }: { status: Status | undefined; go: Go; onOn: () => Promise<void>; guide: InGuide }) {
   const turn = useAction();
   if (!status) return null;
   const on = status.sources.filter((s) => s.enabled).map((s) => s.label);
@@ -236,23 +247,41 @@ function SourceStep({ status, go, onOn }: { status: Status | undefined; go: Go; 
         {on.length ? `${on.length === 1 ? 'Accesa' : 'Accese'}: ${on.join(', ')}.` : 'Nessuna fonte accesa: Job Radar non cerca annunci.'}
       </Outcome>
       {!on.length && (
-        <Words>
-          Per cominciare c&apos;è freehire: gli annunci delle pagine «lavora con noi» delle aziende e di altri siti, LinkedIn
-          compreso. Non chiede nessuna chiave ed è gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>).
-        </Words>
+        <>
+          <Words>
+            Per cominciare c&apos;è freehire: gli annunci delle pagine «lavora con noi» delle aziende e di altri siti, LinkedIn
+            compreso. Non chiede nessuna chiave ed è gratuito per uso personale (<a href={SOURCES.freehire.terms} target="_blank" rel="noreferrer">termini</a>).
+          </Words>
+          <Row>
+            <Button variant="primary" disabled={turn.busy} onClick={() => void turn.run(async () => {
+              await api.saveSettings({ freehireEnabled: true });
+              await onOn();
+            })}>Accendi freehire</Button>
+          </Row>
+        </>
+      )}
+      <StatusText msg={turn.msg} />
+      {noJoobleKey(status) && (
+        <Notice title="Aggiungi anche Jooble">
+          <Words>
+            Raccoglie gli annunci di molti siti di lavoro. Con il solo freehire, per certi lavori e in certe città se ne
+            trovano pochi o nessuno.
+          </Words>
+          <SecretField label="Chiave Jooble" remove={REMOVE.jooble} guide={guide}
+            inputs={[{ placeholder: 'Incolla la chiave', source: null }]}
+            hint={<>È gratuita: chiedila su <a href="https://it.jooble.org/api/about" target="_blank" rel="noreferrer">it.jooble.org/api/about</a>,
+              arriva per email. Se arriva più tardi, la metti in Impostazioni → Fonti degli annunci.</>}
+            onSave={async ([key]) => {
+              await api.saveSettings({ joobleKey: key });
+              await onOn();
+            }} />
+        </Notice>
       )}
       <Row>
-        {!on.length && (
-          <Button variant="primary" disabled={turn.busy} onClick={() => void turn.run(async () => {
-            await api.saveSettings({ freehireEnabled: true });
-            await onOn();
-          })}>Accendi freehire</Button>
-        )}
         <Button variant="secondary" onClick={() => go('settings', 'fonti')}>
           {on.length ? 'Accendi altre fonti' : 'Vedi le altre fonti'}
         </Button>
       </Row>
-      <StatusText msg={turn.msg} />
       <Hint>Le altre sono in Impostazioni → Fonti degli annunci. Lì, «Torna ai primi passi» in alto ti riporta qui.</Hint>
     </>
   );

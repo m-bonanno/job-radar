@@ -34,7 +34,8 @@ and every step can wait:
 1. **The CV**, a PDF. It stays on this computer.
 2. **The AI.** Install [Ollama](https://ollama.com), which is free, then download the model (about 7 GB). A
    graphics card makes it much faster; there are [other ways without one](#without-a-graphics-card).
-3. **The sources.** freehire is on from the start; Jooble needs a free key.
+3. **The sources.** freehire is on from the start. Add Jooble: its free key comes by email, and with freehire alone some
+   searches find nothing.
 4. **The home address** and **Telegram**, both optional.
 
 **Good to know**

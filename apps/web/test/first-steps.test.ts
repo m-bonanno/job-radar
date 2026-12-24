@@ -16,12 +16,13 @@ register('./tsx-loader.ts', import.meta.url);
 const profile = (p: Partial<Profile> = {}) => ({
   id: 'p1', name: 'Alex Prova', cvFiles: [], notify: { telegram: false }, ...p,
 }) as unknown as Profile;
-const status = (token: boolean, sources = ['freehire']) => ({
+/** `keyed`: Jooble's key is there, switched off or on; without it, as on a new install, it waits for one */
+const status = (token: boolean, sources = ['freehire'], keyed = sources.includes('jooble')) => ({
   telegram: { token, configured: false },
   llm: { healthy: true },
   sources: [
-    { id: 'freehire', label: 'freehire', enabled: sources.includes('freehire') },
-    { id: 'jooble', label: 'Jooble', enabled: sources.includes('jooble') },
+    { id: 'freehire', label: 'freehire', enabled: sources.includes('freehire'), health: { state: sources.includes('freehire') ? 'ok' : 'off' } },
+    { id: 'jooble', label: 'Jooble', enabled: sources.includes('jooble'), health: { state: sources.includes('jooble') ? 'ok' : keyed ? 'off' : 'nokey' } },
   ],
 }) as unknown as Status;
 // The box's steps, as hooks/useOnboarding.ts makes them: nothing done yet but the AI
@@ -30,7 +31,7 @@ const setup = (s: Partial<OnboardingState> = {}, manage = true) => onboardingSte
 }, manage);
 
 async function screen(step: FirstStepId, opts: {
-  manage?: boolean; p?: Profile; token?: boolean; sources?: string[]; steps?: ReturnType<typeof setup>;
+  manage?: boolean; p?: Profile; token?: boolean; sources?: string[]; keyed?: boolean; steps?: ReturnType<typeof setup>;
 } = {}) {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('./markup.ts');
@@ -38,7 +39,7 @@ async function screen(step: FirstStepId, opts: {
   const none = () => undefined;
   const manage = opts.manage ?? true;
   return load(renderToStaticMarkup(createElement(FirstSteps, {
-    profile: opts.p ?? profile(), status: status(opts.token ?? false, opts.sources), manage,
+    profile: opts.p ?? profile(), status: status(opts.token ?? false, opts.sources, opts.keyed), manage,
     steps: 'steps' in opts ? opts.steps : setup({}, manage), step, onStep: none, onSaved: none, onClose: none, go: none,
     onRefresh: async () => undefined,
   })));
@@ -156,9 +157,24 @@ describe('«Primi passi»', () => {
     $ = await screen('source', { sources: [], steps: setup({ source: false }) });
     assert.match($('[role=status]').text(), /Nessuna fonte accesa/);
     assert.equal(ticked($), '');
-    assert.deepEqual(buttons($, '.section').slice(1, 3), ['Accendi freehire', 'Vedi le altre fonti']);
+    assert.deepEqual(buttons($, '.section').slice(1, 4), ['Accendi freehire', 'Salva', 'Vedi le altre fonti'], '«Salva» is Jooble\'s key');
     assert.equal($('a[href="https://freehire.me/terms"]').length, 1, 'its terms, before it is turned on');
     assert.deepEqual(buttons($), ['Indietro', 'Salta per ora']);
+  });
+
+  it('ask for Jooble\'s key while it is missing: freehire alone may find nothing', async () => {
+    const jooble = ($: ReturnType<typeof load>) => $('h3').filter((_, h) => $(h).text() === 'Aggiungi anche Jooble').parent();
+    for (const sources of [['freehire'], []]) {
+      const box = jooble(await screen('source', { sources }));
+      assert.equal(box.length, 1, `on: ${sources.join() || 'none'}`);
+      assert.match(box.text(), /Con il solo freehire.*pochi o nessuno/);
+      assert.equal(box.find('label').text(), 'Chiave Jooble');
+      assert.equal(box.find('input').attr('type'), 'password');
+      assert.equal(box.find('a[href="https://it.jooble.org/api/about"]').length, 1, 'where to ask for it');
+      assert.match(box.text(), /arriva per email.*Impostazioni → Fonti degli annunci/, 'and where it goes when it comes later');
+    }
+    assert.equal(jooble(await screen('source', { sources: ['freehire', 'jooble'] })).length, 0, 'on');
+    assert.equal(jooble(await screen('source', { keyed: true })).length, 0, 'switched off by hand: its key is there');
   });
 
   it('save the home address alone and say whether it was found', async () => {
